@@ -35,6 +35,15 @@ const NpcFacingUtil =
         const turn = wrap(to - from);
         return (turn > 180) ? turn - 360 : turn;
     },
+    // How many degrees the way across the floor to a point is off the way someone there faces (none, for where they
+    // stand).
+    getDegreesOff: (from: Vec3, facing: Vec3, to: Vec3): number =>
+    {
+        if (to.x == from.x && to.z == from.z)
+            return 0;
+        return Math.abs(NpcFacingUtil.getTurn(NpcFacingUtil.getDegrees(facing),
+            NpcFacingUtil.getDegrees({x: to.x - from.x, y: 0, z: to.z - from.z})));
+    },
 }
 
 function wrap(degrees: number): number

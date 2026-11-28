@@ -184,8 +184,8 @@ const HelperBehaviorUtil =
     },
     // Of the helpers in a room, the one a line is for: one it names, else, of those in earshot of whoever said it (all of
     // them, to one calling for a helper), the one they face, which the way they face decides before nearness does. The
-    // room's pets may hear the line too (see PetListenerUtil), and it is for one of them instead where it names that one
-    // and no helper, or where that is the one they face: a line is for one listener, or none.
+    // room's pets in front of them may hear the line too (see PetListenerUtil), and it is for one of them instead where it
+    // names that one and no helper, or where that is the one they face: a line is for one listener, or none.
     pickListener: <T extends HelperBehavior>(helpers: T[], text: string, speaker: Vec3, facing: Vec3,
         pets: PetListeners): {helper: T | undefined, pet: PetListener | undefined} =>
     {
@@ -200,7 +200,7 @@ const HelperBehaviorUtil =
             ...helpers.filter(helper => callsForHelper || HelperBehaviorUtil.isInEarshot(helper, speaker))
                 .map(helper => ({helper, pet: undefined, at: helper.at})),
             ...(callsForHelper ? [] : pets.hearing).map(pet => ({helper: undefined, pet, at: pet.at})),
-        ].map(listener => ({...listener, off: degreesOffFacing(speaker, facing, listener.at)}));
+        ].map(listener => ({...listener, off: NpcFacingUtil.getDegreesOff(speaker, facing, listener.at)}));
         const leastOff = Math.min(...hearing.map(({off}) => off));
         const picked = hearing.filter(({off}) => off <= leastOff + FACING_TIE_DEGREES)
             .sort((a, b) => distanceAcross(speaker, a.at) - distanceAcross(speaker, b.at))[0];
@@ -1216,15 +1216,6 @@ function namedIn(text: string, name: string): boolean
 function distanceAcross(a: Vec3, b: Vec3): number
 {
     return Math.hypot(a.x - b.x, a.z - b.z);
-}
-
-// How many degrees the way across the floor to a point is off the way someone faces (none, for where they stand).
-function degreesOffFacing(from: Vec3, facing: Vec3, to: Vec3): number
-{
-    if (distanceAcross(from, to) == 0)
-        return 0;
-    return Math.abs(NpcFacingUtil.getTurn(NpcFacingUtil.getDegrees(facing),
-        NpcFacingUtil.getDegrees({x: to.x - from.x, y: 0, z: to.z - from.z})));
 }
 
 function randomBetween([min, max]: number[]): number

@@ -147,7 +147,8 @@ function stepAgent(ctx: AgentUserContext, elapsedSeconds: number): void
         return;
     }
 
-    const active = motion.entering != undefined || motion.walk != undefined || !motion.settled;
+    const active = motion.entering != undefined || motion.walk != undefined || !motion.settled
+        || PhysicsManager.isPushed(room.id, player.objectId);
     const steps = active ? Math.max(1, Math.min(MAX_SUB_STEPS, Math.round(elapsedSeconds / SUB_STEP_SECONDS))) : 1;
     const startPos = {...player.transform.pos};
     const startYaw = motion.yaw;

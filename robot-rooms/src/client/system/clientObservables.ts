@@ -130,8 +130,9 @@ export const selectionEditBlockedObservable = new Observable<boolean>(false);
 // VolumeGameObject): not until the "volumes on" debug command (see DebugCommandUtil).
 export const volumesShownObservable = new Observable<boolean>(false);
 
-// How wide the pets of a name are drawn from side to side, as a share of their own width, by the name in lower case
-// (see PetGameObject): as the "petscale" debug command last set it (see DebugCommandUtil), until the page is loaded again.
+// How wide the pets of a name are drawn from side to side, as a share of the width their parts are made at, by the name in
+// lower case (see PetGameObject), in place of PET_DEFAULT_WIDTH_SCALE: as the "petscale" debug command last set it (see
+// DebugCommandUtil), until the page is loaded again.
 export const petDrawnWidthsObservable = new Observable<{[name: string]: number}>({});
 
 // Fires with the id of an object this user has just added from a selected face and selected (see

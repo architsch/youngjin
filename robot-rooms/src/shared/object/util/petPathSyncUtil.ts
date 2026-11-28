@@ -4,12 +4,12 @@ import PetBehavior from "../types/petBehavior";
 import PetPathSync from "../types/petPathSync";
 import NpcFacingUtil from "./npcFacingUtil";
 import ObjectPathUtil from "./objectPathUtil";
-import { PET_MAX_DEGREES_OFF_WAY } from "./petBehaviorUtil";
+import PetBehaviorUtil, { PET_MAX_DEGREES_OFF_WAY } from "./petBehaviorUtil";
 import PetBodyUtil from "./petBodyUtil";
 
 // A pet is off its way once its body has been this far from where its room has had it since its last beat, or has it
-// going soon; and, once the room is told so, for as long as its body goes on being any farther than that from where
-// the room is yet to have it.
+// going soon; and, once the room is told so, or while another body pushes it (which the room then sees it yield to at
+// once), as soon as it is any farther than this from where the room is yet to have it.
 const DRIFT_DISTANCE = 0.25;
 const CARRIED_DISTANCE = 0.02;
 // Soon: within a beat, by which the room may have the pet behind its body (see takeWaypoints), and this much more.
@@ -38,8 +38,8 @@ const PetPathSyncUtil =
 {
     create: (pos: Vec3): PetPathSync =>
     {
-        return {waypoints: [], next: 0, shownAt: {...pos}, revision: -1, turning: false, untold: 0, carried: false,
-            shownTrail: [{...pos}], trail: [], sinceTrail: 0};
+        return {waypoints: [], next: 0, shownAt: {...pos}, revision: -1, turning: false, speed: 0, untold: 0,
+            carried: false, shownTrail: [{...pos}], trail: [], sinceTrail: 0};
     },
     // Moves where the room has the pet on by a stretch of time, as each browser does.
     advance: (sync: PetPathSync, seconds: number): void =>
@@ -66,30 +66,35 @@ const PetPathSyncUtil =
         }
     },
     // The way to tell the room now, if it is to be told one, at each beat of the pet. Its own way, when it has set off
-    // on another, has stopped to turn to its way or has turned to it, or has gone as far as it was told: a stretch at a
-    // time, as far as the next point it stands and turns at (see PetBehavior.turning), where the room has it stand until
-    // it is told the next. And ahead of that, where its body has been since the last beat, whenever that was off the way
-    // the room plays: at first only where it is now, which the room takes it to in a beat's time, and from then on every
-    // point kept. pos: its middle, as physics has left it.
-    takeWaypoints: (sync: PetPathSync, b: PetBehavior, pos: Vec3): ObjectWaypoint[] | undefined =>
+    // on another, has stopped to turn to its way or has turned to it, goes on along it at another speed (see
+    // PetBehaviorUtil.getSpeed), or has gone as far as it was told: a stretch at a time, as far as the next point it
+    // stands and turns at (see PetBehavior.turning), where the room has it stand until it is told the next. And ahead of
+    // that, where its body has been since the last beat, whenever that was off the way the room plays: at first only
+    // where it is now, which the room takes it to in a beat's time, and from then on every point kept. pos: its middle,
+    // as physics has left it; pushed: whether another body has pushed it since its last beat (see
+    // PhysicsManager.isPushed).
+    takeWaypoints: (sync: PetPathSync, b: PetBehavior, pos: Vec3, pushed: boolean = false): ObjectWaypoint[] | undefined =>
     {
         const trail = takeTrail(sync, pos);
         const seconds = trail.reduce((total, point) => total + point.seconds, 0);
         // Told where its body had been, the room has it a beat behind that, coming the same way: only where it is yet to
         // have the pet tells whether the body has moved on of itself, or not at all.
         const shown = getShownWay(sync, seconds + LAG_MARGIN_SECONDS, !sync.carried);
-        const reach = sync.carried ? CARRIED_DISTANCE : DRIFT_DISTANCE;
+        const reach = (sync.carried || pushed) ? CARRIED_DISTANCE : DRIFT_DISTANCE;
         const offWay = trail.some(point => getDistanceToWay(point.pos, shown) > reach);
         sync.shownTrail = [{...sync.shownAt}];
         const going = b.path.length > 0 && !b.turning;
         const stretchDone = going && sync.untold > 0 && b.path.length <= sync.untold;
-        if (b.pathRevision == sync.revision && b.turning == sync.turning && !stretchDone && !offWay)
+        const speed = PetBehaviorUtil.getSpeed(b);
+        if (b.pathRevision == sync.revision && b.turning == sync.turning && speed == sync.speed && !stretchDone
+            && !offWay)
         {
             sync.carried = false;
             return undefined;
         }
         sync.revision = b.pathRevision;
         sync.turning = b.turning;
+        sync.speed = speed;
 
         const waypoints: ObjectWaypoint[] = [];
         if (offWay)
@@ -102,7 +107,7 @@ const PetPathSyncUtil =
             for (const feet of b.path.slice(0, count))
             {
                 const to = PetBodyUtil.getStandingPos(feet);
-                waypoints.push({pos: to, speed: getPace(from, to, b.speed)});
+                waypoints.push({pos: to, speed: getPace(from, to, speed)});
                 from = to;
             }
             sync.untold = b.path.length - count;

@@ -24,6 +24,8 @@ import VoxelPathUtil from "../../../shared/voxel/util/voxelPathUtil";
 import { COLLISION_LAYER_HEIGHT, HELPER_AGENT_NAME, HUB_ROOM_ID_KEYWORD, MAX_ROOM_X, MAX_ROOM_Y, MAX_ROOM_Z,
     OBJECT_MESSAGE_MAX_LENGTH, VOXEL_CELL_SIZE } from "../../../shared/system/sharedConstants";
 import { HEARING_DISTANCE } from "../../../shared/object/util/helperBehaviorUtil";
+import PetBehaviorUtil from "../../../shared/object/util/petBehaviorUtil";
+import PetListenerUtil, { PET_VIEW_DEGREES } from "../../../shared/object/util/petListenerUtil";
 import ServerRoomManager from "../../room/serverRoomManager";
 import OwnedRoomUtil from "../../room/util/ownedRoomUtil";
 import { AGENT_LOOK_MAX_PEOPLE, AGENT_TYPING_EXPIRATION_MS } from "../../system/serverConstants";
@@ -316,7 +318,7 @@ const AgentToolUtil =
             new SetObjectMetadataSignal(room.id, me.objectId, ObjectMetadataKeyEnumMap.SentMessage, text));
         if (said)
             AgentTypingUtil.stop(ctx);
-        return {saying: getSpeech(me) ?? "", ...(said ? describeHearing(ctx, room, me.transform.pos, text) : {})};
+        return {saying: getSpeech(me) ?? "", ...(said ? describeHearing(ctx, room, me, text) : {})};
     },
     // Shows the agent writing a line, or no longer, as a person's browser does (see AgentTypingUtil).
     typing: async (ctx: AgentUserContext, typing: boolean): Promise<object> =>
@@ -466,8 +468,9 @@ function getSpeech(obj: AddObjectSignal): string | undefined
     return text.length > 0 ? MessageLinkUtil.withControlsInWords(text) : undefined;
 }
 
-// Whether a guide or a pet in the room heard a line, which an agent can't otherwise tell from one slow to answer.
-function describeHearing(ctx: AgentUserContext, room: Room, myPos: Vec3, text: string): object
+// Whether a guide or a pet in the room heard a line, which an agent can't otherwise tell from one slow to answer, and
+// why none did, where facing a pet would have made it hear.
+function describeHearing(ctx: AgentUserContext, room: Room, me: AddObjectSignal, text: string): object
 {
     if (text.trim().length == 0)
         return {};
@@ -478,6 +481,15 @@ function describeHearing(ctx: AgentUserContext, room: Room, myPos: Vec3, text: s
     if (listener != undefined)
         return {heardBy: listener.name, note: "It answers in a few seconds: look shows it thinking until then, and "
             + "whats_new brings its answer."};
+    const myPos = me.transform.pos;
+    const unfaced = PetListenerUtil.findUnfaced(room, text.trim(), myPos, Vector3DUtil.scale(me.transform.dir, -1));
+    if (unfaced != undefined)
+    {
+        return {note: `${unfaced.name} didn't hear you: a pet hears only someone who faces it, no more than `
+            + `${PET_VIEW_DEGREES} degrees off the way they face. Turn to it with face, and say it again`
+            + `${PetBehaviorUtil.mentions(text, unfaced.name) ? " once it is in front of you: called by its name, it "
+                + "comes to you" : ""}.`};
+    }
     const guides = HelperAgentUtil.getHelpers(room.id);
     if (guides.length == 0)
         return {};

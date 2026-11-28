@@ -5,6 +5,7 @@ import { UserTypeEnumMap } from "../../../shared/user/types/userType";
 import { InventoryItemTypeEnumMap } from "../../../shared/inventory/types/inventoryItemType";
 import { CHEAT_DOLLARS } from "../../../shared/system/sharedConstants";
 import EncodableRaw4ByteNumber from "../../../shared/networking/types/encodableRaw4ByteNumber";
+import { IS_PUBLIC_SITE } from "../../system/serverConstants";
 import DBInventoryUtil from "../../db/util/dbInventoryUtil";
 import DBUserUtil from "../../db/util/dbUserUtil";
 import ServerInventoryManager from "../../inventory/serverInventoryManager";
@@ -87,13 +88,14 @@ async function handleFastForwardDailyRewardClock(user: User, params: UserCommand
     await DBInventoryUtil.fastForwardLoginRewardClock(user.id);
 }
 
-// The cheat code, for testing what dollars buy: a dev server's alone, for whoever asks there. Its word is how many times
-// over CHEAT_DOLLARS it gives (once, given none), never taking the count past what InventorySignal can send.
+// The cheat code, for testing what dollars buy: a dev server's and staging's alone, for whoever types it there (agents
+// have no debug panel). Its word is how many times over CHEAT_DOLLARS it gives (once, given none), never taking the
+// count past what InventorySignal can send.
 function handleGrantCheatDollars(ctx: UserContext, words: string[], params: UserCommandSignal): void
 {
-    if (process.env.MODE != "dev")
+    if (IS_PUBLIC_SITE)
     {
-        LogUtil.log("Cheats are for dev servers alone", {params, userID: ctx.user.id}, "high", "error");
+        LogUtil.log("Cheats are not for the live server", {params, userID: ctx.user.id}, "high", "error");
         return;
     }
     const multiplier = (words[1] == undefined) ? 1 : (/^\d+$/.test(words[1]) ? Number(words[1]) : 0);

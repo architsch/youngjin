@@ -74,7 +74,9 @@ import DoorObjectTypeConfig, { ENTERING_STRIDE_LENGTH,
 import Vec3 from "../../../src/shared/math/types/vec3";
 import Geometry3DUtil from "../../../src/shared/math/util/geometry3DUtil";
 import PhysicsColliderStateUtil from "../../../src/shared/physics/util/physicsColliderStateUtil";
-import { PLAYER_HEIGHT, PLAYER_RADIUS_XZ } from "../../../src/shared/object/types/objectTypeConfig/playerObjectTypeConfig";
+import PlayerObjectTypeConfig, { PLAYER_HEIGHT,
+    PLAYER_RADIUS_XZ } from "../../../src/shared/object/types/objectTypeConfig/playerObjectTypeConfig";
+import PhysicsManager from "../../../src/shared/physics/physicsManager";
 import Voxel from "../../../src/shared/voxel/types/voxel";
 import { LOGIN_REWARD_DOLLARS, HOUR_IN_MS, MINUTE_IN_MS, NUM_VOXEL_COLS, OBJECT_MESSAGE_MAX_LENGTH,
     PLAYER_MESSAGE_EXPIRATION_MS, PLAYER_SHAPE_PRICE_DOLLARS, VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
@@ -133,7 +135,12 @@ import PetLineMap from "../../../src/shared/object/maps/petLineMap";
 // What pets chat in, as the server has it.
 import "../../../src/server/agent/data/petLines";
 import { PET_REACTION_MS } from "../../../src/shared/object/util/petBehaviorUtil";
+import { PET_VIEW_DEGREES } from "../../../src/shared/object/util/petListenerUtil";
 import PetPlayUtil from "../../../src/server/object/util/petPlayUtil";
+import PetShareServerUtil from "../../../src/server/object/util/petShareServerUtil";
+import PetObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/petObjectTypeConfig";
+import PetNeedsUtil from "../../../src/shared/object/util/petNeedsUtil";
+import PetShareUtil from "../../../src/shared/object/util/petShareUtil";
 import DBUserWriteQueueUtil from "../../../src/server/db/util/dbUserWriteQueueUtil";
 import PetShownState from "../../../src/shared/object/types/petShownState";
 import DoorEntranceUtil from "../../../src/shared/object/util/doorEntranceUtil";
@@ -141,7 +148,7 @@ import PetBodyUtil from "../../../src/shared/object/util/petBodyUtil";
 import PetIdentityUtil, { PET_COLOR_PALETTE_NAME } from "../../../src/shared/object/util/petIdentityUtil";
 import { ColorPaletteMap } from "../../../src/shared/math/maps/colorPaletteMap";
 import PetOwnerUtil from "../../../src/shared/object/util/petOwnerUtil";
-import PetRecordUtil from "../../../src/shared/object/util/petRecordUtil";
+import PetRecordUtil, { MAX_PETS_PER_USER } from "../../../src/shared/object/util/petRecordUtil";
 import PetSaleUtil from "../../../src/shared/object/util/petSaleUtil";
 import PetShownStateUtil, { PET_BATTERY_LEVELS, PET_RUST_LEVELS } from "../../../src/shared/object/util/petShownStateUtil";
 import { PET_BATTERY_PRICE_DOLLARS, PET_PRICE_DOLLARS,
@@ -1528,6 +1535,7 @@ describe("AI agents", () => {
             for (let i = 0; i < count; ++i)
             {
                 flush(1);
+                PetShareServerUtil.stepAll();
                 PetPlayUtil.stepAll(0.2);
             }
         };
@@ -1658,6 +1666,50 @@ describe("AI agents", () => {
             expect(PetBodyUtil.isClear(room, pet.transform.pos)).toBe(true);
         });
 
+        it("an agent's pets past its share of a room crowded with owners go out to wait, and come back in as they were once there is room", async () => {
+            const agent = await arriveAgent("Keeper");
+            agent.inventory[DOLLAR] = MAX_PETS_PER_USER * PET_PRICE_DOLLARS;
+            const ids: string[] = [];
+            // A flush apart, so that they came in one after another.
+            for (let i = 0; i < MAX_PETS_PER_USER; ++i)
+            {
+                ids.push((await AgentPetUtil.generate(agent, {name: `Rex ${i}`, on: FLOOR}) as any).generated.id);
+                stepPets(1);
+            }
+            const room = roomOf(agent);
+            expect(PetShareUtil.countIn(room, agent.user.id)).toBe(MAX_PETS_PER_USER);
+            // The first in takes a blast, which it still shows the harm of once it is back.
+            PetPlayUtil.blast(room, room.objectById[ids[0]], {x: 0, y: 0, z: 0});
+            const health = PetPlayUtil.getNeeds(room, ids[0])!.health;
+            expect(health).toBeLessThan(1);
+
+            const places = ObjectCategoryConfigMap.getMaxCountPerRoom(PetObjectTypeConfig.category);
+            const owners: ConnectedUser[] = [];
+            for (let i = 1; i <= Math.floor(places / MAX_PETS_PER_USER); ++i)
+            {
+                owners.push(await joinHuman(`Owner${i}`, room.id, {[ObjectMetadataKeyEnumMap.Pets]: PetRecordUtil.encode([
+                    {petId: `petOWN0${i}`, needs: PetNeedsUtil.getFresh(), identity: {name: "Pal", fixedHealthLevel: 0,
+                        fixedEnergyLevel: 0, colorIndex: 0, traits: {dependence: 1, sociability: 1, aggressiveness: 1,
+                            bravery: 1, curiosity: 1, zodiac: 0}}}])}));
+            }
+            const share = PetShareUtil.getShare(room);
+            expect(share).toBeLessThan(MAX_PETS_PER_USER);
+            stepPets(5);
+            expect(PetShareUtil.countIn(room, agent.user.id)).toBe(share);
+            expect(room.objectById[ids[0]]).toBeUndefined();
+            expect(recordsOf(agent)).toHaveLength(MAX_PETS_PER_USER);
+            expect(Math.abs(recordsOf(agent).find(record => record.petId == ids[0])!.needs.health - health)).toBeLessThan(0.01);
+
+            // Someone leaves: there is room again.
+            await harness.disconnectUser(owners[0]);
+            for (let i = 0; i < 400 && room.objectById[ids[0]] == undefined; ++i)
+                stepPets(1);
+            expect(Math.abs(PetPlayUtil.getNeeds(room, ids[0])!.health - health)).toBeLessThan(0.01);
+            for (let i = 0; i < 400 && PetShareUtil.countIn(room, agent.user.id) < MAX_PETS_PER_USER; ++i)
+                stepPets(1);
+            expect(PetShareUtil.countIn(room, agent.user.id)).toBe(MAX_PETS_PER_USER);
+        });
+
         it("say tells which pet heard it, and whats_new brings what the pet answers, as a pet's words", async () => {
             const agent = await arriveAgent("Keeper");
             agent.inventory[DOLLAR] = PET_PRICE_DOLLARS;
@@ -1685,6 +1737,30 @@ describe("AI agents", () => {
             for (const said of speech.filter(event => event.whoIsPet).map(event => event.text ?? ""))
                 expect(fixedLines.some(line => said.includes(line)), said).toBe(true);
             expect((AgentToolUtil.look(agent) as any).pets.find((pet: any) => pet.id == id)).toBeDefined();
+        });
+
+        it(`say tells which pet missed it for not being faced, ${PET_VIEW_DEGREES} degrees off at most, and how to be `
+            + "heard", async () => {
+            const agent = await arriveAgent("Keeper");
+            agent.inventory[DOLLAR] = PET_PRICE_DOLLARS;
+            const {id} = (await AgentPetUtil.generate(agent, {name: "Rex", on: FLOOR}) as any).generated;
+            stepPets(5);
+            const headingTo = (sign: number) => {
+                const roomID = ServerRoomManager.currentRoomIDByUserID[agent.user.id];
+                const pet = ServerRoomManager.roomRuntimeMemories[roomID].room.objectById[id].transform.pos;
+                const me = positionOf(agent);
+                return AgentGridUtil.getHeading({x: sign * (pet.x - me.x), y: 0, z: sign * (pet.z - me.z)});
+            };
+
+            await flushUntil(AgentToolUtil.face(agent, {direction: headingTo(-1)}));
+            const unheard = await AgentToolUtil.say(agent, "Rex, hello") as any;
+            expect(unheard.heardBy).toBeUndefined();
+            expect(unheard.note).toContain("Rex didn't hear you");
+            expect(unheard.note).toContain(`no more than ${PET_VIEW_DEGREES} degrees off`);
+            expect(unheard.note).toContain("comes to you");
+
+            await flushUntil(AgentToolUtil.face(agent, {direction: headingTo(1)}));
+            expect(await AgentToolUtil.say(agent, "Rex, are you there?")).toMatchObject({heardBy: "Rex"});
         });
     });
 
@@ -2103,6 +2179,26 @@ describe("AI agents", () => {
 
             expect(positionOf(agent)).toEqual(rested);
             expect(receivedSignals(human).filter(({signalType}) => signalType == "setObjectTransformSignal")).toEqual([]);
+        });
+
+        it("pushes an agent at rest that a person stands in at once, and the room sees it go", async () => {
+            const human = await joinHuman("Alice");
+            const agent = await arriveAgent("Bot-1");
+            flush(10);
+            const rested = positionOf(agent);
+            // The person just east of it, half into its body.
+            const player = harness.getPlayerObject(human.user.id)!;
+            Object.assign(player.transform.pos, {...rested, x: rested.x + PLAYER_RADIUS_XZ});
+            PhysicsManager.setObjectTransform(roomOf(human).id, player.objectId, player.transform, true);
+            receivedSignals(human);
+
+            flush(1);
+
+            // Farther than a frame's step of the push would take a body at rest.
+            const pushSpeed = PlayerObjectTypeConfig.components.spawnedByAny.collider.outgoingSoftCollisionForceLimit!.x;
+            expect(positionOf(agent).x).toBeLessThan(rested.x - 0.25 * pushSpeed * 0.2);
+            expect(receivedSignals(human).some(({signalType, signal}) => signalType == "setObjectTransformSignal"
+                && signal.objectId == playerIdOf(agent))).toBe(true);
         });
 
         it("walk_to takes the agent across the room, to the row, column and layer given", async () => {

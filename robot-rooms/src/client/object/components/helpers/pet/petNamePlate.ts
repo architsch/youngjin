@@ -17,17 +17,19 @@ import PetPlateDrawUtil, { PET_PLATE_HEIGHT, PET_PLATE_SPLIT_ROW, PET_PLATE_WIDT
 import InstancedMeshGraphics from "../../instancedMeshGraphics";
 
 const GEOMETRY_ID = "Square";
-// One texture for every pet's printing: a cell each, a plate large.
-const ATLAS_SIZE = 2048;
-const NUM_ATLAS_COLS = Math.floor(ATLAS_SIZE / PET_PLATE_WIDTH);
-const NUM_ATLAS_ROWS = Math.floor(ATLAS_SIZE / PET_PLATE_HEIGHT);
+// One texture for every pet's printing, in cells a plate large: one for each pet a room can hold at once, living or
+// scrap, and one for the word all battery indicators share.
+const ATLAS_WIDTH = 2048;
+const NUM_ATLAS_COLS = Math.floor(ATLAS_WIDTH / PET_PLATE_WIDTH);
+const NUM_ATLAS_ROWS = Math.ceil((getMaxPetsPerRoom() + 1) / NUM_ATLAS_COLS);
+const ATLAS_HEIGHT = NUM_ATLAS_ROWS * PET_PLATE_HEIGHT;
 // Every pet's word over a battery indicator is one drawing.
 const LABEL_KEY = "label";
 // A plate's share of its height above where it is parted: its model and barcode print in the body's ink (see
 // PetCompositionUtil.getPrintInk), the name in its box below in the label's.
 const SPLIT_SHARE = PET_PLATE_SPLIT_ROW / PET_PLATE_HEIGHT;
 
-const materialParams = new InstancedTexturePackMaterialParams("pet_plate", ATLAS_SIZE, ATLAS_SIZE,
+const materialParams = new InstancedTexturePackMaterialParams("pet_plate", ATLAS_WIDTH, ATLAS_HEIGHT,
     PET_PLATE_WIDTH, PET_PLATE_HEIGHT, "dynamicEmpty", -1, -1,
     true /* see-through around the printing */, "linear" /* lettering (see TextureFilterType) */);
 // Each print is one ink, so the atlas holds only its coverage.
@@ -179,11 +181,15 @@ function getBand(print: {offset: Vec3, dir: Vec3, size: Vec3}, fromTop: number, 
         size: {...size, y: (toTop - fromTop) * size.y}};
 }
 
-// Every pet a room can hold at once, living or scrap, prints its own: each plate in two parts.
+// Every pet a room can hold at once prints its own: each plate in two parts.
 function getMaxPrintsPerRoom(): number
 {
-    const printsPerPet = 2 * PetCompositionUtil.getPlates().length + PetCompositionUtil.getBatteryLabels().length;
-    return printsPerPet * [ObjectCategoryEnumMap.Pet, ObjectCategoryEnumMap.ServerPet, ObjectCategoryEnumMap.PetScrap]
+    return (2 * PetCompositionUtil.getPlates().length + PetCompositionUtil.getBatteryLabels().length) * getMaxPetsPerRoom();
+}
+
+function getMaxPetsPerRoom(): number
+{
+    return [ObjectCategoryEnumMap.Pet, ObjectCategoryEnumMap.ServerPet, ObjectCategoryEnumMap.PetScrap]
         .reduce((count, category) => count + ObjectCategoryConfigMap.getMaxCountPerRoom(category), 0);
 }
 

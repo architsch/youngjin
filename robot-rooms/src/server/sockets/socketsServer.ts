@@ -29,6 +29,7 @@ import CannonUtil from "../object/util/cannonUtil";
 import CannonBallUtil from "../object/util/cannonBallUtil";
 import PetPathServerUtil from "../object/util/petPathServerUtil";
 import PetPlayUtil from "../object/util/petPlayUtil";
+import PetShareServerUtil from "../object/util/petShareServerUtil";
 
 let io: socketIO.Server;
 let signalProcessingInterval: ReturnType<typeof setInterval>;
@@ -116,15 +117,16 @@ const SocketsServer =
             }
         });
 
-        // Signals are batched and flushed on an interval. Agents' bodies, pets, dollar bills, cannon balls, cannons and
-        // walking helpers move first (pets ahead of the balls that throw them; balls ahead of the cannons that fire them,
-        // so that a new one flies from the next flush, and ahead of the helpers they bounce off, which browsers fly them
-        // past where each was last shown), and messages and agents' typing whose time is up are cleared, so that their
-        // moves and clears go out with it.
+        // Signals are batched and flushed on an interval. Agents' bodies, pets (once those over their owners' share of a
+        // room are sent out), dollar bills, cannon balls, cannons and walking helpers move first (pets ahead of the balls
+        // that throw them; balls ahead of the cannons that fire them, so that a new one flies from the next flush, and
+        // ahead of the helpers they bounce off, which browsers fly them past where each was last shown), and messages and
+        // agents' typing whose time is up are cleared, so that their moves and clears go out with it.
         let lastFlushAt = Date.now();
         signalProcessingInterval = setInterval(() => {
             const now = Date.now();
             AgentBodyUtil.stepAll((now - lastFlushAt) / 1000);
+            PetShareServerUtil.stepAll();
             PetPathServerUtil.stepAll((now - lastFlushAt) / 1000);
             PetPlayUtil.stepAll((now - lastFlushAt) / 1000);
             PetChatUtil.stepAll();

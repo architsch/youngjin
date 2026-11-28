@@ -15,11 +15,12 @@ const GUST_FRIGHT_INTERVAL_MS = 4000;
 // The frights a room gives its pets that nobody tells whoever plays them (see PetBehaviorUtil.expose).
 const PetFrightUtil =
 {
-    // Where a fan's wind has hold of a body (a player who can be seen, or a pet) and frightens anew, as their middles.
-    // frightenedAt: when each body's being caught last did, which the caller keeps for the room.
-    findGusts: (room: Room, now: number, frightenedAt: Map<string, number>): Vec3[] =>
+    // Where a fan's wind has hold of a body (a player who can be seen, or a pet) and frightens anew, as their middles,
+    // with whose body it is: a pet takes no fright at its own bouncing. frightenedAt: when each body's being caught last
+    // did, which the caller keeps for the room.
+    findGusts: (room: Room, now: number, frightenedAt: Map<string, number>): {objectId: string, at: Vec3}[] =>
     {
-        const gusts: Vec3[] = [];
+        const gusts: {objectId: string, at: Vec3}[] = [];
         if (!PhysicsManager.hasRoom(room.id) || PhysicsManager.physicsRooms[room.id].forceEmitterIds.size == 0)
             return gusts;
         const playerTypeIndex = ObjectTypeConfigMap.getIndexByType("Player");
@@ -33,7 +34,7 @@ const PetFrightUtil =
             if (Vector3DUtil.length(PhysicsManager.getPush(room.id, box)) >= GUST_MIN_PUSH)
             {
                 frightenedAt.set(objectId, now);
-                gusts.push({...obj.transform.pos});
+                gusts.push({objectId, at: {...obj.transform.pos}});
             }
         }
         for (const objectId of [...frightenedAt.keys()])

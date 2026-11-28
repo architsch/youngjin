@@ -7,14 +7,15 @@
  * reacting only a moment after, turning to its way before it goes, going up to someone (to hug them, or at their call)
  * straight for a little way off where they are now and round a wall between, and keeping that far off them, setting off on
  * any way from where it stands, its way told a stretch at a time, its body told as where it has been once physics has it
- * off that way, backing off from a pet it chats with right against it, staying turned to whom it speaks to while its
- * words are up, keeping quiet between its doings, its words up long after they are read and its face
+ * off that way, backing off from a pet it chats with right against it, hopping for joy at a happy moment of any kind, the
+ * oftener the more sociable, staying turned to whom it speaks to while its words are up, keeping quiet between its doings, its words up long after they are read and its face
  * in their mood a while after, asleep with its eyes shut, its lines varied, seldom repeated and now and then on a
  * writing, and turning to and answering whoever speaks to it); ways that climb two blocks for a pet and one for a
  * player, up and down a stair, and farther the more curious it is; how it looks (its rust, its name's labels);
  * coming in after its owner, out of the door they came by; and,
  * through the real server modules: buying one, bringing it in again for nothing, reporting, selling, dying and its
- * scrap, injecting a battery and a wrench, an admin's room pets, a cannon that turns after no pet, a fan that throws a
+ * scrap, injecting a battery and a wrench, an admin's room pets, a room's places for pets shared among the owners in it,
+ * a cannon that turns after no pet, a fan that throws a
  * pet up, and a user's record
  * surviving leaving, coming back, a row that can't be read and a shutdown.
  */
@@ -31,11 +32,14 @@ import DollarBillFlightUtil from "../../../src/server/inventory/util/dollarBillF
 import CannonUtil from "../../../src/server/object/util/cannonUtil";
 import PetPlayUtil from "../../../src/server/object/util/petPlayUtil";
 import PetServerUtil from "../../../src/server/object/util/petServerUtil";
+import PetShareServerUtil from "../../../src/server/object/util/petShareServerUtil";
 import ServerObjectManager from "../../../src/server/object/serverObjectManager";
 import ServerRoomManager from "../../../src/server/room/serverRoomManager";
 import ServerUserManager from "../../../src/server/user/serverUserManager";
 import { InventoryItemTypeEnumMap } from "../../../src/shared/inventory/types/inventoryItemType";
+import BufferState from "../../../src/shared/networking/types/bufferState";
 import EncodableByteString from "../../../src/shared/networking/types/encodableByteString";
+import EncodingUtil from "../../../src/shared/networking/util/encodingUtil";
 import ObjectCategoryConfigMap from "../../../src/shared/object/maps/objectCategoryConfigMap";
 import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfigMap";
 import PetLineMap, { PET_LINES_ASSET_PATH } from "../../../src/shared/object/maps/petLineMap";
@@ -51,7 +55,8 @@ import CannonObjectTypeConfig from "../../../src/shared/object/types/objectTypeC
 import FanObjectTypeConfig, { FAN_SETTINGS } from "../../../src/shared/object/types/objectTypeConfig/fanObjectTypeConfig";
 import PetObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/petObjectTypeConfig";
 import PetScrapObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/petScrapObjectTypeConfig";
-import { PLAYER_HEIGHT } from "../../../src/shared/object/types/objectTypeConfig/playerObjectTypeConfig";
+import PlayerObjectTypeConfig, { PLAYER_HEIGHT,
+    PLAYER_RADIUS_XZ } from "../../../src/shared/object/types/objectTypeConfig/playerObjectTypeConfig";
 import ServerPetObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/serverPetObjectTypeConfig";
 import { PetActionEnumMap } from "../../../src/shared/object/types/petAction";
 import PetBehavior from "../../../src/shared/object/types/petBehavior";
@@ -64,6 +69,7 @@ import { PetSpeechToneEnumMap } from "../../../src/shared/object/types/petSpeech
 import PetSurroundings from "../../../src/shared/object/types/petSurroundings";
 import RemoveObjectSignal from "../../../src/shared/object/types/removeObjectSignal";
 import SetObjectMetadataSignal from "../../../src/shared/object/types/setObjectMetadataSignal";
+import SetObjectPathSignal, { PATH_SPEED_STEP } from "../../../src/shared/object/types/setObjectPathSignal";
 import AdminPrefsUtil from "../../../src/shared/object/util/adminPrefsUtil";
 import CannonAimUtil from "../../../src/shared/object/util/cannonAimUtil";
 import CannonStateUtil from "../../../src/shared/object/util/cannonStateUtil";
@@ -71,10 +77,11 @@ import ObjectUpdateUtil from "../../../src/shared/object/util/objectUpdateUtil";
 import PetBehaviorUtil, { PET_ANSWER_WAIT_MS, PET_APPROACH_DISTANCE, PET_APPROACH_SLACK, PET_ATTACK_DAMAGE_RATE,
     PET_ATTACK_REACH, PET_BLAST_DAMAGE_HOURS,
     PET_BLAST_FRIGHT, PET_CHARGE_STOP_DISTANCE, PET_CURIOSITY_PULL, PET_DYING_HOURS, PET_DYING_LEASH, PET_EDIT_VIEW_DISTANCE,
-    PET_ENERGY_HOURS, PET_ENTERING_TIMEOUT_MS, PET_FRIGHT_RADIUS, PET_HEALTH_HOURS, PET_HURRIED_TURN_RATE,
-    PET_LEASH_BY_DEPENDENCE, PET_MAX_DEGREES_OFF_WAY, PET_MOOD_LINGER_MS, PET_PANIC_START, PET_PANIC_STOP,
-    PET_REACTION_MS, PET_START_MS, PET_TALK_MIN_SPACE, PET_TALK_SPACE, PET_TURN_RATE,
-    PET_WRENCH_HEALTH } from "../../../src/shared/object/util/petBehaviorUtil";
+    PET_ENERGY_HOURS, PET_ENTERING_TIMEOUT_MS, PET_FRIGHT_RADIUS_BY_BRAVERY, PET_HEALTH_HOURS, PET_HURRIED_TURN_RATE,
+    PET_JOY_HOP_CHANCE_BY_SOCIABILITY, PET_LEASH_BY_DEPENDENCE, PET_MAX_DEGREES_OFF_WAY, PET_MOOD_LINGER_MS,
+    PET_PANIC_START, PET_PANIC_STOP, PET_POWERLESS_PACE, PET_REACTION_MS, PET_START_MS, PET_TALK_MIN_SPACE, PET_TALK_SPACE,
+    PET_TURN_RATE,
+    PET_WIND_BOUNCE_MS, PET_WIND_BOUNCES, PET_WRENCH_HEALTH } from "../../../src/shared/object/util/petBehaviorUtil";
 import MessageLinkUtil from "../../../src/shared/object/util/messageLinkUtil";
 import NpcFacingUtil from "../../../src/shared/object/util/npcFacingUtil";
 import PetLine from "../../../src/shared/object/types/petLine";
@@ -93,13 +100,14 @@ import PetInjectionUtil from "../../../src/shared/object/util/petInjectionUtil";
 import PetNeedsUtil from "../../../src/shared/object/util/petNeedsUtil";
 import PetRecordUtil, { MAX_PETS_PER_USER } from "../../../src/shared/object/util/petRecordUtil";
 import PetSaleUtil, { PET_SALE_PRICE_STEPS } from "../../../src/shared/object/util/petSaleUtil";
+import PetShareUtil from "../../../src/shared/object/util/petShareUtil";
 import PetShownStateUtil, { PET_BATTERY_LEVELS,
     PET_RUST_LEVELS } from "../../../src/shared/object/util/petShownStateUtil";
 import PetSurroundingsUtil from "../../../src/shared/object/util/petSurroundingsUtil";
 import PetTypeConfigUtil from "../../../src/shared/object/util/petTypeConfigUtil";
 import { NUM_ZODIAC_SIGNS } from "../../../src/shared/object/util/petZodiacUtil";
-import { PET_BODY_HEIGHT, PET_BODY_WIDTH,
-    PET_CLIMB_LAYERS } from "../../../src/shared/graphics/mesh/composition/types/compositionConstants/petCompositionConstants";
+import { PET_BODY_HEIGHT, PET_BODY_WIDTH, PET_CLIMB_LAYERS,
+    PET_HITBOX_WIDTH } from "../../../src/shared/graphics/mesh/composition/types/compositionConstants/petCompositionConstants";
 import PhysicsManager from "../../../src/shared/physics/physicsManager";
 import Vec3 from "../../../src/shared/math/types/vec3";
 import Room from "../../../src/shared/room/types/room";
@@ -302,10 +310,55 @@ function liveMoving(b: PetBehavior, seconds: number, beatSeconds: number = 0.2, 
     return said;
 }
 
+// A fan's wind bounces a pet this high wherever it lifts it, bringing it down every so many seconds.
+const BOUNCE_HEIGHT = 3 * COLLISION_LAYER_HEIGHT;
+const BOUNCE_SECONDS = 1.2;
+
+// Time passes for a pet whose body goes where it steers it, as liveMoving has it, and which a fan's wind bounces wherever
+// it lifts it (see isLiftedAt), on a floor of PET_FLOOR's height: until it sets off on a way while it stands in the wind,
+// if untilSettingOff. How many times it had come down in the wind as it did, if it did; and what it said meanwhile, each
+// line once.
+function liveInWind(b: PetBehavior, seconds: number, untilSettingOff: boolean = false):
+    {bouncesBeforeSettingOff: number | undefined, said: string[]}
+{
+    const BEAT_SECONDS = 0.2;
+    const STEPS_A_BEAT = 10;
+    const said: string[] = [];
+    let windSeconds: number | undefined = undefined;
+    let bouncesBeforeSettingOff: number | undefined = undefined;
+    for (let elapsed = 0; elapsed < seconds - 1e-9; elapsed += BEAT_SECONDS)
+    {
+        const floor = {...b.at, y: PET_FLOOR.y};
+        windSeconds = !isLiftedAt(PetBodyUtil.getStandingPos(floor)) ? undefined
+            : (windSeconds == undefined) ? 0 : windSeconds + BEAT_SECONDS;
+        b.at = (windSeconds == undefined) ? floor
+            : {...floor, y: floor.y + BOUNCE_HEIGHT * Math.abs(Math.sin(Math.PI * windSeconds / BOUNCE_SECONDS))};
+        const standing = b.path.length == 0;
+        vi.setSystemTime(Date.now() + 1000 * BEAT_SECONDS);
+        PetBehaviorUtil.update(b, surroundings(), BEAT_SECONDS);
+        if (b.saying.length > 0 && said[said.length - 1] != b.saying)
+            said.push(b.saying);
+        if (standing && b.path.length > 0 && windSeconds != undefined && bouncesBeforeSettingOff == undefined)
+        {
+            bouncesBeforeSettingOff = Math.floor(windSeconds / BOUNCE_SECONDS + 1e-9);
+            if (untilSettingOff)
+                break;
+        }
+        for (let step = 0; step < STEPS_A_BEAT; ++step)
+        {
+            const velocity = PetBehaviorUtil.steer(b, BEAT_SECONDS / STEPS_A_BEAT);
+            b.at = {x: b.at.x + velocity.x * BEAT_SECONDS / STEPS_A_BEAT, y: b.at.y,
+                z: b.at.z + velocity.z * BEAT_SECONDS / STEPS_A_BEAT};
+        }
+    }
+    return {bouncesBeforeSettingOff, said};
+}
+
 // The clock moved on, then a flush, as SocketsServer's interval makes them.
 function flush(): void
 {
     vi.setSystemTime(Date.now() + SIGNAL_BATCH_SEND_INTERVAL);
+    PetShareServerUtil.stepAll();
     PetPlayUtil.stepAll(FLUSH_SECONDS);
     CannonUtil.stepAll(FLUSH_SECONDS);
 }
@@ -557,23 +610,68 @@ describe("how a pet behaves", () => {
         expect(b.dead).toBe(false);
     });
 
-    it("out of battery stands where it is, shows it, and asks for a battery until it is given one", () => {
-        const b = behave(identity(), {energy: 0.0001});
-        live(b, 30);
+    it(`out of battery only wanders, going and turning at about ${PET_POWERLESS_PACE * 100}% of its pace, shows it, and `
+        + "asks for a battery until it is given one", async () => {
+        const owner = await join("an-owner", OWNER_SPOT);
+        const plea = {text: PetLineMap.getPowerlessLine().text, tone: PetSpeechToneEnumMap.Powerless};
+        // Time passes for it as liveMoving has it: it only stands and wanders, going no faster than its share of its way's
+        // speed, kept to a speed a way is told in, nor turning faster than its share of its rate, and says it needs a
+        // battery and nothing else. How far it went, the most of that speed it went at, and whether it asked.
+        const crawl = (b: PetBehavior, seconds: number) => {
+            const STEP_SECONDS = 0.02;
+            let travelled = 0, fastest = 0, asked = false;
+            for (let elapsed = 0; elapsed < seconds - 1e-9; elapsed += 0.2)
+            {
+                vi.setSystemTime(Date.now() + 200);
+                PetBehaviorUtil.update(b, surroundings(), 0.2);
+                expect([A.Idle, A.Wander]).toContain(b.action);
+                if (b.saying.length > 0)
+                    expect({text: b.saying, tone: b.tone}).toEqual(plea);
+                asked ||= b.saying.length > 0;
+                const slow = PetBehaviorUtil.getSpeed(b);
+                expect(Math.abs(slow - PET_POWERLESS_PACE * b.speed)).toBeLessThanOrEqual(PATH_SPEED_STEP / 2 + 1e-9);
+                expect(Number.isInteger(slow / PATH_SPEED_STEP)).toBe(true);
+                for (let step = 0; step < 10; ++step)
+                {
+                    const facing = b.facing;
+                    const velocity = PetBehaviorUtil.steer(b, STEP_SECONDS);
+                    const speed = Math.hypot(velocity.x, velocity.z);
+                    expect(speed).toBeLessThanOrEqual(slow + 1e-9);
+                    expect(Math.abs(NpcFacingUtil.getTurn(facing, b.facing)))
+                        .toBeLessThanOrEqual(PET_POWERLESS_PACE * PET_TURN_RATE * STEP_SECONDS + 1e-9);
+                    fastest = Math.max(fastest, speed / slow);
+                    travelled += speed * STEP_SECONDS;
+                    b.at = {x: b.at.x + velocity.x * STEP_SECONDS, y: b.at.y, z: b.at.z + velocity.z * STEP_SECONDS};
+                }
+            }
+            return {travelled, fastest, asked};
+        };
+
+        // Beside its owner, it strolls off now and then.
+        const b = behave(identity("Rex", {curiosity: TOP_LEVEL}), {energy: 0.0001}, owner.user.id);
+        live(b, 1);
         expect(PetBehaviorUtil.isPowerless(b)).toBe(true);
         const shown = PetBehaviorUtil.getShownState(b);
         expect(shown.powerless).toBe(true);
         expect(shown.batteryLevel).toBe(0);
-        expect(b.action).toBe(A.Idle);
-        expect(b.path).toEqual([]);
-        expect(PetBehaviorUtil.steer(b, 0.016)).toEqual({x: 0, y: 0, z: 0});
-        // It says that, and nothing else.
-        expect(live(b, 60)).toEqual([{text: PetLineMap.getPowerlessLine().text, tone: PetSpeechToneEnumMap.Powerless}]);
+        const strolled = crawl(b, 120);
+        expect(strolled.travelled).toBeGreaterThan(0);
+        expect(strolled.fastest).toBeCloseTo(1, 9);
+        expect(strolled.asked).toBe(true);
 
+        // Far from its owner, it goes after them, as slowly and without a word on it.
+        const ownerFeet = {x: OWNER_SPOT.x, y: 0, z: OWNER_SPOT.z};
+        const c = behave(identity("Rex", {dependence: TOP_LEVEL}), {energy: 0}, owner.user.id,
+            {x: OWNER_SPOT.x + 7, y: 0, z: OWNER_SPOT.z});
+        expect(crawl(c, 60).fastest).toBeCloseTo(1, 9);
+        expect(Math.hypot(c.at.x - ownerFeet.x, c.at.z - ownerFeet.z)).toBeLessThan(PET_LEASH_BY_DEPENDENCE[TOP_LEVEL] + 2);
+
+        // Charged, it goes at its pace again.
         PetBehaviorUtil.inject(b, surroundings(), PetInjectionEnumMap.Battery);
         expect(b.needs.energy).toBe(1);
         expect(PetBehaviorUtil.isPowerless(b)).toBe(false);
         expect(PetBehaviorUtil.getShownState(b).batteryLevel).toBe(PET_BATTERY_LEVELS);
+        expect(PetBehaviorUtil.getSpeed(b)).toBe(b.speed);
     });
 
     it(`with under ${PET_DYING_HOURS} hours of health left says it is dying, and a wrench mends a third of its health`, () => {
@@ -732,6 +830,59 @@ describe("how a pet behaves", () => {
         expect(b.facing).toBe(270);
     });
 
+    it("hops for joy at a happy moment of any kind, the oftener the more sociable it is: while its glad words are read, "
+        + "in a chat until its next line, and at no other line", () => {
+        const shares: number[] = [];
+        PET_JOY_HOP_CHANCE_BY_SOCIABILITY.forEach((chance, sociability) => {
+            // At the first line of a chat it begins.
+            const one = identity("Abe", {sociability, zodiac: 0});
+            const other = Array.from({length: NUM_ZODIAC_SIGNS}, (_, zodiac) => identity("Bea", {zodiac})).find(who =>
+                !PetAffinityUtil.hates("petAAAA1", one.traits, "petAAAA2", who.traits))!;
+            const s = {...surroundings(), pets: [{objectId: "petAAAA2", ownerUserID: "someone", identity: other,
+                at: {...PET_FLOOR, x: PET_FLOOR.x + 2}, shown: PetShownStateUtil.decode("")}]};
+            let glad = 0, hopped = 0;
+            for (let i = 0; i < 1500; ++i)
+            {
+                const b = behave(one, {}, "an-owner", PET_FLOOR, "petAAAA1");
+                b.nextWanderAt = b.nextRemarkAt = b.nextPersonRemarkAt = b.nextHugAt = Infinity;
+                b.nextTalkAt = s.now;
+                PetBehaviorUtil.update(b, s, 0.2);
+                expect(b.action).toBe(A.SmallTalk);
+                const hops = PetBehaviorUtil.getShownState(b).excited;
+                if (PetLineMap.getSmallTalk(b.topic)[0].mood > 0)
+                {
+                    ++glad;
+                    hopped += hops ? 1 : 0;
+                }
+                else
+                    expect(hops).toBe(false);
+            }
+            expect(glad).toBeGreaterThan(200);
+            expect(Math.abs(hopped / glad - chance)).toBeLessThan(0.12);
+            shares.push(hopped / glad);
+
+            // At its thanks for a battery, a moment after it is given one, until those words have been read.
+            let thanked = 0;
+            for (let i = 0; i < 400; ++i)
+            {
+                const b = behave(one, {energy: 0.5});
+                b.nextWanderAt = b.nextRemarkAt = b.nextPersonRemarkAt = b.nextHugAt = b.nextTalkAt = Infinity;
+                PetBehaviorUtil.inject(b, surroundings(), PetInjectionEnumMap.Battery);
+                vi.setSystemTime(Date.now() + PET_REACTION_MS[1] + 1);
+                PetBehaviorUtil.update(b, surroundings(), 0.2);
+                expect(b.mood).toBeGreaterThan(0);
+                if (!PetBehaviorUtil.getShownState(b).excited)
+                    continue;
+                ++thanked;
+                vi.setSystemTime(b.sayingUntil);
+                PetBehaviorUtil.update(b, surroundings(), 0.2);
+                expect(PetBehaviorUtil.getShownState(b).excited).toBe(false);
+            }
+            expect(Math.abs(thanked / 400 - chance)).toBeLessThan(0.12);
+        });
+        shares.slice(1).forEach((share, i) => expect(share).toBeGreaterThan(shares[i]));
+    });
+
     it(`panics from ${PET_PANIC_START} of horror up, and goes on until it is under ${PET_PANIC_STOP}`, () => {
         const b = behave();
         b.needs.horror = PET_PANIC_START - 0.05;
@@ -851,12 +1002,15 @@ describe("how a pet behaves", () => {
         expect([A.Attack, A.Flee]).toContain(victim.action);
     });
 
-    it("turns to its way before it goes, standing meanwhile, and faster in a fight or a fright", () => {
+    it("turns to its way before it goes, standing meanwhile, faster in a fight or a fright and slower out of battery", () => {
         expect(PET_HURRIED_TURN_RATE).toBeGreaterThan(PET_TURN_RATE);
         for (const action of [A.Attack, A.Panic, A.Flee])
-            expect(PetBehaviorUtil.getTurnRate(action)).toBe(PET_HURRIED_TURN_RATE);
+            expect(PetBehaviorUtil.getTurnRate(action, false)).toBe(PET_HURRIED_TURN_RATE);
         for (const action of [A.Idle, A.Wander, A.SmallTalk, A.Come, A.Chat])
-            expect(PetBehaviorUtil.getTurnRate(action)).toBe(PET_TURN_RATE);
+        {
+            expect(PetBehaviorUtil.getTurnRate(action, false)).toBe(PET_TURN_RATE);
+            expect(PetBehaviorUtil.getTurnRate(action, true)).toBe(PET_POWERLESS_PACE * PET_TURN_RATE);
+        }
 
         // It faces north; its way lies due south, right behind it.
         const b = behave();
@@ -1028,8 +1182,10 @@ describe("how a pet behaves", () => {
     });
 
     it("sets off on any way from where it stands, never back to the point of the grid nearest it first", () => {
-        // A little east of a point of the grid, frightened by something west of it, it flees east.
-        const b = behave(identity(), {}, "an-owner", {x: PET_FLOOR.x + 0.2, y: 0, z: PET_FLOOR.z});
+        // A little east of a point of the grid, frightened by something west of it, it flees east (the bravest, which
+        // runs rather than panics).
+        const b = behave(identity("Rex", {bravery: TOP_LEVEL}), {}, "an-owner",
+            {x: PET_FLOOR.x + 0.2, y: 0, z: PET_FLOOR.z});
         PetBehaviorUtil.expose(b, surroundings(), {x: PET_FLOOR.x - 2, y: 0, z: PET_FLOOR.z}, PET_BLAST_FRIGHT);
         live(b, START_SECONDS);
         expect(b.action).toBe(A.Flee);
@@ -1065,6 +1221,36 @@ describe("how a pet behaves", () => {
         expect(PetBehaviorUtil.steer(b, 0.001).x).toBeGreaterThan(0);
         expect(PetPathSyncUtil.takeWaypoints(sync, b, standing(north))?.map(waypoint => waypoint.pos))
             .toEqual([standing(northEast), standing(farEast)]);
+    });
+
+    it("is told to its room going as fast as it goes, and told again at once as its battery runs out or is charged", () => {
+        const standing = (feet: Vec3) => PetBodyUtil.getStandingPos(feet);
+        const north = {x: PET_FLOOR.x, y: 0, z: PET_FLOOR.z - 2};
+        // It faces north, its way.
+        const b = behave();
+        b.path = [north];
+        b.speed = 1;
+        ++b.pathRevision;
+        const sync = PetPathSyncUtil.create(standing(b.at));
+        expect(PetBehaviorUtil.steer(b, 1).z).toBeCloseTo(-1, 9);
+        expect(PetPathSyncUtil.takeWaypoints(sync, b, standing(b.at))).toEqual([{pos: standing(north), speed: 1}]);
+
+        // Out of battery on its way, it goes on along it at about its share of that speed, which its room is told at
+        // once, and plays as fast, the speed coming through the signal as it was told.
+        b.needs.energy = 0;
+        const slow = PetBehaviorUtil.getSpeed(b);
+        expect(Math.abs(slow - PET_POWERLESS_PACE)).toBeLessThanOrEqual(PATH_SPEED_STEP / 2);
+        expect(PetBehaviorUtil.steer(b, 1).z).toBeCloseTo(-slow, 9);
+        const told = PetPathSyncUtil.takeWaypoints(sync, b, standing(b.at))!;
+        expect(told).toEqual([{pos: standing(north), speed: slow}]);
+        const bufferState = EncodingUtil.startEncoding();
+        new SetObjectPathSignal(HUB_ID, b.objectId, told).encode(bufferState);
+        const received = SetObjectPathSignal.decode(new BufferState(new Uint8Array(EncodingUtil.endEncoding(bufferState))));
+        expect((received as SetObjectPathSignal).waypoints[0].speed).toBe(slow);
+        expect(PetPathSyncUtil.takeWaypoints(sync, b, standing(b.at))).toBeUndefined();
+
+        PetBehaviorUtil.inject(b, surroundings(), PetInjectionEnumMap.Battery);
+        expect(PetPathSyncUtil.takeWaypoints(sync, b, standing(b.at))).toEqual([{pos: standing(north), speed: 1}]);
     });
 
     describe("its body, where physics has it off its way", () => {
@@ -1571,19 +1757,36 @@ describe("how a pet behaves", () => {
             .toBeLessThanOrEqual(PET_MAX_DEGREES_OFF_WAY + 1);
     });
 
-    it(`takes fright from as far as ${PET_FRIGHT_RADIUS} units, near the whole of it a good way off`, () => {
-        expect(PetBehaviorUtil.getFrightShare(0)).toBe(1);
-        expect(PetBehaviorUtil.getFrightShare(0.5 * PET_FRIGHT_RADIUS)).toBeGreaterThanOrEqual(0.7);
-        expect(PetBehaviorUtil.getFrightShare(PET_FRIGHT_RADIUS)).toBe(0);
-        const b = behave();
-        PetBehaviorUtil.expose(b, surroundings(), {x: PET_FLOOR.x + 0.8 * PET_FRIGHT_RADIUS, y: 0, z: PET_FLOOR.z},
-            PET_BLAST_FRIGHT);
-        live(b, START_SECONDS);
-        expect(b.needs.horror).toBeGreaterThan(0.1);
+    it(`takes fright from ${PET_FRIGHT_RADIUS_BY_BRAVERY.join(", ")} units off by how brave it is, near the whole of it `
+        + "a good way off", () => {
+        const blastAt = (b: PetBehavior, distance: number) => {
+            PetBehaviorUtil.expose(b, surroundings(), {x: PET_FLOOR.x + distance, y: 0, z: PET_FLOOR.z}, PET_BLAST_FRIGHT);
+            live(b, START_SECONDS);
+        };
+        PET_FRIGHT_RADIUS_BY_BRAVERY.forEach((radius, bravery) => {
+            if (bravery > 0)
+                expect(radius).toBeLessThan(PET_FRIGHT_RADIUS_BY_BRAVERY[bravery - 1]);
+            expect(PetBehaviorUtil.getFrightShare(0, bravery)).toBe(1);
+            expect(PetBehaviorUtil.getFrightShare(0.5 * radius, bravery)).toBeGreaterThanOrEqual(0.7);
+            expect(PetBehaviorUtil.getFrightShare(radius, bravery)).toBe(0);
+            const near = behave(identity("Rex", {bravery}));
+            blastAt(near, 0.8 * radius);
+            expect(near.needs.horror).toBeGreaterThan(0.1);
+            const far = behave(identity("Rex", {bravery}));
+            blastAt(far, radius);
+            expect(far.needs.horror).toBe(0);
+        });
+        // A blast near any pet frightens it off: the bravest runs, the rest panic.
+        PET_FRIGHT_RADIUS_BY_BRAVERY.forEach((radius, bravery) => {
+            const b = behave(identity("Rex", {bravery}));
+            b.nextWanderAt = Infinity;
+            blastAt(b, 0.3 * radius);
+            expect(b.action).toBe((bravery == TOP_LEVEL) ? A.Flee : A.Panic);
+        });
     });
 
     it("runs from a fright on a way from where it would come down, while a fan's wind holds it off its feet", () => {
-        const b = behave();
+        const b = behave(identity("Rex", {bravery: TOP_LEVEL}));
         b.at = {...PET_FLOOR, y: PET_FLOOR.y + 4 * COLLISION_LAYER_HEIGHT};
         PetBehaviorUtil.expose(b, surroundings(), PET_FLOOR, PET_BLAST_FRIGHT);
         live(b, START_SECONDS);
@@ -1594,7 +1797,8 @@ describe("how a pet behaves", () => {
         expect(Math.hypot(end.x - PET_FLOOR.x, end.z - PET_FLOOR.z)).toBeGreaterThan(1);
     });
 
-    it("steps out of a fan's wind that holds it up, with nowhere it means to go: to the nearest place no wind lifts, as it faces", () => {
+    it(`bounces in a fan's wind that holds it up ${PET_WIND_BOUNCES.join(" to ")} times, doing nothing else, then steps `
+        + "out of it: to the nearest place no wind lifts, as it faces", () => {
         addFloorFan(PET_FLOOR);
         expect(isLiftedAt(PetBodyUtil.getStandingPos(PET_FLOOR))).toBe(true);
         for (const facing of [0, 90, 180, 270])
@@ -1602,8 +1806,9 @@ describe("how a pet behaves", () => {
             const b = behave();
             b.nextWanderAt = Infinity;
             b.facing = facing;
-            b.at = {...PET_FLOOR, y: PET_FLOOR.y + 3 * COLLISION_LAYER_HEIGHT};
-            live(b, 0.2);
+            const {bouncesBeforeSettingOff} = liveInWind(b, (PET_WIND_BOUNCES[1] + 1) * BOUNCE_SECONDS, true);
+            expect(bouncesBeforeSettingOff).toBeGreaterThanOrEqual(PET_WIND_BOUNCES[0]);
+            expect(bouncesBeforeSettingOff).toBeLessThanOrEqual(PET_WIND_BOUNCES[1]);
             expect(b.action).toBe(A.Wander);
             const end = b.path[b.path.length - 1];
             expect(isLiftedAt(PetBodyUtil.getStandingPos(end))).toBe(false);
@@ -1617,34 +1822,52 @@ describe("how a pet behaves", () => {
         }
     });
 
-    it("walks on out of a fan's wind it wakes in, worn out as it is, and only then lies down again", () => {
+    it("held against a ceiling by a fan's wind, bouncing no more, steps out of it all the same after a while", () => {
+        addFloorFan(PET_FLOOR);
+        const b = behave();
+        b.nextWanderAt = Infinity;
+        b.at = {...PET_FLOOR, y: PET_FLOOR.y + BOUNCE_HEIGHT};
+        live(b, PET_WIND_BOUNCE_MS / 1000 - 1);
+        expect(b.path).toEqual([]);
+        live(b, 1.2);
+        expect(b.action).toBe(A.Wander);
+        expect(isLiftedAt(PetBodyUtil.getStandingPos(b.path[b.path.length - 1]))).toBe(false);
+    });
+
+    it("worn out, bounces in a fan's wind all the same, walks out of it, and only then lies down", () => {
         addFloorFan(PET_FLOOR);
         const b = behave(identity(), {fatigue: 1});
         b.nextWanderAt = Infinity;
         PetBehaviorUtil.takePush(b, surroundings());
-        liveMoving(b, START_SECONDS + 3);
+        const {bouncesBeforeSettingOff} = liveInWind(b, (PET_WIND_BOUNCES[1] + 1) * BOUNCE_SECONDS + 3);
+        expect(bouncesBeforeSettingOff).toBeGreaterThanOrEqual(PET_WIND_BOUNCES[0]);
         expect(b.action).toBe(A.Sleep);
         expect(isLiftedAt(PetBodyUtil.getStandingPos(b.at))).toBe(false);
     });
 
-    it("called to stand where a fan's wind holds it up, steps out of the wind rather than stay in it", async () => {
+    it("called to stand where a fan's wind holds it up, bounces in it a few times, and then steps out of it", async () => {
         addFloorFan(PET_FLOOR);
         // Past the fan from the pet, which stops short of whoever called it, over the fan.
         const caller = await join("a-caller", {x: PET_FLOOR.x + PET_APPROACH_DISTANCE, y: STANDING_Y, z: PET_FLOOR.z});
         const b = behave(identity("Rex"), {}, "an-owner", {x: PET_FLOOR.x - 4, y: 0, z: PET_FLOOR.z});
         b.nextWanderAt = Infinity;
         PetBehaviorUtil.hear(b, surroundings(), caller.user.id, "Rex!");
-        let beatsInWind = 0;
-        for (let beat = 0; beat < 40; ++beat)
-        {
-            liveMoving(b, 0.2);
-            if (isLiftedAt(PetBodyUtil.getStandingPos(b.at)))
-                ++beatsInWind;
-        }
-        expect(beatsInWind).toBeGreaterThan(0);
-        expect(beatsInWind).toBeLessThanOrEqual(5);
+        const {bouncesBeforeSettingOff} = liveInWind(b, 20);
+        expect(bouncesBeforeSettingOff).toBeGreaterThanOrEqual(PET_WIND_BOUNCES[0]);
         expect(isLiftedAt(PetBodyUtil.getStandingPos(b.at))).toBe(false);
         expect(Math.hypot(b.at.x - PET_FLOOR.x, b.at.z - PET_FLOOR.z)).toBeLessThan(3);
+    });
+
+    it("bouncing in a fan's wind, turns to whoever speaks to it all the same", async () => {
+        const speaker = await join("a-speaker", {x: PET_FLOOR.x + 3, y: STANDING_Y, z: PET_FLOOR.z});
+        addFloorFan(PET_FLOOR);
+        const b = behave();
+        b.nextWanderAt = Infinity;
+        liveInWind(b, BOUNCE_SECONDS);
+        expect(b.path).toEqual([]);
+        PetBehaviorUtil.attend(b, surroundings(), harness.getPlayerObject(speaker.user.id)!.objectId);
+        liveInWind(b, REACTION_SECONDS);
+        expect(b.action).toBe(A.Chat);
     });
 
     it("caught in a fan's wind while it owes someone an answer, says it first, and only then steps out", async () => {
@@ -1659,8 +1882,8 @@ describe("how a pet behaves", () => {
         live(b, 1);
         expect(b.action).toBe(A.Chat);
         PetBehaviorUtil.answer(b, surroundings(), speakerObjectId, {text: "Never better!", mood: 1});
-        const said = liveMoving(b, 20);
-        expect(said.map(line => line.text)).toContain("Never better!");
+        const {said} = liveInWind(b, 20);
+        expect(said).toContain("Never better!");
         expect(isLiftedAt(PetBodyUtil.getStandingPos(b.at))).toBe(false);
     });
 });
@@ -1776,7 +1999,7 @@ describe("how a pet looks", () => {
     const C = PetCompositionConstants;
     const isLabel = (i: number) => i >= C.firstLabelIndex && i < C.firstLabelIndex + C.numLabels;
 
-    it("rusts on more of its tin the more rust it shows, all of it only as scrap, but never on the labels its name is on", () => {
+    it("rusts on more of its tin the more rust it shows, the most as scrap, never all of it, nor ever the labels its name is on", () => {
         const parts = PetCompositionUtil.buildParts();
         const ages: number[] = [];
         for (let rust = 0; rust < PET_RUST_LEVELS; ++rust)
@@ -1791,11 +2014,14 @@ describe("how a pet looks", () => {
         expect(ages[0]).toBe(-1);
         expect(ages[ages.length - 1]).toBeLessThan(1);
         ages.slice(1).forEach((age, i) => expect(age).toBeGreaterThan(ages[i]));
-        // As scrap, rusted through but for its labels.
+        // As scrap, rustier still but for its labels, and still short of rusted through.
         PetCompositionUtil.poseScrap(parts);
+        const scrapAge = parts[C.baseIndex].rust!;
+        expect(scrapAge).toBeGreaterThan(ages[ages.length - 1]);
+        expect(scrapAge).toBeLessThan(1);
         parts.forEach((part, i) => {
             if (part.materialId == INSTANCED_TIN_MATERIAL_ID)
-                expect(part.rust).toBe(isLabel(i) ? -1 : 1);
+                expect(part.rust).toBe(isLabel(i) ? -1 : scrapAge);
         });
     });
 
@@ -2236,6 +2462,41 @@ describe("an admin's pets, which stay with the room", () => {
         expect(dollarsOf(admin)).toBe(PET_PRICE_DOLLARS + PetSaleUtil.getPrice(PET_FIXED_HEALTHS[0]));
     });
 
+    it("are as many as the room holds, more than any user may own", async () => {
+        const cap = ObjectCategoryConfigMap.getMaxCountPerRoom(ServerPetObjectTypeConfig.category);
+        expect(cap).toBeGreaterThan(MAX_PETS_PER_USER);
+        const admin = await join("an-admin", OWNER_SPOT, {userType: UserTypeEnumMap.Admin}, (cap + 1) * PET_PRICE_DOLLARS);
+        // In rows of sixteen, well apart; the one past the cap refused with its price still in hand.
+        for (let i = 0; i <= cap; ++i)
+        {
+            expect(add(admin, petSignal(admin.user, `petBBB${String(i).padStart(2, "0")}`, identity("Rex", {}, 1),
+                {x: 4.5 + 1.5 * (i % 16), y: 0, z: 22.5 + 1.5 * Math.floor(i / 16)}, SERVER_PET_TYPE_INDEX))).toBe(i < cap);
+        }
+        expect(dollarsOf(admin)).toBe(PET_PRICE_DOLLARS);
+    });
+
+    it("are pushed at once by a person who walks into them, which the room is told as soon", async () => {
+        const member = await join("a-member", STRANGER_SPOT);
+        ServerObjectManager.addObjectAsServer(getRoom(), ADMIN,
+            petSignal(ADMIN, "petAAAA1", identity("Rex", {}, 3), PET_FLOOR, SERVER_PET_TYPE_INDEX));
+        const pet = getRoom().objectById["petAAAA1"];
+        flush();
+        const rested = {...pet.transform.pos};
+        // The person just east of it, their bodies overlapping a little.
+        moveTo(member, {x: rested.x + 0.5 * PET_HITBOX_WIDTH + PLAYER_RADIUS_XZ - 0.15, y: STANDING_Y, z: rested.z});
+        forget(member);
+
+        flush();
+
+        // Farther than a frame's step of the push would take a body at rest.
+        const pushSpeed = PlayerObjectTypeConfig.components.spawnedByAny.collider.outgoingSoftCollisionForceLimit!.x;
+        const pushedTo = rested.x - 0.25 * pushSpeed * FLUSH_SECONDS;
+        expect(pet.transform.pos.x).toBeLessThan(pushedTo);
+        const told = getPendingSignals(member, "setObjectPathSignal").filter((signal: SetObjectPathSignal) =>
+            signal.objectId == "petAAAA1").flatMap((signal: SetObjectPathSignal) => signal.waypoints);
+        expect(told.some(waypoint => waypoint.carried && waypoint.pos.x < pushedTo)).toBe(true);
+    });
+
     it("stay where they are when whoever generated them leaves", async () => {
         const admin = await join("an-admin", OWNER_SPOT, {userType: UserTypeEnumMap.Admin}, PET_PRICE_DOLLARS);
         await join("a-member", STRANGER_SPOT);
@@ -2245,6 +2506,113 @@ describe("an admin's pets, which stay with the room", () => {
         for (let i = 0; i < 10; ++i)
             flush();
         expect(PetPlayUtil.getNeeds(getRoom(), "petAAAA1")?.health).toBe(PET_FIXED_HEALTHS[1]);
+    });
+});
+
+describe("a room's places for the pets that follow their owners, shared among the owners in it", () => {
+    const PLACES = ObjectCategoryConfigMap.getMaxCountPerRoom(PetObjectTypeConfig.category);
+    // The fewest owners each of whom has room for less than anyone may own.
+    const CROWD = Math.floor(PLACES / MAX_PETS_PER_USER) + 1;
+    const LETTERS = "ABCDEFGHIJKLMNOP";
+    // An owner's pets, by a letter of theirs: ids of their own, and a name each.
+    const petIdOf = (letter: string, i: number) => `pet${letter}${letter}${String(i).padStart(3, "0")}`;
+    const whoOf = (letter: string, i: number) => identity(`${letter}${i}`);
+    // Someone come in owning so many pets, none of them in the room yet, each owner at a spot of their own.
+    const joinOwner = (letter: string, count: number, dollars: number = 0) => join(`owner-${letter}`,
+        {x: 4.5 + 2 * LETTERS.indexOf(letter), y: STANDING_Y, z: 6.5}, {playerMetadata: {[PETS_KEY]: PetRecordUtil.encode(
+            Array.from({length: count}, (_, i) => ({petId: petIdOf(letter, i), identity: whoOf(letter, i),
+                needs: PetNeedsUtil.getFresh()})))}}, dollars);
+    // One of their pets coming in after them, as their browser brings it in.
+    const comeIn = (owner: ConnectedUser, letter: string, i: number) => add(owner, petSignal(owner.user, petIdOf(letter, i),
+        whoOf(letter, i), {x: 4.5 + 1.5 * (i % 16), y: 0, z: 22.5}));
+    const inRoom = (letter: string) => Object.keys(getRoom().objectById).filter(id => id.startsWith(`pet${letter}${letter}`));
+
+    it("is an equal share each, all anyone may own while few enough owners are in, and no more than the places hold", async () => {
+        // Someone with no pets counts for nothing, nor does an admin, whose pets stay with the room.
+        await join("nobody", STRANGER_SPOT);
+        await join("an-admin", OWNER_SPOT, {userType: UserTypeEnumMap.Admin});
+        expect(PetShareUtil.getShare(getRoom())).toBe(MAX_PETS_PER_USER);
+        for (let owners = 1; owners <= 2 * CROWD + 2; ++owners)
+        {
+            await joinOwner(LETTERS[owners - 1], 1);
+            const share = PetShareUtil.getShare(getRoom());
+            if (owners < CROWD)
+                expect(share).toBe(MAX_PETS_PER_USER);
+            else
+            {
+                expect(share * owners).toBeLessThanOrEqual(PLACES);
+                expect((share + 1) * owners).toBeGreaterThan(PLACES);
+            }
+        }
+    });
+
+    it("keeps out a pet coming in past its owner's share, which comes in once the share grows", async () => {
+        const owner = await joinOwner("A", MAX_PETS_PER_USER);
+        const others: ConnectedUser[] = [];
+        for (const letter of LETTERS.slice(1, CROWD))
+            others.push(await joinOwner(letter, 1));
+        const share = PetShareUtil.getShare(getRoom());
+        expect(share).toBeLessThan(MAX_PETS_PER_USER);
+        for (let i = 0; i < MAX_PETS_PER_USER; ++i)
+            expect(comeIn(owner, "A", i)).toBe(i < share);
+        // Coming in costs nothing, and those kept out are theirs still.
+        expect(dollarsOf(owner)).toBe(0);
+        expect(recordsOf(owner)).toHaveLength(MAX_PETS_PER_USER);
+
+        await harness.disconnectUser(others[0]);
+        expect(PetShareUtil.getShare(getRoom())).toBeGreaterThan(share);
+        expect(comeIn(owner, "A", share)).toBe(true);
+    });
+
+    it("sends out an owner's pets past their share as another owner comes in, those in longest first, theirs still", async () => {
+        const owner = await joinOwner("A", MAX_PETS_PER_USER);
+        for (const letter of LETTERS.slice(1, CROWD - 1))
+            await joinOwner(letter, 1);
+        // One at a time, a flush apart, all of them while the share holds them all.
+        for (let i = 0; i < MAX_PETS_PER_USER; ++i)
+        {
+            expect(comeIn(owner, "A", i)).toBe(true);
+            flush();
+        }
+        expect(inRoom("A")).toHaveLength(MAX_PETS_PER_USER);
+        const watcher = await join("a-watcher", STRANGER_SPOT);
+        forget(watcher);
+
+        await joinOwner(LETTERS[CROWD - 1], 1);
+        const share = PetShareUtil.getShare(getRoom());
+        expect(share).toBeLessThan(MAX_PETS_PER_USER);
+        flush();
+        const sentOut = Array.from({length: MAX_PETS_PER_USER - share}, (_, i) => petIdOf("A", i));
+        expect(inRoom("A").sort()).toEqual(Array.from({length: share},
+            (_, i) => petIdOf("A", MAX_PETS_PER_USER - share + i)).sort());
+        expect(getPendingSignals(watcher, "removeObjectSignal").map((signal: RemoveObjectSignal) => signal.objectId)
+            .sort()).toEqual(sentOut.sort());
+        // Gone out to wait, not sold.
+        expect(recordsOf(owner)).toHaveLength(MAX_PETS_PER_USER);
+        expect(dollarsOf(owner)).toBe(0);
+        flush();
+        expect(inRoom("A")).toHaveLength(share);
+    });
+
+    it("lets in a pet generated past its owner's share, and sends out the one of theirs in longest instead", async () => {
+        for (const letter of LETTERS.slice(1, CROWD))
+            await joinOwner(letter, 1);
+        const share = Math.floor(PLACES / CROWD);
+        const owner = await joinOwner("A", share, PET_PRICE_DOLLARS);
+        expect(PetShareUtil.getShare(getRoom())).toBe(share);
+        for (let i = 0; i < share; ++i)
+        {
+            expect(comeIn(owner, "A", i)).toBe(true);
+            flush();
+        }
+
+        expect(add(owner, petSignal(owner.user, "petNEW01", identity("New")))).toBe(true);
+        expect(dollarsOf(owner)).toBe(0);
+        flush();
+        expect(getRoom().objectById["petNEW01"]).toBeDefined();
+        expect(getRoom().objectById[petIdOf("A", 0)]).toBeUndefined();
+        expect(PetShareUtil.countIn(getRoom(), owner.user.id)).toBe(share);
+        expect(recordsOf(owner)).toHaveLength(share + 1);
     });
 });
 
@@ -2356,10 +2724,13 @@ describe("a fan blowing up under a pet", () => {
     // In open floor, and a pet's middle standing on it.
     const FAN_SPOT: Vec3 = {x: 14.5, y: 0, z: 16.5};
     const STANDING_MIDDLE_Y = PetBodyUtil.getStandingPos(FAN_SPOT).y;
-    // By when a pet the wind has caught stands out of it again.
-    const ESCAPE_SECONDS = 5;
+    // By when a pet the wind has caught stands out of it again: the longest it bounces, and a while to walk out.
+    const ESCAPE_SECONDS = PET_WIND_BOUNCE_MS / 1000 + 3;
+    // A body that comes down or goes up by less than this in a flush has done neither.
+    const BOUNCE_STEP = 0.02;
 
-    it("throws a pet up, which steps out of its wind of its own accord, whatever its nature and the fan's strength", async () => {
+    it("throws a pet up, which bounces a few times and then steps out of its wind of its own accord, untroubled by it, "
+        + "whatever its nature and the fan's strength", async () => {
         for (const setting of FAN_SETTINGS)
         {
             for (let bravery = 0; bravery < PET_TRAIT_LEVELS; ++bravery)
@@ -2377,20 +2748,32 @@ describe("a fan blowing up under a pet", () => {
 
                 let highest = 0;
                 let outAt: number | undefined = undefined;
+                let bounces = 0;
+                let falling = false;
+                let lastY = pet.transform.pos.y;
                 const actions = new Set<number>();
                 for (let i = 1; i <= ESCAPE_SECONDS / FLUSH_SECONDS && outAt == undefined; ++i)
                 {
                     flush();
-                    highest = Math.max(highest, pet.transform.pos.y);
+                    const y = pet.transform.pos.y;
+                    highest = Math.max(highest, y);
+                    if (y < lastY - BOUNCE_STEP)
+                        falling = true;
+                    else if (y > lastY + BOUNCE_STEP && falling)
+                    {
+                        falling = false;
+                        ++bounces;
+                    }
+                    lastY = y;
                     actions.add(PetShownStateUtil.getObjectState(pet).action);
-                    if (!isLiftedAt(pet.transform.pos) && Math.abs(pet.transform.pos.y - STANDING_MIDDLE_Y) < 0.01)
+                    if (!isLiftedAt(pet.transform.pos) && Math.abs(y - STANDING_MIDDLE_Y) < 0.01)
                         outAt = i * FLUSH_SECONDS;
                 }
                 expect(highest, label).toBeGreaterThan(STANDING_MIDDLE_Y + 2 * COLLISION_LAYER_HEIGHT);
                 expect(outAt, label).toBeDefined();
-                // The bravest takes no fright at being thrown about: it gets out all the same.
-                if (bravery == TOP_LEVEL)
-                    expect([...actions].some(action => action == A.Flee || action == A.Panic), label).toBe(false);
+                expect(bounces, label).toBeGreaterThanOrEqual(PET_WIND_BOUNCES[0]);
+                // No pet takes fright at being thrown about by itself.
+                expect([...actions].some(action => action == A.Flee || action == A.Panic), label).toBe(false);
             }
         }
     });

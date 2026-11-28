@@ -7,7 +7,7 @@ import ObjectTransform from "./objectTransform";
 import ObjectWaypoint from "./objectWaypoint";
 
 // A byte's worth of speed, in world units a second.
-const SPEED_STEP = 1 / 16;
+export const PATH_SPEED_STEP = 1 / 16;
 const BOUNDS = ObjectTransform.encodableBounds;
 
 // Where an object goes from wherever it is, which every client plays out by itself, so that one signal stands for a
@@ -39,7 +39,7 @@ export default class SetObjectPathSignal extends EncodableData
         {
             new Encodable2ByteVec3(pos, 0, BOUNDS.maxX, 0, BOUNDS.maxY, 0, BOUNDS.maxZ).encode(bufferState);
             new EncodableRawByteNumber(Math.min(EncodableRawByteNumber.MAX_VALUE,
-                Math.max(1, Math.round(speed / SPEED_STEP)))).encode(bufferState);
+                Math.max(1, Math.round(speed / PATH_SPEED_STEP)))).encode(bufferState);
         }
     }
 
@@ -54,7 +54,7 @@ export default class SetObjectPathSignal extends EncodableData
         {
             const pos = (Encodable2ByteVec3.decodeWithParams(bufferState, 0, BOUNDS.maxX, 0, BOUNDS.maxY, 0,
                 BOUNDS.maxZ) as Encodable2ByteVec3).v;
-            const speed = (EncodableRawByteNumber.decode(bufferState) as EncodableRawByteNumber).n * SPEED_STEP;
+            const speed = (EncodableRawByteNumber.decode(bufferState) as EncodableRawByteNumber).n * PATH_SPEED_STEP;
             waypoints.push((i < numCarried) ? {pos, speed, carried: true} : {pos, speed});
         }
         return new SetObjectPathSignal(roomID, objectId, waypoints);

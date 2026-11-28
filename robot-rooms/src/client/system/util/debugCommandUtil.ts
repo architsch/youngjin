@@ -41,16 +41,16 @@ const DebugCommandUtil =
     run: (input: string): void =>
     {
         const command = input.toLowerCase().trim();
-        // The cheat code is a dev server's alone: anywhere else, no command at all.
+        // The cheat code is a dev server's and staging's alone: on the live server, no command at all.
         const cheatMultiplier = getCheatMultiplier(command);
-        if (cheatMultiplier != undefined && App.getEnv().mode == "dev")
+        if (cheatMultiplier != undefined && !App.isPublicSite())
         {
             grantCheatDollars(cheatMultiplier);
             return;
         }
-        // Likewise a dev server's alone: what a pet's health and battery are is its user's browser's to tell.
+        // Likewise off the live server alone: what a pet's health and battery are is its user's browser's to tell.
         const petNeeds = PET_NEEDS_COMMAND_PATTERN.exec(command);
-        if (petNeeds != null && App.getEnv().mode == "dev")
+        if (petNeeds != null && !App.isPublicSite())
         {
             const needs: Partial<PetNeeds> = {};
             petNeeds.slice(1).forEach((percent, i) => {

@@ -349,9 +349,9 @@ function findListener(userID: string, text: string): {helper: HelperState | unde
     const room = ServerRoomManager.roomRuntimeMemories[roomID]?.room;
     if (player == undefined || room == undefined || AdminPrefsUtil.isGhost(player))
         return NOBODY;
+    const facing = Vector3DUtil.scale(player.transform.dir, -1);
     return HelperBehaviorUtil.pickListener([...helpers.values()].filter(helper => helper.roomID == roomID), text,
-        player.transform.pos, Vector3DUtil.scale(player.transform.dir, -1),
-        PetListenerUtil.find(room, text, player.transform.pos));
+        player.transform.pos, facing, PetListenerUtil.find(room, text, player.transform.pos, facing));
 }
 
 // Its room as its behavior asks of it: shown to the room, whose players are the people about, ghosts aside. One

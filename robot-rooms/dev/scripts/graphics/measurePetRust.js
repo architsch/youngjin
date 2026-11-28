@@ -1,7 +1,7 @@
 // Measures how much of a pet's tin shows rust at each age the tin takes (see instancedTinShader.ts), by working out the
-// tin's rust over the pet's tin parts (its labels aside) with the game's own baked noise, and prints the age at each of
-// a pet's steps of rust that rusts that step's share of it: RUST_AGES in PetCompositionUtil. Run it again after
-// changing the tin's rust, or a pet's parts:
+// tin's rust over the pet's tin parts (its labels aside) as it is drawn by default, with the game's own baked noise, and
+// prints the age at each of a pet's steps of rust that rusts that step's share of it: RUST_AGES in PetCompositionUtil.
+// Run it again after changing the tin's rust, the steps, a pet's parts or the width it is drawn at:
 //
 //   node dev/scripts/graphics/measurePetRust.js [--curve]
 //
@@ -11,8 +11,13 @@ const path = require("path");
 const Module = require("module");
 
 const REPO_ROOT = path.join(__dirname, "../../..");
-// What counts as rust: a point whose color is at least this far from the paint's toward the rust's.
-const RUSTED = 0.5;
+// What counts as rust: a point whose color is at least this far from the paint's toward the rust's. Half-way leaves
+// out as much again of the tin that shows rust faintly.
+const RUSTED = 0.3;
+// The share of the tin a step of rust rusts is this much of the step's share of them all to this power: little near
+// full health, and faster the further it runs down, to the most as scrap, at no health left.
+const MOST_RUSTED = 0.7;
+const STEP_SHARE_POWER = 1.5;
 // Points sampled along each side of a box face, and around and along a cylinder.
 const BOX_SAMPLES = 40;
 const CYLINDER_SAMPLES = 30;
@@ -25,7 +30,7 @@ function load()
             contents: `export { default as ValueNoiseTextureUtil, VALUE_NOISE_PERIOD } from "./src/client/graphics/util/valueNoiseTextureUtil";
 export { VALUE_NOISE_SECOND_OCTAVE, VALUE_NOISE_THIRD_OCTAVE } from "./src/client/graphics/shaders/valueNoiseGLSL";
 export { default as PetCompositionUtil } from "./src/shared/graphics/mesh/composition/util/petCompositionUtil";
-export { default as PetCompositionConstants } from "./src/shared/graphics/mesh/composition/types/compositionConstants/petCompositionConstants";
+export { default as PetCompositionConstants, PET_DEFAULT_WIDTH_SCALE } from "./src/shared/graphics/mesh/composition/types/compositionConstants/petCompositionConstants";
 export { PET_RUST_LEVELS } from "./src/shared/object/util/petShownStateUtil";
 export { INSTANCED_TIN_MATERIAL_ID } from "./src/shared/system/sharedConstants";`,
             resolveDir: REPO_ROOT,
@@ -140,13 +145,15 @@ function getCylinderPoints(scale)
     return points;
 }
 
-// What the shader reads at each point of the pet's tin, its labels aside.
+// What the shader reads at each point of the pet's tin, its labels aside, which takes a part's size as drawn: narrower
+// along whichever of its axes lies across the pet (a part faces the way its dir points, along its own z).
 const C = m.PetCompositionConstants;
 const surface = [];
 m.PetCompositionUtil.buildParts().forEach((part, i) => {
     if (part.materialId != m.INSTANCED_TIN_MATERIAL_ID || (i >= C.firstLabelIndex && i < C.firstLabelIndex + C.numLabels))
         return;
     const scale = [part.scale.x, part.scale.y, part.scale.z];
+    scale[(Math.abs(part.dir.x) > 0.5) ? 2 : 0] *= m.PET_DEFAULT_WIDTH_SCALE;
     for (const {p, area} of (part.geometryId == "Box") ? getBoxPoints(scale) : getCylinderPoints(scale))
     {
         const at = p.map((value, axis) => value * scale[axis] * 16 + scale[axis] * 41);
@@ -186,25 +193,23 @@ if (process.argv.includes("--curve"))
     }
 }
 
-// None at the first step, the age that rusts each further step's share of them all, and the most past the last, as
-// scrap.
+// None at the first step, and the age that rusts each further step's share of the tin, up to the scrap's past the last.
 const steps = m.PET_RUST_LEVELS;
 const ages = [-1];
-for (let step = 1; step < steps; ++step)
+for (let step = 1; step <= steps; ++step)
 {
     let low = -1;
     let high = 1;
     for (let i = 0; i < 40; ++i)
     {
         const middle = 0.5 * (low + high);
-        if (measure(middle).rusted < step / steps)
+        if (measure(middle).rusted < MOST_RUSTED * Math.pow(step / steps, STEP_SHARE_POWER))
             low = middle;
         else
             high = middle;
     }
     ages.push(Number((0.5 * (low + high)).toFixed(4)));
 }
-ages.push(1);
 console.log(`RUST_AGES = [${ages.join(", ")}]`);
 console.log(ages.map((age, step) => `${(step < steps) ? `step ${step}` : "scrap"}: `
     + `${(100 * measure(age).rusted).toFixed(1)}% rusted`).join("\n"));

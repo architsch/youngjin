@@ -109,6 +109,7 @@ const PetDriverUtil =
         drive.steeredAt = now;
         // (Where its body's own step left it, a frame ago.)
         PetPathSyncUtil.trace(drive.sync, pet.position, deltaTime);
+        drive.pushed ||= PhysicsManager.isPushed(room.id, pet.params.objectId);
         drive.secondsBehind = Math.min(MAX_SECONDS_BEHIND, drive.secondsBehind + clockSeconds - deltaTime);
         let underForce = rigidbody.isUnderForce();
         while (drive.secondsBehind >= MIN_EXTRA_STEP_SECONDS)
@@ -159,8 +160,8 @@ const PetDriverUtil =
         });
     },
     // Puts every pet played here in such a state at once, each part from 0 to 1 and any left out as it is, and says how
-    // many there were: a dev server's debug command (see DebugCommandUtil), for trying what a pet does as it fails,
-    // rages, takes fright or tires without the wait.
+    // many there were: a debug command off the live server (see DebugCommandUtil), for trying what a pet does as it
+    // fails, rages, takes fright or tires without the wait.
     setNeeds: (needs: Partial<PetNeeds>): number =>
     {
         drives.forEach(drive => Object.assign(drive.behavior.needs, needs));
@@ -316,8 +317,13 @@ function beat(room: Room, seconds: number, now: number): void
     if (now - gustsCheckedAt >= GUST_CHECK_INTERVAL_MS)
     {
         gustsCheckedAt = now;
-        for (const at of PetFrightUtil.findGusts(room, now, gustFrightAt))
-            forEachDrive(surroundings, (drive, seen) => PetBehaviorUtil.expose(drive.behavior, seen, at, PET_GUST_FRIGHT));
+        for (const gust of PetFrightUtil.findGusts(room, now, gustFrightAt))
+        {
+            forEachDrive(surroundings, (drive, seen) => {
+                if (drive.behavior.objectId != gust.objectId)
+                    PetBehaviorUtil.expose(drive.behavior, seen, gust.at, PET_GUST_FRIGHT);
+            });
+        }
     }
     let died = false;
     for (const [objectId, drive] of [...drives])
@@ -331,8 +337,9 @@ function beat(room: Room, seconds: number, now: number): void
 }
 
 // The next of the user's pets comes into the room, if it can (see PetEntranceUtil.takeNext). One the room has no room
-// for waits its turn again. A pet their record lists that is neither in the room nor on its way (one the room lost as
-// the server sent it anew) joins those waiting.
+// for, or the user's share of it none (see PetShareUtil), waits its turn again. A pet their record lists that is neither
+// in the room nor on its way (one sent out to make room for someone else's, or one the room lost as the server sent it
+// anew) joins those waiting.
 function bringIn(room: Room, player: AddObjectSignal, now: number): void
 {
     if (entrance == undefined || now < entranceHeldUntil)
@@ -358,7 +365,7 @@ function bringIn(room: Room, player: AddObjectSignal, now: number): void
     void ClientObjectManager.addOwnObject(PET_TYPE_INDEX, transform, metadata, record.petId).then(pet => {
         if (pet != undefined)
             SocketsClient.emitAddObjectSignal(pet.params);
-        // The room has no room for it (as many pets as it holds): it waits its turn again.
+        // The room has no room for it (as many pets as it holds, or of the user's as their share): it waits its turn again.
         else
         {
             wayInByPetId.delete(record.petId);
@@ -408,6 +415,7 @@ function findPets(room: Room, player: AddObjectSignal, now: number): void
             toldState: pet.metadata[ObjectMetadataKeyEnumMap.PetState]?.str ?? "",
             toldSaying: pet.metadata[ObjectMetadataKeyEnumMap.SentMessage]?.str ?? "",
             underForce: false,
+            pushed: false,
             steeredAt: undefined,
             secondsBehind: 0,
         });
@@ -433,7 +441,8 @@ function beatPet(room: Room, pet: AddObjectSignal, drive: PetDrive, surroundings
         drive.toldSaying = b.saying;
         tell(room, pet.objectId, ObjectMetadataKeyEnumMap.SentMessage, b.saying);
     }
-    const waypoints = PetPathSyncUtil.takeWaypoints(drive.sync, b, pet.transform.pos);
+    const waypoints = PetPathSyncUtil.takeWaypoints(drive.sync, b, pet.transform.pos, drive.pushed);
+    drive.pushed = false;
     if (waypoints != undefined)
         SocketsClient.emitSetObjectPathSignal(new SetObjectPathSignal(room.id, pet.objectId, waypoints));
 

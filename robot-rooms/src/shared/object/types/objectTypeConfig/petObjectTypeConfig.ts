@@ -12,6 +12,7 @@ import PetBodyUtil from "../../util/petBodyUtil";
 import PetIdentityUtil from "../../util/petIdentityUtil";
 import PetOwnerUtil from "../../util/petOwnerUtil";
 import PetRecordUtil, { MAX_PETS_PER_USER } from "../../util/petRecordUtil";
+import PetShareUtil from "../../util/petShareUtil";
 import PetTypeConfigUtil from "../../util/petTypeConfigUtil";
 import ObjectTypeConfig from "./objectTypeConfig";
 
@@ -43,11 +44,16 @@ const PetObjectTypeConfig =
             return false;
         const records = PetRecordUtil.getPlayerRecords(player);
         const record = records.find(owned => owned.petId == obj.objectId);
-        // One of theirs is who their record says it is, and comes in wherever whoever plays it has it: behind the door
-        // its owner came by, in the wall (see PetEntranceUtil). Any other is a new one, which needs somewhere clear to
-        // stand and room in their record, and which an admin generates for the room instead.
+        // One of theirs is who their record says it is, and comes in wherever whoever plays it has it (behind the door
+        // its owner came by, in the wall; see PetEntranceUtil), within their share of the room (see PetShareUtil). Any
+        // other is a new one, which needs somewhere clear to stand and room in their record, and which an admin
+        // generates for the room instead; it comes in past their share, whose excess then goes out (see
+        // PetShareServerUtil).
         if (record != undefined)
-            return PetIdentityUtil.encode(record.identity) == obj.metadata[ObjectMetadataKeyEnumMap.PetIdentity]?.str;
+        {
+            return PetIdentityUtil.encode(record.identity) == obj.metadata[ObjectMetadataKeyEnumMap.PetIdentity]?.str
+                && PetShareUtil.hasRoomFor(room, user.id);
+        }
         return PetBodyUtil.isClear(room, obj.transform.pos) && records.length < MAX_PETS_PER_USER
             && !RoomValidationUtil.userIsAdmin(user);
     },

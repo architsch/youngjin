@@ -1,7 +1,8 @@
 import Vec3 from "../../../../math/types/vec3";
 import { FORWARD_DIR, INSTANCED_EMISSIVE_MATERIAL_ID, INSTANCED_TIN_MATERIAL_ID } from "../../../../system/sharedConstants";
 import { PetExpression, PetExpressionEnumMap } from "../../../../object/types/petExpression";
-import PetCompositionConstants, { PET_BODY_HEIGHT, PET_BODY_WIDTH } from "../types/compositionConstants/petCompositionConstants";
+import PetCompositionConstants, { PET_BODY_HEIGHT, PET_BODY_WIDTH,
+    PET_DEFAULT_WIDTH_SCALE } from "../types/compositionConstants/petCompositionConstants";
 import { EmissiveEyeStyleEnumMap } from "../types/emissiveEyeStyle";
 import EmissiveGlyph from "../types/emissiveGlyph";
 import InstancedMeshCompositionPart from "../types/instancedMeshCompositionPart";
@@ -15,12 +16,16 @@ const BODY_TOP = 0.5 * PET_BODY_HEIGHT;
 const HALF_HEIGHT = 0.5 * (BODY_TOP - BODY_BOTTOM);
 const BASE_TOP = BODY_BOTTOM + HALF_HEIGHT;
 const FRONT = -0.5 * PET_BODY_WIDTH;
+// The flat parts on its front and back, made for its default width: as much lower as that is narrower, they keep the
+// proportions they are given in when drawn at it.
+const SCREEN_SIZE = forDefaultWidth(C.screenSize);
+const PLATE_SIZE = forDefaultWidth(C.plateSize);
 // The tin's age (see TIN_RUST_ATTRIBUTE) at each of a pet's steps of rust from none (see PetShownStateUtil.getRust),
-// and at the most, past the last, as scrap: measured so that the share of its tin that shows rust is the step's share
-// of them all (see dev/scripts/graphics/measurePetRust.js), which the tin's own scale is far from.
+// and at the most, past the last, as scrap: measured so that the share of its tin that shows rust grows with the steps,
+// little at first and faster as they go, to well short of all of it (see dev/scripts/graphics/measurePetRust.js),
+// which the tin's own scale is far from.
 const MIN_RUST = -1;
-const MAX_RUST = 1;
-const RUST_AGES = [-1, 0.0439, 0.1479, 0.216, 0.2789, 0.3419, 0.4083, 0.481, 0.5651, 0.6673, 1];
+const RUST_AGES = [-1, -0.209, -0.1126, -0.0421, 0.0183, 0.07, 0.1239, 0.1738, 0.224, 0.2777, 0.3359];
 // How wide its eyes open in surprise, by their own size.
 const WIDE_EYES = 1.35;
 
@@ -55,8 +60,8 @@ const PetCompositionUtil =
             parts.push(makeTinPart("Cylinder", C.wheelColor, {x: sideX * wheelX, y: BODY_BOTTOM, z: sideZ * C.wheelSpread},
                 {x: C.wheelDiameter, y: C.wheelDiameter, z: C.wheelWidth}, {x: 1, y: 0, z: 0}));
         }
-        parts.push(makeLitPart(C.faceColor, {x: 0, y: BODY_TOP - C.screenTop - 0.5 * C.screenSize.y, z: FRONT - SCREEN_RELIEF},
-            C.screenSize, FORWARD_DIR, PetCompositionUtil.getFace(PetExpressionEnumMap.Neutral)));
+        parts.push(makeLitPart(C.faceColor, {x: 0, y: BODY_TOP - C.screenTop - 0.5 * SCREEN_SIZE.y, z: FRONT - SCREEN_RELIEF},
+            SCREEN_SIZE, FORWARD_DIR, PetCompositionUtil.getFace(PetExpressionEnumMap.Neutral)));
         for (const side of [-1, 1])
         {
             parts.push(makeLitPart(C.batteryColors[C.batteryColors.length - 1],
@@ -103,11 +108,11 @@ const PetCompositionUtil =
         const brightness = (0.299 * bodyColor.x + 0.587 * bodyColor.y + 0.114 * bodyColor.z) / 255;
         return {...((brightness < C.lightInkBelow) ? C.lightInkColor : C.inkColor)};
     },
-    // The same parts as scrap: in one piece, rusted through but for its labels, which are dulled, its screen and its
-    // charge dark.
+    // The same parts as scrap: in one piece, rusted the most a pet is but for its labels, which are dulled, its screen
+    // and its charge dark.
     poseScrap: (parts: InstancedMeshCompositionPart[]): void =>
     {
-        setRust(parts, MAX_RUST);
+        setRust(parts, RUST_AGES[RUST_AGES.length - 1]);
         for (const index of [C.baseIndex, C.headIndex])
             setColor(parts[index], C.scrapBodyColor);
         for (let i = 0; i < C.numWheels; ++i)
@@ -133,9 +138,9 @@ const PetCompositionUtil =
     // each of its battery indicators, about its middle, for whatever draws them (see PetNamePlate).
     getPlates: (): {offset: Vec3, dir: Vec3, size: Vec3}[] =>
     {
-        const y = BASE_TOP - C.plateTop - 0.5 * C.plateSize.y;
+        const y = BASE_TOP - C.plateTop - 0.5 * PLATE_SIZE.y;
         return [-1, 1].map(side => ({offset: {x: 0, y, z: side * (0.5 * PET_BODY_WIDTH + SCREEN_RELIEF)},
-            dir: {x: 0, y: 0, z: side}, size: C.plateSize}));
+            dir: {x: 0, y: 0, z: side}, size: {...PLATE_SIZE}}));
     },
     getBatteryLabels: (): {offset: Vec3, dir: Vec3, size: Vec3}[] =>
     {
@@ -143,6 +148,11 @@ const PetCompositionUtil =
         return [-1, 1].map(side => ({offset: {x: side * (0.5 * PET_BODY_WIDTH + SCREEN_RELIEF), y, z: C.batteryAft},
             dir: {x: side, y: 0, z: 0}, size: C.batteryLabelSize}));
     },
+}
+
+function forDefaultWidth(size: Vec3): Vec3
+{
+    return {...size, y: size.y * PET_DEFAULT_WIDTH_SCALE};
 }
 
 function face(eyeOpen: number, eyeStyle: number, mouthCurve: number, mouthOpen: number): Face

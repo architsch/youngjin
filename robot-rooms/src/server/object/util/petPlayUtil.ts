@@ -28,6 +28,7 @@ import PetOwnerUtil from "../../../shared/object/util/petOwnerUtil";
 import PetPathSyncUtil from "../../../shared/object/util/petPathSyncUtil";
 import PetRecordUtil from "../../../shared/object/util/petRecordUtil";
 import PetSaleUtil from "../../../shared/object/util/petSaleUtil";
+import PetShareUtil from "../../../shared/object/util/petShareUtil";
 import PetShownStateUtil from "../../../shared/object/util/petShownStateUtil";
 import PetSurroundingsUtil from "../../../shared/object/util/petSurroundingsUtil";
 import PhysicsManager from "../../../shared/physics/physicsManager";
@@ -179,8 +180,9 @@ const PetPlayUtil =
         if (memory != undefined)
             roomPlays.delete(memory);
     },
-    // A user about to leave their room: how the pets played here for them are goes into their record first, which is
-    // then saved with their player (see ServerUserManager.removeUserFromRoom).
+    // A user about to leave their room, or some of their pets about to go out of it (see PetShareServerUtil): how the
+    // pets played here for them are goes into their record first, which is then saved with their player (see
+    // ServerUserManager.removeUserFromRoom), or which they come in again as.
     noteLeaving: (roomID: string, userID: string): void =>
     {
         const room = ServerRoomManager.roomRuntimeMemories[roomID]?.room;
@@ -268,10 +270,16 @@ function stepRoom(memory: RoomRuntimeMemory, seconds: number, now: number): void
     if (now - plays.gustsCheckedAt >= GUST_CHECK_INTERVAL_MS)
     {
         plays.gustsCheckedAt = now;
-        for (const at of PetFrightUtil.findGusts(room, now, plays.gustFrightAt))
+        for (const gust of PetFrightUtil.findGusts(room, now, plays.gustFrightAt))
         {
             for (const [objectId, play] of plays.pets)
-                PetBehaviorUtil.expose(play.behavior, PetSurroundingsUtil.seenBy(surroundings, objectId), at, PET_GUST_FRIGHT);
+            {
+                if (objectId != gust.objectId)
+                {
+                    PetBehaviorUtil.expose(play.behavior, PetSurroundingsUtil.seenBy(surroundings, objectId), gust.at,
+                        PET_GUST_FRIGHT);
+                }
+            }
         }
     }
     for (const [objectId, play] of [...plays.pets])
@@ -282,7 +290,8 @@ function stepRoom(memory: RoomRuntimeMemory, seconds: number, now: number): void
     }
 }
 
-// Each agent's pets come into the room after it, one at a time, as its record of them stood when it arrived.
+// Each agent's pets come into the room after it, one at a time, while the room has room for them (see PetShareUtil):
+// all its record lists that aren't there, one that went out to make room for someone else's among them.
 function bringInAgentsPets(memory: RoomRuntimeMemory, plays: PetRoomPlay, now: number): void
 {
     const room = memory.room;
@@ -297,16 +306,24 @@ function bringInAgentsPets(memory: RoomRuntimeMemory, plays: PetRoomPlay, now: n
         const player = ServerUserManager.getPlayerObject(userID);
         if (!(ctx instanceof AgentUserContext) || player == undefined || room.objectById[player.objectId] != player)
             continue;
+        const records = PetRecordUtil.getPlayerRecords(player);
         let arrival = plays.entrances.get(userID);
         if (arrival == undefined || arrival.playerObjectId != player.objectId)
         {
             arrival = {playerObjectId: player.objectId, entrance: PetEntranceUtil.create(room, player.transform,
-                PetRecordUtil.getPlayerRecords(player).map(record => record.petId), now)};
+                records.map(record => record.petId), now)};
             plays.entrances.set(userID, arrival);
         }
+        const waiting = arrival.entrance.waiting;
+        for (const record of records)
+        {
+            if (room.objectById[record.petId] == undefined && !waiting.includes(record.petId))
+                waiting.push(record.petId);
+        }
+        if (waiting.length == 0 || !PetShareUtil.hasRoomFor(room, userID))
+            continue;
         const next = PetEntranceUtil.takeNext(room, arrival.entrance, now);
-        const record = (next == undefined) ? undefined
-            : PetRecordUtil.getPlayerRecords(player).find(owned => owned.petId == next.petId);
+        const record = (next == undefined) ? undefined : records.find(owned => owned.petId == next.petId);
         if (next == undefined || record == undefined)
             continue;
         plays.waysIn.set(record.petId, next.way);
@@ -374,7 +391,8 @@ function stepPet(room: Room, pet: AddObjectSignal, play: PetPlay, surroundings: 
     now: number): boolean
 {
     const b = play.behavior;
-    const pos = stepBody(room, pet, play, surroundings, seconds);
+    const pushed = PhysicsManager.isPushed(room.id, pet.objectId);
+    const pos = stepBody(room, pet, play, surroundings, seconds, pushed);
     PetBehaviorUtil.update(b, surroundings, seconds);
 
     const state = PetShownStateUtil.encode(PetBehaviorUtil.getShownState(b));
@@ -389,7 +407,7 @@ function stepPet(room: Room, pet: AddObjectSignal, play: PetPlay, surroundings: 
         PetServerUtil.tell(room, pet, KEYS.SentMessage, b.saying);
     }
     PetPathSyncUtil.advance(play.sync, seconds);
-    const waypoints = PetPathSyncUtil.takeWaypoints(play.sync, b, pos);
+    const waypoints = PetPathSyncUtil.takeWaypoints(play.sync, b, pos, pushed);
     if (waypoints != undefined)
     {
         ServerRoomManager.socketRoomContexts[room.id].multicastSignal("setObjectPathSignal",
@@ -412,11 +430,13 @@ function stepPet(room: Room, pet: AddObjectSignal, play: PetPlay, surroundings: 
 }
 
 // Moves a pet's body on by the time since the last flush, in steps each steered by its behavior, and leaves the room's
-// copy of it where they end: its middle, which is returned. One lying still takes a single step, which lets it fall.
-function stepBody(room: Room, pet: AddObjectSignal, play: PetPlay, surroundings: PetSurroundings, seconds: number): Vec3
+// copy of it where they end: its middle, which is returned. One lying still takes a single step, which lets it fall,
+// unless another body pushes it.
+function stepBody(room: Room, pet: AddObjectSignal, play: PetPlay, surroundings: PetSurroundings, seconds: number,
+    pushed: boolean): Vec3
 {
     const b = play.behavior;
-    const active = b.path.length > 0 || !play.settled;
+    const active = b.path.length > 0 || !play.settled || pushed;
     const numSteps = active ? NumUtil.clampInRange(Math.round(seconds / SUB_STEP_SECONDS), 1, MAX_SUB_STEPS) : 1;
     let pos = {...pet.transform.pos};
     let moved = 0;

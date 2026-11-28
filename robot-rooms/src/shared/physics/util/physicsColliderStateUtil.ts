@@ -16,6 +16,8 @@ import VoxelQueryUtil from "../../voxel/util/voxelQueryUtil";
 import { ATTACHMENT_HITBOX_INSET, COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, NUM_VOXEL_COLS,
     NUM_VOXEL_ROWS, VOXEL_CELL_SIZE, ZERO_VEC3 } from "../../system/sharedConstants";
 
+const PUSHING_DEPTH = 0.01;
+
 // Sequentially recycle each of the sets in the array (because there may be a function which uses multiple sets simultaneously).
 let colliderStatesTempNextIndex = 0;
 const colliderStatesTemp: Set<ColliderState>[] = [];
@@ -142,6 +144,30 @@ const PhysicsColliderStateUtil =
         {
             if (overlap.colliderConfig.applyHardCollisionToOthers)
                 return true;
+        }
+        return false;
+    },
+    // Whether another object's box reaches into the object's across the floor far enough to push it (see
+    // PhysicsCollisionUtil.applySoftCollision): never as far as two that soft collisions have parted, which still overlap
+    // by a sliver for good.
+    isPushedByObject(physicsRoom: PhysicsRoom, object: PhysicsObject): boolean
+    {
+        if (object.colliderState.colliderConfig.incomingSoftCollisionForceMultiplier <= 0)
+            return false;
+        const hitbox = object.colliderState.hitbox;
+        for (const physicsVoxel of PhysicsVoxelUtil.getVoxelsInBox(physicsRoom, hitbox))
+        {
+            for (const other of physicsVoxel.intersectingObjects)
+            {
+                if (other == object || other.colliderState.colliderConfig.outgoingSoftCollisionForceMultiplier <= 0
+                    || !Geometry3DUtil.AABBsOverlap(hitbox, other.colliderState.hitbox) || passesThrough(object, other))
+                {
+                    continue;
+                }
+                const overlap = Geometry3DUtil.getIntersectionAABB(hitbox, other.colliderState.hitbox).halfSize;
+                if (2 * Math.min(overlap.x, overlap.z) > PUSHING_DEPTH)
+                    return true;
+            }
         }
         return false;
     },

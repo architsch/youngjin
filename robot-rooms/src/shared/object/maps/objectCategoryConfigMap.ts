@@ -42,12 +42,14 @@ const configByCategory: {[category: string]: ObjectCategoryConfig} =
     // More than a room's cannons keep in the air at once, each firing its next before its last has flown out of
     // sight. Kept by the room's saves as bills are. Also sizes the balls' mesh (see InstancedMeshCapacityBuilder).
     [ObjectCategoryEnumMap.CannonBall]: {maxCountPerRoom: 32},
-    // The pets that follow their owners in: several owners' worth, each up to MAX_PETS_PER_USER. One that finds the room
+    // The pets that follow their owners in: several owners' worth, each up to MAX_PETS_PER_USER, shared equally among
+    // the owners in the room when there are more (see PetShareUtil). One that finds the room, or its owner's share of it,
     // full waits outside (see PetDriverUtil). Sizes the meshes pets are composed of (see InstancedMeshCapacityBuilder),
-    // as the two below do, and the plates their names are printed on (see PetNamePlate).
-    [ObjectCategoryEnumMap.Pet]: {maxCountPerRoom: 48},
-    // The pets an admin leaves with a room, which the server plays while anyone is there (see PetPlayUtil).
-    [ObjectCategoryEnumMap.ServerPet]: {maxCountPerRoom: 8},
+    // as the two below do, and the atlas their names are printed in (see PetNamePlate).
+    [ObjectCategoryEnumMap.Pet]: {maxCountPerRoom: 64},
+    // The pets an admin leaves with a room, which the server plays while anyone is there (see PetPlayUtil). Their cost
+    // to it grows faster than their number, as they set one another off and each fright or fight plans a new way.
+    [ObjectCategoryEnumMap.ServerPet]: {maxCountPerRoom: 32},
     // What is left of pets that died there, until their owners clear it away.
     [ObjectCategoryEnumMap.PetScrap]: {maxCountPerRoom: 16},
 }

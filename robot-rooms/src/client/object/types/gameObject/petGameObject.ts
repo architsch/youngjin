@@ -28,18 +28,18 @@ import PetIdentityUtil from "../../../../shared/object/util/petIdentityUtil";
 import PetPathSyncUtil from "../../../../shared/object/util/petPathSyncUtil";
 import PetShownStateUtil, { PET_RUST_LEVELS } from "../../../../shared/object/util/petShownStateUtil";
 import PetCompositionUtil from "../../../../shared/graphics/mesh/composition/util/petCompositionUtil";
-import { PET_BODY_HEIGHT, PET_BODY_WIDTH,
+import { PET_BODY_HEIGHT, PET_BODY_WIDTH, PET_DEFAULT_WIDTH_SCALE,
     PET_HOP_HEIGHT } from "../../../../shared/graphics/mesh/composition/types/compositionConstants/petCompositionConstants";
 
 // While it is excited it hops (see PET_HOP_HEIGHT): each hop this long, in seconds, one after another.
 export const PET_HOP_SECONDS = 0.34;
 // Asleep, it draws a breath this often, in seconds.
 export const PET_SNORE_INTERVAL_SECONDS = 1.6;
-// The box its selection is outlined by (see ObjectTypeClientConfig): its whole body's, wheels to top, and this much
-// clear of it on every side.
+// The box its selection is outlined by (see ObjectTypeClientConfig): its whole body's as drawn by default, wheels to top,
+// and this much clear of it on every side.
 const OUTLINE_MARGIN = 0.06;
-export const PET_OUTLINE_BOX_SIZE: Vec3 = {x: PET_BODY_WIDTH + 2 * OUTLINE_MARGIN, y: PET_BODY_HEIGHT + 2 * OUTLINE_MARGIN,
-    z: PET_BODY_WIDTH + 2 * OUTLINE_MARGIN};
+export const PET_OUTLINE_BOX_SIZE: Vec3 = {x: PET_DEFAULT_WIDTH_SCALE * PET_BODY_WIDTH + 2 * OUTLINE_MARGIN,
+    y: PET_BODY_HEIGHT + 2 * OUTLINE_MARGIN, z: PET_BODY_WIDTH + 2 * OUTLINE_MARGIN};
 // What its words are colored by what it speaks of (see PetSpeechToneEnumMap): its failing health in a bright red
 // (Tailwind's red-500), its empty battery in a medium gray (its gray-400).
 const WORDS_COLOR_BY_TONE: {[tone: number]: string | undefined} = {
@@ -56,8 +56,9 @@ let instanceCount = 0;
 // Its voice says each line aloud, and what it feels with no words for it (see PetVoice).
 export default class PetGameObject extends GameObject
 {
-    // What draws it hangs from this, which only a debug command ever narrows or widens (see petDrawnWidthsObservable):
-    // never visualObj, which its hops pose (see EasingMotion), and never its collider or outline.
+    // What draws it hangs from this, drawn at its default width but where a debug command says otherwise (see
+    // petDrawnWidthsObservable): never visualObj, which its hops pose (see EasingMotion), and never its collider or
+    // outline.
     private body: THREE.Object3D = new THREE.Object3D();
     private readonly widthListenerKey = `${LISTENER_KEY}${++instanceCount}`;
     private listeningForWidth: boolean = false;
@@ -214,7 +215,7 @@ export default class PetGameObject extends GameObject
 
     private showWidth(widths: {[name: string]: number}): void
     {
-        const width = widths[this.getSpeakerName().toLowerCase()] ?? 1;
+        const width = widths[this.getSpeakerName().toLowerCase()] ?? PET_DEFAULT_WIDTH_SCALE;
         if (width == this.body.scale.x)
             return;
         this.body.scale.x = width;
@@ -276,7 +277,8 @@ export default class PetGameObject extends GameObject
         const turn = NpcFacingUtil.getTurn(this.drawnFacing, this.facing ?? this.drawnFacing);
         if (!moving && turn == 0)
             return;
-        const step = Math.sign(turn) * Math.min(Math.abs(turn), PetBehaviorUtil.getTurnRate(this.shown.action) * seconds);
+        const step = Math.sign(turn) * Math.min(Math.abs(turn),
+            PetBehaviorUtil.getTurnRate(this.shown.action, this.shown.powerless) * seconds);
         this.drawnFacing = this.drawnFacing + step;
         ClientObjectManager.setObjectTransform(this.params.objectId,
             new ObjectTransform(pos, PetBodyUtil.getDir(this.drawnFacing), transform.scale), true, false);

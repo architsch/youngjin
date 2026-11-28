@@ -142,6 +142,13 @@ const PhysicsManager =
     {
         return PhysicsForceUtil.getPush(physicsRooms[roomID], box);
     },
+    // See PhysicsColliderStateUtil.isPushedByObject. False for an object the room doesn't hold.
+    isPushed: (roomID: string, objectId: string): boolean =>
+    {
+        const physicsRoom = physicsRooms[roomID];
+        const object = physicsRoom?.objectById[objectId];
+        return object != undefined && PhysicsColliderStateUtil.isPushedByObject(physicsRoom, object);
+    },
     // A blow to a body: a velocity it carries from now on, on top of what it carries already, which gravity and drag
     // take away again as they do a stream's (see PhysicsForceUtil). Nothing for an object the room doesn't hold.
     addCarriedVelocity: (roomID: string, objectId: string, velocity: Vec3): void =>

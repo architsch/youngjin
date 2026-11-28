@@ -3,7 +3,7 @@
  * DebugCommandUtil, petDrawnWidthsObservable, PetGameObject): from what is typed, in any case and on any server, to the
  * share kept for the name and the count of its pets in the room; held to its range; what is no such command; and a pet
  * drawing its body that wide from side to side and nothing else of it so, through its hops, one of the name spawned
- * later as well, and one gone no longer told.
+ * later as well, and one gone no longer told; every other pet, and what is left of any, drawn at a pet's default width.
  * What draws a pet's printing (it needs a GPU) and its speech bubble (a DOM) are stubbed; the pet, its other components
  * and the matrices its parts are drawn by are real.
  */
@@ -16,7 +16,7 @@ vi.mock("../../../src/client/graphics/graphicsManager", async () => {
     return { default: { getScene: () => scene, addObjectToScene: (obj: THREE.Object3D) => scene.add(obj) } };
 });
 
-vi.mock("../../../src/client/app", () => ({ default: { getUser: vi.fn(), getCurrentRoom: vi.fn(), getEnv: vi.fn() } }));
+vi.mock("../../../src/client/app", () => ({ default: { getUser: vi.fn(), getCurrentRoom: vi.fn(), isPublicSite: vi.fn() } }));
 
 // Nothing here is sent: the command changes only what this browser draws.
 vi.mock("../../../src/client/networking/client/socketsClient", () => ({ default: {} }));
@@ -55,7 +55,9 @@ import ObjectTransform from "../../../src/shared/object/types/objectTransform";
 import PetIdentityUtil from "../../../src/shared/object/util/petIdentityUtil";
 import User from "../../../src/shared/user/types/user";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
-import { PET_HOP_HEIGHT } from "../../../src/shared/graphics/mesh/composition/types/compositionConstants/petCompositionConstants";
+import { PET_DEFAULT_WIDTH_SCALE,
+    PET_HOP_HEIGHT } from "../../../src/shared/graphics/mesh/composition/types/compositionConstants/petCompositionConstants";
+import NpcFacingUtil from "../../../src/shared/object/util/npcFacingUtil";
 
 const ROOM_ID = "a-room";
 const NAME = "Foo Bar";
@@ -99,7 +101,7 @@ describe("the debug command that draws the pets of a name narrower or wider", ()
         spawned = [];
         petDrawnWidthsObservable.set({});
         notificationMessageObservable.set("");
-        (App.getEnv as Mock).mockReturnValue({mode: "dev"});
+        (App.isPublicSite as Mock).mockReturnValue(false);
         (App.getUser as Mock).mockReturnValue(new User("someone", "someone", UserTypeEnumMap.Member, "", ""));
         (App.getCurrentRoom as Mock).mockImplementation(() => ({id: ROOM_ID, objectById: objects}));
         vi.spyOn(console, "error").mockImplementation(() => {});
@@ -117,9 +119,9 @@ describe("the debug command that draws the pets of a name narrower or wider", ()
             other: petSignal("other", "Foo"),
             scrap: petSignal("scrap", NAME, "PetScrap"),
         };
-        for (const mode of ["dev", "prod"])
+        for (const live of [false, true])
         {
-            (App.getEnv as Mock).mockReturnValue({mode});
+            (App.isPublicSite as Mock).mockReturnValue(live);
             DebugCommandUtil.run(`  PetScale  ${NAME.toUpperCase()}   60 `);
             expect(petDrawnWidthsObservable.peek()).toEqual({"foo bar": 0.6});
             expect(notificationMessageObservable.peek()).toBe("Petscale: foo bar drawn 60% as wide (2 in the room).");
@@ -153,11 +155,12 @@ describe("the debug command that draws the pets of a name narrower or wider", ()
     it("narrows a pet of the name from side to side alone, never its transform, and through its hops", async () => {
         const pet = await spawn(petSignal("pet", NAME));
         const other = await spawn(petSignal("other", "Foo"));
-        expect(drawnSize(pet)).toEqual({x: expect.closeTo(1), y: expect.closeTo(1), z: expect.closeTo(1)});
+        const byDefault = {x: expect.closeTo(PET_DEFAULT_WIDTH_SCALE), y: expect.closeTo(1), z: expect.closeTo(1)};
+        expect(drawnSize(pet)).toEqual(byDefault);
 
         DebugCommandUtil.run(`petscale ${NAME} 60`);
         expect(drawnSize(pet)).toEqual({x: expect.closeTo(0.6), y: expect.closeTo(1), z: expect.closeTo(1)});
-        expect(drawnSize(other)).toEqual({x: expect.closeTo(1), y: expect.closeTo(1), z: expect.closeTo(1)});
+        expect(drawnSize(other)).toEqual(byDefault);
         // Across the way it faces: north to south.
         const matrix = InstancedPartUtil.bakePartMatrix(pet.visualObj, 0, 0, 0, 0, 0, 1, 1, 1, 1, new THREE.Matrix4());
         const across = new THREE.Vector3().setFromMatrixColumn(matrix, 0);
@@ -190,5 +193,16 @@ describe("the debug command that draws the pets of a name narrower or wider", ()
         spawned = [];
         DebugCommandUtil.run(`petscale ${NAME} 50`);
         expect(drawnSize(pet).x).toBeCloseTo(1.4);
+    });
+
+    it("draws what is left of a pet as wide as a pet is by default, whatever its name is drawn at", async () => {
+        DebugCommandUtil.run(`petscale ${NAME} 60`);
+        const scrap = petSignal("scrap", NAME, "PetScrap");
+        // On the floor, facing up out of it, and the way the pet faced as it died.
+        scrap.transform.dir = {x: 0, y: 1, z: 0};
+        scrap.metadata[ObjectMetadataKeyEnumMap.Facing] = new EncodableByteString(
+            NpcFacingUtil.encode(NpcFacingUtil.getDegrees(FACING_EAST)));
+        expect(drawnSize(await spawn(scrap))).toEqual({x: expect.closeTo(PET_DEFAULT_WIDTH_SCALE), y: expect.closeTo(1),
+            z: expect.closeTo(1)});
     });
 });

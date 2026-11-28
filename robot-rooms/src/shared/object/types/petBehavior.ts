@@ -53,12 +53,13 @@ type PetBehavior = {
     bubbleUntil: number,
     addressee: string,
     // The face it shows, which follows from the rest: the mood of what it says or does (see PetLine) until a time, and
-    // a start it gives until another.
+    // a start it gives until another. Likewise whether it hops: in a panic, and for joy until a time.
     expression: PetExpression,
     mood: number,
     moodUntil: number,
     startledUntil: number,
     excited: boolean,
+    joyUntil: number,
     // How many times it has struck what it attacks (see PetShownState.hits).
     hits: number,
 
@@ -107,6 +108,10 @@ type PetBehavior = {
     setOn: {byId: string, due: number} | undefined,
     // Where what last frightened it was, which it runs from.
     frightAt: Vec3 | undefined,
+    // Its last spell of bouncing in a fan's wind that holds it up where it stands: how many times it has come down and
+    // gone up again, of how many it lets itself, whether it was on its way down at its height when last seen bouncing,
+    // and when that was; and until when it may bounce at most (see PetBehaviorUtil).
+    windSpell: {bounces: number, wanted: number, falling: boolean, y: number, seenAt: number, until: number} | undefined,
     // Whether its owner was farther off than it lets them be when it last looked.
     strayed: boolean,
     // Where its feet were bound the last few times it went somewhere by itself, the latest last: the places it knows.

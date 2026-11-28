@@ -34,10 +34,11 @@ const HelperThinkingUtil =
                     at: (body instanceof NpcGameObject) ? body.getShownAt() : {...obj.transform.pos}};
             });
         // A player's transform points behind it, so it faces the other way (see PlayerController).
-        const facing = me.direction.negate();
+        const turned = me.direction.negate();
+        const facing = {x: turned.x, y: turned.y, z: turned.z};
         const speaker = {x: me.position.x, y: me.position.y, z: me.position.z};
-        const {helper, pet} = HelperBehaviorUtil.pickListener(helpers, text, speaker,
-            {x: facing.x, y: facing.y, z: facing.z}, PetListenerUtil.find(room, text, speaker));
+        const {helper, pet} = HelperBehaviorUtil.pickListener(helpers, text, speaker, facing,
+            PetListenerUtil.find(room, text, speaker, facing));
         const listenerId = helper?.objectId ?? pet?.objectId;
         if (listenerId == undefined)
             return;

@@ -7,6 +7,7 @@ import ObjectPoseUtil from "../../util/objectPoseUtil";
 import AddObjectSignal from "../../../../shared/object/types/addObjectSignal";
 import { ObjectMetadataKeyEnumMap } from "../../../../shared/object/types/objectMetadataKey";
 import NpcFacingUtil from "../../../../shared/object/util/npcFacingUtil";
+import { PET_DEFAULT_WIDTH_SCALE } from "../../../../shared/graphics/mesh/composition/types/compositionConstants/petCompositionConstants";
 
 const LISTENER_KEY = "petScrapGameObject";
 
@@ -27,9 +28,11 @@ export default class PetScrapGameObject extends GameObject
         if (!this.instancedMeshComposer)
             throw new Error("PetScrapGameObject requires InstancedMeshComposer component");
 
-        // What draws the body, and what is printed on it, hangs from the pose (see GameObject.bodyObj).
+        // What draws the body, and what is printed on it, hangs from the pose (see GameObject.bodyObj), as wide as a pet
+        // is drawn by default.
         this.obj.add(this.body);
         this.body.add(this.visualObj);
+        this.body.scale.x = PET_DEFAULT_WIDTH_SCALE;
         this.poseBody();
         this.namePlate = new PetNamePlate(this, this.components.instancedMeshGraphics as InstancedMeshGraphics, true);
         // What is printed on the body goes where the body is drawn, each time that is (see PetGameObject).

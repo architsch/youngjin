@@ -1,10 +1,12 @@
 /**
- * Integration tests: the cheat code that gives dollars (see DebugCommandUtil, UserCommandUtil), "rosebud" or "rosebud N"
- * for N times as many, from what is typed to the server adding them to what the user holds, which a dev server alone
- * does, for whoever asks there, whatever a browser sends, never past what the count can be sent with. Anywhere else it
- * is no command at all. What it writes is the DB suite's.
+ * Integration tests: the cheat codes, a dev server's and staging's alone (see App.isPublicSite, IS_PUBLIC_SITE). The one
+ * that gives dollars (see DebugCommandUtil, UserCommandUtil), "rosebud" or "rosebud N" for N times as many, from what is
+ * typed to the server adding them to what the user holds, for whoever asks there, whatever a browser sends, never past
+ * what the count can be sent with; and the one that puts the user's pets in a state, "pets H B [A [R [F]]]" (see
+ * PetDriverUtil), which their browser alone plays. On the live server each is no command at all, and the server refuses
+ * the dollars however they are asked for. What it writes is the DB suite's.
  */
-import { describe, it, expect, beforeEach, afterEach, vi, Mock } from "vitest";
+import { describe, it, expect, beforeEach, vi, Mock } from "vitest";
 
 vi.mock("../../../src/client/graphics/graphicsManager", async () => {
     const THREE = await import("three");
@@ -12,7 +14,14 @@ vi.mock("../../../src/client/graphics/graphicsManager", async () => {
     return { default: { getScene: () => scene } };
 });
 
-vi.mock("../../../src/client/app", () => ({ default: { getUser: vi.fn(), getCurrentRoom: vi.fn(), getEnv: vi.fn() } }));
+vi.mock("../../../src/client/app", () => ({ default: { getUser: vi.fn(), getCurrentRoom: vi.fn(), isPublicSite: vi.fn() } }));
+
+// Whether the server is the live one (see IS_PUBLIC_SITE), for a test to set.
+const server = vi.hoisted(() => ({isLive: false}));
+vi.mock("../../../src/server/system/serverConstants", async (importOriginal) => ({
+    ...(await importOriginal<Record<string, unknown>>()),
+    get IS_PUBLIC_SITE() { return server.isLive; },
+}));
 
 vi.mock("../../../src/client/networking/client/socketsClient", () => ({ default: { emitUserCommandSignal: vi.fn() } }));
 
@@ -20,6 +29,7 @@ vi.mock("../../../src/server/db/util/dbInventoryUtil", () => ({ default: { addIt
 
 import App from "../../../src/client/app";
 import SocketsClient from "../../../src/client/networking/client/socketsClient";
+import PetDriverUtil from "../../../src/client/object/util/petDriverUtil";
 import { inventoryObservable, notificationMessageObservable } from "../../../src/client/system/clientObservables";
 import DebugCommandUtil from "../../../src/client/system/util/debugCommandUtil";
 import DBInventoryUtil from "../../../src/server/db/util/dbInventoryUtil";
@@ -51,27 +61,24 @@ describe("the cheat code that gives dollars", () => {
     const emit = () => SocketsClient.emitUserCommandSignal as Mock;
     const addItem = () => DBInventoryUtil.addItem as Mock;
 
+    // Off the live server, the page and the server both, unless a test says otherwise.
     beforeEach(() => {
         emit().mockClear();
         addItem().mockClear();
         notificationMessageObservable.set("");
         inventoryObservable.set({});
+        (App.isPublicSite as Mock).mockReturnValue(false);
+        server.isLive = false;
         vi.spyOn(console, "error").mockImplementation(() => {});
     });
 
-    afterEach(() => {
-        vi.unstubAllEnvs();
-    });
-
-    it(`gives whoever types it on a dev server, in any case, ${CHEAT_DOLLARS} dollars more, and tells them`, async () => {
-        (App.getEnv as Mock).mockReturnValue({mode: "dev"});
+    it(`gives whoever types it off the live server, in any case, ${CHEAT_DOLLARS} dollars more, and tells them`, async () => {
         DebugCommandUtil.run(`  ${COMMAND.toUpperCase()} `);
         expect(emit()).toHaveBeenCalledTimes(1);
         const signal = emit().mock.lastCall![0] as UserCommandSignal;
         expect(signal.message).toBe(`${SIGNAL} 1`);
         expect(notificationMessageObservable.peek()).toContain(`+$${CHEAT_DOLLARS}.`);
 
-        vi.stubEnv("MODE", "dev");
         for (const userType of [UserTypeEnumMap.Guest, UserTypeEnumMap.Member, UserTypeEnumMap.Admin])
         {
             addItem().mockClear();
@@ -89,8 +96,6 @@ describe("the cheat code that gives dollars", () => {
     });
 
     it("gives N times as many for a whole number N from 1 up typed after it, and tells them", async () => {
-        (App.getEnv as Mock).mockReturnValue({mode: "dev"});
-        vi.stubEnv("MODE", "dev");
         for (const times of [1, 2, 3, 120])
         {
             emit().mockClear();
@@ -107,7 +112,6 @@ describe("the cheat code that gives dollars", () => {
     });
 
     it("is no command with anything but a whole number from 1 up after it, and sends nothing", () => {
-        (App.getEnv as Mock).mockReturnValue({mode: "dev"});
         for (const typed of [`${COMMAND} 0`, `${COMMAND} 00`, `${COMMAND} -2`, `${COMMAND} 1.5`, `${COMMAND} 1e3`,
             `${COMMAND} x`, `${COMMAND} 2 3`, `${COMMAND}2`, `${COMMAND}s`])
         {
@@ -119,8 +123,6 @@ describe("the cheat code that gives dollars", () => {
     });
 
     it("never takes what someone holds past what the count can be sent with", async () => {
-        (App.getEnv as Mock).mockReturnValue({mode: "dev"});
-        vi.stubEnv("MODE", "dev");
         inventoryObservable.set({[DOLLAR]: HELD});
         DebugCommandUtil.run(`${COMMAND} ${MOST_TIMES + 1}`);
         expect(emit()).not.toHaveBeenCalled();
@@ -136,37 +138,30 @@ describe("the cheat code that gives dollars", () => {
         expect(ctx.inventory[DOLLAR]).toBeLessThanOrEqual(EncodableRaw4ByteNumber.MAX_VALUE);
     });
 
-    it("is no command anywhere but a dev server, and sends nothing", () => {
-        for (const mode of ["prod", ""])
+    it("is no command on the live server, and sends nothing", () => {
+        (App.isPublicSite as Mock).mockReturnValue(true);
+        for (const typed of [COMMAND, `${COMMAND} 3`])
         {
-            (App.getEnv as Mock).mockReturnValue({mode});
-            for (const typed of [COMMAND, `${COMMAND} 3`])
-            {
-                notificationMessageObservable.set("");
-                DebugCommandUtil.run(typed);
-                expect(notificationMessageObservable.peek()).toBe("Unknown debug command.");
-            }
+            notificationMessageObservable.set("");
+            DebugCommandUtil.run(typed);
+            expect(notificationMessageObservable.peek()).toBe("Unknown debug command.");
         }
         expect(emit()).not.toHaveBeenCalled();
     });
 
-    it("is refused by any other server, whatever a browser sends", async () => {
-        for (const mode of ["prod", "ssg", ""])
+    it("is refused by the live server, whatever a browser sends", async () => {
+        server.isLive = true;
+        for (const message of [SIGNAL, `${SIGNAL} 3`])
         {
-            vi.stubEnv("MODE", mode);
-            for (const message of [SIGNAL, `${SIGNAL} 3`])
-            {
-                const ctx = contextOf(UserTypeEnumMap.Admin);
-                await UserCommandUtil.onUserCommandSignalReceived(ctx, new UserCommandSignal(message));
-                expect(ctx.inventory[DOLLAR]).toBe(HELD);
-                expect(ctx.told).toEqual([]);
-            }
+            const ctx = contextOf(UserTypeEnumMap.Admin);
+            await UserCommandUtil.onUserCommandSignalReceived(ctx, new UserCommandSignal(message));
+            expect(ctx.inventory[DOLLAR]).toBe(HELD);
+            expect(ctx.told).toEqual([]);
         }
         expect(addItem()).not.toHaveBeenCalled();
     });
 
-    it("is refused by a dev server for any word but a whole number from 1 up", async () => {
-        vi.stubEnv("MODE", "dev");
+    it("is refused off the live server for any word but a whole number from 1 up", async () => {
         for (const word of ["0", "-1", "1.5", "1e3", "x", ""])
         {
             const ctx = contextOf(UserTypeEnumMap.Admin);
@@ -175,5 +170,28 @@ describe("the cheat code that gives dollars", () => {
             expect(ctx.told).toEqual([]);
         }
         expect(addItem()).not.toHaveBeenCalled();
+    });
+});
+
+describe("the cheat code that puts the user's pets in a state", () => {
+    const setNeeds = vi.spyOn(PetDriverUtil, "setNeeds");
+
+    beforeEach(() => {
+        setNeeds.mockClear();
+        notificationMessageObservable.set("");
+    });
+
+    it("puts them off the live server, in any case, in the shares typed, and says how many it put", () => {
+        (App.isPublicSite as Mock).mockReturnValue(false);
+        DebugCommandUtil.run(" PETS 50 100 20 ");
+        expect(setNeeds).toHaveBeenCalledExactlyOnceWith({health: 0.5, energy: 1, anger: 0.2});
+        expect(notificationMessageObservable.peek()).toBe("Pets: 0 set to health 50%, energy 100%, anger 20%.");
+    });
+
+    it("is no command on the live server", () => {
+        (App.isPublicSite as Mock).mockReturnValue(true);
+        DebugCommandUtil.run("pets 50 100");
+        expect(setNeeds).not.toHaveBeenCalled();
+        expect(notificationMessageObservable.peek()).toBe("Unknown debug command.");
     });
 });

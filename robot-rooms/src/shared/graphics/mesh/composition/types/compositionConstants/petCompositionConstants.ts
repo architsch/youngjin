@@ -3,6 +3,9 @@ import Vec3 from "../../../../../math/types/vec3";
 // A pet stands this tall on its wheels, three fifths of a player, and is this wide and deep (see PetObjectTypeConfig).
 export const PET_BODY_HEIGHT = 1.5;
 export const PET_BODY_WIDTH = 0.8;
+// It is drawn this share as wide from side to side unless a debug command says otherwise (see PetGameObject), and the
+// flat parts on its front and back are made for that width: drawn at it, they keep their own proportions.
+export const PET_DEFAULT_WIDTH_SCALE = 0.80;
 // Its hitbox is as wide as a player's, so that it gets through wherever a way two voxels wide leads (see
 // VoxelPathUtil), and it climbs this many blocks at a step, where a player climbs one.
 export const PET_HITBOX_WIDTH = 0.75;
@@ -24,10 +27,11 @@ const PetCompositionConstants =
     wheelSpread: 0.21,
     // The upper half's depth: the base is as deep as the body is wide.
     headDepth: 0.46,
-    // The screen on the front of the upper half, and how far under the body's top its upper edge is.
+    // The screen on the front of the upper half, and how far under the body's top its upper edge is; and the name plate on
+    // the front of the base and on the back of it, likewise. Each is as large as on a pet drawn at its full width, and
+    // made the lower for its default width (see PET_DEFAULT_WIDTH_SCALE).
     screenSize: {x: 0.68, y: 0.5} as Vec3,
     screenTop: 0.07,
-    // The name plate on the front of the base and on the back of it, and how far under the base's top its upper edge is.
     plateSize: {x: 0.66, y: 0.38} as Vec3,
     plateTop: 0.04,
     // The box on each plate the name is printed in, as shares of the plate: across from its left edge, and down from its

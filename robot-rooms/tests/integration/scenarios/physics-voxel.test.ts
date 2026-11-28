@@ -1,7 +1,8 @@
 /**
  * Physics voxels (see PhysicsVoxel): the coarse boxes a room's objects are kept track of by. Whatever is
  * asked of them is answered as a scan of every object would answer it, through any run of additions,
- * moves and removals; each storey's objects are kept apart; and nothing is ever kept nowhere.
+ * moves and removals; each storey's objects are kept apart; and nothing is ever kept nowhere. And which
+ * bodies push one another (see PhysicsManager.isPushed): never an NPC, nor two left at rest.
  */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import fc from "fast-check";
@@ -23,8 +24,11 @@ import RoomRuntimeMemory from "../../../src/shared/room/types/roomRuntimeMemory"
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
 import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
 import VoxelUpdateUtil from "../../../src/shared/voxel/util/voxelUpdateUtil";
-import { COLLISION_LAYER_MIN, MAX_ROOM_X, MAX_ROOM_Y, MAX_ROOM_Z, MID_ROOM_Y, PHYSICS_VOXEL_SIZE_XZ,
+import { COLLISION_LAYER_MIN, FORWARD_DIR, MAX_ROOM_X, MAX_ROOM_Y, MAX_ROOM_Z, MID_ROOM_Y, PHYSICS_VOXEL_SIZE_XZ,
     UNIT_VEC3 } from "../../../src/shared/system/sharedConstants";
+import { PLAYER_HEIGHT, PLAYER_RADIUS_XZ } from "../../../src/shared/object/types/objectTypeConfig/playerObjectTypeConfig";
+import PetBodyUtil from "../../../src/shared/object/util/petBodyUtil";
+import { PET_HITBOX_WIDTH } from "../../../src/shared/graphics/mesh/composition/types/compositionConstants/petCompositionConstants";
 
 const ROOM_ID = "physics-room";
 const playerTypeIndex = ObjectTypeConfigMap.getIndexByType("Player");
@@ -224,5 +228,47 @@ describe("physics voxels", () => {
         // A grid put in the room's place is the one asked from then on.
         room.voxelGrid = createTestRoom("another", "", RoomTypeEnumMap.Hub).voxelGrid;
         expect(PhysicsColliderStateUtil.boxOverlapsHardCollider(physicsRoom(), inside)).toBe(false);
+    });
+});
+
+describe("bodies pushing one another", () => {
+    beforeEach(() => {
+        const room = createTestRoom(ROOM_ID, "", RoomTypeEnumMap.Hub);
+        room.objectGroup = new ObjectGroup([]);
+        PhysicsManager.load(new RoomRuntimeMemory(room, {}));
+    });
+
+    afterEach(() => {
+        PhysicsManager.unload(ROOM_ID);
+    });
+
+    // A body of a type standing on the floor with its middle at x, as its type's collider has it.
+    function addBody(objectId: string, objectType: string, x: number): void
+    {
+        const typeIndex = ObjectTypeConfigMap.getIndexByType(objectType);
+        const transform = (objectType == "Pet") ? new ObjectTransform(PetBodyUtil.getStandingPos({x, y: 0, z: 10}),
+                PetBodyUtil.getDir(0), {...UNIT_VEC3})
+            : (objectType == "Npc") ? new ObjectTransform({x, y: 0, z: 10}, {x: 0, y: 1, z: 0}, {...UNIT_VEC3})
+            : new ObjectTransform({x, y: 0.5 * PLAYER_HEIGHT, z: 10}, {...FORWARD_DIR}, {...UNIT_VEC3});
+        PhysicsManager.addObject(ROOM_ID, objectId, typeIndex,
+            PhysicsColliderStateUtil.getObjectColliderState(typeIndex, transform)!);
+    }
+
+    it("push one another reached well into, never by the sliver two left at rest keep, and never an NPC", () => {
+        const touching = 0.5 * PET_HITBOX_WIDTH + PLAYER_RADIUS_XZ;
+        addBody("pet", "Pet", 10);
+        addBody("player", "Player", 10 + touching - 0.2);
+        expect(PhysicsManager.isPushed(ROOM_ID, "pet")).toBe(true);
+        expect(PhysicsManager.isPushed(ROOM_ID, "player")).toBe(true);
+
+        PhysicsManager.removeObject(ROOM_ID, "player");
+        addBody("player", "Player", 10 + touching - 0.001);
+        expect(PhysicsManager.isPushed(ROOM_ID, "pet")).toBe(false);
+        expect(PhysicsManager.isPushed(ROOM_ID, "player")).toBe(false);
+
+        addBody("npc", "Npc", 20);
+        addBody("intruder", "Player", 20.1);
+        expect(PhysicsManager.isPushed(ROOM_ID, "npc")).toBe(false);
+        expect(PhysicsManager.isPushed(ROOM_ID, "intruder")).toBe(true);
     });
 });

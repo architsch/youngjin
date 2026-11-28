@@ -126,9 +126,10 @@ function hear(text: string, now: number): boolean
     const user = App.getUser();
     const room = App.getCurrentRoom();
     const me = getMyPosition();
+    const facing = getMyFacing();
     const helper = (me == undefined || room == undefined) ? undefined
-        : HelperBehaviorUtil.pickListener([...helpers.values()], text, me, getMyFacing(),
-            PetListenerUtil.find(room, text, me)).helper;
+        : HelperBehaviorUtil.pickListener([...helpers.values()], text, me, facing,
+            PetListenerUtil.find(room, text, me, facing)).helper;
     if (helper == undefined || user == undefined || room == undefined)
         return false;
     helper.lines.push(text);
@@ -162,9 +163,10 @@ function waitOnTypist(now: number): void
     const user = App.getUser();
     const room = App.getCurrentRoom();
     const me = getMyPosition();
+    const facing = getMyFacing();
     const listener = (user == undefined || room == undefined || me == undefined || !chatTypingObservable.peek()) ? undefined
-        : HelperBehaviorUtil.pickListener([...helpers.values()], "", me, getMyFacing(),
-            PetListenerUtil.find(room, "", me)).helper;
+        : HelperBehaviorUtil.pickListener([...helpers.values()], "", me, facing, PetListenerUtil.find(room, "", me, facing))
+            .helper;
     for (const helper of helpers.values())
         HelperBehaviorUtil.waitFor(helper, (helper === listener) ? user?.id : undefined, now);
 }

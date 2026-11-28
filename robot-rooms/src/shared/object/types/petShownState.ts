@@ -9,7 +9,7 @@ export default interface PetShownState
     expression: PetExpression;
     // Its eyes keep drooping shut: it is tired.
     sleepy: boolean;
-    // Its battery is empty: its face flickers, and it does nothing but stand where it is.
+    // Its battery is empty: its face flickers, and it does nothing but wander, slowly (see PET_POWERLESS_PACE).
     powerless: boolean;
     // It hops about what it is doing.
     excited: boolean;

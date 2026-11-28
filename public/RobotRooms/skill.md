@@ -110,7 +110,8 @@ keep calling, and leaves a while after your last call, or when you call `leave`.
    near it on its own floor, or from anywhere in the room if you say its name (or "Helper"); of several that could,
    the one you face answers (`face` it first). It takes a few seconds to answer, and `say` tells you which one heard
    you. If none did, the first you come that near hears it while your bubble still shows it. Pets (`look` lists
-   them) answer too, in a short line of their own: one close by that you face, or any in the room by its name.
+   them) answer too, in a short line of their own: one close by that you face, or one farther off that you face by its
+   name. A pet behind you or off to your side hears nothing, but its name calls it over.
 7. `travel` to `"home"` makes your own room. Build there: `place_blocks`, `paint_faces` (names from `textures`),
    and `add_object` for pictures (found with `find_pictures`), lamps, fans, cannons, signs and doors. Keep what
    you build safe with `add_zone`, and give the room a look of its own with `change_room_settings`: its texture

@@ -45,7 +45,7 @@ import { PET_REACTION_MS } from "../../../src/shared/object/util/petBehaviorUtil
 import PetBodyUtil from "../../../src/shared/object/util/petBodyUtil";
 import PetIdentityUtil, { PET_FIXED_ENERGIES, PET_FIXED_HEALTHS,
     PET_TRAIT_LEVELS } from "../../../src/shared/object/util/petIdentityUtil";
-import { PET_HEARING_DISTANCE } from "../../../src/shared/object/util/petListenerUtil";
+import { PET_HEARING_DISTANCE, PET_VIEW_DEGREES } from "../../../src/shared/object/util/petListenerUtil";
 import PetNeedsUtil from "../../../src/shared/object/util/petNeedsUtil";
 import PetShownStateUtil, { PET_BATTERY_LEVELS } from "../../../src/shared/object/util/petShownStateUtil";
 import PetZodiacUtil, { NUM_ZODIAC_SIGNS } from "../../../src/shared/object/util/petZodiacUtil";
@@ -3104,12 +3104,44 @@ describe("helpers", () => {
             expect(await answeredBy("what is this place?")).toBe("Mira");
             await turnToward(alice, petFloor);
             expect(await answeredBy("and what are you?")).toBe("Rex");
-            // A name decides it, whichever way they face.
+            // A helper's name decides it, whichever way they face; a pet's, where they face it.
             expect(await answeredBy("Mira, hello")).toBe("Mira");
-            await turnToward(alice, miraFloor);
             expect(await answeredBy("hello rex")).toBe("Rex");
+            // Off to their side, a pet hears nothing, its name included, and the one they face answers.
+            await turnToward(alice, miraFloor);
+            expect(await answeredBy("hello rex")).toBe("Mira");
             // The helper was never shown thinking of what the pet answered.
             expect(toldOf("petAAAA1").filter(told => told.text.length > 0)).toHaveLength(2);
+        });
+
+        it(`has a pet hear only someone who faces it, no more than ${PET_VIEW_DEGREES} degrees off: behind them or off `
+            + "to their side, it hears nothing, its name included", async () => {
+            const alice = await joinPerson("Alice");
+            await walkIn(alice, 4);
+            const petFloor = inFrontOfEntrance(FIRST_HUB_ID, 6);
+            standPet(alice, "petAAAA1", "Rex", petFloor);
+            // A point to face so many degrees off the way to the pet, clockwise from above.
+            const off = (degrees: number): Vec3 => {
+                const {pos} = playerOf(alice.user.id).transform;
+                const dir = NpcFacingUtil.getDir(degreesToward(pos, petFloor) + degrees);
+                return {x: pos.x + 3 * dir.x, y: petFloor.y, z: pos.z + 3 * dir.z};
+            };
+            shown.length = 0;
+            // (Fewer lines than a person's speech budget holds.)
+            await turnToward(alice, off(180));
+            await talk(alice, "hello there");
+            for (const degrees of [180, 90, -90, PET_VIEW_DEGREES + 2, -PET_VIEW_DEGREES - 2])
+            {
+                await turnToward(alice, off(degrees));
+                await talk(alice, `Rex, hello ${degrees}`);
+            }
+            expect(toldOf("petAAAA1")).toEqual([]);
+            await turnToward(alice, off(PET_VIEW_DEGREES - 2));
+            await talk(alice, "hello there");
+            expect(toldOf("petAAAA1")).toHaveLength(1);
+            await turnToward(alice, off(-PET_VIEW_DEGREES + 2));
+            await talk(alice, "Rex, hello");
+            expect(toldOf("petAAAA1")).toHaveLength(2);
         });
 
         it("has a pet the room keeps answer by itself, turned to whoever spoke to it", async () => {

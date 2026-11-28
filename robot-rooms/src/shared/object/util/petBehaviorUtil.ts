@@ -25,6 +25,7 @@ import PetShownState from "../types/petShownState";
 import PetSighting from "../types/petSighting";
 import { PetSpeechToneEnumMap } from "../types/petSpeechTone";
 import PetSurroundings from "../types/petSurroundings";
+import { PATH_SPEED_STEP } from "../types/setObjectPathSignal";
 import MessageLinkUtil from "./messageLinkUtil";
 import NpcFacingUtil from "./npcFacingUtil";
 import ObjectObstacleUtil from "./objectObstacleUtil";
@@ -46,9 +47,10 @@ import StringUtil from "../../math/util/stringUtil";
 // (by its name too, which it answers where it stands), getting out of a fan's wind that holds it up (staying with
 // whoever called it gives way to that too), sleep, and only then its idle doings (a word on what someone built, a chat
 // with another pet, a hug, a word to someone near, a word on something placed near it, a wander), each a good while
-// after the last. Out of battery it does none of these: it stands where it is. Put down behind a door, it walks out of it before anything else (see enter). Whatever happens
-// to it, it reacts to only after a moment (see PET_REACTION_MS), though what a
-// thing does to it, it does at once. Its health and its battery run down as it is played, unless its health is kept
+// after the last. Out of battery it does none of these but wander, and that slowly (see PET_POWERLESS_PACE). Put down
+// behind a door, it walks out of it before anything else (see enter). Whatever happens to it, it reacts to only after a
+// moment (see PET_REACTION_MS), though what a thing does to it, it does at once. Its health and its battery run down as
+// it is played, unless its health is kept
 // where it is (see PetIdentity), and its anger, horror and fatigue come and go with what happens to it and what it is
 // like (see PetTraits).
 
@@ -78,7 +80,7 @@ const HORROR_DECAY = 0.06;
 const PANIC_CALM = 4;
 // What rouses it, by how aggressive it is (anger) and how brave (horror).
 const ANGER_GAIN_BY_AGGRESSIVENESS = [0.6, 1, 1.5];
-const HORROR_GAIN_BY_BRAVERY = [1.5, 1, 0.5];
+const HORROR_GAIN_BY_BRAVERY = [2.25, 1.5, 0.75];
 // Anger a second while it is attacked, and while a pet it hates is this near.
 const ATTACKED_ANGER_RATE = 0.15;
 const HATED_ANGER_RATE = 0.03;
@@ -91,10 +93,10 @@ const FLEE_HORROR = 0.4;
 // It scowls from this much anger, and sets on a pet it hates from this much.
 const ANGRY_AT = 0.5;
 const ATTACK_ANGER = 0.7;
-// A fright (see expose): how far it carries, losing little of its force at first and the most toward its end, and what
-// an attack beginning, a cannon ball bursting and a body thrown by a fan's wind each rouse at its middle, in anger and
-// in horror.
-export const PET_FRIGHT_RADIUS = 10.5;
+// A fright (see expose): how far it carries to a pet, by how brave the pet is, losing little of its force at first and
+// the most toward its end, and what an attack beginning, a cannon ball bursting and a body thrown by a fan's wind each
+// rouse at its middle, in anger and in horror.
+export const PET_FRIGHT_RADIUS_BY_BRAVERY = [13, 10, 7];
 export const PET_ATTACK_FRIGHT = {anger: 0.3, horror: 0.5};
 export const PET_BLAST_FRIGHT = {anger: 0.1, horror: 0.7};
 export const PET_GUST_FRIGHT = {anger: 0.05, horror: 0.35};
@@ -125,6 +127,9 @@ const WIND_ESCAPE_SPEED = 2;
 export const PET_TURN_RATE = 100;
 export const PET_HURRIED_TURN_RATE = 300;
 export const PET_MAX_DEGREES_OFF_WAY = 25;
+// Out of battery it goes and turns at about this share of its pace (but out of the door it comes into a room by), and
+// so gives a way up only that much later.
+export const PET_POWERLESS_PACE = 0.2;
 // A point of its way is reached this near, and a way given up once it has got nowhere for this long; its way into a
 // room, once it has taken this long over it.
 const REACHED_DISTANCE = 0.12;
@@ -193,6 +198,9 @@ const TALK_GRACE_MS = 6000;
 const MIN_BUBBLE_MS = 2000;
 const BUBBLE_NOTICE_MS = 800;
 const BUBBLE_MS_PER_CHAR = 60;
+// How likely a happy moment (any glad line it says) is to set it hopping for joy, by how sociable it is: while the line
+// is read, and in a chat until its next line.
+export const PET_JOY_HOP_CHANCE_BY_SOCIABILITY = [0, 0.3, 0.7];
 // What it says stays up a good while after it has been read, as long as a player's message does or this many times
 // its reading, whichever is longer, unless it says something else first.
 const BUBBLE_READS = 3;
@@ -246,7 +254,13 @@ const COUNTER_CHANCE_BY_AGGRESSIVENESS = [0.15, 0.5, 0.9];
 // A flight: for how long, and how far it looks for somewhere to run to.
 const FLEE_MS = [3000, 5000];
 const FLEE_REACH = 8;
-// Out of a fan's wind that holds it up: how far it looks for a place no wind lifts it at.
+// A fan's wind that holds it up where it stands: how many times it lets itself bounce in it, or how long at most (held
+// against a ceiling, it bounces no more), before it steps out of it; how far it must come down or go up in a beat to
+// have done so; how long out of it a spell of bouncing is over; and how far it looks for a place no wind lifts it at.
+export const PET_WIND_BOUNCES = [3, 5];
+export const PET_WIND_BOUNCE_MS = 12_000;
+const BOUNCE_STEP = 0.02;
+const WIND_SPELL_GAP_MS = 1000;
 const WIND_ESCAPE_REACH = 3;
 // Its name said: how long it still heeds that while something more pressing keeps it, how long it stays with whoever
 // said it, and how long it keeps trying to get there.
@@ -304,7 +318,8 @@ const PetBehaviorUtil =
             turning: false, wayFacing: undefined,
             progressFrom: {...at}, progressAt: now, stuck: false,
             saying: "", tone: PetSpeechToneEnumMap.Normal, sayingUntil: 0, bubbleUntil: 0, addressee: "",
-            expression: PetExpressionEnumMap.Neutral, mood: 0, moodUntil: 0, startledUntil: 0, excited: false, hits: 0,
+            expression: PetExpressionEnumMap.Neutral, mood: 0, moodUntil: 0, startledUntil: 0, excited: false, joyUntil: 0,
+            hits: 0,
             nextWanderAt: now + randomBetween(FIRST_IDLE_MS), nextFollowAt: now,
             nextTalkAt: now + 0.5 * randomBetween(TALK_INTERVAL_MS_BY_SOCIABILITY[sociability]),
             nextRemarkAt: now + 0.5 * randomBetween(REMARK_INTERVAL_MS_BY_SOCIABILITY[sociability]),
@@ -313,7 +328,8 @@ const PetBehaviorUtil =
             nextNeedWordsAt: now + randomBetween([1000, 4000]), quietUntil: 0, heldUntil: 0, enteringUntil: 0, notices: [],
             topic: 0, turn: 0, talkStarter: false, talkNextAt: Infinity, talkDeadline: Infinity,
             talkedWith: "", talkedWithUntil: 0, invitation: undefined, charging: false, backOffUntil: 0, pressUntil: 0,
-            lastAttackedAt: -Infinity, seenAttacking: {}, setOn: undefined, frightAt: undefined, strayed: false,
+            lastAttackedAt: -Infinity, seenAttacking: {}, setOn: undefined, frightAt: undefined, windSpell: undefined,
+            strayed: false,
             visited: [{...at}], pendingEdit: undefined, editVisit: undefined, calledBy: undefined, stayUntil: 0,
             heard: undefined, reply: undefined, chatReach: CHAT_BREAK_DISTANCE, asksForBatteryNext: true,
         };
@@ -349,7 +365,7 @@ const PetBehaviorUtil =
         {
             if (b.path.length > 0 && s.now < b.enteringUntil)
             {
-                b.expression = getExpression(b, s.now);
+                showFeelings(b, s.now);
                 return;
             }
             b.enteringUntil = 0;
@@ -360,7 +376,7 @@ const PetBehaviorUtil =
         if (s.now < b.heldUntil)
         {
             b.notices = [];
-            b.expression = getExpression(b, s.now);
+            showFeelings(b, s.now);
             return;
         }
         react(b, s);
@@ -374,7 +390,7 @@ const PetBehaviorUtil =
             act(b, s);
         b.stuck = false;
         sayNeeds(b, s.now);
-        b.expression = getExpression(b, s.now);
+        showFeelings(b, s.now);
     },
     // The velocity it goes at for a step of its way, across the floor, turning it to face where it goes (or the way it
     // stands facing): for whoever plays it to move its body by, through physics. Facing too far off its way, it stands
@@ -395,14 +411,23 @@ const PetBehaviorUtil =
             return ZERO;
         const to = b.path[0];
         const distance = flatDistance(b.at, to);
-        const speed = Math.min(b.speed, distance / Math.max(seconds, 1e-6));
+        const speed = Math.min(PetBehaviorUtil.getSpeed(b), distance / Math.max(seconds, 1e-6));
         return {x: (to.x - b.at.x) / distance * speed, y: 0, z: (to.z - b.at.z) / distance * speed};
     },
-    // How fast a pet turns at what it is doing, in degrees a second: for whoever plays it, and for a browser that only
-    // shows it.
-    getTurnRate: (action: PetAction): number =>
+    // How fast a pet turns at what it is doing, out of battery or not, in degrees a second: for whoever plays it, and for
+    // a browser that only shows it.
+    getTurnRate: (action: PetAction, powerless: boolean): number =>
     {
-        return (action == A.Attack || action == A.Panic || action == A.Flee) ? PET_HURRIED_TURN_RATE : PET_TURN_RATE;
+        const rate = (action == A.Attack || action == A.Panic || action == A.Flee) ? PET_HURRIED_TURN_RATE : PET_TURN_RATE;
+        return powerless ? PET_POWERLESS_PACE * rate : rate;
+    },
+    // How fast it goes along its way now, in world units a second (see PET_POWERLESS_PACE): out of battery, at a speed a
+    // way can be told exactly (see SetObjectPathSignal), which a share of its pace seldom is.
+    getSpeed: (b: PetBehavior): number =>
+    {
+        if (!PetBehaviorUtil.isPowerless(b) || b.enteringUntil > 0)
+            return b.speed;
+        return Math.max(1, Math.round(PET_POWERLESS_PACE * b.speed / PATH_SPEED_STEP)) * PATH_SPEED_STEP;
     },
     // What it shows the room of itself (see PetShownState).
     getShownState: (b: PetBehavior): PetShownState =>
@@ -470,25 +495,24 @@ const PetBehaviorUtil =
         if (!b.dead)
             note(b, {kind: "start", due: s.now + randomBetween(PET_START_MS)});
     },
-    // A fright near it (see PET_FRIGHT_RADIUS): a moment later, it rouses its anger and its horror, the less the farther
-    // off it was, each by what the pet is like (see takeFright). fighterIds: the pets fighting there, if any.
+    // A fright near it (see PET_FRIGHT_RADIUS_BY_BRAVERY): a moment later, it rouses its anger and its horror, the less
+    // the farther off it was, each by what the pet is like (see takeFright). fighterIds: the pets fighting there, if any.
     expose: (b: PetBehavior, s: PetSurroundings, at: Vec3, fright: {anger: number, horror: number},
         fighterIds: string[] = []): void =>
     {
-        const distance = Math.hypot(at.x - b.at.x, at.y - b.at.y, at.z - b.at.z);
-        if (b.dead || distance >= PET_FRIGHT_RADIUS)
-            return;
-        const share = PetBehaviorUtil.getFrightShare(distance);
         const {aggressiveness, bravery} = b.identity.traits;
+        const share = PetBehaviorUtil.getFrightShare(Math.hypot(at.x - b.at.x, at.y - b.at.y, at.z - b.at.z), bravery);
+        if (b.dead || share <= 0)
+            return;
         note(b, {kind: "fright", due: s.now + randomBetween(PET_START_MS), at: {...at},
             anger: fright.anger * ANGER_GAIN_BY_AGGRESSIVENESS[aggressiveness] * share,
             horror: fright.horror * HORROR_GAIN_BY_BRAVERY[bravery] * share, fighterIds});
     },
-    // The share of a fright's force that reaches so far from it: nearly all of it for a good way, then less and less,
-    // none at PET_FRIGHT_RADIUS.
-    getFrightShare: (distance: number): number =>
+    // The share of a fright's force that reaches a pet so brave so far from it: nearly all of it for a good way, then
+    // less and less, none from as far as it carries to that pet.
+    getFrightShare: (distance: number, bravery: number): number =>
     {
-        const reach = Math.min(1, Math.max(0, distance / PET_FRIGHT_RADIUS));
+        const reach = Math.min(1, Math.max(0, distance / PET_FRIGHT_RADIUS_BY_BRAVERY[bravery]));
         return 1 - reach * reach;
     },
     // The server's word that someone has put a battery or a wrench into it (see InjectPetSignal): a battery charges it
@@ -771,9 +795,10 @@ function act(b: PetBehavior, s: PetSurroundings): void
         }
     }
 
-    // Standing in a fan's wind that holds it up, it steps out of it, whatever it stood there for but an answer it owes
-    // someone; and nothing of its own accord stops it on its way out (a walk at that speed is only ever that one).
-    if (b.action != A.Chat && (b.path.length > 0 ? isFree(b) && b.speed == WIND_ESCAPE_SPEED : escapeWind(b, s)))
+    // Standing in a fan's wind that holds it up, it bounces in it a few times and then steps out of it, whatever it stood
+    // there for but an answer it owes someone; and nothing of its own accord stops it on its way out (a walk at that
+    // speed is only ever that one).
+    if (b.action != A.Chat && (b.path.length > 0 ? isFree(b) && b.speed == WIND_ESCAPE_SPEED : rideWind(b, s)))
         return;
 
     if (b.action == A.Come)
@@ -923,19 +948,23 @@ function act(b: PetBehavior, s: PetSurroundings): void
     faceAddressee(b, s);
 }
 
-// Out of battery it does nothing of all that: it stands where it is, until someone puts a battery into it.
+// Out of battery it does nothing of all that but wander, slowly (see PET_POWERLESS_PACE): its strolls, after its owner,
+// and out of a fan's wind; until someone puts a battery into it.
 function actPowerless(b: PetBehavior, s: PetSurroundings): void
 {
-    if (b.action != A.Idle)
+    if (b.action != A.Idle && b.action != A.Wander)
         endAction(b, s.now);
-    else if (b.path.length > 0)
-        setPath(b, [], b.speed);
-    b.standFacing = undefined;
+    if (b.action == A.Idle)
+        b.standFacing = undefined;
     b.pendingEdit = undefined;
     b.calledBy = undefined;
     b.heard = undefined;
     b.reply = undefined;
     b.invitation = undefined;
+    b.joyUntil = 0;
+    if (b.path.length > 0 ? b.speed == WIND_ESCAPE_SPEED : rideWind(b, s))
+        return;
+    wander(b, s);
 }
 
 // Idle, it strolls off now and then to somewhere it can get to, up or down a stair as readily: within its leash of its
@@ -1000,7 +1029,7 @@ function wander(b: PetBehavior, s: PetSurroundings): void
     setAction(b, now, A.Wander);
     walkAlong(b, s, reach, goal, follows ? FOLLOW_SPEED : WALK_SPEED);
     rememberPlace(b, VoxelPathUtil.toWorld(goal));
-    if (follows && now >= b.sayingUntil && Math.random() < FOLLOW_WORDS_CHANCE)
+    if (follows && now >= b.sayingUntil && !PetBehaviorUtil.isPowerless(b) && Math.random() < FOLLOW_WORDS_CHANCE)
         speak(b, now, PetLineMap.pickCueLine("follow"), owner!.objectId);
 }
 
@@ -1094,7 +1123,6 @@ function isRoomy(s: PetSurroundings, place: Vec3): boolean
 function startPanic(b: PetBehavior, s: PetSurroundings): void
 {
     setAction(b, s.now, A.Panic);
-    b.excited = true;
     speak(b, s.now, PetLineMap.pickCueLine("panic"));
     runAbout(b, s);
 }
@@ -1118,13 +1146,33 @@ function startFlee(b: PetBehavior, s: PetSurroundings, from: Vec3): void
     runFrom(b, s, from);
 }
 
-// Standing where a fan's wind blowing upward holds it (or would, once it comes down), it steps out of it, as it faces: to
-// the nearest place it can get to that no wind lifts it at, nobody standing there. Whether it sets off.
-function escapeWind(b: PetBehavior, s: PetSurroundings): boolean
+// Standing where a fan's wind blowing upward holds it (or would, once it comes down), it lets itself bounce in it a few
+// times, beginning nothing else of its own accord unless someone speaks to it, and then steps out of it, as it faces: to
+// the nearest place it can get to that no wind lifts it at, nobody standing there. Whether it is at that.
+function rideWind(b: PetBehavior, s: PetSurroundings): boolean
 {
     const start = findStart(b, s);
     if (start == undefined || !isLifted(s, VoxelPathUtil.toWorld(start)))
         return false;
+    if (b.windSpell == undefined || s.now - b.windSpell.seenAt > WIND_SPELL_GAP_MS)
+    {
+        const [least, most] = PET_WIND_BOUNCES;
+        b.windSpell = {bounces: 0, wanted: least + Math.floor(Math.random() * (most - least + 1)), falling: false,
+            y: b.at.y, seenAt: s.now, until: s.now + PET_WIND_BOUNCE_MS};
+    }
+    const spell = b.windSpell;
+    const rise = b.at.y - spell.y;
+    if (rise < -BOUNCE_STEP)
+        spell.falling = true;
+    else if (rise > BOUNCE_STEP && spell.falling)
+    {
+        spell.falling = false;
+        ++spell.bounces;
+    }
+    spell.y = b.at.y;
+    spell.seenAt = s.now;
+    if (spell.bounces < spell.wanted && s.now < spell.until)
+        return b.heard == undefined && b.reply == undefined;
     const reach = findReach(b, s, WIND_ESCAPE_REACH, start);
     let best: VoxelVertex | undefined = undefined;
     let bestDistance = Infinity;
@@ -1666,7 +1714,8 @@ function sayTalkLine(b: PetBehavior, now: number): void
     if (line == undefined)
         return;
     speak(b, now, PetLineMap.vary(line));
-    b.excited = line.mood > 0 && b.identity.traits.sociability == TALK_INTERVAL_MS_BY_SOCIABILITY.length - 1;
+    if (b.joyUntil > now)
+        b.joyUntil = Infinity;
     b.turn += 1;
     b.talkNextAt = Infinity;
     b.talkDeadline = b.sayingUntil + TALK_GRACE_MS;
@@ -1732,6 +1781,12 @@ function sayNeeds(b: PetBehavior, now: number): void
     b.nextNeedWordsAt = b.sayingUntil + randomBetween(NEED_WORDS_INTERVAL_MS);
 }
 
+function showFeelings(b: PetBehavior, now: number): void
+{
+    b.expression = getExpression(b, now);
+    b.excited = b.action == A.Panic || now < b.joyUntil;
+}
+
 // The face it shows: a start first; then its panic, its sleep (its eyes shut, whatever else it feels) and its anger;
 // then the mood of what it says or does; and with nothing of the kind, sadness in spells once its health is poor.
 function getExpression(b: PetBehavior, now: number): number
@@ -1771,6 +1826,7 @@ function setAction(b: PetBehavior, now: number, action: number, targetId: string
     b.actionUntil = Infinity;
     b.targetId = targetId;
     b.excited = false;
+    b.joyUntil = 0;
     b.backingOff = false;
     b.standFacing = undefined;
     b.editVisit = undefined;
@@ -1824,7 +1880,7 @@ function wake(b: PetBehavior, now: number): void
 
 // Says a line, to someone (their player's object) or to nobody in particular: taking as long as it does to read, and
 // leaving it up a good while after (see BUBBLE_READS), its face in the line's mood meanwhile, and a while after it has
-// been read.
+// been read; at a glad one, now and then hopping for joy (see PET_JOY_HOP_CHANCE_BY_SOCIABILITY).
 function speak(b: PetBehavior, now: number, line: PetLine, addressee: string = ""): void
 {
     const readTime = PetBehaviorUtil.getReadTime(line.text);
@@ -1835,6 +1891,8 @@ function speak(b: PetBehavior, now: number, line: PetLine, addressee: string = "
     b.bubbleUntil = now + Math.max(BUBBLE_READS * readTime, PLAYER_MESSAGE_EXPIRATION_MS);
     b.mood = line.mood;
     b.moodUntil = b.sayingUntil + randomBetween(PET_MOOD_LINGER_MS);
+    const joyful = line.mood > 0 && Math.random() < PET_JOY_HOP_CHANCE_BY_SOCIABILITY[b.identity.traits.sociability];
+    b.joyUntil = joyful ? b.sayingUntil : 0;
 }
 
 function hush(b: PetBehavior): void
@@ -1927,7 +1985,7 @@ function trackProgress(b: PetBehavior, now: number): void
         b.progressAt = now;
         return;
     }
-    if (now - b.progressAt < STUCK_MS)
+    if (now - b.progressAt < STUCK_MS / (PetBehaviorUtil.isPowerless(b) ? PET_POWERLESS_PACE : 1))
         return;
     setPath(b, [], b.speed);
     b.stuck = true;
@@ -1937,7 +1995,7 @@ function trackProgress(b: PetBehavior, now: number): void
 // Turns as far toward a facing as a step allows, at the rate of what it is doing.
 function turnToward(b: PetBehavior, facing: number, seconds: number): void
 {
-    const most = PetBehaviorUtil.getTurnRate(b.action) * seconds;
+    const most = PetBehaviorUtil.getTurnRate(b.action, PetBehaviorUtil.isPowerless(b)) * seconds;
     const turn = Math.max(-most, Math.min(most, NpcFacingUtil.getTurn(b.facing, facing)));
     b.facing = (((b.facing + turn) % 360) + 360) % 360;
 }

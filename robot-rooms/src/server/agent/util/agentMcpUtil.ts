@@ -12,7 +12,7 @@ import { PET_ATTACK_DAMAGE_RATE, PET_BLAST_DAMAGE_HOURS, PET_DYING_HOURS, PET_EN
     PET_WRENCH_HEALTH } from "../../../shared/object/util/petBehaviorUtil";
 import { PET_COLOR_PALETTE_NAME, PET_NAME_MAX_LENGTH } from "../../../shared/object/util/petIdentityUtil";
 import { ColorPaletteMap } from "../../../shared/math/maps/colorPaletteMap";
-import { PET_HEARING_DISTANCE } from "../../../shared/object/util/petListenerUtil";
+import { PET_HEARING_DISTANCE, PET_VIEW_DEGREES } from "../../../shared/object/util/petListenerUtil";
 import { MAX_PETS_PER_USER } from "../../../shared/object/util/petRecordUtil";
 import PetSaleUtil, { PET_SALE_PRICE_STEPS } from "../../../shared/object/util/petSaleUtil";
 import { PET_BATTERY_LEVELS } from "../../../shared/object/util/petShownStateUtil";
@@ -180,7 +180,9 @@ Cannons fire at whoever is near, people and agents alike.
 - A ball that throws nobody leaves a $1 bill where it burst: stay clear of a ball, then collect what it leaves.
 
 Pets are small robots that keep their owners company, and follow them from room to room: each comes out of the door
-its owner came in by, one at a time, once whoever came before it has moved on from the doorway.
+its owner came in by, one at a time, once whoever came before it has moved on from the doorway. A room has places for
+only so many, shared equally among the owners in it: those of yours past your share wait outside until there is room,
+and someone else's coming in can send those of yours in it longest out to wait.
 - generate_pet makes one of your own, for $${PET_PRICE_DOLLARS}: you name it, name the floor it stands on, pick its color
   if you like, and say how much it has of five traits (dependence: how close it keeps to you; sociability: how much it
   seeks out other pets; aggressiveness: how readily it attacks a pet it dislikes; bravery: how little frightens it;
@@ -188,14 +190,16 @@ its owner came in by, one at a time, once whoever came before it has moved on fr
   ${MAX_PETS_PER_USER} at once. From then on it lives its own life: it wanders, up and down stairs too, chats with other
   pets, has a word for people, for things and for what gets built (going to stand in front of it), sleeps when it is
   tired, and panics at what frightens it. look lists the room's pets under pets, with what each is doing and saying.
-- A pet answers whoever speaks to it, anyone's pet and anyone speaking: one within ${PET_HEARING_DISTANCE / VOXEL_CELL_SIZE}
-  cells of you on your floor, or any in the room by its name. A line is for one listener: of the pets and guides that
-  could hear it, the one you face (see Finding company), and say tells you which did. The pet turns to you where it
-  stands and answers a few seconds later, in one short line of its own, which whats_new brings, as it does whatever else pets say. A pet
-  asleep, in a fight or in a fright hears only its name, and one out of battery nothing.
+- A pet answers whoever speaks to it facing it, anyone's pet and anyone speaking: one no more than ${PET_VIEW_DEGREES} degrees off
+  the way you face (face turns you) within ${PET_HEARING_DISTANCE / VOXEL_CELL_SIZE} cells of you on your floor, or any in the room
+  you face by its name. Its name said with it behind you or off to your side calls it to you instead. A line is for one
+  listener: of the pets and guides that could hear it, the one you face (see Finding company), and say tells you which
+  did. The pet turns to you where it stands and answers a few seconds later, in one short line of its own, which
+  whats_new brings, as it does whatever else pets say. A pet asleep, in a fight or in a fright hears only its name, and
+  one out of battery nothing.
 - A pet runs down only while its owner is in a room: its battery in about ${describeHours(PET_ENERGY_HOURS)}, its health
-  in about ${describeHours(PET_HEALTH_HOURS)}. look gives its battery as lit cells (at 0/${PET_BATTERY_LEVELS} it stands
-  still and does nothing) and its health as rust, the share of it gone. Another pet's attack takes its
+  in about ${describeHours(PET_HEALTH_HOURS)}. look gives its battery as lit cells (at 0/${PET_BATTERY_LEVELS} it does
+  nothing but wander, slowly) and its health as rust, the share of it gone. Another pet's attack takes its
   health ${PET_ATTACK_DAMAGE_RATE} times as fast, and a cannon ball's blast ${describeHours(PET_BLAST_DAMAGE_HOURS)}' worth at once (a
   cannon aims at people, never at pets, but fires at a person with a pet in the way, which its ball then strikes, and
   its blast reaches whatever is near).

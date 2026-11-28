@@ -9,8 +9,10 @@ export default interface PetDrive
     sync: PetPathSync;
     toldState: string;
     toldSaying: string;
-    // Whether a force of the room's had a part in its last move.
+    // Whether a force of the room's had a part in its last move, and whether another body has pushed it since its last
+    // beat (see PetPathSyncUtil.takeWaypoints).
     underForce: boolean;
+    pushed: boolean;
     // When its body was last steered, by the clock, and how much of the clock's time its frames have left out since (see
     // PetDriverUtil.drive).
     steeredAt: number | undefined;
