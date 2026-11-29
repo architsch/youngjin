@@ -138,7 +138,8 @@ export default class AgentInbox
                 const isSpeech = signal.metadataKey == ObjectMetadataKeyEnumMap.SentMessage;
                 if (player && signal.metadataKey == ObjectMetadataKeyEnumMap.AdminPrefs)
                     player.ghost = AdminPrefsUtil.decode(signal.metadataValue).ghostMode;
-                // A pet's words: the rest of what whoever plays it tells of it is its own doing, and look's to tell.
+                // A pet's words, or its new name (an admin's change of one the room keeps): the rest of what is told of
+                // it is its own doing, and look's to tell.
                 else if (pet != undefined)
                 {
                     if (isSpeech && text.length > 0 && text != pet.lastLine)
@@ -147,6 +148,8 @@ export default class AgentInbox
                         this.push({kind: "speech", who: pet.name, whoIsPet: true,
                             text: MessageLinkUtil.withControlsInWords(text)});
                     }
+                    else if (signal.metadataKey == ObjectMetadataKeyEnumMap.PetIdentity)
+                        pet.name = PetIdentityUtil.decode(signal.metadataValue).name;
                 }
                 else if (player && isSpeech && text.length > 0)
                 {

@@ -178,6 +178,8 @@ export default class PetGameObject extends GameObject
         super.onSetMetadata(key, value);
         if (key === ObjectMetadataKeyEnumMap.SentMessage)
             this.voice.onSaid(value, this.shown, this.position);
+        else if (key === ObjectMetadataKeyEnumMap.PetIdentity)
+            this.showIdentity();
         if (key !== ObjectMetadataKeyEnumMap.PetState)
             return;
         const before = this.shown;
@@ -191,6 +193,18 @@ export default class PetGameObject extends GameObject
         if (this.stateTold)
             this.voice.onShown(before, this.shown);
         this.stateTold = true;
+    }
+
+    // Who it is has been changed, as an admin may a pet the room keeps (see ServerPetObjectTypeConfig): its body is
+    // painted, its plates printed and its name shown as who it now is.
+    private showIdentity(): void
+    {
+        PetCompositionUtil.paint(this.instancedMeshComposer.getParts(),
+            PetIdentityUtil.getBodyColor(PetIdentityUtil.getObjectIdentity(this.params)));
+        this.instancedMeshComposer.redrawParts();
+        this.namePlate.reprint();
+        this.speechBubble.refresh();
+        this.showWidth(petDrawnWidthsObservable.peek());
     }
 
     // Its words in the color of what they speak of; and asking for a battery or a wrench, a click on them selects it, in

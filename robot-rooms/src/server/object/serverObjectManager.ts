@@ -209,6 +209,8 @@ const ServerObjectManager =
         // A user's word on how their pets are may say one of them has run out of health.
         if (signal.metadataKey == ObjectMetadataKeyEnumMap.Pets)
             PetServerUtil.buryTheDead(socketUserContext, room);
+        else if (signal.metadataKey == ObjectMetadataKeyEnumMap.PetIdentity)
+            PetServerUtil.noteIdentityChange(room, signal.objectId);
         return true;
     },
     // The value the object still has.

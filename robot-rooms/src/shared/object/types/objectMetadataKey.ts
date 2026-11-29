@@ -59,7 +59,8 @@ export const ObjectMetadataKeyEnumMap: Record<string, number> =
     // on or off), the rest what the server alone writes as it plays them (see CannonStateUtil, CannonBallStateUtil).
     CannonState: 24,
     // Who a pet is, or was, for one that is scrap: its traits as quantized characters, then its name (see
-    // PetIdentityUtil). Set as it is generated, and never again.
+    // PetIdentityUtil). Set as it is generated, and never again but by an admin, for a pet a room keeps (see
+    // ServerPetObjectTypeConfig).
     PetIdentity: 25,
     // What a pet shows of itself as whoever plays it sets it (see PetShownStateUtil): what it is doing, its face, its
     // battery indicator and its rust.

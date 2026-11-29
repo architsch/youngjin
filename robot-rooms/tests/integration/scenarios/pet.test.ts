@@ -22,6 +22,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fc from "fast-check";
+import { execFileSync } from "child_process";
 import fs from "fs";
 import path from "path";
 import { harness, ConnectedUser } from "../helpers/serverHarness";
@@ -37,6 +38,8 @@ import PetShareServerUtil from "../../../src/server/object/util/petShareServerUt
 import ServerObjectManager from "../../../src/server/object/serverObjectManager";
 import ServerRoomManager from "../../../src/server/room/serverRoomManager";
 import ServerUserManager from "../../../src/server/user/serverUserManager";
+import UserBudgetUtil from "../../../src/server/user/util/userBudgetUtil";
+import UserSignalDispatchUtil from "../../../src/server/user/util/userSignalDispatchUtil";
 import { InventoryItemTypeEnumMap } from "../../../src/shared/inventory/types/inventoryItemType";
 import BufferState from "../../../src/shared/networking/types/bufferState";
 import EncodableByteString from "../../../src/shared/networking/types/encodableByteString";
@@ -1654,14 +1657,14 @@ describe("how a pet behaves", () => {
         expect(near(c.at, ownerFeet)).toBe(false);
     });
 
-    it("the more it depends on its owner, wanders the nearer them, and where it likes if it doesn't", async () => {
+    it("the more it depends on its owner, wanders the nearer them, and where it likes if it doesn't, or if a room keeps it", async () => {
         const owner = await join("an-owner", OWNER_SPOT);
         const ownerFeet = {x: OWNER_SPOT.x, y: 0, z: OWNER_SPOT.z};
-        const farthestWander = (dependence: number): number => {
+        const farthestWander = (dependence: number, keptByRoom: boolean = false): number => {
             let farthest = 0;
             for (let i = 0; i < 60; ++i)
             {
-                const b = behave(identity("Rex", {dependence, sociability: 0}), {}, owner.user.id,
+                const b = behave(identity("Rex", {dependence, sociability: 0}, keptByRoom ? 1 : 0), {}, owner.user.id,
                     {x: OWNER_SPOT.x + 1, y: 0, z: OWNER_SPOT.z});
                 b.nextWanderAt = 0;
                 // Nothing else on its mind.
@@ -1682,6 +1685,8 @@ describe("how a pet behaves", () => {
         }
         expect(PET_LEASH_BY_DEPENDENCE[TOP_LEVEL]).toBeLessThan(PET_LEASH_BY_DEPENDENCE[MIDDLE_LEVEL]);
         expect(farthestWander(0)).toBeGreaterThan(PET_LEASH_BY_DEPENDENCE[TOP_LEVEL]);
+        // One a room keeps is leashed to nobody, whoever generated it and however much it depends on them.
+        expect(farthestWander(TOP_LEVEL, true)).toBeGreaterThan(PET_LEASH_BY_DEPENDENCE[TOP_LEVEL]);
     });
 
     it("means to say a word on what its owner builds far oftener than on what anyone else does, and on neither from afar", async () => {
@@ -2142,10 +2147,10 @@ describe("how a pet looks", () => {
         expect(ages[0]).toBe(-1);
         expect(ages[ages.length - 1]).toBeLessThan(1);
         ages.slice(1).forEach((age, i) => expect(age).toBeGreaterThan(ages[i]));
-        // As scrap, rustier still but for its labels, and still short of rusted through.
+        // As scrap, no less rusty than it ever was, but for its labels, and still short of rusted through.
         PetCompositionUtil.poseScrap(parts);
         const scrapAge = parts[C.baseIndex].rust!;
-        expect(scrapAge).toBeGreaterThan(ages[ages.length - 1]);
+        expect(scrapAge).toBeGreaterThanOrEqual(ages[ages.length - 1]);
         expect(scrapAge).toBeLessThan(1);
         parts.forEach((part, i) => {
             if (part.materialId == INSTANCED_TIN_MATERIAL_ID)
@@ -2153,7 +2158,24 @@ describe("how a pet looks", () => {
         });
     });
 
-    it("is painted the color it was generated with, but for its face, wheels and labels, and prints light on the darkest", () => {
+    it("is drawn at each step of rust, and as scrap, at the tin's age its script measures for the share that step rusts", () => {
+        const script = path.resolve(__dirname, "../../../dev/scripts/graphics/measurePetRust.js");
+        const printed = /^RUST_AGES = (\[.*\])$/m.exec(execFileSync(process.execPath, [script]).toString());
+        const measured: number[] = JSON.parse(printed![1]);
+        const parts = PetCompositionUtil.buildParts();
+        const drawn: number[] = [];
+        for (let rust = 0; rust < PET_RUST_LEVELS; ++rust)
+        {
+            PetCompositionUtil.pose(parts, rust, PET_RUST_LEVELS, PET_BATTERY_LEVELS, PetExpressionEnumMap.Neutral, false, false);
+            drawn.push(parts[C.baseIndex].rust!);
+        }
+        PetCompositionUtil.poseScrap(parts);
+        drawn.push(parts[C.baseIndex].rust!);
+        expect(drawn.length).toBe(measured.length);
+        drawn.forEach((age, step) => expect(age).toBeCloseTo(measured[step], 4));
+    });
+
+    it("is painted the color it was generated with, but for its face, wheels and labels, and prints light on the dark ones", () => {
         const colors = ColorPaletteMap[PET_COLOR_PALETTE_NAME].map(hex => ColorUtil.hexToRGB(hex));
         // One stored with no color chosen is white.
         expect(PetIdentityUtil.getBodyColor(PetIdentityUtil.decode(""))).toEqual({x: 255, y: 255, z: 255});
@@ -2172,10 +2194,21 @@ describe("how a pet looks", () => {
             for (let i = 0; i < C.numLabels; ++i)
                 expect(parts[C.firstLabelIndex + i].color).toEqual(C.labelColor);
         });
-        // Only on the darkest of them does dark ink go unseen.
-        const brightness = (c: Vec3) => 0.299 * c.x + 0.587 * c.y + 0.114 * c.z;
-        const darkest = colors.reduce((a, c) => (brightness(c) < brightness(a)) ? c : a);
-        expect(colors.filter(c => PetCompositionUtil.getPrintInk(c).x == C.lightInkColor.x)).toEqual([darkest]);
+        // Dark ink goes unseen on the dark ones alone, each darker than any it prints dark on; and what is printed shows
+        // on every one of them, its ink this far off the body's own brightness at the least, of the way from black to
+        // white.
+        const MIN_PRINT_CONTRAST = 0.2;
+        const brightness = (c: Vec3) => (0.299 * c.x + 0.587 * c.y + 0.114 * c.z) / 255;
+        const printsLight = (c: Vec3) => PetCompositionUtil.getPrintInk(c).x == C.lightInkColor.x;
+        const printedLight = colors.filter(printsLight);
+        const printedDark = colors.filter(c => !printsLight(c));
+        expect(printedLight.length).toBeGreaterThan(0);
+        expect(Math.max(...printedLight.map(brightness))).toBeLessThan(Math.min(...printedDark.map(brightness)));
+        for (const color of colors)
+        {
+            expect(Math.abs(brightness(PetCompositionUtil.getPrintInk(color)) - brightness(color)))
+                .toBeGreaterThan(MIN_PRINT_CONTRAST);
+        }
         expect(PetCompositionUtil.getPrintInk(colors[0])).toEqual(C.inkColor);
     });
 
@@ -2634,6 +2667,67 @@ describe("an admin's pets, which stay with the room", () => {
         for (let i = 0; i < 10; ++i)
             flush();
         expect(PetPlayUtil.getNeeds(getRoom(), "petAAAA1")?.health).toBe(PET_FIXED_HEALTHS[1]);
+    });
+
+    it("are changed by any admin, the sign they were born under too, as an edit of theirs, and played as who they "
+        + "then are; no other pet is, nor by anyone else", async () => {
+        const admin = await join("an-admin", OWNER_SPOT, {userType: UserTypeEnumMap.Admin}, 2 * PET_PRICE_DOLLARS);
+        const otherAdmin = await join("another-admin", STRANGER_SPOT, {userType: UserTypeEnumMap.Admin});
+        const member = await join("a-member", {x: 20.5, y: STANDING_Y, z: 12.5}, {}, PET_PRICE_DOLLARS);
+        const was = identity("Rex", {zodiac: NUM_ZODIAC_SIGNS - 1}, 2, 1);
+        expect(add(admin, petSignal(admin.user, "petAAAA1", was, PET_FLOOR, SERVER_PET_TYPE_INDEX))).toBe(true);
+        expect(add(admin, petSignal(admin.user, "petAAAA3", identity("Tin", {}, 1), {x: 14.5, y: 0, z: 20.5},
+            SERVER_PET_TYPE_INDEX))).toBe(true);
+        for (let i = 0; i < 5; ++i)
+            flush();
+        expect(PetPlayUtil.getNeeds(getRoom(), "petAAAA1")?.health).toBe(PET_FIXED_HEALTHS[1]);
+
+        const changeSignal = (petId: string, who: string) => new SetObjectMetadataSignal(HUB_ID, petId,
+            ObjectMetadataKeyEnumMap.PetIdentity, who);
+        const change = (user: ConnectedUser, petId: string, who: string) =>
+            ServerObjectManager.onSetObjectMetadataSignalReceived(user.socketUserContext, changeSignal(petId, who));
+        const is: PetIdentity = {name: "Max", colorIndex: ColorUtil.getPaletteSize(PET_COLOR_PALETTE_NAME) - 1,
+            fixedHealthLevel: PET_FIXED_HEALTHS.length, fixedEnergyLevel: PET_FIXED_ENERGIES.length,
+            traits: {dependence: 0, sociability: TOP_LEVEL, aggressiveness: 0, bravery: TOP_LEVEL, curiosity: 0, zodiac: 0}};
+        expect(is.traits.zodiac).not.toBe(was.traits.zodiac);
+
+        // Not by anyone but an admin; nor into one nameless, left to run down, or not as it is stored.
+        expect(change(member, "petAAAA1", PetIdentityUtil.encode(is))).toBe(false);
+        for (const refused of [{...is, name: ""}, {...is, fixedHealthLevel: 0}, {...is, fixedEnergyLevel: 0}])
+            expect(change(otherAdmin, "petAAAA1", PetIdentityUtil.encode(refused))).toBe(false);
+        expect(change(otherAdmin, "petAAAA1", `${PetIdentityUtil.encode(is)}  `)).toBe(false);
+        expect(PetIdentityUtil.getObjectIdentity(getRoom().objectById["petAAAA1"])).toEqual(was);
+        // A pet that follows its owner stays who it was generated as, whoever asks.
+        expect(add(member, petSignal(member.user, "petAAAA2", identity("Bo"), OTHER_PET_FLOOR))).toBe(true);
+        for (const user of [member, otherAdmin])
+            expect(change(user, "petAAAA2", PetIdentityUtil.encode(identity("Bob")))).toBe(false);
+
+        // Sent as a browser sends it, it is paid for as an edit, not as a browser's word of a pet it plays; and as an
+        // edit it is told to the pets the server plays, but to the pet itself, which has no word on it.
+        forget(member);
+        const budgets = () => (["edit", "petSignals"] as const).map(kind => UserBudgetUtil.getLevel(otherAdmin.user.id, kind));
+        const [edits, petSignals] = budgets();
+        const noticed = vi.spyOn(PetBehaviorUtil, "noticeEdit");
+        const bufferState = EncodingUtil.startEncoding();
+        changeSignal("petAAAA1", PetIdentityUtil.encode(is)).encode(bufferState);
+        expect(await UserSignalDispatchUtil.dispatch(otherAdmin.socketUserContext, "setObjectMetadataSignal",
+            EncodingUtil.endEncoding(bufferState))).toBe(true);
+        expect(budgets()).toEqual([edits - 1, petSignals]);
+        expect(noticed.mock.calls.map(([b, , kind]) => `${b.objectId} ${kind}`)).toEqual(["petAAAA3 objectChanged"]);
+        expect(PetIdentityUtil.getObjectIdentity(getRoom().objectById["petAAAA1"])).toEqual(is);
+        expect(getPendingSignals(member, "setObjectMetadataSignal").some((signal: SetObjectMetadataSignal) =>
+            signal.objectId == "petAAAA1" && signal.metadataKey == ObjectMetadataKeyEnumMap.PetIdentity
+            && signal.metadataValue == PetIdentityUtil.encode(is))).toBe(true);
+
+        // The server plays it as who it now is: at the health and the charge that is kept at, which it shows, and
+        // which it sells for.
+        for (let i = 0; i < 5; ++i)
+            flush();
+        expect(PetPlayUtil.getNeeds(getRoom(), "petAAAA1")).toEqual(expect.objectContaining({health: 1, energy: 1}));
+        expect(shownOf("petAAAA1").rust).toBe(0);
+        expect(shownOf("petAAAA1").batteryLevel).toBe(PET_BATTERY_LEVELS);
+        expect(remove(admin, "petAAAA1")).toBe(true);
+        expect(dollarsOf(admin)).toBe(PetSaleUtil.getPrice(1));
     });
 });
 

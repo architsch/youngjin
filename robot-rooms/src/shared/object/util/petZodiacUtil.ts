@@ -40,6 +40,15 @@ const PetZodiacUtil =
     {
         return NAMES[sign] ?? NAMES[0];
     },
+    // The signs a sign is drawn to, and those it is put off by.
+    getSignsDrawnTo: (sign: number): number[] =>
+    {
+        return [...(DRAWN_TO[sign] ?? [])];
+    },
+    getSignsPutOffBy: (sign: number): number[] =>
+    {
+        return [...(PUT_OFF_BY[sign] ?? [])];
+    },
     // A sign picked at random, as each new pet is given one.
     pick: (): number =>
     {

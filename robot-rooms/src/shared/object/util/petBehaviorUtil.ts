@@ -338,6 +338,13 @@ const PetBehaviorUtil =
         keepFixedNeeds(b);
         return b;
     },
+    // Makes it who it has been changed into, as an admin may a pet a room keeps (see ServerPetObjectTypeConfig): of
+    // that nature from its next beat, at the health and the charge that is kept at.
+    become: (b: PetBehavior, identity: PetIdentity): void =>
+    {
+        b.identity = identity;
+        keepFixedNeeds(b);
+    },
     // Has it come into its room first, along a way across the floor, as one put down behind a door walks out of it
     // (see PetEntranceUtil): until it is at the end of that, or has taken too long over it, it does nothing else,
     // with or without a charge in its battery.
@@ -1000,7 +1007,9 @@ function actPowerless(b: PetBehavior, s: PetSurroundings): void
 function wander(b: PetBehavior, s: PetSurroundings): void
 {
     const now = s.now;
-    const owner = s.people.find(person => person.userID == b.ownerUserID);
+    // A pet a room keeps is leashed to nobody: it goes where it likes, wherever whoever generated it is.
+    const owner = PetIdentityUtil.isKeptByRoom(b.identity) ? undefined
+        : s.people.find(person => person.userID == b.ownerUserID);
     const dying = owner != undefined && PetBehaviorUtil.isDying(b.needs);
     const anchor = dying ? (s.ownerFocus ?? owner.at) : owner?.at;
     const leash = dying ? PET_DYING_LEASH : PET_LEASH_BY_DEPENDENCE[b.identity.traits.dependence];

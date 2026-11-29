@@ -137,8 +137,10 @@ import "../../../src/server/agent/data/petLines";
 import { PET_REACTION_MS } from "../../../src/shared/object/util/petBehaviorUtil";
 import { PET_VIEW_DEGREES } from "../../../src/shared/object/util/petListenerUtil";
 import PetPlayUtil from "../../../src/server/object/util/petPlayUtil";
+import PetServerUtil from "../../../src/server/object/util/petServerUtil";
 import PetShareServerUtil from "../../../src/server/object/util/petShareServerUtil";
 import PetObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/petObjectTypeConfig";
+import ServerPetObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/serverPetObjectTypeConfig";
 import PetNeedsUtil from "../../../src/shared/object/util/petNeedsUtil";
 import PetShareUtil from "../../../src/shared/object/util/petShareUtil";
 import DBUserWriteQueueUtil from "../../../src/server/db/util/dbUserWriteQueueUtil";
@@ -1626,6 +1628,36 @@ describe("AI agents", () => {
             expect(room.objectById[id]).toBeUndefined();
             expect(recordsOf(agent)).toEqual([]);
             expect((await AgentPetUtil.sell(agent, id) as any).error).toMatch(/No pet/);
+        });
+
+        it("a room's pet an admin has changed is seen as who it now is, and its words are told under its new name", async () => {
+            const agent = await arriveAgent("Visitor");
+            const room = roomOf(agent);
+            const admin = harness.connectUser({id: "id-Boss", userName: "Boss", userType: UserTypeEnumMap.Admin});
+            await harness.joinRoom(admin, room.id);
+            admin.socketUserContext.inventory[DOLLAR] = PET_PRICE_DOLLARS;
+            const petColors = ColorPaletteMap[PET_COLOR_PALETTE_NAME];
+            const encode = (name: string, colorIndex: number) => PetIdentityUtil.encode({name, colorIndex, fixedHealthLevel: 1,
+                fixedEnergyLevel: 1, traits: {dependence: 1, sociability: 1, aggressiveness: 1, bravery: 1, curiosity: 1,
+                    zodiac: 0}});
+            const floor = AgentGridUtil.getFaceCenter(room.voxelGrid.voxels, AgentGridUtil.getFaceQuadIndex(FLOOR)).center;
+            expect(await dispatchAs(admin, "addObjectSignal", new AddObjectSignal(room.id, admin.user.id, admin.user.userName,
+                ObjectTypeConfigMap.getIndexByType(ServerPetObjectTypeConfig.objectType), "petROOM1",
+                new ObjectTransform(PetBodyUtil.getStandingPos(floor), PetBodyUtil.getDir(0), {x: 1, y: 1, z: 1}),
+                {[ObjectMetadataKeyEnumMap.PetIdentity]: new EncodableByteString(encode("Rex", 0))}))).toBe(true);
+            expect((AgentToolUtil.look(agent) as any).pets).toEqual([expect.objectContaining(
+                {id: "petROOM1", name: "Rex", color: petColors[0], staysWithRoom: true})]);
+
+            eventsOf(agent);
+            expect(await dispatchAs(admin, "setObjectMetadataSignal", new SetObjectMetadataSignal(room.id, "petROOM1",
+                ObjectMetadataKeyEnumMap.PetIdentity, encode("Max", petColors.length - 1)))).toBe(true);
+            expect((AgentToolUtil.look(agent) as any).pets).toEqual([expect.objectContaining(
+                {id: "petROOM1", name: "Max", color: petColors[petColors.length - 1], staysWithRoom: true})]);
+            // A pet is nobody's building: its change is look's to tell, and its words come under the name it now has.
+            expect(eventsOf(agent)).toEqual([]);
+            PetServerUtil.tell(room, room.objectById["petROOM1"], ObjectMetadataKeyEnumMap.SentMessage, "Hello there.");
+            expect(eventsOf(agent)).toEqual([expect.objectContaining(
+                {kind: "speech", who: "Max", whoIsPet: true, text: "Hello there."})]);
         });
 
         it("an agent's pet is played by the server, and comes into the next room after it for nothing, out of the door it came by", async () => {

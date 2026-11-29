@@ -13,9 +13,9 @@ import ObjectTypeConfig from "./objectTypeConfig";
 
 // A server-side pet: one an admin generated, which stays with the room it was put in rather than follow them (see
 // PetObjectTypeConfig). The room keeps it, where it is and how it is (its PetNeeds), and the server plays it for as long
-// as anyone is there (see PetPlayUtil), whether or not its owner is; nobody else moves it or sets anything of it. Its
-// health is kept at the level it was generated with (see PetIdentity), so it never dies, and takes no wrench; anyone
-// may put a battery into it (see PetInjectionUtil), and only its owner sells it.
+// as anyone is there (see PetPlayUtil), whether or not its owner is; nobody else moves it. Its health and its charge
+// are kept at the levels its identity names (see PetIdentity), so it never dies, and nothing goes into it (see
+// PetInjectionUtil). Only its owner sells it, and any admin changes who it is, its sign included.
 const ServerPetObjectTypeConfig =
 {
     objectType: "ServerPet",
@@ -35,7 +35,10 @@ const ServerPetObjectTypeConfig =
         return false;
     },
     canUserSetObjectMetadata: (user: User, room: Room, obj: AddObjectSignal, signal: SetObjectMetadataSignal) => {
-        return obj.sourceUserID == user.id && PetTypeConfigUtil.isIdentityOfNewObject(room, obj, signal.metadataKey);
+        if (PetTypeConfigUtil.isIdentityOfNewObject(room, obj, signal.metadataKey))
+            return obj.sourceUserID == user.id;
+        return signal.metadataKey == ObjectMetadataKeyEnumMap.PetIdentity && RoomValidationUtil.userIsAdmin(user)
+            && PetTypeConfigUtil.isWhole(signal.metadataValue, true);
     },
     components: {
         spawnedByAny: PetTypeConfigUtil.getComponents(),

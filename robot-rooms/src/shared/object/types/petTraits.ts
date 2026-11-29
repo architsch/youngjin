@@ -1,5 +1,6 @@
 // A pet's personality (see PetIdentityUtil). Its owner sets each trait but the sign as the pet is generated, to one of
-// PET_TRAIT_LEVELS levels from low (0) up; the sign is drawn at random (see PetZodiacUtil), and shown to nobody.
+// PET_TRAIT_LEVELS levels from low (0) up; the sign is drawn at random (see PetZodiacUtil), and shown to nobody but an
+// admin, who picks the sign of a pet a room keeps.
 export default interface PetTraits
 {
     // How much it keeps near its owner and takes notice of what they do.

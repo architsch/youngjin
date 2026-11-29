@@ -82,11 +82,20 @@ const PetServerUtil =
             && PetOwnerUtil.findRecord(room, ctx.user.id, obj.objectId) != undefined;
     },
     // Whether a value a user's browser sets is its telling of a pet it plays (what the pet shows or says, or how the
-    // user's pets are) rather than anything the user did.
+    // user's pets are) rather than anything the user did, which changing who a pet is would be.
     isWordOfPet: (ctx: UserContext, signal: SetObjectMetadataSignal): boolean =>
     {
         return signal.metadataKey == ObjectMetadataKeyEnumMap.Pets
-            || PetOwnerUtil.isPet(getRoomOf(ctx)?.objectById[signal.objectId]);
+            || (signal.metadataKey != ObjectMetadataKeyEnumMap.PetIdentity
+                && PetOwnerUtil.isPet(getRoomOf(ctx)?.objectById[signal.objectId]));
+    },
+    // Who a pet is has just been changed, as an admin may one the room keeps (see ServerPetObjectTypeConfig): whoever
+    // plays it here takes it up as that.
+    noteIdentityChange: (room: Room, objectId: string): void =>
+    {
+        const pet = room.objectById[objectId];
+        if (pet != undefined && PetOwnerUtil.isPet(pet))
+            PetPlayUtil.become(room, pet);
     },
     // Whether the user's record can take a pet: only if their player arrived with it (see
     // ServerUserManager.hasReadPlayerMetadata), or the pets their row still keeps would be written over with this one.

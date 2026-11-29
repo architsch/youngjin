@@ -119,6 +119,13 @@ const PetPlayUtil =
                 PetSurroundingsUtil.observe(room, Date.now()), pet.objectId), injection);
         }
     },
+    // Who a pet is has been changed (see PetServerUtil.noteIdentityChange): one played here is that from now on.
+    become: (room: Room, pet: AddObjectSignal): void =>
+    {
+        const play = findPlays(room)?.pets.get(pet.objectId);
+        if (play != undefined)
+            PetBehaviorUtil.become(play.behavior, PetIdentityUtil.getObjectIdentity(pet));
+    },
     // A line a user has just said in their room, which a pet played here may be named in.
     hear: (userID: string, text: string): void =>
     {
@@ -163,7 +170,7 @@ const PetPlayUtil =
     {
         const obj = getRoomOfUser(userID)?.objectById[objectId];
         if (obj != undefined)
-            noteEdit(userID, kind, obj.transform.pos);
+            noteEdit(userID, kind, obj.transform.pos, objectId);
     },
     // A user just sent the room they come into (see ServerRoomManager.changeUserRoom): the rest of the way each pet
     // played here is on.
@@ -228,11 +235,16 @@ function getRoomOfUser(userID: string): Room | undefined
     return ServerRoomManager.roomRuntimeMemories[ServerRoomManager.currentRoomIDByUserID[userID]]?.room;
 }
 
-function noteEdit(userID: string, kind: PetEditKind, at: Vec3): void
+// editedObjectId: the object the edit was of, if any: a pet has no word on an edit of itself.
+function noteEdit(userID: string, kind: PetEditKind, at: Vec3, editedObjectId?: string): void
 {
     const room = getRoomOfUser(userID);
-    if (room != undefined)
-        forEachPlay(room, (play, surroundings) => PetBehaviorUtil.noticeEdit(play.behavior, surroundings, kind, at, userID));
+    if (room == undefined)
+        return;
+    forEachPlay(room, (play, surroundings) => {
+        if (play.behavior.objectId != editedObjectId)
+            PetBehaviorUtil.noticeEdit(play.behavior, surroundings, kind, at, userID);
+    });
 }
 
 function findPlays(room: Room): PetRoomPlay | undefined

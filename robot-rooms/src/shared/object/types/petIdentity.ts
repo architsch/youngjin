@@ -1,7 +1,7 @@
 import PetTraits from "./petTraits";
 
 // Who a pet is, for as long as it lives (see PetIdentityUtil): the name printed on it, its personality, and, for one a
-// room keeps, the health and the charge it is kept at.
+// room keeps, the health and the charge it is kept at. Only such a pet's changes, at an admin's hand.
 export default interface PetIdentity
 {
     name: string;

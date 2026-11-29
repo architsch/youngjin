@@ -62,7 +62,8 @@ const ACTION_WORDS: {[action: number]: string} = {
 
 // An agent's pets, and the pets around it (see PetObjectTypeConfig): generating one, putting a battery or a wrench
 // into any, and selling its own, each by the signal a browser sends for a person's, so that it passes the same
-// checks. The server plays an agent's pets itself (see PetPlayUtil).
+// checks. The server plays an agent's pets itself (see PetPlayUtil). Changing who a room's pet is has no tool: that is
+// an admin's alone (see ServerPetObjectTypeConfig), and no agent is one.
 const AgentPetUtil =
 {
     traitLevels: TRAIT_LEVELS,

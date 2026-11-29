@@ -68,6 +68,25 @@ const IsometricProjectionUtil =
             shade: getShade(getNormal(polygon)),
         }));
     },
+    // The three below are the same view a part at a time, for what orders, fits and paints its parts itself (see
+    // PetPreviewUtil): a part's faces that look toward the viewer, as corners in the parts' own space (none for a
+    // flat decal); where a point of that space is drawn before any fitting, x to the right and y down; and how
+    // brightly such a face is lit.
+    getVisiblePolygons: (part: InstancedMeshCompositionPart): Vec3[][] =>
+    {
+        const polygons: Vec3[][] = [];
+        addPartPolygons(part, polygons);
+        return polygons.filter(polygon => Vector3DUtil.dot(getNormal(polygon), VIEW_DIR) > 0);
+    },
+    project: (point: Vec3): {x: number, y: number} =>
+    {
+        const [x, y] = projectPolygon([point]);
+        return {x, y};
+    },
+    getShade: (polygon: Vec3[]): number =>
+    {
+        return getShade(getNormal(polygon));
+    },
 }
 
 function addPartPolygons(part: InstancedMeshCompositionPart, polygons: Vec3[][])

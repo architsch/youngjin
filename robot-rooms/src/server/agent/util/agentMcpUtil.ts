@@ -213,8 +213,9 @@ and someone else's coming in can send those of yours in it longest out to wait.
   among the objects, as petscrap), which only its owner or an admin removes (remove_object).
 - sell_pet sells one of yours for good, for $${PET_SALE_PRICES[0]} in good health and less as it fails
   (${PET_SALE_PRICES.slice(1).map(price => `$${price}`).join(", then ")}): sellsFor in look says what it would fetch now.
-- A pet marked staysWithRoom is one an admin left with the room: it never leaves, its health and its charge never
-  change, and nothing goes into it.
+- A pet marked staysWithRoom is one an admin left with the room: it never leaves, its health and its charge stay as
+  they are, and nothing goes into it. Only an admin changes it (its name, its color, its traits, what it is kept at),
+  so look for it by its id, which stays.
 
 Finding company:
 - Some rooms have AI guides, characters the game plays itself (look lists them among the people, with isGuide):

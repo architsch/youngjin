@@ -55,22 +55,26 @@ const PetTypeConfigUtil =
             easingMotion: {},
         };
     },
-    // Whether the object is a pet a user may generate: their own, in a room the server keeps, named, of traits that
-    // read back as written, and with both its health and its charge kept where they are if it is one a room keeps, and
-    // only then.
+    // Whether the object is a pet a user may generate: their own, in a room the server keeps, and whole.
     isGeneratedBy: (user: User, room: Room, obj: AddObjectSignal, keptByRoom: boolean): boolean =>
     {
-        const identity = obj.metadata[ObjectMetadataKeyEnumMap.PetIdentity]?.str ?? "";
-        const decoded = PetIdentityUtil.decode(identity);
         return obj.sourceUserID == user.id && room.roomType != RoomTypeEnumMap.SinglePlayer
-            && PetIdentityUtil.isComplete(identity)
-            && (PetIdentityUtil.getFixedHealth(decoded) != undefined) == keptByRoom
-            && (PetIdentityUtil.getFixedEnergy(decoded) != undefined) == keptByRoom;
+            && PetTypeConfigUtil.isWhole(obj.metadata[ObjectMetadataKeyEnumMap.PetIdentity]?.str ?? "", keptByRoom);
     },
-    // A pet's identity is set as it is generated, and never after.
+    // A pet's identity is set as it is generated, and never after, but for one a room keeps, which an admin changes
+    // (see ServerPetObjectTypeConfig).
     isIdentityOfNewObject: (room: Room, obj: AddObjectSignal, metadataKey: number): boolean =>
     {
         return metadataKey == ObjectMetadataKeyEnumMap.PetIdentity && room.objectById[obj.objectId] == undefined;
+    },
+    // Whether a value is all of who a pet is: named, of traits that read back as written, and with both its health
+    // and its charge kept where they are if it is one a room keeps, and only then.
+    isWhole: (identity: string, keptByRoom: boolean): boolean =>
+    {
+        const decoded = PetIdentityUtil.decode(identity);
+        return PetIdentityUtil.isComplete(identity)
+            && (PetIdentityUtil.getFixedHealth(decoded) != undefined) == keptByRoom
+            && (PetIdentityUtil.getFixedEnergy(decoded) != undefined) == keptByRoom;
     },
 }
 

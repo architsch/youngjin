@@ -46,7 +46,7 @@ export default class PetNamePlate
     private readonly gameObject: GameObject;
     private readonly graphics: InstancedMeshGraphics;
     private readonly scrap: boolean;
-    private readonly plateKey: string;
+    private plateKey: string;
     private plateRegion: TextureAtlasRegion | undefined;
     private labelRegion: TextureAtlasRegion | undefined;
     // The plates', then the labels'; none while the pool has none to give.
@@ -69,8 +69,7 @@ export default class PetNamePlate
         this.gameObject = gameObject;
         this.graphics = graphics;
         this.scrap = scrap;
-        // By who the pet is, barcode and all: what is left of it prints what it did.
-        this.plateKey = `plate:${gameObject.params.metadata[ObjectMetadataKeyEnumMap.PetIdentity]?.str ?? ""}`;
+        this.plateKey = getPlateKey(gameObject);
     }
 
     async load(): Promise<void>
@@ -78,9 +77,24 @@ export default class PetNamePlate
         await this.graphics.loadInstancedMesh(GEOMETRY_ID, materialParams, getMaxPrintsPerRoom(), true);
         this.loaded = true;
         spawnedPlates.add(this);
-        atlas.acquire(this.plateKey, this.plateHolder, 1, 1, this.drawPlate);
+        atlas.acquire(this.plateKey, this.plateHolder, 1, 1, this.getPlateDraw());
         atlas.acquire(LABEL_KEY, this.labelHolder, 1, 1, this.drawLabel);
         this.place();
+    }
+
+    // Prints who the pet now is, once that has changed (see PetGameObject): its name, and the barcode that goes with it.
+    reprint(): void
+    {
+        const plateKey = getPlateKey(this.gameObject);
+        if (plateKey == this.plateKey)
+            return;
+        if (this.loaded)
+            atlas.release(this.plateKey, this.plateHolder);
+        this.plateKey = plateKey;
+        // The region it had is another's to take now: it prints nothing new until told its own.
+        this.plateRegion = undefined;
+        if (this.loaded)
+            atlas.acquire(this.plateKey, this.plateHolder, 1, 1, this.getPlateDraw());
     }
 
     dispose(): void
@@ -152,11 +166,14 @@ export default class PetNamePlate
         return true;
     }
 
-    private readonly drawPlate = (region: TextureAtlasRegion): void =>
+    // Draws the plate of who the pet is now, whoever the pet later becomes: pets that are the same print one drawing,
+    // which the atlas may draw again long after.
+    private getPlateDraw(): (region: TextureAtlasRegion) => void
     {
+        const plateKey = this.plateKey;
         const {name} = PetIdentityUtil.getObjectIdentity(this.gameObject.params);
-        this.graphics.drawCanvasAtTexel(instancedMeshId, region.col * PET_PLATE_WIDTH, region.row * PET_PLATE_HEIGHT,
-            PetPlateDrawUtil.drawPlate(name, this.plateKey));
+        return region => this.graphics.drawCanvasAtTexel(instancedMeshId, region.col * PET_PLATE_WIDTH,
+            region.row * PET_PLATE_HEIGHT, PetPlateDrawUtil.drawPlate(name, plateKey));
     }
 
     private readonly drawLabel = (region: TextureAtlasRegion): void =>
@@ -164,6 +181,12 @@ export default class PetNamePlate
         this.graphics.drawCanvasAtTexel(instancedMeshId, region.col * PET_PLATE_WIDTH, region.row * PET_PLATE_HEIGHT,
             PetPlateDrawUtil.drawPowerLabel());
     }
+}
+
+// By who the pet is, barcode and all: what is left of it prints what it did.
+function getPlateKey(gameObject: GameObject): string
+{
+    return `plate:${gameObject.params.metadata[ObjectMetadataKeyEnumMap.PetIdentity]?.str ?? ""}`;
 }
 
 // The texels a drawing of that size takes of its cell, from the cell's bottom left.

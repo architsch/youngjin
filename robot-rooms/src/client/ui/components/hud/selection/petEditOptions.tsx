@@ -2,10 +2,12 @@ import { useEffect, useReducer } from "react";
 import App from "../../../../app";
 import IconButton from "../../input/iconButton";
 import Button from "../../input/button";
+import GearIcon from "../../../svg/icons/gearIcon";
 import TrashIcon from "../../../svg/icons/trashIcon";
 import PriceTag from "../../basic/priceTag";
 import SelectionToolRow from "./selectionToolRow";
 import ObjectEditUtil from "../../../util/objectEditUtil";
+import PetEditUtil from "../../../util/petEditUtil";
 import PetInjectUtil from "../../../util/petInjectUtil";
 import PetSellUtil from "../../../util/petSellUtil";
 import EditOptionsProps from "../../../types/editOptionsProps";
@@ -21,7 +23,8 @@ const UNDER_BUTTON_CLASS_NAMES = "absolute top-full left-1/2 -translate-x-1/2 mt
 
 // A pet's tools, in edit mode and in play mode alike (see PlayModeSelectionUtil). Anyone puts a battery into it unless
 // its charge is kept where it is, and a wrench unless its health is (see PetInjectionUtil), each for the price under
-// its button. Its owner also removes it, which sells it, for what is shown under that button.
+// its button. Its owner also removes it, which sells it, for what is shown under that button; and an admin changes who
+// a pet the room keeps is, from the form it was generated with (see PetEditUtil).
 export default function PetEditOptions(props: EditOptionsProps)
 {
     const [, refresh] = useReducer((x: number) => x + 1, 0);
@@ -55,6 +58,8 @@ export default function PetEditOptions(props: EditOptionsProps)
             />
             <PriceTag dollars={PetSellUtil.getPrice(pet)} gain={true} additionalClassNames={UNDER_BUTTON_CLASS_NAMES}/>
         </div>}
+        {PetEditUtil.canEdit(props.selection) && <IconButton id="editPetButton" icon={<GearIcon/>} size="md"
+            onClick={() => PetEditUtil.open(props.selection)}/>}
         {PetInjectionUtil.takesBattery(pet) && injectButton("injectBatteryButton", "Charge",
             "This will recharge your pet's battery.", PetInjectionEnumMap.Battery)}
         {PetInjectionUtil.takesWrench(pet) && injectButton("injectWrenchButton", "Repair",

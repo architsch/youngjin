@@ -3369,6 +3369,20 @@ describe("helpers", () => {
             const state = PetShownStateUtil.getObjectState(room.objectById["petAAAA1"]);
             expect(state.action).toBe(PetActionEnumMap.Chat);
             expect(state.targetId).toBe(playerOf(alice.user.id).objectId);
+
+            // Once an admin has changed who it is, it answers as that, its talk as who it was left behind.
+            const admin = connectAdmin();
+            await harness.joinRoom(admin, FIRST_HUB_ID);
+            expect(ServerObjectManager.onSetObjectMetadataSignalReceived(admin.socketUserContext,
+                new SetObjectMetadataSignal(FIRST_HUB_ID, "petAAAA1", ObjectMetadataKeyEnumMap.PetIdentity,
+                    PetIdentityUtil.encode({...PetIdentityUtil.getObjectIdentity(room.objectById["petAAAA1"]), name: "Max"}))))
+                .toBe(true);
+            claude.answers.push("=I am new here.");
+            await talk(alice, "and now?");
+            await live(PET_ANSWER_SECONDS + TURN_SECONDS);
+            expect(claude.requests).toHaveLength(2);
+            expect(toldIn(claude.requests[1].body)).toContain("Your name is Max.");
+            expect(claude.requests[1].body.messages).toEqual([{role: "user", content: "(someone else) and now?"}]);
         });
 
         it("has a pet answer in a fixed word or two when no answer can be had", async () => {

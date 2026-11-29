@@ -105,6 +105,11 @@ const PetIdentityUtil =
     {
         return [traits.dependence, traits.sociability, traits.aggressiveness, traits.bravery, traits.curiosity];
     },
+    // Whether it is a pet a room keeps (see ServerPetObjectTypeConfig): one kept at a health and a charge of its own.
+    isKeptByRoom: (identity: PetIdentity): boolean =>
+    {
+        return PetIdentityUtil.getFixedHealth(identity) != undefined;
+    },
     // The health a pet is kept at, from 0 to 1; undefined for one whose health runs down.
     getFixedHealth: (identity: PetIdentity): number | undefined =>
     {

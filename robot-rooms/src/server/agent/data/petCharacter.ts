@@ -1,6 +1,6 @@
 // What a pet is told of itself as someone speaks to it (see PetChatUtil), for Claude to answer in its voice: how each
 // of its traits makes it talk, from the least of the trait to the most (see PetTraits), a quirk of its own, and how it
-// is at the moment. Its zodiac sign has no part in this: that is shown to nobody.
+// is at the moment. Its zodiac sign has no part in this: no pet is told its own.
 export const PET_CHARACTER = {
     dependence: [
         "Independent: you like your human well enough, but you go your own way and never fuss over them.",

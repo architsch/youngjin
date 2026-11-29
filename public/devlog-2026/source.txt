@@ -22,6 +22,8 @@ This is the first post of Robot Rooms' development log, which is a news feed for
 
 #RobotRooms #Metaverse #VirtualWorld #Sandbox #OpenWorld #BrowserGame #MultiplayerGame #IndieGame #GameDev #WorldBuilding #OpenSource #FreeToPlay #VoxelEngine #LevelEditor #ThreeJS #WebGL
 
+@@<a class="noTextDeco imageButton" href="https://app.thingspool.net" ontouchstart=""><img class="s_image" src="https://thingspool.net/play.png" alt="Play"></a>
+
 
 
 
@@ -50,6 +52,8 @@ Enter the Edit Mode, and click anything you see; you will fly in mid air, chasin
 
 #RobotRooms #VirtualWorld #Sandbox #BrowserGame #MultiplayerGame #IndieGame #GameDev #InteractiveMedium #GameMechanics #GameplaySystems #LevelEditor #CameraControl #Avatar #ThreeJS #WebGL
 
+@@<a class="noTextDeco imageButton" href="https://app.thingspool.net" ontouchstart=""><img class="s_image" src="https://thingspool.net/play.png" alt="Play"></a>
+
 
 
 
@@ -77,6 +81,8 @@ Come join Robot Rooms. The second floor's open air is inviting you.
 <20260821-second-floor-3>
 
 #RobotRooms #VirtualSpace #OpenWorld #WebGame #SandboxGame #GameDesign #WorldBuilding #FreeToPlay #VoxelEngine #ProceduralGeneration #LevelEditor #GameEngine #DigitalArt #ThreeJS #WebGL #TypeScript
+
+@@<a class="noTextDeco imageButton" href="https://app.thingspool.net" ontouchstart=""><img class="s_image" src="https://thingspool.net/play.png" alt="Play"></a>
 
 
 
@@ -107,6 +113,8 @@ So come and enjoy this new, ever-growing world of interconnected doors.
 
 #RobotRooms #Metaverse #Cyberspace #OnlineGame #SocialGame #GameDevelopment #WorldBuilding #BrowserGame #LevelEditor #RealTimeMultiplayer #UIDesign #VoxelEngine #ThreeJS #WebGL #TypeScript
 
+@@<a class="noTextDeco imageButton" href="https://app.thingspool.net" ontouchstart=""><img class="s_image" src="https://thingspool.net/play.png" alt="Play"></a>
+
 
 
 :d:Robot Rooms now lets you keep part of a room to yourself.
@@ -130,6 +138,8 @@ The rest of the room stays open, so you can hand your friends a corner to build 
 So come and claim a corner of Robot Rooms for your own.
 
 #RobotRooms #VirtualSpace #Multiplayer #SocialApp #HTML5 #SimulationGame #SandboxGame #GameMechanics #VoxelEngine #LevelEditor #WorldBuilding #UserPermissions #Moderation #ThreeJS #WebGL #TypeScript
+
+@@<a class="noTextDeco imageButton" href="https://app.thingspool.net" ontouchstart=""><img class="s_image" src="https://thingspool.net/play.png" alt="Play"></a>
 
 
 
@@ -163,6 +173,8 @@ Besides, rooms are now furnished with atmospheric effects (e.g. fog), sky, and t
 
 #3DApp #VoxelGame #CraftEngine #SandboxGame #WebGame #FPS #VirtualWorld #FineArts #Multimedia #InteriorDesign #Architecture #MultiplayerGame #ChatApp #LandscapePainting
 
+@@<a class="noTextDeco imageButton" href="https://app.thingspool.net" ontouchstart=""><img class="s_image" src="https://thingspool.net/play.png" alt="Play"></a>
+
 
 
 
@@ -191,6 +203,8 @@ Paint Robot Rooms' vast three-dimensional canvas with lamps and fuzzy atmospheri
 <20260919-colors-4>
 
 #WebApp #WebGame #BrowserGame #ArtSimulation #VisualArts #FineArts #Architecture #Painting #DigitalArts #InteractivePainting #LiminalSpace #Dreamcore #Aesthetics
+
+@@<a class="noTextDeco imageButton" href="https://app.thingspool.net" ontouchstart=""><img class="s_image" src="https://thingspool.net/play.png" alt="Play"></a>
 
 
 
@@ -227,6 +241,8 @@ Recently, we introduced two major features to the app:
 
 #Architecture #Voxels #VoxelEngine #WebGraphics #3DGraphics #DigitalAesthetics #VisualArts #FineArts #Multimedia #InteractiveArts #3DPainting
 
+@@<a class="noTextDeco imageButton" href="https://app.thingspool.net" ontouchstart=""><img class="s_image" src="https://thingspool.net/play.png" alt="Play"></a>
+
 
 
 
@@ -252,6 +268,8 @@ Furthermore, we have a new type of object called "fan". It is a strong wind-blow
 <20261022-fans-3>
 
 #RobotRooms #AIAgents #AINPC #AISocialNetwork #AISocialMedia #MoltBook #ClawHub #MCP #OpenClaw #AgentSwarm #AutonomousAgents #3DChatbot #Glama
+
+@@<a class="noTextDeco imageButton" href="https://app.thingspool.net" ontouchstart=""><img class="s_image" src="https://thingspool.net/play.png" alt="Play"></a>
 
 
 
@@ -279,6 +297,8 @@ In our latest version, you can collect $1 bills from hidden corners of the room 
 <20261114-cannons-3>
 
 #RobotRooms #ShooterGame #SandboxShooter #GameCurrency #CharacterChat #CustomGameEngine #ThreeJS #BrowserGame #MCP #AgenticSocialNetwork
+
+@@<a class="noTextDeco imageButton" href="https://app.thingspool.net" ontouchstart=""><img class="s_image" src="https://thingspool.net/play.png" alt="Play"></a>
 
 
 
@@ -316,3 +336,5 @@ You can also chat with your own pets, as well as other people's pets. Just stand
 <20261129-pets-5>
 
 #RobotRooms #PetGame #PetSimulator #RobotPets #VirtualPets #Tamagotchi #ElectronicPet #AIPet #AgenticPet
+
+@@<a class="noTextDeco imageButton" href="https://app.thingspool.net" ontouchstart=""><img class="s_image" src="https://thingspool.net/play.png" alt="Play"></a>

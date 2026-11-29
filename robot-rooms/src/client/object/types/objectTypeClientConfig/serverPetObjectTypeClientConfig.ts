@@ -6,7 +6,7 @@ import PetGameObject, { PET_OUTLINE_BOX_SIZE } from "../gameObject/petGameObject
 import ObjectTypeClientConfig from "./objectTypeClientConfig";
 
 // Drawn as any pet is (see PetObjectTypeClientConfig), and selected by admins alone: nothing goes into one, its health
-// and its charge being kept where they are, and only the admin who generated it removes it.
+// and its charge being kept where they are; only the admin who generated it removes it, and any admin changes who it is.
 const ServerPetObjectTypeClientConfig: ObjectTypeClientConfig =
 {
     construct: (params: AddObjectSignal) => new PetGameObject(params),

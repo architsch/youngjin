@@ -21,11 +21,10 @@ const FRONT = -0.5 * PET_BODY_WIDTH;
 const SCREEN_SIZE = forDefaultWidth(C.screenSize);
 const PLATE_SIZE = forDefaultWidth(C.plateSize);
 // The tin's age (see TIN_RUST_ATTRIBUTE) at each of a pet's steps of rust from none (see PetShownStateUtil.getRust),
-// and at the most, past the last, as scrap: measured so that the share of its tin that shows rust grows with the steps,
-// little at first and faster as they go, to well short of all of it (see dev/scripts/graphics/measurePetRust.js),
-// which the tin's own scale is far from.
+// and as scrap, past the last. Printed by dev/scripts/graphics/measurePetRust.js, which holds the share of the tin
+// each step rusts and measures the age that rusts it: change the shares there, never an age here.
 const MIN_RUST = -1;
-const RUST_AGES = [-1, -0.209, -0.1126, -0.0421, 0.0183, 0.07, 0.1239, 0.1738, 0.224, 0.2777, 0.3359];
+const RUST_AGES = [-1, -0.1977, -0.0958, -0.022, 0.0437, 0.1003, 0.1559, 0.2801, 0.4142, 0.6096, 0.6096];
 // How wide its eyes open in surprise, by their own size.
 const WIDE_EYES = 1.35;
 

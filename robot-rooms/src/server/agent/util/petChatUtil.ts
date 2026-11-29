@@ -175,9 +175,10 @@ const PetChatUtil =
     {
         const now = Date.now();
         const key = `${pet.objectId}\n${speaker.userID}`;
+        const identity = pet.metadata[ObjectMetadataKeyEnumMap.PetIdentity]?.str ?? "";
         let conversation = conversations.get(key);
-        if (conversation == undefined || now - conversation.lastAt > CONVERSATION_TTL_MS)
-            conversations.set(key, conversation = {turns: [], lastAt: now});
+        if (conversation == undefined || now - conversation.lastAt > CONVERSATION_TTL_MS || conversation.identity != identity)
+            conversations.set(key, conversation = {turns: [], lastAt: now, identity});
         conversation.lastAt = now;
         forgetOldTalks(now);
 

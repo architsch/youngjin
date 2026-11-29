@@ -9,6 +9,8 @@ import INSTANCE_COLOR_FRAGMENT_GLSL from "./instanceColorGLSL";
 //
 // An instance may be older or newer than that (see TIN_RUST_ATTRIBUTE): from -1, paint unworn and without rust,
 // through 0, the look above, which a mesh that sets none has, to 1, rusted through.
+//
+// TinLookUtil works the same surface color out without the GPU: change the two together.
 
 export const TIN_RUST_ATTRIBUTE = "tinRust";
 

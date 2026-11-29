@@ -26,6 +26,26 @@ const ValueNoiseTextureUtil =
             valueNoiseTextureUniform.value = bakeTexture();
         shader.uniforms.valueNoiseTexture = valueNoiseTextureUniform;
     },
+    // The scalar field at a point, as a shader's valueNoise reads it (filtered between texels, and repeating), for
+    // what is drawn without the GPU (see TinLookUtil).
+    sample: (x: number, y: number, z: number): number =>
+    {
+        valueNoiseTextureUniform.value ??= bakeTexture();
+        const data = valueNoiseTextureUniform.value.image.data as Uint8Array;
+        const size = VALUE_NOISE_TEXTURE_SIZE;
+        const texelsPerUnit = size / VALUE_NOISE_PERIOD;
+        const u = x * texelsPerUnit - 0.5, v = y * texelsPerUnit - 0.5, w = z * texelsPerUnit - 0.5;
+        const xLow = Math.floor(u), yLow = Math.floor(v), zLow = Math.floor(w);
+        const fx = u - xLow, fy = v - yLow, fz = w - zLow;
+        // Each texel's scalar is its fourth byte.
+        const x0 = 4 * wrapTexel(xLow) + 3, x1 = 4 * wrapTexel(xLow + 1) + 3;
+        const y0 = 4 * size * wrapTexel(yLow), y1 = 4 * size * wrapTexel(yLow + 1);
+        const z0 = 4 * size * size * wrapTexel(zLow), z1 = 4 * size * size * wrapTexel(zLow + 1);
+        return lerp(
+            lerp(lerp(data[z0 + y0 + x0], data[z0 + y0 + x1], fx), lerp(data[z0 + y1 + x0], data[z0 + y1 + x1], fx), fy),
+            lerp(lerp(data[z1 + y0 + x0], data[z1 + y0 + x1], fx), lerp(data[z1 + y1 + x0], data[z1 + y1 + x1], fx), fy),
+            fz) / 255;
+    },
 }
 
 // RGB: three decorrelated fields read together as a warp vector; A: the scalar field. RGBA because
@@ -116,6 +136,11 @@ function interpolateLattice(lattice: Float32Array,
 function lerp(a: number, b: number, t: number): number
 {
     return a + (b - a) * t;
+}
+
+function wrapTexel(texel: number): number
+{
+    return ((texel % VALUE_NOISE_TEXTURE_SIZE) + VALUE_NOISE_TEXTURE_SIZE) % VALUE_NOISE_TEXTURE_SIZE;
 }
 
 // Integer hash in [0, 1]. Fields are decorrelated by seed (not offsets), so all four fit one fetch.

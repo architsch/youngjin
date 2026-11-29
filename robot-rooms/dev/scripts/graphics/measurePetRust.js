@@ -1,6 +1,8 @@
 // Measures how much of a pet's tin shows rust at each age the tin takes (see instancedTinShader.ts), by working out the
 // tin's rust over the pet's tin parts (its labels aside) as it is drawn by default, with the game's own baked noise, and
 // prints the age at each of a pet's steps of rust that rusts that step's share of it: RUST_AGES in PetCompositionUtil.
+// The game draws from that table alone, so nothing changed here shows until the line this prints is copied there; it
+// says when the two differ, and so does a test.
 // Run it again after changing the tin's rust, the steps, a pet's parts or the width it is drawn at:
 //
 //   node dev/scripts/graphics/measurePetRust.js [--curve]
@@ -14,10 +16,14 @@ const REPO_ROOT = path.join(__dirname, "../../..");
 // What counts as rust: a point whose color is at least this far from the paint's toward the rust's. Half-way leaves
 // out as much again of the tin that shows rust faintly.
 const RUSTED = 0.3;
-// The share of the tin a step of rust rusts is this much of the step's share of them all to this power: little near
-// full health, and faster the further it runs down, to the most as scrap, at no health left.
-const MOST_RUSTED = 0.7;
-const STEP_SHARE_POWER = 1.5;
+// The share of the tin a step of rust rusts. Down to the step a pet at FAST_BELOW_HEALTH shows, it is the step's share
+// of them all to SLOW_STEP_SHARE_POWER, little near full health and faster the further it runs down, times what that
+// would come to with no health left. From there it climbs faster, as much at each step, to MOST_RUSTED at the last a
+// living pet shows, which its scrap keeps.
+const SLOW_RUSTED_AT_NO_HEALTH = 0.7;
+const SLOW_STEP_SHARE_POWER = 1.5;
+const FAST_BELOW_HEALTH = 0.4;
+const MOST_RUSTED = 0.9;
 // Points sampled along each side of a box face, and around and along a cylinder.
 const BOX_SAMPLES = 40;
 const CYLINDER_SAMPLES = 30;
@@ -31,7 +37,8 @@ function load()
 export { VALUE_NOISE_SECOND_OCTAVE, VALUE_NOISE_THIRD_OCTAVE } from "./src/client/graphics/shaders/valueNoiseGLSL";
 export { default as PetCompositionUtil } from "./src/shared/graphics/mesh/composition/util/petCompositionUtil";
 export { default as PetCompositionConstants, PET_DEFAULT_WIDTH_SCALE } from "./src/shared/graphics/mesh/composition/types/compositionConstants/petCompositionConstants";
-export { PET_RUST_LEVELS } from "./src/shared/object/util/petShownStateUtil";
+export { default as PetShownStateUtil, PET_RUST_LEVELS } from "./src/shared/object/util/petShownStateUtil";
+export { PetExpressionEnumMap } from "./src/shared/object/types/petExpression";
 export { INSTANCED_TIN_MATERIAL_ID } from "./src/shared/system/sharedConstants";`,
             resolveDir: REPO_ROOT,
             loader: "ts",
@@ -193,8 +200,22 @@ if (process.argv.includes("--curve"))
     }
 }
 
-// None at the first step, and the age that rusts each further step's share of the tin, up to the scrap's past the last.
 const steps = m.PET_RUST_LEVELS;
+const lastStep = steps - 1;
+// The step from which the share climbs fast, with at least the last one left to climb to.
+const turnStep = Math.max(0, Math.min(lastStep - 1, m.PetShownStateUtil.getRust(FAST_BELOW_HEALTH)));
+
+// The share of the tin a step rusts; a step past the last is the scrap's.
+function getStepShare(step)
+{
+    const getSlowShare = (at) => SLOW_RUSTED_AT_NO_HEALTH * Math.pow(at / steps, SLOW_STEP_SHARE_POWER);
+    if (step <= turnStep)
+        return getSlowShare(step);
+    const turnShare = getSlowShare(turnStep);
+    return turnShare + (MOST_RUSTED - turnShare) * Math.min(1, (step - turnStep) / (lastStep - turnStep));
+}
+
+// None at the first step, and the age that rusts each further step's share of the tin, the scrap's past the last.
 const ages = [-1];
 for (let step = 1; step <= steps; ++step)
 {
@@ -203,13 +224,32 @@ for (let step = 1; step <= steps; ++step)
     for (let i = 0; i < 40; ++i)
     {
         const middle = 0.5 * (low + high);
-        if (measure(middle).rusted < MOST_RUSTED * Math.pow(step / steps, STEP_SHARE_POWER))
+        if (measure(middle).rusted < getStepShare(step))
             low = middle;
         else
             high = middle;
     }
     ages.push(Number((0.5 * (low + high)).toFixed(4)));
 }
+
+// The ages the game draws each step at now, and its scrap.
+const gameParts = m.PetCompositionUtil.buildParts();
+const gameAges = [];
+for (let step = 0; step < steps; ++step)
+{
+    m.PetCompositionUtil.pose(gameParts, step, steps, 0, m.PetExpressionEnumMap.Neutral, false, false);
+    gameAges.push(Number(gameParts[C.baseIndex].rust.toFixed(4)));
+}
+m.PetCompositionUtil.poseScrap(gameParts);
+gameAges.push(Number(gameParts[C.baseIndex].rust.toFixed(4)));
+
+const getPercent = (age) => `${(100 * measure(age).rusted).toFixed(1).padStart(5)}%`;
 console.log(`RUST_AGES = [${ages.join(", ")}]`);
-console.log(ages.map((age, step) => `${(step < steps) ? `step ${step}` : "scrap"}: `
-    + `${(100 * measure(age).rusted).toFixed(1)}% rusted`).join("\n"));
+console.log(ages.map((age, step) => {
+    const name = (step < steps) ? `step ${step}, health ${String(Math.round(100 * (steps - step) / steps)).padStart(3)}%`
+        : "scrap".padEnd(19);
+    return `${name}: ${getPercent(age)} rusted`
+        + ((gameAges[step] == age) ? "" : ` (the game's table now: ${getPercent(gameAges[step])})`);
+}).join("\n"));
+console.log(ages.every((age, step) => gameAges[step] == age) ? "PetCompositionUtil has these ages."
+    : "PetCompositionUtil has other ages: copy the RUST_AGES line above into it.");

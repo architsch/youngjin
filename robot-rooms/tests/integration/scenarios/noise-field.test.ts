@@ -126,4 +126,22 @@ describe("baked value-noise field", () =>
         // Baked once and shared, so every material reads the same field.
         expect(getBakedTexture()).toBe(texture);
     });
+
+    it("is read off the GPU as a shader reads it: a texel's own value at its middle, a share of each between two, "
+        + "and the same a period on", () =>
+    {
+        const texelSize = VALUE_NOISE_PERIOD / size;
+        for (const [x, y, z] of [[0, 0, 0], [5, 9, 13], [size - 1, 0, size - 2]])
+        {
+            const middle = [x, y, z].map(texel => (texel + 0.5) * texelSize);
+            const here = readChannel(texture, size, x, y, z, 3);
+            // (The last texel's neighbor is the first: the field repeats.)
+            const next = readChannel(texture, size, (x + 1) % size, y, z, 3);
+            expect(ValueNoiseTextureUtil.sample(middle[0], middle[1], middle[2])).toBeCloseTo(here, 9);
+            expect(ValueNoiseTextureUtil.sample(middle[0] + 0.5 * texelSize, middle[1], middle[2]))
+                .toBeCloseTo(0.5 * (here + next), 9);
+            expect(ValueNoiseTextureUtil.sample(middle[0] + VALUE_NOISE_PERIOD, middle[1] - VALUE_NOISE_PERIOD, middle[2]))
+                .toBeCloseTo(here, 9);
+        }
+    });
 });

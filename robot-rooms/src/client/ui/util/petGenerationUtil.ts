@@ -7,9 +7,10 @@ import type PetGameObject from "../../object/types/gameObject/petGameObject";
 import ObjectPlacementUtil from "../../object/util/objectPlacementUtil";
 import PetDriverUtil from "../../object/util/petDriverUtil";
 import StringUtil from "../../../shared/math/util/stringUtil";
+import PetIdentity from "../../../shared/object/types/petIdentity";
 import PetIdentityUtil, { PET_FIXED_ENERGIES, PET_FIXED_HEALTHS,
     PET_NAME_MAX_LENGTH } from "../../../shared/object/util/petIdentityUtil";
-import PetZodiacUtil from "../../../shared/object/util/petZodiacUtil";
+import PetZodiacUtil, { NUM_ZODIAC_SIGNS } from "../../../shared/object/util/petZodiacUtil";
 import { RoomTypeEnumMap } from "../../../shared/room/types/roomType";
 import { PET_PRICE_DOLLARS } from "../../../shared/system/sharedConstants";
 import { UserTypeEnumMap } from "../../../shared/user/types/userType";
@@ -21,6 +22,9 @@ export const PET_TRAIT_NAMES = ["Dependence", "Sociability", "Aggressiveness", "
 // the cells of its battery indicator each lights, in PET_FIXED_ENERGIES' order.
 export const PET_FIXED_HEALTH_LABELS = PET_FIXED_HEALTHS.map(health => `${Math.round(100 * health)}%`);
 export const PET_FIXED_ENERGY_LABELS = PET_FIXED_ENERGIES.map((_, i) => `Level ${i + 1}`);
+// The signs an admin picks a room's pet's from, each by its number.
+export const PET_ZODIAC_OPTIONS = Array.from({length: NUM_ZODIAC_SIGNS},
+    (_, sign) => ({value: `${sign}`, label: PetZodiacUtil.getName(sign)}));
 // How long a guest's new pet asks them to sign in, standing idle meanwhile, in milliseconds.
 export const PET_SIGN_IN_NOTICE_MS = 10_000;
 
@@ -56,19 +60,25 @@ const PetGenerationUtil =
     {
         return StringUtil.truncateByCodePoints(typed.replace(/[\s\p{Cc}]+/gu, " ").trimStart(), PET_NAME_MAX_LENGTH);
     },
-    // traitLevels: as PET_TRAIT_NAMES orders them. fixedHealthIndex and fixedEnergyIndex: which of PET_FIXED_HEALTHS and
-    // PET_FIXED_ENERGIES, for a user who picks them. colorIndex: its body's, in PET_COLOR_PALETTE_NAME's palette. The
-    // sign it is born under is drawn here, and shown to nobody.
-    generate: async (selection: VoxelQuadSelection, name: string, traitLevels: number[], fixedHealthIndex: number,
-        fixedEnergyIndex: number, colorIndex: number): Promise<void> =>
+    // Who a pet is, as the form has it (see GeneratePetForm). traitLevels: as PET_TRAIT_NAMES orders them.
+    // fixedHealthIndex and fixedEnergyIndex: which of PET_FIXED_HEALTHS and PET_FIXED_ENERGIES it is kept at, if the
+    // room keeps it. colorIndex: its body's, in PET_COLOR_PALETTE_NAME's palette. zodiac: the sign it is born under.
+    makeIdentity: (name: string, traitLevels: number[], fixedHealthIndex: number, fixedEnergyIndex: number,
+        colorIndex: number, keptByRoom: boolean, zodiac: number): PetIdentity =>
     {
         const [dependence, sociability, aggressiveness, bravery, curiosity] = traitLevels;
-        const fixed = PetGenerationUtil.picksFixedNeeds();
+        return {name: PetIdentityUtil.sanitizeName(name),
+            traits: {dependence, sociability, aggressiveness, bravery, curiosity, zodiac},
+            fixedHealthLevel: keptByRoom ? fixedHealthIndex + 1 : 0, fixedEnergyLevel: keptByRoom ? fixedEnergyIndex + 1 : 0,
+            colorIndex};
+    },
+    // What the form holds, as makeIdentity takes it.
+    generate: async (selection: VoxelQuadSelection, name: string, traitLevels: number[], fixedHealthIndex: number,
+        fixedEnergyIndex: number, colorIndex: number, zodiac: number): Promise<void> =>
+    {
         PopupUtil.closePopup();
-        const objectId = await ObjectPlacementUtil.tryAddPet(selection, {name: PetIdentityUtil.sanitizeName(name),
-            traits: {dependence, sociability, aggressiveness, bravery, curiosity, zodiac: PetZodiacUtil.pick()},
-            fixedHealthLevel: fixed ? fixedHealthIndex + 1 : 0, fixedEnergyLevel: fixed ? fixedEnergyIndex + 1 : 0,
-            colorIndex});
+        const objectId = await ObjectPlacementUtil.tryAddPet(selection, PetGenerationUtil.makeIdentity(name, traitLevels,
+            fixedHealthIndex, fixedEnergyIndex, colorIndex, PetGenerationUtil.picksFixedNeeds(), zodiac));
         if (objectId != undefined && App.getUser().userType == UserTypeEnumMap.Guest)
             askToSignIn(objectId);
     },
