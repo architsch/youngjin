@@ -185,7 +185,8 @@ const HelperBehaviorUtil =
     // Of the helpers in a room, the one a line is for: one it names, else, of those in earshot of whoever said it (all of
     // them, to one calling for a helper), the one they face, which the way they face decides before nearness does. The
     // room's pets in front of them may hear the line too (see PetListenerUtil), and it is for one of them instead where it
-    // names that one and no helper, or where that is the one they face: a line is for one listener, or none.
+    // names that one and no helper, where that one stood waiting on them as they typed it and still hears them, or where
+    // that is the one they face: a line is for one listener, or none.
     pickListener: <T extends HelperBehavior>(helpers: T[], text: string, speaker: Vec3, facing: Vec3,
         pets: PetListeners): {helper: T | undefined, pet: PetListener | undefined} =>
     {
@@ -196,6 +197,8 @@ const HelperBehaviorUtil =
             return {helper: undefined, pet: pets.named};
         // (One calling for a helper speaks to no pet.)
         const callsForHelper = namedIn(text, HELPER_AGENT_NAME);
+        if (pets.waiting != undefined && !callsForHelper)
+            return {helper: undefined, pet: pets.waiting};
         const hearing = [
             ...helpers.filter(helper => callsForHelper || HelperBehaviorUtil.isInEarshot(helper, speaker))
                 .map(helper => ({helper, pet: undefined, at: helper.at})),

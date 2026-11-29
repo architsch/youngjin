@@ -1762,6 +1762,32 @@ describe("AI agents", () => {
             await flushUntil(AgentToolUtil.face(agent, {direction: headingTo(1)}));
             expect(await AgentToolUtil.say(agent, "Rex, are you there?")).toMatchObject({heardBy: "Rex"});
         });
+
+        it("typing holds the pet the agent faces, which look shows turned to it, and its line is then for that pet", async () => {
+            const agent = await arriveAgent("Keeper");
+            agent.inventory[DOLLAR] = PET_PRICE_DOLLARS;
+            // (One that depends on its owner little goes after nobody, wherever they came in.)
+            const {id} = (await AgentPetUtil.generate(agent, {name: "Rex", on: FLOOR, dependence: "low"}) as any).generated;
+            stepPets(5);
+            const roomID = ServerRoomManager.currentRoomIDByUserID[agent.user.id];
+            const room = ServerRoomManager.roomRuntimeMemories[roomID].room;
+            const petPos = () => room.objectById[id].transform.pos;
+            // A couple of steps from it, facing it.
+            const me = ServerUserManager.getPlayerObject(agent.user.id)!;
+            Object.assign(me.transform.pos, {x: petPos().x - 2, z: petPos().z});
+            PhysicsManager.setObjectTransform(roomID, me.objectId, me.transform, true);
+            await flushUntil(AgentToolUtil.face(agent, {direction: AgentGridUtil.getHeading(
+                {x: petPos().x - positionOf(agent).x, y: 0, z: petPos().z - positionOf(agent).z})}));
+            const rex = () => (AgentToolUtil.look(agent) as any).pets.find((pet: any) => pet.id == id);
+            expect(rex().doing).not.toBe("turned to someone speaking to it");
+
+            await AgentToolUtil.typing(agent, true);
+            stepPets(Math.ceil(PET_REACTION_MS[1] / 200) + 1);
+            expect(rex()).toMatchObject({doing: "turned to someone speaking to it"});
+            // Nothing has been said to it yet.
+            expect(rex().thinking).toBeUndefined();
+            expect(await AgentToolUtil.say(agent, "hello")).toMatchObject({heardBy: "Rex"});
+        });
     });
 
     describe("tools", () => {

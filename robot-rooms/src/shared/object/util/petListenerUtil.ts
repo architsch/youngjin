@@ -1,16 +1,19 @@
 import Vec3 from "../../math/types/vec3";
 import Room from "../../room/types/room";
 import VoxelPathUtil from "../../voxel/util/voxelPathUtil";
+import ObjectTypeConfigMap from "../maps/objectTypeConfigMap";
 import AddObjectSignal from "../types/addObjectSignal";
 import { PetActionEnumMap } from "../types/petAction";
 import PetListener from "../types/petListener";
 import PetListeners from "../types/petListeners";
+import { SpeakerActivityEnumMap } from "../types/speakerActivity";
 import NpcFacingUtil from "./npcFacingUtil";
 import PetBehaviorUtil from "./petBehaviorUtil";
 import PetBodyUtil from "./petBodyUtil";
 import PetIdentityUtil from "./petIdentityUtil";
 import PetOwnerUtil from "./petOwnerUtil";
 import PetShownStateUtil from "./petShownStateUtil";
+import SpeakerActivityUtil from "./speakerActivityUtil";
 
 // A pet hears someone who speaks this near it, on its own floor (feet within this height of its own).
 export const PET_HEARING_DISTANCE = 5;
@@ -25,14 +28,19 @@ const DEAF_ACTIONS = [A.Sleep, A.Panic, A.Attack, A.Flee];
 
 // Which of a room's pets a line someone says may be for (see HelperBehaviorUtil.pickListener, which picks among them
 // and the room's helpers): read from the room as the server keeps it, and as each browser does, by what the pets show
-// of themselves. One that is dead or out of battery hears nothing, nor one the speaker doesn't face, who wouldn't see
-// its answer: its name calls that one over instead (see PetBehaviorUtil.hear).
+// of themselves. One that is dead or out of battery hears nothing, nor one nobody plays for now (see isPlayed), nor one
+// the speaker doesn't face, who wouldn't see its answer: its name calls that one over instead (see
+// PetBehaviorUtil.hear).
 const PetListenerUtil =
 {
-    // speaker: where whoever says the line stands, at their middle, and the way they face.
-    find: (room: Room, text: string, speaker: Vec3, facing: Vec3): PetListeners =>
+    // speaker: where whoever says the line stands, at their middle, and the way they face. waitingPetId: the pet that
+    // stood waiting on them as they typed it, if whoever asks knows of one (see HelperAgentUtil): faced as they began,
+    // it hears them wherever near them it had got to before it stopped and turned to them.
+    find: (room: Room, text: string, speaker: Vec3, facing: Vec3, waitingPetId?: string): PetListeners =>
     {
-        return collect(room, text, speaker, pet => isFaced(speaker, facing, pet));
+        const listeners = collect(room, text, speaker,
+            pet => pet.objectId == waitingPetId || isFaced(speaker, facing, pet));
+        return {...listeners, waiting: listeners.hearing.find(pet => pet.objectId == waitingPetId)};
     },
     // The nearest pet the line would have been for, had whoever said it faced it; undefined for none.
     findUnfaced: (room: Room, text: string, speaker: Vec3, facing: Vec3): PetListener | undefined =>
@@ -47,14 +55,15 @@ const PetListenerUtil =
 function collect(room: Room, text: string, speaker: Vec3, passes: (pet: AddObjectSignal) => boolean): PetListeners
 {
     const feet = VoxelPathUtil.feetOf(speaker);
-    const listeners: PetListeners = {named: undefined, hearing: []};
+    const listeners: PetListeners = {named: undefined, hearing: [], waiting: undefined};
+    const awayUserIDs = findAwayUserIDs(room);
     for (const objectId in room.objectById)
     {
         const pet = room.objectById[objectId];
         if (!PetOwnerUtil.isPet(pet))
             continue;
         const shown = PetShownStateUtil.getObjectState(pet);
-        if (shown.action == A.Dead || shown.powerless || !passes(pet))
+        if (shown.action == A.Dead || shown.powerless || !isPlayed(pet, awayUserIDs) || !passes(pet))
             continue;
         const listener = toListener(pet);
         if (listener.name.length > 0 && PetBehaviorUtil.mentions(text, listener.name))
@@ -67,6 +76,21 @@ function collect(room: Room, text: string, speaker: Vec3, passes: (pet: AddObjec
         }
     }
     return listeners;
+}
+
+// Those in a room whose page is hidden, as their player shows (see PlayerActivityUtil).
+function findAwayUserIDs(room: Room): Set<string>
+{
+    const playerTypeIndex = ObjectTypeConfigMap.getIndexByType("Player");
+    return new Set(Object.values(room.objectById).filter(obj => obj.objectTypeIndex == playerTypeIndex
+        && SpeakerActivityUtil.get(obj) == SpeakerActivityEnumMap.Away).map(player => player.sourceUserID));
+}
+
+// Whether anyone plays a pet for now: a browser gives its user's pets no beat while its page is hidden, so one of
+// theirs would turn to nobody and say nothing. (A pet the room keeps is the server's to play, whoever generated it.)
+function isPlayed(pet: AddObjectSignal, awayUserIDs: Set<string>): boolean
+{
+    return pet.objectTypeIndex != ObjectTypeConfigMap.getIndexByType("Pet") || !awayUserIDs.has(pet.sourceUserID);
 }
 
 function isFaced(speaker: Vec3, facing: Vec3, pet: AddObjectSignal): boolean

@@ -126,8 +126,15 @@ const PetPlayUtil =
         if (room != undefined && text.trim().length > 0)
             forEachPlay(room, (play, surroundings) => PetBehaviorUtil.hear(play.behavior, surroundings, userID, text));
     },
-    // Someone speaking to a pet (see PetChatUtil), by their player's object, and then what it answers them: whether
-    // the pet is one played here, which then turns to them, and says it.
+    // Someone typing a pet a line (see PetChatUtil), by their player's object, then speaking to it, and then what it
+    // answers them: whether the pet is one played here, which then turns to them, and says it.
+    waitFor: (room: Room, petObjectId: string, typistObjectId: string): boolean =>
+    {
+        const play = findPlays(room)?.pets.get(petObjectId);
+        if (play != undefined)
+            PetBehaviorUtil.waitFor(play.behavior, observeFor(room, petObjectId), typistObjectId);
+        return play != undefined;
+    },
     attend: (room: Room, petObjectId: string, speakerObjectId: string): boolean =>
     {
         const play = findPlays(room)?.pets.get(petObjectId);
@@ -444,7 +451,8 @@ function stepBody(room: Room, pet: AddObjectSignal, play: PetPlay, surroundings:
     for (let i = 0; i < numSteps; ++i)
     {
         b.at = PetBodyUtil.getFeet(pos);
-        const steering = PetBehaviorUtil.steer(b, SUB_STEP_SECONDS);
+        // (One standing still turns through the whole time, which its single step would cut short.)
+        const steering = PetBehaviorUtil.steer(b, active ? SUB_STEP_SECONDS : seconds);
         const step = PhysicsManager.getStepVelocity(room.id, pet.objectId, steering, SUB_STEP_SECONDS);
         const target = new ObjectTransform(Vector3DUtil.add(pos, Vector3DUtil.scale(step.velocity, SUB_STEP_SECONDS)),
             PetBodyUtil.getDir(b.facing), pet.transform.scale);

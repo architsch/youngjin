@@ -125,9 +125,9 @@ type PetBehavior = {
     // Who has just said its name, whom it means to go to, likewise; and, once it has got to them, until when it stays.
     calledBy: {userID: string, from: number, until: number} | undefined,
     stayUntil: number,
-    // Who has just spoken to it, by their player's object, whom it means to turn to, likewise; and its answer to
-    // someone, until it is too late to say.
-    heard: {personObjectId: string, from: number, until: number} | undefined,
+    // Who has just spoken to it, or is typing it a line, by their player's object, whom it means to turn to, likewise,
+    // and how long it then stands waiting on them; and its answer to someone, until it is too late to say.
+    heard: {personObjectId: string, from: number, until: number, wait: number} | undefined,
     reply: {personObjectId: string, line: PetLine, until: number} | undefined,
     // How far off whoever it is turned to may go before it leaves them (see PetBehaviorUtil).
     chatReach: number,

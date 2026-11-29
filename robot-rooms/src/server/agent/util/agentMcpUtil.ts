@@ -196,7 +196,8 @@ and someone else's coming in can send those of yours in it longest out to wait.
   listener: of the pets and guides that could hear it, the one you face (see Finding company), and say tells you which
   did. The pet turns to you where it stands and answers a few seconds later, in one short line of its own, which
   whats_new brings, as it does whatever else pets say. A pet asleep, in a fight or in a fright hears only its name, and
-  one out of battery nothing.
+  one out of battery, or whose owner is marked away, nothing. While you show typing, the pet your line would be for
+  turns to you and stands so, and your line is then for that pet, whoever else comes in front of you meanwhile.
 - A pet runs down only while its owner is in a room: its battery in about ${describeHours(PET_ENERGY_HOURS)}, its health
   in about ${describeHours(PET_HEALTH_HOURS)}. look gives its battery as lit cells (at 0/${PET_BATTERY_LEVELS} it does
   nothing but wander, slowly) and its health as rust, the share of it gone. Another pet's attack takes its
@@ -222,7 +223,7 @@ Finding company:
   could, pets among them (see Pets), the one you face answers (face turns you to one by name), and say tells you which
   did. What nobody heard, the first guide you come that near hears while your bubble still shows it. One with thinking is working out an answer: wait
   for it rather than asking again. One with waitingFor stands still for that person, who is typing it a line: let them
-  speak first. Typing yourself, you hold a guide the same way. Guides near each other sometimes chat among themselves (chattingWith names the other), and a guide
+  speak first. Typing yourself, you hold a guide the same way, or a pet (see Pets). Guides near each other sometimes chat among themselves (chattingWith names the other), and a guide
   sometimes stops to look at something placed near it and says what it thinks of it (lookingAt is the thing's id, as
   look lists it among its objects or doors): those words aren't for you, and a guide stops to answer you if you talk
   to it.

@@ -47,6 +47,7 @@ import HelperRemarkUtil from "./helperRemarkUtil";
 import HelperSmallTalkUtil from "./helperSmallTalkUtil";
 import PetChatUtil from "./petChatUtil";
 import PetListener from "../../../shared/object/types/petListener";
+import { PET_TYPING_WAIT_MS } from "../../../shared/object/util/petBehaviorUtil";
 import PetListenerUtil from "../../../shared/object/util/petListenerUtil";
 
 // Helpers: the NPCs an admin stands in multiplayer rooms (see NpcObjectTypeConfig), which the server plays as AI guides,
@@ -95,8 +96,10 @@ const state = {
     failureLoggedAt: -Infinity,
     // When each person was last told why no reply came, by the reason; any helper's telling counts.
     refusalToldAt: new Map<string, number>(),
-    // Whoever is typing a line, as their player shows, in the order they started (see noteTyping).
+    // Whoever is typing a line, as their player shows, in the order they started (see noteTyping); and the pet that
+    // stands waiting on each of them, with when it was last told to (see waitOnTypists).
     typingUserIDs: new Set<string>(),
+    waitingPets: new Map<string, {petObjectId: string, toldAt: number}>(),
     // What each user says that no helper heard as they said it, and the connection they said it on (see hearLateLines).
     unheardLines: new Map<string, {ctx: UserContext, text: string}>(),
 };
@@ -114,6 +117,7 @@ const HelperAgentUtil =
         helpers.clear();
         state.refusalToldAt.clear();
         state.typingUserIDs.clear();
+        state.waitingPets.clear();
         state.unheardLines.clear();
         Object.assign(state, {timer: undefined, ticking: false, usageLoggedAt: Date.now(), failureLoggedAt: -Infinity});
     },
@@ -196,14 +200,19 @@ const HelperAgentUtil =
         else
             keepToAnswer(helper, ctx, text, Date.now());
     },
-    // A change in what someone is busy with, as their player shows (see SpeakerActivity): the helper a line they are
-    // typing would be for stands still facing them meanwhile (see waitOnTypists), at once.
+    // A change in what someone is busy with, as their player shows (see SpeakerActivity): the helper or the pet a line
+    // they are typing would be for stands still facing them meanwhile (see waitOnTypists), at once.
     noteTyping: (ctx: UserContext): void =>
     {
-        if (isTyping(ctx.user.id))
-            state.typingUserIDs.add(ctx.user.id);
-        else
-            state.typingUserIDs.delete(ctx.user.id);
+        const userID = ctx.user.id;
+        if (!isTyping(userID))
+            state.typingUserIDs.delete(userID);
+        else if (!state.typingUserIDs.has(userID))
+        {
+            // A new line is for whoever they face now, whichever pet stood waiting on their last.
+            state.waitingPets.delete(userID);
+            state.typingUserIDs.add(userID);
+        }
         waitOnTypists(Date.now());
     },
     // An admin's edit-mode selection taking hold of a helper, or letting go of it (see HoldObjectSignal). Held, it stands
@@ -341,7 +350,8 @@ const HelperAgentUtil =
 
 // Who in the user's room a line of theirs is for (see HelperBehaviorUtil.pickListener), or would be, for a line being
 // typed (""): a helper, or a pet, or nobody. A ghost isn't heard. A player's transform points behind it (see
-// SpawnHotspotUtil), so it faces the other way.
+// SpawnHotspotUtil), so it faces the other way. The pet that stands waiting on them as they type it (see waitOnTypists)
+// is told apart, while its last telling still keeps it.
 function findListener(userID: string, text: string): {helper: HelperState | undefined, pet: PetListener | undefined}
 {
     const player = ServerUserManager.getPlayerObject(userID);
@@ -350,8 +360,11 @@ function findListener(userID: string, text: string): {helper: HelperState | unde
     if (player == undefined || room == undefined || AdminPrefsUtil.isGhost(player))
         return NOBODY;
     const facing = Vector3DUtil.scale(player.transform.dir, -1);
+    const waiting = state.waitingPets.get(userID);
+    const waitingPetId = (waiting != undefined && Date.now() - waiting.toldAt <= PET_TYPING_WAIT_MS)
+        ? waiting.petObjectId : undefined;
     return HelperBehaviorUtil.pickListener([...helpers.values()].filter(helper => helper.roomID == roomID), text,
-        player.transform.pos, facing, PetListenerUtil.find(room, text, player.transform.pos, facing));
+        player.transform.pos, facing, PetListenerUtil.find(room, text, player.transform.pos, facing, waitingPetId));
 }
 
 // Its room as its behavior asks of it: shown to the room, whose players are the people about, ghosts aside. One
@@ -417,11 +430,19 @@ function findHelpers(now: number): void
 }
 
 // The helper a line someone is typing would be for, if they said it now (see findListener), stands waiting on them
-// meanwhile, the first of several typing to it; every other waits on nobody. A player that has left, or arrived anew, is
-// typing no longer, until its user's next word (see PlayerActivityUtil).
+// meanwhile, the first of several typing to it; every other waits on nobody. A pet it would be for is told so instead
+// (see PetChatUtil), each time, since a telling keeps it only a moment; and from its first telling it is the one their
+// line is for, while it still hears them, whoever else comes in front of them meanwhile. A player that has left, or
+// arrived anew, is typing no longer, until its user's next word (see PlayerActivityUtil).
 function waitOnTypists(now: number): void
 {
     const typistOf = new Map<HelperState, string>();
+    const petsTold = new Set<string>();
+    for (const [userID, waiting] of state.waitingPets)
+    {
+        if (now - waiting.toldAt > PET_TYPING_WAIT_MS)
+            state.waitingPets.delete(userID);
+    }
     for (const userID of state.typingUserIDs)
     {
         if (!isTyping(userID))
@@ -429,9 +450,16 @@ function waitOnTypists(now: number): void
             state.typingUserIDs.delete(userID);
             continue;
         }
-        const {helper} = findListener(userID, "");
+        const {helper, pet} = findListener(userID, "");
         if (helper != undefined && !typistOf.has(helper))
             typistOf.set(helper, userID);
+        const petKey = `${ServerRoomManager.currentRoomIDByUserID[userID]}/${pet?.objectId}`;
+        if (pet != undefined && !petsTold.has(petKey))
+        {
+            petsTold.add(petKey);
+            state.waitingPets.set(userID, {petObjectId: pet.objectId, toldAt: now});
+            PetChatUtil.waitFor(userID, pet.objectId);
+        }
     }
     for (const helper of helpers.values())
         HelperBehaviorUtil.waitFor(helper, typistOf.get(helper), now);

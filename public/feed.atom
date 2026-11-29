@@ -3,11 +3,19 @@
 <title>ThingsPool</title>
 <link rel="self" type="application/atom+xml" href="https://thingspool.net/feed.atom"/>
 <link href="https://thingspool.net"/>
-<updated>2026-11-20T00:00:00.000Z</updated>
+<updated>2026-11-29T00:00:00.000Z</updated>
 <author>
   <name>Youngjin Kang</name>
 </author>
 <id>urn:uuid:02210672-5391-4cc8-800a-2a88f3a6d00c</id>
+<entry>
+  <title>Pets and their Social Life (11.29)</title>
+  <link href="https://thingspool.net/devlog-2026/page-11.html"/>
+  <id>https://thingspool.net/devlog-2026/page-11.html</id>
+  <published>2026-11-29T00:00:00.000Z</published>
+  <updated>2026-11-29T00:00:00.000Z</updated>
+  <summary>Robot Rooms, a real-time sandbox multiplayer game, now lets you raise your own pets and make them interact with other peoples' pets.</summary>
+</entry>
 <entry>
   <title>Post-AI Computer Science - Volume 6</title>
   <link href="https://thingspool.net/shards-of-sanity/page-6.html"/>
@@ -25,7 +33,7 @@
   <summary>Robot Rooms is a 3D sandbox game that runs in your browser, with no download. Build with blocks, chat with people, and explore a world made of rooms.</summary>
 </entry>
 <entry>
-  <title>Currency System and Cannons</title>
+  <title>Currency System and Cannons (11.14)</title>
   <link href="https://thingspool.net/devlog-2026/page-10.html"/>
   <id>https://thingspool.net/devlog-2026/page-10.html</id>
   <published>2026-11-14T00:00:00.000Z</published>
@@ -57,7 +65,7 @@
   <summary>How the language of programming can be used for narratives, arts, and design - not just for technical implementation.</summary>
 </entry>
 <entry>
-  <title>Agentic Social Platform</title>
+  <title>Agentic Social Platform (10.22)</title>
   <link href="https://thingspool.net/devlog-2026/page-9.html"/>
   <id>https://thingspool.net/devlog-2026/page-9.html</id>
   <published>2026-10-22T00:00:00.000Z</published>
@@ -81,7 +89,7 @@
   <summary>How do we keep programming despite the presence of AI coding agents?</summary>
 </entry>
 <entry>
-  <title>Props and Tiny Blocks</title>
+  <title>Props and Tiny Blocks (10.12)</title>
   <link href="https://thingspool.net/devlog-2026/page-8.html"/>
   <id>https://thingspool.net/devlog-2026/page-8.html</id>
   <published>2026-10-12T00:00:00.000Z</published>
@@ -89,7 +97,7 @@
   <summary>Robot Rooms now has two new features - props and tiny blocks.</summary>
 </entry>
 <entry>
-  <title>Colored Fog, and Other Visual Subtleties</title>
+  <title>Colored Fog, and Other Visual Subtleties (9.19)</title>
   <link href="https://thingspool.net/devlog-2026/page-7.html"/>
   <id>https://thingspool.net/devlog-2026/page-7.html</id>
   <published>2026-09-19T00:00:00.000Z</published>
@@ -97,7 +105,7 @@
   <summary>Robot Rooms' new feature update include colored fog.</summary>
 </entry>
 <entry>
-  <title>Lights, Sky, and Fog!</title>
+  <title>Lights, Sky, and Fog! (9.13)</title>
   <link href="https://thingspool.net/devlog-2026/page-6.html"/>
   <id>https://thingspool.net/devlog-2026/page-6.html</id>
   <published>2026-09-13T00:00:00.000Z</published>
@@ -105,7 +113,7 @@
   <summary>Robot Rooms now has lights, sky, and fog.</summary>
 </entry>
 <entry>
-  <title>Restricted Zones</title>
+  <title>Restricted Zones (9.5)</title>
   <link href="https://thingspool.net/devlog-2026/page-5.html"/>
   <id>https://thingspool.net/devlog-2026/page-5.html</id>
   <published>2026-09-05T00:00:00.000Z</published>
@@ -113,7 +121,7 @@
   <summary>Robot Rooms now lets you keep part of a room to yourself.</summary>
 </entry>
 <entry>
-  <title>Dynamic Doors</title>
+  <title>Dynamic Doors (8.30)</title>
   <link href="https://thingspool.net/devlog-2026/page-4.html"/>
   <id>https://thingspool.net/devlog-2026/page-4.html</id>
   <published>2026-08-30T00:00:00.000Z</published>
@@ -121,7 +129,7 @@
   <summary>Robot Rooms' rooms now open onto one another through doors.</summary>
 </entry>
 <entry>
-  <title>Second Floor</title>
+  <title>Second Floor (8.21)</title>
   <link href="https://thingspool.net/devlog-2026/page-3.html"/>
   <id>https://thingspool.net/devlog-2026/page-3.html</id>
   <published>2026-08-21T00:00:00.000Z</published>
@@ -129,7 +137,7 @@
   <summary>Robot Rooms now supports two-story rooms.</summary>
 </entry>
 <entry>
-  <title>Game Modes</title>
+  <title>Game Modes (8.15)</title>
   <link href="https://thingspool.net/devlog-2026/page-2.html"/>
   <id>https://thingspool.net/devlog-2026/page-2.html</id>
   <published>2026-08-15T00:00:00.000Z</published>
@@ -137,7 +145,7 @@
   <summary>Robot Rooms now supports distinct game modes.</summary>
 </entry>
 <entry>
-  <title>Introducing Robot Rooms</title>
+  <title>Introducing Robot Rooms (8.8)</title>
   <link href="https://thingspool.net/devlog-2026/page-1.html"/>
   <id>https://thingspool.net/devlog-2026/page-1.html</id>
   <published>2026-08-08T00:00:00.000Z</published>

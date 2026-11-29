@@ -10,7 +10,8 @@
  * off that way, backing off from a pet it chats with right against it, hopping for joy at a happy moment of any kind, the
  * oftener the more sociable, staying turned to whom it speaks to while its words are up, keeping quiet between its doings, its words up long after they are read and its face
  * in their mood a while after, asleep with its eyes shut, its lines varied, seldom repeated and now and then on a
- * writing, and turning to and answering whoever speaks to it); ways that climb two blocks for a pet and one for a
+ * writing, turning to whoever types it a line, and turning to and answering whoever speaks to it, after a fright if
+ * its answer comes during one); ways that climb two blocks for a pet and one for a
  * player, up and down a stair, and farther the more curious it is; how it looks (its rust, its name's labels);
  * coming in after its owner, out of the door they came by; and,
  * through the real server modules: buying one, bringing it in again for nothing, reporting, selling, dying and its
@@ -79,8 +80,8 @@ import PetBehaviorUtil, { PET_ANSWER_WAIT_MS, PET_APPROACH_DISTANCE, PET_APPROAC
     PET_BLAST_FRIGHT, PET_CHARGE_STOP_DISTANCE, PET_CURIOSITY_PULL, PET_DYING_HOURS, PET_DYING_LEASH, PET_EDIT_VIEW_DISTANCE,
     PET_ENERGY_HOURS, PET_ENTERING_TIMEOUT_MS, PET_FRIGHT_RADIUS_BY_BRAVERY, PET_HEALTH_HOURS, PET_HURRIED_TURN_RATE,
     PET_JOY_HOP_CHANCE_BY_SOCIABILITY, PET_LEASH_BY_DEPENDENCE, PET_MAX_DEGREES_OFF_WAY, PET_MOOD_LINGER_MS,
-    PET_PANIC_START, PET_PANIC_STOP, PET_POWERLESS_PACE, PET_REACTION_MS, PET_START_MS, PET_TALK_MIN_SPACE, PET_TALK_SPACE,
-    PET_TURN_RATE,
+    PET_PANIC_START, PET_PANIC_STOP, PET_POWERLESS_PACE, PET_REACTION_MS, PET_REPLY_KEEP_MS, PET_START_MS, PET_TALK_MIN_SPACE,
+    PET_TALK_SPACE, PET_TURN_RATE, PET_TYPING_WAIT_MS,
     PET_WIND_BOUNCE_MS, PET_WIND_BOUNCES, PET_WRENCH_HEALTH } from "../../../src/shared/object/util/petBehaviorUtil";
 import MessageLinkUtil from "../../../src/shared/object/util/messageLinkUtil";
 import NpcFacingUtil from "../../../src/shared/object/util/npcFacingUtil";
@@ -1442,6 +1443,133 @@ describe("how a pet behaves", () => {
         const flat = behave(identity(), {energy: 0});
         PetBehaviorUtil.attend(flat, surroundings(), speakerObjectId);
         expect(flat.heard).toBeUndefined();
+    });
+
+    it("typed a line, turns to them a moment later and stands so for as long as it is told again, then waits on for its "
+        + "answer once they say it", async () => {
+        const typist = await join("a-typist", {x: PET_FLOOR.x + 2, y: STANDING_Y, z: PET_FLOOR.z});
+        const typistObjectId = harness.getPlayerObject(typist.user.id)!.objectId;
+        const TYPING_WAIT_SECONDS = PET_TYPING_WAIT_MS / 1000;
+        const b = behave();
+        b.nextWanderAt = Infinity;
+        PetBehaviorUtil.waitFor(b, surroundings(), typistObjectId);
+        PetBehaviorUtil.update(b, surroundings(), 0.2);
+        expect(b.action).not.toBe(A.Chat);
+        live(b, REACTION_SECONDS);
+        expect(b.action).toBe(A.Chat);
+        expect(b.targetId).toBe(typistObjectId);
+        expect(b.standFacing).toBe(90);
+        expect(b.path).toEqual([]);
+        // Told again every second, as long as they type, it stands on, turned to them wherever they go.
+        for (let second = 0; second < 3 * TYPING_WAIT_SECONDS; ++second)
+        {
+            PetBehaviorUtil.waitFor(b, surroundings(), typistObjectId);
+            live(b, 1);
+            expect(b.action).toBe(A.Chat);
+        }
+        moveTo(typist, {x: PET_FLOOR.x, y: STANDING_Y, z: PET_FLOOR.z + 2});
+        live(b, 0.2);
+        expect(b.standFacing).toBe(180);
+        // Their line said, it waits for its answer as long as for any.
+        PetBehaviorUtil.attend(b, surroundings(), typistObjectId);
+        expect(b.actionUntil).toBe(Date.now() + PET_ANSWER_WAIT_MS);
+        PetBehaviorUtil.answer(b, surroundings(), typistObjectId, {text: "Hello there!", mood: 1});
+        expect(live(b, 0.4)).toEqual([{text: "Hello there!", tone: PetSpeechToneEnumMap.Normal}]);
+
+        // Told no more, it stands only a moment longer.
+        const left = behave();
+        left.nextWanderAt = Infinity;
+        PetBehaviorUtil.waitFor(left, surroundings(), typistObjectId);
+        live(left, REACTION_SECONDS);
+        expect(left.action).toBe(A.Chat);
+        live(left, TYPING_WAIT_SECONDS + 0.2);
+        expect(left.action).not.toBe(A.Chat);
+
+        // A line said before it has turned to its typist is waited on as long, once it has.
+        const quick = behave();
+        PetBehaviorUtil.waitFor(quick, surroundings(), typistObjectId);
+        PetBehaviorUtil.attend(quick, surroundings(), typistObjectId);
+        live(quick, REACTION_SECONDS);
+        expect(quick.action).toBe(A.Chat);
+        live(quick, TYPING_WAIT_SECONDS + 0.2);
+        expect(quick.action).toBe(A.Chat);
+
+        // It leaves nobody it is turned to already for someone typing, nor its way to them at their call, nor its sleep;
+        // and out of battery it hears nothing.
+        const other = await join("a-speaker", {x: PET_FLOOR.x - 2, y: STANDING_Y, z: PET_FLOOR.z});
+        const otherObjectId = harness.getPlayerObject(other.user.id)!.objectId;
+        const taken = behave();
+        PetBehaviorUtil.attend(taken, surroundings(), otherObjectId);
+        PetBehaviorUtil.waitFor(taken, surroundings(), typistObjectId);
+        live(taken, REACTION_SECONDS);
+        expect(taken.targetId).toBe(otherObjectId);
+        PetBehaviorUtil.waitFor(taken, surroundings(), typistObjectId);
+        live(taken, REACTION_SECONDS);
+        expect(taken.targetId).toBe(otherObjectId);
+        expect(taken.heard).toBeUndefined();
+        // (Nor does it stand turned to the other the longer for it.)
+        const takenUntil = taken.actionUntil;
+        vi.setSystemTime(takenUntil - 1000);
+        PetBehaviorUtil.waitFor(taken, surroundings(), typistObjectId);
+        expect(taken.actionUntil).toBe(takenUntil);
+        const coming = behave(identity("Rex"));
+        PetBehaviorUtil.hear(coming, surroundings(), typist.user.id, "Rex!");
+        live(coming, REACTION_SECONDS);
+        expect(coming.action).toBe(A.Come);
+        PetBehaviorUtil.waitFor(coming, surroundings(), typistObjectId);
+        live(coming, 0.4);
+        expect(coming.action).toBe(A.Come);
+        expect(coming.heard).toBeUndefined();
+        const asleep = behave(identity(), {fatigue: 1});
+        live(asleep, 0.4);
+        PetBehaviorUtil.waitFor(asleep, surroundings(), typistObjectId);
+        live(asleep, REACTION_SECONDS);
+        expect(asleep.action).toBe(A.Sleep);
+        const flat = behave(identity(), {energy: 0});
+        PetBehaviorUtil.waitFor(flat, surroundings(), typistObjectId);
+        expect(flat.heard).toBeUndefined();
+    });
+
+    it("says an answer that comes while a fright has it, once that is over, for as long as the answer keeps", async () => {
+        const speaker = await join("a-speaker", {x: PET_FLOOR.x + 2, y: STANDING_Y, z: PET_FLOOR.z});
+        const speakerObjectId = harness.getPlayerObject(speaker.user.id)!.objectId;
+        const b = behave();
+        PetBehaviorUtil.attend(b, surroundings(), speakerObjectId);
+        live(b, REACTION_SECONDS);
+        expect(b.action).toBe(A.Chat);
+        // A fright takes it from them, and its answer comes meanwhile.
+        b.needs.horror = 1;
+        live(b, 0.2);
+        expect(b.action).toBe(A.Panic);
+        PetBehaviorUtil.answer(b, surroundings(), speakerObjectId, {text: "Phew.", mood: 0});
+        const keptSeconds = (PET_REACTION_MS[1] + PET_REPLY_KEEP_MS) / 1000;
+        const said: string[] = [];
+        for (let elapsed = 0; elapsed < keptSeconds - 1; elapsed += 0.2)
+        {
+            b.needs.horror = 1;
+            said.push(...liveMoving(b, 0.2).map(line => line.text));
+        }
+        expect(said).not.toContain("Phew.");
+        // Calm again while the answer still keeps, it turns back to them and says it.
+        b.needs.horror = 0;
+        expect(liveMoving(b, 0.8).map(line => line.text)).toContain("Phew.");
+        expect(b.action).toBe(A.Chat);
+        expect(b.targetId).toBe(speakerObjectId);
+
+        // Kept from them for longer than that, it lets the answer go.
+        const late = behave();
+        PetBehaviorUtil.attend(late, surroundings(), speakerObjectId);
+        live(late, REACTION_SECONDS);
+        late.needs.horror = 1;
+        live(late, 0.2);
+        PetBehaviorUtil.answer(late, surroundings(), speakerObjectId, {text: "Phew.", mood: 0});
+        for (let elapsed = 0; elapsed < keptSeconds + 0.2; elapsed += 0.2)
+        {
+            late.needs.horror = 1;
+            liveMoving(late, 0.2);
+        }
+        late.needs.horror = 0;
+        expect(liveMoving(late, 2).map(line => line.text)).not.toContain("Phew.");
     });
 
     it("spoken to by its name, turns to them and answers where it stands, never going to them, whichever word comes first", async () => {

@@ -2,7 +2,7 @@
 :k:Robot Rooms, Dev Log, Browser Game, Web Game, Multiplayer Game, Sandbox Game, Indie Game, Metaverse, Virtual World, Voxel, Room Building, Level Editor, Art Gallery, Open Source, Three.js
 :l:2026-08-08
 
-[Introducing Robot Rooms] August 8, 2026
+[Introducing Robot Rooms (8.8)] August 8, 2026
 
 @@<h3>New here? Start with <a class="inlineButton" href="https://thingspool.net/RobotRooms/page.html">What is Robot Rooms?</a></h3>
 
@@ -30,7 +30,7 @@ This is the first post of Robot Rooms' development log, which is a news feed for
 :k:Robot Rooms, Dev Log, Browser Game, Web Game, Multiplayer Game, Sandbox Game, Virtual World, Game Design, Level Editor, Character Customization, Art Gallery, Three.js, WebGL
 :l:2026-08-15
 
-[Game Modes] August 15, 2026
+[Game Modes (8.15)] August 15, 2026
 
 @@<h3>New here? Start with <a class="inlineButton" href="https://thingspool.net/RobotRooms/page.html">What is Robot Rooms?</a></h3>
 
@@ -58,7 +58,7 @@ Enter the Edit Mode, and click anything you see; you will fly in mid air, chasin
 :k:Robot Rooms, Dev Log, Browser Game, Web Game, Multiplayer Game, Sandbox Game, Virtual World, Voxel, Level Editor, Procedural Generation, World Building, Three.js, WebGL
 :l:2026-08-21
 
-[Second Floor] August 21, 2026
+[Second Floor (8.21)] August 21, 2026
 
 @@<h3>New here? Start with <a class="inlineButton" href="https://thingspool.net/RobotRooms/page.html">What is Robot Rooms?</a></h3>
 
@@ -85,7 +85,7 @@ Come join Robot Rooms. The second floor's open air is inviting you.
 :k:Robot Rooms, Dev Log, Browser Game, Web Game, Multiplayer Game, Virtual World, Metaverse, World Building, Room Network, Level Editor, Free to Play, Three.js, WebGL
 :l:2026-08-30
 
-[Dynamic Doors] August 30, 2026
+[Dynamic Doors (8.30)] August 30, 2026
 
 @@<h3>New here? Start with <a class="inlineButton" href="https://thingspool.net/RobotRooms/page.html">What is Robot Rooms?</a></h3>
 
@@ -113,7 +113,7 @@ So come and enjoy this new, ever-growing world of interconnected doors.
 :k:Robot Rooms, Dev Log, Browser Game, Web Game, Multiplayer Game, Sandbox Game, Virtual World, Room Building, Permissions, Level Editor, World Building, Free to Play, Three.js, WebGL
 :l:2026-09-05
 
-[Restricted Zones] September 5, 2026
+[Restricted Zones (9.5)] September 5, 2026
 
 @@<h3>New here? Start with <a class="inlineButton" href="https://thingspool.net/RobotRooms/page.html">What is Robot Rooms?</a></h3>
 
@@ -139,7 +139,7 @@ So come and claim a corner of Robot Rooms for your own.
 :k:Robot Rooms, Dev Log, Browser Game, Web Game, Multiplayer Game, Sandbox Game, Virtual World, Room Building, Skybox, World Building, Free to Play, Three.js, WebGL
 :l:2026-09-13
 
-[Lights, Sky, and Fog!] September 13, 2026
+[Lights, Sky, and Fog! (9.13)] September 13, 2026
 
 @@<h3>New here? Start with <a class="inlineButton" href="https://thingspool.net/RobotRooms/page.html">What is Robot Rooms?</a></h3>
 
@@ -172,7 +172,7 @@ Besides, rooms are now furnished with atmospheric effects (e.g. fog), sky, and t
 :k:Robot Rooms, Dev Log, Browser Game, Web Game, Multiplayer Game, Sandbox Game, Virtual World, Room Building, World Building, Free to Play, Three.js, WebGL
 :l:2026-09-19
 
-[Colored Fog, and Other Visual Subtleties] September 19, 2026
+[Colored Fog, and Other Visual Subtleties (9.19)] September 19, 2026
 
 @@<h3>New here? Start with <a class="inlineButton" href="https://thingspool.net/RobotRooms/page.html">What is Robot Rooms?</a></h3>
 
@@ -201,7 +201,7 @@ Paint Robot Rooms' vast three-dimensional canvas with lamps and fuzzy atmospheri
 :k:Robot Rooms, Dev Log, Browser Game, Web Game, Multiplayer Game, Sandbox Game, Virtual World, Room Building, World Building, Metaverse
 :l:2026-10-12
 
-[Props and Tiny Blocks] October 12, 2026
+[Props and Tiny Blocks (10.12)] October 12, 2026
 
 @@<h3>New here? Start with <a class="inlineButton" href="https://thingspool.net/RobotRooms/page.html">What is Robot Rooms?</a></h3>
 
@@ -235,7 +235,7 @@ Recently, we introduced two major features to the app:
 :k:Robot Rooms, Dev Log, AI Agent, AI Assistant, AI NPC, Game Mechanics, Physics Simulation, Chatbot, Agent Social Platform
 :l:2026-10-22
 
-[Agentic Social Platform] October 22, 2026
+[Agentic Social Platform (10.22)] October 22, 2026
 
 @@<h3>New here? Start with <a class="inlineButton" href="https://thingspool.net/RobotRooms/page.html">What is Robot Rooms?</a></h3>
 
@@ -262,7 +262,7 @@ Furthermore, we have a new type of object called "fan". It is a strong wind-blow
 :k:Robot Rooms, Dev Log, Shooter Game, Soft Currency, Sandbox Shooter
 :l:2026-11-14
 
-[Currency System and Cannons] November 14, 2026
+[Currency System and Cannons (11.14)] November 14, 2026
 
 @@<h3>New here? Start with <a class="inlineButton" href="https://thingspool.net/RobotRooms/page.html">What is Robot Rooms?</a></h3>
 
@@ -279,3 +279,40 @@ In our latest version, you can collect $1 bills from hidden corners of the room 
 <20261114-cannons-3>
 
 #RobotRooms #ShooterGame #SandboxShooter #GameCurrency #CharacterChat #CustomGameEngine #ThreeJS #BrowserGame #MCP #AgenticSocialNetwork
+
+
+
+
+
+
+
+
+:d:Robot Rooms, a real-time sandbox multiplayer game, now lets you raise your own pets and make them interact with other peoples' pets.
+:k:Robot Rooms, Dev Log, Sandbox, Pets, Pet Game, Pet Simulator, Simulation Game, Multiplayer Game
+:l:2026-11-29
+
+[Pets and their Social Life (11.29)] November 29, 2026
+
+@@<h3>New here? Start with <a class="inlineButton" href="https://thingspool.net/RobotRooms/page.html">What is Robot Rooms?</a></h3>
+
+Robot Rooms, a real-time sandbox multiplayer game, now lets you raise your own pets and make them interact with other peoples' pets.
+
+<20261129-pets-1>
+
+Pets are our newest addition to the game. They are robotic puppies (or robotic kittens; call them whichever way you like) who can walk around, talk, sleep, fight, play, and greet others who also happen to be visiting the room.
+
+<20261129-pets-2>
+
+Since they are robotic creatures, however, they will eventually run out of battery if you don't recharge them for too long. Besides, they will age over time and then die eventually if you don't repair them in a timely manner. So, be careful!
+
+<20261129-pets-3>
+
+Once you have your own pets, they will follow you wherever you go. In order to purchase them, however, you need to collect money first. Look for dollar bills in every corner of the room and collect them; you will soon have enough money in your pocket to afford your own pets.
+
+<20261129-pets-4>
+
+You can also chat with your own pets, as well as other people's pets. Just stand in front of one of them, write your message, and hit the "Send" button (or press the Enter key)! The pet will answer you with its own words.
+
+<20261129-pets-5>
+
+#RobotRooms #PetGame #PetSimulator #RobotPets #VirtualPets #Tamagotchi #ElectronicPet #AIPet #AgenticPet

@@ -41,7 +41,7 @@ import "../../../src/server/agent/data/petLines";
 import PetObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/petObjectTypeConfig";
 import ServerPetObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/serverPetObjectTypeConfig";
 import { PetActionEnumMap } from "../../../src/shared/object/types/petAction";
-import { PET_REACTION_MS } from "../../../src/shared/object/util/petBehaviorUtil";
+import { PET_REACTION_MS, PET_TURN_RATE, PET_TYPING_WAIT_MS } from "../../../src/shared/object/util/petBehaviorUtil";
 import PetBodyUtil from "../../../src/shared/object/util/petBodyUtil";
 import PetIdentityUtil, { PET_FIXED_ENERGIES, PET_FIXED_HEALTHS,
     PET_TRAIT_LEVELS } from "../../../src/shared/object/util/petIdentityUtil";
@@ -67,6 +67,8 @@ import ServerUserManager from "../../../src/server/user/serverUserManager";
 import UserSignalDispatchUtil from "../../../src/server/user/util/userSignalDispatchUtil";
 import PlayerMessageExpiryUtil from "../../../src/server/user/util/playerMessageExpiryUtil";
 import EncodingUtil from "../../../src/shared/networking/util/encodingUtil";
+import BufferState from "../../../src/shared/networking/types/bufferState";
+import PetChatSignal from "../../../src/shared/object/types/petChatSignal";
 import EncodableByteString from "../../../src/shared/networking/types/encodableByteString";
 import EncodableData from "../../../src/shared/networking/types/encodableData";
 import AddObjectSignal from "../../../src/shared/object/types/addObjectSignal";
@@ -2974,9 +2976,23 @@ describe("helpers", () => {
         // What a pet's player was told of whoever speaks to it: that they have (""), and then what it answers.
         function toldOf(petId: string): {to: string | undefined, text: string, mood: number, speakerObjectId: string}[]
         {
-            return shown.filter(({signalType, signal}) => signalType == "petChatSignal" && signal.objectId == petId)
-                .map(({signal, userID}) => ({to: userID, text: signal.text, mood: signal.mood,
+            return shown.filter(({signalType, signal}) => signalType == "petChatSignal" && signal.objectId == petId
+                && !signal.typing).map(({signal, userID}) => ({to: userID, text: signal.text, mood: signal.mood,
                     speakerObjectId: signal.speakerObjectId}));
+        }
+
+        // Whoever was told that someone is typing a pet a line, each time, with who types it (by their player's object).
+        function typingToldOf(petId: string): {to: string | undefined, typistObjectId: string}[]
+        {
+            return shown.filter(({signalType, signal}) => signalType == "petChatSignal" && signal.objectId == petId
+                && signal.typing).map(({signal, userID}) => ({to: userID, typistObjectId: signal.speakerObjectId}));
+        }
+
+        // A line said as a browser sends it once typed: the line, and then that its typing is over.
+        async function sayTyped(person: ConnectedUser, text: string): Promise<void>
+        {
+            await talk(person, text);
+            await setTyping(person, false);
         }
 
         // Everything a request to Claude tells whoever is to answer of itself.
@@ -3142,6 +3158,195 @@ describe("helpers", () => {
             await turnToward(alice, off(-PET_VIEW_DEGREES + 2));
             await talk(alice, "Rex, hello");
             expect(toldOf("petAAAA1")).toHaveLength(2);
+        });
+
+        it("has the pet a line being typed would be for told so, and its typist's own browser, again and again while it "
+            + "is typed, and no other pet", async () => {
+            const alice = await joinPerson("Alice");
+            const bob = await joinPerson("Bob");
+            await walkIn(alice, 4, 3);
+            await walkIn(bob, 4);
+            const petFloor = inFrontOfEntrance(FIRST_HUB_ID, 6);
+            standPet(alice, "petAAAA1", "Rex", petFloor);
+            standPet(alice, "petAAAA2", "Max", inFrontOfEntrance(FIRST_HUB_ID, 6, 1.5));
+            await turnToward(bob, petFloor);
+            shown.length = 0;
+            const bobObjectId = playerOf(bob.user.id).objectId;
+
+            // At once, and then at each of the helpers' beats.
+            await setTyping(bob, true);
+            expect(typingToldOf("petAAAA1")).toEqual([{to: bob.user.id, typistObjectId: bobObjectId},
+                {to: alice.user.id, typistObjectId: bobObjectId}]);
+            const seconds = Math.ceil(PET_TYPING_WAIT_MS / 1000);
+            await live(seconds);
+            expect(typingToldOf("petAAAA1")).toHaveLength(2 * (1 + seconds));
+            expect(typingToldOf("petAAAA2")).toEqual([]);
+            // Nothing has been said to it yet: it is not shown thinking, and no answer is asked for.
+            expect(toldOf("petAAAA1")).toEqual([]);
+            expect(activityOf("petAAAA1")).toBeUndefined();
+            expect(claude.requests).toHaveLength(0);
+
+            // Typing no longer, they hold no pet.
+            await setTyping(bob, false);
+            shown.length = 0;
+            await live(2);
+            expect(typingToldOf("petAAAA1")).toEqual([]);
+
+            // Its owner, typing it a line, is told once, as the one who plays it.
+            await turnToward(alice, petFloor);
+            await setTyping(alice, true);
+            const aliceObjectId = playerOf(alice.user.id).objectId;
+            expect(typingToldOf("petAAAA1")).toEqual([{to: alice.user.id, typistObjectId: aliceObjectId}]);
+            // Of two typing to it, it waits on whoever began first.
+            await setTyping(bob, true);
+            await live(1);
+            expect(new Set(typingToldOf("petAAAA1").map(told => told.typistObjectId))).toEqual(new Set([aliceObjectId]));
+        });
+
+        it("tells a pet's player of whoever speaks to it in a signal that keeps each part of it", () => {
+            for (const signal of [new PetChatSignal(FIRST_HUB_ID, "petAAAA1", "@1", "", 0, true),
+                new PetChatSignal(FIRST_HUB_ID, "petAAAA1", "@1", "", 0, false),
+                new PetChatSignal(FIRST_HUB_ID, "petAAAA1", "@1", "I like it here!", 1, false),
+                new PetChatSignal(FIRST_HUB_ID, "petAAAA1", "@1", "My wheels squeak.", -1, false)])
+            {
+                const bufferState = EncodingUtil.startEncoding();
+                signal.encode(bufferState);
+                expect(PetChatSignal.decode(new BufferState(new Uint8Array(EncodingUtil.endEncoding(bufferState)))))
+                    .toEqual(signal);
+            }
+        });
+
+        it("has the pet that stands waiting on someone typing a line be the one it is for, wherever near them it has got "
+            + "to and whoever else comes in front of them meanwhile, while it still hears them", async () => {
+            const alice = await joinPerson("Alice");
+            const bob = await joinPerson("Bob");
+            await walkIn(alice, 4, 3);
+            await walkIn(bob, 4);
+            const rexFloor = inFrontOfEntrance(FIRST_HUB_ID, 7, 1);
+            standPet(alice, "petAAAA1", "Rex", rexFloor);
+            await turnToward(bob, rexFloor);
+            shown.length = 0;
+            const answeredBy = async (line: string): Promise<string> => {
+                const before = claude.requests.length;
+                await sayTyped(bob, line);
+                await live(PET_ANSWER_SECONDS);
+                expect(claude.requests).toHaveLength(before + 1);
+                return toldIn(claude.requests[before].body).match(/Your name is (\w+)\./)?.[1] ?? "";
+            };
+            const lastToldTyping = () => shown.filter(({signalType, signal}) => signalType == "petChatSignal"
+                && signal.typing).at(-1)?.signal.objectId;
+
+            // As they type to Rex, it comes to a stop off to their side, and Max comes to stand right in front of them.
+            await setTyping(bob, true);
+            const room = ServerRoomManager.roomRuntimeMemories[FIRST_HUB_ID].room;
+            const rex = room.objectById["petAAAA1"];
+            Object.assign(rex.transform.pos, PetBodyUtil.getStandingPos(inFrontOfEntrance(FIRST_HUB_ID, 4, -2.5)));
+            standPet(alice, "petAAAA2", "Max", inFrontOfEntrance(FIRST_HUB_ID, 5.5, 0.5));
+            await live(2);
+            expect(typingToldOf("petAAAA2")).toEqual([]);
+            expect(lastToldTyping()).toBe("petAAAA1");
+            expect(await answeredBy("hello")).toBe("Rex");
+
+            // A line typed anew is for whoever they face as they begin it: Max.
+            await setTyping(bob, true);
+            await live(1);
+            expect(lastToldTyping()).toBe("petAAAA2");
+            expect(await answeredBy("and you?")).toBe("Max");
+
+            // A pet that waits on them and then hears them no longer (asleep, say) leaves their line to whoever does:
+            // Rex, in front of them again behind it.
+            Object.assign(rex.transform.pos, PetBodyUtil.getStandingPos(rexFloor));
+            await setTyping(bob, true);
+            expect(lastToldTyping()).toBe("petAAAA2");
+            const max = room.objectById["petAAAA2"];
+            max.metadata[ObjectMetadataKeyEnumMap.PetState] = new EncodableByteString(
+                PetShownStateUtil.encode({...PetShownStateUtil.decode(""), action: PetActionEnumMap.Sleep}));
+            await live(1);
+            expect(lastToldTyping()).toBe("petAAAA1");
+            expect(await answeredBy("still there?")).toBe("Rex");
+
+            // Its name in the line decides it all the same.
+            max.metadata[ObjectMetadataKeyEnumMap.PetState] = new EncodableByteString(PetShownStateUtil.encode(
+                PetShownStateUtil.decode("")));
+            await live(Math.ceil(PET_TYPING_WAIT_MS / 1000));
+            await turnToward(bob, rexFloor);
+            await setTyping(bob, true);
+            expect(lastToldTyping()).toBe("petAAAA2");
+            expect(await answeredBy("Rex, hello")).toBe("Rex");
+        });
+
+        it("has no pet hear anyone while its owner's page is hidden, whose browser plays none of their pets meanwhile, but "
+            + "one the room keeps", async () => {
+            const alice = await joinPerson("Alice");
+            const bob = await joinPerson("Bob");
+            await walkIn(alice, 4, 3);
+            await walkIn(bob, 4);
+            const petFloor = inFrontOfEntrance(FIRST_HUB_ID, 6);
+            standPet(alice, "petAAAA1", "Rex", petFloor);
+            await turnToward(bob, petFloor);
+            shown.length = 0;
+
+            await setOwnValue(alice, ObjectMetadataKeyEnumMap.Activity, SpeakerActivityEnumMap.Away);
+            await talk(bob, "hello there");
+            await talk(bob, "Rex, hello");
+            await setTyping(bob, true);
+            await live(PET_ANSWER_SECONDS);
+            await setTyping(bob, false);
+            expect(toldOf("petAAAA1")).toEqual([]);
+            expect(typingToldOf("petAAAA1")).toEqual([]);
+            expect(claude.requests).toHaveLength(0);
+            expect(activityOf("petAAAA1")).toBeUndefined();
+
+            await setOwnValue(alice, ObjectMetadataKeyEnumMap.Activity, SpeakerActivityEnumMap.None);
+            await talk(bob, "hello again");
+            expect(toldOf("petAAAA1")).toHaveLength(1);
+
+            // A pet the room keeps is the server's to play, wherever whoever generated it is.
+            const keeper = connectAdmin();
+            await harness.joinRoom(keeper, FIRST_HUB_ID);
+            const room = ServerRoomManager.roomRuntimeMemories[FIRST_HUB_ID].room;
+            delete room.objectById["petAAAA1"];
+            expect(ServerObjectManager.addObjectAsServer(room, keeper.user,
+                petSignal(keeper.user, "petAAAA2", "Bolt", petFloor, SERVER_PET_TYPE_INDEX))).toBe(true);
+            await setOwnValue(keeper, ObjectMetadataKeyEnumMap.Activity, SpeakerActivityEnumMap.Away);
+            await live(1);
+            await turnToward(bob, PetBodyUtil.getFeet(room.objectById["petAAAA2"].transform.pos));
+            claude.answers.push("=I live here.");
+            await talk(bob, "and who are you?");
+            await live(PET_ANSWER_SECONDS + TURN_SECONDS);
+            expect(saidBy("petAAAA2")).toContain("I live here.");
+        });
+
+        it("has a pet the room keeps stand turned to whoever types it a line, for as long as they type and a moment more, "
+            + "shown thinking of nothing", async () => {
+            const alice = await joinPerson("Alice");
+            await walkIn(alice, 4);
+            const room = ServerRoomManager.roomRuntimeMemories[FIRST_HUB_ID].room;
+            expect(ServerObjectManager.addObjectAsServer(room, ROOM_KEEPER, petSignal(ROOM_KEEPER, "petAAAA1", "Bolt",
+                inFrontOfEntrance(FIRST_HUB_ID, 6), SERVER_PET_TYPE_INDEX))).toBe(true);
+            await live(1);
+            const pet = room.objectById["petAAAA1"];
+            const stateOf = () => PetShownStateUtil.getObjectState(pet);
+            await turnToward(alice, PetBodyUtil.getFeet(pet.transform.pos));
+            shown.length = 0;
+
+            await setTyping(alice, true);
+            await live(TURN_SECONDS);
+            expect(stateOf()).toMatchObject({action: PetActionEnumMap.Chat, targetId: playerOf(alice.user.id).objectId});
+            // Its body is turned to her as fast as a pet turns, however far it had to, standing still as it is.
+            await live(Math.ceil(180 / PET_TURN_RATE));
+            expect(offFrom(PetBodyUtil.getFacing(pet.transform.dir), pet.transform.pos,
+                playerOf(alice.user.id).transform.pos)).toBeLessThanOrEqual(1);
+            await live(3 * Math.ceil(PET_TYPING_WAIT_MS / 1000));
+            expect(stateOf()).toMatchObject({action: PetActionEnumMap.Chat, targetId: playerOf(alice.user.id).objectId});
+            // Nobody's browser plays it, so only hers is told, which then knows who will answer her.
+            expect(new Set(typingToldOf("petAAAA1").map(told => told.to))).toEqual(new Set([alice.user.id]));
+            expect(activityOf("petAAAA1")).toBeUndefined();
+            expect(claude.requests).toHaveLength(0);
+
+            await setTyping(alice, false);
+            await live(Math.ceil(PET_TYPING_WAIT_MS / 1000) + 1);
+            expect(stateOf().action).not.toBe(PetActionEnumMap.Chat);
         });
 
         it("has a pet the room keeps answer by itself, turned to whoever spoke to it", async () => {

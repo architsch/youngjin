@@ -39,20 +39,19 @@ import StringUtil from "../../math/util/stringUtil";
 // How a pet behaves, wherever it is played: by its owner's browser (see PetDriverUtil), or by the server, for a pet
 // the room keeps or an agent's (see PetPlayUtil). Whoever plays it moves its body by physics along the way it sets
 // (see steer), gives it a beat a few times a second (see update), tells it what happens to it (a blast, a push, a
-// fright, something built near it, a line someone said, someone speaking to it and what it answers, what was put into
-// it), and shows the room what it then shows of itself (see getShownState).
+// fright, something built near it, a line someone said, someone typing it a line or speaking to it and what it answers,
+// what was put into it), and shows the room what it then shows of itself (see getShownState).
 //
 // It does one thing at a time, and a thing that matters more takes over from one that matters less: panic first, then
 // an attack, a flight, going to whoever said its name in a line another answers, a talk with someone who spoke to it
-// (by its name too, which it answers where it stands), getting out of a fan's wind that holds it up (staying with
-// whoever called it gives way to that too), sleep, and only then its idle doings (a word on what someone built, a chat
-// with another pet, a hug, a word to someone near, a word on something placed near it, a wander), each a good while
-// after the last. Out of battery it does none of these but wander, and that slowly (see PET_POWERLESS_PACE). Put down
-// behind a door, it walks out of it before anything else (see enter). Whatever happens to it, it reacts to only after a
-// moment (see PET_REACTION_MS), though what a thing does to it, it does at once. Its health and its battery run down as
-// it is played, unless its health is kept
-// where it is (see PetIdentity), and its anger, horror and fatigue come and go with what happens to it and what it is
-// like (see PetTraits).
+// (by its name too, which it answers where it stands) or is typing it a line, getting out of a fan's wind that holds
+// it up (staying with whoever called it gives way to that too), sleep, and only then its idle doings (a word on what
+// someone built, a chat with another pet, a hug, a word to someone near, a word on something placed near it, a
+// wander), each a good while after the last. Out of battery it does none of these but wander, and that slowly (see
+// PET_POWERLESS_PACE). Put down behind a door, it walks out of it before anything else (see enter). Whatever happens to
+// it, it reacts to only after a moment (see PET_REACTION_MS), though what a thing does to it, it does at once. Its
+// health and its battery run down as it is played, unless its health is kept where it is (see PetIdentity), and its
+// anger, horror and fatigue come and go with what happens to it and what it is like (see PetTraits).
 
 // How long a pet's health lasts from full, and its battery, while it is played.
 export const PET_HEALTH_HOURS = 12;
@@ -282,7 +281,10 @@ const HEARD_HEED_MS = 4000;
 export const PET_ANSWER_WAIT_MS = 12_000;
 const CHAT_STAY_MS = 6000;
 const CHAT_BREAK_DISTANCE = 10;
-const REPLY_KEEP_MS = 5000;
+export const PET_REPLY_KEEP_MS = 5000;
+// Someone typing it a line (see waitFor): how long it stands turned to them at each telling of that, which comes
+// oftener than this while they go on.
+export const PET_TYPING_WAIT_MS = 3000;
 // A start: how long its face shows it. A mood from what it was given: how long that shows.
 const STARTLED_MS = 1200;
 const CHEER_MS = 3000;
@@ -561,17 +563,40 @@ const PetBehaviorUtil =
         else if (b.heard?.personObjectId != personObjectId)
         {
             const from = s.now + randomBetween(PET_REACTION_MS);
-            b.heard = {personObjectId, from, until: from + HEARD_HEED_MS};
+            b.heard = {personObjectId, from, until: from + HEARD_HEED_MS, wait: PET_ANSWER_WAIT_MS};
+        }
+        else
+            b.heard.wait = PET_ANSWER_WAIT_MS;
+    },
+    // Someone is typing a line that would be for it, were it said now, as whoever finds whom a line is for tells whoever
+    // plays it, again and again while they go on (see PetChatUtil): it turns to them as to someone who has spoken to it
+    // (see attend), and stands so until it has not been told for a moment. It leaves nobody else it is turned to for
+    // that, nor its way to them at their call, nor its sleep.
+    waitFor: (b: PetBehavior, s: PetSurroundings, personObjectId: string): void =>
+    {
+        if (b.dead || PetBehaviorUtil.isPowerless(b) || s.now < b.heldUntil || b.action == A.Sleep
+            || isTurnedElsewhere(b, personObjectId) || (b.action == A.Come && b.targetId == personObjectId))
+        {
+            return;
+        }
+        if (b.action == A.Chat)
+            b.actionUntil = Math.max(b.actionUntil, s.now + PET_TYPING_WAIT_MS);
+        else if (b.heard == undefined)
+        {
+            const from = s.now + randomBetween(PET_REACTION_MS);
+            b.heard = {personObjectId, from, until: from + HEARD_HEED_MS, wait: PET_TYPING_WAIT_MS};
         }
     },
     // Its answer to someone who spoke to it, as Claude wrote it (see PetChatUtil): said once it is turned to them, if
-    // that is soon.
+    // that is soon, which it means to be for as long as the answer keeps.
     answer: (b: PetBehavior, s: PetSurroundings, personObjectId: string, line: PetLine): void =>
     {
         if (b.dead || PetBehaviorUtil.isPowerless(b) || s.now < b.heldUntil)
             return;
-        b.reply = {personObjectId, line, until: s.now + PET_REACTION_MS[1] + REPLY_KEEP_MS};
+        b.reply = {personObjectId, line, until: s.now + PET_REACTION_MS[1] + PET_REPLY_KEEP_MS};
         PetBehaviorUtil.attend(b, s, personObjectId);
+        if (b.heard?.personObjectId == personObjectId)
+            b.heard.until = Math.max(b.heard.until, b.reply.until);
     },
     // Keeps it standing idle and silent where it is for a while, whatever else it would do (a pet just generated, while
     // its owner is told something of it; see PetDriverUtil).
@@ -815,10 +840,10 @@ function act(b: PetBehavior, s: PetSurroundings): void
         b.reply = undefined;
     if (b.heard != undefined && now >= b.heard.from)
     {
-        const personObjectId = b.heard.personObjectId;
+        const {personObjectId, wait} = b.heard;
         b.heard = undefined;
         if (s.people.some(person => person.objectId == personObjectId))
-            startChat(b, s, personObjectId);
+            startChat(b, s, personObjectId, wait);
     }
     if (b.action == A.Chat)
     {
@@ -1378,13 +1403,13 @@ function getApproachPoint(b: PetBehavior, at: Vec3): Vec3
     return {x: at.x + away.x * PET_APPROACH_DISTANCE, y: at.y, z: at.z + away.z * PET_APPROACH_DISTANCE};
 }
 
-// Leaves whichever of its idle doings it is at and stands turned to someone who spoke to it, for its answer to come;
-// already turned to them, it waits on.
-function startChat(b: PetBehavior, s: PetSurroundings, personObjectId: string): void
+// Leaves whichever of its idle doings it is at and stands turned to someone who spoke to it, or is typing it a line,
+// for so long: for its answer to come, or their line; already turned to them, it waits on.
+function startChat(b: PetBehavior, s: PetSurroundings, personObjectId: string, wait: number): void
 {
     if (b.action == A.Chat && b.targetId == personObjectId)
     {
-        b.actionUntil = Math.max(b.actionUntil, s.now + PET_ANSWER_WAIT_MS);
+        b.actionUntil = Math.max(b.actionUntil, s.now + wait);
         return;
     }
     if (b.action == A.SmallTalk)
@@ -1392,7 +1417,7 @@ function startChat(b: PetBehavior, s: PetSurroundings, personObjectId: string): 
     else if (b.action == A.Hug)
         b.nextHugAt = s.now + randomBetween(HUG_INTERVAL_MS);
     setAction(b, s.now, A.Chat, personObjectId);
-    b.actionUntil = s.now + PET_ANSWER_WAIT_MS;
+    b.actionUntil = s.now + wait;
     const person = s.people.find(them => them.objectId == personObjectId);
     b.chatReach = (person != undefined && flatDistance(person.at, b.at) > CHAT_BREAK_DISTANCE) ? Infinity
         : CHAT_BREAK_DISTANCE;
@@ -1402,6 +1427,14 @@ function startChat(b: PetBehavior, s: PetSurroundings, personObjectId: string): 
 function isTurningTo(b: PetBehavior, personObjectId: string): boolean
 {
     return b.heard?.personObjectId == personObjectId || (b.action == A.Chat && b.targetId == personObjectId);
+}
+
+// Whether it is turned to someone other than them, about to turn to one, or has an answer for one still to say.
+function isTurnedElsewhere(b: PetBehavior, personObjectId: string): boolean
+{
+    return (b.action == A.Chat && b.targetId != personObjectId)
+        || (b.heard != undefined && b.heard.personObjectId != personObjectId)
+        || (b.reply != undefined && b.reply.personObjectId != personObjectId);
 }
 
 // Turned to them wherever they go, it says its answer once it has one, and stays so a while after that has been read.

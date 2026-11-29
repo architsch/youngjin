@@ -2,6 +2,7 @@ import App from "../../app";
 import ClientObjectManager from "../clientObjectManager";
 import SpeechBubble from "../components/speechBubble";
 import NpcGameObject from "../types/gameObject/npcGameObject";
+import PetDriverUtil from "./petDriverUtil";
 import ObjectTypeConfigMap from "../../../shared/object/maps/objectTypeConfigMap";
 import AdminPrefsUtil from "../../../shared/object/util/adminPrefsUtil";
 import HelperBehaviorUtil from "../../../shared/object/util/helperBehaviorUtil";
@@ -38,7 +39,7 @@ const HelperThinkingUtil =
         const facing = {x: turned.x, y: turned.y, z: turned.z};
         const speaker = {x: me.position.x, y: me.position.y, z: me.position.z};
         const {helper, pet} = HelperBehaviorUtil.pickListener(helpers, text, speaker, facing,
-            PetListenerUtil.find(room, text, speaker, facing));
+            PetListenerUtil.find(room, text, speaker, facing, PetDriverUtil.getPetWaitingOnUser()));
         const listenerId = helper?.objectId ?? pet?.objectId;
         if (listenerId == undefined)
             return;

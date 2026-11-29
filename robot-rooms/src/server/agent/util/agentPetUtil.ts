@@ -57,7 +57,7 @@ const ACTION_WORDS: {[action: number]: string} = {
     [A.Idle]: "standing", [A.Wander]: "wandering", [A.SmallTalk]: "chatting with a pet", [A.ObjectRemark]: "looking at a thing",
     [A.EditRemark]: "remarking on what was built", [A.Attack]: "attacking a pet", [A.Panic]: "panicking",
     [A.Sleep]: "sleeping", [A.Come]: "coming to who called it", [A.Hug]: "hugging someone", [A.Flee]: "running away",
-    [A.Dead]: "dead", [A.PersonRemark]: "talking to someone", [A.Chat]: "answering someone",
+    [A.Dead]: "dead", [A.PersonRemark]: "talking to someone", [A.Chat]: "turned to someone speaking to it",
 };
 
 // An agent's pets, and the pets around it (see PetObjectTypeConfig): generating one, putting a battery or a wrench

@@ -28,8 +28,9 @@ import HelperChatUtil from "./helperChatUtil";
 // What a pet says when someone speaks to it, from Claude, as a helper's answers are (see HelperChatUtil, which pays for
 // both from one budget): whichever pet a line is for (see HelperBehaviorUtil.pickListener) is told so at once, for it to
 // turn to whoever said it, and answers once they have paused, in its own voice: one short line, with the face it says
-// it with. Whoever plays the pet is told both: the server itself (see PetPlayUtil), or else its user's browser (see
-// PetChatSignal). Where no answer can be paid for, it answers in a fixed word or two instead (see PetLineMap).
+// it with. The pet a line would be for while it is still being typed is told that too, for it to stand turned to its
+// typist meanwhile. Whoever plays the pet is told each: the server itself (see PetPlayUtil), or else its user's browser
+// (see PetChatSignal). Where no answer can be paid for, it answers in a fixed word or two instead (see PetLineMap).
 
 // Someone's lines to a pet are answered together once they have paused this long, and let go if still unanswered this
 // long after that.
@@ -93,6 +94,22 @@ const conversations = new Map<string, PetConversation>();
 
 const PetChatUtil =
 {
+    // A line someone is typing that would be for a pet of their room, were it said now: whoever plays the pet is told
+    // so, which keeps it turned to them a moment (see PET_TYPING_WAIT_MS), and so again and again while they go on (see
+    // HelperAgentUtil). Their own browser is told too, which then knows who will answer them (see HelperThinkingUtil).
+    waitFor: (userID: string, petObjectId: string): void =>
+    {
+        const room = ServerRoomManager.roomRuntimeMemories[ServerRoomManager.currentRoomIDByUserID[userID]]?.room;
+        const typist = ServerUserManager.getPlayerObject(userID);
+        const pet = room?.objectById[petObjectId];
+        if (room == undefined || typist == undefined || pet == undefined)
+            return;
+        const playedHere = PetPlayUtil.waitFor(room, pet.objectId, typist.objectId);
+        const toldUserIDs = new Set([userID, ...(playedHere || !isIn(room, pet.sourceUserID) ? [] : [pet.sourceUserID])]);
+        const signal = new PetChatSignal(room.id, pet.objectId, typist.objectId, "", 0, true);
+        for (const toldUserID of toldUserIDs)
+            ServerRoomManager.socketRoomContexts[room.id]?.unicastSignal("petChatSignal", signal, toldUserID);
+    },
     // A line someone has just said that is for a pet of their room: the pet is told so at once, and answers once they
     // have paused (see stepAll).
     hear: (ctx: UserContext, petObjectId: string, text: string): void =>
@@ -271,11 +288,16 @@ function tell(room: Room, pet: AddObjectSignal, speakerObjectId: string, line: P
 {
     const playedHere = (line == undefined) ? PetPlayUtil.attend(room, pet.objectId, speakerObjectId)
         : PetPlayUtil.answer(room, pet.objectId, speakerObjectId, line);
-    if (!playedHere && ServerRoomManager.currentRoomIDByUserID[pet.sourceUserID] == room.id)
+    if (!playedHere && isIn(room, pet.sourceUserID))
     {
-        ServerRoomManager.socketRoomContexts[room.id]?.unicastSignal("petChatSignal",
-            new PetChatSignal(room.id, pet.objectId, speakerObjectId, line?.text ?? "", line?.mood ?? 0), pet.sourceUserID);
+        ServerRoomManager.socketRoomContexts[room.id]?.unicastSignal("petChatSignal", new PetChatSignal(room.id,
+            pet.objectId, speakerObjectId, line?.text ?? "", line?.mood ?? 0, false), pet.sourceUserID);
     }
+}
+
+function isIn(room: Room, userID: string): boolean
+{
+    return ServerRoomManager.currentRoomIDByUserID[userID] == room.id;
 }
 
 // What a line shows, as plain words: a link written in it as its label, and no other markup, web address or sign of

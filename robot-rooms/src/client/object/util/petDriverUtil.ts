@@ -5,8 +5,8 @@ import ClientObjectManager from "../clientObjectManager";
 import PetDrive from "../types/petDrive";
 import type PetGameObject from "../types/gameObject/petGameObject";
 import SocketsClient from "../../networking/client/socketsClient";
-import { cameraModeObservable, cannonBlastObservable, chatLineObservable, objectEditObservable, objectPlacedObservable,
-    petInjectedObservable, roomChangedObservable, updateObservable,
+import { cameraModeObservable, cannonBlastObservable, chatLineObservable, chatTypingObservable, objectEditObservable,
+    objectPlacedObservable, petInjectedObservable, roomChangedObservable, updateObservable,
     voxelBlockEditObservable } from "../../system/clientObservables";
 import Vec3 from "../../../shared/math/types/vec3";
 import EncodableByteString from "../../../shared/networking/types/encodableByteString";
@@ -24,7 +24,8 @@ import PetSurroundings from "../../../shared/object/types/petSurroundings";
 import RemoveObjectSignal from "../../../shared/object/types/removeObjectSignal";
 import SetObjectMetadataSignal from "../../../shared/object/types/setObjectMetadataSignal";
 import SetObjectPathSignal from "../../../shared/object/types/setObjectPathSignal";
-import PetBehaviorUtil, { PET_BLAST_FRIGHT, PET_GUST_FRIGHT } from "../../../shared/object/util/petBehaviorUtil";
+import PetBehaviorUtil, { PET_BLAST_FRIGHT, PET_GUST_FRIGHT,
+    PET_TYPING_WAIT_MS } from "../../../shared/object/util/petBehaviorUtil";
 import PetBodyUtil from "../../../shared/object/util/petBodyUtil";
 import PetEntranceUtil from "../../../shared/object/util/petEntranceUtil";
 import PetFrightUtil from "../../../shared/object/util/petFrightUtil";
@@ -73,6 +74,8 @@ const deadNeeds = new Map<string, PetNeeds>();
 const heldUntilByPetId = new Map<string, number>();
 const wayInByPetId = new Map<string, Vec3[]>();
 const gustFrightAt = new Map<string, number>();
+// The pet the server last said stands waiting on the user as they type, and when it said so.
+let waitingOnUser: {petObjectId: string, toldAt: number} | undefined = undefined;
 let roomID: string | undefined = undefined;
 let entrance: PetEntrance | undefined = undefined;
 // Until when no pet comes in: a moment after the last, and longer after one the room had no room for.
@@ -89,7 +92,7 @@ let gustsCheckedAt = 0;
 // it and what it answers them, what is put into it); and tells the server what the room is to know of them: the way each
 // sets off on, or where physics has taken it instead, what it shows of itself and says, and now and then how they all
 // are, which is what the user's record of them keeps. A pet the server plays (an agent's, or one a room keeps) is none
-// of its business, but for telling what was put into one.
+// of its business, but for telling what was put into one, and which pet waits on the user as they type.
 const PetDriverUtil =
 {
     // Steers a pet for a frame, if it is one played here: whether it is. From its own update, ahead of its body's.
@@ -135,6 +138,13 @@ const PetDriverUtil =
     plays: (objectId: string): boolean =>
     {
         return drives.has(objectId);
+    },
+    // The pet that stands waiting on the user as they type a line, anyone's, as the server last said, if that still
+    // keeps it (see PET_TYPING_WAIT_MS): by its object's id.
+    getPetWaitingOnUser: (): string | undefined =>
+    {
+        return (waitingOnUser != undefined && performance.now() - waitingOnUser.toldAt <= PET_TYPING_WAIT_MS)
+            ? waitingOnUser.petObjectId : undefined;
     },
     // How a pet of the user's is, as this browser last had it; undefined for any other.
     getNeeds: (objectId: string): PetNeeds | undefined =>
@@ -201,17 +211,22 @@ const PetDriverUtil =
         if (drive != undefined)
             PetBehaviorUtil.inject(drive.behavior, observe(room, signal.objectId), signal.injection);
     },
-    // The server's word that someone has spoken to a pet played here, or of what it answers them (see PetChatSignal):
-    // it turns to them, and says it.
+    // The server's word that someone is typing a pet played here a line, or has spoken to it, or of what it answers
+    // them (see PetChatSignal): it turns to them, and says it. Of the user's own typing it comes for anyone's pet, which
+    // is then the one their line will be for (see getPetWaitingOnUser).
     onPetChatSignalReceived: async (signal: PetChatSignal): Promise<void> =>
     {
         if (!await App.whenInRoom(signal.roomID))
             return;
+        if (signal.typing && signal.speakerObjectId == ClientObjectManager.getMyPlayer()?.params.objectId)
+            waitingOnUser = {petObjectId: signal.objectId, toldAt: performance.now()};
         const drive = drives.get(signal.objectId);
         if (drive == undefined)
             return;
         const surroundings = observe(App.getCurrentRoom()!, signal.objectId);
-        if (signal.text.length == 0)
+        if (signal.typing)
+            PetBehaviorUtil.waitFor(drive.behavior, surroundings, signal.speakerObjectId);
+        else if (signal.text.length == 0)
             PetBehaviorUtil.attend(drive.behavior, surroundings, signal.speakerObjectId);
         else
             PetBehaviorUtil.answer(drive.behavior, surroundings, signal.speakerObjectId, {text: signal.text, mood: signal.mood});
@@ -261,6 +276,7 @@ function observe(room: Room, objectId: string): PetSurroundings
 function onRoomChanged(): void
 {
     drives.clear();
+    waitingOnUser = undefined;
     gustFrightAt.clear();
     soldPetIds.clear();
     deadNeeds.clear();
@@ -541,6 +557,12 @@ objectEditObservable.addListener(LISTENER_KEY, edit => {
 objectPlacedObservable.addListener(LISTENER_KEY, placed => {
     if (isBuilt(placed.object))
         noticeEdit("objectChanged", placed.object.transform.pos, placed.own);
+});
+// A line the user starts typing is for whoever they face now, as the server has it (see HelperAgentUtil), whichever pet
+// stood waiting on their last.
+chatTypingObservable.addListener(LISTENER_KEY, typing => {
+    if (typing)
+        waitingOnUser = undefined;
 });
 chatLineObservable.addListener(LISTENER_KEY, line => {
     const room = (drives.size == 0) ? undefined : getPlayedRoom();

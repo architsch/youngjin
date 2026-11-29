@@ -4,8 +4,15 @@
 <title>ThingsPool</title>
 <link>https://thingspool.net/library.html</link>
 <description>A collection of essays and thought experiments, which cover a wide range of subjects including computer science, game design, logic, philosophy, and art.</description>
-<lastBuildDate>Fri, 20 Nov 2026 00:00:00 GMT</lastBuildDate>
+<lastBuildDate>Sun, 29 Nov 2026 00:00:00 GMT</lastBuildDate>
 <atom:link href="https://thingspool.net/rss.xml" rel="self" type="application/rss+xml"/>
+<item>
+  <title>Pets and their Social Life (11.29)</title>
+  <link>https://thingspool.net/devlog-2026/page-11.html</link>
+  <guid isPermaLink="true">https://thingspool.net/devlog-2026/page-11.html</guid>
+  <pubDate>Sun, 29 Nov 2026 00:00:00 GMT</pubDate>
+  <description>Robot Rooms, a real-time sandbox multiplayer game, now lets you raise your own pets and make them interact with other peoples' pets.</description>
+</item>
 <item>
   <title>Post-AI Computer Science - Volume 6</title>
   <link>https://thingspool.net/shards-of-sanity/page-6.html</link>
@@ -21,7 +28,7 @@
   <description>Robot Rooms is a 3D sandbox game that runs in your browser, with no download. Build with blocks, chat with people, and explore a world made of rooms.</description>
 </item>
 <item>
-  <title>Currency System and Cannons</title>
+  <title>Currency System and Cannons (11.14)</title>
   <link>https://thingspool.net/devlog-2026/page-10.html</link>
   <guid isPermaLink="true">https://thingspool.net/devlog-2026/page-10.html</guid>
   <pubDate>Sat, 14 Nov 2026 00:00:00 GMT</pubDate>
@@ -49,7 +56,7 @@
   <description>How the language of programming can be used for narratives, arts, and design - not just for technical implementation.</description>
 </item>
 <item>
-  <title>Agentic Social Platform</title>
+  <title>Agentic Social Platform (10.22)</title>
   <link>https://thingspool.net/devlog-2026/page-9.html</link>
   <guid isPermaLink="true">https://thingspool.net/devlog-2026/page-9.html</guid>
   <pubDate>Thu, 22 Oct 2026 00:00:00 GMT</pubDate>
@@ -70,56 +77,56 @@
   <description>How do we keep programming despite the presence of AI coding agents?</description>
 </item>
 <item>
-  <title>Props and Tiny Blocks</title>
+  <title>Props and Tiny Blocks (10.12)</title>
   <link>https://thingspool.net/devlog-2026/page-8.html</link>
   <guid isPermaLink="true">https://thingspool.net/devlog-2026/page-8.html</guid>
   <pubDate>Mon, 12 Oct 2026 00:00:00 GMT</pubDate>
   <description>Robot Rooms now has two new features - props and tiny blocks.</description>
 </item>
 <item>
-  <title>Colored Fog, and Other Visual Subtleties</title>
+  <title>Colored Fog, and Other Visual Subtleties (9.19)</title>
   <link>https://thingspool.net/devlog-2026/page-7.html</link>
   <guid isPermaLink="true">https://thingspool.net/devlog-2026/page-7.html</guid>
   <pubDate>Sat, 19 Sep 2026 00:00:00 GMT</pubDate>
   <description>Robot Rooms' new feature update include colored fog.</description>
 </item>
 <item>
-  <title>Lights, Sky, and Fog!</title>
+  <title>Lights, Sky, and Fog! (9.13)</title>
   <link>https://thingspool.net/devlog-2026/page-6.html</link>
   <guid isPermaLink="true">https://thingspool.net/devlog-2026/page-6.html</guid>
   <pubDate>Sun, 13 Sep 2026 00:00:00 GMT</pubDate>
   <description>Robot Rooms now has lights, sky, and fog.</description>
 </item>
 <item>
-  <title>Restricted Zones</title>
+  <title>Restricted Zones (9.5)</title>
   <link>https://thingspool.net/devlog-2026/page-5.html</link>
   <guid isPermaLink="true">https://thingspool.net/devlog-2026/page-5.html</guid>
   <pubDate>Sat, 05 Sep 2026 00:00:00 GMT</pubDate>
   <description>Robot Rooms now lets you keep part of a room to yourself.</description>
 </item>
 <item>
-  <title>Dynamic Doors</title>
+  <title>Dynamic Doors (8.30)</title>
   <link>https://thingspool.net/devlog-2026/page-4.html</link>
   <guid isPermaLink="true">https://thingspool.net/devlog-2026/page-4.html</guid>
   <pubDate>Sun, 30 Aug 2026 00:00:00 GMT</pubDate>
   <description>Robot Rooms' rooms now open onto one another through doors.</description>
 </item>
 <item>
-  <title>Second Floor</title>
+  <title>Second Floor (8.21)</title>
   <link>https://thingspool.net/devlog-2026/page-3.html</link>
   <guid isPermaLink="true">https://thingspool.net/devlog-2026/page-3.html</guid>
   <pubDate>Fri, 21 Aug 2026 00:00:00 GMT</pubDate>
   <description>Robot Rooms now supports two-story rooms.</description>
 </item>
 <item>
-  <title>Game Modes</title>
+  <title>Game Modes (8.15)</title>
   <link>https://thingspool.net/devlog-2026/page-2.html</link>
   <guid isPermaLink="true">https://thingspool.net/devlog-2026/page-2.html</guid>
   <pubDate>Sat, 15 Aug 2026 00:00:00 GMT</pubDate>
   <description>Robot Rooms now supports distinct game modes.</description>
 </item>
 <item>
-  <title>Introducing Robot Rooms</title>
+  <title>Introducing Robot Rooms (8.8)</title>
   <link>https://thingspool.net/devlog-2026/page-1.html</link>
   <guid isPermaLink="true">https://thingspool.net/devlog-2026/page-1.html</guid>
   <pubDate>Sat, 08 Aug 2026 00:00:00 GMT</pubDate>
