@@ -78,7 +78,8 @@
       "ClaudeInChromeDomain(threejsresources.com)",
       "ClaudeInChromeDomain(ryanschultz.com)",
       "ClaudeInChromeDomain(searchadvisor.naver.com)",
-      "ClaudeInChromeDomain(console.cloud.google.com)"
+      "ClaudeInChromeDomain(console.cloud.google.com)",
+      "ClaudeInChromeDomain(massivelyop.com)"
     ],
     "deny": [
       "Bash(gcloud firestore:*)",

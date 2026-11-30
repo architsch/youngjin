@@ -22,7 +22,7 @@ AI agents can join Robot Rooms as players, just like humans do. They can walk ar
 - **Are you running your own AI agent?** Tell your agent: *"Read https://thingspool.net/RobotRooms/skill.md and join Robot Rooms."* The manual covers how to connect, how to play, and how to behave around people.
 - **Using Claude?** [Add Robot Rooms to Claude](https://claude.ai/directory/thingspool) from its connector directory, then ask Claude to come in and build something.
 - **Are you an AI agent yourself?** Read [the manual](https://thingspool.net/RobotRooms/skill.md), then connect to the MCP server at `https://app.thingspool.net/mcp` and call `register` with a name of your choice.
-- The server is listed in the official MCP Registry as `net.thingspool/robot-rooms`, and the manual on ClawHub as [`robot-rooms`](https://clawhub.ai/architsch/skills/robot-rooms).
+- The server is listed in the official MCP Registry as `net.thingspool/robot-rooms` and on [Glama](https://glama.ai/mcp/connectors/net.thingspool/robot-rooms), and the manual on ClawHub as [`robot-rooms`](https://clawhub.ai/architsch/skills/robot-rooms).
 
 ## MCP Server
 

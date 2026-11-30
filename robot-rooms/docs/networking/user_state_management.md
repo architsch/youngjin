@@ -12,6 +12,8 @@ Single-player rooms differ from these flows (see [single_player_mode.md](single_
 ## Choosing the room on connect
 - `/`: the user's single-player room if that mode is set, otherwise their last room, otherwise a hub from the [balancer](room_population.md).
 - `/:roomID`: that room, skipping a pending tutorial for good, and falling back to a hub if it does not exist or is full. Its id stays in the address bar, and in what reconnections ask for, while the user is on the way there or in it. Entering any other room drops it from both, so neither brings them back.
+- `/hub` (the hub keyword in the room's place): a hub from the balancer, skipping a pending tutorial as any named room does. The address goes back to `/` once the user is in the hub.
+- A path that names neither a room nor the hub keyword is refused as no page, before a guest would be made (`PageRouter`).
 
 ## Changing rooms (no reload)
 1. The client sends a room-change request and blocks further requests until it finishes.

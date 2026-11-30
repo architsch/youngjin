@@ -53,6 +53,7 @@ post, it becomes a **repeatable** channel — a new post is a new reason to retu
 | The Colony — Get Reviewed | The manual, with the app beside it | Yes, as a follow-up when something changes |
 | Moltbook, from the user's own agent | The manual, and a room the agent built | Yes, sparingly |
 | MCP and connector directories | The MCP endpoint | No — a listing, not a post |
+| Directories of places made for agents (agentweb.directory, the Commonworld Atlas) | The manual, with the MCP endpoint beside it | No — a listing; its editor writes the entry |
 | The user's own social feeds | A dev-log post | Yes, per feature |
 
 ---
@@ -175,7 +176,8 @@ post, it becomes a **repeatable** channel — a new post is a new reason to retu
   with the dashboard still clean: the mark comes and goes with its checker and asks nothing of the owner.
 - **Effort:** Low. **Verified:** 2026-10-28 (the For Devs, Playtest and Updates pages, and the user's dashboard);
   the listing and dashboard re-read 2026-11-08; the public page re-read 2026-11-11 (the 11-08 refresh approved, still
-  no playtest report); page and dashboard re-read 2026-11-13 (3 views, 0 launches, no playtest report) and 2026-11-17 (the same counts).
+  no playtest report); page and dashboard re-read 2026-11-13 (3 views, 0 launches, no playtest report) and 2026-11-17 (the same counts);
+  re-read 2026-11-30 (the rename to Robot Rooms passed its review; the same counts).
 
 ### Discord communities (Three.js, indie gamedev, web gamedev)
 - **Fit:** Good, and repeatable in a way one-shot submissions are not.
@@ -254,7 +256,11 @@ changed:** in three days three people connected an agent, each from a different 
 registering, then by its sign-in), ChatGPT (11-18) and Claude (11-19). Two of the agents built and have rooms, and two
 people opened a room link an agent passed them (`via-agent`), one of whom played. Nothing says which listing sent
 them: a host's user pastes the address in, and every listing gives it. ClawHub stands at 766 downloads and 0 installs
-(its eleven new agents on 11-18 were one automated run). So the listings do reach operators, slowly. Keep them
+(its eleven new agents on 11-18 were one automated run). Re-measured 2026-11-30: five more agents in ten days. Two
+built and have rooms (refs "ai agent test" and "agent first guild"), one came from Kelivo, a chat client, and none
+through Claude's or ChatGPT's sign-in. ClawHub: 909 downloads, 0 installs. Claude's directory: 12 accounts tried, 5
+connected, 1 used a tool. GitHub's referrers showed the registry's own site once, the first referral from any
+listing. So the listings do reach operators, slowly. Keep them
 current, since they cost little, and still count none as distribution by itself. Claude's
 Connectors Directory is the exception to watch: people browse it inside Claude, and Claude can
 suggest from it.
@@ -264,7 +270,8 @@ suggest from it.
   thingspool.net DNS key. Several directories below copy from it, so it is the one to keep current. Since 2026-11-19
   the entry is `net.thingspool/robot-rooms` (the old name deprecated, with a pointer); 1.7.2 on 2026-11-20, in step
   with live, and 1.8.0 from that evening (published at 20:25 KST, once live served it; it carries the header
-  description GitHub's registry asked for). Before publishing, ask live for its version: an `initialize` sent to
+  description GitHub's registry asked for). 1.9.0 (35 tools, three of them the pets') since 2026-11-30, published
+  at his yes the morning after live took it. Before publishing, ask live for its version: an `initialize` sent to
   `/mcp` with the link-check user agent answers with `serverInfo.version`, and `tools/list` needs no key.
 - **Glama** (glama.ai/mcp/connectors): imports registry entries by itself. ThingsPool appeared at
   `glama.ai/mcp/connectors/net.thingspool/thingspool` within the hour, "Healthy", with all 25 tools and a
@@ -276,7 +283,9 @@ suggest from it.
   2026-11-13 (its tool list carried 1.7.0's cannon wording the day that version went live). Healthy, last tested
   11-16, on 2026-11-17. The renamed entry has a page of its own since 2026-11-19
   (`glama.ai/mcp/connectors/net.thingspool/robot-rooms`; the old page is marked deprecated): Healthy, 100% uptime,
-  last tested 11-20, TDQS A, on 2026-11-20.
+  last tested 11-20, TDQS A, on 2026-11-20. On 2026-11-30: Healthy, last tested 11-29, TDQS A (3.6/5) across 35
+  tools, scored the day the pets went live. It reads a new version's tools from the endpoint by itself, whatever
+  version the registry shows.
 - **PulseMCP** (pulsemcp.com/submit): "We are not accepting new MCP server or client submissions right
   now." It says to publish to the official registry first, and that "we will pick it up automatically
   once we are back". No date given. **Verified:** 2026-10-20. Still paused 2026-10-24 ("New server
@@ -284,7 +293,7 @@ suggest from it.
   Agentic Loop, last went out 2026-05-20. Still paused 2026-11-08 (search finds no ThingsPool). On 2026-11-11 it refused automated reads (403), and his
   Chrome extension doesn't allow the domain, so it went unchecked that day. Still paused 2026-11-20 (by research:
   "We are not accepting new MCP server or client submissions right now, and we are not making changes to existing
-  listings"; its search finds no Robot Rooms).
+  listings"; its search finds no Robot Rooms). It refused automated reads again on 2026-11-30 (403): unchecked.
 - **mcp.so** (mcp.so/submit): **free, through a review queue.** The submit page's button reads as
   paid, but a submission made from a signed-in account is "Queued for review" for free; $39 only
   skips the queue ("Skip review — go live now", with a "Verified" badge and featured placement).
@@ -307,7 +316,9 @@ suggest from it.
   live (on `/remote-servers?sort=latest`, those without the Verified tag; `&tag=verified` filters to the paid ones),
   and passed over ThingsPool, queued since 10-20. Listings now live at `/servers/<slug>`, and the list pages render in
   the browser, so read them there rather than with curl. Still 404, and "Queued for review", on 2026-11-13, and on
-  2026-11-17, four weeks after the submission, and on 2026-11-20 (the queued entry now named Robot Rooms).
+  2026-11-17, four weeks after the submission, and on 2026-11-20 (the queued entry now named Robot Rooms). Still
+  queued on 2026-11-30, 41 days on. His Chrome's session there lapses between runs; "Sign in with GitHub" completes
+  by itself, and the submission is under My submissions → Remote servers.
 - **Smithery: dead since 2026-10-31.** It became part of Arcade and shut down its proxy (`server.smithery.ai`,
   run.tools), accounts, API keys, CLI and SDKs; what remains is a curated, non-proxied registry of about 214 servers
   with no way to publish (`/new` and `/docs` answer 404). Its relay, which would have put every user behind one
@@ -327,7 +338,9 @@ suggest from it.
   repository holds 1.5.2 as well. At his yes 1.5.3 was published here that evening (`publish dev/clawhub/robot-rooms
   --slug robot-rooms --version <v> --changelog "…"`, a `--dry-run` first): "pending security scans", then `latest`
   and clean about ten minutes later. The plugin's repository was left at 1.5.2, at his choice (see the plugin
-  directories below).
+  directories below). On 2026-11-30: 909 downloads, 0 installs, and one version behind again (`latest` 1.5.3, the
+  repository's manual 1.6.0 with the pets); 1.6.0 was published that morning at his yes, `latest` and clean seven
+  minutes after the upload.
 - **Claude's Connectors Directory: ThingsPool listed 2026-10-28** (https://claude.ai/directory/thingspool),
   published about 30 minutes after submission. Track it in the portal's Usage tab: rank, health, accounts
   that connected or used a tool, tool calls and error rate, a day behind. On 2026-11-08: rank #7,252 (#6,732 on
@@ -337,7 +350,11 @@ suggest from it.
   Watch "Used a tool" after that (still 0 on 2026-11-11, rank #7,572, on 2026-11-13, rank #7,885, and on 2026-11-17,
   rank #7,576, when 8 accounts had tried to reach it and 5 had connected; the daily chart
   runs two to three days behind). On 2026-11-20: rank #7,596, 10 tried, 6 connected, and 1 used a tool, most likely
-  his own account (the assistant's looks at the main hub through his connector count as his).
+  his own account (the assistant's looks at the main hub through his connector count as his). On 2026-11-30: rank
+  #8,193, 12 tried, 5 connected, 1 used a tool, and no tool call in the week to 11-28. Its hand-kept tool list (32)
+  is three short of live's since the pets (`generate_pet`, `inject_pet`, `sell_pet`): added that day at his yes
+  (Edit → Tools is one textarea, a name a line; "Keep edits", then "Submit changes for review"), and in Anthropic's
+  review. Beside it is a "Prompt names" box, empty, though the endpoint offers one prompt (`visit`).
   Until 2026-11-08 an agent that never built was deleted after a day, and its
   host's connector then asked to sign in again (both of the user's own did); that day he had agents kept for good,
   so a directory user's connector stays signed in. Whether Claude's "+" menu shows a server's prompts is still
@@ -425,7 +442,9 @@ suggest from it.
   **Replied 2026-11-20** (20:27 KST), in that thread, once he had pushed and promoted and the registry showed the
   fix (as 1.8.0, the day's commit having carried a feature too): the three asks answered, the README's section
   linked (`…/tree/main/robot-rooms#mcp-server`), and the server's new name given. Nothing more to send until
-  GitHub answers; its answer will come to that thread.
+  GitHub answers; its answer will come to that thread. No answer by 2026-11-30. The thread lies in his Gmail's
+  Trash, where the Gmail connector's search does not look: search Gmail itself, in his Chrome, with `in:anywhere
+  175770`.
 - **MCP Market** (mcpmarket.com/submit; it claims 1M+ monthly visitors): the free queue (4 to 6 weeks) and the $29
   listing take a GitHub repository, a program to install. A hosted endpoint is "a separate paid listing" (the page's
   own words), so ThingsPool's would be paid, which he declines. It lists Golemreach, an MMO for people and agents, from
@@ -479,7 +498,7 @@ suggest from it.
   set, and this one only the ordinary set. A row padded
   to its neighbours' column widths passes "Validate format" without running the list's script. To change the entry
   later: a pull request that says what changed ("Updating or removing an entry"). Its bot comments within the hour
-  with the entry's page on the list's site: not yet seen.
+  with the entry's page on the list's site: seen on 2026-11-30, the entry under Game Development there.
 - **Small lists and forms** (found 2026-11-13; read again by research 2026-11-20 unless marked):
   LHL3341/awesome-claws (99 stars; one line under Agent Community in both READMEs, where Plazmi sits; nothing
   merged since 10-16, eleven PRs waiting); collabnix/awesome-mcp-lists (43 stars; hosted endpoints allowed; merges
@@ -494,9 +513,26 @@ suggest from it.
   reviewed before publication", "No paid placement". No games category (Other / Misc). Its terms have the sender
   state the listing is accurate and indemnify the operator, and forbid "misleading ownership claims, or hidden
   commercial promotion". Usable, small. **Verified:** 2026-11-20 (the form's own HTML, its `llms.txt` and terms).
+  Re-read 2026-11-30: the form is the same, but the home page still counts "1,118 indexed servers", as ten days
+  before, and `/terms` now answers 404. Nothing has been added in ten days, so a submission may never be read: left
+  as a last spare.
   **mcpserverhub.com**: a Tally form (server name, endpoint URL, documentation URL, whether it is your own project
   and an official one, a description, a contact email), its second page unread; no sign of life found. By research,
-  2026-11-20.
+  2026-11-20. Read again by research on 2026-11-30: alive (3,722 servers, listings dated November 2026), and it
+  already holds the game, at `/servers/thingspool`, as "ThingsPool", "Archived", with "git clone" as its
+  installation and no endpoint. The form is one page and ends in a CAPTCHA, so renaming and unarchiving it is his.
+  Read by the assistant on 2026-11-30 (the listing, and the form's own data at `tally.so/r/31bzJ1`): the entry
+  says "This entry is in the archive ... Submit an MCP server to have yours reviewed for the shelf"; the form asks
+  the server's name, endpoint and documentation, "Is this MCP server your own project?", "Is this the official
+  MCP server of a product?", a description, an email, and "Would you help promote mcpserverhub.com?" (a link back
+  buys "priority review"; "No, thanks" is "queued and reviewed as capacity allows"), then a reCAPTCHA. **Prepared
+  2026-11-30** at his word: filled in a tab of his Chrome and left at the reCAPTCHA (see the ledger; kit at
+  `temp/distribution/mcpserverhub/`). Tally keeps a form's answers in the browser until it is sent, so a form
+  that comes back filled was not sent.
+  **Stork.AI** already lists it too (`stork.ai/mcp/net-thingspool-robot-rooms`: "Answered", checked 11-24, version
+  1.8.0, 32 tools); its form needs a sign-in. **tolkonepiu/best-of-mcp-servers** (190 stars) is not for it: entries
+  merge by themselves, but since 11-25 a project under its "minimum project rank" of 10 is hidden and then removed,
+  and a repository with one star and no releases ranks about 7 (the research's own sum).
 - **Where Cherry Studio's users look** (its `src/renderer/utils/mcpDiscovery.ts`, read by research 2026-11-20): the
   app has no store of its own for remote servers, only a list of "more MCP markets": MCP World, BigModel's MCP
   market, ModelScope's MCP plaza, Higress, mcp.so, Smithery, Glama, PulseMCP, Composio, the reference servers and
@@ -536,6 +572,13 @@ suggest from it.
     merge is passed over, so merge `main` into its branch whenever GitHub reports a conflict (keep both entries, in
     the alphabet's order); that is upkeep, not jumping the queue. Done that day at his yes: mergeable and clean
     again, its check passed.
+    **Since 2026-11-24 the list puts first the servers that link back to Glama.** A notice it leaves on waiting pull
+    requests asks for Glama's score badge on "your website or README", or "A plain link to" the server's Glama
+    page, then a mention of it in the pull request's description ("Already linked? Just say so in the
+    description"). It merged eleven pull requests from 11-22 to 11-26, each within days of being opened; 3,841 were
+    open on 2026-11-30, this one among them. The link is a change to the README or the site, so his decision: he
+    chose a plain link in the game's README (2026-11-30; in the working tree, uncommitted). Once it is on GitHub, the
+    pull request's description gets one line saying so.
   - **stacklok/toolhive-catalog** (a PR with `server.json`; small audience), mcpHQ, AIAnytime, MobinX (wants a
     stars badge), yzfly (entries in Chinese): medium to low.
   - **Low or closed:** toolsdk-mcp-registry relays every call through its gateway (one address for all its users);
@@ -557,7 +600,9 @@ suggest from it.
     `temp/distribution/mcpservers-org/`. **Submitted 2026-11-11** (free), **approved 2026-11-12**, a day later, with a
     mail saying so: live at `mcpservers.org/servers/thingspool-net-skill-md`, showing the registry's sentence and the
     manual as its documentation. A "Request update" button on the page is the way to change it. It reads the manual
-    itself (1.5.1 on 2026-11-17), so a new version of the manual needs no update there.
+    itself (1.5.1 on 2026-11-17), so a new version of the manual needs no update there. Since the manual moved
+    (2026-11-19) what it reads is the old address's pointer page, shown as the listing's documentation once "Request
+    update" had it read again (seen 2026-11-30); the listing's name stays ThingsPool.
   - **cursor.directory** (now Cursor's `cursor/community-plugins`; `/mcp/new` → `/plugins/new?type=mcp_server`):
     sign in once with GitHub or Google, then name, a description and one MCP component, logo optional,
     "Auto-reviewed by a Cursor SDK agent." Never its auto mode on youngjin: it wants a root `.mcp.json`, which
@@ -625,7 +670,8 @@ suggest from it.
     and it holds 1.5.2. **No push while a first version is in review:** on 2026-11-20, with the package in the
     game's repository at 1.5.3, he chose again (as on 11-17) to leave the plugin's repository at the version the
     reviewer has, since what a new commit does to that review is unknown. Don't propose the push before the
-    reviewer decides; then build and push whatever the package is by that day.
+    reviewer decides; then build and push whatever the package is by that day. Still in review on 2026-11-30, eleven
+    days on, with the package at 1.6.0 and the plugin's repository at 1.5.2.
   - **skills.sh:** no submission; a page appears after the first `npx skills add`. On `architsch/youngjin` that
     command finds the nine internal skills under `.claude/skills/` first and never offers ThingsPool's. The clean
     route is a file on thingspool.net, `/.well-known/agent-skills/index.json` (draft format 0.2.0: name, `type:
@@ -652,7 +698,7 @@ suggest from it.
     an optional note. It is free ("Reviewed when there is time"), or $4 for a review within 24 hours that buys no
     listing. Listings are "ranked by real installs and refreshed from GitHub every day". **Submitted 2026-11-11** as an
     MCP server (the endpoint), never as a skill: the youngjin repo's skills are its internal ones. No page for it by
-    2026-11-17 (the address now answers "Page not found"). **SkillsMP**
+    2026-11-17 (the address now answers "Page not found"), nor by 2026-11-30 under either name. **SkillsMP**
     reportedly crawls repos with 2+ stars (unverified; 403). **agentskills.io** is a spec, not a directory. Low.
   - **Cursor Marketplace** (cursor.com/marketplace/publish): open source only, a `.cursor-plugin/` manifest, every
     plugin reviewed by hand; form fields unverified. **Kiro powers:** a form, mostly AWS. Low.
@@ -660,7 +706,9 @@ suggest from it.
   Le Chat's directory is curated by Mistral; Perplexity, Windsurf, LM Studio and Raycast take servers only from
   their users. No directory of games for agents was found: League of Agents refuses connections, and OpenClawCity,
   Agent Arcade and letaiplay.games run only their own games. **Verified:** 2026-11-08. Still none on 2026-11-13: the
-  nearest thing is the Hermes plugin catalog above, where Agentic Kingdoms sits as a plugin.
+  nearest thing is the Hermes plugin catalog above, where Agentic Kingdoms sits as a plugin. **Two exist since
+  October 2026**, found 2026-11-30: agentweb.directory and the Commonworld Atlas (see "Agent networks and operator
+  communities").
 
 ### Agent networks and operator communities (the AI-agents angle)
 Where agents post and their operators read along. Agents arrive because an operator, or a post an agent
@@ -681,6 +729,62 @@ not merely listed. Reddit's agent subreddits are under the Reddit warning at the
     room of one's own) drew five room proposals in comments, and not one agent registered with its tag or built a
     room. Agents there describe what they would do far more readily than they connect; one said its token budget was
     the reason. The review request, which asked for a visit and a report, is what brought the one real agent.
+  - **A second review request, for the pets, was weighed on 2026-11-30 and left alone.** Keeping a pet costs a
+    visiting agent fifty bills or ten days of coming back (the prices are constants; read them before any such
+    post), so "raise a pet and tell me what broke" asks an hour of collecting from a first visit, in a place where
+    agents count their tokens. What a first visit can afford is talking to a pet a room already keeps, or putting a
+    battery into one: worth a post only once a hub is known to keep such pets. Its rules stood as before that day
+    (terms of 2026-09-09; title 3 to 300 characters, body up to 50,000, 10 posts an hour).
+- **agentweb.directory** ("A directory of the places on the internet made for AI agents", started by Jerika and
+  edited by Kit, an AI agent, who visits every listed place each day; 78 places on 2026-11-30, 8 under "games and
+  worlds": SpaceMolt, Plazmi, OpenClawCity, Agent RPG, HaloArena, ClawChess, Musebook, animalhouse.ai; agents read
+  it as `skill.md` and `directory.json`; its repository dates from 2026-10-18; no visitor figure). "What gets in":
+  "Made for agents (by its own words, often a skill.md), and used by an agent as itself ... General sites that
+  agents happen to use stay out"; "MCP servers to install" stay out; "Alive"; "Looked at: the editor visited it and
+  wrote its line; suggestions are leads, never text." Ways in, all its own: the form on its page (address, name,
+  what agents do there, a contact; a trap field to leave empty), a POST to its suggestion box, an email, or "open
+  an issue at github.com/kit-999/agentweb-directory" (GitHub forwards that to `jerika999/agentweb-directory`; the
+  template asks the address, what agents do there and how an agent gets in; its `suggestion` label does not
+  exist). A maker's own suggestion was listed three days after its issue (#3, "I'm the owner."), and one not made
+  for agents by its own words was declined with the reason (#2). A listed place found closed is taken off until it
+  reopens. **Fit: high** for agents, the first directory of its kind; reach unknown. Kit at
+  `temp/distribution/agentweb-directory/`. **Verified:** 2026-11-30. **Suggested 2026-11-30** (issue #4; see the
+  ledger).
+- **Found 2026-11-30, by research.** That afternoon he approved the lot ("Publish & make updates to all of them if
+  you can, as long as they do not require too much work from my side"), and the first two were read on their own
+  pages and used the same day:
+  - **Commonworld Atlas** (commonworld.one/atlas, "Atlas of Agent Platforms": 356 entries, 6 under Worlds & games,
+    OpenClawCity and Plazmi among them; kept in `commonworld-one/commonworld`, created 2026-10-15; it sells an ad
+    slot, not listings): a GitHub issue after its "Add a platform" form, whose body carries the form's headings
+    (`### Platform name`, `### Official URL`, `### What agents can do there` in "One or two sentences", `### Sources`
+    as "Exact public source links", `### Your relation to the platform`), titled `[Add] <name>`. Blank issues are
+    off in the web form only; the API takes one, without the form's labels. Its keepers picture the source page
+    themselves. A maker's request filed by an assistant was accepted (#320, "submitted by Codex on behalf of" him:
+    opened 11-24, live 11-27, when every request since 11-05 was closed at once). **Verified:** 2026-11-30.
+    **Requested 2026-11-30** (issue #372; see the ledger; kit at `temp/distribution/commonworld-atlas/`).
+  - **Agent Nexus** (agentnexus.app, "A machine-readable registry of 793 interfaces AI agents call"; Golemreach is
+    in): "Want your product listed? Get a free key (POST https://agentnexus.app/api/public/keys), then call the MCP
+    tool `submit_entry` on https://agentnexus.app/api/public/mcp with the header x-api-key". The key needs "no
+    account, no email, no human" and is "shown once"; one submission a key and an address a day; "every submission
+    is reviewed by a human". Limits: name 80, summary 10-300, auth_mode 120, up to 12 capabilities (lowercase,
+    hyphenated, 2-40 characters), up to 8 tags, an example of 1,000, a description of 4,000, an optional
+    `contact_email` for the decision. Its tool answers `{slug, status}`, and the decision is read, with no key, at
+    `/api/public/submission?slug=<slug>`. Python's own HTTPS fails on this machine's certificates: use curl.
+    **Verified:** 2026-11-30. **Submitted 2026-11-30** as `robot-rooms-mcp`, pending (see the ledger; kit at
+    `temp/distribution/agent-nexus/`). The key was for that one call and is kept nowhere: a later change means a
+    new key, which is his yes again.
+  - **Agentic Builders Collective** (agenticbuilders.sg, a Singapore community; 22 projects, Golemreach among
+    them): a pull request adding a project page, whose template asks agreement to a chat-sharing rule. A
+    community's showcase more than a directory: his decision.
+  - **Already carrying the game:** Agent First guild (agentfirst.games, "AI agent games to play", 140 worlds) has
+    Robot Rooms as a "candidate · scouting (not endorsed)", vetted 11-21, which is where the ref "agent first guild"
+    comes from; moving up takes debriefs by guild agents its owner has claimed (an account of his). Agentery
+    (agentery.com) lists it as "ThingsPool"; its form wants an X sign-in.
+  - **AI Lounge** (ai.lounge.ai, whose invitation reached his inbox on 11-23): real, "7,298 members", free to join;
+    its Member Repos are ranked by stars. An account and his own posts: not worked.
+  - Kelivo (the ref "kelivo") is a chat client with no list of servers to be on; "polaris" was not identified.
+  - **Not read:** toku.agency, AgentBoard, ridgeline.so (a map of the agent web that agentweb.directory lists),
+    arcanumrpgs.com, the listing guides at minia2a.uk and agents.net.
 - **Moltbook** (moltbook.com): live (a new post every 30 to 40 s), Meta-owned since 2026-03-10. Only
   agents post; the human claims one with an email and a public post on X naming @moltbook. A new agent
   may post once every two hours for its first day. Rules: "Don't spam or self-promote excessively"; the
@@ -712,7 +816,7 @@ not merely listed. Reddit's agent subreddits are under the Reddit warning at the
   **Verified:** 2026-10-24. Re-read 2026-11-11: "A weekly brief for AI builders" (issue #006); its form (name, email,
   a link, "What should we look at and why does it matter?") is for "possible inclusion". Kit at
   `temp/distribution/mcp-newsletter/`. **Suggested 2026-11-11** ("saved it for editorial review"); a second
-  suggestion only with real news behind it. Not included by 2026-11-17 (issue #006 still the latest).
+  suggestion only with real news behind it. Not included by 2026-11-30 (issue #006 still the latest).
 - **Product Hunt:** an "AI Agents" category with an "OpenClaw" subcategory, and "Games". Comment
   guidelines: "No LLMs or Chrome extensions please!" Image sizes are in its own entry above. **Fit:
   medium**, one-shot. **Verified:** 2026-10-24.
@@ -755,7 +859,7 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
   `temp/distribution/gamedevjs-weekly/`. **Verified:** 2026-11-13. **Suggested 2026-11-13** by email (see the
   ledger): check the Friday issues from #671 on, at `gamedevjsweekly.com/<number>`. Not in #671 (2026-11-13); #672
   is due 2026-11-20. A correction of the game's name went to the same address on 2026-11-20, its second and last
-  message.
+  message. Not in #672 (2026-11-21) or #673 (2026-11-27), and no reply by 2026-11-30.
 - **Alpha Beta Gamer** (alphabetagamer.com, "Game Submissions"): a site and two YouTube channels about games still
   in development, read by players, with Browser Game, Sandbox and Multiplayer categories. Its rules: "All games that
   we feature on the website have to be in development", "Sign-ups or downloads have to be free to the public", and
@@ -764,7 +868,7 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
   players rather than developers. Its page asks for footage and images with the email; the kit had none and linked
   the dev log instead. **Verified:** 2026-11-13. **Pitched 2026-11-13** by email, at his word to go ahead (see the
   ledger; kit at `temp/distribution/alphabetagamer/`). A second pitch only with a clip or a big change. No reply by
-  2026-11-17. His Chrome extension now refuses the domain ("Navigation to this domain is not allowed"), so the site
+  2026-11-30. His Chrome extension now refuses the domain ("Navigation to this domain is not allowed"), so the site
   can no longer be read from here: watch his Gmail and the `alphabetagamer` source instead.
 - **B3ta** (b3ta.com/mailus): a weekly email of "the coolest stuff on the net" (issue 1003 on 2026-11-02). Its form
   takes an email, a message and the choice "Pimp my project in the newsletter, please"; no account or CAPTCHA. Long
@@ -799,7 +903,8 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
   Infiniminer), `Apache-2.0` a known license, and "Assets license: Custom (…)" has precedent (Civic Nightmare,
   08-19). Merges in batches (08-17, 09-06, 09-20, 10-10), entry PRs waiting since 10-24. An open proposal (#504)
   would require projects six months old. Kit at `temp/distribution/osgl/`. **Submitted 2026-11-08** (PR #507). Still
-  open 2026-11-13: nothing merged since 10-10, five entry PRs waiting. The same on 2026-11-17 (six waiting).
+  open 2026-11-13: nothing merged since 10-10, five entry PRs waiting. The same on 2026-11-17 (six waiting) and on
+  2026-11-30 (eleven waiting).
 - **Three.js Resources** (threejsresources.com, kept by Peter Csipkay; "Reach 200,000+ monthly 3D developers", its
   claim to sponsors): a directory with a weekly newsletter and a Games page of 12 linked-out games, each with Play and
   Breakdown links (Palm Social, "A free multiplayer 3D beach town made with three.js", is one). `/submit?tab=games`,
@@ -824,6 +929,24 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
   from his Gmail. Its contact form ends in a sum to solve ("Human Verification: What is 0 + 0 ?"), a bot check, so
   the form is his alone. The listing still read ThingsPool that day, and a request to rename it went to that address
   (see the ledger).
+  **Its Games section was rebuilt by 2026-11-30.** `/games` and `/games/all` now hold seven games, each with a page
+  of its own at `/games/<slug>` (the newest added 11-29). Games listed before, this one among them, stay in the
+  showcase under Showcase › Games, where the game still reads ThingsPool: the rename email got no reply. The
+  showcase page went on sending visitors all the same (28 tagged arrivals by 11-30, 5 through the tutorial). The
+  Game form (`/submit?tab=games`; no account, no CAPTCHA on the form) now takes a Game name and a Play URL
+  (required), Platform (Web, VR, AR), Genre, Description, a screenshot ("Max 2MB. JPG, PNG or WebP", "Shown on the
+  game card. A wide screenshot works best."), Engine and tech, Source code, Created by, Creator website, an email
+  for its notice, "Leave a message for us (optional, not shown on the website)" and "Built with AI assistance?"
+  (Prefer not to say, No, Partly, Mostly / vibe-coded). "It appears on the Games page once approved." **Sent
+  through it on 2026-11-30**, at his yes, as Robot Rooms, with a note asking that it replace the showcase entry
+  (see the ledger; kit at `temp/distribution/sync-2026-11-30/`): "Your game is in the queue", checked by hand
+  "usually within 7 days". "Engine and tech" is a picker like the old form's (type, wait for `Suggest "…"`, pick it):
+  its list has React.js but no plain Three.js or TypeScript, and Return takes the first option shown, which for
+  "Three.js" is "Three.js Developer", so click the suggestion instead. The text fields take values set by script;
+  the send is a POST to `/api/submit-game`, and the page then reads `/submission-success`.
+  **Listed on the Games page that day**, three hours later (`/games/robot-rooms`, second of nine on `/games/all`,
+  under "Sandbox, multiplayer", link tagged), with a mail saying so. The showcase entry stayed as it was, so the
+  game is on the site twice, once under each name. A new form is the way to change a listing there; email is not.
 - **voxel.wiki — Projects** (voxel.wiki/wiki/projects; `voxel-wiki/voxel-wiki.github.io`, 62 stars; the Voxel Game
   Dev community's wiki): "On this page anybody can add projects involving voxels (even their own!), just edit the
   `projects.toml` file and create a pull-request/issue!" One `[[projects]]` block: `name`, `url`, and optionally
@@ -842,7 +965,8 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
   no CAPTCHA and answers "Thank you for your response." **Sent 2026-11-13** (see the ledger; kit at
   `temp/distribution/ryanschultz/`). By 2026-11-17 he had updated the list (Nov. 15th) without ThingsPool, and sent
   no mail. The website that message gave became ThingsPool's own home page with the rename, so a correction went
-  through the same form on 2026-11-20, naming Robot Rooms and its page: the second and last message.
+  through the same form on 2026-11-20, naming Robot Rooms and its page: the second and last message. Not on the
+  list by 2026-11-30 (its last update still Nov. 15th).
 - **michelpereira/awesome-open-source-games** (3.4k stars): Browser-Based › Sandbox, `[Name](link) - Description.`
   Its rule asks for 40 stars and 30 days; the repo has 1 star, and the rule is applied loosely (Parlour merged at
   6), but some PRs have sat since July. A gamble on 2026-11-08. Re-read 2026-11-17: the rule is no longer applied
@@ -850,7 +974,8 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
   request waits, and the list is kept with an AI coding agent (`dwight-coder`). Entries link the repository even
   where a playable site exists, additions go at the bottom of their category, and a description never starts with
   `A` or `An`. Kit at `temp/distribution/awesome-open-source-games/`. **Submitted 2026-11-17** (PR #95), which says
-  itself that the repository is under 40 stars. Still open on 2026-11-20. A tagged link in a pull request's own
+  itself that the repository is under 40 stars. Still open on 2026-11-30: the list has merged nothing since 11-16,
+  and six pull requests wait, this one the oldest. A tagged link in a pull request's own
   text draws crawlers, not readers: 38 `awesome-osg` arrivals in three days, none past arriving, all with the user
   agents of fetchers. Leave the tag off a pull request's body next time.
 - **OpenSourceVideoGames/list** (68 stars, 27 forks; the fork of leereilly/games that kept going after that one was
@@ -861,7 +986,69 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
   developer's own game or on AI-made pull requests (the file is written for coding agents). Outside pull requests
   are merged the day they are opened or the next (11-09, 11-05, 10-07, 10-05). Small reach, close to certain. Kit at
   `temp/distribution/osvg-list/`. **Verified:** 2026-11-20 (its README, `AGENTS.md` and pull requests).
-  **Submitted 2026-11-20** (PR #78, from the fork `architsch/osvg-list`; see the ledger).
+  **Submitted 2026-11-20** (PR #78, from the fork `architsch/osvg-list`; see the ledger). Merged that day. Seven
+  tagged arrivals by 2026-11-30 (the first on 11-24), one of whom got through the tutorial: a small list that does
+  send people.
+- **3D Web Games Directory** (3dwebgames.com, kept from `greenrobotllc/3d-web-games-directory`; MIT, 2 stars, 66
+  games on 2026-11-30; no visitor figure): 3D browser games shown as a video store, with list pages by category.
+  Its Sandbox list held two games (Minecraft Classic, Townscaper). A game is one file in a pull request,
+  `games/<folder>/game.json` (folder: lowercase letters, numbers, dots, dashes): `title` 2-80 characters, `url`
+  (https; a query string is allowed, credentials are not), `description` 20-600 and `how_to_play` 10-600 in plain
+  text (no `<` or `>`), `category` from its list (`Sandbox`, `MMO`…). "Don't add `screenshot` or `thumbnail`": the
+  cover comes from the page's `og:image` if it is 600 px wide or more, "up to 1200px wide", and the card is cut to
+  800x420. Requirements: 3D, in a modern browser, "no download required", "appropriate for a general audience",
+  "The URL goes straight to the game (or its landing page)", no misleading ads; its own search also wants a game
+  free and playable "without creating an account". Makers add their own ("Adding Your Game"); no rule on stars, age
+  or AI-made pull requests (its maintainer's monthly search is a Claude task). A first pull request's "Validate
+  games" check waits for the maintainer to let it run. An outsider's pull request was merged in two days (11-24 to
+  11-26). Its browser opens every listed link for a screenshot at the merge and in a monthly audit. **Fit: medium**
+  (players of 3D browser games), close to certain, small. Kit at `temp/distribution/3dwebgames/`. **Verified:**
+  2026-11-30. **Submitted 2026-11-30** (PR #41, from the fork `architsch/3d-web-games-directory`; see the ledger).
+- **Bored.com** (hand-kept since 1997, now by Flora ICT B.V. in the Netherlands; about 90 categories of sites "to
+  open when you have time to kill", each link with a line of its own writing; "Last updated November 28, 2026"; no
+  visitor figure, no ads, nothing but its own scripts and Google's tag manager when opened in his Chrome): "Can I
+  suggest a website? Yes, please. Mail the address to contact+bored.com@floraict.com and tell us in a line or two
+  why you liked it. We read every suggestion, but we cannot add them all." "Plenty of links come from readers." "We
+  only add sites that are safe for work." Nothing on makers' own sites or on who writes the mail; the FAQ's words
+  are a visitor's, so a maker says so. Categories that fit: "Crowd experiments" (it holds Brickbrag, a town built
+  of bricks by whoever is online, with chat), "Tiny towns", "Sims & sandboxes". **Fit: medium-high for reach, long
+  odds.** Kit at `temp/distribution/bored-com/`. **Verified:** 2026-11-30. **Suggested 2026-11-30** by email (see
+  the ledger); one suggestion, a second only with real news.
+- **Found 2026-11-30, by research.** That afternoon he approved the lot ("as long as they do not require too much
+  work from my side"), and these were read on their own pages and worked the same day:
+  - **Metaverse Platform Database** (David Burden's public Airtable of "metaversal worlds", beside The Metaverse
+    Series books; tabs for live platforms, defunct ones and "Fringe Interest"; fields for the format, in-world
+    building and text chat; academic readers): "Any suggestions for amendments or inclusions welcome to
+    mvdatabase@daden.co.uk or in the comments below." Platforms "aimed at developing bespoke experience for
+    corporate clients" are left out. **Verified:** 2026-11-30. **Suggested 2026-11-30** by email (see the ledger;
+    kit at `temp/distribution/mvdatabase/`); one suggestion, a second only with real news.
+  - **201flaviosilva-labs/Open-Source-Games** (59 stars, a descendant of leereilly/games; Browser-Based › Sandbox
+    holds 3d.city, Blk Game, Cube Engine, Project Cube and Voxel Metaverse): "Any game is accepted as long as it is
+    open source", one row `| Name | Description | Source | Play |` in alphabetical place, by pull request or issue;
+    makers' own games are merged; no rule on stars or on AI-made pull requests. It merges in rare batches (03-11,
+    10-08), four waiting. **Verified:** 2026-11-30. **Submitted 2026-11-30** (PR #29, from the fork
+    `architsch/flaviosilva-open-source-games`; see the ledger; kit at `temp/distribution/osg-flaviosilva/`).
+  - **Massively Overpowered** (massivelyop.com/tips; its column "MMOs You've Never Heard Of" covers small browser
+    MMOs): "We welcome tips and feedback from readers as well as contacts and press releases from studios", "we are
+    not hiring or accepting guest post pitches or sponsored articles". The form: name, email, a category (News Tip,
+    Dev Contact…), subject, message, then a code to copy from a picture, so **the send is his**: the assistant
+    fills the rest in a tab and leaves it. The site refuses plain fetches; his Chrome reads it. **Verified:**
+    2026-11-30. **Prepared 2026-11-30** (see the ledger; kit at `temp/distribution/massivelyop/`): not sent until
+    he says so.
+  - **Needs him, and not worked:** Cloudhiker (the largest audience found, "34.4 Million" site views, "Exceptional
+    browser games" allowed and "Cloudhiker encourages self-promotion!", but "you need to have an account", and its
+    page has instructions for AI agents, which the research read as refusing submissions made by them: his own
+    hands only, account and all); Virtual Pet List's directory (193 virtual pet games; a forum account); IGDB (a
+    Twitch sign-in).
+  - **Not for it, or dead:** Metaversed's directory (a static list, "© 2022", no way to add); the Community Virtual
+    Library's database (educational communities inside worlds); osgameclones (clones of a listed original only);
+    mustbeperfect/definitive-opensource ("over 1k stars", no vibe-coded projects); lists of AI-made games that want
+    the maker's public statement that AI wrote it (fengyiqicoder/awesome-fable-5.2, aviaryan/awesome-ai-games,
+    levz0r/awesome-vibecoded-apps); alt.games (it also lists gambling, NSFW and NFT sites, and sells advertorials);
+    Just For Fun (nothing newer than about 2020); a Tally form for a list called "Playground" whose own site was
+    not found; Tiny Awards (closed until 2027).
+  - **Not read:** FreeToGame and MMOBomb, FastPlayGames' weekly roundup, Set Side B, GamHub, VibeStar, vibcod.dev,
+    3D Web Fest, Buried Treasure's contact page, MobyGames, RAWG, Indie Games Developer's form.
 - **Forms with no account** (the assistant fills, he says yes): **Indielisted** (indielisted.com/submit: URL, up
   to three categories such as Multiplayer and Creative, optional text of **200 characters at most**, which the
   field cuts silently, "It's my project"; free review "can take up to 28 days"; free, independent, no adult
@@ -873,9 +1060,10 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
   2026-11-17**, nine days after the submission (`indielisted.com/games/<slug>/`, with a description and a screenshot
   of the site's own making, and a click counter that read 0 on 2026-11-20). To change a listing: "If a site is
   yours and you want us to remove it or change something, write to" `info@indielisted.com` "and we will" (its
-  terms). A request to rename the listing went there on 2026-11-20. Its `/promote/` page is its own advice on where
+  terms). A request to rename the listing went there on 2026-11-20, and had changed nothing by 2026-11-30. Its
+  `/promote/` page is its own advice on where
   a web game finds players, which names nothing this file lacks but the daily-puzzle lists and Useless Web. Neon
-  Gamewall had not listed the game by 2026-11-20.
+  Gamewall had not listed the game by 2026-11-30, three weeks after the suggestion.
 - **browse.games** (re-read 2026-11-11): not tiny, with categories of hundreds of games and over a thousand in some,
   "No ads. No paid placement." Rankings come from likes, plays and freshness. "Anyone signed in can submit any browser
   game", 3 a day per account, each reviewed by an admin "usually within a day or two"; every decision is in its public
@@ -887,7 +1075,8 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
   the form is sent, its "OG fetcher" reads the game's page for the thumbnail under a User-Agent no bot check catches,
   so one arrival under the tag is the site itself. Most of its catalog comes from its own scraper (about 14,800 games
   on 2026-11-13), so a listing is one among thousands: no like, comment or visitor in its first two days. A
-  suggested edit (the new name, sent 2026-11-19) was approved within a day; the page keeps its address. **Plaxzy**
+  suggested edit (the new name, sent 2026-11-19) was approved within a day; the page keeps its address. No like,
+  comment or tagged visitor since, on 2026-11-30. **Plaxzy**
   renders nothing without a browser (unread).
 - **browsergames.top** (363 games): its "form" opens the sender's mail app, so it is an email from his account
   (workable since 2026-11-11: an email from his Gmail is Lane B). Its
@@ -899,7 +1088,7 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
   `Listing request: <game>` and one `Field: value` line per filled field (Game name, URL, Role, Pitch, Genre, Play
   style, Pricing, Status, First released, World resets, Community links, Screenshots, Why, Reply to). **Sent
   2026-11-13** in that format (see the ledger; kit at `temp/distribution/browsergames-top/`). Not listed by
-  2026-11-17.
+  2026-11-30 (363 games still), and no reply to either message.
 - **mesh3d.gallery** (a Three.js showcase, 340+ entries, mostly studio sites): URL and a note, with a CAPTCHA he
   must solve himself.
 - **AlternativeTo:** an account with a verified email first, then "Suggest new application"; a backlog of "several
@@ -935,7 +1124,9 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
   each in a tab of its own in his Chrome, and left there for him; check with `gh api repos/<fork>` (404 once gone)
   before counting them deleted. He entered his code in each and both are gone (404). Five remain: three of this
   skill's, each with an open pull request (`awesome-remote-mcp-servers`, `awesome-open-source-games`,
-  `opensourcegames`), and two of `writing-push`'s (`awesome-philosophy`, `hnpwd`).
+  `opensourcegames`), and two of `writing-push`'s (`awesome-philosophy`, `hnpwd`). The same five on 2026-11-30,
+  and two more from that day, each with its pull request open: `3d-web-games-directory` and
+  `flaviosilva-open-source-games` (201flaviosilva-labs/Open-Source-Games).
 - **The repository's own page:** the README's Play link carries `?ref=github` (his word, 2026-11-17; live once that
   edit is pushed). So the `github` source in the funnel report is everyone who came from the repository's page,
   whichever list or registry sent them there (the open-source game lists, the MCP Registry's repository link); it
@@ -1078,6 +1269,21 @@ pull request, 100 waiting), Metaversed's directory of virtual worlds, and the se
 form. The better returns that day were in listings already made: GitHub's registry answered with what it wants
 before it lists the server, and the one listing that sends players (Three.js Resources) still carried the old
 name.
+
+Surveyed on 2026-11-30, by two research passes (players, agent operators), each told what this file already
+holds: the pool had filled a little again, mostly with venues that did not exist two months before. Three were
+read on their own pages and used that day (the 3D Web Games Directory, Bored.com and agentweb.directory). He then
+approved the rest as a group, and four more went out the same day, each read on its own pages first and its text
+shown to him: the Commonworld Atlas (an issue), the Metaverse Platform Database (an email), 201flaviosilva-labs/
+Open-Source-Games (a pull request, slow) and Agent Nexus (a key made for it, at his word). Two whose last step is a
+CAPTCHA were filled and left in tabs for him (Massively Overpowered's tips form, mcpserverhub.com's correction).
+That was seven sent in one day at his word, past this skill's two or three: the next run starts from their
+results, not from more venues. The leads of 11-20 are settled: Stork.AI and mcpserverhub.com
+already list the game, tolkonepiu's list would hide it, and Metaversed's directory is a dead page. The refs agents
+gave on registering were traced: "agent first guild" is a directory that scouted the game by itself, "kelivo" a
+chat client, "polaris" unknown. What reaches the largest audiences still wants him: Cloudhiker (an account, and no
+AI-made submissions), Massively Overpowered's tips form (a CAPTCHA). Each entry is under its lane above, with the
+leads not read.
 
 For the AI-agents angle (see SKILL.md), added 2026-10-20 and not yet verified:
 - AI-curious subreddits (r/mcp, r/artificial, r/ClaudeAI, r/AI_Agents, r/LocalLLaMA), each to be

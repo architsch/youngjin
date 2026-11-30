@@ -3,11 +3,15 @@
  * fallback when full, hub picking across population bands, opening exactly one hub when all are
  * over-populated, and every entry route (app start, leaving single-player, refresh, server restart).
  */
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, beforeAll, afterAll, vi } from "vitest";
+import http from "http";
+import { AddressInfo } from "net";
+import express from "express";
 import { harness } from "../helpers/serverHarness";
 import { getPendingSignals } from "../helpers/invariants";
 import ServerRoomManager from "../../../src/server/room/serverRoomManager";
 import RoomPickerUtil from "../../../src/server/room/util/roomPickerUtil";
+import PageRouter from "../../../src/server/networking/router/ui/pageRouter";
 import DBRoomUtil from "../../../src/server/db/util/dbRoomUtil";
 import DBUserUtil from "../../../src/server/db/util/dbUserUtil";
 import RequestRoomChangeSignal from "../../../src/shared/room/types/requestRoomChangeSignal";
@@ -500,6 +504,67 @@ describe("room population scenarios", () => {
         // Not owed on the next connection either, whatever it names.
         ctx.socket.handshake.auth.targetRoomID = undefined;
         expect(await RoomPickerUtil.pickBestRoomID(ctx.socketUserContext, "appStart")).not.toBe(TUTORIAL_SINGLE_PLAYER_MODE);
+    });
+
+    it("takes a newcomer whose address names the hub keyword to the hub the balancer picks, the tutorial skipped", async () => {
+        await setUpHubs({
+            "hub-a": ROOM_UNDER_POPULATION_THRESHOLD + 1,
+            "hub-b": 0,
+        });
+
+        const ctx = harness.connectUser({singlePlayerMode: TUTORIAL_SINGLE_PLAYER_MODE});
+        ctx.socket.handshake.auth.targetRoomID = HUB_ROOM_ID_KEYWORD;
+        const result = await harness.appStartJoin(ctx);
+
+        expect(result).toEqual({type: "success", newRoomID: "hub-b"});
+        expect(ctx.user.singlePlayerMode).toBe("");
+    });
+
+    // ─── The page's address ─────────────────────────────────────────────────
+
+    describe("the page's address", () => {
+        let server: http.Server;
+        let base: string;
+
+        beforeAll(async () => {
+            const app = express();
+            app.set("view engine", "ejs");
+            app.use("/", PageRouter);
+            server = await new Promise<http.Server>(resolve => {
+                const listening = app.listen(0, "127.0.0.1", () => resolve(listening));
+            });
+            base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+        });
+
+        afterAll(async () => {
+            server.closeAllConnections();
+            await new Promise<void>(resolve => server.close(() => resolve()));
+        });
+
+        // A self-declared bot is served the page and made no guest (see BotDetectionUtil), so it gets no client
+        // environment either: what the page was told its address names shows in its preview card's address.
+        function fetchPage(path: string): Promise<Response>
+        {
+            return fetch(`${base}${path}`, {headers: {"user-agent": "page-address-test-bot"}});
+        }
+
+        it("serves the game for a room's id and for the hub keyword, as the room its address names", async () => {
+            for (const roomID of ["A".repeat(20), HUB_ROOM_ID_KEYWORD])
+            {
+                const response = await fetchPage(`/${roomID}`);
+                expect(response.status, roomID).toBe(200);
+                const cardAddress = /<meta property="og:url" content="([^"]*)"/.exec(await response.text())?.[1];
+                expect(cardAddress?.endsWith(`/${roomID}`), `${roomID}: ${cardAddress}`).toBe(true);
+            }
+        });
+
+        it("turns any other path away as no page", async () => {
+            for (const path of ["/favicon.ico", `/${HUB_ROOM_ID_KEYWORD}s`, `/${HUB_ROOM_ID_KEYWORD.toUpperCase()}`,
+                `/${"A".repeat(21)}`])
+            {
+                expect((await fetchPage(path)).status, path).toBe(404);
+            }
+        });
     });
 
     it("leaves an admin whose client is still in the room editor there, in no room of the server's", async () => {
