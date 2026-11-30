@@ -528,7 +528,8 @@ suggest from it.
   buys "priority review"; "No, thanks" is "queued and reviewed as capacity allows"), then a reCAPTCHA. **Prepared
   2026-11-30** at his word: filled in a tab of his Chrome and left at the reCAPTCHA (see the ledger; kit at
   `temp/distribution/mcpserverhub/`). Tally keeps a form's answers in the browser until it is sent, so a form
-  that comes back filled was not sent.
+  that comes back filled was not sent. **Submitted 2026-11-30** by him from that tab ("Form submitted ... We'll
+  review and display your MCP Server later."): look for the old entry to be put right.
   **Stork.AI** already lists it too (`stork.ai/mcp/net-thingspool-robot-rooms`: "Answered", checked 11-24, version
   1.8.0, 32 tools); its form needs a sign-in. **tolkonepiu/best-of-mcp-servers** (190 stars) is not for it: entries
   merge by themselves, but since 11-25 a project under its "minimum project rank" of 10 is hidden and then removed,
@@ -1033,8 +1034,10 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
     not hiring or accepting guest post pitches or sponsored articles". The form: name, email, a category (News Tip,
     Dev Contact…), subject, message, then a code to copy from a picture, so **the send is his**: the assistant
     fills the rest in a tab and leaves it. The site refuses plain fetches; his Chrome reads it. **Verified:**
-    2026-11-30. **Prepared 2026-11-30** (see the ledger; kit at `temp/distribution/massivelyop/`): not sent until
-    he says so.
+    2026-11-30. **Prepared 2026-11-30** (see the ledger; kit at `temp/distribution/massivelyop/`), and **sent
+    that day** by him from the tab ("Your message was sent successfully. Thanks!"). A filled form left in a tab,
+    with only the code and the button his, was little enough work for him to do the same day. One tip; a second
+    only with real news.
   - **Needs him, and not worked:** Cloudhiker (the largest audience found, "34.4 Million" site views, "Exceptional
     browser games" allowed and "Cloudhiker encourages self-promotion!", but "you need to have an account", and its
     page has instructions for AI agents, which the research read as refusing submissions made by them: his own
@@ -1276,8 +1279,9 @@ read on their own pages and used that day (the 3D Web Games Directory, Bored.com
 approved the rest as a group, and four more went out the same day, each read on its own pages first and its text
 shown to him: the Commonworld Atlas (an issue), the Metaverse Platform Database (an email), 201flaviosilva-labs/
 Open-Source-Games (a pull request, slow) and Agent Nexus (a key made for it, at his word). Two whose last step is a
-CAPTCHA were filled and left in tabs for him (Massively Overpowered's tips form, mcpserverhub.com's correction).
-That was seven sent in one day at his word, past this skill's two or three: the next run starts from their
+CAPTCHA were filled and left in tabs for him (Massively Overpowered's tips form, mcpserverhub.com's correction),
+and he sent both that morning.
+That was nine sent in one day at his word, past this skill's two or three: the next run starts from their
 results, not from more venues. The leads of 11-20 are settled: Stork.AI and mcpserverhub.com
 already list the game, tolkonepiu's list would hide it, and Metaversed's directory is a dead page. The refs agents
 gave on registering were traced: "agent first guild" is a directory that scouted the game by itself, "kelivo" a
