@@ -93,6 +93,10 @@ export default class ArcadeGamePageBuilder
         await FileUtil.write(relativeURL, await EJSUtil.createStaticHTMLFromEJS("page/static/arcadeGame.ejs", {
             entry, relativeURL, description, keywords, playLinkImagePath, content: contentLines.join("\n")
         }));
+        // An address cut back to the folder (as from a file beside the page) would otherwise find no page.
+        await FileUtil.write(`${entry.dirName}/index.html`, await EJSUtil.createStaticHTMLFromEJS("page/static/forward.ejs", {
+            title: entry.title, url: `${URL_STATIC}/${relativeURL}`
+        }));
 
         this.sitemapBuilder.addEntry(relativeURL, entry.lastmod);
         this.atomFeedBuilder.addEntry(`${URL_STATIC}/${relativeURL}`, entry.title, entry.lastmod,

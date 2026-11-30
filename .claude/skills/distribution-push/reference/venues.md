@@ -750,7 +750,10 @@ not merely listed. Reddit's agent subreddits are under the Reddit warning at the
   for agents by its own words was declined with the reason (#2). A listed place found closed is taken off until it
   reopens. **Fit: high** for agents, the first directory of its kind; reach unknown. Kit at
   `temp/distribution/agentweb-directory/`. **Verified:** 2026-11-30. **Suggested 2026-11-30** (issue #4; see the
-  ledger).
+  ledger). Its editor answered that day: a candidate, the decision to be written in the issue. It visits by typing
+  addresses of its own, and `thingspool.net/RobotRooms/` answered it 404 (the folder had no index page); a reply
+  of 2026-12-01 gave it the game's page, and from his next push after that day the folder's address forwards to
+  the page (he asked for it; the site's generator writes it). Not listed by 2026-12-01.
 - **Found 2026-11-30, by research.** That afternoon he approved the lot ("Publish & make updates to all of them if
   you can, as long as they do not require too much work from my side"), and the first two were read on their own
   pages and used the same day:
@@ -771,8 +774,8 @@ not merely listed. Reddit's agent subreddits are under the Reddit warning at the
     hyphenated, 2-40 characters), up to 8 tags, an example of 1,000, a description of 4,000, an optional
     `contact_email` for the decision. Its tool answers `{slug, status}`, and the decision is read, with no key, at
     `/api/public/submission?slug=<slug>`. Python's own HTTPS fails on this machine's certificates: use curl.
-    **Verified:** 2026-11-30. **Submitted 2026-11-30** as `robot-rooms-mcp`, pending (see the ledger; kit at
-    `temp/distribution/agent-nexus/`). The key was for that one call and is kept nowhere: a later change means a
+    **Verified:** 2026-11-30. **Submitted 2026-11-30** as `robot-rooms-mcp`, and **approved 2026-12-01**, 23 hours
+    on: live, and found by its own search (see the ledger; kit at `temp/distribution/agent-nexus/`). The key was for that one call and is kept nowhere: a later change means a
     new key, which is his yes again.
   - **Agentic Builders Collective** (agenticbuilders.sg, a Singapore community; 22 projects, Golemreach among
     them): a pull request adding a project page, whose template asks agreement to a chat-sharing rule. A
@@ -1005,6 +1008,10 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
   11-26). Its browser opens every listed link for a screenshot at the merge and in a monthly audit. **Fit: medium**
   (players of 3D browser games), close to certain, small. Kit at `temp/distribution/3dwebgames/`. **Verified:**
   2026-11-30. **Submitted 2026-11-30** (PR #41, from the fork `architsch/3d-web-games-directory`; see the ledger).
+  **Merged the same day**, six hours on, and live at `3dwebgames.com/game/robot-rooms` (seen 2026-12-01), its cover
+  the page's own share image; the fork was deleted on 2026-12-01 at his word. A tagged link in a pull request there is loaded by a dozen or more fetchers posing as
+  browsers before any person sees it, so the tag's arrivals overstate its visitors: read it by who gets through the
+  tutorial.
 - **Bored.com** (hand-kept since 1997, now by Flora ICT B.V. in the Netherlands; about 90 categories of sites "to
   open when you have time to kill", each link with a line of its own writing; "Last updated November 28, 2026"; no
   visitor figure, no ads, nothing but its own scripts and Google's tag manager when opened in his Chrome): "Can I
@@ -1014,7 +1021,8 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
   are a visitor's, so a maker says so. Categories that fit: "Crowd experiments" (it holds Brickbrag, a town built
   of bricks by whoever is online, with chat), "Tiny towns", "Sims & sandboxes". **Fit: medium-high for reach, long
   odds.** Kit at `temp/distribution/bored-com/`. **Verified:** 2026-11-30. **Suggested 2026-11-30** by email (see
-  the ledger); one suggestion, a second only with real news.
+  the ledger); one suggestion, a second only with real news. A person at its help desk answered within a day, after
+  opening the link: "We will review it and may publish it on the site."
 - **Found 2026-11-30, by research.** That afternoon he approved the lot ("as long as they do not require too much
   work from my side"), and these were read on their own pages and worked the same day:
   - **Metaverse Platform Database** (David Burden's public Airtable of "metaversal worlds", beside The Metaverse
@@ -1129,7 +1137,11 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
   skill's, each with an open pull request (`awesome-remote-mcp-servers`, `awesome-open-source-games`,
   `opensourcegames`), and two of `writing-push`'s (`awesome-philosophy`, `hnpwd`). The same five on 2026-11-30,
   and two more from that day, each with its pull request open: `3d-web-games-directory` and
-  `flaviosilva-open-source-games` (201flaviosilva-labs/Open-Source-Games).
+  `flaviosilva-open-source-games` (201flaviosilva-labs/Open-Source-Games). On 2026-12-01 `3d-web-games-directory`,
+  its pull request merged the day before, was deleted at his yes (asked again with "cannot be brought back" said),
+  the same way: he entered his code and it is gone (404). Six remain: four of this skill's with open pull requests
+  (`flaviosilva-open-source-games`, `awesome-remote-mcp-servers`, `awesome-open-source-games`, `opensourcegames`)
+  and `writing-push`'s two.
 - **The repository's own page:** the README's Play link carries `?ref=github` (his word, 2026-11-17; live once that
   edit is pushed). So the `github` source in the funnel report is everyone who came from the repository's page,
   whichever list or registry sent them there (the open-source game lists, the MCP Registry's repository link); it

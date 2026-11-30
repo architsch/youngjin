@@ -162,6 +162,27 @@ describe("an arcade game's page", () => {
         assert.ok(page.includes(`<meta name="twitter:card" content="summary_large_image">`));
     });
 
+    it("is where its folder's own address leads, with what followed that address, and no index lists the page that forwards", async () => {
+        const dir = makeSite(entry.dirName, ":d:A game.\n:k:Game\nText.");
+        const {sitemap, feed, sitemapBuilder, atomFeedBuilder} = makeIndexes();
+
+        await new ArcadeGamePageBuilder(sitemapBuilder, atomFeedBuilder).build(entry);
+
+        const pageURL = `${URL_STATIC}/${entry.dirName}/page.html`;
+        const forwarding = fs.readFileSync(path.join(dir, entry.dirName, "index.html"), "utf8");
+        const script = forwarding.match(/<script>([^]*?)<\/script>/)?.[1] ?? "";
+        let destination = "";
+        new Function("location", script)({search: "?ref=a-venue", hash: "#part", replace: (url: string) => { destination = url; }});
+        assert.equal(destination, `${pageURL}?ref=a-venue#part`);
+        // For a browser that runs no scripts, and for one that follows neither.
+        assert.ok(forwarding.includes(`<meta http-equiv="refresh" content="0; url=${pageURL}">`));
+        assert.ok(forwarding.includes(`<a href="${pageURL}">${entry.title}</a>`));
+        assert.ok(forwarding.includes(`<link rel="canonical" href="${pageURL}">`));
+
+        assert.deepEqual(sitemap.map(([relativeURL]) => relativeURL), [`${entry.dirName}/page.html`]);
+        assert.deepEqual(feed.map(item => item.url), [pageURL]);
+    });
+
     it("is not built without its source", async () => {
         makeSite("Another-Game", "");
         const {sitemap, feed, sitemapBuilder, atomFeedBuilder} = makeIndexes();

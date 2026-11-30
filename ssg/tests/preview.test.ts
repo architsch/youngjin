@@ -5,6 +5,7 @@ import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import { createPreviewServer } from "../preview.ts";
+import { ArcadeData } from "../data/arcadeData.ts";
 import { URL_STATIC } from "../siteConstants.ts";
 
 describe("the preview", () => {
@@ -43,6 +44,15 @@ describe("the preview", () => {
         assert.equal(picture.status, 200);
         assert.equal(picture.headers.get("content-type"), "image/png");
         await picture.arrayBuffer();
+    });
+
+    it("shows, at a game's folder, the page that sends its visitor on to the game's page here", async () => {
+        const dirName = ArcadeData.gameEntries[0].dirName;
+        const response = await fetch(`${origin}/${dirName}/`);
+        const page = await response.text();
+        assert.equal(response.status, 200);
+        assert.ok(page.includes(`location.replace("${origin}/${dirName}/page.html"`));
+        assert.ok(!page.includes(URL_STATIC));
     });
 
     it("shows the page the site's styles are tried on", async () => {
