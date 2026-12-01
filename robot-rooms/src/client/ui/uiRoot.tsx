@@ -223,8 +223,10 @@ export default function UIRoot({ env, user }: UIRootProps)
                     <DestinationChooserForm
                         initialDestinationRoomID={state.params.initialDestinationRoomID}
                         initialDestinationDoorLabel={state.params.initialDestinationDoorLabel}
+                        initialDestinationUrl={state.params.initialDestinationUrl}
                         onChooseRoom={state.params.onChooseRoom}
                         onSetDoorLabel={state.params.onSetDoorLabel}
+                        onSetUrl={state.params.onSetUrl}
                     />
                 </Popup>;
                 case "doorSettings": return <Popup key={i} title="Settings" showCloseButton={true}>

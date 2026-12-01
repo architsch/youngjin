@@ -309,6 +309,19 @@ const EDIT_REMARKS: {[kind in PetEditKind]: PetLine[]} = {
         happy("Good idea. I was thinking the same."), plain("Making it just right? Good.")],
 };
 
+// What a pet says now and then watching someone build, whatever they are doing to the room.
+const CHEERS: PetLine[] = [
+    happy("Keep going!"), plain("What will it be? I can't wait."), happy("I'm watching. Go on!"),
+    happy("You make it look easy."), happy("Ooh, I like where this is going."), plain("Can I help? I have wheels."),
+    plain("Don't mind me. Just watching."), happy("This is my favorite show."), plain("Is it for me? It's for me, right?"),
+    plain("Careful, careful..."), happy("I could watch this all day."), plain("Where does the next one go?"),
+    happy("Bold choice. I like it."), happy("My screen is all lit up!"), plain("So that's how it's done."),
+    happy("Clever!"), plain("Hmm. And then?"), happy("You have a plan. I can tell."),
+    plain("Can I live in it when it's done?"), plain("I'm taking notes. In my head."),
+    happy("This room is lucky to have you."), plain("Wait, wait. Do that again."), happy("Look at it change!"),
+    plain("I'll stay right here. Go on."),
+];
+
 // What a pet says to someone near it who is doing nothing in particular: to its owner, and to anyone else.
 const OWNER_REMARKS: PetLine[] = [
     happy(`${NAME}! Look at me roll.`), happy(`I like it here with you, ${NAME}.`),
@@ -353,6 +366,7 @@ export const PET_LINES: PetLineData = {
     objectRemarks: OBJECT_REMARKS,
     readingObjectRemarks: PET_READING_LINES.objectRemarks,
     editRemarks: EDIT_REMARKS,
+    cheers: CHEERS,
     ownerRemarks: OWNER_REMARKS,
     strangerRemarks: STRANGER_REMARKS,
     readingPersonRemarks: PET_READING_LINES.personRemarks,

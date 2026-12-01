@@ -116,7 +116,7 @@ Four questions, answered from the Step 1 change set:
    and the license. An asset with no discoverable terms is a finding, not something to document
    around.
 
-3. **Is there a new directory under `public/`?** A library section, a dev-log year, an arcade entry —
+3. **Is there a new directory under `public/`?** A library section, a dev-log year, a game's page —
    that is content, all rights reserved, and it belongs in the illustrative list in
    `LICENSE-CONTENT.md`.
 

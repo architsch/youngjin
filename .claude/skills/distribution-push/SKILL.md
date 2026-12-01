@@ -218,7 +218,7 @@ Both must answer `200`. Then the judgements that need actual looking:
   like: the app's own address gets them from `views/partial/common/ogTags.ejs`, with what
   `views/page/dynamic/mypage.ejs` gives it, and the game's page on the site from the repository's
   `ssg/views/partial/common/ogTags.ejs`, with the `shareImage` its entry names in the repository's
-  `ssg/data/arcadeData.ts`. A link with no preview image loses most of its
+  `ssg/data/gameData.ts`. A link with no preview image loses most of its
   clicks before anyone reads the title. Fetch the URL being promoted and confirm the tags resolve to
   an image that exists. Fetch an app URL only with the link-check command in step 5.
 - **If the copy mentions AI agents, is a helper there to meet?** It is what makes the claim true for

@@ -1,6 +1,7 @@
 import Vec3 from "../../math/types/vec3";
 import { PetAction } from "./petAction";
 import { PetEditKind } from "./petEditKind";
+import PetEditSite from "./petEditSite";
 import { PetExpression } from "./petExpression";
 import PetIdentity from "./petIdentity";
 import PetLine from "./petLine";
@@ -37,9 +38,11 @@ type PetBehavior = {
     pathEnd: Vec3 | undefined,
     backingOff: boolean,
     standFacing: number | undefined,
-    // Whether it stands turning to its way before it goes on, and the way that lies (see PetBehaviorUtil.steer).
+    // Whether it stands turning to its way before it goes on, and the way that lies; and whether the next point of its
+    // way is a drop from the last, which it is at only once it has come down (see PetBehaviorUtil.steer).
     turning: boolean,
     wayFacing: number | undefined,
+    dropping: boolean,
     // Where and when it last got anywhere on its way, by which it gives a way up; and whether it has just done so.
     progressFrom: Vec3,
     progressAt: number,
@@ -73,6 +76,8 @@ type PetBehavior = {
     nextAttackAt: number,
     nextPersonRemarkAt: number,
     nextNeedWordsAt: number,
+    nextRompAt: number,
+    nextPlayAt: number,
     // Until when it begins none of those of its own accord, having just been at one.
     quietUntil: number,
     // Until when it is kept standing idle and silent, whatever else it would do (see PetBehaviorUtil.hold).
@@ -112,8 +117,33 @@ type PetBehavior = {
     // gone up again, of how many it lets itself, whether it was on its way down at its height when last seen bouncing,
     // and when that was; and until when it may bounce at most (see PetBehaviorUtil).
     windSpell: {bounces: number, wanted: number, falling: boolean, y: number, seenAt: number, until: number} | undefined,
-    // Whether its owner was farther off than it lets them be when it last looked.
+    // Whom it keeps to for now (see PetCompanion), by their user's id: until when before it thinks again, and who else
+    // was about to keep to as it chose, any other coming to be about having it think again.
+    companion: {userID: string, until: number, among: string[]} | undefined,
+    // Whether whoever it keeps to was farther off than it lets them be when it last looked.
     strayed: boolean,
+    // Where people have lately been building, by whose doing it was ("" for someone it doesn't know); and, watching one of
+    // them at it, whom, whether it has had its first word on it yet, whether it is on its way there from afar, whether it
+    // has looked for where to watch from since it came near, the last of their doings it has reacted to, when it next
+    // looks for where to see it from, reacts and has a word, and until when it romps about where it watches from.
+    editSites: {[userID: string]: PetEditSite},
+    watch: {userID: string, arrived: boolean, approaching: boolean, placed: boolean, seenAt: number, nextMoveAt: number,
+        nextReactionAt: number, nextWordAt: number, rompUntil: number, rompFrom: Vec3} | undefined,
+    // A happy moment that may yet set it romping about for joy, until then; and where a romp began.
+    gleeUntil: number,
+    rompFrom: Vec3 | undefined,
+    // A game with another pet (see PetAction): until when it plays at most, whether it began it, whether the other has
+    // taken it up, since when the other has shown no part in it; in a chase, whether the other was last seen chasing it,
+    // until when it stands having been caught, when it next looks again for where to run or how to get to the other, and
+    // until when, having just begun to give chase, it may not catch it yet; in a dance, when it next moves, which move it
+    // is at, and how many quarter turns of a spin are left.
+    game: {until: number, began: boolean, joined: boolean, missedSince: number | undefined, partnerChased: boolean,
+        caughtUntil: number, nextMoveAt: number, noTagUntil: number, move: number, spins: number} | undefined,
+    // Another pet asking it to play, when it takes that up, and whether it will; and whom it last played with, whose asking
+    // it passes over until then.
+    playInvitation: {byId: string, due: number, accepted: boolean} | undefined,
+    playedWith: string,
+    playedWithUntil: number,
     // Where its feet were bound the last few times it went somewhere by itself, the latest last: the places it knows.
     visited: Vec3[],
     // Something someone has just done near it, which it means to say a word on, from when it has taken it in until then,

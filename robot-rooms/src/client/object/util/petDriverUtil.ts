@@ -24,6 +24,7 @@ import PetSurroundings from "../../../shared/object/types/petSurroundings";
 import RemoveObjectSignal from "../../../shared/object/types/removeObjectSignal";
 import SetObjectMetadataSignal from "../../../shared/object/types/setObjectMetadataSignal";
 import SetObjectPathSignal from "../../../shared/object/types/setObjectPathSignal";
+import { SpeakerActivityEnumMap } from "../../../shared/object/types/speakerActivity";
 import PetBehaviorUtil, { PET_BLAST_FRIGHT, PET_GUST_FRIGHT,
     PET_TYPING_WAIT_MS } from "../../../shared/object/util/petBehaviorUtil";
 import PetBodyUtil from "../../../shared/object/util/petBodyUtil";
@@ -35,6 +36,7 @@ import PetPathSyncUtil from "../../../shared/object/util/petPathSyncUtil";
 import PetRecordUtil from "../../../shared/object/util/petRecordUtil";
 import PetShownStateUtil from "../../../shared/object/util/petShownStateUtil";
 import PetSurroundingsUtil from "../../../shared/object/util/petSurroundingsUtil";
+import SpeakerActivityUtil from "../../../shared/object/util/speakerActivityUtil";
 import PhysicsManager from "../../../shared/physics/physicsManager";
 import Room from "../../../shared/room/types/room";
 import { RoomTypeEnumMap } from "../../../shared/room/types/roomType";
@@ -42,6 +44,7 @@ import { UNIT_VEC3 } from "../../../shared/system/sharedConstants";
 import VoxelQueryUtil from "../../../shared/voxel/util/voxelQueryUtil";
 
 const PET_TYPE_INDEX = ObjectTypeConfigMap.getIndexByType(PetObjectTypeConfig.objectType);
+const PLAYER_TYPE_INDEX = ObjectTypeConfigMap.getIndexByType("Player");
 // How often each pet takes a beat of its life (see PetBehaviorUtil.update), in seconds, as the server's are given
 // theirs.
 const BEAT_SECONDS = 0.2;
@@ -497,17 +500,26 @@ function forEachDrive(surroundings: PetSurroundings, visit: (drive: PetDrive, se
     drives.forEach((drive, objectId) => visit(drive, PetSurroundingsUtil.seenBy(surroundings, objectId)));
 }
 
-// Something built or changed in the room, which a pet near it may have a word for: the user's own doing, watched from
-// their camera, or someone else's (otherUserID: whose, where this browser can tell).
+// Something built or changed in the room, which draws a pet to watch whoever builds it, or which one near it may have a
+// word for: the user's own doing, watched from their camera, or someone else's (otherUserID: whose, where this browser
+// can tell; else whoever alone is in edit mode, if anyone is).
 function noticeEdit(kind: PetEditKind, at: Vec3, own: boolean, otherUserID: string = ""): void
 {
     const room = (drives.size == 0) ? undefined : getPlayedRoom();
     if (room == undefined)
         return;
-    const byUserID = own ? App.getUser().id : otherUserID;
+    const byUserID = own ? App.getUser().id : (otherUserID.length > 0) ? otherUserID : findOnlyOtherEditor(room);
     const viewFrom = own ? GraphicsManager.getCamera().getWorldPosition(cameraPosTemp) : undefined;
     forEachDrive(PetSurroundingsUtil.observe(room, performance.now()), (drive, seen) => PetBehaviorUtil.noticeEdit(
         drive.behavior, seen, kind, at, byUserID, (viewFrom == undefined) ? undefined : {...viewFrom}));
+}
+
+// Of the others in the room, the one in edit mode, if only one is: "" for none, or for more.
+function findOnlyOtherEditor(room: Room): string
+{
+    const editors = Object.values(room.objectById).filter(obj => obj.objectTypeIndex == PLAYER_TYPE_INDEX
+        && obj.sourceUserID != App.getUser().id && SpeakerActivityUtil.get(obj) == SpeakerActivityEnumMap.Editing);
+    return (editors.length == 1) ? editors[0].sourceUserID : "";
 }
 
 // Only what a room keeps is built: players and pets come and go of themselves.

@@ -1,11 +1,12 @@
-<%_ /* Stands at a folder's own address and sends whoever opens it on to the folder's page, with what followed the
-      address (a `?ref=`, see footer.ejs). The refresh is for a browser that runs no scripts. */ _%>
+<%_ /* Stands at an address whose page is elsewhere (a folder's own, or one a page has left) and sends whoever opens it
+      on, with what followed the address (a `?ref=`, see footer.ejs; a fragment, unless the destination names its own).
+      The refresh is for a browser that runs no scripts. */ _%>
 <!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script>location.replace(<%- JSON.stringify(url) %> + location.search + location.hash);</script>
+<script>(function () { var to = new URL(<%- JSON.stringify(url) %>); to.search = location.search; if (location.hash) to.hash = location.hash; location.replace(to.href); })();</script>
 <meta http-equiv="refresh" content="0; url=<%= url %>">
 <link rel="canonical" href="<%= url %>">
 <title><%= title %></title>

@@ -9,8 +9,9 @@ Every multiplayer room is generated with exactly one door on a boundary wall. Do
 ## Door metadata
 Besides its appearance ([door_design.md](door_design.md)), a door stores:
 - **Label** (and label color): the text on its plate, which, as read (whitespace collapsed), is also the name other doors look it up by. Labels may repeat.
-- **Destination room**: a door with no destination, or one that points at its own room, is locked. A reserved id means "the hubs", and the hub balancer picks one at travel time (see [room_population.md](../networking/room_population.md)). Generated doors use this id, so every room can be left.
+- **Destination room**: a door with no destination, or one that points at its own room, is locked (unless it leads to a web page, below). A reserved id means "the hubs", and the hub balancer picks one at travel time (see [room_population.md](../networking/room_population.md)). Generated doors use this id, so every room can be left.
 - **Destination door label**: which door of the destination room the traveler arrives behind.
+- **Destination web page**: an address that only an admin may set, held to the rule a link said in chat is (`MessageLinkUtil`). A door that has one leads out of the game to that page, whatever room it names.
 - **Door type**: whether the door counts as one of the room's default entrances.
 
 ## Spawning
@@ -29,5 +30,5 @@ Only the arriving page can walk its player out, and a hidden page runs no frames
 ## Door behavior
 - **Collider**: a thin pass-through collider, since the wall behind it already blocks movement.
 - **Enter prompt**: shown only when the player is close, looking toward the door, in front of its face and has line of sight. The cheap checks run first. The line-of-sight check is needed because users may have built in front of the door.
-- **Click**: travels to the destination, or shows a "locked" notice. A door that points at the hubs hands the player to the balancer, which is also how the tutorial ends. For the room's superuser, a click selects the door in edit mode instead.
+- **Click**: travels to the destination room, or shows a "locked" notice. A door that points at the hubs hands the player to the balancer, which is also how the tutorial ends. A door that leads to a web page sends the browser there in the tab the game is in, asking nothing first but what the room editor asks of its unsaved room (`PageLeaveUtil`); an agent, which has no browser to send, is told the address (see [agents.md](../networking/agents.md)). For the room's superuser, a click selects the door in edit mode instead.
 - **Protection**: no cells are reserved around a door. The blocks right behind it cannot be removed while the door hangs on them, and only the room's superuser may remove the door.

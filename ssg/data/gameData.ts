@@ -1,7 +1,8 @@
 import type GameEntry from "../types/gameEntry.ts";
 import { URL_ROBOT_ROOMS } from "../siteConstants.ts";
 
-export const ArcadeData: {
+// The games the library's Games section lists, in its order.
+export const GameData: {
     gameEntries: GameEntry[]
 } = {
     gameEntries: [

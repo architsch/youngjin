@@ -1,20 +1,25 @@
 <%- include(`${ejsPartialRootPath}/common/header.ejs`, {
     title: "ThingsPool - Research Lab for Digital Humanities",
     url: URL_STATIC,
-    pageName: "index",
+    home: true,
 }) %>
 
-<h1>ThingsPool</h1>
-<h3>ThingsPool is an independent research lab which reinvents computer science through the lens of philosophy. We develop unconventional thought experiments and software toys, for the purpose of exploring new ideas in digital humanities.</h3>
-<hr>
-
-<h4>Featured App</h4>
-<div class="imageButtonGroup">
-<p>A world made of virtual rooms, where you can build, explore, and chat. Click "Play" to join! (<a href="<%= URL_STATIC %>/RobotRooms/page.html">More Info</a>)</p>
-<a class="noTextDeco imageButton" href="<%= URL_ROBOT_ROOMS %>" ontouchstart=""><img class="s_image" src="<%= URL_STATIC %>/play.png" alt="Play"></a>
+<%_ /* The building, and over it a button for each of its doors: the door and its signboard as one picture, which the
+      stylesheet places where the building's own picture shows them (see HomeFrontData), so that only the button's
+      glow sets it apart. */ _%>
+<div class="front">
+<div class="frontBuilding">
+<img class="frontPicture" src="<%= URL_STATIC %>/<%= front.dirName %>/building.webp" width="<%= front.width %>" height="<%= front.height %>" alt="<%= front.alt %>" fetchpriority="high">
+<%_ for (const door of front.doors) { _%>
+<a class="noTextDeco frontDoor <%= door.name %>" href="<%= door.url %>" ontouchstart=""><img src="<%= URL_STATIC %>/<%= front.dirName %>/<%= door.name %>.webp" alt="<%= door.alt %>"></a>
+<%_ } _%>
 </div>
+</div>
+
+<h1 class="homeLogo"><img src="<%= URL_STATIC %>/logo_light.png" alt="ThingsPool"></h1>
+<h3>ThingsPool is an independent research lab which reinvents computer science through the lens of philosophy. We develop unconventional thought experiments and software toys, for the purpose of exploring new ideas in digital humanities.</h3>
 
 <h4>Featured Articles</h4>
 <%- include(`${ejsPartialRootPath}/info/featureLinks.ejs`) %>
 
-<%- include(`${ejsPartialRootPath}/common/footer.ejs`) %>
+<%- include(`${ejsPartialRootPath}/common/footer.ejs`, {hideLogo: true}) %>

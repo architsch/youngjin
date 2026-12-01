@@ -15,9 +15,11 @@ export const PET_LINES_ASSET_PATH = "pets/lines.json";
 export const PET_NAME_SLOT = "{name}";
 const MAX_NAME_LENGTH = 20;
 
-// How often a chat, a word to someone or a word on a thing is one about a writing (see PetLineData).
+// How often a chat, a word to someone or a word on a thing is one about a writing (see PetLineData); and how often a
+// word to someone building is a cheer on whatever they do, rather than on what they just did.
 const READING_TALK_CHANCE = 0.15;
 const READING_REMARK_CHANCE = 0.12;
+const CHEER_CHANCE = 0.4;
 // How often an interjection comes before a line, by the line's mood, and a cheer after a glad one (see vary). None
 // comes before a line that already begins with one, nor after one that ends with one or asks something. Never a robot's
 // sound: its voice makes those as it speaks (see PetVoiceUtil).
@@ -59,6 +61,15 @@ const CUE_LINES: {[cue in PetCue]: PetLine[]} = {
     called: [happy("Coming!"), happy("You called?"), happy("Yes? Yes?"), happy("On my way!"), happy("Here I come!"),
         happy("That's me!")],
     wordless: [plain("Hmm?"), plain("Huh?"), happy("Hee hee!"), plain("..."), plain("Mm?"), plain("Oh?")],
+    romp: [happy("Wheee!"), happy("Can't stop me now!"), happy("Zoom, zoom!"), happy("So happy I could spin!"),
+        happy("Look at me go!"), happy("Best day ever!"), happy("Woo-hoo!")],
+    chase: [happy("Ready or not!"), happy("Here I come!"), happy("I'm gonna get you!"), happy("Bet I can catch you!"),
+        happy("Let's play chase!")],
+    tag: [happy("Tag! You're it!"), happy("Got you!"), happy("Gotcha!"), happy("Caught you!"), happy("Tag!")],
+    evade: [happy("Catch me if you can!"), happy("Too slow!"), happy("Can't catch me!"), happy("Run, run, run!"),
+        happy("Not this time!")],
+    dance: [happy("Let's dance!"), happy("Dance with me!"), happy("La la la!"), happy("Twirl!"), happy("Shall we dance?"),
+        happy("Spin, spin!"), happy("We've got moves!")],
 };
 
 // What a pet says to be looked after: each shows the button that does it (see ScreenControlMap).
@@ -122,6 +133,14 @@ const PetLineMap =
         return (pool == undefined || pool.length == 0) ? undefined
             : PetLineMap.vary(pool[pickFresh(`edit:${kind}`, pool.length)]);
     },
+    // A word to someone it watches build: now and then a cheer on whatever they do, else one on what they just did.
+    pickCheer: (kind: PetEditKind): PetLine | undefined =>
+    {
+        const cheers = lines?.cheers ?? [];
+        if (cheers.length > 0 && Math.random() < CHEER_CHANCE)
+            return PetLineMap.vary(cheers[pickFresh("cheers", cheers.length)]);
+        return PetLineMap.pickEditRemark(kind);
+    },
     // A word to someone by name: its owner, or anyone else; now and then one, nameless, about a writing.
     pickPersonRemark: (toOwner: boolean, name: string): PetLine | undefined =>
     {
@@ -176,7 +195,7 @@ const PetLineMap =
     {
         const chat = (lines == undefined) ? [] : [...lines.talks.flat(), ...lines.readingTalks.flat(),
             ...Object.values(lines.objectRemarks).flat(), ...Object.values(lines.readingObjectRemarks).flat(),
-            ...Object.values(lines.editRemarks).flat(), ...lines.readingPersonRemarks,
+            ...Object.values(lines.editRemarks).flat(), ...(lines.cheers ?? []), ...lines.readingPersonRemarks,
             ...[...lines.ownerRemarks, ...lines.strangerRemarks].map(line =>
                 ({text: line.text.replace(PET_NAME_SLOT, "W".repeat(MAX_NAME_LENGTH)), mood: line.mood}))];
         return [...chat, ...Object.values(CUE_LINES).flat(), DYING_LINE, POWERLESS_LINE];

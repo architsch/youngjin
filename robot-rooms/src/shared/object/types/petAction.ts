@@ -29,4 +29,12 @@ export const PetActionEnumMap: Record<string, PetAction> =
     PersonRemark: 12,
     // Turned to someone who spoke to it, by their player's object id, to answer them.
     Chat: 13,
+    // Watching someone build and cheering them on, by their player's object id where it knows whose doing it is.
+    Watch: 14,
+    // Running about for joy.
+    Romp: 15,
+    // A game with another pet, by the object id it shows: chasing it, running from it as it gives chase, or dancing with it.
+    Chase: 16,
+    Evade: 17,
+    Dance: 18,
 }

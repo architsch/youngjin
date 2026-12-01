@@ -474,7 +474,7 @@ export const HELPER_SMALL_TALK: {[personality in Exclude<NpcPersonality, "idle">
                 "My dream is a castle full of hidden passages, behind bookcases and under the stairs.",
                 "Some old houses had hidden back stairs for servants. I'd love to find one!"],
             doors: ["I've been through so many doors here. Every room looks different!",
-                "Behind every door here is a different room. That's why I keep clicking!",
+                "Behind most doors here is a different room. That's why I keep clicking!",
                 "In Dublin, many old houses have front doors painted in bright colors.",
                 "I always wonder where a door leads before I click it. That's half the fun!"],
             lamps: ["I love finding a room lit only by colored lamps. Each one feels different.",

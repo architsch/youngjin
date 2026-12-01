@@ -190,7 +190,7 @@ Stories, satire and what-ifs:
   <link href="https://thingspool.net/essays/page-23.html">read it</link>: an average dragon kidnaps an average princess,
   an average knight slays it, and an average audience says it was good.
 
-Games by Youngjin, on the same website (<link href="https://thingspool.net/arcade.html">play them</link>): Water vs
+Games by Youngjin, on the same website (<link href="https://thingspool.net/library.html#games">play them</link>): Water vs
 Fire (put out every flame in time), Police Chase (escape a closing ring of police cars), SpaceTown (defend a space
 colony from aliens), HuntLand (fight robots, on PC), and ArtRaider (steal art from museums, on Android).
 

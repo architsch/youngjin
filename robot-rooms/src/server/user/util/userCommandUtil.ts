@@ -3,12 +3,13 @@ import UserCommandSignal from "../../../shared/user/types/userCommandSignal";
 import User from "../../../shared/user/types/user";
 import { UserTypeEnumMap } from "../../../shared/user/types/userType";
 import { InventoryItemTypeEnumMap } from "../../../shared/inventory/types/inventoryItemType";
-import { CHEAT_DOLLARS } from "../../../shared/system/sharedConstants";
+import { CHEAT_DOLLARS, CHEAT_PETS } from "../../../shared/system/sharedConstants";
 import EncodableRaw4ByteNumber from "../../../shared/networking/types/encodableRaw4ByteNumber";
 import { IS_PUBLIC_SITE } from "../../system/serverConstants";
 import DBInventoryUtil from "../../db/util/dbInventoryUtil";
 import DBUserUtil from "../../db/util/dbUserUtil";
 import ServerInventoryManager from "../../inventory/serverInventoryManager";
+import PetCheatUtil from "../../object/util/petCheatUtil";
 import UserContext from "../../sockets/types/userContext";
 
 const UserCommandUtil =
@@ -37,6 +38,12 @@ const UserCommandUtil =
                 break;
             case "grantCheatDollars":
                 handleGrantCheatDollars(ctx, words, params);
+                break;
+            case "spawnRandomPets":
+                handleSpawnRandomPets(ctx, words, params);
+                break;
+            case "despawnPets":
+                handleDespawnPets(ctx, params);
                 break;
             default:
                 LogUtil.log("Unknown user command type", {commandType, params}, "high", "error");
@@ -107,6 +114,35 @@ function handleGrantCheatDollars(ctx: UserContext, words: string[], params: User
         return;
     }
     ServerInventoryManager.addItem(ctx, InventoryItemTypeEnumMap.Dollar, dollars);
+}
+
+// The cheat codes for pets, likewise a dev server's and staging's alone, for whoever types them there: pets of random
+// natures put down around them, as many as its word says (CHEAT_PETS, given none), and all of theirs taken away again
+// (see PetCheatUtil).
+function handleSpawnRandomPets(ctx: UserContext, words: string[], params: UserCommandSignal): void
+{
+    if (IS_PUBLIC_SITE)
+    {
+        LogUtil.log("Cheats are not for the live server", {params, userID: ctx.user.id}, "high", "error");
+        return;
+    }
+    const count = (words[1] == undefined) ? CHEAT_PETS : (/^\d+$/.test(words[1]) ? Number(words[1]) : 0);
+    if (count < 1)
+    {
+        LogUtil.log("Cheat pets are not properly specified", {params, userID: ctx.user.id}, "high", "error");
+        return;
+    }
+    PetCheatUtil.spawn(ctx, count);
+}
+
+function handleDespawnPets(ctx: UserContext, params: UserCommandSignal): void
+{
+    if (IS_PUBLIC_SITE)
+    {
+        LogUtil.log("Cheats are not for the live server", {params, userID: ctx.user.id}, "high", "error");
+        return;
+    }
+    PetCheatUtil.despawn(ctx);
 }
 
 export default UserCommandUtil;

@@ -15,6 +15,7 @@ import AddObjectSignal from "../addObjectSignal";
 import { ObjectCategoryEnumMap } from "../objectCategory";
 import ObjectTypeConfig from "./objectTypeConfig";
 import ObjectScaleUtil from "../../util/objectScaleUtil";
+import MessageLinkUtil from "../../util/messageLinkUtil";
 import ObjectTypeConfigMap from "../../maps/objectTypeConfigMap";
 import ObjectTransform from "../objectTransform";
 import Vec3 from "../../../math/types/vec3";
@@ -41,7 +42,8 @@ export const ENTERING_MAX_DURATION = 1.5; // in seconds
 
 const COMPOSITION_CODEC_VERSION = 0;
 
-// Metadata keys the room's superuser may write to a door; anything else is refused.
+// Metadata keys the room's superuser may write to a door (the web page it leads to only if an admin, see
+// ObjectMetadataEntryMap); anything else is refused.
 const editableMetadataKeys = [
     ObjectMetadataKeyEnumMap.InstancedMeshComposition,
     ObjectMetadataKeyEnumMap.Label,
@@ -49,6 +51,7 @@ const editableMetadataKeys = [
     ObjectMetadataKeyEnumMap.LabelFont,
     ObjectMetadataKeyEnumMap.DestinationRoomId,
     ObjectMetadataKeyEnumMap.DestinationDoorLabel,
+    ObjectMetadataKeyEnumMap.DestinationUrl,
     ObjectMetadataKeyEnumMap.DoorType,
 ];
 
@@ -193,6 +196,12 @@ const DoorObjectTypeConfig =
         getDestinationDoorLabel: (obj: AddObjectSignal): string =>
         {
             return obj.metadata[ObjectMetadataKeyEnumMap.DestinationDoorLabel]?.str ?? "";
+        },
+        // The web page the door leads out of the game to, which it then does whatever room it names; "" if none.
+        // Read as it would be stored, since a room file's door holds whatever its file does.
+        getDestinationUrl: (obj: AddObjectSignal): string =>
+        {
+            return MessageLinkUtil.toWebAddress(obj.metadata[ObjectMetadataKeyEnumMap.DestinationUrl]?.str ?? "") ?? "";
         },
         // The floor the door stands on: its origin is at the middle of the stretch of wall it claims.
         getFloorY: (obj: AddObjectSignal): number =>

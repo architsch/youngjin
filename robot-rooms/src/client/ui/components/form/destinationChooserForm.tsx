@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import Button from "../input/button";
 import Text from "../basic/text";
 import FormTextInput from "../input/formTextInput";
+import TextInput from "../input/textInput";
 import List from "../basic/list";
 import App from "../../../app";
 import RoomAPIClient from "../../../networking/client/roomAPIClient";
@@ -12,19 +13,29 @@ import { notificationMessageObservable } from "../../../system/clientObservables
 import { tryStartClientProcess, endClientProcess } from "../../../system/types/clientProcess";
 import Form from "./form";
 import DoorDestinationProps from "../../types/doorDestinationProps";
+import DoorDestinationUtil from "../../util/doorDestinationUtil";
+import { MESSAGE_LINK_ADDRESS_MAX_LENGTH } from "../../../../shared/system/sharedConstants";
 import { roomListDebugEnabledObservable } from "../../../../shared/system/sharedObservables";
 import Spacer from "../basic/spacer";
 
 // Door destination chooser. Lists hubs only (wiring doors into Regular rooms would let strangers into
-// private rooms). Rooms are shown by id (hubs have no owner-given name). Also where admins open a new hub.
+// private rooms). Rooms are shown by id (hubs have no owner-given name). Also where admins open a new hub, and
+// lead the door out of the game instead, to a web page.
+
+const NOT_A_WEB_ADDRESS = `A web page's address starts with https:// and has at most ${MESSAGE_LINK_ADDRESS_MAX_LENGTH} `
+    + "characters.";
 
 export default function DestinationChooserForm({ initialDestinationRoomID, initialDestinationDoorLabel,
-    onChooseRoom, onSetDoorLabel }: DoorDestinationProps)
+    initialDestinationUrl, onChooseRoom, onSetDoorLabel, onSetUrl }: DoorDestinationProps)
 {
     const [hubRooms, setHubRooms] = useState<RoomListEntry[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
     const [destinationRoomID, setDestinationRoomID] = useState<string>(initialDestinationRoomID);
     const [doorLabel, setDoorLabel] = useState<string>(initialDestinationDoorLabel);
+    const [destinationUrl, setDestinationUrl] = useState<string>(initialDestinationUrl);
+    // The address being typed, which the door takes only once it is set.
+    const [typedUrl, setTypedUrl] = useState<string>(initialDestinationUrl);
+    const isAdmin = RoomValidationUtil.userIsAdmin(App.getUser());
 
     const loadHubs = useCallback(async () => {
         setLoading(true);
@@ -71,6 +82,18 @@ export default function DestinationChooserForm({ initialDestinationRoomID, initi
         }
     }, [loadHubs]);
 
+    const applyUrl = () => {
+        const url = DoorDestinationUtil.readUrl(typedUrl);
+        if (url == undefined)
+        {
+            notificationMessageObservable.set(NOT_A_WEB_ADDRESS);
+            return;
+        }
+        setTypedUrl(url);
+        setDestinationUrl(url);
+        onSetUrl(url);
+    };
+
     // The current destination is pinned on top, even if it's not listed (e.g. a removed hub or a
     // Regular room from before hubs-only).
     const listedDestination = hubRooms.find(r => r.id === destinationRoomID);
@@ -91,7 +114,7 @@ export default function DestinationChooserForm({ initialDestinationRoomID, initi
             />}
             loading={loading}
             emptyMessage="No hubs found."
-            additionalClassNames="max-h-64 w-full"
+            additionalClassNames="max-h-64 min-h-10 w-full"
         />
 
         {/* Arrival door label; empty = the room's default entrance. */}
@@ -106,6 +129,22 @@ export default function DestinationChooserForm({ initialDestinationRoomID, initi
             }}
         />
 
+        {/* Set by its button or Enter, not as it is typed: half an address is an address too. Set empty, it is
+            cleared. */}
+        {isAdmin && <div className="flex flex-row items-center gap-1 w-full">
+            <Text content="Web Page:" size="sm" additionalClassNames="shrink-0 whitespace-nowrap"/>
+            <TextInput id="doorUrlInput" size="sm" placeholder="https://..." currValue={typedUrl}
+                setTextInput={setTypedUrl} onEnter={applyUrl} additionalClassNames="flex-1 min-w-0"/>
+            <Button id="setDoorUrlButton" name="Set" size="sm" color="green" additionalClassNames="shrink-0"
+                onClick={applyUrl}/>
+        </div>}
+        {/* As wide as the form already is, never widening it: an address is long. */}
+        {destinationUrl.length > 0 && <div id="doorUrlNote"
+            className="yj-text-xs text-gray-300 w-0 min-w-full text-left wrap-break-word">
+            {`This door leads out of the game, to ${destinationUrl}, whatever room is selected.`
+                + (isAdmin ? "" : " Only an admin changes that.")}
+        </div>}
+
         <Spacer size="sm"/>
         <hr/>
         <Spacer size="sm"/>
@@ -118,7 +157,7 @@ export default function DestinationChooserForm({ initialDestinationRoomID, initi
             </div>
         </div>
 
-        {RoomValidationUtil.userIsAdmin(App.getUser()) && <Button name="Create a New Hub" size="sm"
+        {isAdmin && <Button name="Create a New Hub" size="sm"
             color="green" additionalClassNames="shrink-0" onClick={handleCreateHub}/>}
     </Form>;
 }

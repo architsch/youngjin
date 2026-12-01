@@ -111,6 +111,12 @@ const PetServerUtil =
         records.push({petId: pet.objectId, identity: PetIdentityUtil.getObjectIdentity(pet), needs: PetNeedsUtil.getFresh()});
         keep(room, ctx.user.id, records, -price);
     },
+    // A user's record without the pets of these ids, for nothing (see PetCheatUtil): their browser brings none of them
+    // in again.
+    unlist: (room: Room, userID: string, petIds: string[]): void =>
+    {
+        keep(room, userID, PetOwnerUtil.getRecords(room, userID).filter(record => !petIds.includes(record.petId)), 0);
+    },
     // The object, if removing it is its owner selling a pet (see sell).
     findPetSoldBy: (user: User, room: Room, objectId: string): AddObjectSignal | undefined =>
     {

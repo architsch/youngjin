@@ -9,8 +9,8 @@ Besides these, only `README.md`, the license files, `CLAUDE.md`, `/.claude` and 
 
 ## The Website
 
-- **`/public`** - The site as GitHub Pages serves it. Each library list and arcade game is a folder holding the `source.txt` its pages are built from (the author's alone, see *Project Rules*), its pictures and the pages themselves; the home page, the feeds, the sitemap and the stylesheet are beside them. Robot Rooms' own build writes two folders here, `/app/assets` (what the game loads from the site) and `/error` (its error pages), and `/RobotRooms/skill.md`, beside its page, is the manual for the AI agents that play it (`/skill.md`, its old address, only points there).
-- **`/ssg`** - The generator of the site's pages: TypeScript that Node runs as it is, with a `package.json` of its own (`npm ci` there once). `data/` lists the library's lists, the arcade's games and the topic feeds; `builder/` turns each source into pages, the feeds and the sitemap; `style/` holds the stylesheet; `tests/` its tests.
+- **`/public`** - The site as GitHub Pages serves it. Each library list and game is a folder holding the `source.txt` its pages are built from (the author's alone, see *Project Rules*), its pictures and the pages themselves; the home page, the feeds, the sitemap and the stylesheet are beside them, and `/front` holds the pictures of the building the home page shows, whose two doors lead to Robot Rooms and to the library (which lists the games too). Robot Rooms' own build writes two folders here, `/app/assets` (what the game loads from the site) and `/error` (its error pages), and `/RobotRooms/skill.md`, beside its page, is the manual for the AI agents that play it (`/skill.md`, its old address, only points there).
+- **`/ssg`** - The generator of the site's pages: TypeScript that Node runs as it is, with a `package.json` of its own (`npm ci` there once). `data/` lists the library's lists, its games and the topic feeds, and places the doors on the home page's building; `builder/` turns each source into pages, the feeds and the sitemap; `style/` holds the stylesheet; `tests/` its tests.
   - **`/ssg/views`** - Its EJS templates: `/page/static` (one for each kind of page), `/page/development` (the page the site's styles are tried on), `/partial`.
 
 Its commands run in `/ssg`:
@@ -31,8 +31,9 @@ Before a commit, the site is built there when a source, a template or the genera
 - `LICENSE-CONTENT.md` - Terms for the written and illustrated works, which are all rights reserved
 - `THIRD-PARTY-NOTICES.md` - Bundled third-party assets and dependency licenses
 - `NOTICE` - Apache-2.0 attribution notice, pointing at the two files above
-- `ssg/data/libraryData.ts`, `ssg/data/arcadeData.ts` - The library's lists and the arcade's games, each naming its folder in `/public`
-- `ssg/views/page/static/index.ejs`, `ssg/views/partial/common/header.ejs` - The home page, and the head every page of the site shares (its default description and keywords)
+- `ssg/data/libraryData.ts`, `ssg/data/gameData.ts` - The library's lists and its games, each naming its folder in `/public`
+- `ssg/views/page/static/index.ejs`, `ssg/data/homeFrontData.ts` - The home page, and its building: the picture's size and each door's place on it
+- `ssg/views/partial/common/header.ejs`, `ssg/views/partial/common/footer.ejs` - The head every page of the site shares (its default description and keywords), and the foot, with the logo that leads home
 
 ## Project Rules
 
@@ -40,5 +41,5 @@ Each rule is binding as written. Its page in `.claude/rules/`, loaded along with
 
 - **The License Files Must Describe What Actually Ships** ([`license-files.md`](.claude/rules/license-files.md)): when the set of things that ship changes, `LICENSE-CONTENT.md` and `THIRD-PARTY-NOTICES.md` change in the same commit. A copyleft or source-available dependency is the user's decision; `LICENSE` is never edited.
 - **Source Changes Go Through the File-Editing Tools** ([`source-edits.md`](.claude/rules/source-edits.md)): every file created or modified under `robot-rooms/src/` or `ssg/` is written with Edit or Write, never by a shell command.
-- **Page Sources Are the Author's Alone** ([`page-sources.md`](.claude/rules/page-sources.md)): the `source.txt` that each library and arcade page under `public/` is built from is never edited, overwritten, moved or deleted; a deny rule, a hook and a sandbox around every shell command, all set in `.claude/settings.json`, enforce it.
+- **Page Sources Are the Author's Alone** ([`page-sources.md`](.claude/rules/page-sources.md)): the `source.txt` that each library and game page under `public/` is built from is never edited, overwritten, moved or deleted; a deny rule, a hook and a sandbox around every shell command, all set in `.claude/settings.json`, enforce it.
 - **Code Comment Guidelines** ([`code-comments.md`](.claude/rules/code-comments.md)): default to no comment; one says only what the code cannot, in a line or two.

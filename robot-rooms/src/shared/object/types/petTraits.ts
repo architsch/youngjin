@@ -3,7 +3,7 @@
 // admin, who picks the sign of a pet a room keeps.
 export default interface PetTraits
 {
-    // How much it keeps near its owner and takes notice of what they do.
+    // How much it keeps near people, its owner above all, and takes notice of what they do.
     dependence: number;
     // How much it would rather talk with other pets than to itself.
     sociability: number;

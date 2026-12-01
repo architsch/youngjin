@@ -32,7 +32,7 @@ It fails in one of two directions, and both are public:
    attached. Keep the license file it came with beside the asset, and add a row to
    `THIRD-PARTY-NOTICES.md` naming the author and the license. **Never add an asset whose terms are
    unknown**; "found on the internet" is not a license.
-3. **A new `public/` directory** — a library section, a dev-log year, an arcade entry — is *content*.
+3. **A new `public/` directory** — a library section, a dev-log year, a game's page — is *content*.
    It is all rights reserved, and it belongs in the illustrative list in `LICENSE-CONTENT.md`.
 4. **A new code directory**, at the repository's root (a project beside `robot-rooms/`) or at the top
    of `robot-rooms/`, belongs in the "What Apache-2.0 covers" table in `LICENSE-CONTENT.md`, so the

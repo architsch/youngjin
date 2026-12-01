@@ -52,7 +52,7 @@ Concretely, it covers:
 - **Illustrations, cartoons and photographs** — including `public/illustrations/`
   (2009–2014) and `public/cartoons/` (2011–2015), and any image accompanying a
   library post.
-- **The arcade showcase pages** — the descriptions, screenshots and banners of the
+- **The games' showcase pages** — the descriptions, screenshots and banners of the
   games under `public/ArtRaider/`, `public/HuntLand/`, `public/PoliceChase/`,
   `public/RobotRooms/` (but for the agents' manual in it, above), `public/SpaceTown/`
   and `public/Water-vs-Fire/`.
@@ -86,7 +86,10 @@ The other photographs in `2/` are ThingsPool's own, covered above as original
 game artwork, as are the photographs in `1/` whose entries name thingspool as
 their author, with their samples and parked copies under `robot-rooms/dev/assets/`.
 (`robot-rooms/dev/assets/pictures/1/` also holds copies of the paintings under
-`public/app/assets/pictures/1/`, which keep those images' terms.) See
+`public/app/assets/pictures/1/`, which keep those images' terms.) So are the
+pictures of the building on the site's home page, under `public/front/`, which are
+made from an engraving of 1855 in the public domain and three photographs of
+doors used under the Unsplash License. See
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for the full list.
 
 ## In short

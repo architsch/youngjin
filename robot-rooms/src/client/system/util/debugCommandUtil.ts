@@ -14,7 +14,7 @@ import AdminPrefsUtil from "../../../shared/object/util/adminPrefsUtil";
 import { RoomTypeEnumMap } from "../../../shared/room/types/roomType";
 import ParticleDebugUtil from "../../graphics/particle/util/particleDebugUtil";
 import RoomValidationUtil from "../../../shared/room/util/roomValidationUtil";
-import { CHEAT_DOLLARS } from "../../../shared/system/sharedConstants";
+import { CHEAT_DOLLARS, CHEAT_PETS } from "../../../shared/system/sharedConstants";
 import RoomEditorUtil from "../../singlePlayer/util/roomEditorUtil";
 import ClientInventoryManager from "../../inventory/clientInventoryManager";
 import PetDriverUtil from "../../object/util/petDriverUtil";
@@ -33,6 +33,10 @@ const PET_NEED_NAMES: (keyof PetNeeds)[] = ["health", "energy", "anger", "horror
 // this range (see petDrawnWidthsObservable).
 const PET_WIDTH_COMMAND_PATTERN = /^petscale\s+(.+?)\s+(\d+(?:\.\d+)?)$/;
 const PET_WIDTH_PERCENT_RANGE = [1, 1000];
+// "spawn pets", or "spawn pets N": pets of random natures put down around the user for nothing, CHEAT_PETS of them or N;
+// and "despawn pets": all of theirs taken away again (see PetCheatUtil).
+const SPAWN_PETS_COMMAND_PATTERN = /^spawn pets(?:\s+(\d+))?$/;
+const DESPAWN_PETS_COMMAND = "despawn pets";
 
 // The debug panel's commands (see DebugStats), each run by the text typed for it.
 const DebugCommandUtil =
@@ -60,6 +64,19 @@ const DebugCommandUtil =
             const numPets = PetDriverUtil.setNeeds(needs);
             notificationMessageObservable.set(`Pets: ${numPets} set to ` + Object.entries(needs)
                 .map(([name, share]) => `${name} ${Math.round(100 * share)}%`).join(", ") + ".");
+            return;
+        }
+        // Likewise: pets for trying what they do among many, which the server puts down and takes away.
+        const numPetsToSpawn = getNumPetsToSpawn(command);
+        if (numPetsToSpawn != undefined && !App.isPublicSite())
+        {
+            sendPetCheat(`spawnRandomPets ${numPetsToSpawn}`,
+                `Spawn pets: up to ${numPetsToSpawn} of random natures around you.`);
+            return;
+        }
+        if (command == DESPAWN_PETS_COMMAND && !App.isPublicSite())
+        {
+            sendPetCheat("despawnPets", "Despawn pets: all of yours taken away.");
             return;
         }
         // Anywhere: it changes only what this browser draws.
@@ -124,6 +141,30 @@ function grantCheatDollars(multiplier: number): void
     }
     SocketsClient.emitUserCommandSignal(new UserCommandSignal(`grantCheatDollars ${multiplier}`));
     notificationMessageObservable.set(`Rosebud: +$${dollars}.`);
+}
+
+// N in "spawn pets N", CHEAT_PETS for a bare "spawn pets", undefined for anything else, N being a whole number from 1 up.
+function getNumPetsToSpawn(command: string): number | undefined
+{
+    const match = SPAWN_PETS_COMMAND_PATTERN.exec(command);
+    if (!match)
+        return undefined;
+    const count = (match[1] == undefined) ? CHEAT_PETS : Number(match[1]);
+    return (count >= 1) ? count : undefined;
+}
+
+// "spawn pets" and "despawn pets" debug commands: the server's to carry out (refused there on the live server too), in a
+// multiplayer room, which pets live in alone.
+function sendPetCheat(message: string, notice: string): void
+{
+    const room = App.getCurrentRoom();
+    if (room == undefined || room.roomType == RoomTypeEnumMap.SinglePlayer)
+    {
+        notificationMessageObservable.set("Pets live only in multiplayer rooms.");
+        return;
+    }
+    SocketsClient.emitUserCommandSignal(new UserCommandSignal(message));
+    notificationMessageObservable.set(notice);
 }
 
 // "petscale" debug command: kept by the name, for pets of it that come in later too.

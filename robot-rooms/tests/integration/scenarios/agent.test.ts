@@ -37,7 +37,7 @@ import AgentCameraUtil, { TOKEN_BYTES as CAMERA_TOKEN_BYTES } from "../../../src
 import { SECRET_BYTES as KEY_SECRET_BYTES } from "../../../src/server/agent/util/agentKeyUtil";
 import AgentAccountUtil from "../../../src/server/agent/util/agentAccountUtil";
 import AgentPresenceUtil from "../../../src/server/agent/util/agentPresenceUtil";
-import AgentToolUtil, { MEETING_DISTANCE } from "../../../src/server/agent/util/agentToolUtil";
+import AgentToolUtil, { MEETING_DISTANCE, WEB_PAGE_DOOR_NOTE } from "../../../src/server/agent/util/agentToolUtil";
 import AgentTypingUtil from "../../../src/server/agent/util/agentTypingUtil";
 import AgentRoomSettingsUtil from "../../../src/server/agent/util/agentRoomSettingsUtil";
 import AgentAppearanceUtil from "../../../src/server/agent/util/agentAppearanceUtil";
@@ -187,6 +187,8 @@ const OTHER_HUB_ID = "hubBBBBBBBBBBBBBBBBB";
 const REGULAR_ID = "roomCCCCCCCCCCCCCCCC";
 const MISSING_ID = "roomDDDDDDDDDDDDDDDD";
 const HOME_ID = "homeEEEEEEEEEEEEEEEE";
+// A web page a door may lead out of the game to, as a browser writes its address.
+const WEB_PAGE = "https://thingspool.net/library.html";
 
 // The site's folder, and in it the agents' manual, at the address agents are given.
 const PUBLIC_DIR = path.resolve(__dirname, "../../../../public");
@@ -1798,7 +1800,7 @@ describe("AI agents", () => {
         it("typing holds the pet the agent faces, which look shows turned to it, and its line is then for that pet", async () => {
             const agent = await arriveAgent("Keeper");
             agent.inventory[DOLLAR] = PET_PRICE_DOLLARS;
-            // (One that depends on its owner little goes after nobody, wherever they came in.)
+            // (One that depends on people little lets them get farthest before it goes after them.)
             const {id} = (await AgentPetUtil.generate(agent, {name: "Rex", on: FLOOR, dependence: "low"}) as any).generated;
             stepPets(5);
             const roomID = ServerRoomManager.currentRoomIDByUserID[agent.user.id];
@@ -2344,6 +2346,37 @@ describe("AI agents", () => {
             expect((await AgentToolUtil.useDoor(agent, "no-such-door") as any).error).toMatch(/no door/);
         });
 
+        it("look gives a door that leads out of the game by its web page's address, and use_door tells that address "
+            + "and leaves the agent where it stands", async () => {
+            harness.seedHub(OTHER_HUB_ID);
+            const agent = await arriveAgent("Bot-1");
+            flush(5);
+            const door = ServerRoomManager.roomRuntimeMemories[HUB_ID].room.objectById[ENTRANCE_DOOR_OBJECT_ID];
+            // The page, whatever room the door names: another, or none (which would lock it).
+            for (const roomID of [OTHER_HUB_ID, ""])
+            {
+                door.metadata[ObjectMetadataKeyEnumMap.DestinationRoomId] = new EncodableByteString(roomID);
+                door.metadata[ObjectMetadataKeyEnumMap.DestinationUrl] = new EncodableByteString(WEB_PAGE);
+                const stoodAt = positionOf(agent);
+
+                expect((AgentToolUtil.look(agent) as any).doors).toEqual([expect.objectContaining({
+                    id: ENTRANCE_DOOR_OBJECT_ID, leadsTo: WEB_PAGE})]);
+
+                const result = await flushUntil(AgentToolUtil.useDoor(agent, ENTRANCE_DOOR_OBJECT_ID)) as any;
+
+                expect(result).toEqual({error: WEB_PAGE_DOOR_NOTE, webPage: WEB_PAGE});
+                expect(currentRoomID(agent)).toBe(HUB_ID);
+                expect(positionOf(agent)).toEqual(stoodAt);
+            }
+
+            // Cleared, the door leads to its room again.
+            door.metadata[ObjectMetadataKeyEnumMap.DestinationRoomId] = new EncodableByteString(OTHER_HUB_ID);
+            door.metadata[ObjectMetadataKeyEnumMap.DestinationUrl] = new EncodableByteString("");
+            expect((AgentToolUtil.look(agent) as any).doors).toEqual([expect.objectContaining({leadsTo: OTHER_HUB_ID})]);
+            expect((await flushUntil(AgentToolUtil.useDoor(agent, ENTRANCE_DOOR_OBJECT_ID)) as any).room?.id)
+                .toBe(OTHER_HUB_ID);
+        });
+
         it("look leaves out doors that lead nowhere, but in the agent's own room, where it may set where they lead",
             async () => {
             const owner = await agentWithOwnRoom("Owner", HOME_ID);
@@ -2839,6 +2872,41 @@ describe("AI agents", () => {
             waitOutTripThrottle();
             const through = await flushUntil(AgentToolUtil.useDoor(agent, door.id)) as any;
             expect(through.room?.id).toBe(REGULAR_ID);
+        });
+
+        it("an agent's door leads to no web page, which is an admin's to set, and one an admin led out stays so", async () => {
+            harness.seedRoom(REGULAR_ID, RoomTypeEnumMap.Regular);
+            const agent = await agentWithOwnRoom("Host", HOME_ID);
+            const wall: AgentFace = {row: 1, column: 40, layer: 0, side: "south"};
+
+            expect((await AgentObjectUtil.addObject(agent, {type: "door", on: wall, destination: WEB_PAGE}) as any).error)
+                .toMatch(/Only an admin leads a door out of the game/);
+            const door = (await AgentObjectUtil.addObject(agent, {type: "door", on: wall, destination: REGULAR_ID}) as any)
+                .added;
+            expect((await AgentObjectUtil.editObject(agent, {id: door.id, destination: WEB_PAGE}) as any).error)
+                .toMatch(/Only an admin leads a door out of the game/);
+            // Nor by the signal a browser would send for one, which sets what a door's owner may: its owner is no admin.
+            const stored = roomOf(agent).objectById[door.id];
+            const send = (key: number, value: string) => dispatchAs(agent, "setObjectMetadataSignal",
+                new SetObjectMetadataSignal(HOME_ID, door.id, key, value));
+            await send(ObjectMetadataKeyEnumMap.DestinationDoorLabel, "Garden");
+            await send(ObjectMetadataKeyEnumMap.DestinationUrl, WEB_PAGE);
+            expect(DoorObjectTypeConfig.util.getDestinationDoorLabel(stored)).toBe("Garden");
+            expect(DoorObjectTypeConfig.util.getDestinationUrl(stored)).toBe("");
+
+            // Once an admin has led it out, a room given it would change nothing, and the agent is told so.
+            stored.metadata[ObjectMetadataKeyEnumMap.DestinationUrl] = new EncodableByteString(WEB_PAGE);
+            for (const edit of [{destination: "hub"}, {arriveAt: "Garden"}])
+            {
+                expect((await AgentObjectUtil.editObject(agent, {id: door.id, ...edit}) as any).error)
+                    .toMatch(/goes on leading there/);
+            }
+            expect(DoorObjectTypeConfig.util.getDestinationRoomId(stored)).toBe(REGULAR_ID);
+            expect((AgentToolUtil.look(agent) as any).doors).toContainEqual(expect.objectContaining({id: door.id,
+                leadsTo: WEB_PAGE}));
+            // What else is its owner's to change still is.
+            expect((await AgentObjectUtil.editObject(agent, {id: door.id, text: "Library"}) as any).edited)
+                .toEqual(expect.objectContaining({text: "Library"}));
         });
 
         it("in its own room an agent keeps parts of it with zones, and others are refused there", async () => {
@@ -3480,6 +3548,10 @@ describe("AI agents", () => {
                     expect(instructions).toContain(number);
                 // No account is deleted for being away, and they are told so.
                 expect(instructions).toContain("your room and what you built stay, however long you are away");
+                // A door that leads out of the game takes a browser, so they are told what it gives them instead.
+                expect(instructions).toMatch(/led out of the game, to a web page \(its leadsTo in look is the page's address\)/);
+                expect(instructions).toContain("use_door only tells you the address");
+                expect(listed.find(tool => tool.name == "use_door")?.description).toContain("(webPage)");
                 // Connector directories refuse servers that send the model to outside instructions or have it ask
                 // its user for visits, so the manual is offered to whoever runs the agent, as information.
                 expect(client.getInstructions()).toContain(`The manual, for whoever runs you:\n${AGENT_MANUAL_URL}\n`);

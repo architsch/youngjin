@@ -5,7 +5,7 @@ import type AtomFeedBuilder from "../atomFeedBuilder.ts";
 import type GameEntry from "../../types/gameEntry.ts";
 import { URL_STATIC } from "../../siteConstants.ts";
 
-export default class ArcadeGamePageBuilder
+export default class GamePageBuilder
 {
     private sitemapBuilder: SitemapBuilder;
     private atomFeedBuilder: AtomFeedBuilder;
@@ -90,7 +90,7 @@ export default class ArcadeGamePageBuilder
             contentLines.push(entry.videoTag);
         }
 
-        await FileUtil.write(relativeURL, await EJSUtil.createStaticHTMLFromEJS("page/static/arcadeGame.ejs", {
+        await FileUtil.write(relativeURL, await EJSUtil.createStaticHTMLFromEJS("page/static/gamePage.ejs", {
             entry, relativeURL, description, keywords, playLinkImagePath, content: contentLines.join("\n")
         }));
         // An address cut back to the folder (as from a file beside the page) would otherwise find no page.

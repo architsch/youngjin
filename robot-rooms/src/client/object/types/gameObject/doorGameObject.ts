@@ -6,6 +6,7 @@ import PlayerProximityDetector from "../../components/playerProximityDetector";
 import { notificationMessageObservable } from "../../../system/clientObservables";
 import SocketsClient from "../../../networking/client/socketsClient";
 import RoomEditorUtil from "../../../singlePlayer/util/roomEditorUtil";
+import PageLeaveUtil from "../../../system/util/pageLeaveUtil";
 import RequestRoomChangeSignal from "../../../../shared/room/types/requestRoomChangeSignal";
 import DoorObjectTypeConfig from "../../../../shared/object/types/objectTypeConfig/doorObjectTypeConfig";
 import App from "../../../app";
@@ -41,11 +42,17 @@ export default class DoorGameObject extends GameObject
         return true;
     }
 
-    // Travels through the door (also the admin's "Enter" button). A missing destination, or one
-    // naming the current room, is shown as locked. The hub keyword resolves on the server
-    // (see RoomPickerUtil).
+    // Travels through the door (also the admin's "Enter" button): out of the game, if it leads to a web page.
+    // Otherwise a missing destination, or one naming the current room, is shown as locked. The hub keyword
+    // resolves on the server (see RoomPickerUtil).
     enter()
     {
+        const destinationUrl = DoorObjectTypeConfig.util.getDestinationUrl(this.params);
+        if (destinationUrl.length > 0)
+        {
+            RoomEditorUtil.askBeforeLeaving(() => PageLeaveUtil.leaveFor(destinationUrl));
+            return;
+        }
         const destinationRoomID = DoorObjectTypeConfig.util.getDestinationRoomId(this.params);
         if (destinationRoomID.length == 0 || destinationRoomID == App.getCurrentRoom()?.id)
         {

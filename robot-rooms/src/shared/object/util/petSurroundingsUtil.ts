@@ -9,6 +9,7 @@ import PetBodyUtil from "./petBodyUtil";
 import PetIdentityUtil from "./petIdentityUtil";
 import PetOwnerUtil from "./petOwnerUtil";
 import PetShownStateUtil from "./petShownStateUtil";
+import SpeakerActivityUtil from "./speakerActivityUtil";
 
 // A room as the pets played in it find it (see PetSurroundings), read from the room as whoever plays them holds it.
 const PetSurroundingsUtil =
@@ -30,7 +31,8 @@ const PetSurroundingsUtil =
             else if (obj.objectTypeIndex == playerTypeIndex && !AdminPrefsUtil.isGhost(obj))
             {
                 people.push({userID: obj.sourceUserID, name: obj.sourceUserName, objectId,
-                    at: VoxelPathUtil.feetOf(obj.transform.pos)});
+                    at: VoxelPathUtil.feetOf(obj.transform.pos),
+                    playing: SpeakerActivityUtil.isInPlay(SpeakerActivityUtil.get(obj))});
             }
         }
         return {now, roomID: room.id, voxels: room.voxelGrid.voxels, objectById: room.objectById, pets, people};

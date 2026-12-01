@@ -8,7 +8,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import EJSUtil from "./util/ejsUtil.ts";
 import { SOURCE_FILE_NAME } from "./util/fileUtil.ts";
-import { ArcadeData } from "./data/arcadeData.ts";
+import { GameData } from "./data/gameData.ts";
 import { PUBLIC_DIR, URL_STATIC, VIEWS_DIR } from "./siteConstants.ts";
 
 // Clear of the game's dev server and its editors (3000 to 3300).
@@ -106,7 +106,7 @@ export function createPreviewServer(options: {rebuild?: boolean} = {}): http.Ser
             if (requestPath == TEST_UI_PATH)
             {
                 const html = await EJSUtil.createStaticHTMLFromEJS("page/development/test_ui.ejs",
-                    {gameEntries: ArcadeData.gameEntries});
+                    {gameEntries: GameData.gameEntries});
                 send(res, 200, CONTENT_TYPES[".html"], postProcessHTML(html, origin));
                 return;
             }

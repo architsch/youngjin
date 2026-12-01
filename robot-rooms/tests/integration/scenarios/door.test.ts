@@ -40,9 +40,10 @@ import ColorUtil from "../../../src/shared/math/util/colorUtil";
 import Vec3 from "../../../src/shared/math/types/vec3";
 import ObjectAttachmentUtil from "../../../src/shared/object/util/objectAttachmentUtil";
 import { COLLISION_LAYER_HEIGHT, GENERATED_WALL_THICKNESS, GRAVITY_SPEED,
-    LABEL_COLOR_PALETTE_NAME, INITIAL_MULTI_PLAYER_ENTRANCE_POS, MAX_ROOM_X, MAX_ROOM_Z, NUM_COLLISION_LAYERS,
-    NUM_VOXEL_COLS, NUM_VOXEL_ROWS, OBJECT_LABEL_MAX_LENGTH, SANDBOX_SINGLE_PLAYER_MODE, STOREY_FLOOR_COLLISION_LAYER,
-    TUTORIAL_SINGLE_PLAYER_MODE, UNIT_VEC3, VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
+    LABEL_COLOR_PALETTE_NAME, INITIAL_MULTI_PLAYER_ENTRANCE_POS, MAX_ROOM_X, MAX_ROOM_Z, MESSAGE_LINK_ADDRESS_MAX_LENGTH,
+    NUM_COLLISION_LAYERS, NUM_VOXEL_COLS, NUM_VOXEL_ROWS, OBJECT_LABEL_MAX_LENGTH, SANDBOX_SINGLE_PLAYER_MODE,
+    SITE_URL, STOREY_FLOOR_COLLISION_LAYER, TUTORIAL_SINGLE_PLAYER_MODE, UNIT_VEC3,
+    VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
 import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
 import VoxelUpdateUtil from "../../../src/shared/voxel/util/voxelUpdateUtil";
 
@@ -63,6 +64,9 @@ const MEMBER = makeUser("a-member", UserTypeEnumMap.Member);
 const GUEST = makeUser("a-guest", UserTypeEnumMap.Guest);
 // Ownership is the user naming the room as their own.
 const OWNER = makeUser("an-owner", UserTypeEnumMap.Member, "regular");
+
+// A web page a door may lead out of the game to, as a browser writes its address.
+const WEB_PAGE = `${SITE_URL}/library.html`;
 
 // A door on the boundary wall, well clear of the room's existing one.
 function makeDoorSignal(room: Room, sourceUser: User, objectId: string = "new-door"): AddObjectSignal
@@ -214,6 +218,7 @@ describe("door permissions", () => {
                 expect(canSet(ObjectMetadataKeyEnumMap.LabelColor, "3")).toBe(true);
                 expect(canSet(ObjectMetadataKeyEnumMap.DestinationRoomId, "some-room")).toBe(true);
                 expect(canSet(ObjectMetadataKeyEnumMap.DestinationDoorLabel, "Back Door")).toBe(true);
+                expect(canSet(ObjectMetadataKeyEnumMap.DestinationUrl, WEB_PAGE)).toBe(true);
                 expect(canSet(ObjectMetadataKeyEnumMap.DoorType,
                     `${DoorTypeEnumMap.DefaultEntrance}`)).toBe(true);
                 expect(canSet(ObjectMetadataKeyEnumMap.InstancedMeshComposition, getLooks("Door")[1].stored)).toBe(true);
@@ -223,6 +228,44 @@ describe("door permissions", () => {
                 // A door displays no picture and says nothing, so neither key means anything on one.
                 expect(canSet(ObjectMetadataKeyEnumMap.ImagePath, "some/image.webp")).toBe(false);
                 expect(canSet(ObjectMetadataKeyEnumMap.SentMessage, "hello")).toBe(false);
+            },
+        });
+    });
+
+    it("lets only an admin lead a door out of the game, to a web page, and only where the door is theirs to edit", async () => {
+        await runScenario({
+            name: "a door's web page",
+            rooms: [EMPTY_HUB, EMPTY_REGULAR],
+            users: [userAtCenter("hub"), userAtCenter("regular")],
+            assertions: () => {
+                const hub = ServerRoomManager.roomRuntimeMemories["hub"].room;
+                const regular = ServerRoomManager.roomRuntimeMemories["regular"].room;
+                const canSet = (user: User, room: Room, key: number, value: string) =>
+                    ObjectUpdateUtil.canSetObjectMetadata(user, room,
+                        new SetObjectMetadataSignal(room.id, getEntranceDoor(room).objectId, key, value));
+                const canLeadOut = (user: User, room: Room) => canSet(user, room, ObjectMetadataKeyEnumMap.DestinationUrl, WEB_PAGE);
+
+                expect(canLeadOut(ADMIN, hub)).toBe(true);
+                for (const user of [MEMBER, GUEST])
+                    expect(canLeadOut(user, hub)).toBe(false);
+
+                // A room's owner wires its doors to rooms, but not out of the game; nor does an admin there, whose
+                // room it isn't.
+                expect(canSet(OWNER, regular, ObjectMetadataKeyEnumMap.DestinationRoomId, "some-room")).toBe(true);
+                for (const user of [OWNER, ADMIN, MEMBER, GUEST])
+                    expect(canLeadOut(user, regular)).toBe(false);
+                // Clearing one is setting it too.
+                expect(canSet(OWNER, regular, ObjectMetadataKeyEnumMap.DestinationUrl, "")).toBe(false);
+
+                // Nor does a door come with a web page its user couldn't give it.
+                const withWebPage = (room: Room, user: User) => {
+                    const door = makeDoorSignal(room, user);
+                    door.metadata[ObjectMetadataKeyEnumMap.DestinationUrl] = new EncodableByteString(WEB_PAGE);
+                    return door;
+                };
+                expect(ObjectUpdateUtil.canAddObject(OWNER, regular, makeDoorSignal(regular, OWNER))).toBe(true);
+                expect(ObjectUpdateUtil.canAddObject(OWNER, regular, withWebPage(regular, OWNER))).toBe(false);
+                expect(ObjectUpdateUtil.canAddObject(ADMIN, hub, withWebPage(hub, ADMIN))).toBe(true);
             },
         });
     });
@@ -267,6 +310,34 @@ describe("what a door makes of the values it is handed", () => {
             expect(preprocess(nonsense)).toBe("0");
     });
 
+    it("keeps the web page a door leads to as a browser writes its address, and anything else as none", () => {
+        const preprocess = (value: string) => ObjectMetadataEntryMap.preprocess(
+            ObjectMetadataKeyEnumMap.DestinationUrl, value);
+
+        expect(preprocess(WEB_PAGE)).toBe(WEB_PAGE);
+        expect(preprocess("  HTTPS://ThingsPool.net/library.html  ")).toBe(WEB_PAGE);
+        expect(preprocess("http://example.com")).toBe("http://example.com/");
+        expect(preprocess("www.example.com/a page")).toBe("https://www.example.com/a%20page");
+
+        // Only a page on the web: no other scheme, no address without a site, none that carries a sign-in.
+        for (const other of ["", "   ", "library.html", "/library.html", "thingspool.net", "javascript:alert(1)",
+            "data:text/html,hello", "ftp://example.com/file", "mailto:someone@example.com", "https://",
+            "https://someone:secret@example.com/"])
+        {
+            expect(preprocess(other), other).toBe("");
+        }
+
+        // As long as a link's address may be (see MessageLinkUtil), and no longer.
+        const root = "https://example.com/";
+        const longest = root + "a".repeat(MESSAGE_LINK_ADDRESS_MAX_LENGTH - root.length);
+        expect(preprocess(longest)).toBe(longest);
+        expect(preprocess(`${longest}a`)).toBe("");
+
+        // Stored again, it stays as it is.
+        for (const address of [WEB_PAGE, "www.example.com/a page", longest])
+            expect(preprocess(preprocess(address))).toBe(preprocess(address));
+    });
+
     it("reads an unlettered door's ink as the color its type is lettered in", async () => {
         await runScenario({
             name: "default label color",
@@ -301,7 +372,41 @@ describe("what a door makes of the values it is handed", () => {
                 expect(LabelTextUtil.getText(bare)).toBe("");
                 expect(DoorObjectTypeConfig.util.getDestinationRoomId(bare)).toBe("");
                 expect(DoorObjectTypeConfig.util.getDestinationDoorLabel(bare)).toBe("");
+                expect(DoorObjectTypeConfig.util.getDestinationUrl(bare)).toBe("");
                 expect(DoorObjectTypeConfig.util.getDoorType(bare)).toBe(DoorTypeEnumMap.CustomEntrance);
+            },
+        });
+    });
+
+    it("keeps the web page an admin gives a door beside the room it names, and gives it up when cleared", async () => {
+        await runScenario({
+            name: "a door led out of the game",
+            rooms: [EMPTY_HUB],
+            users: [userAtCenter("hub")],
+            assertions: () => {
+                const room = ServerRoomManager.roomRuntimeMemories["hub"].room;
+                const door = getEntranceDoor(room);
+                const roomID = DoorObjectTypeConfig.util.getDestinationRoomId(door);
+                const set = (value: string) => ObjectUpdateUtil.setObjectMetadata(ADMIN, room,
+                    new SetObjectMetadataSignal(room.id, door.objectId, ObjectMetadataKeyEnumMap.DestinationUrl, value));
+
+                expect(set("www.thingspool.net/library.html")).toBe(true);
+                expect(DoorObjectTypeConfig.util.getDestinationUrl(door)).toBe("https://www.thingspool.net/library.html");
+                expect(DoorObjectTypeConfig.util.getDestinationRoomId(door)).toBe(roomID);
+
+                // What is no web page's address clears it, as an empty one does.
+                expect(set("not an address")).toBe(true);
+                expect(DoorObjectTypeConfig.util.getDestinationUrl(door)).toBe("");
+                expect(DoorObjectTypeConfig.util.getDestinationRoomId(door)).toBe(roomID);
+
+                // Nor is anything else read as one, however the door came by it (a room file holds what it holds).
+                for (const held of ["javascript:alert(1)", "library.html", "not an address"])
+                {
+                    door.metadata[ObjectMetadataKeyEnumMap.DestinationUrl] = new EncodableByteString(held);
+                    expect(DoorObjectTypeConfig.util.getDestinationUrl(door), held).toBe("");
+                }
+                door.metadata[ObjectMetadataKeyEnumMap.DestinationUrl] = new EncodableByteString(WEB_PAGE);
+                expect(DoorObjectTypeConfig.util.getDestinationUrl(door)).toBe(WEB_PAGE);
             },
         });
     });

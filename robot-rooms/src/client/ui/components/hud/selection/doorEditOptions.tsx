@@ -45,10 +45,14 @@ export default function DoorEditOptions(props: EditOptionsProps)
                         DoorObjectTypeConfig.util.getDestinationRoomId(props.selection.gameObject.params),
                     initialDestinationDoorLabel:
                         DoorObjectTypeConfig.util.getDestinationDoorLabel(props.selection.gameObject.params),
+                    initialDestinationUrl:
+                        DoorObjectTypeConfig.util.getDestinationUrl(props.selection.gameObject.params),
                     onChooseRoom: (roomID: string) => ObjectEditUtil.trySetObjectMetadata(props.selection,
                         ObjectMetadataKeyEnumMap.DestinationRoomId, roomID),
                     onSetDoorLabel: (label: string) => ObjectEditUtil.trySetObjectMetadata(props.selection,
                         ObjectMetadataKeyEnumMap.DestinationDoorLabel, label),
+                    onSetUrl: (url: string) => ObjectEditUtil.trySetObjectMetadata(props.selection,
+                        ObjectMetadataKeyEnumMap.DestinationUrl, url),
                 }})}
             />
             <IconButton id="customizeDoorButton" icon={<PaintBrushIcon/>} size="md"

@@ -2,7 +2,7 @@
 /**
  * PreToolUse guard for the author's page sources.
  *
- * Every library and arcade page under `public/` is built from the `source.txt` beside it,
+ * Every library and game page under `public/` is built from the `source.txt` beside it,
  * which is the author's own text. Claude never edits, overwrites, moves or deletes one. This
  * hook denies a file tool aimed at one, and a Bash command that would change or remove one:
  * a mutating verb whose operands name one, a folder holding one or a glob matching one; a

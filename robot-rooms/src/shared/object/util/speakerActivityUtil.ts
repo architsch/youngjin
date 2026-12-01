@@ -10,6 +10,11 @@ const SpeakerActivityUtil =
     {
         return obj.metadata[ObjectMetadataKeyEnumMap.Activity]?.str ?? SpeakerActivityEnumMap.None;
     },
+    // Whether its speaker plays in first person: not in edit mode, nor with a page open over the game, nor away.
+    isInPlay: (activity: SpeakerActivity): boolean =>
+    {
+        return activity == SpeakerActivityEnumMap.None || activity == SpeakerActivityEnumMap.Typing;
+    },
     // Whether it shows in place of the speaker's words, rather than beside them.
     replacesWords: (activity: SpeakerActivity): boolean =>
     {

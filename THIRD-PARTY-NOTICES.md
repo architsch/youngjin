@@ -58,6 +58,39 @@ also subject to the law on that (18 U.S.C. § 504, 31 CFR Part 411), whatever it
 copyright; the directory's `README.md` records how it was made, and how it is kept
 to that law.
 
+### The home page's building
+
+The pictures under `public/front/` (the house the site's home page shows, and its
+two doors) are made from four works.
+
+The building is plate No. 12 of *Street Architecture: A Series of Shop Fronts and
+Façades, Characteristic of and Adapted to Different Branches of Commerce*, by the
+architects Victor Delassaux and John Elliott, engraved on steel by Philip Brannon
+(London: John Weale, 1855), in the Getty Research Institute's scan on the
+[Internet Archive](https://archive.org/details/gri_33125008754182), which lists
+the book as not in copyright: a work of 1855, it is in the public domain.
+
+Its two doors are made from three photographs used under the
+[Unsplash License](https://unsplash.com/license) (see *Pictures from third
+parties* below for what that license allows); all are free photos, not
+Unsplash+ ones:
+
+| Part | Title | Author | Source | License |
+|---|---|---|---|---|
+| The Club's door, and the timber frame of both doors | a close up of a wooden door on a building | Stan Adrian | [husLV-q-JCU](https://unsplash.com/photos/a-close-up-of-a-wooden-door-on-a-building-husLV-q-JCU) | Unsplash License |
+| The Library's door | a close up of a wooden door with a glass | Chris Hardy | [TiKB8RWfHc8](https://unsplash.com/photos/a-close-up-of-a-wooden-door-with-a-glass-TiKB8RWfHc8) | Unsplash License |
+| The Club door's brass knob | A close up of a wooden door with a metal knob | Maria Kovalets | [_u8I_n_bog4](https://unsplash.com/photos/a-close-up-of-a-wooden-door-with-a-metal-knob-_u8I_n_bog4) | Unsplash License |
+
+The plate was cut down to two storeys and two bays, and the doors were fitted to
+those bays, printed in its ink and paper and set into it; the directory's
+`README.md` records how. The
+signboards are lettered in [Oswald](https://github.com/googlefonts/OswaldFont),
+Copyright 2016 The Oswald Project Authors, under the
+[SIL Open Font License 1.1](https://openfontlicense.org), which sets no terms on
+pictures made with a font: the lettering ships as part of the picture, and the
+font itself does not. Neither the plate nor the photographs are kept in this
+repository.
+
 ### Recordings — BigSoundBank and Freesound
 
 The recordings under `public/app/assets/audio/BigSoundBank/` and
@@ -298,4 +331,6 @@ made with it.
 
 One font file is bundled: Tinos, for label text (see *Bundled assets* above).
 Everything else on the site and in the game renders in the reader's own system
-fonts, and no web font is fetched from a provider.
+fonts, and no web font is fetched from a provider. (The signs on the home page's
+building are lettered in Oswald, but as pixels of its picture; see *The home
+page's building* above.)

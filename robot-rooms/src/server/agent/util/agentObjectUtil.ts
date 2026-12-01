@@ -35,6 +35,7 @@ import RemoveObjectSignal from "../../../shared/object/types/removeObjectSignal"
 import SetObjectMetadataSignal from "../../../shared/object/types/setObjectMetadataSignal";
 import SetObjectTransformSignal from "../../../shared/object/types/setObjectTransformSignal";
 import LabelTextUtil from "../../../shared/object/util/labelTextUtil";
+import MessageLinkUtil from "../../../shared/object/util/messageLinkUtil";
 import PetIdentityUtil from "../../../shared/object/util/petIdentityUtil";
 import PetOwnerUtil from "../../../shared/object/util/petOwnerUtil";
 import HelperBehaviorUtil from "../../../shared/object/util/helperBehaviorUtil";
@@ -71,7 +72,8 @@ const STILL_NPC_NOTE = "A character nobody plays, named by its text: it stands s
 const MIRROR_ADMIN_NOTE = "Only an admin changes one.";
 
 // What agents may add, by the names they give the types. NPCs, with how a helper is played (its BehaviorPrefs), and
-// mirrors are an admin's alone (see NpcObjectTypeConfig, MirrorObjectTypeConfig), and no agent is one.
+// mirrors are an admin's alone (see NpcObjectTypeConfig, MirrorObjectTypeConfig), and no agent is one. So is the web
+// page a door leads out of the game to (see ObjectMetadataEntryMap): an agent's door leads to a room.
 const ADDABLE_OBJECT_TYPES = ["Canvas", "Prop", "Lamp", "Fan", "Cannon", "Label", "Door"];
 // The types whose look is chosen, by its number among their pre-encoded looks (a lamp's follows its size).
 const LOOK_CHOOSING_OBJECT_TYPES = ["Canvas", "Label", "Door"];
@@ -113,6 +115,10 @@ const CANNON_TURNS_ITSELF = "A working cannon turns itself, after whoever is nea
     + "fired its last ball.";
 const ONLY_SCRAP_TURNS = "Only a cannon's scrap turns this way. A picture on a floor or ceiling turns its top toward "
     + "the side move_object's top names.";
+const ONLY_ADMIN_LEADS_OUT = "Only an admin leads a door out of the game, to a web page. Yours leads to \"hub\", "
+    + "\"home\" (once you have a room), or a room's id or link.";
+const WEB_PAGE_DOOR_STAYS = "An admin made this door lead out of the game, to a web page (look gives its address as "
+    + "leadsTo), and it goes on leading there whatever room it is given: only an admin changes that.";
 
 // What an agent places and arranges: canvases, props, lamps, fans, and (in a room of its own) labels, doors and
 // restricted zones. Each change is sent as the signal a browser sends for a person's, so it passes the same checks
@@ -254,6 +260,12 @@ const AgentObjectUtil =
             if (look == undefined)
                 return {error: describeLooks(objectType)};
             changes.push({key: ObjectMetadataKeyEnumMap.InstancedMeshComposition, value: look});
+        }
+        // A room chosen for a door that leads to a web page would change nothing: it goes on leading there.
+        if (objectType == "Door" && (edit.destination != undefined || edit.arriveAt != undefined)
+            && DoorObjectTypeConfig.util.getDestinationUrl(obj).length > 0)
+        {
+            return {error: WEB_PAGE_DOOR_STAYS};
         }
         if (edit.destination != undefined)
         {
@@ -702,7 +714,10 @@ async function resolveDestination(ctx: AgentUserContext, room: Room,
         return {roomID: HUB_ROOM_ID_KEYWORD};
     const roomID = (target.toLowerCase() == "home") ? ctx.user.ownedRoomID : AgentRoomUtil.parseRoomID(target);
     if (roomID == undefined || roomID.length == 0)
-        return {error: `A door leads to "hub", "home" (once you have a room), or a room's id or link, not "${destination}".`};
+    {
+        return {error: (MessageLinkUtil.toWebAddress(target) != undefined) ? ONLY_ADMIN_LEADS_OUT
+            : `A door leads to "hub", "home" (once you have a room), or a room's id or link, not "${destination}".`};
+    }
     if (roomID == room.id)
         return {error: "A door can't lead into the room it is in."};
     if (ServerRoomManager.roomRuntimeMemories[roomID] == undefined && await DBRoomUtil.getDBRoom(roomID) == null)

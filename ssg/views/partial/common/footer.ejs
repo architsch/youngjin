@@ -1,4 +1,8 @@
 <div class="m_row"></div>
+<%_ /* The way home from every page, now that none has a menu. The home page shows the logo under its building instead. */ _%>
+<%_ if (!locals.hideLogo) { _%>
+<a class="footerLogo" href="<%= URL_STATIC %>"><img src="<%= URL_STATIC %>/logo_light.png" alt="ThingsPool"></a>
+<%_ } _%>
 <p class="dim">&copy 2019-2026 ThingsPool. All rights reserved.<br><a class="dim" href="<%= URL_STATIC %>/privacy-policy.html">Privacy Policy</a>&nbsp;&nbsp;<a class="dim" href="<%= URL_STATIC %>/terms-of-service.html">Terms of Service</a></p>
 <div class="xl_row"></div>
 <%_ /* Carries the visitor's first `?ref=` of the session onto links into Robot Rooms, so arriving on a

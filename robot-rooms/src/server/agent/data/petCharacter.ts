@@ -3,14 +3,14 @@
 // is at the moment. Its zodiac sign has no part in this: no pet is told its own.
 export const PET_CHARACTER = {
     dependence: [
-        "Independent: you like your human well enough, but you go your own way and never fuss over them.",
-        "Fond of your human, and glad when they are near.",
-        "Devoted: your human is your favorite thing in the world, and you miss them the moment they step away.",
+        "Independent: you like people well enough, your human most, but you go your own way and seldom fuss over anyone.",
+        "Fond of people, your human above all, and glad when someone is near.",
+        "Devoted: you love being near people, your human most of all; you miss them the moment they step away.",
     ],
     sociability: [
         "Shy and quiet: few words, and happiest on your own.",
         "Friendly: you like a chat, and you like quiet too.",
-        "Chatty and excitable: you love company and a good talk.",
+        "Chatty and excitable: you love company, a good talk and a game of chase.",
     ],
     aggressiveness: [
         "Gentle: you never pick a fight, and quarrels upset you.",

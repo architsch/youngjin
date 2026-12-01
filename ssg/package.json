@@ -1,6 +1,6 @@
 {
 	"name": "thingspool-site",
-	"description": "The generator of thingspool.net: the library, the arcade, the home page, the feeds and the sitemap.",
+	"description": "The generator of thingspool.net: the home page, the library with its games, the feeds and the sitemap.",
 	"homepage": "https://thingspool.net",
 	"repository": {
 		"type": "git",

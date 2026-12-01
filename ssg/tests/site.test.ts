@@ -7,18 +7,20 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import sharp from "sharp";
 import SSG from "../ssg.ts";
 import FileUtil, { SOURCE_FILE_NAME } from "../util/fileUtil.ts";
 import EJSUtil from "../util/ejsUtil.ts";
-import ArcadeGamePageBuilder from "../builder/page/arcadeGamePageBuilder.ts";
+import GamePageBuilder from "../builder/page/gamePageBuilder.ts";
 import LibraryPostPageBuilder from "../builder/page/libraryPostPageBuilder.ts";
 import styleDictionary from "../style/styleDictionary.ts";
 import type SitemapBuilder from "../builder/sitemapBuilder.ts";
 import type AtomFeedBuilder from "../builder/atomFeedBuilder.ts";
-import { ArcadeData } from "../data/arcadeData.ts";
+import { GameData } from "../data/gameData.ts";
+import { HomeFrontData } from "../data/homeFrontData.ts";
 import { LibraryData } from "../data/libraryData.ts";
 import { FeedTopicData } from "../data/feedTopicData.ts";
-import { GLOBAL_LAST_MOD, URL_ROBOT_ROOMS, URL_STATIC } from "../siteConstants.ts";
+import { GAMES_SECTION_ID, GLOBAL_LAST_MOD, PAGE_NAME_MAP, PUBLIC_DIR, URL_ROBOT_ROOMS, URL_STATIC } from "../siteConstants.ts";
 
 type SitemapEntry = [relativeURL: string, lastmod: string | undefined];
 type FeedEntry = {url: string, title: string, lastmod: string, description: string};
@@ -55,10 +57,19 @@ afterEach(() => {
     FileUtil.configure();
 });
 
+// The address a forwarding page sends its visitor to, who came to it with the given query and fragment.
+function followForwarding(page: string, search: string, hash: string): string
+{
+    const script = page.match(/<script>([^]*?)<\/script>/)?.[1] ?? "";
+    let destination = "";
+    new Function("location", script)({search, hash, replace: (url: string) => { destination = url; }});
+    return destination;
+}
+
 describe("the site's data", () => {
-    it("names, for every arcade game, a folder with its banner and its source", () => {
-        assert.ok(ArcadeData.gameEntries.length > 0);
-        for (const entry of ArcadeData.gameEntries)
+    it("names, for every game, a folder with its banner and its source", () => {
+        assert.ok(GameData.gameEntries.length > 0);
+        for (const entry of GameData.gameEntries)
         {
             assert.ok(FileUtil.exists(`${entry.dirName}/entry.jpg`), `${entry.dirName}/entry.jpg`);
             assert.ok(FileUtil.exists(`${entry.dirName}/${SOURCE_FILE_NAME}`), `${entry.dirName}/${SOURCE_FILE_NAME}`);
@@ -75,26 +86,22 @@ describe("the site's data", () => {
         assert.equal(new Set(entries.map(entry => entry.dirName)).size, entries.length, "a folder named twice");
     });
 
-    it("links the home page only to game pages the arcade builds, and to Robot Rooms", async () => {
-        const page = await EJSUtil.createStaticHTMLFromEJS("page/static/index.ejs");
-        const linked = [...page.matchAll(new RegExp(`href="${URL_STATIC}/([^/"]+)/page\\.html"`, "g"))].map(match => match[1]);
-        assert.ok(linked.length > 0);
-        for (const dirName of linked)
-            assert.ok(ArcadeData.gameEntries.some(entry => entry.dirName == dirName), dirName);
-        assert.ok(page.includes(`href="${URL_ROBOT_ROOMS}"`));
-    });
-
-    it("groups Robot Rooms' Play button with its paragraph: beside it on a wide screen, under it on a tall one", async () => {
-        const page = await EJSUtil.createStaticHTMLFromEJS("page/static/index.ejs");
-        assert.match(page, new RegExp(`<div class="imageButtonGroup">\\s*<p>[^]*?</p>\\s*`
-            + `<a class="noTextDeco imageButton" href="${URL_ROBOT_ROOMS}" ontouchstart="">\\s*<img [^>]*alt="Play">\\s*</a>\\s*</div>`));
-
-        const [shared, landscape, portrait] = styleDictionary.split(/@media \(orientation: (?:landscape|portrait)\) \{/);
-        const groupStyle = (styles: string) => styles.match(/\n\.imageButtonGroup \{([^}]*)\}/)?.[1] ?? "";
-        assert.ok(groupStyle(landscape).includes("flex-direction: row;"));
-        assert.ok(groupStyle(portrait).includes("flex-direction: column;"));
-        // Together no wider than a paragraph of running text, whose measure the same rule sets.
-        assert.match(shared, /\.fullscreenPanel > p,[^{]*\.imageButtonGroup \{\s*max-width: 72ch;/);
+    it("gives the home page's building its pictures, of the sizes its data counts in, and each door below the roof", async () => {
+        const front = HomeFrontData;
+        const sizeOf = async (name: string) => {
+            const {width, height} = await sharp(path.join(PUBLIC_DIR, front.dirName, `${name}.webp`)).metadata();
+            return [width, height];
+        };
+        assert.deepEqual(await sizeOf("building"), [front.width, front.height]);
+        assert.deepEqual(front.doors.map(door => door.url), [URL_ROBOT_ROOMS, `${URL_STATIC}/library.html`]);
+        for (const door of front.doors)
+        {
+            // A door's button is the part of the building's picture it lies over, drawn finer.
+            assert.deepEqual(await sizeOf(door.name), [door.width * front.pictureScale, door.height * front.pictureScale], door.name);
+            assert.ok(door.left >= 0 && door.left + door.width <= front.width, door.name);
+            // Kept whole where the building is shown without its roof.
+            assert.ok(door.top > front.roofHeight && door.top + door.height <= front.height, door.name);
+        }
     });
 
     it("builds the whole site from the sources in public/, with every topic feed's posts among them", async () => {
@@ -102,11 +109,98 @@ describe("the site's data", () => {
         FileUtil.configure({checkOnly: true});
         await SSG();
         const postLists = Object.values(LibraryData.entriesByCategory).flat().length;
-        assert.ok(FileUtil.getFileCount() > postLists * 2 + ArcadeData.gameEntries.length + Object.keys(FeedTopicData).length);
+        assert.ok(FileUtil.getFileCount() > postLists * 2 + GameData.gameEntries.length + Object.keys(FeedTopicData).length);
     });
 });
 
-describe("an arcade game's page", () => {
+describe("the home page", () => {
+    const front = HomeFrontData;
+    const render = () => EJSUtil.createStaticHTMLFromEJS("page/static/index.ejs", {front});
+
+    it("shows the building with a door to Robot Rooms and a door to the library, then the logo, the introduction and the featured articles", async () => {
+        const page = await render();
+        const positions = [
+            `<img class="frontPicture" src="${URL_STATIC}/${front.dirName}/building.webp"`,
+            ...front.doors.map(door => `<a class="noTextDeco frontDoor ${door.name}" href="${door.url}" ontouchstart="">`
+                + `<img src="${URL_STATIC}/${front.dirName}/${door.name}.webp" alt="${door.alt}"></a>`),
+            `<h1 class="homeLogo"><img src="${URL_STATIC}/logo_light.png" alt="ThingsPool"></h1>`,
+            `<h3>ThingsPool is an independent research lab`,
+            `<h4>Featured Articles</h4>`,
+            `&copy 2019-2026 ThingsPool.`,
+        ].map(part => page.indexOf(part));
+        assert.ok(positions.every(position => position >= 0), positions.join(", "));
+        assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
+
+        // Nothing else: no title in words, no menu, and the footer without the logo the page already shows.
+        assert.ok(!page.includes("<h1>ThingsPool</h1>"));
+        assert.ok(!page.includes("fullscreenBar"));
+        assert.ok(!page.includes("footerLogo"));
+        assert.equal(page.match(/logo_light\.png/g)?.length, 1);
+        assert.ok(page.includes(`<div class="fullscreenPanel home">`));
+    });
+
+    it("shows the building no taller than three quarters of the window, without its roof in a low, wide one, each door's button over the door", () => {
+        const widthFor = (pictureHeight: number, unit: string) => `width: min(100%, ${(75 * front.width / pictureHeight).toFixed(2)}${unit});`;
+        const [whole, roofless] = styleDictionary.split("@media (orientation: landscape) and (max-height:");
+        const frontStyle = (styles: string) => styles.match(/\.front \{([^}]*)\}/)?.[1] ?? "";
+
+        assert.ok(frontStyle(whole).includes(`aspect-ratio: ${front.width} / ${front.height};`));
+        assert.ok(frontStyle(whole).includes(widthFor(front.height, "vh")));
+        assert.ok(frontStyle(whole).includes(widthFor(front.height, "svh")));
+        assert.ok(frontStyle(roofless).includes(`aspect-ratio: ${front.width} / ${front.height - front.roofHeight};`));
+        assert.ok(frontStyle(roofless).includes(widthFor(front.height - front.roofHeight, "svh")));
+
+        for (const door of front.doors)
+        {
+            const doorStyle = styleDictionary.match(new RegExp(`\\.frontDoor\\.${door.name} \\{([^}]*)\\}`))?.[1] ?? "";
+            const share = (part: number, whole: number) => `${(100 * part / whole).toFixed(3)}%`;
+            assert.ok(doorStyle.includes(`left: ${share(door.left, front.width)};`), door.name);
+            assert.ok(doorStyle.includes(`top: ${share(door.top, front.height)};`), door.name);
+            assert.ok(doorStyle.includes(`width: ${share(door.width, front.width)};`), door.name);
+            assert.ok(doorStyle.includes(`height: ${share(door.height, front.height)};`), door.name);
+        }
+        // A door glows as the Play button of a game's page does, when pointed at and not before: nothing on the page moves.
+        const glow = styleDictionary.match(/\.imageButton:hover img \{\s*filter: ([^;]*);/)?.[1] ?? "none";
+        assert.match(styleDictionary, new RegExp(`\\.frontDoor:hover img \\{\\s*filter: brightness\\([\\d.]+\\) ${glow.replace(/[()]/g, "\\$&")};`));
+        assert.ok(!styleDictionary.includes("@keyframes"));
+    });
+});
+
+describe("every other page", () => {
+    it("has no menu, and shows above its copyright line the logo, which leads home", async () => {
+        const page = await EJSUtil.createStaticHTMLFromEJS("page/static/privacyPolicy.ejs");
+        assert.ok(!page.includes("fullscreenBar"));
+        assert.ok(page.includes(`<div class="fullscreenPanel">`));
+        const logo = page.indexOf(`<a class="footerLogo" href="${URL_STATIC}"><img src="${URL_STATIC}/logo_light.png" alt="ThingsPool"></a>`);
+        assert.ok(logo >= 0 && logo < page.indexOf(`&copy 2019-2026 ThingsPool.`));
+        assert.ok(!styleDictionary.includes("fullscreenBar"));
+    });
+});
+
+describe("the library page", () => {
+    const render = () => EJSUtil.createStaticHTMLFromEJS("page/static/library.ejs",
+        {entriesByCategory: LibraryData.entriesByCategory, gameEntries: GameData.gameEntries});
+
+    it("lists the games in a section of their own, after the writings", async () => {
+        const page = await render();
+        const section = page.indexOf(`<h1 id="${GAMES_SECTION_ID}">Games</h1>`);
+        assert.ok(section > page.lastIndexOf(`class="postEntryButton"`));
+        const listed = [...page.slice(section).matchAll(new RegExp(`<a class="noTextDeco" href="${URL_STATIC}/([^/"]+)/page\\.html">\\s*`
+            + `<img class="m_linkImage" src="${URL_STATIC}/\\1/entry\\.jpg" alt="([^"]*)">`, "g"))];
+        assert.deepEqual(listed.map(match => [match[1], match[2]]), GameData.gameEntries.map(entry => [entry.dirName, entry.title]));
+    });
+
+    it("is where the address the games' list once had leads, at that section, with what followed the address", async () => {
+        const sectionURL = `${URL_STATIC}/library.html#${GAMES_SECTION_ID}`;
+        const forwarding = await EJSUtil.createStaticHTMLFromEJS("page/static/forward.ejs", {title: "Games", url: sectionURL});
+        assert.equal(followForwarding(forwarding, "", ""), sectionURL);
+        assert.equal(followForwarding(forwarding, "?ref=a-venue", ""), `${URL_STATIC}/library.html?ref=a-venue#${GAMES_SECTION_ID}`);
+        assert.ok(forwarding.includes(`<meta http-equiv="refresh" content="0; url=${sectionURL}">`));
+        assert.ok(forwarding.includes(`<link rel="canonical" href="${sectionURL}">`));
+    });
+});
+
+describe("a game's page", () => {
     const entry = {dirName: "Some-Game", title: "Some Game", playLinkURL: "https://example.com/play", lastmod: "2026-01-02"};
 
     it("is made from its source: a description, keywords, titles, pictures and paragraphs", async () => {
@@ -122,13 +216,17 @@ describe("an arcade game's page", () => {
         ].join("\n"));
         const {sitemap, feed, sitemapBuilder, atomFeedBuilder} = makeIndexes();
 
-        await new ArcadeGamePageBuilder(sitemapBuilder, atomFeedBuilder).build(entry);
+        await new GamePageBuilder(sitemapBuilder, atomFeedBuilder).build(entry);
 
         const page = fs.readFileSync(path.join(dir, entry.dirName, "page.html"), "utf8");
         assert.ok(page.includes(`<title>ThingsPool - ${entry.title}</title>`));
         assert.ok(page.includes(`<meta name="description" content="A game about &lt;things&gt; &amp; such.">`));
         assert.ok(page.includes(`<meta name="keywords" content="free game, browser game">`));
         assert.ok(page.includes(`<h1>${entry.title}</h1>`));
+        // Under the library, whose Games section its Back button returns to.
+        assert.ok(page.includes(`<a class="inlineButton" href="${URL_STATIC}/library.html#${GAMES_SECTION_ID}">Back</a>`));
+        assert.ok(page.includes(`<div class="pagePath"><a href="${URL_STATIC}">${PAGE_NAME_MAP["index"]}</a>/`
+            + `<a href="${URL_STATIC}/library.html">${PAGE_NAME_MAP["library"]}</a>/${entry.title}</div>`));
         // The Play button leads there in the tab the page is in.
         assert.ok(page.includes(`<a class="noTextDeco imageButton" href="${entry.playLinkURL}" ontouchstart="">`));
         assert.ok(page.includes(`src="${URL_STATIC}/play.png"`));
@@ -151,7 +249,7 @@ describe("an arcade game's page", () => {
         const dir = makeSite(entry.dirName, ":d:A game.\n:k:Game\nText.");
         const {sitemapBuilder, atomFeedBuilder} = makeIndexes();
 
-        await new ArcadeGamePageBuilder(sitemapBuilder, atomFeedBuilder).build(withExtras);
+        await new GamePageBuilder(sitemapBuilder, atomFeedBuilder).build(withExtras);
 
         const page = fs.readFileSync(path.join(dir, entry.dirName, "page.html"), "utf8");
         assert.ok(page.includes(`<a class="noTextDeco" href="${entry.playLinkURL}">`));
@@ -166,14 +264,12 @@ describe("an arcade game's page", () => {
         const dir = makeSite(entry.dirName, ":d:A game.\n:k:Game\nText.");
         const {sitemap, feed, sitemapBuilder, atomFeedBuilder} = makeIndexes();
 
-        await new ArcadeGamePageBuilder(sitemapBuilder, atomFeedBuilder).build(entry);
+        await new GamePageBuilder(sitemapBuilder, atomFeedBuilder).build(entry);
 
         const pageURL = `${URL_STATIC}/${entry.dirName}/page.html`;
         const forwarding = fs.readFileSync(path.join(dir, entry.dirName, "index.html"), "utf8");
-        const script = forwarding.match(/<script>([^]*?)<\/script>/)?.[1] ?? "";
-        let destination = "";
-        new Function("location", script)({search: "?ref=a-venue", hash: "#part", replace: (url: string) => { destination = url; }});
-        assert.equal(destination, `${pageURL}?ref=a-venue#part`);
+        assert.equal(followForwarding(forwarding, "?ref=a-venue", "#part"), `${pageURL}?ref=a-venue#part`);
+        assert.equal(followForwarding(forwarding, "", ""), pageURL);
         // For a browser that runs no scripts, and for one that follows neither.
         assert.ok(forwarding.includes(`<meta http-equiv="refresh" content="0; url=${pageURL}">`));
         assert.ok(forwarding.includes(`<a href="${pageURL}">${entry.title}</a>`));
@@ -187,7 +283,7 @@ describe("an arcade game's page", () => {
         makeSite("Another-Game", "");
         const {sitemap, feed, sitemapBuilder, atomFeedBuilder} = makeIndexes();
 
-        await assert.rejects(new ArcadeGamePageBuilder(sitemapBuilder, atomFeedBuilder).build(entry),
+        await assert.rejects(new GamePageBuilder(sitemapBuilder, atomFeedBuilder).build(entry),
             new RegExp(`${entry.dirName}/${SOURCE_FILE_NAME.replace(".", "\\.")} is missing`));
         assert.deepEqual([sitemap, feed], [[], []]);
     });

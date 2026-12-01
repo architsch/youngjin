@@ -51,6 +51,12 @@ const entries: {[key: number]: ObjectMetadataEntry} = {
     [ObjectMetadataKeyEnumMap.DestinationDoorLabel]: {
         preprocessingMethod: (rawValue: string) => StringUtil.truncateByCodePoints(rawValue.trim(), OBJECT_LABEL_MAX_LENGTH),
     },
+    // An admin's alone, since it takes whoever enters the door out of the game. Anything but a web page's address
+    // clears it.
+    [ObjectMetadataKeyEnumMap.DestinationUrl]: {
+        preprocessingMethod: (rawValue: string) => MessageLinkUtil.toWebAddress(rawValue) ?? "",
+        canUserSet: (user: User) => RoomValidationUtil.userIsAdmin(user),
+    },
     // Snapped to a valid enum value.
     [ObjectMetadataKeyEnumMap.DoorType]: {
         preprocessingMethod: (rawValue: string) => {

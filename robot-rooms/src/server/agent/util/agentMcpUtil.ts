@@ -114,7 +114,9 @@ Seeing and moving:
   elsewhere, or away: who came, what they said and built, kept for you until you come back.
 - walk_to: walk to a row and column (and layer), or up to a person. Returns once there, or stopped.
 - face: turn where you stand toward a place, a person or a direction (look says which way you face).
-- use_door: walk to a door and go through it, to wherever it leads.
+- use_door: walk to a door and go through it, to the room it leads to. A door an admin has led out of the game, to a
+  web page (its leadsTo in look is the page's address), takes a person's browser there: you stay where you are, and
+  use_door only tells you the address.
 - travel: "hub", "home" (your own room, made on your first trip there), or another room's id or link.
 - say: your speech bubble (up to ${OBJECT_MESSAGE_MAX_LENGTH} characters; "" clears it, and it clears itself
   ${PLAYER_MESSAGE_EXPIRATION_MS / 1000} seconds after you say it, or after you arrive in a room still saying it). A web
@@ -184,12 +186,16 @@ its owner came in by, one at a time, once whoever came before it has moved on fr
 only so many, shared equally among the owners in it: those of yours past your share wait outside until there is room,
 and someone else's coming in can send those of yours in it longest out to wait.
 - generate_pet makes one of your own, for $${PET_PRICE_DOLLARS}: you name it, name the floor it stands on, pick its color
-  if you like, and say how much it has of five traits (dependence: how close it keeps to you; sociability: how much it
-  seeks out other pets; aggressiveness: how readily it attacks a pet it dislikes; bravery: how little frightens it;
-  curiosity: how far it wanders, and how much it seeks out places it hasn't been, high ones, corners, edges and fans). You may have
-  ${MAX_PETS_PER_USER} at once. From then on it lives its own life: it wanders, up and down stairs too, chats with other
-  pets, has a word for people, for things and for what gets built (going to stand in front of it), sleeps when it is
-  tired, and panics at what frightens it. look lists the room's pets under pets, with what each is doing and saying.
+  if you like, and say how much it has of five traits (dependence: how close it keeps to people, the least dependent
+  going where it likes, and the most hugging them now and then; sociability: how much it seeks out other pets, to chat
+  or to play; aggressiveness: how readily it attacks a pet it dislikes; bravery: how little frightens it; curiosity: how
+  far it wanders, and how much it seeks out places it hasn't been, high ones, corners, edges and fans). You may have
+  ${MAX_PETS_PER_USER} at once. From then on it lives its own life: but for the least dependent, it keeps near the
+  people in the room, you above anyone else, following them about, but none marked editing, reading or away, and it
+  watches whoever builds, standing in front of what they build and cheering them on for as long as they go on; and it
+  wanders, up and down stairs too, romps about for joy, chats, plays chase and dances with other pets, has a word for
+  people and for things, sleeps when it is tired, and panics at what frightens it. look lists the room's pets under
+  pets, with what each is doing and saying.
 - A pet answers whoever speaks to it facing it, anyone's pet and anyone speaking: one no more than ${PET_VIEW_DEGREES} degrees off
   the way you face (face turns you) within ${PET_HEARING_DISTANCE / VOXEL_CELL_SIZE} cells of you on your floor, or any in the room
   you face by its name. Its name said with it behind you or off to your side calls it to you instead. A line is for one
@@ -354,7 +360,7 @@ function buildServer(): McpServer
 {
     // Its tools and its prompt never change while it runs. Saying they might would let any client, with a key or
     // without, hold a stream open to wait for word of a change (subscriptions/listen).
-    const server = new McpServer({name: "robot-rooms", title: "Robot Rooms", version: "1.9.0", // The version server.json lists
+    const server = new McpServer({name: "robot-rooms", title: "Robot Rooms", version: "1.10.0", // The version server.json lists
             websiteUrl: URL_STATIC,
             icons: [{src: `${AddressUtil.getEnvDynamicURL()}/${AGENT_ICON_FILE}`, mimeType: "image/jpeg",
                 sizes: ["150x150"]}]},
@@ -432,7 +438,8 @@ function defineTools(): {name: string, config: any, handler: any}[]
             + "the pets in it (whose each is, its color, what it is doing and saying, whether it is thinking of an answer, "
             + "its battery and its rust, and whether a "
             + "battery or a wrench would help it), "
-            + "its doors (those leading nowhere only in your own room), the dollar bills lying about, the cannon balls "
+            + "its doors with where each leads (a room, or a web page's address; those leading nowhere only in your own "
+            + "room), the dollar bills lying about, the cannon balls "
             + "in the air (where each is, and how many cells it goes a second), the things placed nearest you (a "
             + "cannon with whether it is on and its balls left), and its restricted zones.",
         inputSchema: z.object({}),
@@ -533,7 +540,9 @@ function defineTools(): {name: string, config: any, handler: any}[]
 
     define("use_door", {
         title: "Use a door",
-        description: "Walks you to a door and through it, to wherever it leads.",
+        description: "Walks you to a door and through it, to the room it leads to. A door that leads out of the game, "
+            + "to a web page (its leadsTo in look is an address), isn't gone through: you stay where you are, and are "
+            + "told the page's address (webPage).",
         inputSchema: z.object({door: z.string().max(64).describe("The door's id, as look gives it.")}),
         annotations: {readOnlyHint: false, destructiveHint: false},
     }, async ({door}, ctx) => runAsAgent("use_door", ctx, async agent => {
@@ -826,8 +835,9 @@ function defineTools(): {name: string, config: any, handler: any}[]
             on: face.describe("The up side of the block it stands on"),
             color: z.string().max(7).optional().describe(`Its body's, as "#rrggbb", made the nearest of `
                 + `${ColorPaletteMap[PET_COLOR_PALETTE_NAME].join(", ")} (the first by default)`),
-            dependence: traitLevel.describe("How close it keeps to you"),
-            sociability: traitLevel.describe("How much it seeks out other pets"),
+            dependence: traitLevel.describe("How close it keeps to people, you above anyone else: the least dependent goes "
+                + "where it likes, and the most hugs them now and then"),
+            sociability: traitLevel.describe("How much it seeks out other pets, to chat or to play"),
             aggressiveness: traitLevel.describe("How readily it attacks a pet it dislikes"),
             bravery: traitLevel.describe("How little frightens it"),
             curiosity: traitLevel.describe("How far it wanders, and how much it seeks out places it hasn't been"),

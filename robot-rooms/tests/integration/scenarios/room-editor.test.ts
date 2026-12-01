@@ -103,6 +103,7 @@ import { connectionStateObservable, debugPanelOpenObservable, notificationMessag
 import { endClientProcess, ongoingClientProcessExists,
     tryStartClientProcess } from "../../../src/client/system/types/clientProcess";
 import DebugPanelUtil from "../../../src/client/system/util/debugPanelUtil";
+import PageLeaveUtil, { UNASKED_LEAVE_MS } from "../../../src/client/system/util/pageLeaveUtil";
 import VersionSyncUtil from "../../../src/client/system/util/versionSyncUtil";
 import PopupState from "../../../src/client/ui/types/popupState";
 import PopupUtil from "../../../src/client/ui/util/popupUtil";
@@ -142,6 +143,7 @@ const ASSETS_ROOT_PATH = path.join(process.cwd(), "../public/app/assets");
 const EDITOR = ROOM_EDITOR_SINGLE_PLAYER_MODE;
 const ASKED_FOR_EDITOR = {roomID: EDITOR, allowFallback: false, destinationDoorLabel: ""};
 const QUESTION = "The room being edited will be lost unless it has been saved. Do you really want to proceed?";
+const WEB_PAGE = "https://thingspool.net/library.html";
 const UNREACHABLE = "The server can't be reached right now.";
 
 // What the client showed and did, as it went.
@@ -268,6 +270,14 @@ function makeDoor(): DoorGameObject
     params.metadata[ObjectMetadataKeyEnumMap.DestinationRoomId] = new EncodableByteString("elsewhere");
     params.metadata[ObjectMetadataKeyEnumMap.DestinationDoorLabel] = new EncodableByteString("Side Door");
     return Object.assign(Object.create(DoorGameObject.prototype), {params});
+}
+
+/** That door once an admin has led it out of the game, to a web page. */
+function makeWebPageDoor(): DoorGameObject
+{
+    const door = makeDoor();
+    door.params.metadata[ObjectMetadataKeyEnumMap.DestinationUrl] = new EncodableByteString(WEB_PAGE);
+    return door;
 }
 
 beforeAll(async () => {
@@ -478,6 +488,28 @@ describe("the room editor keeping its room", () => {
         await arrive(hubRoom());
         expect(isIn("hub")).toBe(true);
     });
+
+    it("asks before a door takes its user out of the game, to a web page, and has the browser ask nothing more", async () => {
+        await putIn(EDITOR);
+        const door = makeWebPageDoor();
+
+        door.enter();
+        expect(getQuestion()).toBe(QUESTION);
+        answer(false);
+        expect(popups).toHaveLength(0);
+        expect(window.location.href).toBe("");
+        expect(PageLeaveUtil.isLeavingUnasked()).toBe(false);
+
+        door.enter();
+        answer(true);
+        expect(window.location.href).toBe(WEB_PAGE);
+        // The page, whatever room the door names.
+        expect(sentRequests()).toEqual([]);
+        // The browser's own question about leaving (see usePageLeaveWarning) stays down while the page goes, and no longer.
+        expect(PageLeaveUtil.isLeavingUnasked()).toBe(true);
+        await vi.advanceTimersByTimeAsync(UNASKED_LEAVE_MS);
+        expect(PageLeaveUtil.isLeavingUnasked()).toBe(false);
+    });
 });
 
 describe("the debug panel, which only a line of chat opens", () => {
@@ -524,6 +556,26 @@ describe("a multiplayer room, where the connection matters as it did", () => {
         expect(popups).toHaveLength(0);
         expect(sentRequests()).toEqual([{roomID: "elsewhere", allowFallback: false, destinationDoorLabel: "Side Door"}]);
         expect(ongoingClientProcessExists("roomChange")).toBe(true);
+    });
+
+    it("is left for a web page through a door that leads to one, without a question, whatever room the door names", async () => {
+        await putIn("hub");
+
+        makeWebPageDoor().enter();
+
+        expect(popups).toHaveLength(0);
+        expect(window.location.href).toBe(WEB_PAGE);
+        expect(sentRequests()).toEqual([]);
+        expect(ongoingClientProcessExists("roomChange")).toBe(false);
+
+        // Nor is one that names no room locked.
+        window.location.href = "";
+        const unwired = makeWebPageDoor();
+        delete unwired.params.metadata[ObjectMetadataKeyEnumMap.DestinationRoomId];
+        unwired.enter();
+
+        expect(notifications).toEqual([]);
+        expect(window.location.href).toBe(WEB_PAGE);
     });
 
     it("waits out a dropped connection, and then for the room the server sends", async () => {

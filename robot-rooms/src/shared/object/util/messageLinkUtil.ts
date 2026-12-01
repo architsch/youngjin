@@ -40,7 +40,7 @@ const MessageLinkUtil =
         {
             const start = match.index ?? 0;
             addText(written, message.slice(index, start));
-            const href = toWebAddress(match[1]);
+            const href = MessageLinkUtil.toWebAddress(match[1]);
             const label = normalizeLabel(match[2]);
             if (href == undefined)
                 addText(written, label.length > 0 ? label : match[1]);
@@ -166,7 +166,7 @@ const MessageLinkUtil =
         {
             const start = (match.index ?? 0) + match[1].length;
             const address = match[2].replace(TRAILING_PUNCTUATION, "");
-            const href = toWebAddress(address);
+            const href = MessageLinkUtil.toWebAddress(address);
             if (href != undefined)
                 found.push({start, end: start + address.length, runEnd: start + match[2].length, href});
         }
@@ -178,27 +178,27 @@ const MessageLinkUtil =
         return StringUtil.truncateByCodePoints(new URL(href).hostname.replace(/^www\./, ""),
             MESSAGE_LINK_LABEL_MAX_LENGTH);
     },
-}
-
-// A web page's address as a link holds it (scheme and host as a browser writes them), or undefined for anything else.
-function toWebAddress(address: string): string | undefined
-{
-    const written = address.trim();
-    let url: URL;
-    try
+    // A web page's address as a link holds it (scheme and host as a browser writes them), or undefined for anything
+    // else. A door that leads to a page holds its address the same way (see ObjectMetadataEntryMap).
+    toWebAddress: (address: string): string | undefined =>
     {
-        url = new URL(/^www\./i.test(written) ? `https://${written}` : written);
-    }
-    catch
-    {
-        return undefined;
-    }
-    if ((url.protocol != "https:" && url.protocol != "http:") || url.hostname.length == 0 || url.username.length > 0
-        || url.password.length > 0)
-    {
-        return undefined;
-    }
-    return (url.href.length <= MESSAGE_LINK_ADDRESS_MAX_LENGTH && !/[\s"<>]/.test(url.href)) ? url.href : undefined;
+        const written = address.trim();
+        let url: URL;
+        try
+        {
+            url = new URL(/^www\./i.test(written) ? `https://${written}` : written);
+        }
+        catch
+        {
+            return undefined;
+        }
+        if ((url.protocol != "https:" && url.protocol != "http:") || url.hostname.length == 0 || url.username.length > 0
+            || url.password.length > 0)
+        {
+            return undefined;
+        }
+        return (url.href.length <= MESSAGE_LINK_ADDRESS_MAX_LENGTH && !/[\s"<>]/.test(url.href)) ? url.href : undefined;
+    },
 }
 
 // A label on one line, as a button shows it.

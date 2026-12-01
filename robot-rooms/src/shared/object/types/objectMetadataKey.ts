@@ -70,4 +70,7 @@ export const ObjectMetadataKeyEnumMap: Record<string, number> =
     // On a player: the pets its user owns, each with how it was when last told (see PetRecordUtil), kept in their row
     // between visits. A user sets only how their pets are; which pets it lists is the server's to change.
     Pets: 28,
+    // For doors: a web page this one leads out of the game to, whatever room it names ("" if none). An admin's alone to
+    // set.
+    DestinationUrl: 29,
 }

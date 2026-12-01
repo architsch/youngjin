@@ -221,7 +221,7 @@ export const HELPER_REMARKS: {[personality in Exclude<NpcPersonality, "idle">]: 
             photo: {liked: ["'{title}' is a photo by Youngjin, who made Robot Rooms. I'd love to hear the story behind "
                 + "it.", "'{title}', a photo by Youngjin, who made Robot Rooms. A photo keeps one moment for "
                 + "everyone to see."]},
-            door: {liked: ["{Thing}. In old stories, a door often leads to another world. Here, it really leads to "
+            door: {liked: ["{Thing}. In old stories, a door often leads to another world. Here, most lead to "
                 + "another room!", "{Thing}. In 'The Lion, the Witch and the Wardrobe', a wardrobe leads to the "
                 + "land of Narnia."]},
             mirror: {liked: ["{Thing}! In 'Snow White', a mirror answers the queen. This one only shows the room.",

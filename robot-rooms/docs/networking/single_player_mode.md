@@ -37,7 +37,7 @@ On connect (`UserSessionUtil`, as on an agent's first request), `RoomPickerUtil`
 - A single-player mode of its own, open to admins only, with no steps: the admin edits the room with every edit-mode tool, as the superuser of a room nobody else is in.
 - Its room is a **template**, not a stored room: nothing of it reaches the server, so it lasts only as the file it is saved as. Leaving it finishes no mode.
 - The debug panel's `new room template` command enters it, on an empty room. From there the room file buttons of room settings save the room and open a file in its place (see [my_room.md](my_room.md#room-files)). Reloading the page leaves it.
-- It is given up only on its user's say-so: a new template, a file opened in its place and a door out of it each ask first, and the browser asks before the page is left.
+- It is given up only on its user's say-so: a new template, a file opened in its place and a door out of it each ask first, and the browser asks before the page is left (but through a door to a web page, which has asked already).
 - It goes on without the server. A lost connection puts up no wait, and reloads and redirects nothing. As the connection comes back the client says it is still in the editor, and the server leaves it there. A room the client did not ask for is turned away, and the server told where the user is. Asking for another room is refused while there is no connection.
 - Room settings are applied locally there and saved with the file. Tags are edited only there.
 - Volumes are hidden there as anywhere, until `volumes on` (see [restricted_zone.md](../gameplay/restricted_zone.md#display)).
