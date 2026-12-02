@@ -1,5 +1,6 @@
 <%- include(`${ejsPartialRootPath}/common/header.ejs`, {
     url: `${URL_STATIC}/test_ui`,
+    pageName: "index",
     pagePathList: [
         {title: PAGE_NAME_MAP["index"], url: URL_STATIC},
         {title: "Test title #1", url: URL_STATIC},
@@ -70,10 +71,13 @@ public class MechanicalForceDisabledPlace : Place
 <%- include(`${ejsPartialRootPath}/info/gameLinks.ejs`, { entries: gameEntries }) %>
 <%- include(`${ejsPartialRootPath}/info/featureLinks.ejs`) %>
 
-<h1>Image Button</h1>
+<h1>Text With an Image Button</h1>
+<div class="imageButtonGroup">
+<p>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.</p>
 <a class="noTextDeco imageButton" href="<%= URL_STATIC %>" ontouchstart="">
 <img class="s_image" src="<%= URL_STATIC %>/play.png" alt="Play">
 </a>
+</div>
 
 <h1>Input Forms</h1>
 

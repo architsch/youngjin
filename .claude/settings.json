@@ -195,7 +195,7 @@
     "`maintenance.js --apply` for the same reason this file does. Edit it with the self-test:",
     "`node .claude/hooks/autoApproveBash.js --self-test`.",
     "",
-    "The `source.txt` beside each library and game page under public/ is the author's own",
+    "The `source.txt` beside each library and arcade page under public/ is the author's own",
     "text, which his pages are built from, and no assistant edits, overwrites, moves or",
     "deletes one. The deny rule covers the file tools; the second PreToolUse hook,",
     ".claude/hooks/protectLibrarySources.js, covers them too and denies any shell command that",

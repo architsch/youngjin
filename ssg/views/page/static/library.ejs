@@ -3,6 +3,7 @@
     title: "ThingsPool - " + PAGE_NAME_MAP["library"],
     desc: "A collection of essays and thought experiments, which cover a wide range of subjects including computer science, game design, logic, philosophy, and art.",
     url: `${URL_STATIC}/library.html`,
+    pageName: "library",
     pagePathList: [
         {title: PAGE_NAME_MAP["index"], url: URL_STATIC},
         {title: PAGE_NAME_MAP["library"], url: undefined},
@@ -17,9 +18,6 @@
 <a class="postEntryButton" href="<%= URL_STATIC %>/<%= entry.dirName %>/list.html"><%= entry.title %></a>
 <%_ } _%>
 <%_ } _%>
-<hr>
-<h1 id="<%= GAMES_SECTION_ID %>">Games</h1>
-<%- include(`${ejsPartialRootPath}/info/gameLinks.ejs`, { entries: gameEntries }) _%>
 <hr>
 <%_ /* I ♥ RSS lists the RSS feed only while this page links back to it (see RssFeedBuilder). */ _%>
 <p class="dim"><a class="dim" href="<%= URL_STATIC %>/feed.atom">Atom Feed</a>&nbsp;&nbsp;<a class="dim" href="<%= URL_STATIC %>/rss.xml">RSS Feed</a>&nbsp;&nbsp;<a class="dim" href="https://iheartrss.com/">I &hearts; RSS</a>&nbsp; <a class="dim" href="mailto:architsch@gmail.com">Write&nbsp;to&nbsp;the&nbsp;Author</a></p>

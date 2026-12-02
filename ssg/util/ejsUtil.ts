@@ -1,12 +1,12 @@
 import path from "node:path";
 import fs from "node:fs/promises";
 import ejs from "ejs";
-import { GAMES_SECTION_ID, PAGE_NAME_MAP, URL_ROBOT_ROOMS, URL_STATIC, VIEWS_DIR } from "../siteConstants.ts";
+import { PAGE_NAME_MAP, URL_ROBOT_ROOMS, URL_STATIC, VIEWS_DIR } from "../siteConstants.ts";
 
 const ejsPartialRootPath = path.join(VIEWS_DIR, "partial");
 
 const baseEJSParams = {
-    PAGE_NAME_MAP, GAMES_SECTION_ID,
+    PAGE_NAME_MAP,
     URL_STATIC, URL_ROBOT_ROOMS,
     ejsPartialRootPath,
 };

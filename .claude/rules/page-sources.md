@@ -1,7 +1,7 @@
 # Page Sources Are the Author's Alone
 
 The rule in one line, as [`../../CLAUDE.md`](../../CLAUDE.md) states it: **the `source.txt` that each
-library and game page under `public/` is built from is never edited, overwritten, moved or deleted.**
+library and arcade page under `public/` is built from is never edited, overwritten, moved or deleted.**
 This page is why, and where the line falls.
 
 ## Why

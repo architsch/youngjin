@@ -1,15 +1,15 @@
-<%_ /* Listed in the library's Games section, which its Back button returns to. */ _%>
 <%- include(`${ejsPartialRootPath}/common/header.ejs`, {
     title: "ThingsPool - " + entry.title,
     desc: description,
     keywords: keywords,
     url: `${URL_STATIC}/${relativeURL}`,
+    pageName: "arcade",
     pagePathList: [
         {title: PAGE_NAME_MAP["index"], url: URL_STATIC},
-        {title: PAGE_NAME_MAP["library"], url: `${URL_STATIC}/library.html`},
+        {title: PAGE_NAME_MAP["arcade"], url: `${URL_STATIC}/arcade.html`},
         {title: entry.title, url: undefined},
     ],
-    backDestination_href: `${URL_STATIC}/library.html#${GAMES_SECTION_ID}`,
+    backDestination_href: `${URL_STATIC}/arcade.html`,
     ogImageURL: entry.shareImage ? `${URL_STATIC}/${entry.shareImage.path}` : undefined,
     ogImageWidth: entry.shareImage?.width,
     ogImageHeight: entry.shareImage?.height,

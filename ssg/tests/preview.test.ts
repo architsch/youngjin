@@ -5,9 +5,8 @@ import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import { createPreviewServer } from "../preview.ts";
-import { GameData } from "../data/gameData.ts";
-import { HomeFrontData } from "../data/homeFrontData.ts";
-import { GAMES_SECTION_ID, URL_STATIC } from "../siteConstants.ts";
+import { ArcadeData } from "../data/arcadeData.ts";
+import { URL_STATIC } from "../siteConstants.ts";
 
 describe("the preview", () => {
     const server = createPreviewServer({rebuild: false});
@@ -35,12 +34,7 @@ describe("the preview", () => {
     it("shows the home page at its root, and the site's other files as they are", async () => {
         const home = await fetch(`${origin}/`);
         assert.equal(home.status, 200);
-        assert.ok((await home.text()).includes(`src="${origin}/${HomeFrontData.dirName}/building.webp"`));
-
-        const building = await fetch(`${origin}/${HomeFrontData.dirName}/building.webp`);
-        assert.equal(building.status, 200);
-        assert.equal(building.headers.get("content-type"), "image/webp");
-        await building.arrayBuffer();
+        assert.ok((await home.text()).includes("<h1>ThingsPool</h1>"));
 
         const style = await fetch(`${origin}/style.css`);
         assert.equal(style.status, 200);
@@ -53,19 +47,11 @@ describe("the preview", () => {
     });
 
     it("shows, at a game's folder, the page that sends its visitor on to the game's page here", async () => {
-        const dirName = GameData.gameEntries[0].dirName;
+        const dirName = ArcadeData.gameEntries[0].dirName;
         const response = await fetch(`${origin}/${dirName}/`);
         const page = await response.text();
         assert.equal(response.status, 200);
-        assert.ok(page.includes(`new URL("${origin}/${dirName}/page.html")`));
-        assert.ok(!page.includes(URL_STATIC));
-    });
-
-    it("shows, at the address the games' list once had, the page that sends its visitor on to the library's Games section here", async () => {
-        const response = await fetch(`${origin}/arcade.html`);
-        const page = await response.text();
-        assert.equal(response.status, 200);
-        assert.ok(page.includes(`new URL("${origin}/library.html#${GAMES_SECTION_ID}")`));
+        assert.ok(page.includes(`location.replace("${origin}/${dirName}/page.html"`));
         assert.ok(!page.includes(URL_STATIC));
     });
 

@@ -1,5 +1,3 @@
-import { HomeFrontData } from "../data/homeFrontData.ts";
-
 // Global Parameters
 
 const blackColor = "#000000";
@@ -13,12 +11,13 @@ const lightGreenColor = "#70c060";
 const mediumYellowColor = "#b0a070";
 
 const defaultTextAlign = "left";
+const fullscreenBarTextAlign = "center";
 
-// The margin on either side of a page's contents, as a share of the window's width.
-const fullscreenPanelWidthPaddingPercent = {
-	landscape: 9.5,
-	portrait: 2.5,
-};
+const fullscreenLeftBarWidthPercent = 14;
+const fullscreenTopBarHeightPercent = 12;
+const fullscreenLeftBarLogoAreaHeightPercent = 14;
+const fullscreenTopBarLogoAreaHeightPercent = 65;
+const fullscreenPanelWidthPaddingPercent = 2.5;
 
 const scrollbar_thickness = "17px";
 const scrollbar_border_radius = "8px";
@@ -48,14 +47,10 @@ const fontScaleInc2 = fontScaleInc*fontScaleInc;
 const fontScaleInc3 = fontScaleInc*fontScaleInc*fontScaleInc;
 const fontScaleInc4 = fontScaleInc*fontScaleInc*fontScaleInc*fontScaleInc;
 
-// The widest a line of running text gets, in characters.
+// The widest a line of running text gets, in characters, and the share of it an image button takes beside its
+// paragraph (see .imageButtonGroup).
 const textMeasure_ch = 72;
-
-// The home page's building (see .front): the most of the window's height it takes, which leaves the logo and the
-// first of the introduction in sight beneath it, and the height under which a window wider than tall shows it
-// without its roof, its doors being larger so.
-const frontMaxShareOfWindowHeight = 0.75;
-const frontRooflessUnderWindowHeight_px = 1200;
+const imageButtonShareOfMeasure = 0.24;
 
 // Functions
 
@@ -146,12 +141,37 @@ const fullscreen_whole_area = absoluteArea(
 	0, 0, 0, 0,
 	100, 100);
 
-const getPanelPaddingPercent = (landscape: boolean): number =>
-	fullscreenPanelWidthPaddingPercent[landscape ? "landscape" : "portrait"];
+const fullscreen_left_bar_area = absoluteArea(
+	0, 100 - fullscreenLeftBarWidthPercent, 0, 0,
+	fullscreenLeftBarWidthPercent, 100);
 
-const fullscreen_panel_area = (landscape: boolean): string => absoluteArea(
-	0, 2*getPanelPaddingPercent(landscape), 0, 0,
-	100 - 2*getPanelPaddingPercent(landscape), 100);
+const fullscreen_top_bar_area = absoluteArea(
+	0, 0, 0, 100 - fullscreenTopBarHeightPercent,
+	100, fullscreenTopBarHeightPercent);
+
+const fullscreen_right_panel_area = absoluteArea(
+	fullscreenLeftBarWidthPercent, 2*fullscreenPanelWidthPaddingPercent, 0, 0,
+	100 - (fullscreenLeftBarWidthPercent + 2*fullscreenPanelWidthPaddingPercent), 100);
+
+const fullscreen_bottom_panel_area = absoluteArea(
+	0, fullscreenPanelWidthPaddingPercent, fullscreenTopBarHeightPercent, 0,
+	100 - 2*fullscreenPanelWidthPaddingPercent, 100 - fullscreenTopBarHeightPercent);
+
+const fullscreen_left_bar_logo_area = absoluteArea(
+	0, 0, 0, 100 - fullscreenLeftBarLogoAreaHeightPercent,
+	100, fullscreenLeftBarLogoAreaHeightPercent);
+
+const fullscreen_left_bar_menu_area = absoluteArea(
+	0, 0, fullscreenLeftBarLogoAreaHeightPercent, 0,
+	100, 80);
+
+const fullscreen_top_bar_logo_area = absoluteArea(
+	0, 0, 0, 100 - fullscreenTopBarLogoAreaHeightPercent,
+	100, fullscreenTopBarLogoAreaHeightPercent);
+
+const fullscreen_top_bar_menu_area = absoluteArea(
+	0, 0, fullscreenTopBarLogoAreaHeightPercent, 0,
+	100, 100 - fullscreenTopBarLogoAreaHeightPercent);
 
 const list_scroll_panel_area = (_?: any): string => relativeFixedSizeArea(true, `${(100).toFixed(2)}%`, `${(70).toFixed(2)}%`);
 
@@ -227,6 +247,7 @@ const popup_screen_content_frame = elevatedFrame(darkColor, mediumColor, lightCo
 const light_color_frame = simpleFrame(darkColor, lightColor);
 const underlined_light_color_frame = underlinedFrame(darkColor, lightColor, lightColor);
 const medium_color_frame = simpleFrame(darkColor, mediumColor);
+const inverted_medium_color_frame = simpleFrame(mediumColor, darkColor);
 const dim_color_frame = simpleFrame(darkColor, dimColor);
 const lightYellow_color_frame = simpleFrame(darkColor, lightYellowColor);
 const mediumYellow_color_frame = simpleFrame(darkColor, mediumYellowColor);
@@ -307,19 +328,60 @@ hr {
 	${m_spacing_marginOnly(landscape)}
 	${light_color_frame}
 }
+.fullscreenBar {
+	${landscape ? fullscreen_left_bar_area : fullscreen_top_bar_area}
+	${zero_spacing(landscape)}
+	${m_bold_font}
+	${inverted_medium_color_frame}
+	text-align: ${fullscreenBarTextAlign};
+	z-index: 1;
+	overflow: hidden;
+}
 .fullscreenPanel {
-	${fullscreen_panel_area(landscape)}
+	${landscape ? fullscreen_right_panel_area : fullscreen_bottom_panel_area}
 	margin: 0 0 0 0;
-	padding: 0 ${getPanelPaddingPercent(landscape)}% 0 ${getPanelPaddingPercent(landscape)}%;
+	padding: 0 ${fullscreenPanelWidthPaddingPercent}% 0 ${fullscreenPanelWidthPaddingPercent}%;
 	${l_bold_font}
 	${medium_color_frame}
 	overflow-y: scroll;
 	overflow-x: auto;
 }
-/* Banners in a row about the middle: the gap between two of them, shared out on either side of each. */
-.home .m_linkImage {
-	margin-left: ${(space.unit[landscape ? "landscape" : "portrait"].horizontal / 2).toFixed(2)}%;
-	margin-right: ${(space.unit[landscape ? "landscape" : "portrait"].horizontal / 2).toFixed(2)}%;
+.fullscreenBarLogo {
+	${landscape ? fullscreen_left_bar_logo_area : fullscreen_top_bar_logo_area}
+}
+.fullscreenBarLogoImage {
+	position: relative;
+	display: block;
+	max-width: 80%;
+	max-height: 70%;
+	margin: auto;
+  	top: 50%;
+  	-ms-transform: translateY(-50%);
+  	transform: translateY(-50%);
+}
+.fullscreenBarMenu {
+	${landscape ? fullscreen_left_bar_menu_area : fullscreen_top_bar_menu_area}
+}
+.fullscreenBarMenuButton {
+	position: relative;
+	display: ${landscape ? "block" : "inline-block"};
+	${landscape ? "width: 100%;" : "top: 100%; -ms-transform: translateY(-100%); transform: translateY(-100%);"}
+	max-height: 100%;
+	${landscape ? xl_spacing_paddingOnly(landscape) : s_spacing_paddingOnly(landscape)}
+	box-sizing: border-box;
+	text-decoration: none;
+}
+.fullscreenBarMenuButton.idle {
+	${inverted_medium_color_frame}
+}
+.fullscreenBarMenuButton.selected {
+	${medium_color_frame}
+}
+.fullscreenBarMenuButton.idle:hover {
+	color: ${lightYellowColor};
+}
+.fullscreenBarMenuButton.selected:hover {
+	color: ${lightYellowColor};
 }
 .loadingScreen {
 	${fullscreen_whole_area}
@@ -373,6 +435,34 @@ hr {
 	${m_spacing_marginOnly(landscape)}
 	${l_bold_font}
 	${img_frame}
+}
+/* A paragraph and the image button that goes with it, together no wider than running text: the button beside the
+   paragraph on a wide screen and under it on a tall one, small either way, so that what follows starts higher up
+   the page. Unclipped, unlike everything else: the button's glow reaches past its box. */
+.imageButtonGroup {
+	display: flex;
+	flex-direction: ${landscape ? "row" : "column"};
+	align-items: center;
+	overflow: visible;
+}
+.imageButtonGroup > p {
+	${landscape ? "flex: 1 1 0;" : "align-self: stretch;"}
+	min-width: 0;
+	margin: 0;
+}
+/* As wide as its picture, up to a share of the group's width, and on a tall screen never wider than on a wide one. */
+.imageButtonGroup > .imageButton {
+	flex: 0 0 auto;
+	max-width: ${landscape
+		? `${imageButtonShareOfMeasure * 100}%`
+		: `min(32%, ${(textMeasure_ch * imageButtonShareOfMeasure).toFixed(2)}ch)`};
+	margin: ${landscape ? "0 0 0 2%" : "0.7em 0 0 0"};
+	overflow: visible;
+}
+.imageButtonGroup > .imageButton > img {
+	display: block;
+	max-width: 100%;
+	margin: 0;
 }
 .m_image {
 	${landscape ? third_col_area(landscape) : full_col_area(landscape)}
@@ -587,20 +677,6 @@ hr {
 }
 `;
 
-// The Home Page's Building
-
-const front = HomeFrontData;
-
-const shareOf = (part: number, whole: number): string => `${(100 * part / whole).toFixed(3)}%`;
-
-// As wide as the height it is allowed gives a picture of the building's width and the given height.
-const frontWidth = (pictureHeight: number): string =>
-{
-	const widthIn = (heightUnit: string): string =>
-		`min(100%, ${(100 * frontMaxShareOfWindowHeight * front.width / pictureHeight).toFixed(2)}${heightUnit})`;
-	return `width: ${widthIn("vh")};\n\twidth: ${widthIn("svh")};`;
-};
-
 // CSS
 
 const css =
@@ -639,16 +715,22 @@ a:active {
 .dim {
 	${dim_color_frame}
 }
-/* A readable measure for running text (in the panel, or in a collapsible group there), and a size that doesn't
-   shrink with a phone's screen. */
+/* A readable measure for running text (in the panel, or in a collapsible group there, or with its image button),
+   and a size that doesn't shrink with a phone's screen. */
 .fullscreenPanel > p, .fullscreenPanel > h1, .fullscreenPanel > h3, .fullscreenPanel > hr, .fullscreenPanel > pre,
-.collapsibleContent > p, .collapsibleContent > h1, .collapsibleContent > h3, .collapsibleContent > hr, .collapsibleContent > pre {
+.collapsibleContent > p, .collapsibleContent > h1, .collapsibleContent > h3, .collapsibleContent > hr, .collapsibleContent > pre,
+.imageButtonGroup {
 	max-width: ${textMeasure_ch}ch;
 }
-.fullscreenPanel > p, .collapsibleContent > p, .fullscreenPanel .excerpt {
+.fullscreenPanel > p, .collapsibleContent > p, .imageButtonGroup, .imageButtonGroup > p, .fullscreenPanel .excerpt {
 	font-size: ${(font_px_min * fontScaleFactor_px).toFixed(2)}px;
 }
-.fullscreenPanel > p, .collapsibleContent > p {
+/* In its paragraph's own weight and slant, since its measure is counted in that font's characters. */
+.imageButtonGroup {
+	font-style: normal;
+	font-weight: ${regular_font_weight};
+}
+.fullscreenPanel > p, .collapsibleContent > p, .imageButtonGroup {
 	line-height: 1.6;
 	margin-top: 1.1em;
 	margin-bottom: 1.1em;
@@ -677,114 +759,6 @@ a:active {
 .imageButton:active img {
 	filter: brightness(0.85) ${image_button_glow};
 	transform: translateY(0.4vmin) scale(0.95);
-}
-/* The home page: its contents about the panel's middle, close under one another so that the logo and the first of
-   the introduction are in sight beneath the building. */
-.home {
-	text-align: center;
-}
-.home > h1, .home > h3, .home > h4, .home > p {
-	margin-left: auto;
-	margin-right: auto;
-}
-.home > .s_row:first-child {
-	display: none;
-}
-.home > h3 {
-	margin-top: 1.6vh;
-}
-/* The home page's building: no wider than the panel and no taller than its share of the window, counted in the
-   height a phone's browser leaves once its bars are out. Unclipped, unlike everything else: a door's glow reaches
-   past the picture. */
-.front {
-	position: relative;
-	display: block;
-	margin: 1.5vh auto 0 auto;
-	aspect-ratio: ${front.width} / ${front.height};
-	${frontWidth(front.height)}
-	overflow: visible;
-}
-/* The whole building, standing on the bottom of its place, whatever of its top that place leaves out. */
-.frontBuilding {
-	position: absolute;
-	left: 0;
-	bottom: 0;
-	width: 100%;
-	aspect-ratio: ${front.width} / ${front.height};
-	overflow: visible;
-}
-.frontPicture {
-	position: absolute;
-	left: 0;
-	top: 0;
-	width: 100%;
-	height: 100%;
-}
-.frontDoor {
-	position: absolute;
-	display: block;
-	overflow: visible;
-	-webkit-tap-highlight-color: transparent;
-}
-${front.doors.map(door => `.frontDoor.${door.name} {
-	left: ${shareOf(door.left, front.width)};
-	top: ${shareOf(door.top, front.height)};
-	width: ${shareOf(door.width, front.width)};
-	height: ${shareOf(door.height, front.height)};
-}`).join("\n")}
-.frontDoor img {
-	display: block;
-	width: 100%;
-	height: 100%;
-	background-color: transparent;
-	transition: filter 0.15s ease-out;
-}
-@media (hover: hover) {
-	.frontDoor:hover img {
-		filter: brightness(1.08) ${image_button_glow};
-	}
-}
-/* A door reached by the keyboard glows as one under the mouse does, in place of the browser's outline. */
-.frontDoor:focus-visible {
-	outline: none;
-}
-.frontDoor:active img, .frontDoor:focus-visible img {
-	filter: brightness(1.16) ${image_button_glow};
-}
-@media (orientation: landscape) and (max-height: ${frontRooflessUnderWindowHeight_px}px) {
-	.front {
-		aspect-ratio: ${front.width} / ${front.height - front.roofHeight};
-		${frontWidth(front.height - front.roofHeight)}
-		overflow: hidden;
-	}
-}
-/* The logo under the building, in the place of the page's title. */
-.homeLogo {
-	max-width: none;
-	margin-top: 1.5vh;
-	margin-bottom: 0;
-	padding: 0;
-	line-height: 0;
-}
-.homeLogo > img {
-	height: min(8vh, 72px);
-	max-width: 80%;
-}
-/* The logo above a page's copyright line, which leads home: dim as that line is, until pointed at. */
-.footerLogo {
-	display: inline-block;
-	width: min(46%, 168px);
-	line-height: 0;
-	opacity: 0.5;
-	transition: opacity 0.15s ease-out;
-	-webkit-tap-highlight-color: transparent;
-}
-.footerLogo > img {
-	display: block;
-	width: 100%;
-}
-.footerLogo:hover, .footerLogo:focus-visible {
-	opacity: 1;
 }
 
 @media (orientation: landscape) {

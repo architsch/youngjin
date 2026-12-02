@@ -208,7 +208,7 @@ None spells out a robot's sound (beep, boop, bzzt, whirr): a pet's voice makes t
   faithfully than it follows a rule about links (see `docs/gameplay/chat.md`).
 - **Visitors know nothing of the website.** Nobody arriving in the game knows that its maker has a
   website with writings, art and games on it. So nothing the helpers are told calls those by the
-  site's own section names ("the library") as if they were known, and the rules have a
+  site's own section names ("the library", "the arcade") as if they were known, and the rules have a
   helper introduce a writing in one sentence: its title, who wrote it, what kind of writing it is, in a
   few words what it is about, and its link.
 - **A writing gets one entry**: its title in quotes as published, what kind of writing it is (an essay,
