@@ -348,8 +348,10 @@ function beat(room: Room, seconds: number, now: number): void
     for (const [objectId, drive] of [...drives])
     {
         const pet = room.objectById[objectId];
-        if (pet != undefined)
-            died = beatPet(room, pet, drive, PetSurroundingsUtil.seenBy(surroundings, objectId), seconds) || died;
+        if (pet == undefined)
+            continue;
+        died = beatPet(room, pet, drive, PetSurroundingsUtil.seenBy(surroundings, objectId), seconds) || died;
+        PetSurroundingsUtil.noteShown(surroundings, objectId, PetBehaviorUtil.getShownState(drive.behavior));
     }
     if (died || now - reportedAt >= REPORT_INTERVAL_MS)
         tellNeeds(room);

@@ -115,8 +115,10 @@ type PetBehavior = {
     frightAt: Vec3 | undefined,
     // Its last spell of bouncing in a fan's wind that holds it up where it stands: how many times it has come down and
     // gone up again, of how many it lets itself, whether it was on its way down at its height when last seen bouncing,
-    // and when that was; and until when it may bounce at most (see PetBehaviorUtil).
-    windSpell: {bounces: number, wanted: number, falling: boolean, y: number, seenAt: number, until: number} | undefined,
+    // and when that was; until when it may bounce at most (see PetBehaviorUtil); and when it last looked for a way out
+    // of it.
+    windSpell: {bounces: number, wanted: number, falling: boolean, y: number, seenAt: number, until: number,
+        triedAt: number} | undefined,
     // Whom it keeps to for now (see PetCompanion), by their user's id: until when before it thinks again, and who else
     // was about to keep to as it chose, any other coming to be about having it think again.
     companion: {userID: string, until: number, among: string[]} | undefined,

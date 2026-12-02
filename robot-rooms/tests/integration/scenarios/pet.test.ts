@@ -62,8 +62,9 @@ import CannonObjectTypeConfig from "../../../src/shared/object/types/objectTypeC
 import FanObjectTypeConfig, { FAN_SETTINGS } from "../../../src/shared/object/types/objectTypeConfig/fanObjectTypeConfig";
 import PetObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/petObjectTypeConfig";
 import PetScrapObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/petScrapObjectTypeConfig";
-import PlayerObjectTypeConfig, { PLAYER_HEIGHT,
+import PlayerObjectTypeConfig, { PLAYER_EYE_HEIGHT, PLAYER_HEIGHT,
     PLAYER_RADIUS_XZ } from "../../../src/shared/object/types/objectTypeConfig/playerObjectTypeConfig";
+import { CAMERA_FOV_DEGREES } from "../../../src/client/system/clientConstants";
 import ServerPetObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/serverPetObjectTypeConfig";
 import { PetActionEnumMap } from "../../../src/shared/object/types/petAction";
 import PetBehavior from "../../../src/shared/object/types/petBehavior";
@@ -84,13 +85,15 @@ import CannonStateUtil from "../../../src/shared/object/util/cannonStateUtil";
 import ObjectUpdateUtil from "../../../src/shared/object/util/objectUpdateUtil";
 import PetBehaviorUtil, { PET_ANSWER_WAIT_MS, PET_APPROACH_DISTANCE, PET_APPROACH_SLACK, PET_ATTACK_DAMAGE_RATE,
     PET_ATTACK_REACH, PET_BLAST_DAMAGE_HOURS,
-    PET_BLAST_FRIGHT, PET_CHARGE_STOP_DISTANCE, PET_CURIOSITY_PULL, PET_DYING_HOURS, PET_DYING_LEASH, PET_EDIT_SITE_LAPSE_MS,
-    PET_EDIT_VIEW_DISTANCE, PET_ENERGY_HOURS, PET_ENTERING_TIMEOUT_MS, PET_FOLLOW_STAGGER_MS, PET_FRIGHT_RADIUS_BY_BRAVERY,
+    PET_BLAST_FRIGHT, PET_CHARGE_STOP_DISTANCE, PET_CURIOSITY_PULL, PET_DYING_HOURS, PET_DYING_LEASH, PET_EDIT_KEEP_OFF,
+    PET_EDIT_SITE_LAPSE_MS, PET_EDIT_VIEW_DISTANCE, PET_ENERGY_HOURS, PET_ENTERING_TIMEOUT_MS, PET_FOLLOW_STAGGER_MS,
+    PET_FRIGHT_RADIUS_BY_BRAVERY,
     PET_HEALTH_HOURS, PET_HUG_INTERVAL_MS, PET_HURRIED_TURN_RATE, PET_JOY_HOP_CHANCE_BY_SOCIABILITY,
     PET_LEASH_BY_DEPENDENCE, PET_LEASH_SLACK, PET_MAX_DEGREES_OFF_WAY, PET_MOOD_LINGER_MS,
     PET_OWNER_PREFERENCE, PET_PANIC_START, PET_PANIC_STOP, PET_PLAY_JOIN_CHANCE_BY_SOCIABILITY, PET_POWERLESS_PACE,
-    PET_REACTION_MS, PET_REPLY_KEEP_MS, PET_ROMP_CHANCE_BY_SOCIABILITY, PET_START_MS, PET_TAG_DISTANCE,
-    PET_TALK_MIN_SPACE, PET_TALK_SPACE, PET_TURN_RATE, PET_TYPING_WAIT_MS,
+    PET_MAX_EDIT_REACTORS, PET_REACTION_MS, PET_REPLY_KEEP_MS, PET_ROMP_CHANCE_BY_SOCIABILITY, PET_SIGHT_LINE_DEGREES,
+    PET_START_MS,
+    PET_TAG_DISTANCE, PET_TALK_MIN_SPACE, PET_TALK_SPACE, PET_TURN_RATE, PET_TYPING_WAIT_MS,
     PET_WIND_BOUNCE_MS, PET_WIND_BOUNCES, PET_WRENCH_HEALTH } from "../../../src/shared/object/util/petBehaviorUtil";
 import MessageLinkUtil from "../../../src/shared/object/util/messageLinkUtil";
 import NpcFacingUtil from "../../../src/shared/object/util/npcFacingUtil";
@@ -116,7 +119,7 @@ import PetShownStateUtil, { PET_BATTERY_LEVELS,
 import PetSurroundingsUtil from "../../../src/shared/object/util/petSurroundingsUtil";
 import PetTypeConfigUtil from "../../../src/shared/object/util/petTypeConfigUtil";
 import { NUM_ZODIAC_SIGNS } from "../../../src/shared/object/util/petZodiacUtil";
-import { PET_BODY_HEIGHT, PET_BODY_WIDTH, PET_CLIMB_LAYERS,
+import { PET_BODY_HEIGHT, PET_BODY_WIDTH, PET_CLIMB_LAYERS, PET_DEFAULT_WIDTH_SCALE,
     PET_HITBOX_WIDTH } from "../../../src/shared/graphics/mesh/composition/types/compositionConstants/petCompositionConstants";
 import PhysicsManager from "../../../src/shared/physics/physicsManager";
 import Vec3 from "../../../src/shared/math/types/vec3";
@@ -1158,6 +1161,19 @@ describe("how a pet behaves", () => {
         expect(b.path).toEqual([]);
     });
 
+    it("comes up to someone no nearer than lets the upper half of its screen show in their first-person view, looking "
+        + "level, over the chat bar along the bottom of a desktop window", () => {
+        // The chat bar's height (see Chat) over a desktop window's.
+        const CHAT_BAR_SHARE = 64 / 800;
+        const eye = 0.5 * PLAYER_HEIGHT + PLAYER_EYE_HEIGHT;
+        const screenHeight = PetCompositionConstants.screenSize.y * PET_DEFAULT_WIDTH_SCALE;
+        const screenMiddle = PET_BODY_HEIGHT - PetCompositionConstants.screenTop - 0.5 * screenHeight;
+        // (At the nearest it lets itself be, from their eye to the face of its screen.)
+        const toScreen = PET_APPROACH_DISTANCE - PET_APPROACH_SLACK - 0.5 * PET_BODY_WIDTH;
+        const lowestSeen = eye - toScreen * Math.tan(0.5 * CAMERA_FOV_DEGREES * Math.PI / 180) * (1 - 2 * CHAT_BAR_SHARE);
+        expect(lowestSeen).toBeLessThanOrEqual(screenMiddle);
+    });
+
     it(`called by its name, comes up to whoever called it, ${PET_APPROACH_DISTANCE} units off them, and stands turned to them`, async () => {
         const caller = await join("a-caller", {x: PET_FLOOR.x + 6, y: STANDING_Y, z: PET_FLOOR.z + 0.3});
         const callerFeet = surroundings().people.find(person => person.userID == caller.user.id)!.at;
@@ -1658,7 +1674,8 @@ describe("how a pet behaves", () => {
         expect(b.at).toEqual(PET_FLOOR);
     });
 
-    it("dying, keeps close to its owner, or to what they look at while they edit, however little it depends on them", async () => {
+    it("dying, keeps close to its owner, or to what they look at while they edit (as close as it would watch them build "
+        + "from), however little it depends on them", async () => {
         const owner = await join("an-owner", OWNER_SPOT);
         const ownerFeet = {x: OWNER_SPOT.x, y: 0, z: OWNER_SPOT.z};
         const dying = PET_DYING_HOURS / PET_HEALTH_HOURS - 0.01;
@@ -1674,11 +1691,12 @@ describe("how a pet behaves", () => {
         // Healthy, it would let them get farther.
         expect(PetBehaviorUtil.getLeash(b.identity.traits)).toBeGreaterThan(PET_DYING_LEASH + 2);
 
-        const focus = {x: OWNER_SPOT.x, y: 0, z: OWNER_SPOT.z - 7};
+        const editLeash = PET_EDIT_VIEW_DISTANCE[1] + PET_LEASH_SLACK;
+        const focus = {x: OWNER_SPOT.x + 12, y: 0, z: OWNER_SPOT.z};
         const c = behave(identity("Rex", {dependence: 0}), {health: dying}, owner.user.id, {...ownerFeet});
         quiet(c);
         liveMoving(c, 40, 0.2, focus);
-        expect(near(c.at, focus)).toBe(true);
+        expect(Math.hypot(c.at.x - focus.x, c.at.z - focus.z)).toBeLessThanOrEqual(editLeash);
         expect(near(c.at, ownerFeet)).toBe(false);
     });
 
@@ -1769,7 +1787,8 @@ describe("how a pet behaves", () => {
         expect([...keptTo().keys()]).toEqual([owner.user.id]);
     });
 
-    it("goes after whoever it keeps to as they walk off, running from far behind, and keeps near them once there", async () => {
+    it("goes after whoever it keeps to as they walk off, to somewhere within its leash of them, at one pace however far off "
+        + "they are, and keeps near them once there", async () => {
         const stranger = await join("a-stranger", {x: PET_FLOOR.x + 2, y: STANDING_Y, z: PET_FLOOR.z});
         const b = behave(identity("Rex", {dependence: TOP_LEVEL, curiosity: 0, sociability: 0}), {}, "an-owner");
         b.nextTalkAt = b.nextRemarkAt = b.nextHugAt = b.nextPersonRemarkAt = b.nextRompAt = b.nextPlayAt = Infinity;
@@ -1793,16 +1812,17 @@ describe("how a pet behaves", () => {
             following = Math.max(following, (b.action == A.Wander && b.path.length > 0) ? b.speed : 0);
         }
         expect(apart()).toBeLessThanOrEqual(leash + PET_LEASH_SLACK);
-        // They are far off all at once: it runs after them, faster than it went after them before, after a while the
-        // longer the farther they are.
+        // They are far off all at once: it goes after them as it did before, a while later the longer the farther they
+        // are.
         moveTo(stranger, {x: PET_FLOOR.x + 8, y: STANDING_Y, z: PET_FLOOR.z - 11});
-        let running = 0;
+        let farPace = 0;
         for (let elapsed = 0; elapsed < REACTION_SECONDS + PET_FOLLOW_STAGGER_MS / 1000 + 0.4; elapsed += 0.2)
         {
             liveMoving(b, 0.2);
-            running = Math.max(running, (b.action == A.Wander && b.path.length > 0) ? b.speed : 0);
+            farPace = Math.max(farPace, (b.action == A.Wander && b.path.length > 0) ? b.speed : 0);
         }
-        expect(running).toBeGreaterThan(following);
+        expect(following).toBeGreaterThan(0);
+        expect(farPace).toBe(following);
         liveMoving(b, 15);
         expect(apart()).toBeLessThanOrEqual(leash + 0.01);
     });
@@ -1864,15 +1884,16 @@ describe("how a pet behaves", () => {
         expect(hugDue(TOP_LEVEL).action).not.toBe(A.Hug);
     });
 
-    it("watches whoever it keeps to build, from across the room: in front of what they build, reacting to what they do for "
-        + "as long as they go on; but not if it depends on people least", async () => {
+    it("watches whoever it keeps to build, from across the room: out of their way, beside what they build, reacting to "
+        + "what they do for as long as they go on; but not if it depends on people least", async () => {
         const owner = await join("an-owner", OWNER_SPOT);
         setActivity(owner, SpeakerActivityEnumMap.Editing);
         const b = behave(identity("Rex", {dependence: MIDDLE_LEVEL}), {}, owner.user.id, {x: 25, y: 0, z: 24});
         keepToItself(b);
-        // A row of blocks, built a block every two seconds, watched from above it to the north.
+        // A row of blocks, built a block every two seconds, watched from above it to the south.
         const viewFrom = {x: 10, y: 4, z: 13};
         const blockAt = (i: number): Vec3 => ({x: 6.25 + 0.5 * i, y: 0.25, z: 8.25});
+        const degreesOf = (from: Vec3, to: Vec3) => NpcFacingUtil.getDegrees({x: to.x - from.x, y: 0, z: to.z - from.z});
         let arrived: number | undefined = undefined;
         let words = 0, hops = 0;
         for (let i = 0; i < 45; ++i)
@@ -1885,13 +1906,21 @@ describe("how a pet behaves", () => {
                 const apart = Math.hypot(b.at.x - blockAt(i).x, b.at.z - blockAt(i).z);
                 if (arrived == undefined && apart <= PET_EDIT_VIEW_DISTANCE[1] && b.path.length == 0)
                     arrived = i;
-                if (arrived != undefined)
-                {
-                    expect(b.action, `block ${i}`).toBe(A.Watch);
-                    // (Moving to see again once they have built a little way off where it watches, and romping about
-                    // there now and then.)
-                    expect(apart, `block ${i}`).toBeLessThan(2 * PET_EDIT_VIEW_DISTANCE[1] + 3);
-                }
+                if (arrived == undefined)
+                    continue;
+                expect(b.action, `block ${i}`).toBe(A.Watch);
+                // (Moving to see again once they have built a little way off where it watches, and romping about there
+                // now and then.)
+                expect(apart, `block ${i}`).toBeLessThan(2 * PET_EDIT_VIEW_DISTANCE[1] + 3);
+                // Standing where it watches from, out of their way: off the line they watch along, and no nearer the
+                // row than it lets them build before it moves.
+                if (b.path.length > 0 || Date.now() < b.watch!.rompUntil)
+                    continue;
+                const row = Math.min(...Array.from({length: Math.min(i + 1, 8)}, (_, j) =>
+                    Math.hypot(b.at.x - blockAt(i - j).x, b.at.z - blockAt(i - j).z)));
+                expect(row, `block ${i}`).toBeGreaterThanOrEqual(PET_EDIT_KEEP_OFF / 2);
+                expect(Math.abs(NpcFacingUtil.getTurn(degreesOf(blockAt(i), b.at), degreesOf(blockAt(i), viewFrom))),
+                    `block ${i}`).toBeGreaterThanOrEqual(PET_SIGHT_LINE_DEGREES / 2);
             }
         }
         // There within a few blocks, it went on watching them to the last, with words now and then and hops between.
@@ -1933,6 +1962,41 @@ describe("how a pet behaves", () => {
             owners += (b.watch?.userID == owner.user.id) ? 1 : 0;
         }
         expect(Math.abs(owners / 600 - PET_OWNER_PREFERENCE)).toBeLessThan(0.06);
+    });
+
+    it(`keeps out of the way of anyone building: built right by where it idles, it strolls off a moment later, and stops `
+        + `no nearer than ${PET_EDIT_KEEP_OFF} units to what they build`, async () => {
+        const builder = await join("a-builder", STRANGER_SPOT);
+        setActivity(builder, SpeakerActivityEnumMap.Editing);
+        // One that watches nobody build and has no word on it, at its own doings.
+        const b = behave(identity("Rex", {dependence: 0}), {}, "an-owner");
+        keepToItself(b);
+        b.nextEditRemarkAt = Infinity;
+        const strollSpeed = b.speed;
+        // A patch of blocks right by it, and then more on them, a block every two seconds.
+        const patch = Array.from({length: 16}, (_, i) => ({x: PET_FLOOR.x + 1.25 + 0.5 * (i % 4), y: 0.25,
+            z: PET_FLOOR.z - 0.75 + 0.5 * Math.floor(i / 4)}));
+        for (const at of patch)
+            PetBehaviorUtil.noticeEdit(b, surroundings(), "blockAdded", at, builder.user.id);
+        const toPatch = () => Math.min(...patch.map(at => Math.hypot(b.at.x - at.x, b.at.z - at.z)));
+        expect(toPatch()).toBeLessThan(PET_EDIT_KEEP_OFF);
+        let off: number | undefined = undefined;
+        for (let i = 0; i < 30; ++i)
+        {
+            PetBehaviorUtil.noticeEdit(b, surroundings(), "blockAdded", {...patch[i % patch.length], y: 0.75},
+                builder.user.id);
+            for (let beat = 0; beat < 10; ++beat)
+            {
+                liveMoving(b, 0.2);
+                // (Give or take how near its goal it stops.)
+                off ??= (toPatch() >= PET_EDIT_KEEP_OFF - 0.3) ? 2 * i + 0.2 * (beat + 1) : undefined;
+                if (off != undefined && b.path.length == 0)
+                    expect(toPatch(), `block ${i}`).toBeGreaterThanOrEqual(PET_EDIT_KEEP_OFF - 0.3);
+            }
+        }
+        // Out of their way within a moment, a turn and a stroll of twice as far, at most.
+        expect(off).toBeDefined();
+        expect(off!).toBeLessThan(REACTION_SECONDS + 180 / PET_TURN_RATE + 2 * PET_EDIT_KEEP_OFF / strollSpeed);
     });
 
     it("romps about for joy now and then after a happy moment, the oftener the more sociable it is: once its glad words "
@@ -2282,28 +2346,86 @@ describe("how a pet behaves", () => {
         expect(b.action).toBe(A.Wander);
     });
 
-    it("goes to say its word on what was built right in front of it, where whoever built it watches it from, turned to it", async () => {
+    it(`goes to say its word on what was built from out of the way of whoever built it: ${PET_EDIT_KEEP_OFF} units off it `
+        + "at least, beside it as they watch it and off the line they watch it along, turned to it", async () => {
         const owner = await join("an-owner", {x: PET_FLOOR.x - 4, y: STANDING_Y, z: PET_FLOOR.z + 3});
-        const start = {x: PET_FLOOR.x - 3, y: 0, z: PET_FLOOR.z};
-        const b = behave(identity("Rex", {dependence: TOP_LEVEL}), {}, owner.user.id, start);
-        b.nextWanderAt = b.nextTalkAt = b.nextRemarkAt = b.nextHugAt = b.nextPersonRemarkAt = Infinity;
-        // A block just built three units east of it, watched from far off to the east, above.
-        const at = {x: PET_FLOOR.x, y: 0.25, z: PET_FLOOR.z};
+        // A block just built right by it, watched from far off to the east, above; and one as far off it as it would watch
+        // from, but with it standing in the line they watch it along.
         const viewFrom = {x: PET_FLOOR.x + 6, y: 3, z: PET_FLOOR.z};
-        for (let i = 0; i < 50 && b.pendingEdit == undefined; ++i)
-            PetBehaviorUtil.noticeEdit(b, surroundings(), "blockAdded", at, owner.user.id, viewFrom);
-        expect(b.pendingEdit).toBeDefined();
+        for (const [start, at] of [
+            [{x: PET_FLOOR.x - 1, y: 0, z: PET_FLOOR.z}, {x: PET_FLOOR.x, y: 0.25, z: PET_FLOOR.z}],
+            [{x: PET_FLOOR.x + 3, y: 0, z: PET_FLOOR.z}, {x: PET_FLOOR.x - 1, y: 0.25, z: PET_FLOOR.z}]])
+        {
+            const b = behave(identity("Rex", {dependence: TOP_LEVEL}), {}, owner.user.id, start);
+            b.nextWanderAt = b.nextTalkAt = b.nextRemarkAt = b.nextHugAt = b.nextPersonRemarkAt = Infinity;
+            for (let i = 0; i < 50 && b.pendingEdit == undefined; ++i)
+                PetBehaviorUtil.noticeEdit(b, surroundings(), "blockAdded", at, owner.user.id, viewFrom);
+            expect(b.pendingEdit).toBeDefined();
 
-        const said = liveMoving(b, REACTION_SECONDS + 8);
-        expect(said.length).toBeGreaterThan(0);
-        const {at: where, facing} = said[0];
-        const across = Math.hypot(where.x - at.x, where.z - at.z);
-        expect(across).toBeGreaterThanOrEqual(PET_EDIT_VIEW_DISTANCE[0] - 0.2);
-        expect(across).toBeLessThanOrEqual(PET_EDIT_VIEW_DISTANCE[1] + 0.2);
-        // On the side it is watched from, facing it.
-        expect(where.x).toBeGreaterThan(at.x);
-        expect(Math.abs(NpcFacingUtil.getTurn(facing, NpcFacingUtil.getDegrees({x: at.x - where.x, y: 0, z: at.z - where.z}))))
-            .toBeLessThanOrEqual(PET_MAX_DEGREES_OFF_WAY + 1);
+            const said = liveMoving(b, REACTION_SECONDS + 8);
+            expect(said.length).toBeGreaterThan(0);
+            const {at: where, facing} = said[0];
+            const across = Math.hypot(where.x - at.x, where.z - at.z);
+            expect(across).toBeGreaterThanOrEqual(PET_EDIT_KEEP_OFF - 0.2);
+            expect(across).toBeLessThanOrEqual(PET_EDIT_VIEW_DISTANCE[1] + 0.2);
+            const offLine = NpcFacingUtil.getTurn(NpcFacingUtil.getDegrees({x: where.x - at.x, y: 0, z: where.z - at.z}),
+                NpcFacingUtil.getDegrees({x: viewFrom.x - at.x, y: 0, z: viewFrom.z - at.z}));
+            expect(Math.abs(offLine)).toBeGreaterThanOrEqual(PET_SIGHT_LINE_DEGREES);
+            expect(Math.abs(NpcFacingUtil.getTurn(facing, NpcFacingUtil.getDegrees({x: at.x - where.x, y: 0, z: at.z - where.z}))))
+                .toBeLessThanOrEqual(PET_MAX_DEGREES_OFF_WAY + 1);
+        }
+    });
+
+    it("sees what is taken away a little sadly: its word on it said with a sad face, watching someone at it a sad look and "
+        + "sad words, and no hop for joy", async () => {
+        const owner = await join("an-owner", OWNER_SPOT);
+        setActivity(owner, SpeakerActivityEnumMap.Editing);
+        const E = PetExpressionEnumMap;
+        const takenAway = [...PET_LINES.editRemarks.blockRemoved, ...PET_LINES.editRemarks.objectRemoved];
+        const isSaidOfLoss = (text: string) => takenAway.some(line => text.includes(line.text));
+        expect(takenAway.every(line => line.mood < 0)).toBe(true);
+
+        // Someone else takes a block away near it: it goes to say a word on it.
+        const viewFrom = {x: PET_FLOOR.x + 6, y: 3, z: PET_FLOOR.z};
+        const passing = behave(identity("Rex", {dependence: TOP_LEVEL}), {}, owner.user.id,
+            {x: PET_FLOOR.x - 4, y: 0, z: PET_FLOOR.z});
+        keepToItself(passing);
+        for (let i = 0; i < 50 && passing.pendingEdit == undefined; ++i)
+        {
+            PetBehaviorUtil.noticeEdit(passing, surroundings(), "blockRemoved", {x: PET_FLOOR.x, y: 0.25, z: PET_FLOOR.z},
+                "a-stranger", viewFrom);
+        }
+        expect(passing.pendingEdit).toBeDefined();
+        const said = liveMoving(passing, REACTION_SECONDS + 8);
+        expect(said.length).toBe(1);
+        expect(isSaidOfLoss(said[0].text)).toBe(true);
+        expect(passing.expression).toBe(E.Sad);
+        expect(passing.joyUntil).toBe(0);
+
+        // Watching whoever it keeps to take a row of blocks away.
+        const watcher = behave(identity("Rex", {dependence: MIDDLE_LEVEL}), {}, owner.user.id, {x: 25, y: 0, z: 24});
+        keepToItself(watcher);
+        const words: string[] = [];
+        let watched = 0, sad = 0, glad = 0, hops = 0;
+        for (let i = 0; i < 30; ++i)
+        {
+            PetBehaviorUtil.noticeEdit(watcher, surroundings(), "blockRemoved", {x: 6.25 + 0.5 * i, y: 0.25, z: 8.25},
+                owner.user.id, {x: 10, y: 4, z: 13});
+            for (let beat = 0; beat < 10; ++beat)
+            {
+                words.push(...liveMoving(watcher, 0.2).map(line => line.text));
+                watched += (watcher.action == A.Watch) ? 1 : 0;
+                sad += (watcher.expression == E.Sad) ? 1 : 0;
+                glad += (watcher.expression == E.Happy) ? 1 : 0;
+                hops += (watcher.joyUntil > Date.now()) ? 1 : 0;
+            }
+        }
+        expect(watched).toBeGreaterThan(0);
+        expect(words.length).toBeGreaterThan(0);
+        expect(words.every(isSaidOfLoss)).toBe(true);
+        expect(sad).toBeGreaterThan(0);
+        expect(glad).toBe(0);
+        expect(hops).toBe(0);
     });
 
     it(`takes fright from ${PET_FRIGHT_RADIUS_BY_BRAVERY.join(", ")} units off by how brave it is, near the whole of it `
@@ -2434,6 +2556,44 @@ describe("how a pet behaves", () => {
         const {said} = liveInWind(b, 20);
         expect(said).toContain("Never better!");
         expect(isLiftedAt(PetBodyUtil.getStandingPos(b.at))).toBe(false);
+    });
+
+    it("looks surprised for as long as a fan's wind holds it up", () => {
+        addFloorFan(PET_FLOOR);
+        const b = behave();
+        b.nextWanderAt = Infinity;
+        liveInWind(b, 2 * BOUNCE_SECONDS);
+        expect(b.path).toEqual([]);
+        expect(b.expression).toBe(PetExpressionEnumMap.Surprised);
+    });
+
+    it("watching someone build, stands nowhere a fan's wind lifts it, though the best place to watch from is there", async () => {
+        const owner = await join("an-owner", OWNER_SPOT);
+        setActivity(owner, SpeakerActivityEnumMap.Editing);
+        // A block built over and over, watched from the east; and a fan where the pet would best watch it from, beside it
+        // and a little beyond as they see it, on the pet's side.
+        const at = {x: PET_FLOOR.x, y: 0.25, z: PET_FLOOR.z};
+        const viewFrom = {x: PET_FLOOR.x + 6, y: 3, z: PET_FLOOR.z};
+        addFloorFan({x: PET_FLOOR.x - 2, y: 0, z: PET_FLOOR.z + 3.5});
+        const b = behave(identity("Rex", {dependence: MIDDLE_LEVEL}), {}, owner.user.id,
+            {x: PET_FLOOR.x - 3, y: 0, z: PET_FLOOR.z + 8});
+        keepToItself(b);
+        let watched = false;
+        let held = 0;
+        for (let i = 0; i < 20; ++i)
+        {
+            PetBehaviorUtil.noticeEdit(b, surroundings(), "blockAdded", at, owner.user.id, viewFrom);
+            for (let beat = 0; beat < 10; ++beat)
+            {
+                liveInWind(b, 0.2);
+                watched ||= b.action == A.Watch && b.path.length == 0;
+                if (watched && b.path.length == 0 && isLiftedAt(PetBodyUtil.getStandingPos({...b.at, y: PET_FLOOR.y})))
+                    ++held;
+            }
+        }
+        expect(watched).toBe(true);
+        expect(b.action).toBe(A.Watch);
+        expect(held).toBe(0);
     });
 });
 
@@ -3269,6 +3429,29 @@ describe("room pets among the people in their room, played by the server", () =>
         expect(mean(kept[MIDDLE_LEVEL])).toBeLessThan(mean(kept[0]));
         expect(Math.max(...kept[0])).toBeGreaterThan(leashOf(MIDDLE_LEVEL) + PET_LEASH_SLACK);
     });
+
+    it(`react to what someone builds no more than ${PET_MAX_EDIT_REACTORS} at once, however many would`, async () => {
+        const builder = await join("a-builder", {x: 16, y: STANDING_Y, z: 22});
+        setActivity(builder, SpeakerActivityEnumMap.Editing);
+        const petIds = Array.from({length: 8}, (_, i) => `petAAAD${i}`);
+        petIds.forEach((petId, i) => addRoomPet(petId, {x: 6 + 3 * i, y: 0, z: 8},
+            {dependence: (i % 2 == 0) ? MIDDLE_LEVEL : TOP_LEVEL}));
+        const reacting = () => petIds.filter(petId => [A.Watch, A.EditRemark].includes(shownOf(petId).action)).length;
+        let most = 0;
+        // A row of blocks, a block every two seconds.
+        for (let i = 0; i < 20; ++i)
+        {
+            PetPlayUtil.noteBlockEdit(builder.user.id, "blockAdded",
+                VoxelQueryUtil.getFirstVoxelQuadIndexInLayer(32, 28 + i % 8, 0));
+            for (let f = 0; f < 2 / FLUSH_SECONDS; ++f)
+            {
+                flush();
+                expect(reacting(), `block ${i}`).toBeLessThanOrEqual(PET_MAX_EDIT_REACTORS);
+                most = Math.max(most, reacting());
+            }
+        }
+        expect(most).toBe(PET_MAX_EDIT_REACTORS);
+    });
 });
 
 describe("a room's places for the pets that follow their owners, shared among the owners in it", () => {
@@ -3588,8 +3771,8 @@ describe("a fan blowing up under a pet", () => {
     // A body that comes down or goes up by less than this in a flush has done neither.
     const BOUNCE_STEP = 0.02;
 
-    it("throws a pet up, which bounces a few times and then steps out of its wind of its own accord, untroubled by it, "
-        + "whatever its nature and the fan's strength", async () => {
+    it("throws a pet up, which bounces a few times, surprised but not frightened, and then steps out of its wind of its "
+        + "own accord, whatever its nature and the fan's strength", async () => {
         for (const setting of FAN_SETTINGS)
         {
             for (let bravery = 0; bravery < PET_TRAIT_LEVELS; ++bravery)
@@ -3611,9 +3794,11 @@ describe("a fan blowing up under a pet", () => {
                 let falling = false;
                 let lastY = pet.transform.pos.y;
                 const actions = new Set<number>();
+                const expressions = new Set<number>();
                 for (let i = 1; i <= ESCAPE_SECONDS / FLUSH_SECONDS && outAt == undefined; ++i)
                 {
                     flush();
+                    expressions.add(PetShownStateUtil.getObjectState(pet).expression);
                     const y = pet.transform.pos.y;
                     highest = Math.max(highest, y);
                     if (y < lastY - BOUNCE_STEP)
@@ -3633,6 +3818,7 @@ describe("a fan blowing up under a pet", () => {
                 expect(bounces, label).toBeGreaterThanOrEqual(PET_WIND_BOUNCES[0]);
                 // No pet takes fright at being thrown about by itself.
                 expect([...actions].some(action => action == A.Flee || action == A.Panic), label).toBe(false);
+                expect(expressions.has(PetExpressionEnumMap.Surprised), label).toBe(true);
             }
         }
     });

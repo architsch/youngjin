@@ -116,13 +116,13 @@ export const PET_REACTION_MS = [600, 1500];
 export const PET_START_MS = [300, 700];
 
 // How fast it goes, in world units a second: at a stroll, out of the door it comes into a room by, to see what someone
-// has just built, after whoever it keeps to and running after them from far behind, to whoever said its name, in a
-// fright, at what it attacks and back from it, to someone it hugs and keeping by them, and out of a fan's wind.
+// has just built, after whoever it keeps to, running across the room to watch someone build, to whoever said its name,
+// in a fright, at what it attacks and back from it, to someone it hugs and keeping by them, and out of a fan's wind.
 const WALK_SPEED = 0.8;
 const ENTERING_SPEED = 1.6;
 const EDIT_VISIT_SPEED = 2;
 const FOLLOW_SPEED = 2.4;
-const FOLLOW_RUN_SPEED = 3.4;
+const WATCH_RUN_SPEED = 3.4;
 const COME_SPEED = 2.8;
 const PANIC_SPEED = 4.5;
 const FLEE_SPEED = 4;
@@ -161,7 +161,8 @@ const FIRST_IDLE_MS = [500, 2000];
 // it goes after them.
 export const PET_LEASH_BY_DEPENDENCE = [Infinity, 8, 3.5];
 export const PET_LEASH_SLACK = 1.5;
-// Dying, any pet keeps this close to its owner, or to what they look at while they edit, to be given a wrench.
+// Dying, any pet keeps this close to its owner, to be given a wrench; while they edit, as close to what they look at as
+// it would watch them build from (see PET_EDIT_VIEW_DISTANCE).
 export const PET_DYING_LEASH = 2;
 // Whom it keeps to (see findCompanion): how long before it thinks again; how likely its owner, where anyone else is
 // about too; and how far off someone else counts for half as much as someone right beside it.
@@ -181,19 +182,18 @@ const UNKNOWN_DISTANCE = 4;
 const HIGH_PLACE_HEIGHT = 2;
 const DROP_LAYERS = 3;
 const FAN_DISTANCE = 2.5;
-// Past its leash, it looks for a way after whoever it keeps to this often, to within this share of its leash of them,
-// on its own side of them give or take this many radians; and from this many times as far as it lets them get, it runs
-// after them, saying so this often. It sets off after them a moment after they have got past it, and later the farther
-// off they are, by up to this much more from this far; from afar it heads for anywhere within so many points of the grid
-// of where they stand (see followFar), and finding no way to them at all, it tries again only this long after.
+// Past its leash, it looks for a way after whoever it keeps to this often, out to a walk this long, and says so this
+// often. It sets off after them a moment after they have got past it, and later the farther off they are, by up to this
+// much more from this far; past that walk it heads for anywhere within so many points of the grid of where they stand,
+// stopping within this share of its leash of them (see followFar), and finding no way to them at all, it tries again
+// only this long after.
 const FOLLOW_RETRY_MS = 2000;
-const FOLLOW_NEARNESS = 0.6;
-const FOLLOW_SPREAD = Math.PI / 4;
-const FAR_BEHIND = 2;
+const MAX_FOLLOW_REACH = 24;
 const FOLLOW_WORDS_CHANCE = 0.3;
 export const PET_FOLLOW_STAGGER_MS = 5000;
 const FOLLOW_STAGGER_DISTANCE = 20;
 const FAR_GOAL_RADIUS = 2;
+const FOLLOW_NEARNESS = 0.6;
 const FOLLOW_FAR_RETRY_MS = 6000;
 // How many halvings find where a way comes near enough (see stopShort).
 const STOP_SHORT_STEPS = 12;
@@ -204,9 +204,9 @@ const PET_SPACE = 1.4;
 const COMPANY_CHANCE_BY_SOCIABILITY = [0.1, 0.35, 0.65];
 const COMPANY_DISTANCE = 2.5;
 // Going up to someone (to hug them, or at their call), it stops this far from them, middle to middle, give or take this:
-// no nearer, so that their first-person view, looking level, shows its head and its eyes over the chat bar along the
-// bottom of the screen, and all of its bubble.
-export const PET_APPROACH_DISTANCE = 1.5;
+// even at its nearest, far enough that their first-person view, looking level, shows the upper half of its screen over
+// the chat bar along the bottom of a desktop window.
+export const PET_APPROACH_DISTANCE = 2.2;
 export const PET_APPROACH_SLACK = 0.2;
 // Two points are on one floor if no further apart in height.
 const SAME_FLOOR_HEIGHT = 1;
@@ -229,7 +229,7 @@ const BUBBLE_NOTICE_MS = 800;
 const BUBBLE_MS_PER_CHAR = 60;
 // How likely a happy moment (any glad line it says) is to set it hopping for joy, by how sociable it is: while the line
 // is read, and in a chat until its next line.
-export const PET_JOY_HOP_CHANCE_BY_SOCIABILITY = [0, 0.3, 0.7];
+export const PET_JOY_HOP_CHANCE_BY_SOCIABILITY = [0, 0.09, 0.21];
 // What it says stays up a good while after it has been read, as long as a player's message does or this many times
 // its reading, whichever is longer, unless it says something else first.
 const BUBBLE_READS = 3;
@@ -239,20 +239,35 @@ export const PET_MOOD_LINGER_MS = [6000, 8000];
 const REMARK_DISTANCE = 5;
 const REMARK_INTERVAL_MS_BY_SOCIABILITY = [[70_000, 140_000], [120_000, 240_000], [180_000, 360_000]];
 const REMARK_RETRY_MS = 15_000;
+// Out of the way of whoever builds (see isOutOfTheWay): no nearer anything they have lately built than this across the
+// floor plan, nor within this angle of the way from what they last built to where they watch it from, out to there or
+// this far, whichever is farther; staying where it already stands, it lets either come so much nearer. Of what they
+// build it keeps the places of so many columns.
+export const PET_EDIT_KEEP_OFF = 3;
+export const PET_SIGHT_LINE_DEGREES = 45;
+const SIGHT_LINE_REACH = 6;
+const KEEP_OFF_SLACK = 0.5;
+const SIGHT_LINE_SLACK_DEGREES = 15;
+const WORK_PLACES = 16;
 // A word on what someone it doesn't keep to has built (whom it keeps to, it watches build instead): how near it notices,
 // how likely by how it depends on people, how long it keeps the thought, and how long it leaves between two. It says it,
-// and watches whoever it keeps to build, in front of what was built as seen from where whoever built it watches: from a
-// place this far from it across the floor plan (or as far again, where that is crowded), the nearer the better to this
-// far toward them, with no more than this between their heights; and it gives up getting there to say a word after this
-// long.
+// and watches whoever it keeps to build, from out of their way: from a place this far from it across the floor plan (or
+// as far again, where that is crowded), the nearer the better to beside it as whoever built it watches it, a little
+// beyond, this far off and at this angle from the way to where they watch it from, on its own side of that unless the
+// other is better by this much; with no more than this between their heights; and it gives up getting there to say a
+// word after this long.
 const EDIT_NOTICE_DISTANCE = 8;
 const EDIT_REMARK_CHANCE_BY_DEPENDENCE = [0.1, 0.25, 0.45];
 const EDIT_THOUGHT_MS = 3000;
 const EDIT_REMARK_INTERVAL_MS = 30_000;
-export const PET_EDIT_VIEW_DISTANCE = [1, 2.5];
-const EDIT_VIEW_IDEAL_DISTANCE = 1.6;
+export const PET_EDIT_VIEW_DISTANCE = [PET_EDIT_KEEP_OFF, 5.5];
+const EDIT_VIEW_IDEAL_DISTANCE = 4;
+const EDIT_VIEW_DEGREES = 120;
+const EDIT_VIEW_OTHER_SIDE_COST = 2;
 const EDIT_VIEW_HEIGHT = 3;
 const EDIT_VISIT_MS = 8000;
+// So many pets at most react to what anyone builds at once, watching them at it or off to say a word on it.
+export const PET_MAX_EDIT_REACTORS = 3;
 // Watching someone build (see continueWatch): how long after they last did anything they are still building; how much
 // farther than it would watch from what they last built may get before it goes to see it again, which it looks for this
 // often at most, from afar heading first for anywhere within so many points of the grid of it; how long it leaves
@@ -265,7 +280,7 @@ const WATCH_MOVE_MS = 2500;
 const WATCH_GOAL_RADIUS = 4;
 const WATCH_REACTION_MS = [1000, 2500];
 const WATCH_WORDS_MS = [8000, 16_000];
-const WATCH_SHARES = {word: 0.35, hop: 0.3, start: 0.1, romp: 0.1};
+const WATCH_SHARES = {word: 0.35, hop: 0.09, start: 0.1, romp: 0.03};
 const WATCH_HOP_MS = [1200, 2200];
 const WATCH_ROMP_MS = [2000, 3500];
 const WATCH_ROMP_REACH = 2;
@@ -310,16 +325,16 @@ const ROMP_MS = [4000, 8000];
 const ROMP_SPEED = 3.2;
 const ROMP_REACH = 3.5;
 const MIN_ROMP_RUN = 1.2;
-export const PET_ROMP_CHANCE_BY_SOCIABILITY = [0.3, 0.5, 0.7];
+export const PET_ROMP_CHANCE_BY_SOCIABILITY = [0.09, 0.15, 0.21];
 const GLEE_MS = 15_000;
-export const PET_ROMP_INTERVAL_MS_BY_SOCIABILITY = [[150_000, 300_000], [90_000, 180_000], [50_000, 110_000]];
+export const PET_ROMP_INTERVAL_MS_BY_SOCIABILITY = [[500_000, 1_000_000], [300_000, 600_000], [165_000, 365_000]];
 const ROMP_WORDS_CHANCE = 0.5;
 // A game with another pet, a chase or a dance (see startGame): how often it begins one of its own accord, by how sociable
 // it is, and how soon it looks again having found no other pet near to play with; how near that must be (as for a chat,
 // in its sight), and how far it may get before the game is over; how long a game lasts at most; how likely one asked is
 // to take it up, by how sociable it is; how long one that asked waits for that, and how long either then waits on the
 // other's part in it; how often a game begun is a chase rather than a dance; and how often one taking it up says so.
-export const PET_PLAY_INTERVAL_MS_BY_SOCIABILITY = [[240_000, 480_000], [120_000, 240_000], [70_000, 150_000]];
+export const PET_PLAY_INTERVAL_MS_BY_SOCIABILITY = [[800_000, 1_600_000], [400_000, 800_000], [235_000, 500_000]];
 const PLAY_RETRY_MS = 12_000;
 const PLAY_DISTANCE = 5;
 const PLAY_BREAK_DISTANCE = 10;
@@ -367,12 +382,16 @@ const SPIN = 1;
 const SWAY = 2;
 // A fan's wind that holds it up where it stands: how many times it lets itself bounce in it, or how long at most (held
 // against a ceiling, it bounces no more), before it steps out of it; how far it must come down or go up in a beat to
-// have done so; how long out of it a spell of bouncing is over; and how far it looks for a place no wind lifts it at.
+// have done so; how long out of it a spell of bouncing is over; how far it looks for a place no wind lifts it at, and,
+// finding none, how long before it looks again. Of its own accord it stops at no place a wind lifts it at, trying so
+// many others before it gives up.
 export const PET_WIND_BOUNCES = [3, 5];
 export const PET_WIND_BOUNCE_MS = 12_000;
 const BOUNCE_STEP = 0.02;
 const WIND_SPELL_GAP_MS = 1000;
-const WIND_ESCAPE_REACH = 3;
+const WIND_ESCAPE_REACH = 6;
+const WIND_ESCAPE_RETRY_MS = 2000;
+const WINDLESS_TRIES = 8;
 // Its name said: how long it still heeds that while something more pressing keeps it, how long it stays with whoever
 // said it, and how long it keeps trying to get there.
 const CALL_HEED_MS = 4000;
@@ -598,11 +617,12 @@ const PetBehaviorUtil =
         return needs.health <= PET_DYING_HOURS / PET_HEALTH_HOURS;
     },
     // Something someone has just built or changed, where, anywhere in the room: it takes in that they are building there
-    // (see PetBehavior.editSites), which may draw it to watch them at it (see findCompanion). Near enough, with nothing
-    // else on, it may mean to say a word on it once it has taken it in, the likelier the more it depends on people; but
-    // not on what whoever it keeps to builds, which it watches instead. byUserID: whose doing it is, "" where whoever
-    // plays the pet can't tell; viewFrom: where they watch it from, if whoever plays the pet knows (its user's own
-    // camera); else where their player is.
+    // (see PetBehavior.editSites), which may draw it to watch them at it (see findCompanion), and which it keeps out of
+    // the way of (see isOutOfTheWay), strolling off a moment later from where it idles if that is right by it. Near
+    // enough, with nothing else on, it may mean to say a word on it once it has taken it in, the likelier the more it
+    // depends on people; but not on what whoever it keeps to builds, which it watches instead. byUserID: whose doing it
+    // is, "" where whoever plays the pet can't tell; viewFrom: where they watch it from, if whoever plays the pet knows
+    // (its user's own camera); else where their player is.
     noticeEdit: (b: PetBehavior, s: PetSurroundings, kind: PetEditKind, at: Vec3, byUserID: string,
         viewFrom?: Vec3): void =>
     {
@@ -610,6 +630,11 @@ const PetBehaviorUtil =
             return;
         const watcher = viewFrom ?? s.people.find(person => person.userID == byUserID)?.at;
         noteSite(b, s.now, byUserID, kind, at, watcher);
+        if (isFree(b) && Math.abs(at.y - b.at.y) <= EDIT_VIEW_HEIGHT && flatDistance(at, b.at) < PET_EDIT_KEEP_OFF)
+        {
+            b.nextWanderAt = Math.min(b.nextWanderAt,
+                Math.max(b.editSites[byUserID].noticedAt, s.now + randomBetween(PET_REACTION_MS)));
+        }
         if (!isFree(b) || PetBehaviorUtil.isPowerless(b) || b.pendingEdit != undefined || b.companion?.userID == byUserID
             || s.now < Math.max(b.nextEditRemarkAt, b.heldUntil, b.quietUntil)
             || Math.hypot(at.x - b.at.x, at.y - b.at.y, at.z - b.at.z) > EDIT_NOTICE_DISTANCE)
@@ -963,10 +988,8 @@ function act(b: PetBehavior, s: PetSurroundings): void
         }
     }
 
-    // Standing in a fan's wind that holds it up, it bounces in it a few times and then steps out of it, whatever it stood
-    // there for but an answer it owes someone; and nothing of its own accord stops it on its way out (a walk at that
-    // speed is only ever that one).
-    if (b.action != A.Chat && (b.path.length > 0 ? isFree(b) && b.speed == WIND_ESCAPE_SPEED : rideWind(b, s)))
+    // Held up in a fan's wind, it bounces in it a few times and then steps out of it (see rideWind).
+    if (rideWind(b, s))
         return;
 
     if (b.action == A.Come)
@@ -1010,8 +1033,13 @@ function act(b: PetBehavior, s: PetSurroundings): void
 
     if (b.action == A.EditRemark && b.editVisit != undefined)
     {
-        continueEditVisit(b, s);
-        return;
+        if (mayReactToEdits(b, s))
+        {
+            continueEditVisit(b, s);
+            return;
+        }
+        b.editVisit = undefined;
+        b.actionUntil = now;
     }
     if (b.action == A.EditRemark || b.action == A.ObjectRemark || b.action == A.PersonRemark)
     {
@@ -1040,19 +1068,19 @@ function act(b: PetBehavior, s: PetSurroundings): void
     }
     else if (b.action == A.Watch)
     {
-        if (continueWatch(b, s, companion))
+        if (mayReactToEdits(b, s) && continueWatch(b, s, companion))
             return;
         endAction(b, now);
     }
     // A happy moment sets it romping about for joy as soon as it is free to, its glad words read; and whoever it keeps to
-    // building, it goes to watch them, whatever word it meant to say on that.
+    // building, it goes to watch them, whatever word it meant to say on that, unless enough pets are at it already.
     if (isFree(b) && now < b.gleeUntil && now >= b.sayingUntil)
     {
         b.gleeUntil = 0;
         if (startRomp(b, s))
             return;
     }
-    if (isFree(b) && companion?.building)
+    if (isFree(b) && companion?.building && mayReactToEdits(b, s))
     {
         startWatch(b, s, companion);
         return;
@@ -1062,8 +1090,12 @@ function act(b: PetBehavior, s: PetSurroundings): void
         b.pendingEdit = undefined;
     if (b.pendingEdit != undefined && now >= b.pendingEdit.from && isFree(b))
     {
-        remarkOnEdit(b, s, b.pendingEdit);
-        return;
+        if (mayReactToEdits(b, s))
+        {
+            remarkOnEdit(b, s, b.pendingEdit);
+            return;
+        }
+        b.pendingEdit = undefined;
     }
 
     // Its idle doings, each begun only a good while after the last (see QUIET_MS).
@@ -1212,7 +1244,7 @@ function actPowerless(b: PetBehavior, s: PetSurroundings): void
     b.joyUntil = 0;
     b.gleeUntil = 0;
     const companion = findCompanion(b, s);
-    if (b.path.length > 0 ? b.speed == WIND_ESCAPE_SPEED : rideWind(b, s))
+    if (rideWind(b, s))
         return;
     wander(b, s, companion?.building ? undefined : companion);
 }
@@ -1291,16 +1323,60 @@ function noteSite(b: PetBehavior, now: number, userID: string, kind: PetEditKind
     const seenFrom = (viewFrom == undefined) ? undefined : {...viewFrom};
     const site = b.editSites[userID];
     if (site == undefined)
-        b.editSites[userID] = {at: {...at}, kind, viewFrom: seenFrom, noticedAt: now + randomBetween(PET_REACTION_MS), lastAt: now};
-    else
-        Object.assign(site, {at: {...at}, kind, viewFrom: seenFrom ?? site.viewFrom, lastAt: now});
+    {
+        b.editSites[userID] = {at: {...at}, kind, work: [{...at}], viewFrom: seenFrom,
+            noticedAt: now + randomBetween(PET_REACTION_MS), lastAt: now};
+        return;
+    }
+    Object.assign(site, {at: {...at}, kind, viewFrom: seenFrom ?? site.viewFrom, lastAt: now});
+    // (Built in a column it keeps a place of, that place is the latest again.)
+    const same = site.work.findIndex(place => flatDistance(place, at) < 0.5 * VOXEL_CELL_SIZE);
+    site.work.push((same < 0) ? {...at} : site.work.splice(same, 1)[0]);
+    site.work.splice(0, Math.max(0, site.work.length - WORK_PLACES));
+}
+
+// Whether a place is out of the way of anyone it has seen building (see PetBehavior.editSites): no nearer anything they
+// have lately built than PET_EDIT_KEEP_OFF across the floor plan, nor in the line they watch it along (see
+// isInSightLine), a floor or more above or below it aside; staying where it stands already, they may come a little
+// nearer (see KEEP_OFF_SLACK).
+function isOutOfTheWay(b: PetBehavior, now: number, place: Vec3, staying: boolean = false): boolean
+{
+    const keepOff = PET_EDIT_KEEP_OFF - (staying ? KEEP_OFF_SLACK : 0);
+    for (const userID in b.editSites)
+    {
+        const site = getLiveSite(b, now, userID);
+        if (site != undefined && (isInSightLine(site, place, staying) || [site.at, ...site.work].some(built =>
+            Math.abs(built.y - place.y) <= EDIT_VIEW_HEIGHT && flatDistance(built, place) < keepOff)))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Whether a place is in the line someone watches what they last built along: nearer it than where they watch it from
+// (or than SIGHT_LINE_REACH), and within PET_SIGHT_LINE_DEGREES of the way there across the floor plan.
+function isInSightLine(edit: {at: Vec3, viewFrom: Vec3 | undefined}, place: Vec3, staying: boolean = false): boolean
+{
+    const {at, viewFrom} = edit;
+    if (viewFrom == undefined || Math.abs(at.y - place.y) > EDIT_VIEW_HEIGHT)
+        return false;
+    const toViewer = {x: viewFrom.x - at.x, z: viewFrom.z - at.z};
+    const toPlace = {x: place.x - at.x, z: place.z - at.z};
+    const viewerSpan = Math.hypot(toViewer.x, toViewer.z);
+    const placeSpan = Math.hypot(toPlace.x, toPlace.z);
+    if (viewerSpan < 1e-6 || placeSpan < 1e-6 || placeSpan > Math.max(viewerSpan, SIGHT_LINE_REACH))
+        return false;
+    const degrees = PET_SIGHT_LINE_DEGREES - (staying ? SIGHT_LINE_SLACK_DEGREES : 0);
+    return (toViewer.x * toPlace.x + toViewer.z * toPlace.z) / (viewerSpan * placeSpan) > Math.cos(degrees * Math.PI / 180);
 }
 
 // Idle, it strolls off now and then to somewhere it can get to, up or down a stair as readily (see stroll), though not
 // while its words to someone are still up. Farther from whoever it keeps to as they play (see findCompanion) than its
-// leash lets it, it goes after them, to their floor, however far off they are, a moment after it has taken that in, the
-// longer the farther, leaving a stroll for it, and heading for them anew whenever they get far from where it was
-// headed. Dying, it keeps close to its owner whatever they are at, or to what they look at while they edit.
+// leash lets it, it goes after them, to somewhere on their floor within its leash of them, however far off they are, a
+// moment after it has taken that in, the longer the farther, leaving a stroll for it; and once there, it goes after them
+// again only if they have got past its leash of it again. Dying, it keeps close to its owner whatever they are at, or to
+// what they look at while they edit (see PET_DYING_LEASH).
 function wander(b: PetBehavior, s: PetSurroundings, companion: PetCompanion | undefined): void
 {
     const now = s.now;
@@ -1308,13 +1384,11 @@ function wander(b: PetBehavior, s: PetSurroundings, companion: PetCompanion | un
         : s.people.find(person => person.userID == b.ownerUserID);
     const dying = owner != undefined && PetBehaviorUtil.isDying(b.needs);
     const anchor = dying ? (s.ownerFocus ?? owner.at) : (companion?.building == false) ? companion.at : undefined;
-    const leash = dying ? PET_DYING_LEASH : PetBehaviorUtil.getLeash(b.identity.traits);
+    const leash = !dying ? PetBehaviorUtil.getLeash(b.identity.traits)
+        : (s.ownerFocus != undefined) ? PET_EDIT_VIEW_DISTANCE[1] : PET_DYING_LEASH;
     const distance = (anchor == undefined) ? 0 : flatDistance(anchor, b.at);
     const strolling = b.action == A.Wander;
-    // After them, it heads for them anew once they have got past its leash of where it was headed.
-    const outrun = strolling && b.speed != WALK_SPEED && anchor != undefined && b.path.length > 0
-        && flatDistance(b.path[b.path.length - 1], anchor) > leash;
-    const strayed = anchor != undefined && (distance > leash + PET_LEASH_SLACK || outrun);
+    const strayed = anchor != undefined && distance > leash + PET_LEASH_SLACK;
     if (strayed && !b.strayed)
     {
         b.nextFollowAt = Math.max(b.nextFollowAt, now + randomBetween(PET_REACTION_MS)
@@ -1330,8 +1404,8 @@ function wander(b: PetBehavior, s: PetSurroundings, companion: PetCompanion | un
             return;
         }
         // It goes on with a stroll, unless they have got too far off meanwhile and it finds a way after them; and after
-        // them, unless they have got away from where it was headed.
-        if (b.speed != WALK_SPEED && !(outrun && now >= b.nextFollowAt))
+        // them, all the way.
+        if (b.speed != WALK_SPEED)
             return;
     }
     // Standing by a pet it hates, it strolls off a moment later.
@@ -1344,17 +1418,15 @@ function wander(b: PetBehavior, s: PetSurroundings, companion: PetCompanion | un
     if (due)
         b.nextWanderAt = now + randomBetween(IDLE_MS);
 
-    // After them: straight where it can walk straight to them; else, from near on their floor, to somewhere it can get
-    // to within a short walk; else (from afar, from another floor, or with too much in the way) by a way round the
-    // blocks. With no way to them at all, it tries again a while later, strolling about meanwhile in its own time.
+    // After them: straight where it can walk straight to its place by them; else round what is in the way, from within a
+    // walk of it; else (from farther, or with too much in the way) by a way round the blocks to them. With no way to them
+    // at all, it tries again a while later, strolling about meanwhile in its own time.
     if (strayed)
     {
-        const speed = (distance > FAR_BEHIND * (leash + PET_LEASH_SLACK)) ? FOLLOW_RUN_SPEED : FOLLOW_SPEED;
-        if (followStraight(b, s, anchor!, leash, speed)
-            || (distance <= WANDER_REACH && onSameFloor(anchor!, b.at) && followNear(b, s, anchor!, leash, distance, speed))
-            || followFar(b, s, anchor!, leash, speed))
+        if (followStraight(b, s, anchor!, leash, distance) || followNear(b, s, anchor!, leash, distance)
+            || followFar(b, s, anchor!, leash))
         {
-            sayFollowing(b, now, speed, dying ? owner.objectId : companion?.objectId ?? "");
+            sayFollowing(b, now, dying ? owner.objectId : companion?.objectId ?? "");
             return;
         }
         b.nextFollowAt = now + FOLLOW_FAR_RETRY_MS;
@@ -1365,8 +1437,9 @@ function wander(b: PetBehavior, s: PetSurroundings, companion: PetCompanion | un
 }
 
 // A stroll of its own: within its leash of whoever it keeps to, if anyone; the most sociable often up to another pet;
-// not by a pet it hates, where it has anywhere else; and else where is as curious as it is (see pickWanderPlace). With
-// nowhere such to go (them out of its reach, say), anywhere it can get to will do.
+// not by a pet it hates, nor in the way of anyone building (see isOutOfTheWay), where it has anywhere else; and else
+// where is as curious as it is (see pickWanderPlace), but where no wind lifts it. With nowhere such to go (them out of
+// its reach, say), anywhere it can get to will do.
 function stroll(b: PetBehavior, s: PetSurroundings, anchor: Vec3 | undefined, leash: number): void
 {
     const reach = findReach(b, s, WANDER_REACH);
@@ -1385,19 +1458,21 @@ function stroll(b: PetBehavior, s: PetSurroundings, anchor: Vec3 | undefined, le
     const places = (welcome.length > 0) ? welcome : (kept.length > 0) ? kept : roomy.filter(isFarEnough);
     if (places.length == 0)
         return;
-    const goal = pickWanderPlace(b, s, places);
+    const clear = places.filter(vertex => isOutOfTheWay(b, s.now, VoxelPathUtil.toWorld(vertex)));
+    const goal = pickOutOfWind(s, (clear.length > 0) ? clear : places, pool => pickWanderPlace(b, s, pool));
+    if (goal == undefined)
+        return;
     setAction(b, s.now, A.Wander);
     walkAlong(b, s, reach, goal, WALK_SPEED);
     rememberPlace(b, VoxelPathUtil.toWorld(goal));
 }
 
-// After whoever it keeps to from near on their floor, round what is in the way: to anywhere on their floor within its
-// leash of them that it can get to within a walk of about as far as they are, not by a pet it hates where it has
-// anywhere else. Whether it found one.
-function followNear(b: PetBehavior, s: PetSurroundings, anchor: Vec3, leash: number, distance: number,
-    speed: number): boolean
+// After whoever it keeps to, round what is in the way: to anywhere on their floor within its leash of them that it can
+// get to within a walk of about as far as they are (or MAX_FOLLOW_REACH), at random, not by a pet it hates where it
+// has anywhere else, nor where a wind lifts it. Whether it found one.
+function followNear(b: PetBehavior, s: PetSurroundings, anchor: Vec3, leash: number, distance: number): boolean
 {
-    const reach = findReach(b, s, distance + PET_LEASH_SLACK);
+    const reach = findReach(b, s, Math.min(MAX_FOLLOW_REACH, distance + PET_LEASH_SLACK));
     const places = (reach?.vertices ?? []).filter(vertex => {
         const place = VoxelPathUtil.toWorld(vertex);
         return onSameFloor(anchor, place) && flatDistance(place, anchor) <= leash && isRoomy(s, place);
@@ -1405,17 +1480,19 @@ function followNear(b: PetBehavior, s: PetSurroundings, anchor: Vec3, leash: num
     if (reach == undefined || places.length == 0)
         return false;
     const welcome = places.filter(vertex => !isNearHated(b, s, VoxelPathUtil.toWorld(vertex)));
-    const pool = (welcome.length > 0) ? welcome : places;
-    const goal = pool[Math.floor(Math.random() * pool.length)];
+    const goal = pickOutOfWind(s, (welcome.length > 0) ? welcome : places,
+        pool => pool[Math.floor(Math.random() * pool.length)]);
+    if (goal == undefined)
+        return false;
     setAction(b, s.now, A.Wander);
-    walkAlong(b, s, reach, goal, speed);
+    walkAlong(b, s, reach, goal, FOLLOW_SPEED);
     rememberPlace(b, VoxelPathUtil.toWorld(goal));
     return b.path.length > 0;
 }
 
 // After whoever it keeps to from anywhere, round the blocks: by a way to where they stand, cut short where it first
 // comes within a little way off them (see FOLLOW_NEARNESS), on their level. Whether it has one.
-function followFar(b: PetBehavior, s: PetSurroundings, anchor: Vec3, leash: number, speed: number): boolean
+function followFar(b: PetBehavior, s: PetSurroundings, anchor: Vec3, leash: number): boolean
 {
     const way = findWayTo(b, s, anchor, FAR_GOAL_RADIUS);
     const near = Math.max(PERSON_SPACE + PET_APPROACH_SLACK, FOLLOW_NEARNESS * leash);
@@ -1423,7 +1500,7 @@ function followFar(b: PetBehavior, s: PetSurroundings, anchor: Vec3, leash: numb
     if (cut.length == 0)
         return false;
     setAction(b, s.now, A.Wander);
-    setPath(b, cut, speed);
+    setPath(b, cut, FOLLOW_SPEED);
     rememberPlace(b, cut[cut.length - 1]);
     return true;
 }
@@ -1467,27 +1544,27 @@ function stopShort(from: Vec3, way: Vec3[], at: Vec3, near: number): Vec3[]
     return cut;
 }
 
-// After whoever it keeps to, straight for a place a little way off them on its own side of them, of a few tried at
-// random, where it can walk straight there, as over open floor: no search of the room needed. Whether it could.
-function followStraight(b: PetBehavior, s: PetSurroundings, anchor: Vec3, leash: number, speed: number): boolean
+// After whoever it keeps to, straight for anywhere within its leash of them on their floor, at random, as followNear
+// would go round what is in the way: of a few places tried there, the first it can walk straight to, as over open floor,
+// with no search of the room needed. Whether it found one.
+function followStraight(b: PetBehavior, s: PetSurroundings, anchor: Vec3, leash: number, distance: number): boolean
 {
-    const distance = flatDistance(anchor, b.at);
-    if (!onSameFloor(anchor, b.at) || distance < 1e-6)
+    if (!onSameFloor(anchor, b.at))
         return false;
-    const near = Math.min(distance, Math.max(PERSON_SPACE + PET_APPROACH_SLACK, FOLLOW_NEARNESS * leash));
-    const away = Math.atan2(b.at.z - anchor.z, b.at.x - anchor.x);
     const isOpen = ObjectObstacleUtil.getClearance(s.objectById);
     for (let i = 0; i < STRAIGHT_RUN_TRIES; ++i)
     {
-        const angle = away + (2 * Math.random() - 1) * FOLLOW_SPREAD;
-        const vertex = VoxelPathUtil.findStandingVertexNear(s.voxels, {x: anchor.x + near * Math.cos(angle), y: b.at.y,
-            z: anchor.z + near * Math.sin(angle)}, 1, isOpen, PET_WALKER);
+        const angle = 2 * Math.PI * Math.random();
+        const off = leash * Math.sqrt(Math.random());
+        const vertex = VoxelPathUtil.findStandingVertexNear(s.voxels, {x: anchor.x + off * Math.cos(angle), y: b.at.y,
+            z: anchor.z + off * Math.sin(angle)}, 1, isOpen, PET_WALKER);
         const place = (vertex == undefined) ? undefined : VoxelPathUtil.toWorld(vertex);
-        if (place != undefined && flatDistance(place, anchor) <= leash && isRoomy(s, place) && !isNearHated(b, s, place)
-            && canWalkStraightTo(b, s, place))
+        if (place != undefined && flatDistance(place, anchor) <= leash
+            && flatDistance(place, b.at) <= distance + PET_LEASH_SLACK && isRoomy(s, place) && !isNearHated(b, s, place)
+            && !isLifted(s, place) && canWalkStraightTo(b, s, place))
         {
             setAction(b, s.now, A.Wander);
-            setPath(b, [place], speed);
+            setPath(b, [place], FOLLOW_SPEED);
             rememberPlace(b, place);
             return true;
         }
@@ -1495,14 +1572,11 @@ function followStraight(b: PetBehavior, s: PetSurroundings, anchor: Vec3, leash:
     return false;
 }
 
-// Running after someone from far behind, it says so now and then, to them.
-function sayFollowing(b: PetBehavior, now: number, speed: number, addressee: string): void
+// Setting off after someone, it says so now and then, to them.
+function sayFollowing(b: PetBehavior, now: number, addressee: string): void
 {
-    if (speed == FOLLOW_RUN_SPEED && now >= b.sayingUntil && !PetBehaviorUtil.isPowerless(b)
-        && Math.random() < FOLLOW_WORDS_CHANCE)
-    {
+    if (now >= b.sayingUntil && !PetBehaviorUtil.isPowerless(b) && Math.random() < FOLLOW_WORDS_CHANCE)
         speak(b, now, PetLineMap.pickCueLine("follow"), addressee);
-    }
 }
 
 // Whom its words are for, while they are still up, if they are in the room.
@@ -1653,11 +1727,14 @@ function startFlee(b: PetBehavior, s: PetSurroundings, from: Vec3): void
     runFrom(b, s, from);
 }
 
-// Standing where a fan's wind blowing upward holds it (or would, once it comes down), it lets itself bounce in it a few
-// times, beginning nothing else of its own accord unless someone speaks to it, and then steps out of it, as it faces: to
-// the nearest place it can get to that no wind lifts it at, nobody standing there. Whether it is at that.
+// Where a fan's wind blowing upward holds it (or would, once it comes down), surprised at it, it lets itself bounce in it a
+// few times, beginning nothing else of its own accord unless someone speaks to it, or going on its way if it has one;
+// and then it steps out of it (see escapeWind), whatever it is at but a talk in which it owes someone an answer, and
+// nothing of its own accord stops it on its way out. Whether it is at either.
 function rideWind(b: PetBehavior, s: PetSurroundings): boolean
 {
+    if (b.path.length > 0 && isFree(b) && b.speed == WIND_ESCAPE_SPEED)
+        return true;
     const start = findStart(b, s);
     if (start == undefined || !isLifted(s, VoxelPathUtil.toWorld(start)))
         return false;
@@ -1665,7 +1742,7 @@ function rideWind(b: PetBehavior, s: PetSurroundings): boolean
     {
         const [least, most] = PET_WIND_BOUNCES;
         b.windSpell = {bounces: 0, wanted: least + Math.floor(Math.random() * (most - least + 1)), falling: false,
-            y: b.at.y, seenAt: s.now, until: s.now + PET_WIND_BOUNCE_MS};
+            y: b.at.y, seenAt: s.now, until: s.now + PET_WIND_BOUNCE_MS, triedAt: -Infinity};
     }
     const spell = b.windSpell;
     const rise = b.at.y - spell.y;
@@ -1678,28 +1755,49 @@ function rideWind(b: PetBehavior, s: PetSurroundings): boolean
     }
     spell.y = b.at.y;
     spell.seenAt = s.now;
+    b.startledUntil = Math.max(b.startledUntil, s.now + STARTLED_MS);
+    if (b.action == A.Chat)
+        return false;
     if (spell.bounces < spell.wanted && s.now < spell.until)
-        return b.heard == undefined && b.reply == undefined;
+        return b.path.length == 0 && b.heard == undefined && b.reply == undefined;
+    if (s.now < spell.triedAt + WIND_ESCAPE_RETRY_MS)
+        return false;
+    spell.triedAt = s.now;
+    return escapeWind(b, s, start);
+}
+
+// Out of a fan's wind, as it faces: to the nearest place it can get to that no wind lifts it at, where nobody stands if
+// it can. Whether it found one.
+function escapeWind(b: PetBehavior, s: PetSurroundings, start: VoxelVertex): boolean
+{
     const reach = findReach(b, s, WIND_ESCAPE_REACH, start);
-    let best: VoxelVertex | undefined = undefined;
-    let bestDistance = Infinity;
-    for (const vertex of reach?.vertices ?? [])
-    {
-        const place = VoxelPathUtil.toWorld(vertex);
-        const distance = flatDistance(b.at, place);
-        if (distance < bestDistance && isRoomy(s, place) && !isLifted(s, place))
-        {
-            best = vertex;
-            bestDistance = distance;
-        }
-    }
-    if (reach == undefined || best == undefined)
+    const places = (reach?.vertices ?? []).map(vertex => ({vertex, place: VoxelPathUtil.toWorld(vertex)}))
+        .sort((a, c) => flatDistance(b.at, a.place) - flatDistance(b.at, c.place));
+    const out = places.find(({place}) => isRoomy(s, place) && !isLifted(s, place))
+        ?? places.find(({place}) => !isLifted(s, place));
+    if (reach == undefined || out == undefined)
         return false;
     setAction(b, s.now, A.Wander);
-    walkAlong(b, s, reach, best, WIND_ESCAPE_SPEED);
+    walkAlong(b, s, reach, out.vertex, WIND_ESCAPE_SPEED);
     b.backingOff = true;
     b.standFacing = b.facing;
     return true;
+}
+
+// Of places it might stop at, one picked as it picks, but none a fan's wind would lift it at: undefined, should a few
+// picked one after another all be.
+function pickOutOfWind(s: PetSurroundings, vertices: VoxelVertex[], pick: (vertices: VoxelVertex[]) => VoxelVertex):
+    VoxelVertex | undefined
+{
+    let left = vertices;
+    for (let i = 0; i < WINDLESS_TRIES && left.length > 0; ++i)
+    {
+        const vertex = pick(left);
+        if (!isLifted(s, VoxelPathUtil.toWorld(vertex)))
+            return vertex;
+        left = left.filter(other => other != vertex);
+    }
+    return undefined;
 }
 
 // Whether a wind blowing upward has hold of its body, standing on a point of a floor (see PhysicsForceUtil).
@@ -2047,8 +2145,9 @@ function remarkOnPerson(b: PetBehavior, s: PetSurroundings, person: PetPersonSig
     b.actionUntil = b.sayingUntil;
 }
 
-// Goes to say a word, with a smile, on what someone has just built: right in front of it, where whoever built it is
-// looking, if it finds a way there (see findEditView); else where it is.
+// Goes to say a word on what someone has just built, with a smile, or a little sadly on what they have taken away:
+// beside it as whoever built it watches it, out of their way, if it finds a way there (see findEditView); else where it
+// is.
 function remarkOnEdit(b: PetBehavior, s: PetSurroundings, edit: NonNullable<PetBehavior["pendingEdit"]>): void
 {
     const line = PetLineMap.pickEditRemark(edit.kind);
@@ -2057,7 +2156,8 @@ function remarkOnEdit(b: PetBehavior, s: PetSurroundings, edit: NonNullable<PetB
         return;
     setAction(b, s.now, A.EditRemark);
     b.nextEditRemarkAt = s.now + EDIT_REMARK_INTERVAL_MS;
-    b.editVisit = {at: {...edit.at}, line: {text: line.text, mood: 1}, until: s.now + EDIT_VISIT_MS};
+    b.editVisit = {at: {...edit.at}, line: {text: line.text, mood: isTakenAway(edit.kind) ? -1 : 1},
+        until: s.now + EDIT_VISIT_MS};
     const view = findEditView(b, s, edit);
     if (view != undefined)
         walkAlong(b, s, view.reach, view.vertex, EDIT_VISIT_SPEED);
@@ -2082,9 +2182,10 @@ function continueEditVisit(b: PetBehavior, s: PetSurroundings): void
     b.actionUntil = b.sayingUntil;
 }
 
-// Where to stand to see what was built: a place it can get to, with room for it, from which it sees the thing, in front
-// of it as whoever built it watches it (see PET_EDIT_VIEW_DISTANCE), or as far again where that is crowded; the nearest to
-// right in front. Undefined where there is none.
+// Where to stand to see what was built: a place it can get to, with room for it, out of the way (see isOutOfTheWay,
+// and of the line whoever built it watches it along, though it may not have taken in yet that they build there), from
+// which it sees the thing, within PET_EDIT_VIEW_DISTANCE of it, or as far again where that is crowded; the nearest to
+// where it would best watch from (see getEditViewPoints). Undefined where there is none.
 function findEditView(b: PetBehavior, s: PetSurroundings, edit: {at: Vec3, viewFrom: Vec3 | undefined}):
     {reach: VoxelReach, vertex: VoxelVertex} | undefined
 {
@@ -2092,11 +2193,7 @@ function findEditView(b: PetBehavior, s: PetSurroundings, edit: {at: Vec3, viewF
     if (reach == undefined)
         return undefined;
     const {at} = edit;
-    const watcher = edit.viewFrom ?? b.at;
-    const toward = {x: watcher.x - at.x, z: watcher.z - at.z};
-    const length = Math.hypot(toward.x, toward.z);
-    const front = (length < 1e-6) ? {x: at.x, z: at.z} : {x: at.x + toward.x / length * EDIT_VIEW_IDEAL_DISTANCE,
-        z: at.z + toward.z / length * EDIT_VIEW_IDEAL_DISTANCE};
+    const [ownSide, otherSide] = getEditViewPoints(b, edit);
     const [nearest, farthest] = PET_EDIT_VIEW_DISTANCE;
     let best: VoxelVertex | undefined = undefined;
     let bestScore = Infinity;
@@ -2105,9 +2202,11 @@ function findEditView(b: PetBehavior, s: PetSurroundings, edit: {at: Vec3, viewF
         const place = VoxelPathUtil.toWorld(vertex);
         const across = flatDistance(place, at);
         // (Any place of the nearer ring before any of the farther.)
-        const score = Math.hypot(place.x - front.x, place.z - front.z) + ((across > farthest) ? 2 * farthest + across : 0);
+        const score = Math.min(flatDistance(place, ownSide), flatDistance(place, otherSide) + EDIT_VIEW_OTHER_SIDE_COST)
+            + ((across > farthest) ? 2 * farthest + across : 0);
         if (across < nearest || across > 2 * farthest || Math.abs(at.y - place.y) > EDIT_VIEW_HEIGHT || score >= bestScore
-            || !isRoomy(s, place) || !canSee(s, place, at))
+            || isInSightLine(edit, place) || !isRoomy(s, place) || !isOutOfTheWay(b, s.now, place) || isLifted(s, place)
+            || !canSee(s, place, at))
         {
             continue;
         }
@@ -2115,6 +2214,51 @@ function findEditView(b: PetBehavior, s: PetSurroundings, edit: {at: Vec3, viewF
         bestScore = score;
     }
     return (best == undefined) ? undefined : {reach, vertex: best};
+}
+
+// Where it would best watch what was built from: beside it as whoever built it watches it, a little beyond (see
+// EDIT_VIEW_DEGREES), on its own side of the way from it to them, then on the other; where that is not known, straight
+// toward where the pet is.
+function getEditViewPoints(b: PetBehavior, edit: {at: Vec3, viewFrom: Vec3 | undefined}): Vec3[]
+{
+    const {at, viewFrom} = edit;
+    const toPet = {x: b.at.x - at.x, z: b.at.z - at.z};
+    const toViewer = (viewFrom == undefined) ? undefined : {x: viewFrom.x - at.x, z: viewFrom.z - at.z};
+    const pointAt = (dir: {x: number, z: number}): Vec3 => {
+        const length = Math.hypot(dir.x, dir.z);
+        return (length < 1e-6) ? {...at} : {x: at.x + dir.x / length * EDIT_VIEW_IDEAL_DISTANCE, y: at.y,
+            z: at.z + dir.z / length * EDIT_VIEW_IDEAL_DISTANCE};
+    };
+    if (toViewer == undefined || Math.hypot(toViewer.x, toViewer.z) < 1e-6)
+        return [pointAt(toPet), pointAt(toPet)];
+    const turned = (degrees: number) => {
+        const radians = degrees * Math.PI / 180;
+        return {x: toViewer.x * Math.cos(radians) - toViewer.z * Math.sin(radians),
+            z: toViewer.x * Math.sin(radians) + toViewer.z * Math.cos(radians)};
+    };
+    const sides = [pointAt(turned(EDIT_VIEW_DEGREES)), pointAt(turned(-EDIT_VIEW_DEGREES))];
+    // (A positive turn goes to the side where the cross product with the way to them is positive.)
+    return (toViewer.x * toPet.z - toViewer.z * toPet.x >= 0) ? sides : sides.reverse();
+}
+
+// Whether it may react to what anyone builds, or go on doing so (see PET_MAX_EDIT_REACTORS): with fewer other pets at it,
+// as they show; or, of more that took to it at once, being one of the first so many by their ids.
+function mayReactToEdits(b: PetBehavior, s: PetSurroundings): boolean
+{
+    const others = s.pets.filter(pet => isReactingToEdits(pet.shown.action)).map(pet => pet.objectId);
+    return others.length < PET_MAX_EDIT_REACTORS
+        || (isReactingToEdits(b.action) && others.filter(id => id < b.objectId).length < PET_MAX_EDIT_REACTORS);
+}
+
+function isReactingToEdits(action: PetAction): boolean
+{
+    return action == A.Watch || action == A.EditRemark;
+}
+
+// Whether what someone did took something away, which a pet is a little sad to see.
+function isTakenAway(kind: PetEditKind): boolean
+{
+    return kind == "blockRemoved" || kind == "objectRemoved";
 }
 
 // Keeping to someone building, it goes to see what they last built, and watches them at it (see continueWatch).
@@ -2127,9 +2271,10 @@ function startWatch(b: PetBehavior, s: PetSurroundings, companion: PetCompanion)
     continueWatch(b, s, companion);
 }
 
-// Watching someone build: where it sees what they last built, in front of it as they watch it, it stands turned to it,
-// has a word for it as it first comes, and reacts to each thing they do after (see reactToEdit); and as they build out
-// of its sight, it goes to see again. Whether it goes on: for as long as it keeps to them, and they build.
+// Watching someone build: where it sees what they last built, out of their way (see findEditView), it stands turned to
+// it, has a word for it as it first comes, and reacts to each thing they do after (see reactToEdit); and as they build
+// out of its sight, or come to build too near it, or turn to watch it along a line through where it stands, it goes to
+// watch from elsewhere. Whether it goes on: for as long as it keeps to them, and they build.
 function continueWatch(b: PetBehavior, s: PetSurroundings, companion: PetCompanion | undefined): boolean
 {
     const watch = b.watch;
@@ -2152,7 +2297,7 @@ function continueWatch(b: PetBehavior, s: PetSurroundings, companion: PetCompani
         watch.approaching = false;
         watch.nextMoveAt = now;
     }
-    if ((!watch.placed || !canWatchFrom(s, b.at, site.at)) && now >= watch.nextMoveAt)
+    if ((!watch.placed || !canWatchFrom(b, s, b.at, site)) && now >= watch.nextMoveAt)
     {
         watch.nextMoveAt = now + WATCH_MOVE_MS;
         if (goToWatch(b, s, site))
@@ -2177,12 +2322,13 @@ function continueWatch(b: PetBehavior, s: PetSurroundings, companion: PetCompani
     return true;
 }
 
-// Whether a pet standing on a place watches well what is built at a point: near enough, not too far above or below it,
-// and in its sight.
-function canWatchFrom(s: PetSurroundings, place: Vec3, at: Vec3): boolean
+// Whether a pet standing on a place watches well what is built at a site: near enough, not too far above or below it,
+// still out of the way, out of any wind, and in its sight.
+function canWatchFrom(b: PetBehavior, s: PetSurroundings, place: Vec3, site: PetEditSite): boolean
 {
+    const {at} = site;
     return flatDistance(place, at) <= PET_EDIT_VIEW_DISTANCE[1] + WATCH_SLACK && Math.abs(at.y - place.y) <= EDIT_VIEW_HEIGHT
-        && canSee(s, place, at);
+        && isOutOfTheWay(b, s.now, place, true) && !isLifted(s, place) && canSee(s, place, at);
 }
 
 // Off to see what someone last built: from near, to where it watches it from (see findEditView); from afar, first
@@ -2203,19 +2349,27 @@ function goToWatch(b: PetBehavior, s: PetSurroundings, site: PetEditSite): boole
     const way = findWayTo(b, s, site.at, WATCH_GOAL_RADIUS);
     if (way == undefined)
         return false;
-    setPath(b, way, FOLLOW_RUN_SPEED);
+    setPath(b, way, WATCH_RUN_SPEED);
     watch.approaching = true;
     return true;
 }
 
 // Something more someone it watches has built: a word now and then, a hop for joy, a start, or a little romp about where
-// it stands, by their shares (see WATCH_SHARES); else it only turns to it.
+// it stands, by their shares (see WATCH_SHARES); else it only turns to it. What they take away it sees a little sadly:
+// a word now and then, as often, else a sad look.
 function reactToEdit(b: PetBehavior, s: PetSurroundings, site: PetEditSite): void
 {
     const now = s.now;
     const watch = b.watch!;
     let draw = Math.random();
-    if ((draw -= WATCH_SHARES.word) < 0)
+    if (isTakenAway(site.kind))
+    {
+        if (draw < WATCH_SHARES.word && now >= watch.nextWordAt && now >= b.sayingUntil)
+            cheerOn(b, s, site);
+        else
+            feelSad(b, now);
+    }
+    else if ((draw -= WATCH_SHARES.word) < 0)
     {
         if (now >= watch.nextWordAt && now >= b.sayingUntil)
             cheerOn(b, s, site);
@@ -2235,13 +2389,15 @@ function reactToEdit(b: PetBehavior, s: PetSurroundings, site: PetEditSite): voi
     }
 }
 
-// A word, with a smile, to someone it watches build: on what they just did, or on whatever they do.
+// A word to someone it watches build: with a smile, on what they just did, or on whatever they do; or a little sadly,
+// on what they have just taken away.
 function cheerOn(b: PetBehavior, s: PetSurroundings, site: PetEditSite): void
 {
     b.watch!.nextWordAt = s.now + randomBetween(WATCH_WORDS_MS);
-    const line = PetLineMap.pickCheer(site.kind);
+    const sad = isTakenAway(site.kind);
+    const line = sad ? PetLineMap.pickEditRemark(site.kind) : PetLineMap.pickCheer(site.kind);
     if (line != undefined)
-        speak(b, s.now, {text: line.text, mood: 1});
+        speak(b, s.now, {text: line.text, mood: sad ? -1 : 1});
 }
 
 // A hop or two for joy where it stands, glad.
@@ -2256,6 +2412,14 @@ function feelGlad(b: PetBehavior, until: number): void
 {
     b.mood = 1;
     b.moodUntil = Math.max(b.moodUntil, until + randomBetween(PET_MOOD_LINGER_MS));
+}
+
+// Its face sad for a while from now, its hopping for joy over.
+function feelSad(b: PetBehavior, now: number): void
+{
+    b.mood = -1;
+    b.moodUntil = Math.max(b.moodUntil, now + randomBetween(PET_MOOD_LINGER_MS));
+    b.joyUntil = 0;
 }
 
 // Whether a pet standing on a place sees a point, which may be in a block just built: a little this side of it counts.
@@ -2507,13 +2671,15 @@ function continueRomp(b: PetBehavior, s: PetSurroundings): boolean
     return (b.path.length > 0 && !b.stuck) || runAboutForJoy(b, s, b.rompFrom ?? b.at, ROMP_REACH);
 }
 
-// Off at a run to somewhere it can get to on its floor, within so far of a place, and neither right by where it is nor
-// by a pet it hates. Whether it found one.
+// Off at a run to somewhere it can get to on its floor, within so far of a place, and neither right by where it is, nor
+// by a pet it hates, nor in the way of anyone building (see isOutOfTheWay), nor where a wind lifts it. Whether it found
+// one.
 function runAboutForJoy(b: PetBehavior, s: PetSurroundings, from: Vec3, reach: number): boolean
 {
     const passes = (place: Vec3) => onSameFloor(place, b.at) && flatDistance(place, from) <= reach
-        && flatDistance(place, b.at) >= MIN_ROMP_RUN && isRoomy(s, place) && !isNearHated(b, s, place);
-    const dash = findStraightRun(b, s, from, reach, passes);
+        && flatDistance(place, b.at) >= MIN_ROMP_RUN && isRoomy(s, place) && !isNearHated(b, s, place)
+        && isOutOfTheWay(b, s.now, place);
+    const dash = findStraightRun(b, s, from, reach, place => passes(place) && !isLifted(s, place));
     if (dash != undefined)
     {
         setPath(b, [dash], ROMP_SPEED);
@@ -2521,9 +2687,10 @@ function runAboutForJoy(b: PetBehavior, s: PetSurroundings, from: Vec3, reach: n
     }
     const found = findReach(b, s, reach + flatDistance(b.at, from));
     const places = (found?.vertices ?? []).filter(vertex => passes(VoxelPathUtil.toWorld(vertex)));
-    if (found == undefined || places.length == 0)
+    const goal = pickOutOfWind(s, places, pool => pool[Math.floor(Math.random() * pool.length)]);
+    if (found == undefined || goal == undefined)
         return false;
-    walkAlong(b, s, found, places[Math.floor(Math.random() * places.length)], ROMP_SPEED);
+    walkAlong(b, s, found, goal, ROMP_SPEED);
     return b.path.length > 0;
 }
 
@@ -2674,15 +2841,17 @@ function evade(b: PetBehavior, s: PetSurroundings, other: PetSighting): boolean
 }
 
 // Off at a run from a pet that chases it in play: to one, at random, of the third of the places it can get to on its
-// floor that lie farthest from the other.
+// floor that lie farthest from the other, but where no wind lifts it.
 function runFromInPlay(b: PetBehavior, s: PetSurroundings, from: Vec3): void
 {
     const reach = findReach(b, s, EVADE_REACH);
     const places = (reach?.vertices ?? []).map(vertex => ({vertex, place: VoxelPathUtil.toWorld(vertex)}))
         .filter(({place}) => onSameFloor(place, b.at) && flatDistance(place, b.at) >= MIN_ROMP_RUN && isRoomy(s, place))
-        .sort((a, c) => flatDistance(c.place, from) - flatDistance(a.place, from));
-    if (reach != undefined && places.length > 0)
-        walkAlong(b, s, reach, places[Math.floor(Math.random() * Math.ceil(places.length / 3))].vertex, EVADE_SPEED);
+        .sort((a, c) => flatDistance(c.place, from) - flatDistance(a.place, from)).map(({vertex}) => vertex);
+    const goal = pickOutOfWind(s, places.slice(0, Math.ceil(places.length / 3)),
+        pool => pool[Math.floor(Math.random() * pool.length)]);
+    if (reach != undefined && goal != undefined)
+        walkAlong(b, s, reach, goal, EVADE_SPEED);
 }
 
 // Dancing with the other, turned to it, backing off from it where it is too near (as two that chat do): the one that

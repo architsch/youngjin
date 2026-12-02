@@ -304,8 +304,12 @@ function stepRoom(memory: RoomRuntimeMemory, seconds: number, now: number): void
     for (const [objectId, play] of [...plays.pets])
     {
         const pet = room.objectById[objectId];
-        if (pet != undefined && stepPet(room, pet, play, PetSurroundingsUtil.seenBy(surroundings, objectId), seconds, now))
+        if (pet == undefined)
+            continue;
+        if (stepPet(room, pet, play, PetSurroundingsUtil.seenBy(surroundings, objectId), seconds, now))
             plays.pets.delete(objectId);
+        else
+            PetSurroundingsUtil.noteShown(surroundings, objectId, PetBehaviorUtil.getShownState(play.behavior));
     }
 }
 

@@ -2,6 +2,7 @@ import Room from "../../room/types/room";
 import VoxelPathUtil from "../../voxel/util/voxelPathUtil";
 import ObjectTypeConfigMap from "../maps/objectTypeConfigMap";
 import PetPersonSighting from "../types/petPersonSighting";
+import PetShownState from "../types/petShownState";
 import PetSighting from "../types/petSighting";
 import PetSurroundings from "../types/petSurroundings";
 import AdminPrefsUtil from "./adminPrefsUtil";
@@ -41,6 +42,13 @@ const PetSurroundingsUtil =
     seenBy: (surroundings: PetSurroundings, objectId: string): PetSurroundings =>
     {
         return {...surroundings, pets: surroundings.pets.filter(pet => pet.objectId != objectId)};
+    },
+    // What a pet shows once it has had its beat, as those having theirs after it in the same round find it.
+    noteShown: (surroundings: PetSurroundings, objectId: string, shown: PetShownState): void =>
+    {
+        const sighting = surroundings.pets.find(pet => pet.objectId == objectId);
+        if (sighting != undefined)
+            sighting.shown = shown;
     },
 }
 

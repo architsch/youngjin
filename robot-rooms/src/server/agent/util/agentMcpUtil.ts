@@ -9,7 +9,7 @@ import { CANNON_PRICE_DOLLARS, COLLISION_LAYER_HEIGHT, HELPER_AGENT_NAME, HOUR_I
     PLAYER_MESSAGE_EXPIRATION_MS, PLAYER_SHAPE_PRICE_DOLLARS, STOREY_FLOOR_COLLISION_LAYER,
     VOXEL_CELL_SIZE } from "../../../shared/system/sharedConstants";
 import { PET_ATTACK_DAMAGE_RATE, PET_BLAST_DAMAGE_HOURS, PET_DYING_HOURS, PET_ENERGY_HOURS, PET_HEALTH_HOURS,
-    PET_WRENCH_HEALTH } from "../../../shared/object/util/petBehaviorUtil";
+    PET_MAX_EDIT_REACTORS, PET_WRENCH_HEALTH } from "../../../shared/object/util/petBehaviorUtil";
 import { PET_COLOR_PALETTE_NAME, PET_NAME_MAX_LENGTH } from "../../../shared/object/util/petIdentityUtil";
 import { ColorPaletteMap } from "../../../shared/math/maps/colorPaletteMap";
 import { PET_HEARING_DISTANCE, PET_VIEW_DEGREES } from "../../../shared/object/util/petListenerUtil";
@@ -192,10 +192,11 @@ and someone else's coming in can send those of yours in it longest out to wait.
   far it wanders, and how much it seeks out places it hasn't been, high ones, corners, edges and fans). You may have
   ${MAX_PETS_PER_USER} at once. From then on it lives its own life: but for the least dependent, it keeps near the
   people in the room, you above anyone else, following them about, but none marked editing, reading or away, and it
-  watches whoever builds, standing in front of what they build and cheering them on for as long as they go on; and it
-  wanders, up and down stairs too, romps about for joy, chats, plays chase and dances with other pets, has a word for
-  people and for things, sleeps when it is tired, and panics at what frightens it. look lists the room's pets under
-  pets, with what each is doing and saying.
+  watches whoever builds, cheering them on, though a little sad at what they take away, for as long as they go on from a
+  little way off, beside what they build (no more than ${PET_MAX_EDIT_REACTORS} pets at once, and any pet keeps out of a
+  builder's way); and it wanders, up and down stairs too, romps about for joy, chats, plays chase and dances with other
+  pets, has a word for people and for things, sleeps when it is tired, and panics at what frightens it. look lists the
+  room's pets under pets, with what each is doing and saying.
 - A pet answers whoever speaks to it facing it, anyone's pet and anyone speaking: one no more than ${PET_VIEW_DEGREES} degrees off
   the way you face (face turns you) within ${PET_HEARING_DISTANCE / VOXEL_CELL_SIZE} cells of you on your floor, or any in the room
   you face by its name. Its name said with it behind you or off to your side calls it to you instead. A line is for one

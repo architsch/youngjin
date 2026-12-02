@@ -16,7 +16,7 @@ import AtmosphereMaterialUtil from "./util/atmosphereMaterialUtil";
 import ParticleMaterialUtil from "./particle/util/particleMaterialUtil";
 import { setEmissiveShaderTime } from "./shaders/instancedEmissiveShader";
 import MirrorReflectionUtil from "./util/mirrorReflectionUtil";
-import { MIRRORED_LAYER } from "../system/clientConstants";
+import { CAMERA_FOV_DEGREES, MIRRORED_LAYER } from "../system/clientConstants";
 
 const minAspectRatio = 0.6;
 const maxAspectRatio = 2;
@@ -248,7 +248,7 @@ const GraphicsManager =
             ambLight.layers.enable(MIRRORED_LAYER);
             scene.add(ambLight);
 
-            camera = new THREE.PerspectiveCamera(60, 1, 0.1, cameraFar);
+            camera = new THREE.PerspectiveCamera(CAMERA_FOV_DEGREES, 1, 0.1, cameraFar);
 
             // Parented to the camera so it follows the view.
             pointLight = new THREE.PointLight(0xffffff, basePointLightIntensity,

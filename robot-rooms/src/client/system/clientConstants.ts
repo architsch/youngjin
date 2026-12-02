@@ -1,6 +1,9 @@
 import * as THREE from "three";
 import Vec3 from "../../shared/math/types/vec3";
 
+// The camera's field of view, top to bottom, in degrees.
+export const CAMERA_FOV_DEGREES = 60;
+
 // Pointer interaction
 
 // Max pointer travel (CSS px) for a click rather than a drag. Touch gets a larger allowance, since
