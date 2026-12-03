@@ -6,6 +6,7 @@ import hpp from "hpp";
 import Router from "./networking/router/router";
 import SocketsServer from "./sockets/socketsServer";
 import ServerRoomManager from "./room/serverRoomManager";
+import ServerUserManager from "./user/serverUserManager";
 import DBUserUtil from "./db/util/dbUserUtil";
 import LogUtil from "../shared/system/util/logUtil";
 import { HOUR_IN_MS, setIsServer } from "../shared/system/sharedConstants";
@@ -125,13 +126,13 @@ ${LatencySimUtil.getConfigSummary()}
     // The NPCs admins stand in multiplayer rooms, played as AI guides (see HelperAgentUtil).
     HelperAgentUtil.start();
 
-    // Clean up stale guest accounts regularly (rotating through tiers to spread DB load). Agents are never deleted for
-    // being away.
+    // Clean up stale guest accounts regularly (rotating through tiers to spread DB load), but for those playing now. Agents
+    // are never deleted for being away.
     let cleanupPhase = 0;
     setInterval(() => {
         const phase = cleanupPhase;
         cleanupPhase = (cleanupPhase + 1) % 3;
-        DBUserUtil.deleteStaleGuestsByTier(phase)
+        DBUserUtil.deleteStaleGuestsByTier(phase, ServerUserManager.hasUser)
             .then(count => { if (count > 0) LogUtil.logRaw(`Cleaned up ${count} stale ${GUEST_TIER_NAME_BY_TIER_PHASE[phase]} guest accounts`, "low", "info"); })
             .catch(err => LogUtil.log("Guest cleanup failed", { err, phase }, "high", "error"));
     }, HOUR_IN_MS);

@@ -94,6 +94,8 @@ export const HUB_ROOM_ID_KEYWORD = "hub";
 
 // What coming back earns a user, once a day (see ServerInventoryManager.welcomeUser).
 export const LOGIN_REWARD_DOLLARS = 5;
+// What a new guest earns once, on first entering a multiplayer room (see ServerInventoryManager.giveWelcomeReward).
+export const WELCOME_REWARD_DOLLARS = 5;
 // What the cheat code gives, on a dev server alone (see DebugCommandUtil, UserCommandUtil).
 export const CHEAT_DOLLARS = 10;
 // How many pets the cheat code for them puts down, unless told how many (see PetCheatUtil).

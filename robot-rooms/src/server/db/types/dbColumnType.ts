@@ -3,6 +3,7 @@ import { FieldValue } from "firebase-admin/firestore";
 export type DBColumnType =
     | string
     | number
+    | boolean
     | Buffer
     | undefined
     | FieldValue

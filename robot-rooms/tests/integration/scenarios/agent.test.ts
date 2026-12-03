@@ -1571,7 +1571,8 @@ describe("AI agents", () => {
             const petColors = ColorPaletteMap[PET_COLOR_PALETTE_NAME];
             const nearly = ColorUtil.hexToRGB(petColors[petColors.length - 1]);
             const result = await AgentPetUtil.generate(agent, {name: "Rex", on: FLOOR, aggressiveness: "high",
-                bravery: "low", curiosity: "high", color: ColorUtil.rgbToHex({...nearly, x: nearly.x - 3})}) as any;
+                bravery: "low", curiosity: "high",
+                color: ColorUtil.rgbToHex({...nearly, x: nearly.x + ((nearly.x < 128) ? 3 : -3)})}) as any;
             expect(result).toEqual(expect.objectContaining({spent: PET_PRICE_DOLLARS, dollars: 4}));
             expect(result.generated).toEqual(expect.objectContaining({color: petColors[petColors.length - 1]}));
             expect(result.generated).toEqual(expect.objectContaining({name: "Rex", owner: "Keeper", yours: true,
@@ -1632,7 +1633,7 @@ describe("AI agents", () => {
             expect((await AgentPetUtil.sell(agent, id) as any).error).toMatch(/No pet/);
         });
 
-        it("a room's pet an admin has changed is seen as who it now is, and its words are told under its new name", async () => {
+        it("a room's pet is seen as nobody's, as who an admin has changed it to, and its words are told under its new name", async () => {
             const agent = await arriveAgent("Visitor");
             const room = roomOf(agent);
             const admin = harness.connectUser({id: "id-Boss", userName: "Boss", userType: UserTypeEnumMap.Admin});
@@ -1649,6 +1650,9 @@ describe("AI agents", () => {
                 {[ObjectMetadataKeyEnumMap.PetIdentity]: new EncodableByteString(encode("Rex", 0))}))).toBe(true);
             expect((AgentToolUtil.look(agent) as any).pets).toEqual([expect.objectContaining(
                 {id: "petROOM1", name: "Rex", color: petColors[0], staysWithRoom: true})]);
+            // Nobody's, whichever admin generated it: no owner, and none to sell it to an agent.
+            expect((AgentToolUtil.look(agent) as any).pets[0].owner).toBeUndefined();
+            expect((await AgentPetUtil.sell(agent, "petROOM1") as any).error).toMatch(/room's own/);
 
             eventsOf(agent);
             expect(await dispatchAs(admin, "setObjectMetadataSignal", new SetObjectMetadataSignal(room.id, "petROOM1",

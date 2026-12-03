@@ -10,6 +10,10 @@
 	overflow: hidden;
 	vertical-align: middle;
 }
+/* Markup within a line of text (bold, a link) stands on the line's baseline, which middle alignment would drop it below. */
+:where(p, h1, h2, h3, h4, .excerpt) * {
+	vertical-align: baseline;
+}
 body {
 	position: absolute;
 	display: block;
@@ -66,6 +70,14 @@ a:active {
 	margin-bottom: 1.1em;
 }
 .highlight {
+	font-size: min(1.82vmax, 16.00px);
+	font-family: "Lucida Console", "Lucida Sans Typewriter", "Monaco", Consolas, ui-monospace, Menlo, monospace;
+	font-style: normal;
+	font-weight: 800;
+	background-color: #303030;
+	color: #b0a070;
+}
+.tag {
 	font-size: min(1.82vmax, 16.00px);
 	font-family: "Lucida Console", "Lucida Sans Typewriter", "Monaco", Consolas, ui-monospace, Menlo, monospace;
 	font-style: normal;
@@ -397,6 +409,7 @@ hr {
 .s_image {
 	position: relative;
 	display: inline-block;
+	vertical-align: middle;
 	max-width: 23.00%;
 	padding: 0 0 0 0;
 	margin: 1.20% 1.00% 1.20% 0;
@@ -437,6 +450,7 @@ hr {
 .m_image {
 	position: relative;
 	display: inline-block;
+	vertical-align: middle;
 	max-width: 31.00%;
 	padding: 0 0 0 0;
 	margin: 1.20% 1.00% 1.20% 0;
@@ -451,6 +465,7 @@ hr {
 .m_linkImage {
 	position: relative;
 	display: inline-block;
+	vertical-align: middle;
 	max-width: 31.00%;
 	padding: 0 0 0 0;
 	margin: 1.20% 1.00% 1.20% 0;
@@ -470,6 +485,7 @@ hr {
 .l_image {
 	position: relative;
 	display: inline-block;
+	vertical-align: middle;
 	max-width: 48.00%;
 	padding: 0 0 0 0;
 	margin: 1.20% 1.00% 1.20% 0;
@@ -545,6 +561,7 @@ hr {
 .inlineTextInput {
 	position: relative;
 	display: inline-block;
+	vertical-align: middle;
 	max-width: none;
 	width: fit-content;
 	block-size: fit-content;
@@ -563,6 +580,7 @@ hr {
 .inlineLabel {
 	position: relative;
 	display: inline-block;
+	vertical-align: middle;
 	max-width: none;
 	width: fit-content;
 	block-size: fit-content;
@@ -578,6 +596,7 @@ hr {
 .inlineButton {
 	position: relative;
 	display: inline-block;
+	vertical-align: middle;
 	max-width: none;
 	width: fit-content;
 	block-size: fit-content;
@@ -605,6 +624,7 @@ hr {
 .inlineButtonBig {
 	position: relative;
 	display: inline-block;
+	vertical-align: middle;
 	max-width: none;
 	width: fit-content;
 	block-size: fit-content;
@@ -632,6 +652,7 @@ hr {
 .inlineTabButton {
 	position: relative;
 	display: inline-block;
+	vertical-align: middle;
 	max-width: none;
 	width: fit-content;
 	block-size: fit-content;
@@ -1113,6 +1134,7 @@ hr {
 .s_image {
 	position: relative;
 	display: inline-block;
+	vertical-align: middle;
 	max-width: 45.00%;
 	padding: 0 0 0 0;
 	margin: 2.00% 2.50% 2.00% 0;
@@ -1153,6 +1175,7 @@ hr {
 .m_image {
 	position: relative;
 	display: inline-block;
+	vertical-align: middle;
 	max-width: 100.00%;
 	padding: 0 0 0 0;
 	margin: 2.00% 2.50% 2.00% 0;
@@ -1167,6 +1190,7 @@ hr {
 .m_linkImage {
 	position: relative;
 	display: inline-block;
+	vertical-align: middle;
 	max-width: 98.00%;
 	padding: 0 0 0 0;
 	margin: 2.00% 2.50% 2.00% 0;
@@ -1186,6 +1210,7 @@ hr {
 .l_image {
 	position: relative;
 	display: inline-block;
+	vertical-align: middle;
 	max-width: 100.00%;
 	padding: 0 0 0 0;
 	margin: 2.00% 2.50% 2.00% 0;
@@ -1279,6 +1304,7 @@ hr {
 .inlineLabel {
 	position: relative;
 	display: inline-block;
+	vertical-align: middle;
 	max-width: none;
 	width: fit-content;
 	block-size: fit-content;
@@ -1294,6 +1320,7 @@ hr {
 .inlineButton {
 	position: relative;
 	display: inline-block;
+	vertical-align: middle;
 	max-width: none;
 	width: fit-content;
 	block-size: fit-content;
@@ -1321,6 +1348,7 @@ hr {
 .inlineButtonBig {
 	position: relative;
 	display: inline-block;
+	vertical-align: middle;
 	max-width: none;
 	width: fit-content;
 	block-size: fit-content;
@@ -1348,6 +1376,7 @@ hr {
 .inlineTabButton {
 	position: relative;
 	display: inline-block;
+	vertical-align: middle;
 	max-width: none;
 	width: fit-content;
 	block-size: fit-content;

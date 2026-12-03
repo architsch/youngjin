@@ -3366,6 +3366,8 @@ describe("helpers", () => {
             // Nobody's browser is told: the server plays it.
             expect(toldOf("petAAAA1")).toEqual([]);
             expect(saidBy("petAAAA1")).toContain("I live here.");
+            // Nobody's, it has no human to tell her apart from.
+            expect(claude.requests[0].body.messages).toEqual([{role: "user", content: "(someone) who are you?"}]);
             const state = PetShownStateUtil.getObjectState(room.objectById["petAAAA1"]);
             expect(state.action).toBe(PetActionEnumMap.Chat);
             expect(state.targetId).toBe(playerOf(alice.user.id).objectId);
@@ -3382,7 +3384,31 @@ describe("helpers", () => {
             await live(PET_ANSWER_SECONDS + TURN_SECONDS);
             expect(claude.requests).toHaveLength(2);
             expect(toldIn(claude.requests[1].body)).toContain("Your name is Max.");
-            expect(claude.requests[1].body.messages).toEqual([{role: "user", content: "(someone else) and now?"}]);
+            expect(claude.requests[1].body.messages).toEqual([{role: "user", content: "(someone) and now?"}]);
+        });
+
+        it("has a pet the room keeps take nobody for its human, the admin who generated it neither: it belongs to the room",
+            async () => {
+            const admin = connectAdmin();
+            await harness.joinRoom(admin, FIRST_HUB_ID);
+            await walkIn(admin, 4);
+            const room = ServerRoomManager.roomRuntimeMemories[FIRST_HUB_ID].room;
+            const petFloor = inFrontOfEntrance(FIRST_HUB_ID, 6);
+            expect(ServerObjectManager.addObjectAsServer(room, admin.user,
+                petSignal(admin.user, "petAAAA1", "Bolt", petFloor, SERVER_PET_TYPE_INDEX))).toBe(true);
+            await live(1);
+            await turnToward(admin, petFloor);
+            claude.answers.push("=Nobody's! I belong to this room.");
+
+            await talk(admin, "am I your human?");
+            await live(PET_ANSWER_SECONDS + TURN_SECONDS);
+            expect(claude.requests).toHaveLength(1);
+            const {body} = claude.requests[0];
+            expect(body.messages).toEqual([{role: "user", content: "(someone) am I your human?"}]);
+            expect(toldIn(body)).toContain("You belong to this room itself");
+            expect(toldIn(body)).toContain(PET_CHARACTER.roomDependence[1]);
+            expect(toldIn(body)).not.toMatch(/your human|Admin/);
+            expect(saidBy("petAAAA1")).toContain("Nobody's! I belong to this room.");
         });
 
         it("has a pet answer in a fixed word or two when no answer can be had", async () => {
@@ -3421,6 +3447,14 @@ describe("helpers", () => {
             expect(PetChatUtil.readLine("=Hmm.")).toEqual({text: "Hmm.", mood: 0});
             expect(PetChatUtil.readLine("Hello, no sign.")).toEqual({text: "Hello, no sign.", mood: 0});
             expect(PetChatUtil.readLine("\"+Hello!\"")).toEqual({text: "Hello!", mood: 1});
+            expect(PetChatUtil.readLine("+\"Hello!\"")).toEqual({text: "Hello!", mood: 1});
+            // Its sign never left among its words, whatever marks of emphasis are around the line, and of two the last.
+            expect(PetChatUtil.readLine("*+Yes, this is my room.*")).toEqual({text: "Yes, this is my room.", mood: 1});
+            expect(PetChatUtil.readLine("**-** Ouch.")).toEqual({text: "Ouch.", mood: -1});
+            expect(PetChatUtil.readLine("`+Hi!`")).toEqual({text: "Hi!", mood: 1});
+            expect(PetChatUtil.readLine("# =Hmm.")).toEqual({text: "Hmm.", mood: 0});
+            expect(PetChatUtil.readLine("=+Yes!")).toEqual({text: "Yes!", mood: 1});
+            expect(PetChatUtil.readLine("= +Yes!")).toEqual({text: "Yes!", mood: 1});
             // Nothing a bubble would show as a button or a picture, nor marks of emphasis.
             expect(PetChatUtil.readLine("+See <link href=\"https://example.com\">this</link> **now**"))
                 .toEqual({text: "See this now", mood: 1});
@@ -3473,9 +3507,17 @@ describe("helpers", () => {
             expect(PET_CHARACTER.quirks.filter(quirk => told.includes(quirk))).toHaveLength(1);
             for (let sign = 0; sign < NUM_ZODIAC_SIGNS; ++sign)
                 expect(told).not.toContain(PetZodiacUtil.getName(sign));
+            expect(told).toContain("your human (who owns you)");
+            expect(told).not.toContain("You belong to this room");
+            // One the room keeps is nobody's: it belongs to the room, and is told of no human, by name or otherwise.
+            const toldRoomPet = PetChatUtil.getInstructions(petSignal(ROOM_KEEPER, "petAAAA2", "Bolt",
+                inFrontOfEntrance(FIRST_HUB_ID, 6), SERVER_PET_TYPE_INDEX), PetNeedsUtil.getFresh(), true);
+            expect(toldRoomPet).toContain("You belong to this room itself");
+            expect(toldRoomPet).toContain(PET_CHARACTER.roomDependence[1]);
+            expect(toldRoomPet).not.toMatch(/your human|Keeper/);
             // Every level of every trait has words of its own, and every state.
-            for (const levels of [PET_CHARACTER.dependence, PET_CHARACTER.sociability, PET_CHARACTER.aggressiveness,
-                PET_CHARACTER.bravery])
+            for (const levels of [PET_CHARACTER.dependence, PET_CHARACTER.roomDependence, PET_CHARACTER.sociability,
+                PET_CHARACTER.aggressiveness, PET_CHARACTER.bravery])
             {
                 expect(new Set(levels).size).toBe(PET_TRAIT_LEVELS);
             }

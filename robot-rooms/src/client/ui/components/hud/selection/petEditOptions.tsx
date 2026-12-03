@@ -1,5 +1,4 @@
 import { useEffect, useReducer } from "react";
-import App from "../../../../app";
 import IconButton from "../../input/iconButton";
 import Button from "../../input/button";
 import GearIcon from "../../../svg/icons/gearIcon";
@@ -23,8 +22,8 @@ const UNDER_BUTTON_CLASS_NAMES = "absolute top-full left-1/2 -translate-x-1/2 mt
 
 // A pet's tools, in edit mode and in play mode alike (see PlayModeSelectionUtil). Anyone puts a battery into it unless
 // its charge is kept where it is, and a wrench unless its health is (see PetInjectionUtil), each for the price under
-// its button. Its owner also removes it, which sells it, for what is shown under that button; and an admin changes who
-// a pet the room keeps is, from the form it was generated with (see PetEditUtil).
+// its button. Its owner also removes it, which sells it, for what is shown under that button; and any admin changes
+// who a pet the room keeps is, from the form it was generated with (see PetEditUtil), and sells it, it being nobody's.
 export default function PetEditOptions(props: EditOptionsProps)
 {
     const [, refresh] = useReducer((x: number) => x + 1, 0);
@@ -51,7 +50,7 @@ export default function PetEditOptions(props: EditOptionsProps)
 
     // The row is deeper beneath its buttons, for what is shown under each.
     return <SelectionToolRow additionalClassNames="pb-6">
-        {pet.sourceUserID == App.getUser().id && <div className="relative shrink-0">
+        {PetSellUtil.isSeller(pet) && <div className="relative shrink-0">
             <IconButton id="removePetButton" icon={<TrashIcon/>} size="md" color="red" shortcutKey="Delete"
                 disabled={!ObjectEditUtil.canRemoveObject(props.selection)}
                 onClick={() => PetSellUtil.openConfirmPopup(props.selection)}

@@ -26,11 +26,13 @@ import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 import { ColorPaletteMap } from "../../../src/shared/math/maps/colorPaletteMap";
 import StringUtil from "../../../src/shared/math/util/stringUtil";
 import { ATMOSPHERE_COLOR_PALETTE_NAME, HOUR_IN_MS, LIGHT_COLOR_PALETTE_NAME, LOGIN_REWARD_DOLLARS,
-    MINUTE_IN_MS, TUTORIAL_SINGLE_PLAYER_MODE } from "../../../src/shared/system/sharedConstants";
+    MINUTE_IN_MS, TUTORIAL_SINGLE_PLAYER_MODE, WELCOME_REWARD_DOLLARS } from "../../../src/shared/system/sharedConstants";
 import { COLLECTION_HELPER_SPENDING, COLLECTION_ROOMS, COLLECTION_USERS, DB_MAX_WRITES_PER_COMMIT,
     GUEST_MAX_AGE_BY_TIER_PHASE, LOGIN_COUNT_MIN_GAP_MS, LOGIN_REWARD_INTERVAL_MS } from "../../../src/server/system/serverConstants";
 import DBHelperSpendingUtil from "../../../src/server/db/util/dbHelperSpendingUtil";
 import DBInventoryUtil from "../../../src/server/db/util/dbInventoryUtil";
+import DBPetUtil from "../../../src/server/db/util/dbPetUtil";
+import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
 import { NUM_FREE_PLAYER_PART_TYPES } from "../../../src/shared/graphics/mesh/composition/types/compositionConstants/playerCompositionConstants";
 
 const USER_VERSION = DBUserVersionMigration.length;
@@ -67,6 +69,7 @@ function currentUser(overrides: Partial<DBUser> = {}): DBRow
         playerMetadata: {},
         inventory: {},
         lastLoginRewardAt: 1_000,
+        welcomeRewardDue: false,
         ...overrides,
     } as DBRow;
 }
@@ -74,7 +77,14 @@ function currentUser(overrides: Partial<DBUser> = {}): DBRow
 // As stored before users had an inventory, which a value of undefined can't say to Firestore.
 function userFromBeforeInventories(overrides: Partial<DBUser> = {}): DBRow
 {
-    const {inventory, lastLoginRewardAt, ...row} = currentUser({version: 6, ...overrides});
+    const {inventory, lastLoginRewardAt, welcomeRewardDue, ...row} = currentUser({version: 6, ...overrides});
+    return row;
+}
+
+// As stored before a new guest's welcome reward.
+function userFromBeforeWelcomes(overrides: Partial<DBUser> = {}): DBRow
+{
+    const {welcomeRewardDue, ...row} = currentUser({version: 7, ...overrides});
     return row;
 }
 
@@ -641,6 +651,73 @@ describe.skipIf(!emulatorAvailable)("DB query layer (Firestore emulator)", () =>
 
         it("claims nothing for nobody, and says so", async () => {
             expect(await DBInventoryUtil.claimLoginReward("nobody", "dollar", LOGIN_REWARD_DOLLARS)).toBe(false);
+            expect(await DBInventoryUtil.claimWelcomeReward("nobody", "dollar", WELCOME_REWARD_DOLLARS)).toBe(false);
+            expect(await EmulatorDB.readStored(COLLECTION_USERS, "nobody")).toBeFalsy();
+        });
+
+        it("starts a new guest's row alone with their welcome to come", async () => {
+            for (const userType of [UserTypeEnumMap.Guest, UserTypeEnumMap.Member, UserTypeEnumMap.Agent])
+            {
+                const {data: [{id}]} = await DBUserUtil.createUser(`new${userType}`, userType, "");
+                expect((await EmulatorDB.readStored(COLLECTION_USERS, id!))?.welcomeRewardDue)
+                    .toBe(userType == UserTypeEnumMap.Guest);
+            }
+        });
+
+        it("gives a new guest their welcome once, however many claims arrive together, losing no dollar counted meanwhile", async () => {
+            const {data: [{id}]} = await DBUserUtil.createUser("new", UserTypeEnumMap.Guest, "");
+            await DBInventoryUtil.addItem(id!, "dollar", 3);
+
+            const [claims] = await Promise.all([
+                Promise.all([1, 2, 3, 4, 5].map(() => DBInventoryUtil.claimWelcomeReward(id!, "dollar", WELCOME_REWARD_DOLLARS))),
+                Promise.all([1, 2].map(() => DBInventoryUtil.addItem(id!, "dollar", 1))),
+            ]);
+
+            expect(claims.filter(claimed => claimed)).toHaveLength(1);
+            const stored = await EmulatorDB.readStored(COLLECTION_USERS, id!);
+            expect(stored?.inventory).toEqual({dollar: 3 + 2 + WELCOME_REWARD_DOLLARS});
+            expect(stored?.welcomeRewardDue).toBe(false);
+            expect(await DBInventoryUtil.claimWelcomeReward(id!, "dollar", WELCOME_REWARD_DOLLARS)).toBe(false);
+        });
+
+        it("gives no welcome to one who signed in before it came, nor to anyone whose row says it has come", async () => {
+            await EmulatorDB.seed(COLLECTION_USERS, {
+                signedIn: currentUser({userType: UserTypeEnumMap.Member, welcomeRewardDue: true}),
+                agent: currentUser({userType: UserTypeEnumMap.Agent, welcomeRewardDue: true}),
+                welcomed: currentUser({welcomeRewardDue: false}),
+            });
+            for (const id of ["signedIn", "agent", "welcomed"])
+            {
+                expect(await DBInventoryUtil.claimWelcomeReward(id, "dollar", WELCOME_REWARD_DOLLARS)).toBe(false);
+                expect((await EmulatorDB.readStored(COLLECTION_USERS, id))?.inventory).toEqual({});
+            }
+        });
+
+        it("reads a row from before welcomes as its migration will: due to a guest never yet in a multiplayer room", async () => {
+            await EmulatorDB.seed(COLLECTION_USERS, {
+                inTutorial: userFromBeforeWelcomes({singlePlayerMode: TUTORIAL_SINGLE_PLAYER_MODE}),
+                inHub: userFromBeforeWelcomes({lastRoomID: "hubAAAAAAAAAAAAAAAAA"}),
+                member: userFromBeforeWelcomes({userType: UserTypeEnumMap.Member}),
+            });
+
+            expect(await DBInventoryUtil.claimWelcomeReward("inTutorial", "dollar", WELCOME_REWARD_DOLLARS)).toBe(true);
+            expect(await DBInventoryUtil.claimWelcomeReward("inTutorial", "dollar", WELCOME_REWARD_DOLLARS)).toBe(false);
+            expect(await DBInventoryUtil.claimWelcomeReward("inHub", "dollar", WELCOME_REWARD_DOLLARS)).toBe(false);
+            expect(await DBInventoryUtil.claimWelcomeReward("member", "dollar", WELCOME_REWARD_DOLLARS)).toBe(false);
+
+            // Migrated after its claim, the row keeps it given.
+            const [row] = (await selectUsers().where("id", "==", "inTutorial").run()).data;
+            expect([row.version, row.welcomeRewardDue, row.inventory]).toEqual([USER_VERSION, false, {dollar: WELCOME_REWARD_DOLLARS}]);
+        });
+
+        it("reads what a welcome gave, not the copy of the row kept from before it", async () => {
+            await EmulatorDB.seed(COLLECTION_USERS, {u1: currentUser({welcomeRewardDue: true, inventory: {dollar: 1}})});
+            await DBUserUtil.lookUpUserById("u1");
+
+            await DBInventoryUtil.claimWelcomeReward("u1", "dollar", WELCOME_REWARD_DOLLARS);
+
+            const [row] = (await DBUserUtil.lookUpUserById("u1")).data;
+            expect([row.inventory, row.welcomeRewardDue]).toEqual([{dollar: 1 + WELCOME_REWARD_DOLLARS}, false]);
         });
 
         it("spends dollars on an item and gives it in one write, leaving everything else as it was", async () => {
@@ -865,9 +942,45 @@ describe.skipIf(!emulatorAvailable)("DB query layer (Firestore emulator)", () =>
             });
 
             for (let phase = 0; phase < GUEST_MAX_AGE_BY_TIER_PHASE.length; ++phase)
-                await DBUserUtil.deleteStaleGuestsByTier(phase);
+                await DBUserUtil.deleteStaleGuestsByTier(phase, () => false);
             expect(Object.keys(await EmulatorDB.readStoredAll(COLLECTION_USERS)).sort())
                 .toEqual(["returningAgent", "staleAgent", "staleMember"]);
+        });
+
+        it("keeps a stale guest playing now, whose page was loaded long ago, and says how many it deleted", async () => {
+            const longAgo = Date.now() - 2 * GUEST_MAX_AGE_BY_TIER_PHASE[0];
+            await EmulatorDB.seed(COLLECTION_USERS, {
+                away: currentUser({ lastLoginAt: longAgo, loginCount: 1 }),
+                playing: currentUser({ lastLoginAt: longAgo, loginCount: 1 }),
+            });
+
+            expect(await DBUserUtil.deleteStaleGuestsByTier(0, userID => userID == "playing")).toBe(1);
+            expect(Object.keys(await EmulatorDB.readStoredAll(COLLECTION_USERS))).toEqual(["playing"]);
+        });
+
+        it("keeps a guest who signs in or comes back between finding the stale and deleting them", async () => {
+            const longAgo = Date.now() - 2 * GUEST_MAX_AGE_BY_TIER_PHASE[0];
+            await EmulatorDB.seed(COLLECTION_USERS, {
+                signingIn: currentUser({ lastLoginAt: longAgo, loginCount: 1, inventory: {dollar: 9} }),
+                comingBack: currentUser({ lastLoginAt: longAgo, loginCount: 1 }),
+                gone: currentUser({ lastLoginAt: longAgo, loginCount: 1 }),
+            });
+            const findStaleUsersByTier = DBUserUtil.findStaleUsersByTier;
+            const spy = vi.spyOn(DBUserUtil, "findStaleUsersByTier").mockImplementation(async (userType, phase) => {
+                const stale = await findStaleUsersByTier(userType, phase);
+                await DBUserUtil.upgradeGuestToMember("signingIn", "member", "m@x.com");
+                await DBUserUtil.updateLastLogin("comingBack", longAgo);
+                return stale;
+            });
+            try {
+                expect(await DBUserUtil.deleteStaleGuestsByTier(0, () => false)).toBe(1);
+            }
+            finally { spy.mockRestore(); }
+
+            const stored = await EmulatorDB.readStoredAll(COLLECTION_USERS);
+            expect(Object.keys(stored).sort()).toEqual(["comingBack", "signingIn"]);
+            expect(stored.signingIn.inventory).toEqual({dollar: 9});
+            expect(await DBUserUtil.findUserById("gone")).toBeFalsy();
         });
     });
 
@@ -1238,6 +1351,101 @@ describe.skipIf(!emulatorAvailable)("DB query layer (Firestore emulator)", () =>
             await new Promise(resolve => setTimeout(resolve, 300));
 
             expect((await EmulatorDB.readStored(COLLECTION_ROOMS, "r1"))?.sentinel).toBe("intact");
+        });
+
+        it("leaves a welcome to come only to a guest from before welcomes who has never been in a multiplayer room", async () => {
+            await EmulatorDB.seed(COLLECTION_USERS, {
+                inTutorial: userFromBeforeWelcomes({singlePlayerMode: TUTORIAL_SINGLE_PLAYER_MODE}),
+                inHub: userFromBeforeWelcomes({lastRoomID: "hubAAAAAAAAAAAAAAAAA"}),
+                member: userFromBeforeWelcomes({userType: UserTypeEnumMap.Member}),
+                agent: userFromBeforeWelcomes({userType: UserTypeEnumMap.Agent}),
+                beforeInventories: userFromBeforeInventories(),
+            });
+
+            const rows = (await selectUsers().run()).data;
+
+            expect(Object.fromEntries(rows.map(row => [row.id, row.welcomeRewardDue]))).toEqual(
+                {inTutorial: true, inHub: false, member: false, agent: false, beforeInventories: true});
+        });
+    });
+
+    // ─── Making a guest a member ─────────────────────────────────────────────
+
+    describe("making a guest a member", () =>
+    {
+        // A look, and a pets record (see PetRecordUtil), as a player's metadata holds them.
+        const PLAYER_METADATA = {"2": "!!#$%&'(", [ObjectMetadataKeyEnumMap.Pets]: "a pet's record"};
+
+        it("keeps all the guest's row holds: their player, pets, dollars and the rest", async () => {
+            const guest = currentUser({playerMetadata: PLAYER_METADATA, inventory: {dollar: 7, shape_head_3: 1},
+                ftue: "ab", lastRoomID: "hubAAAAAAAAAAAAAAAAA", loginCount: 4, lastLoginRewardAt: 5_000});
+            await EmulatorDB.seed(COLLECTION_USERS, {g1: guest});
+
+            expect((await DBUserUtil.upgradeGuestToMember("g1", "member", "m@x.com")).success).toBe(true);
+
+            const {funnel, ...stored} = (await EmulatorDB.readStored(COLLECTION_USERS, "g1"))!;
+            expect(stored).toEqual({...guest, userName: "member", userType: UserTypeEnumMap.Member, email: "m@x.com"});
+        });
+
+        it("loses no dollar or pet written while it goes through", async () => {
+            await EmulatorDB.seed(COLLECTION_USERS, {g1: currentUser({inventory: {dollar: 10}, playerMetadata: {"2": "look"}})});
+
+            const [upgraded, ...written] = await Promise.all([
+                DBUserUtil.upgradeGuestToMember("g1", "member", "m@x.com"),
+                ...[1, 2, 3].map(() => DBInventoryUtil.addItem("g1", "dollar", 1)),
+                DBPetUtil.savePets("g1", "a pet's record", -4),
+            ]);
+
+            expect([upgraded.success, ...written]).toEqual([true, true, true, true, true]);
+            const stored = (await EmulatorDB.readStored(COLLECTION_USERS, "g1"))!;
+            expect(stored.userType).toBe(UserTypeEnumMap.Member);
+            expect(stored.inventory).toEqual({dollar: 10 + 3 - 4});
+            expect(stored.playerMetadata).toEqual({"2": "look", [ObjectMetadataKeyEnumMap.Pets]: "a pet's record"});
+        });
+
+        it("keeps the player saved as the guest leaves the game for the sign-in's trip", async () => {
+            await EmulatorDB.seed(COLLECTION_USERS, {g1: currentUser({playerMetadata: {"2": "look before"}})});
+
+            await Promise.all([DBUserUtil.upgradeGuestToMember("g1", "member", "m@x.com"),
+                DBUserUtil.savePlayerMetadata("g1", PLAYER_METADATA)]);
+
+            const stored = (await EmulatorDB.readStored(COLLECTION_USERS, "g1"))!;
+            expect([stored.userType, stored.userName]).toEqual([UserTypeEnumMap.Member, "member"]);
+            expect(stored.playerMetadata).toEqual(PLAYER_METADATA);
+        });
+
+        it("migrates an outdated guest's row with it, which no write-back of an earlier read then undoes", async () => {
+            await EmulatorDB.seed(COLLECTION_USERS, {g1: userFromBeforeInventories({playerMetadata: PLAYER_METADATA})});
+            // Reads it migrated, starting a write-back of the guest's row as that read had it.
+            const {id, ...migrated} = (await selectUsers().where("id", "==", "g1").run()).data[0];
+
+            expect((await DBUserUtil.upgradeGuestToMember("g1", "member", "m@x.com")).success).toBe(true);
+            await new Promise(resolve => setTimeout(resolve, 300));
+
+            const {funnel, ...stored} = (await EmulatorDB.readStored(COLLECTION_USERS, "g1"))!;
+            expect(stored).toEqual({...migrated, userName: "member", userType: UserTypeEnumMap.Member, email: "m@x.com"});
+            expect([stored.version, stored.playerMetadata]).toEqual([USER_VERSION, PLAYER_METADATA]);
+        });
+
+        it("is read at once as a member's, past the copy of the guest's row kept from before", async () => {
+            await EmulatorDB.seed(COLLECTION_USERS, {g1: currentUser()});
+            await DBUserUtil.findUserById("g1");
+
+            await DBUserUtil.upgradeGuestToMember("g1", "member", "m@x.com");
+
+            expect((await DBUserUtil.findUserById("g1"))?.userType).toBe(UserTypeEnumMap.Member);
+        });
+
+        it("refuses a row that is gone or isn't a guest's, changing nothing", async () => {
+            const member = currentUser({userType: UserTypeEnumMap.Member, userName: "someone"});
+            const agent = currentUser({userType: UserTypeEnumMap.Agent, userName: "agent"});
+            await EmulatorDB.seed(COLLECTION_USERS, {member, agent});
+
+            for (const id of ["nobody", "member", "agent"])
+                expect((await DBUserUtil.upgradeGuestToMember(id, "taker", "t@x.com")).success).toBe(false);
+
+            const stored = await EmulatorDB.readStoredAll(COLLECTION_USERS);
+            expect(stored).toEqual({member, agent});
         });
     });
 

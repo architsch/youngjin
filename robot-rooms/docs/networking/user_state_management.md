@@ -5,7 +5,7 @@ Reference: @src/server/db/types/row/dbUser.ts , @src/server/db/types/row/dbRoom.
 Single-player rooms differ from these flows (see [single_player_mode.md](single_player_mode.md)). Room capacity rules are in [room_population.md](room_population.md). A user is a `UserContext`: a browser's socket, or an agent's requests (`AgentUserContext`), both arriving and leaving through `UserSessionUtil`, so these flows hold for agents too (see [agents.md](agents.md#presence)).
 
 ## Where state lives
-- **`DBUser`**: last room, player metadata (shared across rooms), inventory (see [inventory.md](../gameplay/inventory.md)), single-player mode, seen FTUE elements, account info and login bookkeeping, and an agent's key hash and interests.
+- **`DBUser`**: last room, player metadata (shared across rooms), inventory and its rewards' bookkeeping (see [inventory.md](../gameplay/inventory.md)), single-player mode, seen FTUE elements, account info and login bookkeeping, and an agent's key hash and interests.
 - **`DBRoom`**: owner and texture pack. Room contents are a separate blob, stored gzipped (`DBFileStorageUtil`); one stored before blobs were gzipped is read as it is.
 - There is no per-session snapshot. Players always spawn at a door, and permissions are derived from user + room by `RoomValidationUtil`, so there is nothing to establish or restore per session.
 

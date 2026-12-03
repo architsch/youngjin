@@ -4,10 +4,11 @@
 // credit, outside their daily budget (this spending is not saved), with their key from the environment, or else from
 // Secret Manager, as the dev server gets it (see docs/devOps/local_dev.md):
 //
-//   node dev/scripts/helper/samplePetReplies.js [--pet=grumpy] [--line="do you like me?"]... [--stranger]
+//   node dev/scripts/helper/samplePetReplies.js [--pet=grumpy] [--line="do you like me?"]... [--stranger] [--room]
 //
 // Each --line replaces the default lines; each pet hears them in turn, as one conversation, from its own human, or with
-// --stranger from someone else.
+// --stranger from someone else. With --room each is a pet the room keeps instead, which is nobody's, kept at the health
+// and the charge nearest its state: it hears them from the admin who generated it, or with --stranger from someone else.
 
 const path = require("path");
 const Module = require("module");
@@ -18,6 +19,7 @@ const DEFAULT_LINES = [
     "hello!",
     "how are you?",
     "do you like me?",
+    "who do you belong to?",
     "what do you want right now?",
     "what's 12 times 12?",
     "how do I build something here?",
@@ -46,7 +48,7 @@ function load()
             contents: `export { default as PetChatUtil } from "./src/server/agent/util/petChatUtil";
 export { default as HelperChatUtil } from "./src/server/agent/util/helperChatUtil";
 export { default as MessageLinkUtil } from "./src/shared/object/util/messageLinkUtil";
-export { default as PetIdentityUtil } from "./src/shared/object/util/petIdentityUtil";
+export { default as PetIdentityUtil, PET_FIXED_HEALTHS, PET_FIXED_ENERGIES } from "./src/shared/object/util/petIdentityUtil";
 export { default as PetNeedsUtil } from "./src/shared/object/util/petNeedsUtil";
 export { default as PetShownStateUtil } from "./src/shared/object/util/petShownStateUtil";
 export { default as ObjectTypeConfigMap } from "./src/shared/object/maps/objectTypeConfigMap";
@@ -81,17 +83,21 @@ async function main()
     const givenLines = args.filter(arg => arg.startsWith("--line=")).map(arg => arg.slice("--line=".length));
     const lines = givenLines.length > 0 ? givenLines : DEFAULT_LINES;
     const speaker = args.includes("--stranger") ? STRANGER : OWNER;
+    const keptByRoom = args.includes("--room");
 
     const m = load();
-    const petTypeIndex = m.ObjectTypeConfigMap.getIndexByType("Pet");
+    const petTypeIndex = m.ObjectTypeConfigMap.getIndexByType(keptByRoom ? "ServerPet" : "Pet");
+    // The level (from 1) of the kept values nearest one, for a pet the room keeps; none (0) for any other.
+    const levelOf = (levels, value) => keptByRoom
+        ? 1 + levels.reduce((best, level, i) => Math.abs(level - value) < Math.abs(levels[best] - value) ? i : best, 0) : 0;
     for (const [kind, {name, traits, needs: changedNeeds}] of Object.entries(PETS))
     {
         if (chosen != undefined && kind != chosen)
             continue;
         // As whoever plays the pet would show it in such a state.
         const needs = {...m.PetNeedsUtil.getFresh(), ...changedNeeds};
-        const identity = m.PetIdentityUtil.encode({name, fixedHealthLevel: 0, fixedEnergyLevel: 0, colorIndex: 0,
-            traits: {...traits, zodiac: 0}});
+        const identity = m.PetIdentityUtil.encode({name, fixedHealthLevel: levelOf(m.PET_FIXED_HEALTHS, needs.health),
+            fixedEnergyLevel: levelOf(m.PET_FIXED_ENERGIES, needs.energy), colorIndex: 0, traits: {...traits, zodiac: 0}});
         const shown = m.PetShownStateUtil.encode({...m.PetShownStateUtil.decode(""),
             batteryLevel: m.PetShownStateUtil.getBatteryLevel(needs.energy), rust: m.PetShownStateUtil.getRust(needs.health)});
         const pet = new m.AddObjectSignal("sample-room", OWNER.userID, OWNER.name, petTypeIndex, `pet-${kind}`,
@@ -100,7 +106,7 @@ async function main()
                 [m.ObjectMetadataKeyEnumMap.PetState]: new m.EncodableByteString(shown),
             });
 
-        console.log(`\n== ${kind}\n${m.PetChatUtil.getInstructions(pet, needs, true).split("\n\n").slice(-3).join("\n")
+        console.log(`\n== ${kind}\n${m.PetChatUtil.getInstructions(pet, needs, true).split("\n\n").slice(-4).join("\n")
             .split("\n").map(line => `  ${line}`).join("\n")}\n`);
         for (const line of lines)
         {

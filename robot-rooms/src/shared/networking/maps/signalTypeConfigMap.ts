@@ -157,7 +157,7 @@ const signalTypeConfigPairs: [number, SignalTypeConfig][] = [
         decode: (bufferState: BufferState) => ObjectCollectedSignal.decode(bufferState),
     }],
     [22, { // Unidirectional (client <- server)
-        // What coming back has earned a user, as they arrive.
+        // What coming back has earned a user, as they arrive, or a new guest's first multiplayer room.
         signalType: "loginRewardSignal",
         minClientToServerSendInterval: 0, // not used because the client never sends this signal to the server.
         decode: (bufferState: BufferState) => LoginRewardSignal.decode(bufferState),

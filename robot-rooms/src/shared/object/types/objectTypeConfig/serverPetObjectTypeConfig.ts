@@ -12,10 +12,11 @@ import PetTypeConfigUtil from "../../util/petTypeConfigUtil";
 import ObjectTypeConfig from "./objectTypeConfig";
 
 // A server-side pet: one an admin generated, which stays with the room it was put in rather than follow them (see
-// PetObjectTypeConfig). The room keeps it, where it is and how it is (its PetNeeds), and the server plays it for as long
-// as anyone is there (see PetPlayUtil), whether or not its owner is; nobody else moves it. Its health and its charge
-// are kept at the levels its identity names (see PetIdentity), so it never dies, and nothing goes into it (see
-// PetInjectionUtil). Only its owner sells it, and any admin changes who it is, its sign included.
+// PetObjectTypeConfig), and is nobody's, whoever generated it (see PetOwnerUtil.getOwnerUserID). The room keeps it,
+// where it is and how it is (its PetNeeds), and the server plays it for as long as anyone is there (see PetPlayUtil);
+// nobody else moves it. Its health and its charge are kept at the levels its identity names (see PetIdentity), so it
+// never dies, and nothing goes into it (see PetInjectionUtil). Any admin changes who it is, its sign included, and
+// removes it, which sells it to them.
 const ServerPetObjectTypeConfig =
 {
     objectType: "ServerPet",
@@ -29,7 +30,7 @@ const ServerPetObjectTypeConfig =
             && PetBodyUtil.isClear(room, obj.transform.pos);
     },
     canUserRemoveObject: (user: User, room: Room, obj: AddObjectSignal) => {
-        return obj.sourceUserID == user.id;
+        return RoomValidationUtil.userIsAdmin(user);
     },
     canUserSetObjectTransform: (user: User, room: Room, obj: AddObjectSignal, signal: SetObjectTransformSignal) => {
         return false;

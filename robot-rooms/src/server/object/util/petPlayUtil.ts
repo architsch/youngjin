@@ -400,8 +400,9 @@ function newPlay(room: Room, pet: AddObjectSignal, now: number): PetPlay
         ? PetNeedsUtil.decode(pet.metadata[KEYS.PetNeeds]?.str ?? "")
         : (PetOwnerUtil.findRecord(room, pet.sourceUserID, pet.objectId)?.needs ?? PetNeedsUtil.getFresh());
     return {
-        behavior: PetBehaviorUtil.create(pet.objectId, pet.sourceUserID, PetIdentityUtil.getObjectIdentity(pet), needs,
-            PetBodyUtil.getFeet(pet.transform.pos), PetBodyUtil.getFacing(pet.transform.dir), now),
+        behavior: PetBehaviorUtil.create(pet.objectId, PetOwnerUtil.getOwnerUserID(pet),
+            PetIdentityUtil.getObjectIdentity(pet), needs, PetBodyUtil.getFeet(pet.transform.pos),
+            PetBodyUtil.getFacing(pet.transform.dir), now),
         sync: PetPathSyncUtil.create(pet.transform.pos),
         toldState: pet.metadata[KEYS.PetState]?.str ?? "",
         toldSaying: pet.metadata[KEYS.SentMessage]?.str ?? "",

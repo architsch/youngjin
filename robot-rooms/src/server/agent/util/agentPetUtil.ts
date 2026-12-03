@@ -167,8 +167,11 @@ const AgentPetUtil =
         if (pet == undefined || !PetOwnerUtil.isPet(pet))
             return {error: NO_SUCH_PET};
         const signal = new RemoveObjectSignal(room.id, petId);
-        if (pet.sourceUserID != ctx.user.id || !ObjectUpdateUtil.canRemoveObject(ctx.user, room, signal))
-            return {error: "Only a pet's owner sells it."};
+        if (PetOwnerUtil.getOwnerUserID(pet) != ctx.user.id || !ObjectUpdateUtil.canRemoveObject(ctx.user, room, signal))
+        {
+            return {error: (pet.objectTypeIndex == SERVER_PET_TYPE_INDEX)
+                ? "That pet is the room's own, nobody's to sell." : "Only a pet's owner sells it."};
+        }
         const spent = AgentBudgetUtil.describeSpentEdits(ctx.user.id, 1);
         if (spent != undefined)
             return {error: spent};
@@ -181,20 +184,21 @@ const AgentPetUtil =
     },
 }
 
-// Who it is and whose, its color, where it stands, what it is doing and saying (and whether it is thinking of an answer),
-// and what it shows of how it is: the lit cells of its battery indicator, and its rust, as the shares of its health
-// gone. Its owner is told what it would sell for.
+// Who it is and whose (one the room keeps is nobody's), its color, where it stands, what it is doing and saying (and
+// whether it is thinking of an answer), and what it shows of how it is: the lit cells of its battery indicator, and its
+// rust, as the shares of its health gone. Its owner is told what it would sell for.
 function describePet(room: Room, user: User, pet: AddObjectSignal): object
 {
     const shown = PetShownStateUtil.getObjectState(pet);
     const saying = pet.metadata[ObjectMetadataKeyEnumMap.SentMessage]?.str ?? "";
-    const mine = pet.sourceUserID == user.id;
+    const ownerUserID = PetOwnerUtil.getOwnerUserID(pet);
+    const mine = ownerUserID == user.id;
     const identity = PetIdentityUtil.getObjectIdentity(pet);
     return {
         id: pet.objectId,
         name: identity.name,
         color: ColorUtil.rgbToHex(PetIdentityUtil.getBodyColor(identity)),
-        owner: pet.sourceUserName,
+        owner: (ownerUserID.length > 0) ? pet.sourceUserName : undefined,
         yours: mine ? true : undefined,
         staysWithRoom: (pet.objectTypeIndex == SERVER_PET_TYPE_INDEX) ? true : undefined,
         at: AgentGridUtil.toGridPosition(PetBodyUtil.getFeet(pet.transform.pos)),

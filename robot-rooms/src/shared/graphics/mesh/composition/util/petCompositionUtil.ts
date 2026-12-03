@@ -101,11 +101,11 @@ const PetCompositionUtil =
         for (const index of [C.baseIndex, C.headIndex])
             setColor(parts[index], color);
     },
-    // The ink its model and barcode print in on a body of that color: light on a dark one, which dark ink is lost on.
+    // The ink its model and barcode print in on a body of that color: dark, unless dark ink would not show on it.
     getPrintInk: (bodyColor: Vec3): Vec3 =>
     {
-        const brightness = (0.299 * bodyColor.x + 0.587 * bodyColor.y + 0.114 * bodyColor.z) / 255;
-        return {...((brightness < C.lightInkBelow) ? C.lightInkColor : C.inkColor)};
+        const darkShows = getBrightness(bodyColor) - getBrightness(C.inkColor) >= C.minPrintContrast;
+        return {...(darkShows ? C.inkColor : C.lightInkColor)};
     },
     // The same parts as scrap: in one piece, rusted the most a pet is but for its labels, which are dulled, its screen
     // and its charge dark.
@@ -194,6 +194,11 @@ function setColor(part: InstancedMeshCompositionPart | undefined, color: Vec3): 
 {
     if (part != undefined)
         part.color = {...color};
+}
+
+function getBrightness(color: Vec3): number
+{
+    return (0.299 * color.x + 0.587 * color.y + 0.114 * color.z) / 255;
 }
 
 function makeTinPart(geometryId: string, color: Vec3, offset: Vec3, scale: Vec3, dir: Vec3): InstancedMeshCompositionPart

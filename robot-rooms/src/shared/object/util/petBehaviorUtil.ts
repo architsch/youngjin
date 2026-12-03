@@ -1142,7 +1142,8 @@ function act(b: PetBehavior, s: PetSurroundings): void
         if (!quiet && inviter == undefined && now >= b.nextTalkAt)
         {
             const partner = findPetToJoin(b, s, TALK_DISTANCE);
-            const topic = (partner == undefined) ? undefined : PetLineMap.pickSmallTalk();
+            const topic = (partner == undefined) ? undefined
+                : PetLineMap.pickSmallTalk(hasOwner(b) && partner.ownerUserID.length > 0);
             if (partner != undefined && topic != undefined)
             {
                 startTalk(b, s, partner, topic);
@@ -1293,8 +1294,7 @@ function getCompanions(b: PetBehavior, s: PetSurroundings): PetCompanion[]
 // likelier. A pet a room keeps has no owner to put first.
 function pickCompanion(b: PetBehavior, companions: PetCompanion[]): PetCompanion | undefined
 {
-    const ownerUserID = PetIdentityUtil.isKeptByRoom(b.identity) ? undefined : b.ownerUserID;
-    const owner = companions.find(companion => companion.userID.length > 0 && companion.userID == ownerUserID);
+    const owner = companions.find(companion => isOwner(b, companion.userID));
     const others = companions.filter(companion => companion != owner);
     if (owner != undefined && (others.length == 0 || Math.random() < PET_OWNER_PREFERENCE))
         return owner;
@@ -1380,8 +1380,7 @@ function isInSightLine(edit: {at: Vec3, viewFrom: Vec3 | undefined}, place: Vec3
 function wander(b: PetBehavior, s: PetSurroundings, companion: PetCompanion | undefined): void
 {
     const now = s.now;
-    const owner = PetIdentityUtil.isKeptByRoom(b.identity) ? undefined
-        : s.people.find(person => person.userID == b.ownerUserID);
+    const owner = s.people.find(person => isOwner(b, person.userID));
     const dying = owner != undefined && PetBehaviorUtil.isDying(b.needs);
     const anchor = dying ? (s.ownerFocus ?? owner.at) : (companion?.building == false) ? companion.at : undefined;
     const leash = !dying ? PetBehaviorUtil.getLeash(b.identity.traits)
@@ -2118,8 +2117,7 @@ function pickPersonToTalkTo(b: PetBehavior, s: PetSurroundings): PetPersonSighti
     const near = s.people.filter(person => person.playing && flatDistance(person.at, b.at) <= PERSON_REMARK_DISTANCE
         && onSameFloor(person.at, b.at)
         && VoxelQueryUtil.isLineClear(s.voxels, eyes, {x: person.at.x, y: person.at.y + HEAD_HEIGHT, z: person.at.z}));
-    const ownerUserID = PetIdentityUtil.isKeptByRoom(b.identity) ? undefined : b.ownerUserID;
-    const weightOf = (person: PetPersonSighting) => (person.userID == ownerUserID) ? OWNER_TALK_WEIGHT : 1;
+    const weightOf = (person: PetPersonSighting) => isOwner(b, person.userID) ? OWNER_TALK_WEIGHT : 1;
     let draw = Math.random() * near.reduce((total, person) => total + weightOf(person), 0);
     return near.find(person => (draw -= weightOf(person)) < 0);
 }
@@ -2136,7 +2134,7 @@ function faceTarget(b: PetBehavior, s: PetSurroundings): void
 
 function remarkOnPerson(b: PetBehavior, s: PetSurroundings, person: PetPersonSighting): void
 {
-    const line = PetLineMap.pickPersonRemark(person.userID == b.ownerUserID, person.name);
+    const line = PetLineMap.pickPersonRemark(isOwner(b, person.userID), person.name, hasOwner(b));
     if (line == undefined)
         return;
     setAction(b, s.now, A.PersonRemark, person.objectId);
@@ -2150,7 +2148,7 @@ function remarkOnPerson(b: PetBehavior, s: PetSurroundings, person: PetPersonSig
 // is.
 function remarkOnEdit(b: PetBehavior, s: PetSurroundings, edit: NonNullable<PetBehavior["pendingEdit"]>): void
 {
-    const line = PetLineMap.pickEditRemark(edit.kind);
+    const line = PetLineMap.pickEditRemark(edit.kind, hasOwner(b));
     b.pendingEdit = undefined;
     if (line == undefined)
         return;
@@ -2395,7 +2393,7 @@ function cheerOn(b: PetBehavior, s: PetSurroundings, site: PetEditSite): void
 {
     b.watch!.nextWordAt = s.now + randomBetween(WATCH_WORDS_MS);
     const sad = isTakenAway(site.kind);
-    const line = sad ? PetLineMap.pickEditRemark(site.kind) : PetLineMap.pickCheer(site.kind);
+    const line = sad ? PetLineMap.pickEditRemark(site.kind, hasOwner(b)) : PetLineMap.pickCheer(site.kind, hasOwner(b));
     if (line != undefined)
         speak(b, s.now, {text: line.text, mood: sad ? -1 : 1});
 }
@@ -2459,7 +2457,8 @@ function findThingToRemarkOn(b: PetBehavior, s: PetSurroundings): AddObjectSigna
 
 function remarkOnThing(b: PetBehavior, s: PetSurroundings, thing: AddObjectSignal): void
 {
-    const line = PetLineMap.pickObjectRemark(ObjectTypeConfigMap.getConfigByIndex(thing.objectTypeIndex).objectType);
+    const line = PetLineMap.pickObjectRemark(ObjectTypeConfigMap.getConfigByIndex(thing.objectTypeIndex).objectType,
+        hasOwner(b));
     if (line == undefined)
         return;
     setAction(b, s.now, A.ObjectRemark, thing.objectId);
@@ -2607,8 +2606,7 @@ function pickPersonToHug(b: PetBehavior, s: PetSurroundings, companion: PetCompa
     const kept = near.find(person => person.userID == companion?.userID);
     if (kept != undefined)
         return kept;
-    const ownerUserID = PetIdentityUtil.isKeptByRoom(b.identity) ? undefined : b.ownerUserID;
-    const owner = near.find(person => person.userID == ownerUserID);
+    const owner = near.find(person => isOwner(b, person.userID));
     const others = near.filter(person => person != owner);
     if (owner != undefined && (others.length == 0 || Math.random() < PET_OWNER_PREFERENCE))
         return owner;
@@ -3191,6 +3189,17 @@ function getFacingToward(from: Vec3, to: Vec3): number | undefined
 function hates(b: PetBehavior, pet: PetSighting): boolean
 {
     return PetAffinityUtil.hates(b.objectId, b.identity.traits, pet.objectId, pet.identity.traits);
+}
+
+// A pet the room keeps has no owner, nor any fixed words that presume one (see PetLine).
+function hasOwner(b: PetBehavior): boolean
+{
+    return b.ownerUserID.length > 0;
+}
+
+function isOwner(b: PetBehavior, userID: string): boolean
+{
+    return hasOwner(b) && userID == b.ownerUserID;
 }
 
 function onSameFloor(a: Vec3, b: Vec3): boolean

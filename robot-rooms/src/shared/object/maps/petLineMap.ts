@@ -84,7 +84,8 @@ const recentPicks = new Map<string, number[]>();
 // The fixed words pets say (see PetBehaviorUtil), the same wherever one is played. No model writes any of them: what a
 // pet answers someone who speaks to it is Claude's (see PetChatUtil). A line is picked from its pool, not one said
 // lately, and given an interjection now and then (see vary), so a pet seldom says the same thing twice alike. Until it
-// is given what pets chat in, a pet only reacts: it has no chat, no remark and no word on an edit to say.
+// is given what pets chat in, a pet only reacts: it has no chat, no remark and no word on an edit to say. Each pick is
+// for a pet with a human of its own (owned), or for one the room keeps, which never says a line presuming one.
 const PetLineMap =
 {
     use: (data: PetLineData): void =>
@@ -96,14 +97,16 @@ const PetLineMap =
     {
         return (lines == undefined) ? 0 : lines.talks.length + lines.readingTalks.length;
     },
-    // A chat to begin, by its place among the chats: now and then one about a writing. Undefined with none to begin.
-    pickSmallTalk: (): number | undefined =>
+    // A chat to begin, by its place among the chats: now and then one about a writing. One holding a line that presumes
+    // a human only between two pets that each have one (owned). Undefined with none to begin.
+    pickSmallTalk: (owned: boolean): number | undefined =>
     {
         if (lines == undefined || lines.talks.length == 0)
             return undefined;
-        const reading = lines.readingTalks.length > 0 && Math.random() < READING_TALK_CHANCE;
-        return reading ? lines.talks.length + pickFresh("readingTalks", lines.readingTalks.length)
-            : pickFresh("talks", lines.talks.length);
+        const fits = (talk: PetLine[]) => owned || !talk.some(line => line.owned);
+        const reading = (lines.readingTalks.length > 0 && Math.random() < READING_TALK_CHANCE)
+            ? pickFresh("readingTalks", lines.readingTalks.map(fits)) : undefined;
+        return (reading != undefined) ? lines.talks.length + reading : pickFresh("talks", lines.talks.map(fits));
     },
     // A chat's lines, by its place among the chats; none for a place there is no chat at here.
     getSmallTalk: (topic: number): PetLine[] =>
@@ -113,53 +116,55 @@ const PetLineMap =
         return lines.talks[topic] ?? lines.readingTalks[topic - lines.talks.length] ?? [];
     },
     // Undefined for a type pets have nothing to say of.
-    pickObjectRemark: (objectType: string): PetLine | undefined =>
+    pickObjectRemark: (objectType: string, owned: boolean): PetLine | undefined =>
     {
         const pool = lines?.objectRemarks[objectType];
         if (pool == undefined || pool.length == 0)
             return undefined;
-        const readings = lines?.readingObjectRemarks[objectType];
-        if (readings != undefined && readings.length > 0 && Math.random() < READING_REMARK_CHANCE)
-            return readings[pickFresh(`reading:${objectType}`, readings.length)];
-        return PetLineMap.vary(pool[pickFresh(`object:${objectType}`, pool.length)]);
+        const readings = lines?.readingObjectRemarks[objectType] ?? [];
+        const reading = (readings.length > 0 && Math.random() < READING_REMARK_CHANCE)
+            ? pickFrom(`reading:${objectType}`, readings, owned) : undefined;
+        if (reading != undefined)
+            return reading;
+        const line = pickFrom(`object:${objectType}`, pool, owned);
+        return (line == undefined) ? undefined : PetLineMap.vary(line);
     },
     hasObjectRemark: (objectType: string): boolean =>
     {
         return (lines?.objectRemarks[objectType]?.length ?? 0) > 0;
     },
-    pickEditRemark: (kind: PetEditKind): PetLine | undefined =>
+    pickEditRemark: (kind: PetEditKind, owned: boolean): PetLine | undefined =>
     {
-        const pool = lines?.editRemarks[kind];
-        return (pool == undefined || pool.length == 0) ? undefined
-            : PetLineMap.vary(pool[pickFresh(`edit:${kind}`, pool.length)]);
+        const line = pickFrom(`edit:${kind}`, lines?.editRemarks[kind] ?? [], owned);
+        return (line == undefined) ? undefined : PetLineMap.vary(line);
     },
     // A word to someone it watches build: now and then a cheer on whatever they do, else one on what they just did.
-    pickCheer: (kind: PetEditKind): PetLine | undefined =>
+    pickCheer: (kind: PetEditKind, owned: boolean): PetLine | undefined =>
     {
         const cheers = lines?.cheers ?? [];
-        if (cheers.length > 0 && Math.random() < CHEER_CHANCE)
-            return PetLineMap.vary(cheers[pickFresh("cheers", cheers.length)]);
-        return PetLineMap.pickEditRemark(kind);
+        const cheer = (cheers.length > 0 && Math.random() < CHEER_CHANCE) ? pickFrom("cheers", cheers, owned) : undefined;
+        return (cheer != undefined) ? PetLineMap.vary(cheer) : PetLineMap.pickEditRemark(kind, owned);
     },
-    // A word to someone by name: its owner, or anyone else; now and then one, nameless, about a writing.
-    pickPersonRemark: (toOwner: boolean, name: string): PetLine | undefined =>
+    // A word to someone by name: its owner, or anyone else, among them, from a pet the room keeps, some of its being the
+    // room's; now and then one, nameless, about a writing.
+    pickPersonRemark: (toOwner: boolean, name: string, owned: boolean): PetLine | undefined =>
     {
         if (lines == undefined)
             return undefined;
         const readings = lines.readingPersonRemarks;
-        if (readings.length > 0 && Math.random() < READING_REMARK_CHANCE)
-            return readings[pickFresh("readingRemarks", readings.length)];
-        const pool = toOwner ? lines.ownerRemarks : lines.strangerRemarks;
-        if (pool.length == 0)
-            return undefined;
-        const line = pool[pickFresh(toOwner ? "owner" : "stranger", pool.length)];
-        return PetLineMap.vary({text: line.text.replace(PET_NAME_SLOT,
+        const reading = (readings.length > 0 && Math.random() < READING_REMARK_CHANCE)
+            ? pickFrom("readingRemarks", readings, owned) : undefined;
+        if (reading != undefined)
+            return reading;
+        const line = toOwner ? pickFrom("owner", lines.ownerRemarks, owned)
+            : owned ? pickFrom("stranger", lines.strangerRemarks, owned)
+            : pickFrom("resident", [...lines.strangerRemarks, ...(lines.residentRemarks ?? [])], owned);
+        return (line == undefined) ? undefined : PetLineMap.vary({text: line.text.replace(PET_NAME_SLOT,
             Array.from(name).slice(0, MAX_NAME_LENGTH).join("")), mood: line.mood});
     },
     pickCueLine: (cue: PetCue): PetLine =>
     {
-        const pool = CUE_LINES[cue];
-        const line = pool[pickFresh(`cue:${cue}`, pool.length)];
+        const line = pickFrom(`cue:${cue}`, CUE_LINES[cue], true)!;
         // (Those are no more than an interjection already.)
         return (cue == "wordless") ? line : PetLineMap.vary(line);
     },
@@ -196,20 +201,31 @@ const PetLineMap =
         const chat = (lines == undefined) ? [] : [...lines.talks.flat(), ...lines.readingTalks.flat(),
             ...Object.values(lines.objectRemarks).flat(), ...Object.values(lines.readingObjectRemarks).flat(),
             ...Object.values(lines.editRemarks).flat(), ...(lines.cheers ?? []), ...lines.readingPersonRemarks,
-            ...[...lines.ownerRemarks, ...lines.strangerRemarks].map(line =>
-                ({text: line.text.replace(PET_NAME_SLOT, "W".repeat(MAX_NAME_LENGTH)), mood: line.mood}))];
+            ...[...lines.ownerRemarks, ...lines.strangerRemarks, ...(lines.residentRemarks ?? [])].map(line =>
+                ({...line, text: line.text.replace(PET_NAME_SLOT, "W".repeat(MAX_NAME_LENGTH))}))];
         return [...chat, ...Object.values(CUE_LINES).flat(), DYING_LINE, POWERLESS_LINE];
     },
 }
 
-// The place of one of a pool's lines, at random, but for those said lately.
-function pickFresh(pool: string, count: number): number
+// One of a pool's lines that the pet says (see PetLine.owned), at random, but for those said lately; undefined with
+// none it says.
+function pickFrom(pool: string, candidates: PetLine[], owned: boolean): PetLine | undefined
 {
+    const picked = pickFresh(pool, candidates.map(line => owned || !line.owned));
+    return (picked == undefined) ? undefined : candidates[picked];
+}
+
+// The place of one of a pool's lines that fits, at random, but for those said lately.
+function pickFresh(pool: string, fits: boolean[]): number | undefined
+{
+    const fitting = fits.flatMap((fit, i) => fit ? [i] : []);
+    if (fitting.length == 0)
+        return undefined;
     const recent = recentPicks.get(pool) ?? [];
-    const kept = Math.min(LINES_BETWEEN_REPEATS, count - 1);
+    const kept = Math.min(LINES_BETWEEN_REPEATS, fitting.length - 1);
     const lately = recent.slice(Math.max(0, recent.length - kept));
-    const fresh = Array.from({length: count}, (_, i) => i).filter(i => !lately.includes(i));
-    const picked = fresh[Math.floor(Math.random() * fresh.length)] ?? 0;
+    const fresh = fitting.filter(i => !lately.includes(i));
+    const picked = fresh[Math.floor(Math.random() * fresh.length)] ?? fitting[0];
     recent.push(picked);
     recentPicks.set(pool, recent.slice(-LINES_BETWEEN_REPEATS));
     return picked;

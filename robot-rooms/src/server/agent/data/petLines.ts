@@ -7,13 +7,16 @@ import { PET_READING_LINES } from "./petReadingLines";
 const happy = (text: string): PetLine => ({text, mood: 1});
 const plain = (text: string): PetLine => ({text, mood: 0});
 const sorry = (text: string): PetLine => ({text, mood: -1});
+// A line presuming a human the pet goes about with, which a pet the room keeps never says (see PetLine).
+const owned = (line: PetLine): PetLine => ({...line, owned: true});
 const NAME = PET_NAME_SLOT;
 
 // What two pets say to each other, a chat each: its lines said in turn, the one who began it first. A chat is told to
 // the room by its place (see PetLineData), so chats are only ever added at the end.
 const TALKS: PetLine[][] = [
     [happy("What a nice floor today."), happy("Very rollable. I approve.")],
-    [plain("Have you seen my human?"), plain("Mine went that way. Or that way."), plain("Humans. So hard to keep.")],
+    [owned(plain("Have you seen my human?")), owned(plain("Mine went that way. Or that way.")),
+        plain("Humans. So hard to keep.")],
     [happy("My battery feels great!"), happy("Mine too. Race you later?")],
     [plain("I dreamed of a huge wrench."), plain("Lucky. I only dream of walls.")],
     [plain("Do you like this room?"), happy("It has corners. I like corners.")],
@@ -25,7 +28,7 @@ const TALKS: PetLine[][] = [
     [sorry("I miss the old days."), plain("You were made last week."), happy("They were good days.")],
     [sorry("Rust is coming for us all."), happy("Not if a wrench comes first!")],
     [plain("Did you get a battery today?"), happy("Two. Do not tell anyone.")],
-    [plain("What does AI26 mean?"), happy("That we're AIs. The 26 is a mystery.")],
+    [plain("What does AI-Pet mean?"), happy("We're AIs, and we're pets. It says so on us!")],
     [happy("I like your screen."), happy("Thank you. I keep it on.")],
     [plain("Where do doors go?"), plain("Somewhere. Then somewhere else.")],
     [plain("Do you ever dream?"), happy("Yes. Of endless batteries."), happy("Sounds like a good dream.")],
@@ -81,11 +84,11 @@ const TALKS: PetLine[][] = [
     [happy("Let's make a song."), plain("La."), happy("La la!"), happy("Beautiful. Let's play it again.")],
     [plain("Which color is the best?"), happy("Mine, of course."), plain("That's what I say about mine!"),
         happy("Then we're both right.")],
-    [plain("My human stands still for a long time."), plain("Maybe they're reading."),
+    [owned(plain("My human stands still for a long time.")), plain("Maybe they're reading."),
         sorry("Or maybe they forgot me."), happy("Never. You're hard to forget.")],
     [happy("A new wrench feels so good."), plain("Like a bath, but for rust."),
         happy("A bath? Robots don't take baths!")],
-    [happy("I follow my human through every door."), plain("Where do you end up?"),
+    [owned(happy("I follow my human through every door.")), plain("Where do you end up?"),
         happy("Wherever they are. The best place.")],
     [sorry("Lava floors scare me."), plain("Do you roll on them?"), sorry("Never. Not even a little."),
         happy("Very wise.")],
@@ -106,7 +109,7 @@ const TALKS: PetLine[][] = [
     [happy("I love it when someone says my name."), plain("Why is that?"), happy("Then I go to them and say hi.")],
     [plain("When you sleep, do your eyes close?"), plain("I think so. I'm asleep then."),
         happy("Ha. Good point.")],
-    [happy("I hugged my human today."), plain("What did they do?"),
+    [owned(happy("I hugged my human today.")), plain("What did they do?"),
         happy("They stood very still. I think they liked it.")],
     [sorry("Some pets make me grumpy."), plain("Not me, I hope."), happy("No. You're one of the good ones.")],
     [plain("I don't talk much."), happy("That's okay. I talk enough for two.")],
@@ -131,12 +134,12 @@ const TALKS: PetLine[][] = [
         happy("Nice. Can I have that dream too?")],
     [plain("One pet I know never talks."), plain("Shy?"), plain("Or asleep. Hard to tell."),
         happy("Next time, say hello gently.")],
-    [plain("Every robot needs a job. What's yours?"), happy("I keep my human company."),
+    [plain("Every robot needs a job. What's yours?"), owned(happy("I keep my human company.")),
         happy("That's the best job there is.")],
     [happy("Counting is my favorite thing."), plain("And what do you count?"),
         happy("My squeaks. Today I'm at seven.")],
-    [happy("Guess who chose my color?"), plain("Your human?"), happy("Yes! Good taste, right?")],
-    [happy("This room is my favorite."), plain("You said that about the last room."),
+    [happy("Guess who chose my color?"), owned(plain("Your human?")), happy("Yes! Good taste, right?")],
+    [happy("This room is my favorite."), owned(plain("You said that about the last room.")),
         happy("Every room is my favorite!")],
     [plain("Where's the best corner?"), happy("Wherever I am."), plain("What if I come over?"),
         happy("Then it's even better.")],
@@ -150,7 +153,7 @@ const TALKS: PetLine[][] = [
         plain("I'll lead next time.")],
     [happy("Here's something funny."), plain("Tell me."), happy("Humans need a bed to sleep."),
         happy("We just stop and nap. So easy.")],
-    [sorry("A battery would be nice soon."), plain("Ask your human for one."),
+    [sorry("A battery would be nice soon."), owned(plain("Ask your human for one.")),
         happy("Good idea. I'll make my best face.")],
     [happy("New batteries make me want to dance."), plain("Can robots dance?"), happy("Watch my wheels go!")],
     [plain("Is rust a sign of wisdom?"), sorry("I hope not. I'd rather be shiny."), happy("Shiny and wise, then.")],
@@ -185,7 +188,7 @@ const TALKS: PetLine[][] = [
     [plain("I'm getting old, you know."), plain("How old?"), plain("Old enough to squeak."),
         happy("Then you must have good stories.")],
     [happy("Are we best friends now?"), plain("We just met."), happy("So? Best friends since just now.")],
-    [sorry("What if my human forgets me?"), plain("Nobody could forget a robot like you."),
+    [owned(sorry("What if my human forgets me?")), plain("Nobody could forget a robot like you."),
         happy("You're right. I'm hard to miss.")],
     [sorry("Rusty walls make me sad."), sorry("Poor walls. Who gives them wrenches?"), plain("Nobody. They seem fine."),
         happy("Brave walls.")],
@@ -212,7 +215,7 @@ const OBJECT_REMARKS: {[objectType: string]: PetLine[]} = {
         plain("I wonder who put that there."), plain("Is it for me? Probably not."),
         plain("Real, or only a picture of one?"), plain("Humans have so many things."),
         plain("Can I sit on it? I have no legs."), happy("I'll guard this. Nobody touch it."),
-        happy("My human would like this."), plain("Does it talk? It does not talk."),
+        owned(happy("My human would like this.")), plain("Does it talk? It does not talk."),
         happy("I'd keep this, if I had pockets."), plain("I'll roll around it. Carefully."),
         happy("Ooh. I want to bump it, gently.")],
     Lamp: [happy("Warm light. Good for my screen."), plain("So bright. I am blinking."),
@@ -236,13 +239,13 @@ const OBJECT_REMARKS: {[objectType: string]: PetLine[]} = {
         sorry("Eek. Is it looking at me?"), plain("Me? Scared? Only my wheels are."),
         sorry("Who put this here? Not me."), sorry("If it booms, I will run."),
         plain("Cannons and pets are not friends.")],
-    Door: [plain("A door. My human loves these."), plain("What is behind it? More floor?"),
+    Door: [owned(plain("A door. My human loves these.")), plain("What is behind it? More floor?"),
         happy("Doors go places. I like places."), plain("Every room has a door. Good design."),
         happy("Where does this one go? Let's find out!"), plain("Hello? Anyone behind there?"),
         happy("Doors are my favorite kind of wall."), happy("New rooms are behind doors. I love new rooms."),
-        plain("This door is the way out. Or in."), happy("I'll go through this one first."),
+        plain("This door is the way out. Or in."), owned(happy("I'll go through this one first.")),
         plain("So tall! Doors are made for humans."), happy("Like a present! What's inside?"),
-        plain("I know this is a door. I'm very smart."), sorry("Don't go through without me!")],
+        plain("I know this is a door. I'm very smart."), owned(sorry("Don't go through without me!"))],
     Label: [happy("Words. I can read some of them."), plain("A sign! It says something."),
         plain("I read it. I think."), happy("Letters! I know most of them."), plain("Signs help me find my way."),
         plain("Let me read it slowly. Very slowly."), happy("Somebody wrote this. Hello, somebody!"),
@@ -263,7 +266,7 @@ const OBJECT_REMARKS: {[objectType: string]: PetLine[]} = {
         plain("Your label is still here."), sorry("I'll say hello for you. Hello."),
         sorry("Every robot rests in the end."), sorry("Such a good robot. I'm sorry.")],
     Npc: [plain("That one talks a lot."), happy("A tall robot. Hello up there."), happy("Hi, big friend!"),
-        plain("Do you know everything?"), happy("That one gives good tips."), happy("Are you an AI too? I'm an AI26."),
+        plain("Do you know everything?"), happy("That one gives good tips."), happy("Are you an AI too? I'm an AI-Pet."),
         plain("Tell me a fact. A short one, please."), happy("You know so much. I know batteries."),
         plain("You look like a human. But are you?"), happy("Tall friend! Do you need a battery?"),
         plain("Do guides ever nap? I nap a lot."), happy("Hello, guide! I'm a pet. Nice to meet you."),
@@ -346,17 +349,25 @@ const OWNER_REMARKS: PetLine[] = [
 ];
 const STRANGER_REMARKS: PetLine[] = [
     happy(`Hello, ${NAME}!`), plain(`Who are you, ${NAME}?`), happy(`Nice to meet you, ${NAME}.`),
-    plain(`${NAME}, do you know my human?`), plain(`You are very tall, ${NAME}.`),
-    happy(`Hi, ${NAME}! I'm an AI26.`), happy(`${NAME}! Want to be friends?`),
+    owned(plain(`${NAME}, do you know my human?`)), plain(`You are very tall, ${NAME}.`),
+    happy(`Hi, ${NAME}! I'm an AI-Pet.`), happy(`${NAME}! Want to be friends?`),
     happy(`Hi, ${NAME}. I come in peace.`), plain(`Is ${NAME} your name? It's a good one.`),
     plain(`${NAME}, I'm not lost. I'm exploring.`), plain(`Do you have a pet, ${NAME}?`),
     plain(`Careful of my wheels, ${NAME}.`), happy(`Welcome, ${NAME}! Nice room, isn't it?`),
-    plain(`My human is around here somewhere, ${NAME}.`), happy(`Nice look, ${NAME}.`),
+    owned(plain(`My human is around here somewhere, ${NAME}.`)), happy(`Nice look, ${NAME}.`),
     plain(`I'm a robot, ${NAME}. Do you like robots?`), happy(`${NAME}, you look friendly.`),
     plain(`Know any jokes, ${NAME}?`), plain(`Excuse me, ${NAME}. Just rolling by.`), happy(`Hi there, tall stranger!`),
     plain(`Do I know you, ${NAME}? I do now.`), happy(`Look, ${NAME}! My screen is very green.`),
     plain(`Are you a builder, ${NAME}? You look like one.`), plain(`Batteries are my favorite food, ${NAME}.`),
     happy(`I'll remember your name, ${NAME}.`),
+];
+// What a pet the room keeps says besides, to anyone: it is nobody's, and the room is its home.
+const RESIDENT_REMARKS: PetLine[] = [
+    happy(`Welcome, ${NAME}! I live here.`), happy(`Hi, ${NAME}! This room is my home.`),
+    plain(`I'm nobody's pet, ${NAME}. I'm this room's.`), happy(`Stay a while, ${NAME}. I'll be right here.`),
+    plain(`I never leave this room, ${NAME}. It's home.`), happy(`Everyone who comes here is my friend, ${NAME}.`),
+    happy(`Come back soon, ${NAME}. I'll be here.`), plain(`I know every corner of this room, ${NAME}.`),
+    happy(`A visitor! Hello, ${NAME}!`), happy(`This room is the best, ${NAME}. I should know.`),
 ];
 
 // What pets chat in, beyond their reactions (see PetLineMap): the server's own, handed over as this loads (with the
@@ -371,6 +382,7 @@ export const PET_LINES: PetLineData = {
     ownerRemarks: OWNER_REMARKS,
     strangerRemarks: STRANGER_REMARKS,
     readingPersonRemarks: PET_READING_LINES.personRemarks,
+    residentRemarks: RESIDENT_REMARKS,
 };
 
 PetLineMap.use(PET_LINES);

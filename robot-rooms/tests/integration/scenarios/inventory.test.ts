@@ -4,8 +4,8 @@
  * never through a block, ending on whatever is under it, a gust's curve differing from the last and blowing it toward
  * nobody, and how it lies on every screen alike; and, through the real server modules, bills in a room: when and where
  * they come, how many, who sees them come and go, what the room's saves keep of them, gusts, fans' streams, a block laid
- * over one or taken from under one, whoever comes near collecting one, what coming back earns, and what a user holds
- * lasting.
+ * over one or taken from under one, whoever comes near collecting one, what coming back earns, a new guest's welcome, and
+ * what a user holds lasting.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fc from "fast-check";
@@ -67,8 +67,8 @@ import Room from "../../../src/shared/room/types/room";
 import RoomFile from "../../../src/shared/room/types/roomFile";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
 import { COLLISION_LAYER_HEIGHT, GENERATED_WALL_THICKNESS, INITIAL_MULTI_PLAYER_ENTRANCE_POS,
-    LOGIN_REWARD_DOLLARS, MAX_ROOM_Y, NUM_VOXEL_COLS, SIGNAL_BATCH_SEND_INTERVAL, STOREY_FLOOR_COLLISION_LAYER, UNIT_VEC3,
-    VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
+    LOGIN_REWARD_DOLLARS, MAX_ROOM_Y, NUM_VOXEL_COLS, SIGNAL_BATCH_SEND_INTERVAL, STOREY_FLOOR_COLLISION_LAYER,
+    TUTORIAL_SINGLE_PLAYER_MODE, UNIT_VEC3, VOXEL_CELL_SIZE, WELCOME_REWARD_DOLLARS } from "../../../src/shared/system/sharedConstants";
 import User from "../../../src/shared/user/types/user";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 import Voxel from "../../../src/shared/voxel/types/voxel";
@@ -264,9 +264,12 @@ describe("what goes over the wire", () => {
             .toEqual(inventory);
     });
 
-    it("tells what a login earned", () => {
-        expect((LoginRewardSignal.decode(roundTrip(new LoginRewardSignal(LOGIN_REWARD_DOLLARS))) as LoginRewardSignal).dollars)
-            .toBe(LOGIN_REWARD_DOLLARS);
+    it("tells what a login earned, and whether it is a new guest's welcome", () => {
+        for (const [dollars, welcome] of [[LOGIN_REWARD_DOLLARS, false], [WELCOME_REWARD_DOLLARS, true]] as const)
+        {
+            const signal = LoginRewardSignal.decode(roundTrip(new LoginRewardSignal(dollars, welcome))) as LoginRewardSignal;
+            expect([signal.dollars, signal.welcome]).toEqual([dollars, welcome]);
+        }
     });
 
     it("says a path, each place near to where it was given and each speed as near as a byte can", () => {
@@ -1969,6 +1972,109 @@ describe("what coming back earns", () => {
         const user = await arrive(LOGIN_REWARD_INTERVAL_MS);
         ServerInventoryManager.addItem(user.socketUserContext, DOLLAR, 1);
         expect(inventoriesSentTo(user).pop()).toEqual({[DOLLAR]: 3 + LOGIN_REWARD_DOLLARS + 1});
+    });
+});
+
+describe("a new guest's welcome", () => {
+    beforeEach(() => {
+        vi.mocked(DBInventoryUtil.claimWelcomeReward).mockClear();
+    });
+
+    // Connected with a row saying their welcome is still to come, as a new guest's row does.
+    async function connectNewcomer(id: string = "newcomer", userType: number = UserTypeEnumMap.Guest): Promise<ConnectedUser>
+    {
+        const user = harness.connectUser({id, userName: id, userType});
+        (await DBUserUtil.findUserById(id))!.welcomeRewardDue = true;
+        return harness.reconnectUser(user);
+    }
+
+    // Through the room change, which gives it without waiting for the row.
+    async function enter(user: ConnectedUser, roomID: string): Promise<void>
+    {
+        await harness.joinRoom(user, roomID);
+        await new Promise(resolve => setTimeout(resolve, 0));
+    }
+
+    function rewardsSentTo(user: ConnectedUser): {dollars: number, welcome: boolean}[]
+    {
+        return getPendingSignals(user, "loginRewardSignal")
+            .map(({dollars, welcome}: LoginRewardSignal) => ({dollars, welcome}));
+    }
+
+    it("comes as they first enter a multiplayer room, in what they are told they hold and then told of", async () => {
+        const user = await connectNewcomer();
+        await enter(user, HUB_ID);
+        expect(inventoriesSentTo(user).pop()).toEqual({[DOLLAR]: WELCOME_REWARD_DOLLARS});
+        expect(rewardsSentTo(user)).toEqual([{dollars: WELCOME_REWARD_DOLLARS, welcome: true}]);
+        const sent = signalTypesSentTo(user);
+        expect(sent.lastIndexOf("inventorySignal")).toBeLessThan(sent.indexOf("loginRewardSignal"));
+        expect((await DBUserUtil.findUserById("newcomer"))!.inventory).toEqual({[DOLLAR]: WELCOME_REWARD_DOLLARS});
+    });
+
+    it("doesn't come in the tutorial, but as they leave it for a hub", async () => {
+        const user = await connectNewcomer();
+        await enter(user, TUTORIAL_SINGLE_PLAYER_MODE);
+        expect(rewardsSentTo(user)).toEqual([]);
+        expect(DBInventoryUtil.claimWelcomeReward).not.toHaveBeenCalled();
+
+        await enter(user, HUB_ID);
+        expect(rewardsSentTo(user)).toEqual([{dollars: WELCOME_REWARD_DOLLARS, welcome: true}]);
+    });
+
+    it("comes once, however often they change rooms or connect again", async () => {
+        const user = await connectNewcomer();
+        await enter(user, HUB_ID);
+        await enter(user, TUTORIAL_SINGLE_PLAYER_MODE);
+        await enter(user, HUB_ID);
+        expect(rewardsSentTo(user)).toHaveLength(1);
+
+        const reconnected = await harness.reconnectCaseB(user);
+        await enter(reconnected, HUB_ID);
+        expect(rewardsSentTo(reconnected)).toEqual([]);
+        expect(DBInventoryUtil.claimWelcomeReward).toHaveBeenCalledTimes(1);
+        expect((await DBUserUtil.findUserById("newcomer"))!.inventory).toEqual({[DOLLAR]: WELCOME_REWARD_DOLLARS});
+    });
+
+    it("asks the row once a connection, however many rooms it is asked for in at once", async () => {
+        const user = await connectNewcomer();
+        await Promise.all([ServerInventoryManager.giveWelcomeReward(user.socketUserContext),
+            ServerInventoryManager.giveWelcomeReward(user.socketUserContext)]);
+        expect(DBInventoryUtil.claimWelcomeReward).toHaveBeenCalledTimes(1);
+        expect(rewardsSentTo(user)).toHaveLength(1);
+    });
+
+    it("isn't for a guest who signed in before it came, nor for one whose row says it has come", async () => {
+        const signedIn = await connectNewcomer("signed-in", UserTypeEnumMap.Member);
+        const admin = await connectNewcomer("admin", UserTypeEnumMap.Admin);
+        const welcomed = harness.connectUser({id: "welcomed", userName: "welcomed"});
+        for (const user of [signedIn, admin, welcomed])
+        {
+            await enter(user, HUB_ID);
+            expect(rewardsSentTo(user)).toEqual([]);
+        }
+        expect(DBInventoryUtil.claimWelcomeReward).not.toHaveBeenCalled();
+    });
+
+    it("comes the next time they connect if the row couldn't give it", async () => {
+        vi.mocked(DBInventoryUtil.claimWelcomeReward).mockResolvedValueOnce(false);
+        const user = await connectNewcomer();
+        await enter(user, HUB_ID);
+        expect(rewardsSentTo(user)).toEqual([]);
+        expect(inventoriesSentTo(user)).toEqual([]);
+
+        const reconnected = await harness.reconnectCaseB(user);
+        await enter(reconnected, HUB_ID);
+        expect(rewardsSentTo(reconnected)).toEqual([{dollars: WELCOME_REWARD_DOLLARS, welcome: true}]);
+    });
+
+    it("comes after what coming back earns, for a guest who left the tutorial a day after starting it", async () => {
+        const user = await connectNewcomer();
+        (await DBUserUtil.findUserById("newcomer"))!.lastLoginRewardAt = Date.now() - LOGIN_REWARD_INTERVAL_MS;
+        await UserSessionUtil.joinFirstRoom(user.socketUserContext);
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(rewardsSentTo(user)).toEqual([{dollars: LOGIN_REWARD_DOLLARS, welcome: false},
+            {dollars: WELCOME_REWARD_DOLLARS, welcome: true}]);
+        expect(inventoriesSentTo(user).pop()).toEqual({[DOLLAR]: LOGIN_REWARD_DOLLARS + WELCOME_REWARD_DOLLARS});
     });
 });
 

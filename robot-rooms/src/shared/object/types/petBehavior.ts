@@ -13,6 +13,7 @@ import { PetSpeechTone } from "./petSpeechTone";
 // milliseconds.
 type PetBehavior = {
     objectId: string,
+    // Whose it is (see PetOwnerUtil.getOwnerUserID): nobody's ("") for one the room keeps.
     ownerUserID: string,
     identity: PetIdentity,
     needs: PetNeeds,

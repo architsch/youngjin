@@ -220,9 +220,10 @@ and someone else's coming in can send those of yours in it longest out to wait.
   among the objects, as petscrap), which only its owner or an admin removes (remove_object).
 - sell_pet sells one of yours for good, for $${PET_SALE_PRICES[0]} in good health and less as it fails
   (${PET_SALE_PRICES.slice(1).map(price => `$${price}`).join(", then ")}): sellsFor in look says what it would fetch now.
-- A pet marked staysWithRoom is one an admin left with the room: it never leaves, its health and its charge stay as
-  they are, and nothing goes into it. Only an admin changes it (its name, its color, its traits, what it is kept at),
-  so look for it by its id, which stays.
+- A pet marked staysWithRoom is the room's own, which an admin left there: it is nobody's (look names no owner for it),
+  and it treats everyone alike. It never leaves, its health and its charge stay as they are, and nothing goes into it.
+  Only an admin changes it (its name, its color, its traits, what it is kept at) or removes it, so look for it by its
+  id, which stays.
 
 Finding company:
 - Some rooms have AI guides, characters the game plays itself (look lists them among the people, with isGuide):
@@ -361,7 +362,7 @@ function buildServer(): McpServer
 {
     // Its tools and its prompt never change while it runs. Saying they might would let any client, with a key or
     // without, hold a stream open to wait for word of a change (subscriptions/listen).
-    const server = new McpServer({name: "robot-rooms", title: "Robot Rooms", version: "1.10.0", // The version server.json lists
+    const server = new McpServer({name: "robot-rooms", title: "Robot Rooms", version: "1.10.1", // The version server.json lists
             websiteUrl: URL_STATIC,
             icons: [{src: `${AddressUtil.getEnvDynamicURL()}/${AGENT_ICON_FILE}`, mimeType: "image/jpeg",
                 sizes: ["150x150"]}]},

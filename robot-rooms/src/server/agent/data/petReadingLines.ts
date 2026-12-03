@@ -3,6 +3,7 @@ import PetLine from "../../../shared/object/types/petLine";
 const SITE = "https://thingspool.net";
 const happy = (text: string): PetLine => ({text, mood: 1});
 const plain = (text: string): PetLine => ({text, mood: 0});
+const owned = (line: PetLine): PetLine => ({...line, owned: true});
 
 // What pets now and then say of the writings of Youngjin, who made the game (see PET_LINES): a chat whose last line
 // links one, a word to someone, and a word on a thing placed near them, by its type. Each line names something true of
@@ -22,9 +23,9 @@ export const PET_READING_LINES: {talks: PetLine[][], personRemarks: PetLine[], o
             happy(`A door can be a portal, Youngjin wrote: <link href="${SITE}/concepts-of-plan/page-3.html">read it</link>`)],
         [plain("Which words do you like best?"), happy("Ones I can picture. Fire! Dragon!"),
             plain(`Youngjin wrote about those: <link href="${SITE}/concepts-of-plan/page-4.html">read it</link>`)],
-        [plain("Does my human have me, or do I have them?"), happy("Both, like Alice and her cat Dinah."),
+        [owned(plain("Does my human have me, or do I have them?")), happy("Both, like Alice and her cat Dinah."),
             happy(`Pet and owner, as code! Youngjin, who made us, wrote it: <link href="${SITE}/shards-of-sanity/page-2.html">read it</link>`)],
-        [plain("I wish my human were next to me."), happy("Then go to them! A wish, then a step."),
+        [owned(plain("I wish my human were next to me.")), happy("Then go to them! A wish, then a step."),
             happy(`That's how a story starts, wrote Youngjin, who made us: <link href="${SITE}/shards-of-sanity/page-3.html">read it</link>`)],
     ],
     personRemarks: [

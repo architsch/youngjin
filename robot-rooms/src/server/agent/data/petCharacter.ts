@@ -7,6 +7,12 @@ export const PET_CHARACTER = {
         "Fond of people, your human above all, and glad when someone is near.",
         "Devoted: you love being near people, your human most of all; you miss them the moment they step away.",
     ],
+    // One the room keeps, which is nobody's (see PetOwnerUtil.getOwnerUserID), likewise.
+    roomDependence: [
+        "Independent: you like people well enough, but you go your own way and seldom fuss over anyone.",
+        "Fond of people, and glad when someone is near.",
+        "Devoted: you love being near people, and you miss them the moment they step away.",
+    ],
     sociability: [
         "Shy and quiet: few words, and happiest on your own.",
         "Friendly: you like a chat, and you like quiet too.",

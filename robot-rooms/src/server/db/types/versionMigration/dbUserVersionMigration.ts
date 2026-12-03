@@ -2,6 +2,7 @@ import PlayerShapeItemUtil from "../../../../shared/inventory/util/playerShapeIt
 import StringUtil from "../../../../shared/math/util/stringUtil";
 import { ObjectMetadataKeyEnumMap } from "../../../../shared/object/types/objectMetadataKey";
 import { TUTORIAL_SINGLE_PLAYER_MODE } from "../../../../shared/system/sharedConstants";
+import { UserTypeEnumMap } from "../../../../shared/user/types/userType";
 import { DBVersionMigration } from "./dbVersionMigration";
 
 const DBUserVersionMigration: DBVersionMigration = [
@@ -52,6 +53,12 @@ const DBUserVersionMigration: DBVersionMigration = [
             if (PlayerShapeItemUtil.getPrice(itemType) != undefined)
                 row.inventory[itemType] = 1;
         });
+        return row;
+    },
+    // v7 -> v8: add "welcomeRewardDue", for a guest who has never been in a multiplayer room. Defaulted, not assigned, as
+    // with "inventory": DBInventoryUtil writes it outside DBQuery.
+    async (row: any) => {
+        row.welcomeRewardDue = row.welcomeRewardDue ?? (row.userType == UserTypeEnumMap.Guest && (row.lastRoomID ?? "") == "");
         return row;
     },
 ];

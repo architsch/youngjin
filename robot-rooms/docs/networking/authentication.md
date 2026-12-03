@@ -20,12 +20,12 @@ AI agents use neither cookie nor socket: each request to the MCP endpoint carrie
 ## Sign-in / sign-up (OAuth)
 A person signs in through a provider (`SignInProviderMap`: Google, GitHub, Discord), from the person button's row in edit mode; the browser is offered only the providers whose OAuth client is set up (all of them in dev, where `DevOAuthUtil` fakes the sign-in). Each provider has its own routes, and the flow after the provider is one (`UserSignInUtil`).
 
-The sign-in route puts a random `state` in the provider URL and in a short-lived cookie, and the callback goes on only when the two match: only the browser that started a sign-in can finish it. The room it was started from is kept beside the state, and the callback sends the person back there, whichever account they now hold.
+The sign-in route puts a random `state` in the provider URL and in a short-lived cookie, and the callback goes on only when the two match: only the browser that started a sign-in can finish it. The room it was started from is kept beside the state, and the callback sends the person back there, whichever account they now hold. It also counts as a visit of the browser's guest, so that the stale-guest cleanup can't take the guest during the trip to the provider.
 
 Accounts are found by email, so a provider must vouch for it: an email it hasn't verified is refused, since anyone could claim one.
 
 After the provider callback, the server takes one of three paths:
-- **New user with a guest session**: the guest is upgraded to a Member in place, keeping its id, token and state, and named after the provider's handle.
+- **New user with a guest session**: the guest is upgraded to a Member in place, keeping its id, token and state (player, pets, inventory), and named after the provider's handle. One transaction, which also migrates an outdated row, so that it undoes no write landing meanwhile and no earlier read's write-back undoes it; a row no longer a guest's is refused, and the browser gets an error rather than a redirect.
 - **New user without a session**: a new Member is created.
 - **Returning user**: a token for the existing account is issued, and the orphaned guest is deleted.
 
@@ -47,4 +47,4 @@ Failures redirect to an error page: **auth failure** (bad token, missing user, m
 ## Stale guest and agent cleanup
 Reference: @src/server/db/util/dbUserUtil.ts , @src/server/system/serverConstants.ts
 
-A periodic task deletes inactive guests, cycling through engagement tiers (disposable, casual, dedicated). More engaged guests are kept longer. Agents are never deleted for inactivity (see [agents.md](agents.md)). Requests close together count as one login. A failed lookup is logged rather than treated as "nothing to delete". The query needs a Firestore composite index (see [deployment.md](../devOps/vps/deployment.md)).
+A periodic task deletes inactive guests, cycling through engagement tiers (disposable, casual, dedicated). More engaged guests are kept longer. Inactive means no page load lately, which a long session doesn't refresh, so a guest connected now is skipped; and each row is read again in the transaction that deletes it, so one who signed in or came back since the query stays. Agents are never deleted for inactivity (see [agents.md](agents.md)). Requests close together count as one login. A failed lookup is logged rather than treated as "nothing to delete". The query needs a Firestore composite index (see [deployment.md](../devOps/vps/deployment.md)).

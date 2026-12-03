@@ -224,9 +224,6 @@ vi.mock("../../../src/server/db/util/dbUserUtil", () => ({
         }),
         deleteStaleGuestsByTier: vi.fn(async () => 0),
         findStaleUsersByTier: vi.fn(async () => []),
-        deleteUsers: vi.fn(async (userIDs: string[]) => {
-            for (const userID of userIDs) delete _userStore[userID];
-        }),
         deleteUser: vi.fn(async () => ({ success: true, data: [] })),
         fromDBType: vi.fn((u: any) => {
             // Mirrors fromDBType's "" default for a missing FTUE record (in place).
@@ -302,6 +299,15 @@ vi.mock("../../../src/server/db/util/dbInventoryUtil", async () => {
             if (u == undefined || now - (u.lastLoginRewardAt ?? now) < LOGIN_REWARD_INTERVAL_MS)
                 return false;
             u.lastLoginRewardAt = now;
+            u.inventory = {...u.inventory, [itemType]: (u.inventory?.[itemType] ?? 0) + quantity};
+            return true;
+        }),
+        // Only a row that says it is due; the rule for one that doesn't say, and its being once, are the DB suite's.
+        claimWelcomeReward: vi.fn(async (userID: string, itemType: string, quantity: number) => {
+            const u = _userStore[userID];
+            if (u?.welcomeRewardDue !== true)
+                return false;
+            u.welcomeRewardDue = false;
             u.inventory = {...u.inventory, [itemType]: (u.inventory?.[itemType] ?? 0) + quantity};
             return true;
         }),
@@ -422,6 +428,7 @@ function reconnectSocket(oldCtx: ConnectedUser): ConnectedUser
     });
     const socket = new MockSocket(newUser);
     socket.handshake.auth.inventory = storedUser?.inventory;
+    socket.handshake.auth.welcomeRewardDue = storedUser?.welcomeRewardDue === true;
     const socketUserContext = new SocketUserContext(socket as any);
     ServerUserManager.addUser(socketUserContext);
     return { user: newUser, socket, socketUserContext };

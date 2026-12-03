@@ -14,6 +14,7 @@ export default class SocketUserContext implements UserContext
     funnel: string;
     loginCount: number;
     inventory: Inventory;
+    welcomeRewardDue: boolean;
     signalThrottleTimestamps: {[signalType: string]: number} = {};
 
     private readonly pendingSignalsToUser: SocketSignalQueue;
@@ -25,6 +26,7 @@ export default class SocketUserContext implements UserContext
         this.funnel = (socket.handshake.auth.funnel as string) ?? "";
         this.loginCount = (socket.handshake.auth.loginCount as number) ?? 0;
         this.inventory = {...socket.handshake.auth.inventory};
+        this.welcomeRewardDue = socket.handshake.auth.welcomeRewardDue === true;
         this.pendingSignalsToUser = new SocketSignalQueue(socket);
     }
 

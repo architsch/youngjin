@@ -13,7 +13,6 @@ type PopupState =
     | { popupType: "authPrompt" }
     | { popupType: "confirm", params: ConfirmProps }
     | { popupType: "myRoomWelcome" }
-    | { popupType: "hubRoomWelcome" }
     | { popupType: "imageChooser"; params: ImageChooserProps }
     | { popupType: "doorDestination"; params: DoorDestinationProps }
     | { popupType: "doorSettings"; params: DoorSettingsProps }

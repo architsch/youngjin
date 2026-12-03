@@ -5,8 +5,8 @@
  * to an object's settings told of as theirs, and none of what a helper shows of what it is doing, nor of what the server
  * says of a cannon as it plays it, but for its turning to scrap; what is said of a
  * room while it is still loading reaches it once it has loaded, in the order said; a dollar bill collected, which flies
- * straight to the count on its collector's screen and into its collector's body on everyone else's; and what coming back
- * has earned, shown once it can be seen.
+ * straight to the count on its collector's screen and into its collector's body on everyone else's; and what coming back,
+ * or a new guest's first multiplayer room, has earned, shown once it can be seen.
  */
 import { describe, it, expect, beforeEach, afterEach, vi, Mock } from "vitest";
 
@@ -54,8 +54,8 @@ import { InventoryItemTypeEnumMap } from "../../../src/shared/inventory/types/in
 import InventorySignal from "../../../src/shared/inventory/types/inventorySignal";
 import LoginRewardSignal from "../../../src/shared/inventory/types/loginRewardSignal";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
-import { LOGIN_REWARD_DOLLARS, NUM_VOXEL_COLS,
-    STOREY_FLOOR_COLLISION_LAYER } from "../../../src/shared/system/sharedConstants";
+import { LOGIN_REWARD_DOLLARS, NUM_VOXEL_COLS, STOREY_FLOOR_COLLISION_LAYER,
+    WELCOME_REWARD_DOLLARS } from "../../../src/shared/system/sharedConstants";
 import PlayerController from "../../../src/client/object/components/playerController";
 import ObjectPoseUtil from "../../../src/client/object/util/objectPoseUtil";
 import SpawnHotspotUtil from "../../../src/server/room/util/spawnHotspotUtil";
@@ -509,16 +509,19 @@ describe("a dollar bill collected, in a browser", () => {
     });
 });
 
-describe("what coming back has earned, in a browser", () => {
+describe("what coming back, or a new guest's first multiplayer room, has earned, in a browser", () => {
     const DOLLAR = InventoryItemTypeEnumMap.Dollar;
     const rewardText = (dollars: number) => `Welcome back!\nHere's your $${dollars}\ndaily reward.`;
+    const WELCOME_TEXT = `Here's your $${WELCOME_REWARD_DOLLARS}\nwelcome reward.`;
     const MARK = {targetElementId: "dollarCounter", reward: true, text: rewardText(LOGIN_REWARD_DOLLARS)};
     const FEATURE_MARK = {ftueElementCode: FTUEElementCodeEnumMap.EnterEditMode, targetElementId: "gameModeToggleSwitch", text: "Try Editing"};
     let hidden: boolean;
     let onVisibilityChange: (() => void) | undefined;
     let stages: string[];
 
-    const receive = () => LoginRewardUtil.onLoginRewardSignalReceived(new LoginRewardSignal(LOGIN_REWARD_DOLLARS));
+    const receive = () => LoginRewardUtil.onLoginRewardSignalReceived(new LoginRewardSignal(LOGIN_REWARD_DOLLARS, false));
+    const receiveWelcome = () =>
+        LoginRewardUtil.onLoginRewardSignalReceived(new LoginRewardSignal(WELCOME_REWARD_DOLLARS, true));
     const marks = () => screenCoachMarksObservable.peek();
 
     beforeEach(() => {
@@ -637,6 +640,33 @@ describe("what coming back has earned, in a browser", () => {
         vi.advanceTimersByTime(REWARD_SHOW_DELAY_MS);
         expect(stages.filter(stage => stage == "shown")).toHaveLength(2);
         expect(ClientInventoryManager.getDollarsShown()).toBe(3 + 2 * LOGIN_REWARD_DOLLARS);
+    });
+
+    it("calls a new guest's welcome a welcome, as it shows it the same way", () => {
+        inventoryObservable.set({[DOLLAR]: WELCOME_REWARD_DOLLARS});
+        receiveWelcome();
+        expect(ClientInventoryManager.getDollarsShown()).toBe(0);
+        vi.advanceTimersByTime(REWARD_SHOW_DELAY_MS);
+        expect(marks()).toEqual([{targetElementId: "dollarCounter", reward: true, text: WELCOME_TEXT}]);
+        expect(ClientInventoryManager.getDollarsShown()).toBe(WELCOME_REWARD_DOLLARS);
+        vi.advanceTimersByTime(REWARD_MARK_DURATION_MS);
+        expect(marks()).toEqual([]);
+        expect(stages).toEqual(["waiting", "shown", "none"]);
+    });
+
+    it("tells of a welcome and a day's reward told while it waits in one mark, the count rising by both", () => {
+        inventoryObservable.set({[DOLLAR]: 3 + LOGIN_REWARD_DOLLARS + WELCOME_REWARD_DOLLARS});
+        hidden = true;
+        receive();
+        receiveWelcome();
+        expect(ClientInventoryManager.getDollarsShown()).toBe(3);
+
+        hidden = false;
+        onVisibilityChange!();
+        vi.advanceTimersByTime(REWARD_SHOW_DELAY_MS);
+        expect(marks().map(mark => mark.text)).toEqual(
+            [`Here's your $${WELCOME_REWARD_DOLLARS}\nwelcome reward\nand $${LOGIN_REWARD_DOLLARS} daily reward.`]);
+        expect(ClientInventoryManager.getDollarsShown()).toBe(3 + LOGIN_REWARD_DOLLARS + WELCOME_REWARD_DOLLARS);
     });
 });
 

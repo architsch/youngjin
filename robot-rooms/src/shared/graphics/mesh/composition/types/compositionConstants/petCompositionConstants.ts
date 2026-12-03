@@ -56,9 +56,10 @@ const PetCompositionConstants =
     faceColor: {x: 96, y: 232, z: 118} as Vec3,
     batteryColors: [{x: 255, y: 52, z: 40}, {x: 255, y: 150, z: 36}, {x: 96, y: 232, z: 118}] as Vec3[],
     inkColor: {x: 58, y: 55, z: 52} as Vec3,
-    // The model and barcode print in this instead on a body darker than this, in brightness from 0 to 1.
+    // The model and barcode print in this instead on a body the ink above stands less than this far off, in brightness
+    // from 0 to 1. The two inks stand over twice that far apart, so one of them shows on any body.
     lightInkColor: {x: 236, y: 234, z: 228} as Vec3,
-    lightInkBelow: 0.3,
+    minPrintContrast: 0.2,
     batteryLabelColor: {x: 52, y: 142, z: 70} as Vec3,
     labelColor: {x: 236, y: 220, z: 158} as Vec3,
     // As scrap.

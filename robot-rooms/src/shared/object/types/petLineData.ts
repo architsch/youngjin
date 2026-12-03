@@ -19,10 +19,12 @@ type PetLineData = {
     editRemarks: {[kind in PetEditKind]: PetLine[]},
     cheers?: PetLine[],
     // What it says to someone near it doing nothing in particular: its owner, anyone else, and now and then, nameless,
-    // a word about a writing.
+    // a word about a writing; and, of a pet the room keeps, of its being the room's (a copy written before there were
+    // any has none).
     ownerRemarks: PetLine[],
     strangerRemarks: PetLine[],
     readingPersonRemarks: PetLine[],
+    residentRemarks?: PetLine[],
 };
 
 export default PetLineData;

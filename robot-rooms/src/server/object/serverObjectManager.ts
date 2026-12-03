@@ -81,7 +81,7 @@ const ServerObjectManager =
         }
         const room = roomRuntimeMemory.room;
 
-        // A pet its owner removes is one they sell (see PetServerUtil.sell).
+        // Removing a pet sells it: their own to its owner, the room's to the admin (see PetServerUtil.sell).
         const petSold = PetServerUtil.findPetSoldBy(user, room, signal.objectId);
         if (!ObjectUpdateUtil.removeObject(user, room, signal))
         {

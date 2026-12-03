@@ -6,45 +6,62 @@ import CoachMark from "../types/coachMark";
 import PopupUtil from "./popupUtil";
 
 const LISTENER_KEY = "signInPromptUtil";
-// Long enough for the count's bounce to end (see dollar-gain), and to set this apart from a reward's mark just gone.
-export const SHOW_DELAY_MS = 1400;
+// How long the mark stays after the last dollar it follows, unless closed.
+export const COACH_MARK_DURATION_MS = 10_000;
 
-let gainedDollar = false;
-let prompted = false;
+const coachMark: CoachMark = {
+    targetElementId: "dollarCounter",
+    text: "to save progress",
+    green: true,
+    button: {label: "Sign In", onClick: () => PopupUtil.openPopup({popupType: "authPrompt"})},
+    onDismiss: () => hide(),
+};
 
-// Asks a guest to sign in, now that they have something to lose: once in a page's life, as its first dollar reaches them,
-// by a bill or a login's reward, whose mark goes first. It stays until they close it, signing in or not.
-function tryPrompt(): void
+// A dollar gained that the mark is still to follow, once no reward's mark is up.
+let pending = false;
+let hideTimeout: ReturnType<typeof setTimeout> | undefined = undefined;
+
+// Asks a guest to sign in, now that they have something to lose, each time a dollar reaches them, by a bill or a reward,
+// as soon as the reward's own mark has gone: beneath the count, for a while after the last, or until closed.
+function onDollarGained(): void
 {
-    if (prompted || !gainedDollar || loginRewardStageObservable.peek() != "none"
-        || App.getUser().userType != UserTypeEnumMap.Guest)
+    if (App.getUser().userType != UserTypeEnumMap.Guest)
         return;
-
-    prompted = true;
-    setTimeout(show, SHOW_DELAY_MS);
+    pending = true;
+    tryShow();
 }
 
-function show(): void
+function tryShow(): void
 {
-    const coachMark: CoachMark = {
-        targetElementId: "dollarCounter",
-        text: "to save your progress",
-        button: {label: "Sign In", onClick: () => PopupUtil.openPopup({popupType: "authPrompt"})},
-        onDismiss: () => screenCoachMarksObservable.change(coachMarks => coachMarks.filter(mark => mark != coachMark)),
-    };
-    screenCoachMarksObservable.change(coachMarks => [...coachMarks, coachMark]);
+    if (!pending || loginRewardStageObservable.peek() != "none")
+        return;
+    pending = false;
+    if (!screenCoachMarksObservable.peek().includes(coachMark))
+        screenCoachMarksObservable.change(coachMarks => [...coachMarks, coachMark]);
+    clearTimeout(hideTimeout);
+    hideTimeout = setTimeout(hide, COACH_MARK_DURATION_MS);
+}
+
+function hide(): void
+{
+    clearTimeout(hideTimeout);
+    hideTimeout = undefined;
+    screenCoachMarksObservable.change(coachMarks => coachMarks.filter(mark => mark != coachMark));
 }
 
 // Registered on import (see app.ts).
 inventoryGainObservable.addListener(LISTENER_KEY, itemType => {
     if (itemType == InventoryItemTypeEnumMap.Dollar)
-    {
-        gainedDollar = true;
-        tryPrompt();
-    }
+        onDollarGained();
 });
+// A reward's mark takes the place beneath the count, and this one follows it, the reward being a gain too.
 loginRewardStageObservable.addListener(LISTENER_KEY, stage => {
+    if (stage == "none")
+    {
+        tryShow();
+        return;
+    }
+    hide();
     if (stage == "shown")
-        gainedDollar = true;
-    tryPrompt();
+        onDollarGained();
 });

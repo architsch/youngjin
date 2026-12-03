@@ -34,7 +34,6 @@ import WebPageForm from "./components/form/webPageForm";
 import GeneratePetForm from "./components/form/generatePetForm";
 import PetZodiacForm from "./components/form/petZodiacForm";
 import { FeatureFlag } from "../../shared/system/types/featureFlag";
-import { RoomTypeEnumMap } from "../../shared/room/types/roomType";
 import useCloseGesture from "./util/closeGesture";
 import useShortcutKeyListener from "./util/shortcutKeyListener";
 import useSelectionStepKeyListener from "./util/selectionStepKeyListener";
@@ -47,7 +46,6 @@ import ExitConfirmationUtil from "./util/exitConfirmationUtil";
 import GameMode from "../system/types/gameMode";
 import FTUEUtil from "./util/ftueUtil";
 import { FTUEElementCodeEnumMap } from "../../shared/user/types/ftueElementCode";
-import HubRoomWelcomeForm from "./components/form/hubRoomWelcomeForm";
 import DoorSettingsForm from "./components/form/doorSettingsForm";
 import CustomizeRoomPanel from "./components/panel/customizeRoomPanel";
 import RoomEditorUtil from "../singlePlayer/util/roomEditorUtil";
@@ -79,11 +77,6 @@ export default function UIRoot({ env, user }: UIRootProps)
             {
                 PopupUtil.openPopup({popupType: "myRoomWelcome"});
                 FTUEUtil.tryAddFTUEElement(FTUEElementCodeEnumMap.EnterMyRoom);
-            }
-            if (roomRuntimeMemory.room.roomType == RoomTypeEnumMap.Hub && !FTUEUtil.hasFTUEElement(FTUEElementCodeEnumMap.EnterHub))
-            {
-                PopupUtil.openPopup({popupType: "hubRoomWelcome"});
-                FTUEUtil.tryAddFTUEElement(FTUEElementCodeEnumMap.EnterHub);
             }
         });
         gameModeObservable.addListener("ui_root", (mode: GameMode) => {
@@ -237,9 +230,6 @@ export default function UIRoot({ env, user }: UIRootProps)
                 </Popup>;
                 case "myRoomWelcome": return <Popup key={i} title="" showCloseButton={true}>
                     <MyRoomWelcomeForm/>
-                </Popup>;
-                case "hubRoomWelcome": return <Popup key={i} title="" showCloseButton={true}>
-                    <HubRoomWelcomeForm/>
                 </Popup>;
                 case "imageChooser": return <Popup key={i} showCloseButton={true}>
                     <ImageGridChooserForm

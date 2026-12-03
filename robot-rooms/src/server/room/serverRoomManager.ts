@@ -34,6 +34,7 @@ import RoomValidationUtil from "../../shared/room/util/roomValidationUtil";
 import AgentAwayLogUtil from "../agent/util/agentAwayLogUtil";
 import HelperAgentUtil from "../agent/util/helperAgentUtil";
 import DollarBillUtil from "../inventory/util/dollarBillUtil";
+import ServerInventoryManager from "../inventory/serverInventoryManager";
 import PetPathServerUtil from "../object/util/petPathServerUtil";
 import PetPlayUtil from "../object/util/petPlayUtil";
 
@@ -242,6 +243,7 @@ const ServerRoomManager =
         DollarBillUtil.tellNewcomer(roomID, user.id);
         PetPathServerUtil.tellNewcomer(roomID, user.id);
         PetPlayUtil.tellNewcomer(roomID, user.id);
+        void ServerInventoryManager.giveWelcomeReward(socketUserContext);
         return {type: "success", newRoomID: roomID};
     },
     // An empty room ID or the hub keyword is resolved by the picker (hub load changes over time, so doors

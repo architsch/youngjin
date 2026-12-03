@@ -5,8 +5,9 @@ export const PET_PLATE_WIDTH = 256;
 export const PET_PLATE_HEIGHT = 144;
 export const PET_POWER_LABEL_WIDTH = 128;
 export const PET_POWER_LABEL_HEIGHT = 40;
-// The model every pet is, printed on it so that people see an AI plays it.
-export const PET_MODEL_NAME = "AI26";
+// The model every pet is, printed on it so that people see it is a pet an AI plays. The barcode beside it starts where
+// it ends, in whatever font draws it.
+export const PET_MODEL_NAME = "AI-Pet";
 export const PET_POWER_LABEL = "Power";
 
 // The game's own font (see --font-mono in input.css), from which the browser falls back for a script it lacks.

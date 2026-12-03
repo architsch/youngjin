@@ -114,7 +114,7 @@ describe("an arcade game's page", () => {
             ":d:A game about <things> & such.",
             ":k:Free Game, Browser-Game",
             "First line, with a {%a href=\"https://example.com\"%}link{%/a%} and a <tag>.",
-            "Second line of the same paragraph.",
+            "**Second** line of the same paragraph.",
             "",
             "<1>",
             "[A Title]",
@@ -132,7 +132,8 @@ describe("an arcade game's page", () => {
         // The Play button leads there in the tab the page is in.
         assert.ok(page.includes(`<a class="noTextDeco imageButton" href="${entry.playLinkURL}" ontouchstart="">`));
         assert.ok(page.includes(`src="${URL_STATIC}/play.png"`));
-        assert.ok(page.includes(`<p>First line, with a <a href="https://example.com">link</a> and a &lt;tag&gt;.<br>Second line of the same paragraph.</p>`));
+        assert.ok(page.includes(`<p>First line, with a <a href="https://example.com">link</a> and a &lt;tag&gt;.<br>`
+            + `<span class="tag">Second</span> line of the same paragraph.</p>`));
         assert.ok(page.includes(`<img class="l_image" src="${URL_STATIC}/${entry.dirName}/1.jpg" alt="ThingsPool - ${entry.title} (Screenshot 1)">`));
         assert.ok(page.includes(`<h2>A Title</h2>`));
         assert.ok(page.includes(`alt="ThingsPool - ${entry.title} (Screenshot 2)"`));
@@ -279,6 +280,32 @@ describe("a library list's posts", () => {
             {url: `${URL_STATIC}/${entry.dirName}/page-2.html`, title: "The Second Post", lastmod: "2026-02-03",
                 description: "The second post's description."},
         ]);
+    });
+
+    it("show **X** as a tag, in text and in excerpts, but as written in code", async () => {
+        const dir = makeSite(entry.dirName, [
+            "[A Post] January 2, 2026",
+            "",
+            "**Test:** Test Sentence, with **one** and **two {%a href=\"https://example.com\"%}more{%/a%}**.",
+            "**A whole line**",
+            "As written: 2 ** 3 ** 4, ** spaced **, **unclosed.",
+            "#\"",
+            "An excerpt with a **tag**.",
+            "#\"",
+            "#$",
+            "x**2 + y**2",
+            "#$",
+        ].join("\n"));
+        const {sitemapBuilder, atomFeedBuilder} = makeIndexes();
+
+        await new LibraryPostPageBuilder(sitemapBuilder, atomFeedBuilder).build(entry);
+
+        const page = fs.readFileSync(path.join(dir, entry.dirName, "page-1.html"), "utf8");
+        assert.ok(page.includes(`<p><span class="tag">Test:</span> Test Sentence, with <span class="tag">one</span> and `
+            + `<span class="tag">two <a href="https://example.com">more</a></span>.<br><span class="tag">A whole line</span><br>`
+            + `As written: 2 ** 3 ** 4, ** spaced **, **unclosed.</p>`));
+        assert.ok(page.includes(`<pre><div class="excerpt">An excerpt with a <span class="tag">tag</span>.</div></pre>`));
+        assert.ok(page.includes(`<div class="snippet"><pre><code>x**2 + y**2</code></pre></div>`));
     });
 
     it("take the site's oldest date where the source gives none, and another author's name where the list has one", async () => {

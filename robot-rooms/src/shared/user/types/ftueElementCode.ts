@@ -11,7 +11,7 @@ export const FTUEElementCodeEnumMap: Record<string, number> =
     AddCanvas: 4, // retired: Showing a coach mark for this feels annoying
     ChangeCanvasImage: 5, // retired: Showing a coach mark for this feels annoying
     ChangeCanvasFrame: 6, // retired: Showing a coach mark for this feels annoying
-    EnterHub: 7,
+    EnterHub: 7, // retired: entering a hub shows no welcome popup
     // Told how to walk and build, by the tutorial's lessons or a helper (see HelperBehaviorUtil.getBasics), so that no
     // helper tells them again. No coach mark.
     Basics: 8,

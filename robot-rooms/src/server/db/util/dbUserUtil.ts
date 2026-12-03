@@ -7,10 +7,16 @@ import LogUtil from "../../../shared/system/util/logUtil";
 import DBQueryResponse from "../types/dbQueryResponse";
 import { DBRow } from "../types/row/dbRow";
 import { FieldValue } from "firebase-admin/firestore";
-import { ACQUISITION_SOURCE_DIRECT, COLLECTION_USERS, GUEST_MAX_AGE_BY_TIER_PHASE, LOGIN_COUNT_MIN_GAP_MS } from "../../system/serverConstants";
+import { ACQUISITION_SOURCE_DIRECT, COLLECTION_USERS, DB_MAX_WRITES_PER_COMMIT, GUEST_MAX_AGE_BY_TIER_PHASE,
+    LOGIN_COUNT_MIN_GAP_MS } from "../../system/serverConstants";
 import { TUTORIAL_SINGLE_PLAYER_MODE } from "../../../shared/system/sharedConstants";
+import ErrorUtil from "../../../shared/system/util/errorUtil";
 import ServerAnalyticsManager from "../../analytics/serverAnalyticsManager";
 import { FunnelMilestoneEnumMap } from "../../analytics/types/funnelMilestone";
+import FirebaseUtil from "../../networking/util/firebaseUtil";
+import runQueryVersionMigration from "../runners/runQueryVersionMigration";
+import DBCacheUtil from "./dbCacheUtil";
+import DBRowIdentityUtil from "./dbRowIdentityUtil";
 
 const DBUserUtil =
 {
@@ -39,6 +45,7 @@ const DBUserUtil =
             playerMetadata: {},
             inventory: {},
             lastLoginRewardAt: createdAt,
+            welcomeRewardDue: userType == UserTypeEnumMap.Guest,
             agentKeyHash,
             agentInterests: "",
         };
@@ -133,23 +140,46 @@ const DBUserUtil =
         );
         await DBQuery.runAll(userQueries);
     },
+    // Makes a guest a member in place, the row keeping all else it holds (their player, pets and inventory). Fails for a
+    // row that is gone or no longer a guest's. One transaction, which migrates an outdated row with it (see
+    // DBPetUtil.savePets), so that it undoes no write landing meanwhile, nor does a write-back of an earlier read undo it.
     upgradeGuestToMember: async (userID: string, userName: string, email: string): Promise<DBQueryResponse<DBRow>> =>
     {
         LogUtil.log("DBUserUtil.upgradeGuestToMember", {userID, userName, email}, "low", "info");
-        const result = await new DBQuery<DBRow>()
-            .update(COLLECTION_USERS)
-            .set({
-                userName,
-                userType: UserTypeEnumMap.Member,
-                email,
-            })
-            .where("id", "==", userID)
-            .run();
+        try
+        {
+            const db = await FirebaseUtil.getDB();
+            const doc = db.collection(COLLECTION_USERS).doc(userID);
+            const upgraded = await db.runTransaction(async transaction => {
+                const stored = (await transaction.get(doc)).data();
+                if (stored == undefined || stored.userType != UserTypeEnumMap.Guest)
+                    return false;
+                if (stored.version !== DBUserVersionMigration.length)
+                {
+                    const migrated = await runQueryVersionMigration(new DBQuery<DBUser>().update(COLLECTION_USERS),
+                        DBRowIdentityUtil.fromDocument(stored, userID));
+                    transaction.set(doc, DBRowIdentityUtil.forStorage(migrated), {merge: false});
+                }
+                transaction.update(doc, {userName, userType: UserTypeEnumMap.Member, email});
+                return true;
+            });
+            // After the commit too: a read while it went on could have kept the guest's row.
+            DBCacheUtil.invalidate(COLLECTION_USERS, userID);
+            if (!upgraded)
+            {
+                LogUtil.log("DBUserUtil.upgradeGuestToMember - not a guest's row", {userID}, "high", "error");
+                return {success: false, data: []};
+            }
+        }
+        catch (err)
+        {
+            LogUtil.log("DBUserUtil.upgradeGuestToMember failed", {userID, errorMessage: ErrorUtil.getErrorMessage(err)},
+                "high", "error");
+            return {success: false, data: []};
+        }
 
-        if (result.success)
-            await ServerAnalyticsManager.recordMilestone(userID, FunnelMilestoneEnumMap.SignedUp);
-
-        return result;
+        await ServerAnalyticsManager.recordMilestone(userID, FunnelMilestoneEnumMap.SignedUp);
+        return {success: true, data: []};
     },
     updateLastLogin: async (userID: string, prevLastLoginAt: number): Promise<void> =>
     {
@@ -175,13 +205,15 @@ const DBUserUtil =
     {
         return (dbUser.loginCount ?? 0) + (startsLogin(dbUser.lastLoginAt) ? 1 : 0);
     },
-    deleteStaleGuestsByTier: async (phase: number): Promise<number> =>
+    // Deletes the guests inactive for longer than their tier allows, but for any connected now: a page's last load dates
+    // a session, which can go on for days. How many it deleted.
+    deleteStaleGuestsByTier: async (phase: number, isConnected: (userID: string) => boolean): Promise<number> =>
     {
         const stale = await DBUserUtil.findStaleUsersByTier(UserTypeEnumMap.Guest, phase);
-        if (stale == undefined || stale.length == 0)
+        if (stale == undefined)
             return 0;
-        await DBUserUtil.deleteUsers(stale.map(dbUser => dbUser.id as string));
-        return stale.length;
+        return await deleteGuestsStillStale(stale.map(dbUser => dbUser.id as string).filter(userID => !isConnected(userID)),
+            Date.now() - GUEST_MAX_AGE_BY_TIER_PHASE[phase]);
     },
     // Users of the type inactive for longer than their engagement tier allows (see GUEST_MAX_AGE_BY_TIER_PHASE);
     // undefined if the query failed.
@@ -216,15 +248,6 @@ const DBUserUtil =
 
             return phase == tierPhase && doc.id != undefined;
         });
-    },
-    deleteUsers: async (userIDs: string[]): Promise<void> =>
-    {
-        if (userIDs.length == 0)
-            return;
-        await DBQuery.runAll(userIDs.map(userID => new DBQuery<DBRow>()
-            .delete()
-            .from(COLLECTION_USERS)
-            .where("id", "==", userID)));
     },
     deleteUser: async (userID: string): Promise<DBQueryResponse<DBRow>> =>
     {
@@ -288,6 +311,28 @@ const DBUserUtil =
 function startsLogin(prevLastLoginAt: number | undefined): boolean
 {
     return Date.now() - (prevLastLoginAt ?? 0) >= LOGIN_COUNT_MIN_GAP_MS;
+}
+
+// Deletes those of the users who are still guests last seen before the cutoff, each read again in the transaction that
+// deletes it: one who has signed in or come back since the sweep found them stays. How many it deleted.
+async function deleteGuestsStillStale(userIDs: string[], cutoffTime: number): Promise<number>
+{
+    const db = await FirebaseUtil.getDB();
+    let numDeleted = 0;
+    for (let i = 0; i < userIDs.length; i += DB_MAX_WRITES_PER_COMMIT)
+    {
+        const refs = userIDs.slice(i, i + DB_MAX_WRITES_PER_COMMIT).map(userID => db.collection(COLLECTION_USERS).doc(userID));
+        numDeleted += await db.runTransaction(async transaction => {
+            const docs = await transaction.getAll(...refs);
+            const stale = docs.filter(doc => doc.data()?.userType == UserTypeEnumMap.Guest && doc.data()!.lastLoginAt < cutoffTime);
+            for (const doc of stale)
+                transaction.delete(doc.ref);
+            return stale.length;
+        });
+        for (const ref of refs)
+            DBCacheUtil.invalidate(COLLECTION_USERS, ref.id);
+    }
+    return numDeleted;
 }
 
 export default DBUserUtil;

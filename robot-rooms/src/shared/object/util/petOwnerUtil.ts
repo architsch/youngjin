@@ -7,6 +7,12 @@ import PetRecordUtil from "./petRecordUtil";
 // The pets a user owns, as the room they are in holds them: on their player there (see PetRecordUtil).
 const PetOwnerUtil =
 {
+    // Whose a pet is: the user's who generated it, for one that follows them (see PetObjectTypeConfig); nobody's ("")
+    // for one the room keeps (see ServerPetObjectTypeConfig), whichever admin generated it.
+    getOwnerUserID: (pet: AddObjectSignal): string =>
+    {
+        return (pet.objectTypeIndex == ObjectTypeConfigMap.getIndexByType("Pet")) ? pet.sourceUserID : "";
+    },
     // A user's player in a room; undefined while they aren't in it.
     findPlayer: (room: Room, userID: string): AddObjectSignal | undefined =>
     {

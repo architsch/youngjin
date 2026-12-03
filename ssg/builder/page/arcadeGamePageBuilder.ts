@@ -1,5 +1,6 @@
 import FileUtil from "../../util/fileUtil.ts";
 import EJSUtil from "../../util/ejsUtil.ts";
+import SourceTextUtil from "../../util/sourceTextUtil.ts";
 import type SitemapBuilder from "../sitemapBuilder.ts";
 import type AtomFeedBuilder from "../atomFeedBuilder.ts";
 import type GameEntry from "../../types/gameEntry.ts";
@@ -80,8 +81,7 @@ export default class ArcadeGamePageBuilder
             }
             else // plain text
             {
-                line = line.replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("{%", "<").replaceAll("%}", ">");
-                paragraphLinesPending.push(line);
+                paragraphLinesPending.push(SourceTextUtil.toHTML(line));
             }
         }
         endParagraph();

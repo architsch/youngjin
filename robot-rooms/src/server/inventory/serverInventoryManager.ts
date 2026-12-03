@@ -8,7 +8,8 @@ import EncodableByteString from "../../shared/networking/types/encodableByteStri
 import AddObjectSignal from "../../shared/object/types/addObjectSignal";
 import { ObjectMetadataKeyEnumMap } from "../../shared/object/types/objectMetadataKey";
 import ObjectCompositionUtil from "../../shared/object/util/objectCompositionUtil";
-import { LOGIN_REWARD_DOLLARS } from "../../shared/system/sharedConstants";
+import { LOGIN_REWARD_DOLLARS, WELCOME_REWARD_DOLLARS } from "../../shared/system/sharedConstants";
+import { UserTypeEnumMap } from "../../shared/user/types/userType";
 import DBInventoryUtil from "../db/util/dbInventoryUtil";
 import UserContext from "../sockets/types/userContext";
 import { ItemPurchaseOutcome } from "./types/itemPurchaseOutcome";
@@ -27,7 +28,21 @@ const ServerInventoryManager =
             ctx.inventory[dollar] = (ctx.inventory[dollar] ?? 0) + LOGIN_REWARD_DOLLARS;
         ServerInventoryManager.tellUser(ctx);
         if (rewarded)
-            ctx.addPendingSignalToUser("loginRewardSignal", new LoginRewardSignal(LOGIN_REWARD_DOLLARS));
+            ctx.addPendingSignalToUser("loginRewardSignal", new LoginRewardSignal(LOGIN_REWARD_DOLLARS, false));
+    },
+    // Gives a new guest their welcome as they enter a multiplayer room, the tutorial behind them, if their row still has
+    // it to come (see DBUser.welcomeRewardDue). Tried once a connection: one that fails comes again at the next.
+    giveWelcomeReward: async (ctx: UserContext): Promise<void> =>
+    {
+        if (!ctx.welcomeRewardDue || ctx.user.userType != UserTypeEnumMap.Guest)
+            return;
+        ctx.welcomeRewardDue = false;
+        const dollar = InventoryItemTypeEnumMap.Dollar;
+        if (!await DBInventoryUtil.claimWelcomeReward(ctx.user.id, dollar, WELCOME_REWARD_DOLLARS))
+            return;
+        ctx.inventory[dollar] = (ctx.inventory[dollar] ?? 0) + WELCOME_REWARD_DOLLARS;
+        ServerInventoryManager.tellUser(ctx);
+        ctx.addPendingSignalToUser("loginRewardSignal", new LoginRewardSignal(WELCOME_REWARD_DOLLARS, true));
     },
     // Tells the user all they hold.
     tellUser: (ctx: UserContext): void =>

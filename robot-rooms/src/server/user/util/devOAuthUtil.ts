@@ -27,8 +27,10 @@ const DevOAuthUtil =
         if (guestId)
         {
             // In-place promotion; the JWT still points at the same document.
-            await DBUserUtil.upgradeGuestToMember(guestId, userName, email);
-            LogUtil.logRaw(`[DevOAuth] Promoted guest ${guestId} to Member "${userName}" (${email})`, "low", "info");
+            if ((await DBUserUtil.upgradeGuestToMember(guestId, userName, email)).success)
+                LogUtil.logRaw(`[DevOAuth] Promoted guest ${guestId} to Member "${userName}" (${email})`, "low", "info");
+            else
+                LogUtil.logRaw(`[DevOAuth] Failed to promote guest ${guestId}`, "high", "error");
         }
         else
         {

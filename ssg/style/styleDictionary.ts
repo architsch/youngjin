@@ -67,21 +67,25 @@ const absoluteArea = (leftPercent: number, rightPercent: number, topPercent: num
 \twidth: ${widthPercent}%;
 \theight: ${heightPercent}%;`;
 
+// An inline-block is centred on its line by its own rule: within text, the rule after "*" puts the rest on the baseline.
+const areaDisplay = (nextline: boolean): string =>
+	nextline ? "display: block;" : "display: inline-block;\n\tvertical-align: middle;";
+
 const relativeArea = (nextline: boolean, maxWidth: string): string =>
 `position: relative;
-\tdisplay: ${nextline ? "block" : "inline-block"};
+\t${areaDisplay(nextline)}
 \tmax-width: ${maxWidth};`;
 
 const relativeAndFlexibleArea = (nextline: boolean): string =>
 `position: relative;
-\tdisplay: ${nextline ? "block" : "inline-block"};
+\t${areaDisplay(nextline)}
 \tmax-width: none;
 \twidth: fit-content;
 \tblock-size: fit-content;`;
 
 const relativeFixedSizeArea = (nextline: boolean, width: string, height: string): string =>
 `position: relative;
-\tdisplay: ${nextline ? "block" : "inline-block"};
+\t${areaDisplay(nextline)}
 \twidth: ${width};
 \theight: ${height};`;
 
@@ -692,6 +696,10 @@ const css =
 	overflow: hidden;
 	vertical-align: middle;
 }
+/* Markup within a line of text (bold, a link) stands on the line's baseline, which middle alignment would drop it below. */
+:where(p, h1, h2, h3, h4, .excerpt) * {
+	vertical-align: baseline;
+}
 body {
 	${fullscreen_whole_area}
 	${zero_spacing()}
@@ -736,6 +744,10 @@ a:active {
 	margin-bottom: 1.1em;
 }
 .highlight {
+	${s_bold_font}
+	${mediumYellow_color_frame}
+}
+.tag {
 	${s_bold_font}
 	${mediumYellow_color_frame}
 }

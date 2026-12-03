@@ -337,6 +337,23 @@ describe("Google OAuth lifecycle (Scenario 10)", () => {
         expect(tokenParams.getAll("client_id")).toHaveLength(1);
     });
 
+    it("new user via Google OAuth: a guest's failed upgrade is an error, signing the browser into nothing", async () => {
+        _mockRestAPI.post.mockResolvedValue({ status: 200, data: { access_token: "google-access-token-fail" } });
+        _mockRestAPI.get.mockResolvedValue({ status: 200, data: { email: "newuser@gmail.com", name: "New User" } });
+        _mockDBSearchUtil.users.withEmail.mockResolvedValue({ success: true, data: [] });
+        _mockDBSearchUtil.users.withUserName.mockResolvedValue({ success: true, data: [] });
+        // The row was no longer a guest's, or the write failed.
+        _mockDBUserUtil.upgradeGuestToMember.mockResolvedValue({ success: false, data: [] });
+
+        const { req, res } = createMockReqRes({ auth_token_dev: "valid-guest-1", oauth_return_room_dev: ROOM_ID });
+        await UserSignInUtil.loginCallback(GoogleSignInProvider, req, res);
+
+        expect(res.statusCode).toBe(500);
+        expect(res.redirectUrl).toBeUndefined();
+        expect(_mockDBUserUtil.createUser).not.toHaveBeenCalled();
+        expect(_mockUserTokenUtil.addTokenForUserId).not.toHaveBeenCalled();
+    });
+
     it("Google sign-in keeps in a cookie the state it sends to Google", async () => {
         const { req, res } = createMockReqRes({}, "/login_google");
         await UserSignInUtil.login(GoogleSignInProvider, req, res);
@@ -344,6 +361,25 @@ describe("Google OAuth lifecycle (Scenario 10)", () => {
         const state = res.setCookies["oauth_state_dev"];
         expect(state).toBeTruthy();
         expect(new URL(res.redirectUrl).searchParams.get("state")).toBe(state);
+    });
+
+    it("a sign-in's start is a visit of the browser's guest, so that no sweep of stale guests takes them meanwhile", async () => {
+        _mockDBUserUtil.findUserById.mockResolvedValue(
+            { id: "guest-1", userName: "guest-1", userType: UserTypeEnumMap.Guest, lastLoginAt: 1234 });
+        const guest = createMockReqRes({ auth_token_dev: "valid-guest-1" }, "/login_google");
+        await UserSignInUtil.login(GoogleSignInProvider, guest.req, guest.res);
+        expect(_mockDBUserUtil.updateLastLogin).toHaveBeenCalledWith("guest-1", 1234);
+        expect(guest.res.redirectUrl).toBeTruthy();
+
+        _mockDBUserUtil.updateLastLogin.mockClear();
+        _mockDBUserUtil.findUserById.mockResolvedValue({ id: "member-1", userName: "member", userType: UserTypeEnumMap.Member });
+        for (const cookies of [{ auth_token_dev: "valid-member-1" }, {}] as Record<string, string>[])
+        {
+            const { req, res } = createMockReqRes(cookies, "/login_google");
+            await UserSignInUtil.login(GoogleSignInProvider, req, res);
+            expect(res.redirectUrl).toBeTruthy();
+        }
+        expect(_mockDBUserUtil.updateLastLogin).not.toHaveBeenCalled();
     });
 
     it("Google OAuth refuses a callback this browser did not start", async () => {

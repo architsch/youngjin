@@ -13,7 +13,7 @@ const SCREEN_MARGIN_PX = 8; // how close to the viewport's edge the bubble may s
 // but for a refusal's, which is always above what was clicked, and whatever that lies in.
 export default function ScreenCoachMark({coachMark}: {coachMark: CoachMark})
 {
-    const {targetElementId, text, reward, refusal, button, onDismiss} = coachMark;
+    const {targetElementId, text, reward, green, refusal, button, onDismiss} = coachMark;
 
     const rect = useTrackedElementRect(targetElementId);
     if (!rect)
@@ -26,7 +26,7 @@ export default function ScreenCoachMark({coachMark}: {coachMark: CoachMark})
         Math.max(window.innerWidth - width - SCREEN_MARGIN_PX, SCREEN_MARGIN_PX));
     const pointerLeft = targetCenterX - left;
     const showBelowTarget = !refusal && rect.top + rect.height * 0.5 < window.innerHeight * 0.5;
-    const color = reward ? "bg-green-300" : "bg-amber-400";
+    const color = (reward || green) ? "bg-green-300" : "bg-amber-400";
     // These tell of dollars, and the UI's monospace has a slashed zero.
     const font = (reward || refusal) ? "font-sans" : "";
 

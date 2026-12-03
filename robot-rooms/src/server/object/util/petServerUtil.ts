@@ -117,14 +117,16 @@ const PetServerUtil =
     {
         keep(room, userID, PetOwnerUtil.getRecords(room, userID).filter(record => !petIds.includes(record.petId)), 0);
     },
-    // The object, if removing it is its owner selling a pet (see sell).
+    // The object, if removing it sells a pet (see sell): one of the user's own, or, for an admin, one the room keeps
+    // (see ServerPetObjectTypeConfig).
     findPetSoldBy: (user: User, room: Room, objectId: string): AddObjectSignal | undefined =>
     {
         const obj = room.objectById[objectId];
-        return (PetOwnerUtil.isPet(obj) && obj.sourceUserID == user.id) ? obj : undefined;
+        return (PetOwnerUtil.isPet(obj) && ObjectTypeConfigMap.getConfigByIndex(obj.objectTypeIndex)
+            .canUserRemoveObject(user, room, obj)) ? obj : undefined;
     },
-    // A pet its owner has just removed from the room, which sells it: they are paid what it is worth in the health it
-    // was last known to be in (see PetSaleUtil), and it is theirs no longer.
+    // A pet that whoever may has just removed from the room, which sells it: they are paid what it is worth in the
+    // health it was last known to be in (see PetSaleUtil), and one of their own is theirs no longer.
     sell: (ctx: UserContext, room: Room, pet: AddObjectSignal): void =>
     {
         if (pet.objectTypeIndex == SERVER_PET_TYPE_INDEX)

@@ -114,7 +114,7 @@ answers for a pet comes from the server.
 
 | What | File | What it holds |
 |---|---|---|
-| What a pet is told | `RULES` in `src/server/agent/util/petChatUtil.ts`, and `src/server/agent/data/petCharacter.ts` | How every pet talks (a little robot pet, one short line, a sign for its face), and each trait's voice at each level, its quirk, and how it is now. Never a mechanic, never its zodiac sign, never a speaker's name. |
+| What a pet is told | `getRules` in `src/server/agent/util/petChatUtil.ts`, and `src/server/agent/data/petCharacter.ts` | How every pet talks (a little robot pet, one short line, a sign for its face), whose it is (its human's, or, one the room keeps, nobody's: the room is its home), and each trait's voice at each level, its quirk, and how it is now. Never a mechanic, never its zodiac sign, never a speaker's name. |
 | What it chats in | `src/server/agent/data/petLines.ts` | Chats between two pets, words on things placed, on what someone builds, and to people near. Chats are told by their place, so a new one goes at the end of its list. |
 | Its reactions | `src/shared/object/maps/petLineMap.ts` | Words for moments (a hug, a fright, a battery, being called), its two pleas, and how any line is varied: an interjection before it now and then, and none said again soon after. |
 | Its words on his writings | `src/server/agent/data/petReadingLines.ts` | A few chats ending in a link to one of the maker's newer writings, a few words to people, and a word on some kinds of thing placed (a canvas, a door, a sign); said only now and then (`READING_TALK_CHANCE`, `READING_REMARK_CHANCE` in `petLineMap.ts`). |
@@ -132,7 +132,10 @@ The writings' lines follow the small talk's rules for truth and plain words, and
 
 Pets' other fixed words claim nothing about how the game works, and nothing that happened that didn't.
 None spells out a robot's sound (beep, boop, bzzt, whirr): a pet's voice makes those as it says a line
-(`PetVoiceUtil`), and the pet test checks every line. When what a pet is told changes, hear it (step 3).
+(`PetVoiceUtil`), and the pet test checks every line. A line presuming a human the pet goes about with
+(its own or its listener's: "my human", following one through a door) is wrapped in `owned(...)`: a pet
+the room keeps is nobody's, never says one, nor joins a chat holding one, and has `RESIDENT_REMARKS` of its
+own instead. When what a pet is told changes, hear it (step 3).
 
 ## Step 1 — Read the sources, not memory
 
@@ -379,10 +382,11 @@ from a keyword under the wrong interest; move it, or into `UNREMARKED_KEYWORDS`.
 Then hear the pets, when what they are told changed:
 
 ```bash
-node dev/scripts/helper/samplePetReplies.js [--pet=grumpy] [--line="do you like me?"]... [--stranger]
+node dev/scripts/helper/samplePetReplies.js [--pet=grumpy] [--line="do you like me?"]... [--stranger] [--room]
 ```
 
-It asks for four pets of different natures and states, each reply with the face it is said with and its
+It asks for four pets of different natures and states (with `--room`, pets the room keeps, which are
+nobody's, spoken to by the admin who generated them), each reply with the face it is said with and its
 length. Each should be one short line in its pet's voice, true to its nature and how it is, on what was
 said, plain text with no robot's sound spelled out, and honest when asked whether it is real. And read their fixed words, the writings'
 lines above all: each true to its writing, under a bubble's length (the pet test checks), and its link

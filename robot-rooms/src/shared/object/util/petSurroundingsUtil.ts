@@ -26,8 +26,9 @@ const PetSurroundingsUtil =
             const obj = room.objectById[objectId];
             if (PetOwnerUtil.isPet(obj))
             {
-                pets.push({objectId, ownerUserID: obj.sourceUserID, at: PetBodyUtil.getFeet(obj.transform.pos),
-                    identity: PetIdentityUtil.getObjectIdentity(obj), shown: PetShownStateUtil.getObjectState(obj)});
+                pets.push({objectId, ownerUserID: PetOwnerUtil.getOwnerUserID(obj),
+                    at: PetBodyUtil.getFeet(obj.transform.pos), identity: PetIdentityUtil.getObjectIdentity(obj),
+                    shown: PetShownStateUtil.getObjectState(obj)});
             }
             else if (obj.objectTypeIndex == playerTypeIndex && !AdminPrefsUtil.isGhost(obj))
             {

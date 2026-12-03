@@ -35,6 +35,11 @@ const UserSignInUtil =
             res.status(404).send("This way of signing in isn't available.");
             return;
         }
+        // Counts as the guest's visit, so that the sweep of stale guests (see DBUserUtil.deleteStaleGuestsByTier) can't
+        // take them during the trip, however long ago their page was loaded.
+        const guest = await findBrowsersGuest(req);
+        if (guest != undefined)
+            await DBUserUtil.updateLastLogin(guest.id, guest.lastLoginAt);
         // Only the browser holding this state may finish the sign-in, so nobody can sign a visitor in with a code of
         // their own (login CSRF).
         const state = crypto.randomUUID();
@@ -90,6 +95,16 @@ function getRedirectURL(provider: SignInProvider): string
     return `${AddressUtil.getEnvDynamicURL()}/${USER_API_ROUTE_PATH}/login_${provider.id}_callback`;
 }
 
+// The browser's current account, only if it is a guest's.
+async function findBrowsersGuest(req: Request): Promise<{id: string, lastLoginAt: number} | undefined>
+{
+    const token = req.cookies[CookieUtil.getAuthTokenName()];
+    const userID = token ? UserTokenUtil.getUserIdFromToken(token) : undefined;
+    const dbUser = userID ? await DBUserUtil.findUserById(userID) : null;
+    return (userID != undefined && dbUser?.userType == UserTypeEnumMap.Guest)
+        ? {id: userID, lastLoginAt: dbUser.lastLoginAt} : undefined;
+}
+
 // Signs the browser into the account with this email, or makes one: of the browser's guest, if it holds one, else
 // anew. False once an error has been sent.
 async function signIn(email: string, preferredName: string, req: Request, res: Response): Promise<boolean>
@@ -101,12 +116,9 @@ async function signIn(email: string, preferredName: string, req: Request, res: R
         return false;
     }
 
-    // The browser's current account, only if it's a guest: a guest may be upgraded (new email) or discarded (existing
-    // account). A member signing in as someone else is left untouched.
-    const currentToken = req.cookies[CookieUtil.getAuthTokenName()];
-    const currentUserID = currentToken ? UserTokenUtil.getUserIdFromToken(currentToken) : undefined;
-    const currentUser = currentUserID ? await DBUserUtil.findUserById(currentUserID) : null;
-    const guestId = currentUser?.userType == UserTypeEnumMap.Guest ? currentUserID : undefined;
+    // A guest may be upgraded (new email) or discarded (existing account). A member signing in as someone else is left
+    // untouched.
+    const guestId = (await findBrowsersGuest(req))?.id;
 
     if (existingUsersResult.data.length > 0) // previously registered user
     {
@@ -146,7 +158,11 @@ async function signIn(email: string, preferredName: string, req: Request, res: R
     if (guestId)
     {
         // Upgrade the existing guest document in-place (preserves gameplay state); the JWT stays the same.
-        await DBUserUtil.upgradeGuestToMember(guestId, userName, email);
+        if (!(await DBUserUtil.upgradeGuestToMember(guestId, userName, email)).success)
+        {
+            res.status(500).send(`Internal Server Error (during registration)`);
+            return false;
+        }
         return true;
     }
     // No guest to upgrade — create a new member document

@@ -244,10 +244,11 @@ function makeAuthMiddleware(passCondition: (user: User) => Boolean): SocketMiddl
                 return;
             }
 
-            // Set after the spread so client handshake values are overwritten. funnel, loginCount and inventory are
-            // server-only state, deliberately not part of User.
+            // Set after the spread so client handshake values are overwritten. funnel, loginCount, inventory and
+            // welcomeRewardDue are server-only state, deliberately not part of User.
             socket.handshake.auth = { ...socket.handshake.auth, user, funnel: dbUser.funnel ?? "",
-                loginCount: DBUserUtil.getLoginCount(dbUser), inventory: dbUser.inventory ?? {} };
+                loginCount: DBUserUtil.getLoginCount(dbUser), inventory: dbUser.inventory ?? {},
+                welcomeRewardDue: dbUser.welcomeRewardDue === true };
             next();
         }
         catch (err)
