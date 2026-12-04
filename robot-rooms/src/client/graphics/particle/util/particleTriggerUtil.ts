@@ -8,8 +8,10 @@ import PhysicsColliderStateUtil from "../../../../shared/physics/util/physicsCol
 import VoxelQueryUtil from "../../../../shared/voxel/util/voxelQueryUtil";
 import { PetActionEnumMap } from "../../../../shared/object/types/petAction";
 import { PetInjectionEnumMap } from "../../../../shared/object/types/petInjection";
+import AdminPrefsUtil from "../../../../shared/object/util/adminPrefsUtil";
 import PetOwnerUtil from "../../../../shared/object/util/petOwnerUtil";
 import PetShownStateUtil from "../../../../shared/object/util/petShownStateUtil";
+import App from "../../../app";
 import { cannonBallBounceObservable, cannonBallBurstObservable, cannonFiredObservable, cannonScrappedObservable,
     objectCollectedObservable, objectEditObservable, petInjectedObservable, petSnoreObservable, petStrikeObservable,
     voxelBlockEditObservable } from "../../../system/clientObservables";
@@ -20,13 +22,16 @@ import ParticleSystem from "../particleSystem";
 export const BREAK_SPACING = 0.5;
 export const MAX_BREAKS = 24;
 
+const PLAYER_TYPE_INDEX = ObjectTypeConfigMap.getIndexByType("Player");
+
 // Which gameplay event plays which effect: the one place gameplay and particles meet, so gameplay code
 // never calls the particle system. A block's removal plays one, as does someone else collecting a dollar bill, the
 // only thing there is to collect; the user's own collecting is a bill flying to their count, not an effect (see
 // DollarBillGameObject.onCollected). A cannon's shot, its ball's bounce and its ball's burst play one each, and its
 // turning to scrap a puff. A pet plays one as something is put into it, as it rams another, at each breath it draws
-// asleep, and as it goes. An attached object taken away, by anyone or anything, comes apart all over its face; other
-// object edits are left unbound.
+// asleep, and as it goes, and a player as they leave but by a door, which their body walks into instead (see
+// PlayerGameObject). An attached object taken away, by anyone or anything, comes apart all over its face; other object
+// edits are left unbound.
 const ParticleTriggerUtil =
 {
     onVoxelBlockEdit: (edit: {kind: "add" | "remove" | "move" | "retexture", quadIndex: number}): void =>
@@ -66,15 +71,22 @@ const ParticleTriggerUtil =
     {
         ParticleSystem.play("petSnore", breath.position);
     },
-    // A pet taken away is beamed out, or, out of health, breaks down where it stood. An NPC, which steps off a block
-    // rather than going with it, is nothing that comes apart.
-    onObjectEdit: (edit: {kind: "add" | "remove" | "change", object: AddObjectSignal}): void =>
+    // A pet taken away is beamed out, or, out of health, breaks down where it stood, and a player leaving the room other
+    // than by a door is beamed out as a pet is. An NPC, which steps off a block rather than going with it, is nothing that
+    // comes apart.
+    onObjectEdit: (edit: {kind: "add" | "remove" | "change", object: AddObjectSignal, throughDoor?: boolean}): void =>
     {
         const {kind, object} = edit;
         if (kind == "remove" && PetOwnerUtil.isPet(object))
         {
             const dead = PetShownStateUtil.getObjectState(object).action == PetActionEnumMap.Dead;
             ParticleSystem.play(dead ? "petDeath" : "petVanish", object.transform.pos);
+            return;
+        }
+        if (kind == "remove" && object.objectTypeIndex == PLAYER_TYPE_INDEX)
+        {
+            if (!edit.throughDoor && isSeenLeaving(object))
+                ParticleSystem.play("playerVanish", object.transform.pos);
             return;
         }
         const attachment = ObjectTypeConfigMap.getConfigByIndex(object.objectTypeIndex).attachment;
@@ -94,6 +106,14 @@ function getBlockCenter(quadIndex: number): Vec3
     return VoxelQueryUtil.getVoxelBlockBox(VoxelQueryUtil.getVoxelRowFromQuadIndex(quadIndex),
         VoxelQueryUtil.getVoxelColFromQuadIndex(quadIndex),
         VoxelQueryUtil.getVoxelQuadCollisionLayerFromQuadIndex(quadIndex)).center;
+}
+
+// Not a ghost, whom nobody sees, nor the player whose eyes the camera is at (see PlayerGameObject.isSeenThrough), whose
+// going would light up the whole view.
+function isSeenLeaving(player: AddObjectSignal): boolean
+{
+    return !AdminPrefsUtil.getObjectPrefs(player).ghostMode && player.sourceUserID != App.getUser().id
+        && player.sourceUserID != App.getWatchedUserID();
 }
 
 // Where an attached object's breaks are: a grid over its footprint, through its middle.

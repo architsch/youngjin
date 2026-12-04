@@ -1,7 +1,8 @@
 /**
  * Who adds and removes an object, and whose it is (see @docs/networking/object_update.md): a player character
  * is the server's to add and remove, never a client's, and a client adds objects in its own name only, carrying
- * only values it could set on them, which are stored tidied as a set stores them.
+ * only values it could set on them, which are stored tidied as a set stores them; nor does a client's removal name a
+ * door gone through.
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { runScenario } from "../helpers/scenarioRunner";
@@ -19,6 +20,7 @@ import ObjectTransform from "../../../src/shared/object/types/objectTransform";
 import { ObjectMetadata } from "../../../src/shared/object/types/objectMetadata";
 import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
 import LampObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/lampObjectTypeConfig";
+import { ENTRANCE_DOOR_OBJECT_ID } from "../../../src/shared/object/types/objectTypeConfig/doorObjectTypeConfig";
 import EncodableByteString from "../../../src/shared/networking/types/encodableByteString";
 import { INITIAL_MULTI_PLAYER_ENTRANCE_POS, UNIT_VEC3 } from "../../../src/shared/system/sharedConstants";
 
@@ -197,6 +199,29 @@ describe("object ownership", () => {
                 await harness.disconnectUser(leaver);
                 expect(room.objectById[player.objectId]).toBeUndefined();
                 expect(getPendingSignals(stayer, "removeObjectSignal").map(s => s.objectId)).toContain(player.objectId);
+            },
+        });
+    });
+
+    it("a client's removal is passed on naming no door gone through, which only the server names", async () => {
+        await runScenario({
+            name: "client-sent removal naming a door",
+            rooms: [EMPTY_HUB],
+            users: [userAtCenter("hub"), userAtCenter("hub")],
+            assertions: ({ users }) => {
+                const room = getHub();
+                const [sender, other] = users;
+                sender.user.userType = UserTypeEnumMap.Admin; // volumes are an admin's to lay in a hub
+                expect(ServerObjectManager.onAddObjectSignalReceived(sender.socketUserContext, new AddObjectSignal(room.id,
+                    sender.user.id, sender.user.userName, ObjectTypeConfigMap.getIndexByType("Volume"), "a-volume",
+                    zoneTransform({rowMin: 10, rowMax: 12, colMin: 10, colMax: 12})))).toBe(true);
+
+                expect(ServerObjectManager.onRemoveObjectSignalReceived(sender.socketUserContext,
+                    new RemoveObjectSignal(room.id, "a-volume", ENTRANCE_DOOR_OBJECT_ID))).toBe(true);
+
+                expect(room.objectById["a-volume"]).toBeUndefined();
+                expect(getPendingSignals(other, "removeObjectSignal").map(s => [s.objectId, s.exitDoorId]))
+                    .toEqual([["a-volume", ""]]);
             },
         });
     });

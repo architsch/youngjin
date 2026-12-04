@@ -50,7 +50,10 @@ export default class DoorGameObject extends GameObject
         const destinationUrl = DoorObjectTypeConfig.util.getDestinationUrl(this.params);
         if (destinationUrl.length > 0)
         {
-            RoomEditorUtil.askBeforeLeaving(() => PageLeaveUtil.leaveFor(destinationUrl));
+            RoomEditorUtil.askBeforeLeaving(() => {
+                SocketsClient.leaveThroughDoor(this.params.objectId);
+                PageLeaveUtil.leaveFor(destinationUrl);
+            });
             return;
         }
         const destinationRoomID = DoorObjectTypeConfig.util.getDestinationRoomId(this.params);
@@ -63,7 +66,7 @@ export default class DoorGameObject extends GameObject
         // keyword.) Out of the room editor, the user is asked first: the room being edited goes with it.
         RoomEditorUtil.askBeforeLeaving(() => {
             SocketsClient.requestRoomChange(new RequestRoomChangeSignal(destinationRoomID,
-                false, DoorObjectTypeConfig.util.getDestinationDoorLabel(this.params)));
+                false, DoorObjectTypeConfig.util.getDestinationDoorLabel(this.params), this.params.objectId));
         });
     }
 

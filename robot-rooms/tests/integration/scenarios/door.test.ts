@@ -1,21 +1,27 @@
 /**
  * Scenario tests: doors (the room superuser's world-building) — who may add, remove, move and edit them,
- * how their metadata is validated, the wall one needs behind it, and where arriving players spawn.
+ * how their metadata is validated, the wall one needs behind it, where arriving players spawn, and which door
+ * the others are told a leaving player went through.
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import fc from "fast-check";
 import { runScenario, VoxelPlacement } from "../helpers/scenarioRunner";
-import { EMPTY_HUB, EMPTY_REGULAR, userAtCenter } from "../helpers/scenarioPresets";
+import { EMPTY_HUB, EMPTY_REGULAR, hubRoom, userAtCenter } from "../helpers/scenarioPresets";
 import { getLooks } from "../helpers/composition";
+import { getPendingSignals } from "../helpers/invariants";
+import type { ConnectedUser } from "../helpers/serverHarness";
 import ServerRoomManager from "../../../src/server/room/serverRoomManager";
+import ServerUserManager from "../../../src/server/user/serverUserManager";
+import UserSessionUtil from "../../../src/server/user/util/userSessionUtil";
 import SpawnHotspotUtil from "../../../src/server/room/util/spawnHotspotUtil";
 import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfigMap";
 import ObjectMetadataEntryMap from "../../../src/shared/object/maps/objectMetadataEntryMap";
 import ObjectUpdateUtil from "../../../src/shared/object/util/objectUpdateUtil";
-import DoorObjectTypeConfig, { ENTERING_SPEED, ENTERING_STRIDE_LENGTH, ENTRANCE_DIST_IN_FRONT_OF_DOOR,
+import DoorObjectTypeConfig, { DOOR_USE_DISTANCE, ENTERING_SPEED, ENTERING_STRIDE_LENGTH, ENTRANCE_DIST_IN_FRONT_OF_DOOR,
     ENTRANCE_DOOR_OBJECT_ID, SPAWN_DIST_BEHIND_DOOR } from "../../../src/shared/object/types/objectTypeConfig/doorObjectTypeConfig";
 import { PLAYER_HEIGHT, PLAYER_RADIUS_XZ } from "../../../src/shared/object/types/objectTypeConfig/playerObjectTypeConfig";
-import DoorEntranceUtil from "../../../src/shared/object/util/doorEntranceUtil";
+import DoorEntranceUtil, { EXIT_REACH } from "../../../src/shared/object/util/doorEntranceUtil";
+import RequestRoomChangeSignal from "../../../src/shared/room/types/requestRoomChangeSignal";
 import ObjectObstacleUtil from "../../../src/shared/object/util/objectObstacleUtil";
 import VoxelPathUtil from "../../../src/shared/voxel/util/voxelPathUtil";
 import PhysicsManager from "../../../src/shared/physics/physicsManager";
@@ -1065,6 +1071,165 @@ describe("choosing where a player arrives", () => {
                     const {pos} = SpawnHotspotUtil.pickSpawnTransform(room, "");
                     expect(pos.x).toBeCloseTo(entrance.transform.pos.x, 3);
                 }
+            },
+        });
+    });
+});
+
+/**
+ * Leaving through a door: the others are told which door a player went through, to see their body walk into it, the walk
+ * out of it reversed. A player who goes any other way, or from out of the door's reach, is told of with no door.
+ */
+describe("leaving through a door", () => {
+    const OTHER_HUB = "other-hub";
+
+    beforeEach(() => {
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        vi.spyOn(console, "log").mockImplementation(() => {});
+    });
+
+    // Where the middle of a body is that stands `ahead` in front of the door's face and `aside` along it.
+    function inFrontOf(door: AddObjectSignal, ahead: number, aside: number = 0): Vec3
+    {
+        const {pos, dir} = door.transform;
+        return {x: pos.x + dir.x * ahead - dir.z * aside, y: DoorObjectTypeConfig.util.getFloorY(door) + 0.5 * PLAYER_HEIGHT,
+            z: pos.z + dir.z * ahead + dir.x * aside};
+    }
+
+    // Where the room has the user's player.
+    function standAt(ctx: ConnectedUser, pos: Vec3): void
+    {
+        Object.assign(ServerUserManager.getPlayerObject(ctx.user.id)!.transform.pos, pos);
+    }
+
+    function goThrough(ctx: ConnectedUser, exitDoorId: string): Promise<void>
+    {
+        return ServerRoomManager.onRequestRoomChangeSignalReceived(ctx.socketUserContext,
+            new RequestRoomChangeSignal(OTHER_HUB, false, "", exitDoorId));
+    }
+
+    // The door a user was told a player left by, as they were told of its removal.
+    function exitDoorToldTo(ctx: ConnectedUser, playerId: string): string | undefined
+    {
+        return getPendingSignals(ctx, "removeObjectSignal")
+            .find((signal: RemoveObjectSignal) => signal.objectId == playerId)?.exitDoorId;
+    }
+
+    it("tells the others the door a player went through, from anywhere within its reach", async () => {
+        await runScenario({
+            name: "leaving by a door",
+            rooms: [EMPTY_HUB, hubRoom(OTHER_HUB)],
+            users: [userAtCenter("hub"), userAtCenter("hub"), userAtCenter("hub")],
+            assertions: async ({ users }) => {
+                const [stayer, ...leavers] = users;
+                const door = getEntranceDoor(ServerRoomManager.roomRuntimeMemories["hub"].room);
+                // As far as the door is used from, and to one side at the edge of where the room may last have had them.
+                const diagonal = (EXIT_REACH - 0.01) / Math.SQRT2;
+                const spots = [inFrontOf(door, DOOR_USE_DISTANCE), inFrontOf(door, diagonal, diagonal)];
+
+                for (const [i, leaver] of leavers.entries())
+                {
+                    const playerId = ServerUserManager.getPlayerObject(leaver.user.id)!.objectId;
+                    standAt(leaver, spots[i]);
+                    await goThrough(leaver, door.objectId);
+
+                    expect(ServerRoomManager.currentRoomIDByUserID[leaver.user.id]).toBe(OTHER_HUB);
+                    expect(exitDoorToldTo(stayer, playerId), JSON.stringify(spots[i])).toBe(door.objectId);
+                }
+            },
+        });
+    });
+
+    it("tells of no door for a player out of its reach, for an id naming no door, nor for anyone who goes otherwise",
+        async () => {
+        await runScenario({
+            name: "leaving otherwise",
+            rooms: [EMPTY_HUB, hubRoom(OTHER_HUB)],
+            users: Array.from({length: 5}, () => userAtCenter("hub")),
+            assertions: async ({ users, harness }) => {
+                const [stayer, tooFar, misled, traveller, dropped] = users;
+                const door = getEntranceDoor(ServerRoomManager.roomRuntimeMemories["hub"].room);
+                const playerIds = users.map(ctx => ServerUserManager.getPlayerObject(ctx.user.id)!.objectId);
+                standAt(tooFar, inFrontOf(door, EXIT_REACH + 0.01));
+                for (const ctx of [misled, traveller, dropped])
+                    standAt(ctx, inFrontOf(door, 1));
+
+                await goThrough(tooFar, door.objectId);
+                await goThrough(misled, playerIds[0]);
+                await goThrough(traveller, "");
+                await harness.disconnectUser(dropped);
+
+                for (const i of [1, 2, 3, 4])
+                    expect(exitDoorToldTo(stayer, playerIds[i]), users[i].user.userName).toBe("");
+            },
+        });
+    });
+
+    it("takes a player out of the game by a door to a web page, whatever room they ask for, telling the others the door " +
+        "as any other's; the end of their connection then finds them gone", async () => {
+        await runScenario({
+            name: "leaving the game by a door",
+            rooms: [EMPTY_HUB, hubRoom(OTHER_HUB)],
+            users: [userAtCenter("hub"), userAtCenter("hub"), userAtCenter("hub")],
+            assertions: async ({ users }) => {
+                const [stayer, near, far] = users;
+                const door = getEntranceDoor(ServerRoomManager.roomRuntimeMemories["hub"].room);
+                door.metadata[ObjectMetadataKeyEnumMap.DestinationUrl] = new EncodableByteString(WEB_PAGE);
+                const playerIds = users.map(ctx => ServerUserManager.getPlayerObject(ctx.user.id)!.objectId);
+                standAt(near, inFrontOf(door, 1));
+                standAt(far, inFrontOf(door, EXIT_REACH + 0.01));
+
+                for (const ctx of [near, far])
+                {
+                    await goThrough(ctx, door.objectId);
+                    // In no room, though still connected while their page goes.
+                    expect(ServerRoomManager.currentRoomIDByUserID[ctx.user.id], ctx.user.userName).toBeUndefined();
+                    expect(ServerUserManager.hasUser(ctx.user.id), ctx.user.userName).toBe(true);
+                }
+                expect(exitDoorToldTo(stayer, playerIds[1])).toBe(door.objectId);
+                expect(exitDoorToldTo(stayer, playerIds[2])).toBe("");
+
+                vi.mocked(console.error).mockClear();
+                for (const ctx of [near, far])
+                    await UserSessionUtil.release(ctx.socketUserContext);
+                for (const i of [1, 2])
+                {
+                    expect(getPendingSignals(stayer, "removeObjectSignal")
+                        .filter((signal: RemoveObjectSignal) => signal.objectId == playerIds[i])).toHaveLength(1);
+                }
+                expect(console.error).not.toHaveBeenCalled();
+            },
+        });
+    });
+
+    it("walks a body onto the line arrivals walk out along, no nearer the door than it was, and in to where they start",
+        async () => {
+        await runScenario({
+            name: "the walk into a door",
+            rooms: [EMPTY_HUB],
+            users: [userAtCenter("hub")],
+            assertions: () => {
+                const room = ServerRoomManager.roomRuntimeMemories["hub"].room;
+                const door = getEntranceDoor(room);
+                const {pos: face, dir} = door.transform;
+                const start = DoorEntranceUtil.getArrivalTransform(room, door).pos;
+                const ahead = (pos: Vec3) => (pos.x - face.x) * dir.x + (pos.z - face.z) * dir.z;
+                const aside = (pos: Vec3) => (pos.z - face.z) * dir.x - (pos.x - face.x) * dir.z;
+
+                // Tenths of a unit, from touching the wall to the edge of the door's reach.
+                fc.assert(fc.property(fc.integer({min: 4, max: 35}), fc.integer({min: -35, max: 35}), (tenthsAhead, tenthsAside) => {
+                    const from = inFrontOf(door, tenthsAhead / 10, tenthsAside / 10);
+                    const walk = DoorEntranceUtil.getWalkIn(door, from);
+
+                    expect(walk.map(({speed}) => speed)).toEqual([ENTERING_SPEED, ENTERING_SPEED]);
+                    const [onLine, end] = walk.map(({pos}) => pos);
+                    expect(aside(onLine)).toBeCloseTo(0, 6);
+                    expect(ahead(onLine)).toBeCloseTo(Math.min(tenthsAhead / 10, ENTRANCE_DIST_IN_FRONT_OF_DOOR), 6);
+                    expect(onLine.y).toBeCloseTo(start.y, 6);
+                    for (const axis of ["x", "y", "z"] as const)
+                        expect(end[axis]).toBeCloseTo(start[axis], 6);
+                }));
             },
         });
     });

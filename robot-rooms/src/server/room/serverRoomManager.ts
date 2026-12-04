@@ -26,6 +26,7 @@ import VoxelQuadsRuntimeMemory from "../../shared/voxel/types/voxelQuadsRuntimeM
 import ObjectGroup from "../../shared/object/types/objectGroup";
 import AddObjectSignal from "../../shared/object/types/addObjectSignal";
 import ObjectTypeConfigMap from "../../shared/object/maps/objectTypeConfigMap";
+import DoorObjectTypeConfig from "../../shared/object/types/objectTypeConfig/doorObjectTypeConfig";
 import RoomFile from "../../shared/room/types/roomFile";
 import UserRoomChangeResult from "./types/userRoomChangeResult";
 import RoomPickerUtil from "./util/roomPickerUtil";
@@ -148,17 +149,18 @@ const ServerRoomManager =
         }
         await DBUserUtil.saveMultipleUsersPlayerMetadata(updates);
     },
-    // destinationDoorLabel: the arrival door, when travelling through a door that names one.
+    // destinationDoorLabel: the arrival door, when travelling through a door that names one; exitDoorId: the door gone
+    // through (see ServerUserManager.removeUserFromRoom).
     changeUserRoom: async (socketUserContext: UserContext, roomID: string | undefined, prevRoomShouldExist: boolean,
         savePlayerMetadata: boolean, allowFallback: boolean,
-        destinationDoorLabel: string = ""): Promise<UserRoomChangeResult> =>
+        destinationDoorLabel: string = "", exitDoorId: string = ""): Promise<UserRoomChangeResult> =>
     {
         const user = socketUserContext.user;
         console.log(`ServerRoomManager.changeUserRoom :: roomID = ${roomID}, userID = ${user.id}`);
 
         if (roomID == undefined) // (roomID == undefined) means "Do not add the user to any of the rooms". This scenario occurs usually when the user simply exits the app (i.e. disconnects from the server).
         {
-            await leavePreviousRoom(socketUserContext, prevRoomShouldExist, savePlayerMetadata);
+            await leavePreviousRoom(socketUserContext, prevRoomShouldExist, savePlayerMetadata, exitDoorId);
             return {type: "success", newRoomID: undefined};
         }
 
@@ -172,7 +174,7 @@ const ServerRoomManager =
             if (singlePlayerModeConfig.adminOnly && !RoomValidationUtil.userIsAdmin(user))
                 return {type: "rejected", reason: RoomChangeRejectionReasonEnumMap.RoomUnavailable};
 
-            await leavePreviousRoom(socketUserContext, prevRoomShouldExist, savePlayerMetadata);
+            await leavePreviousRoom(socketUserContext, prevRoomShouldExist, savePlayerMetadata, exitDoorId);
             socketUserContext.singlePlayerMode = roomID;
             const mem = buildSinglePlayerRoomRuntimeMemory(roomID);
             socketUserContext.addPendingSignalToUser("roomChangedSignal",
@@ -195,7 +197,7 @@ const ServerRoomManager =
                 if (!allowFallback)
                     return {type: "error"};
                 return await fallBackToHub(socketUserContext, prevRoomShouldExist, savePlayerMetadata,
-                    RoomChangeRejectionReasonEnumMap.RoomUnavailable);
+                    RoomChangeRejectionReasonEnumMap.RoomUnavailable, exitDoorId);
             }
             roomRuntimeMemory = mem;
         }
@@ -207,11 +209,11 @@ const ServerRoomManager =
             if (!allowFallback)
                 return {type: "rejected", reason: RoomChangeRejectionReasonEnumMap.RoomIsAlmostFull};
             return await fallBackToHub(socketUserContext, prevRoomShouldExist, savePlayerMetadata,
-                RoomChangeRejectionReasonEnumMap.RoomIsAlmostFull);
+                RoomChangeRejectionReasonEnumMap.RoomIsAlmostFull, exitDoorId);
         }
 
         // The destination has been vetted, so the user can now give up their current room.
-        await leavePreviousRoom(socketUserContext, prevRoomShouldExist, savePlayerMetadata);
+        await leavePreviousRoom(socketUserContext, prevRoomShouldExist, savePlayerMetadata, exitDoorId);
 
         // Metadata resolution: (1) the recent-disconnect buffer (bridges an unfinished DB write),
         // (2) DBUser.playerMetadata, or nothing known if the row can't be read (see readPlayerMetadata).
@@ -250,6 +252,13 @@ const ServerRoomManager =
     // name the keyword rather than a hub). Picker-chosen hubs allow fallback.
     onRequestRoomChangeSignalReceived: async (socketUserContext: UserContext, params: RequestRoomChangeSignal): Promise<void> =>
     {
+        // Through a door to a web page, where the user's page is going (see DoorGameObject.enter): out of their room
+        // by the door, into none.
+        if (leadsToWebPage(socketUserContext, params.exitDoorId))
+        {
+            await ServerRoomManager.changeUserRoom(socketUserContext, undefined, true, true, false, "", params.exitDoorId);
+            return;
+        }
         let roomID = params.roomID;
         let allowFallback = params.allowFallback;
         if (!roomID || roomID.length == 0)
@@ -260,7 +269,7 @@ const ServerRoomManager =
             allowFallback = true;
         }
         const result = await ServerRoomManager.changeUserRoom(socketUserContext,
-            roomID, true, true, allowFallback, params.destinationDoorLabel);
+            roomID, true, true, allowFallback, params.destinationDoorLabel, params.exitDoorId);
         ServerRoomManager.notifyRoomChangeRejection(socketUserContext, result);
     },
     // Releases the client's loading block with a reason. No-op on success (RoomChangedSignal covers that).
@@ -413,14 +422,14 @@ function applyRoomFile(room: Room, roomFile: RoomFile, prefs: string): void
 
 // Routes a user whose destination was unusable to a hub with space; the reason is reported if none can.
 async function fallBackToHub(socketUserContext: UserContext, prevRoomShouldExist: boolean,
-    savePlayerMetadata: boolean, rejectionReason: RoomChangeRejectionReason): Promise<UserRoomChangeResult>
+    savePlayerMetadata: boolean, rejectionReason: RoomChangeRejectionReason, exitDoorId: string): Promise<UserRoomChangeResult>
 {
     const fallbackRoomID = await RoomPickerUtil.pickBestHubRoomID();
     console.warn(`ServerRoomManager :: Original destination is unusable. Falling back to -> roomID = ${fallbackRoomID} (userID = ${socketUserContext.user.id})`);
     if (fallbackRoomID.length == 0)
         return {type: "rejected", reason: rejectionReason};
     return await ServerRoomManager.changeUserRoom(socketUserContext, fallbackRoomID,
-        prevRoomShouldExist, savePlayerMetadata, false);
+        prevRoomShouldExist, savePlayerMetadata, false, "", exitDoorId);
 }
 
 // What a user's row keeps of their player, read once the user's own writes of it have landed. undefined if the row
@@ -441,13 +450,22 @@ async function readPlayerMetadata(userID: string): Promise<{[key: string]: strin
     return undefined;
 }
 
+// Whether the door, in the user's room, leads out of the game, to a web page.
+function leadsToWebPage(socketUserContext: UserContext, doorId: string): boolean
+{
+    const roomID = currentRoomIDByUserID[socketUserContext.user.id];
+    const door = (roomID == undefined) ? undefined : roomRuntimeMemories[roomID]?.room.objectById[doorId];
+    return door != undefined && door.objectTypeIndex == ObjectTypeConfigMap.getIndexByType("Door")
+        && DoorObjectTypeConfig.util.getDestinationUrl(door).length > 0;
+}
+
 // Removes the user from their current room (never from single-player rooms, which they were never added to).
 async function leavePreviousRoom(socketUserContext: UserContext,
-    prevRoomShouldExist: boolean, savePlayerMetadata: boolean): Promise<void>
+    prevRoomShouldExist: boolean, savePlayerMetadata: boolean, exitDoorId: string): Promise<void>
 {
     if (socketUserContext.isInSinglePlayerRoom)
         return;
-    await ServerUserManager.removeUserFromRoom(socketUserContext, prevRoomShouldExist, savePlayerMetadata);
+    await ServerUserManager.removeUserFromRoom(socketUserContext, prevRoomShouldExist, savePlayerMetadata, exitDoorId);
 }
 
 // A transient, content-less RoomRuntimeMemory for a single-player room: not stored, no physics world;

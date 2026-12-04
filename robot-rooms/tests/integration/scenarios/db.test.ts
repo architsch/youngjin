@@ -931,7 +931,7 @@ describe.skipIf(!emulatorAvailable)("DB query layer (Firestore emulator)", () =>
             expect(Object.keys(await EmulatorDB.readStoredAll(COLLECTION_ROOMS))).toHaveLength(0);
         }, 60_000);
 
-        it("sweeps stale guests alone: agents and members stay, however long they are away", async () => {
+        it("sweeps stale anonymous guests alone: agents, members and accounts typed a guest's stay, however long they are away", async () => {
             // Past every tier's cutoff.
             const longAgo = Date.now() - 2 * GUEST_MAX_AGE_BY_TIER_PHASE[GUEST_MAX_AGE_BY_TIER_PHASE.length - 1];
             await EmulatorDB.seed(COLLECTION_USERS, {
@@ -939,12 +939,15 @@ describe.skipIf(!emulatorAvailable)("DB query layer (Firestore emulator)", () =>
                 staleAgent: currentUser({ userType: UserTypeEnumMap.Agent, lastLoginAt: longAgo, loginCount: 1 }),
                 returningAgent: currentUser({ userType: UserTypeEnumMap.Agent, lastLoginAt: longAgo, loginCount: 5 }),
                 staleMember: currentUser({ userType: UserTypeEnumMap.Member, lastLoginAt: longAgo, loginCount: 1 }),
+                // A member's row, its type set to a guest's by hand.
+                staleAccount: currentUser({ userType: UserTypeEnumMap.Guest, email: "a@x.com", lastLoginAt: longAgo,
+                    loginCount: 1 }),
             });
 
             for (let phase = 0; phase < GUEST_MAX_AGE_BY_TIER_PHASE.length; ++phase)
                 await DBUserUtil.deleteStaleGuestsByTier(phase, () => false);
             expect(Object.keys(await EmulatorDB.readStoredAll(COLLECTION_USERS)).sort())
-                .toEqual(["returningAgent", "staleAgent", "staleMember"]);
+                .toEqual(["returningAgent", "staleAccount", "staleAgent", "staleMember"]);
         });
 
         it("keeps a stale guest playing now, whose page was loaded long ago, and says how many it deleted", async () => {
@@ -1436,16 +1439,52 @@ describe.skipIf(!emulatorAvailable)("DB query layer (Firestore emulator)", () =>
             expect((await DBUserUtil.findUserById("g1"))?.userType).toBe(UserTypeEnumMap.Member);
         });
 
-        it("refuses a row that is gone or isn't a guest's, changing nothing", async () => {
+        it("refuses a row that is gone or isn't an anonymous guest's, changing nothing", async () => {
             const member = currentUser({userType: UserTypeEnumMap.Member, userName: "someone"});
             const agent = currentUser({userType: UserTypeEnumMap.Agent, userName: "agent"});
-            await EmulatorDB.seed(COLLECTION_USERS, {member, agent});
+            // A member's row, its type set to a guest's by hand: its email isn't another's to take.
+            const account = currentUser({userName: "account", email: "a@x.com"});
+            await EmulatorDB.seed(COLLECTION_USERS, {member, agent, account});
 
-            for (const id of ["nobody", "member", "agent"])
+            for (const id of ["nobody", "member", "agent", "account"])
                 expect((await DBUserUtil.upgradeGuestToMember(id, "taker", "t@x.com")).success).toBe(false);
 
             const stored = await EmulatorDB.readStoredAll(COLLECTION_USERS);
-            expect(stored).toEqual({member, agent});
+            expect(stored).toEqual({member, agent, account});
+        });
+    });
+
+    // ─── Deleting the guest a sign-in leaves behind ──────────────────────────
+
+    describe("deleting the guest a sign-in leaves behind", () =>
+    {
+        it("deletes an anonymous guest, read past any copy kept from before", async () => {
+            await EmulatorDB.seed(COLLECTION_USERS, {g1: currentUser()});
+            await DBUserUtil.findUserById("g1");
+
+            expect(await DBUserUtil.deleteAnonymousGuest("g1")).toBe(true);
+
+            expect(await EmulatorDB.readStored(COLLECTION_USERS, "g1")).toBeFalsy();
+            expect(await DBUserUtil.findUserById("g1")).toBeFalsy();
+        });
+
+        it("keeps every other row: a member, an agent, an account typed a guest's, a guest made a member since", async () => {
+            const kept = {
+                member: currentUser({userType: UserTypeEnumMap.Member, email: "m@x.com"}),
+                agent: currentUser({userType: UserTypeEnumMap.Agent}),
+                account: currentUser({email: "a@x.com"}),
+            };
+            await EmulatorDB.seed(COLLECTION_USERS, {...kept, signedIn: currentUser({inventory: {dollar: 9}})});
+            // Another tab's sign-in makes the guest a member after this one read it as a guest's.
+            await DBUserUtil.findUserById("signedIn");
+            await DBUserUtil.upgradeGuestToMember("signedIn", "member", "s@x.com");
+
+            for (const id of ["member", "agent", "account", "signedIn", "nobody"])
+                expect(await DBUserUtil.deleteAnonymousGuest(id)).toBe(false);
+
+            const {signedIn, ...stored} = await EmulatorDB.readStoredAll(COLLECTION_USERS);
+            expect(stored).toEqual(kept);
+            expect([signedIn.userType, signedIn.inventory]).toEqual([UserTypeEnumMap.Member, {dollar: 9}]);
         });
     });
 

@@ -25,11 +25,11 @@ The sign-in route puts a random `state` in the provider URL and in a short-lived
 Accounts are found by email, so a provider must vouch for it: an email it hasn't verified is refused, since anyone could claim one.
 
 After the provider callback, the server takes one of three paths:
-- **New user with a guest session**: the guest is upgraded to a Member in place, keeping its id, token and state (player, pets, inventory), and named after the provider's handle. One transaction, which also migrates an outdated row, so that it undoes no write landing meanwhile and no earlier read's write-back undoes it; a row no longer a guest's is refused, and the browser gets an error rather than a redirect.
+- **New user with a guest session**: the guest is upgraded to a Member in place, keeping its id, token and state (player, pets, inventory), and named after the provider's handle. One transaction, which also migrates an outdated row, so that it undoes no write landing meanwhile and no earlier read's write-back undoes it; a row no longer an anonymous guest's is refused, and the browser gets an error rather than a redirect.
 - **New user without a session**: a new Member is created.
-- **Returning user**: a token for the existing account is issued, and the orphaned guest is deleted.
+- **Returning user**: a token for the existing account is issued, and the orphaned guest is deleted, by a transaction that reads it again: one another tab's sign-in made a Member meanwhile stays.
 
-A session that already belongs to a Member is never overwritten or deleted. No person is given a room of their own (see [my_room.md](my_room.md)).
+Only an anonymous guest, one with no email, is the browser's guest to upgrade or discard. A row with an email is an account whatever its type says (types are set by hand in the database, where a slip can make a member a "guest"), so a session holding one is never overwritten or deleted, like a Member's. No person is given a room of their own (see [my_room.md](my_room.md)).
 
 AI agents' hosts sign in by an OAuth of the game's own, which the server answers rather than asks (see [agents.md](agents.md#signing-in)).
 
@@ -47,4 +47,4 @@ Failures redirect to an error page: **auth failure** (bad token, missing user, m
 ## Stale guest and agent cleanup
 Reference: @src/server/db/util/dbUserUtil.ts , @src/server/system/serverConstants.ts
 
-A periodic task deletes inactive guests, cycling through engagement tiers (disposable, casual, dedicated). More engaged guests are kept longer. Inactive means no page load lately, which a long session doesn't refresh, so a guest connected now is skipped; and each row is read again in the transaction that deletes it, so one who signed in or came back since the query stays. Agents are never deleted for inactivity (see [agents.md](agents.md)). Requests close together count as one login. A failed lookup is logged rather than treated as "nothing to delete". The query needs a Firestore composite index (see [deployment.md](../devOps/vps/deployment.md)).
+A periodic task deletes inactive anonymous guests (never a row with an email), cycling through engagement tiers (disposable, casual, dedicated). More engaged guests are kept longer. Inactive means no page load lately, which a long session doesn't refresh, so a guest connected now is skipped; and each row is read again in the transaction that deletes it, so one who signed in or came back since the query stays. Agents are never deleted for inactivity (see [agents.md](agents.md)). Requests close together count as one login. A failed lookup is logged rather than treated as "nothing to delete". The query needs a Firestore composite index (see [deployment.md](../devOps/vps/deployment.md)).

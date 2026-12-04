@@ -224,7 +224,7 @@ vi.mock("../../../src/server/db/util/dbUserUtil", () => ({
         }),
         deleteStaleGuestsByTier: vi.fn(async () => 0),
         findStaleUsersByTier: vi.fn(async () => []),
-        deleteUser: vi.fn(async () => ({ success: true, data: [] })),
+        deleteAnonymousGuest: vi.fn(async () => true),
         fromDBType: vi.fn((u: any) => {
             // Mirrors fromDBType's "" default for a missing FTUE record (in place).
             u.ftue = u.ftue ?? "";

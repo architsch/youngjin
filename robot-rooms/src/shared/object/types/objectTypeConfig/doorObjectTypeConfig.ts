@@ -40,6 +40,9 @@ export const ENTERING_STRIDE_LENGTH = SPAWN_DIST_BEHIND_DOOR + ENTRANCE_DIST_IN_
 export const ENTERING_SPEED = 3;
 export const ENTERING_MAX_DURATION = 1.5; // in seconds
 
+// How far across the floor from a door a person may go through it.
+export const DOOR_USE_DISTANCE = 3.5;
+
 const COMPOSITION_CODEC_VERSION = 0;
 
 // Metadata keys the room's superuser may write to a door (the web page it leads to only if an admin, see
@@ -116,7 +119,7 @@ const DoorObjectTypeConfig =
                 maxClimbableHeight: 0,
             },
             playerProximityDetector: {
-                maxDist: 3.5,
+                maxDist: DOOR_USE_DISTANCE,
                 maxLookAngle: 0.25*Math.PI,
                 // Prompts only from in front of the face: excludes a just-arrived player standing behind
                 // it and positions edge-on beside it.

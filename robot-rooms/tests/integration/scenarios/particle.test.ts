@@ -4,7 +4,8 @@
  * integral), parameter-row baking, the effect definitions in their JSON map (each one sound, the checker
  * catching what a compiler would, and every one an object type names being there), how far an effect's stream
  * carries, the gameplay events that trigger effects (a block's removal, fired by edits only; an attached object's
- * going, broken all over its face; a cannon's shot, its ball's burst, and its turning to scrap in a puff), and the components' baseline +
+ * going, broken all over its face; a player's leaving, beamed out, but for one by a door, a ghost's and the one the camera is at; a
+ * cannon's shot, its ball's burst, and its turning to scrap in a puff), and the components' baseline +
  * override resolution, an emitter's reach and its particles' pace among it. What the shader draws is checked headlessly instead (see
  * docs/testing/integration/scenarios.md).
  */
@@ -28,6 +29,7 @@ vi.mock("../../../src/client/app", () => {
         getCurrentRoom: vi.fn(),
         getVoxelQuads: vi.fn(),
         getUser: vi.fn(),
+        getWatchedUserID: vi.fn(() => ""),
         getEnv: vi.fn(),
         // As with no room on its way.
         whenInRoom: async (roomID: string) => App.getCurrentRoom()?.id == roomID,
@@ -77,6 +79,7 @@ import { cannonBallBounceObservable, cannonBallBurstObservable, cannonFiredObser
 import { BREAK_SPACING, MAX_BREAKS } from "../../../src/client/graphics/particle/util/particleTriggerUtil";
 import { CannonPhaseEnumMap } from "../../../src/shared/object/types/cannonPhase";
 import CannonStateUtil from "../../../src/shared/object/util/cannonStateUtil";
+import AdminPrefsUtil from "../../../src/shared/object/util/adminPrefsUtil";
 import PhysicsColliderStateUtil from "../../../src/shared/physics/util/physicsColliderStateUtil";
 import EncodableByteString from "../../../src/shared/networking/types/encodableByteString";
 import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
@@ -423,7 +426,8 @@ describe("effect definitions", () => {
     });
 
     it("include every effect the gameplay events play, whatever the editor renamed", () => {
-        for (const effect of ["blockRemoved", "dollarCollected", "cannonFire", "cannonBallBurst", "cannonPuff", "objectDestroyed"])
+        for (const effect of ["blockRemoved", "dollarCollected", "cannonFire", "cannonBallBurst", "cannonPuff", "objectDestroyed",
+            "playerVanish"])
             expect(ParticleEffectConfigMap.getConfig(effect), effect).toBeDefined();
     });
 
@@ -719,10 +723,33 @@ describe("object and cannon events", () => {
         objectEditObservable.set({kind: "add", object: makeObject("Lamp"), own: true});
         objectEditObservable.set({kind: "change", object: makeObject("Lamp"), own: false});
         objectEditObservable.set({kind: "remove", object: makeObject("Volume"), own: false});
-        objectEditObservable.set({kind: "remove", object: makeObject("Player"), own: false});
         objectEditObservable.set({kind: "remove", object: makeObject("CannonBall"), own: false});
         objectEditObservable.set({kind: "remove", object: makeObject("Npc", undefined, {}, {x: 0, y: 1, z: 0}), own: false});
         expect(play).not.toHaveBeenCalled();
+    });
+
+    it("beams a player out where they stood as they leave, but neither one who goes by a door, whose body walks into " +
+        "it, nor a ghost, nor the one whose eyes the camera is at", () => {
+        const me = createEditingUser();
+        (App.getUser as Mock).mockReturnValue(me);
+        (App.getWatchedUserID as Mock).mockReturnValue("watched");
+        const player = (userID: string, metadata: {[key: number]: string} = {}): AddObjectSignal =>
+            Object.assign(makeObject("Player", undefined, metadata), {sourceUserID: userID});
+
+        objectEditObservable.set({kind: "add", object: player("someone"), own: false});
+        objectEditObservable.set({kind: "change", object: player("someone"), own: false});
+        expect(play).not.toHaveBeenCalled();
+        objectEditObservable.set({kind: "remove", object: player("someone"), own: false});
+        expect(play.mock.calls).toEqual([["playerVanish", AT]]);
+
+        play.mockClear();
+        objectEditObservable.set({kind: "remove", object: player("someone"), own: false, throughDoor: true});
+        objectEditObservable.set({kind: "remove", object: player(me.id), own: false});
+        objectEditObservable.set({kind: "remove", object: player("watched"), own: false});
+        objectEditObservable.set({kind: "remove", object: player("admin",
+            {[ObjectMetadataKeyEnumMap.AdminPrefs]: AdminPrefsUtil.encode({ghostMode: true})}), own: false});
+        expect(play).not.toHaveBeenCalled();
+        (App.getWatchedUserID as Mock).mockReturnValue("");
     });
 
     it("plays a cannon's turning to scrap as one puff where it is told, and breaks a cannon taken away as anything " +

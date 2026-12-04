@@ -17,6 +17,7 @@ import FirebaseUtil from "../../networking/util/firebaseUtil";
 import runQueryVersionMigration from "../runners/runQueryVersionMigration";
 import DBCacheUtil from "./dbCacheUtil";
 import DBRowIdentityUtil from "./dbRowIdentityUtil";
+import AnonymousGuestUtil from "../../user/util/anonymousGuestUtil";
 
 const DBUserUtil =
 {
@@ -141,8 +142,9 @@ const DBUserUtil =
         await DBQuery.runAll(userQueries);
     },
     // Makes a guest a member in place, the row keeping all else it holds (their player, pets and inventory). Fails for a
-    // row that is gone or no longer a guest's. One transaction, which migrates an outdated row with it (see
-    // DBPetUtil.savePets), so that it undoes no write landing meanwhile, nor does a write-back of an earlier read undo it.
+    // row that is gone or not an anonymous guest's (see AnonymousGuestUtil). One transaction, which migrates an outdated
+    // row with it (see DBPetUtil.savePets), so that it undoes no write landing meanwhile, nor does a write-back of an
+    // earlier read undo it.
     upgradeGuestToMember: async (userID: string, userName: string, email: string): Promise<DBQueryResponse<DBRow>> =>
     {
         LogUtil.log("DBUserUtil.upgradeGuestToMember", {userID, userName, email}, "low", "info");
@@ -152,7 +154,7 @@ const DBUserUtil =
             const doc = db.collection(COLLECTION_USERS).doc(userID);
             const upgraded = await db.runTransaction(async transaction => {
                 const stored = (await transaction.get(doc)).data();
-                if (stored == undefined || stored.userType != UserTypeEnumMap.Guest)
+                if (stored == undefined || !AnonymousGuestUtil.isAnonymousGuest(stored))
                     return false;
                 if (stored.version !== DBUserVersionMigration.length)
                 {
@@ -167,7 +169,7 @@ const DBUserUtil =
             DBCacheUtil.invalidate(COLLECTION_USERS, userID);
             if (!upgraded)
             {
-                LogUtil.log("DBUserUtil.upgradeGuestToMember - not a guest's row", {userID}, "high", "error");
+                LogUtil.log("DBUserUtil.upgradeGuestToMember - not an anonymous guest's row", {userID}, "high", "error");
                 return {success: false, data: []};
             }
         }
@@ -205,8 +207,8 @@ const DBUserUtil =
     {
         return (dbUser.loginCount ?? 0) + (startsLogin(dbUser.lastLoginAt) ? 1 : 0);
     },
-    // Deletes the guests inactive for longer than their tier allows, but for any connected now: a page's last load dates
-    // a session, which can go on for days. How many it deleted.
+    // Deletes the anonymous guests (see AnonymousGuestUtil) inactive for longer than their tier allows, but for any
+    // connected now: a page's last load dates a session, which can go on for days. How many it deleted.
     deleteStaleGuestsByTier: async (phase: number, isConnected: (userID: string) => boolean): Promise<number> =>
     {
         const stale = await DBUserUtil.findStaleUsersByTier(UserTypeEnumMap.Guest, phase);
@@ -249,15 +251,31 @@ const DBUserUtil =
             return phase == tierPhase && doc.id != undefined;
         });
     },
-    deleteUser: async (userID: string): Promise<DBQueryResponse<DBRow>> =>
+    // Deletes the guest a sign-in left behind, if the transaction that deletes it still reads an anonymous guest (see
+    // AnonymousGuestUtil): one another tab's sign-in made a member meanwhile stays. Whether it deleted it.
+    deleteAnonymousGuest: async (userID: string): Promise<boolean> =>
     {
-        LogUtil.log("DBUserUtil.deleteUser", {userID}, "low", "info");
-        const result = await new DBQuery<DBRow>()
-            .delete()
-            .from(COLLECTION_USERS)
-            .where("id", "==", userID)
-            .run();
-        return result;
+        try
+        {
+            const db = await FirebaseUtil.getDB();
+            const doc = db.collection(COLLECTION_USERS).doc(userID);
+            const deleted = await db.runTransaction(async transaction => {
+                const stored = (await transaction.get(doc)).data();
+                if (stored == undefined || !AnonymousGuestUtil.isAnonymousGuest(stored))
+                    return false;
+                transaction.delete(doc);
+                return true;
+            });
+            DBCacheUtil.invalidate(COLLECTION_USERS, userID);
+            LogUtil.log("DBUserUtil.deleteAnonymousGuest", {userID, deleted}, "low", "info");
+            return deleted;
+        }
+        catch (err)
+        {
+            LogUtil.log("DBUserUtil.deleteAnonymousGuest failed", {userID, errorMessage: ErrorUtil.getErrorMessage(err)},
+                "high", "error");
+            return false;
+        }
     },
     setAgentInterests: async (userID: string, agentInterests: string): Promise<DBQueryResponse<DBRow>> =>
     {
@@ -313,8 +331,8 @@ function startsLogin(prevLastLoginAt: number | undefined): boolean
     return Date.now() - (prevLastLoginAt ?? 0) >= LOGIN_COUNT_MIN_GAP_MS;
 }
 
-// Deletes those of the users who are still guests last seen before the cutoff, each read again in the transaction that
-// deletes it: one who has signed in or come back since the sweep found them stays. How many it deleted.
+// Deletes those of the users who are still anonymous guests last seen before the cutoff, each read again in the
+// transaction that deletes it: one who has signed in or come back since the sweep found them stays. How many it deleted.
 async function deleteGuestsStillStale(userIDs: string[], cutoffTime: number): Promise<number>
 {
     const db = await FirebaseUtil.getDB();
@@ -324,7 +342,10 @@ async function deleteGuestsStillStale(userIDs: string[], cutoffTime: number): Pr
         const refs = userIDs.slice(i, i + DB_MAX_WRITES_PER_COMMIT).map(userID => db.collection(COLLECTION_USERS).doc(userID));
         numDeleted += await db.runTransaction(async transaction => {
             const docs = await transaction.getAll(...refs);
-            const stale = docs.filter(doc => doc.data()?.userType == UserTypeEnumMap.Guest && doc.data()!.lastLoginAt < cutoffTime);
+            const stale = docs.filter(doc => {
+                const stored = doc.data();
+                return stored != undefined && AnonymousGuestUtil.isAnonymousGuest(stored) && stored.lastLoginAt < cutoffTime;
+            });
             for (const doc of stale)
                 transaction.delete(doc.ref);
             return stale.length;

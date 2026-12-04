@@ -5,8 +5,9 @@
  * to an object's settings told of as theirs, and none of what a helper shows of what it is doing, nor of what the server
  * says of a cannon as it plays it, but for its turning to scrap; what is said of a
  * room while it is still loading reaches it once it has loaded, in the order said; a dollar bill collected, which flies
- * straight to the count on its collector's screen and into its collector's body on everyone else's; and what coming back,
- * or a new guest's first multiplayer room, has earned, shown once it can be seen.
+ * straight to the count on its collector's screen and into its collector's body on everyone else's; what coming back,
+ * or a new guest's first multiplayer room, has earned, shown once it can be seen; and someone leaving through a door,
+ * whose body walks into it.
  */
 import { describe, it, expect, beforeEach, afterEach, vi, Mock } from "vitest";
 
@@ -22,6 +23,7 @@ vi.mock("../../../src/client/app", () => ({
         getCurrentRoom: vi.fn(),
         getUser: vi.fn(),
         whenInRoom: vi.fn(),
+        getWatchedUserID: vi.fn(() => ""),
     },
 }));
 
@@ -41,6 +43,7 @@ import DollarBillGameObject, { ABSORB_SECONDS, COUNT_CORNER,
     COUNT_FLIGHT_SECONDS } from "../../../src/client/object/types/gameObject/dollarBillGameObject";
 import GameObject from "../../../src/client/object/types/gameObject/gameObject";
 import NpcGameObject from "../../../src/client/object/types/gameObject/npcGameObject";
+import PlayerGameObject from "../../../src/client/object/types/gameObject/playerGameObject";
 import HelperThinkingUtil from "../../../src/client/object/util/helperThinkingUtil";
 import { dollarsInFlightObservable, inventoryGainObservable, loginRewardStageObservable, objectCollectedObservable,
     inventoryObservable, objectEditObservable, objectPlacedObservable, objectSelectionObservable, roomChangedObservable,
@@ -61,6 +64,14 @@ import ObjectPoseUtil from "../../../src/client/object/util/objectPoseUtil";
 import SpawnHotspotUtil from "../../../src/server/room/util/spawnHotspotUtil";
 import { FTUEElementCodeEnumMap } from "../../../src/shared/user/types/ftueElementCode";
 import DollarBillObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/dollarBillObjectTypeConfig";
+import DoorObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/doorObjectTypeConfig";
+import DoorEntranceUtil from "../../../src/shared/object/util/doorEntranceUtil";
+import ObjectPathUtil from "../../../src/shared/object/util/objectPathUtil";
+import AdminPrefsUtil from "../../../src/shared/object/util/adminPrefsUtil";
+import EncodableByteString from "../../../src/shared/networking/types/encodableByteString";
+import RemoveObjectSignal from "../../../src/shared/object/types/removeObjectSignal";
+import { ObjectMetadata } from "../../../src/shared/object/types/objectMetadata";
+import PhysicsManager from "../../../src/shared/physics/physicsManager";
 import { PLAYER_HEIGHT } from "../../../src/shared/object/types/objectTypeConfig/playerObjectTypeConfig";
 import AddObjectSignal from "../../../src/shared/object/types/addObjectSignal";
 import ObjectCollectedSignal from "../../../src/shared/object/types/objectCollectedSignal";
@@ -713,5 +724,175 @@ describe("where the user's own player arrives, in a browser", () => {
                 room.objectGroup.removeObject(obj.objectId);
         }
         expect(arrive().walks).toBe(false);
+    });
+});
+
+describe("someone leaving through a door, in a browser", () => {
+    const PLAYER_TYPE_INDEX = ObjectTypeConfigMap.getIndexByType("Player");
+    const DOOR_TYPE_INDEX = ObjectTypeConfigMap.getIndexByType("Door");
+    const SOMEONE = "someone-else";
+    const FRAME = 1 / 60;
+
+    // Their body each time it is drawn, where it is and which way it looks, and whether it is drawn still; whether their
+    // bubble is.
+    let drawnAt: {pos: Vec3, facing: Vec3}[];
+    let bodyDrawn: boolean;
+    let bubbleShown: boolean;
+    let removals: {object: AddObjectSignal, throughDoor?: boolean}[];
+    let numPlayers = 0;
+
+    beforeEach(() => {
+        // The real lookup, which finds whoever has been added.
+        vi.mocked(ClientObjectManager.getObjectById).mockRestore();
+        drawnAt = [];
+        bodyDrawn = true;
+        bubbleShown = true;
+        removals = [];
+        objectEditObservable.addListener("test", ({kind, object, throughDoor}) => {
+            if (kind == "remove")
+                removals.push({object, throughDoor});
+        });
+    });
+
+    afterEach(() => {
+        PlayerGameObject.endWalkingIn();
+        objectEditObservable.removeListener("test");
+        (App.getWatchedUserID as Mock).mockReturnValue("");
+    });
+
+    function getDoor(): AddObjectSignal
+    {
+        return Object.values(room.objectById).find(obj => obj.objectTypeIndex == DOOR_TYPE_INDEX)!;
+    }
+
+    // Where the middle of a body is that stands `ahead` in front of the door's face and `aside` along it.
+    function inFrontOf(ahead: number, aside: number): Vec3
+    {
+        const door = getDoor();
+        const {pos, dir} = door.transform;
+        return {x: pos.x + dir.x * ahead - dir.z * aside, y: DoorObjectTypeConfig.util.getFloorY(door) + 0.5 * PLAYER_HEIGHT,
+            z: pos.z + dir.z * ahead + dir.x * aside};
+    }
+
+    // Someone else's player there, facing the door, with its body and bubble reduced to how they are drawn.
+    async function someoneAt(pos: Vec3, metadata: ObjectMetadata = {}): Promise<PlayerGameObject>
+    {
+        const {dir} = getDoor().transform;
+        const params = new AddObjectSignal(ROOM_ID, SOMEONE, "Someone", PLAYER_TYPE_INDEX, `player-${++numPlayers}`,
+            new ObjectTransform({...pos}, {...dir}, {x: 1, y: 1, z: 1}), metadata);
+        const player = Object.assign(Object.create(PlayerGameObject.prototype), {params, obj: new THREE.Object3D(),
+            visualObj: new THREE.Object3D(), config: ObjectTypeConfigMap.getConfigByIndex(PLAYER_TYPE_INDEX),
+            ghostMode: AdminPrefsUtil.getObjectPrefs(params).ghostMode, tooCloseToCamera: false}) as PlayerGameObject;
+        const composer = {
+            update: () => {
+                const facing = player.obj.getWorldDirection(new THREE.Vector3()).negate();
+                drawnAt.push({pos: {...player.obj.position}, facing: {x: facing.x, y: facing.y, z: facing.z}});
+            },
+            onDespawn: async () => { bodyDrawn = false; },
+            setHidden: () => {},
+            setHiddenFromCamera: () => {},
+        };
+        const bubble = {onDespawn: async () => { bubbleShown = false; }, setHidden: () => {}};
+        Object.assign(player, {components: {instancedMeshComposer: composer, speechBubble: bubble},
+            instancedMeshComposer: composer, speechBubble: bubble});
+        ObjectPoseUtil.pose(player.obj, false, pos, dir);
+        expect(await ClientObjectManager.addObject(player, false)).toBe(true);
+        return player;
+    }
+
+    async function leave(player: PlayerGameObject, exitDoorId: string): Promise<void>
+    {
+        await ClientObjectManager.onRemoveObjectSignalReceived(new RemoveObjectSignal(ROOM_ID, player.params.objectId,
+            exitDoorId));
+    }
+
+    // How far a point is off the walk into the door from where the body set out.
+    function offWalk(pos: Vec3, walk: Vec3[]): number
+    {
+        let nearest = Infinity;
+        for (let i = 1; i < walk.length; ++i)
+        {
+            const from = new THREE.Vector3(walk[i - 1].x, walk[i - 1].y, walk[i - 1].z);
+            const to = new THREE.Vector3(walk[i].x, walk[i].y, walk[i].z);
+            nearest = Math.min(nearest, new THREE.Line3(from, to)
+                .closestPointToPoint(new THREE.Vector3(pos.x, pos.y, pos.z), true, new THREE.Vector3())
+                .distanceTo(new THREE.Vector3(pos.x, pos.y, pos.z)));
+        }
+        return nearest;
+    }
+
+    it("walks their body into the door, facing the way it goes, and takes it away once behind it, the rest of them " +
+        "going at once", async () => {
+        const door = getDoor();
+        const from = inFrontOf(2.5, 1);
+        const player = await someoneAt(from);
+        const objectId = player.params.objectId;
+
+        await leave(player, door.objectId);
+
+        expect(room.objectById[objectId]).toBeUndefined();
+        expect(PhysicsManager.hasObject(ROOM_ID, objectId)).toBe(false);
+        expect(ClientObjectManager.getObjectById(objectId)).toBeUndefined();
+        expect(bubbleShown).toBe(false);
+        expect(bodyDrawn).toBe(true);
+        expect(removals).toEqual([{object: player.params, throughDoor: true}]);
+
+        const walk = DoorEntranceUtil.getWalkIn(door, from);
+        let frames = 0;
+        for (; bodyDrawn && frames < 600; ++frames)
+            PlayerGameObject.updateWalkingIn(FRAME);
+
+        // As long as the walk takes, give or take a frame, and on it all the way.
+        const seconds = ObjectPathUtil.getSeconds(walk, from);
+        expect(frames * FRAME).toBeGreaterThanOrEqual(seconds - 1e-9);
+        expect(frames * FRAME).toBeLessThan(seconds + FRAME);
+        const path = [from, ...walk.map(({pos}) => pos)];
+        for (const {pos} of drawnAt)
+            expect(offWalk(pos, path), JSON.stringify(pos)).toBeLessThan(1e-6);
+
+        // Along the first stretch once turned, and into the door at the last.
+        const firstWay = new THREE.Vector3(path[1].x - from.x, 0, path[1].z - from.z).normalize();
+        const halfway = drawnAt[Math.floor(0.5 * Math.hypot(path[1].x - from.x, path[1].z - from.z) / (walk[0].speed * FRAME))];
+        expect(firstWay.dot(new THREE.Vector3(halfway.facing.x, 0, halfway.facing.z))).toBeGreaterThan(0.9999);
+        const {facing} = drawnAt[drawnAt.length - 1];
+        expect(facing.x).toBeCloseTo(-door.transform.dir.x, 4);
+        expect(facing.z).toBeCloseTo(-door.transform.dir.z, 4);
+    });
+
+    it("takes away at once, body and all, someone who goes any other way, a ghost, and the one whose eyes the camera is " +
+        "at", async () => {
+        const door = getDoor();
+        const ghostly = {[ObjectMetadataKeyEnumMap.AdminPrefs]: new EncodableByteString(AdminPrefsUtil.encode({ghostMode: true}))};
+        const leavings: [PlayerGameObject, string][] = [
+            [await someoneAt(inFrontOf(1, 0)), ""],
+            [await someoneAt(inFrontOf(1, 0)), "no-such-door"],
+            [await someoneAt(inFrontOf(1, 0), ghostly), door.objectId],
+        ];
+        for (const [player, exitDoorId] of leavings)
+        {
+            await leave(player, exitDoorId);
+            expect(bodyDrawn, exitDoorId).toBe(false);
+            bodyDrawn = true;
+        }
+        (App.getWatchedUserID as Mock).mockReturnValue(SOMEONE);
+        await leave(await someoneAt(inFrontOf(1, 0)), door.objectId);
+        expect(bodyDrawn).toBe(false);
+
+        expect(removals.map(({throughDoor}) => throughDoor)).toEqual([false, false, false, false]);
+        PlayerGameObject.updateWalkingIn(FRAME);
+        expect(drawnAt).toEqual([]);
+    });
+
+    it("takes away at once a body still walking in as the room is left", async () => {
+        const door = getDoor();
+        await leave(await someoneAt(inFrontOf(2, 0)), door.objectId);
+        PlayerGameObject.updateWalkingIn(FRAME);
+        expect(bodyDrawn).toBe(true);
+
+        PlayerGameObject.endWalkingIn();
+        expect(bodyDrawn).toBe(false);
+        const numDrawn = drawnAt.length;
+        PlayerGameObject.updateWalkingIn(FRAME);
+        expect(drawnAt).toHaveLength(numDrawn);
     });
 });

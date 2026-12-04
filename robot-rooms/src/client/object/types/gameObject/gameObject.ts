@@ -148,6 +148,9 @@ export default abstract class GameObject
     // Invoked when someone collects the object, just before it is removed (see ObjectCollectedSignal). collector: their
     // player, if this browser has it; byUser: whether they are this browser's user.
     onCollected(_collector: GameObject | undefined, _byUser: boolean) {}
+    // Invoked when its player leaves the room through a door, just before it is removed (see RemoveObjectSignal). Whether
+    // it walks into the door, outliving its removal (see PlayerGameObject).
+    onLeaveThroughDoor(_door: AddObjectSignal): boolean { return false; }
     // Per-frame update for objects that override this or have a component with update().
     update(deltaTime: number) {}
 

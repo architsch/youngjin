@@ -53,8 +53,8 @@ function start(): void
             void VersionSyncUtil.reloadIfOutdated(env.gitCommit);
     });
 
-    // A bfcache-restored page after an auth redirect or sign-out is stale (no socket, no context, maybe
-    // a different account), so reload it.
+    // A bfcache-restored page after an auth redirect, a sign-out or a door to a web page is stale (no socket, no
+    // context, maybe a different account), so reload it.
     window.addEventListener("pageshow", (ev: PageTransitionEvent) => {
         if (ev.persisted && ongoingClientProcessExists("pageTerminated"))
             window.location.reload();

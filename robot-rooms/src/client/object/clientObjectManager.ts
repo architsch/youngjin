@@ -344,13 +344,15 @@ const ClientObjectManager =
         if (selected)
             ObjectSelection.unselect();
         const removed = ClientObjectManager.getObjectById(signal.objectId);
+        const exitDoor = (signal.exitDoorId.length > 0) ? App.getCurrentRoom()!.objectById[signal.exitDoorId] : undefined;
+        const throughDoor = exitDoor != undefined && removed?.onLeaveThroughDoor(exitDoor) == true;
         const removal = ClientObjectManager.removeObject(signal.objectId, false);
         // The selection moves on once the room no longer holds the object (removeObject sees to that before it
         // first waits), so the face it leaves counts as clear.
         if (selected)
             VoxelQuadSelection.trySelectBestQuadNearby(selected.gameObject.params.transform.pos);
         if (await removal && removed)
-            objectEditObservable.set({kind: "remove", object: removed.params, own: false});
+            objectEditObservable.set({kind: "remove", object: removed.params, own: false, throughDoor});
     },
     onSetObjectTransformSignalReceived: async (signal: SetObjectTransformSignal) => {
         // Deferred handling only for non-physics updates (for performance).

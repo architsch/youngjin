@@ -293,7 +293,7 @@ const AgentToolUtil =
 
         // What a click on the door sends (see DoorGameObject.enter).
         const sent = await AgentSignalUtil.send(ctx, "requestRoomChangeSignal", new RequestRoomChangeSignal(destination,
-            false, DoorObjectTypeConfig.util.getDestinationDoorLabel(door)));
+            false, DoorObjectTypeConfig.util.getDestinationDoorLabel(door), doorId));
         if (!sent)
             return {error: "Too soon after the last trip. Wait a few seconds."};
 

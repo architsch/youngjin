@@ -116,6 +116,8 @@ import AddObjectSignal from "../../../src/shared/object/types/addObjectSignal";
 import ObjectGroup from "../../../src/shared/object/types/objectGroup";
 import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
 import ObjectTransform from "../../../src/shared/object/types/objectTransform";
+import SetObjectMetadataSignal from "../../../src/shared/object/types/setObjectMetadataSignal";
+import { SpeakerActivityEnumMap } from "../../../src/shared/object/types/speakerActivity";
 import RequestRoomChangeSignal from "../../../src/shared/room/types/requestRoomChangeSignal";
 import Room from "../../../src/shared/room/types/room";
 import RoomChangedSignal from "../../../src/shared/room/types/roomChangedSignal";
@@ -239,6 +241,13 @@ function sentRequests(): {roomID: string, allowFallback: boolean, destinationDoo
         .map(({roomID, allowFallback, destinationDoorLabel}) => ({roomID, allowFallback, destinationDoorLabel}));
 }
 
+/** The doors those requests named as gone through. */
+function sentExitDoorIds(): string[]
+{
+    return fake.state.sent.filter(sent => sent.event == "requestRoomChangeSignal")
+        .map(sent => (RequestRoomChangeSignal.decode(new BufferState(sent.bytes)) as RequestRoomChangeSignal).exitDoorId);
+}
+
 /** What the client says with a connection it makes (see RoomPickerUtil). */
 function getHandshake(): unknown
 {
@@ -315,7 +324,7 @@ beforeEach(async () => {
 
     // Past every wait between two requests, with nothing left under way or on screen from the test before.
     await vi.advanceTimersByTimeAsync(10_000);
-    for (const processName of ["roomChange", "reconnect"])
+    for (const processName of ["roomChange", "reconnect", "pageTerminated"])
     {
         while (ongoingClientProcessExists(processName))
             endClientProcess(processName);
@@ -503,7 +512,7 @@ describe("the room editor keeping its room", () => {
         door.enter();
         answer(true);
         expect(window.location.href).toBe(WEB_PAGE);
-        // The page, whatever room the door names.
+        // The page, whatever room the door names, and no room on the server to leave by the door.
         expect(sentRequests()).toEqual([]);
         // The browser's own question about leaving (see usePageLeaveWarning) stays down while the page goes, and no longer.
         expect(PageLeaveUtil.isLeavingUnasked()).toBe(true);
@@ -555,18 +564,28 @@ describe("a multiplayer room, where the connection matters as it did", () => {
 
         expect(popups).toHaveLength(0);
         expect(sentRequests()).toEqual([{roomID: "elsewhere", allowFallback: false, destinationDoorLabel: "Side Door"}]);
+        expect(sentExitDoorIds()).toEqual(["a-door"]);
         expect(ongoingClientProcessExists("roomChange")).toBe(true);
     });
 
-    it("is left for a web page through a door that leads to one, without a question, whatever room the door names", async () => {
+    it("is left for a web page through a door that leads to one, without a question, whatever room the door names, by " +
+        "the door, and nothing more is said", async () => {
         await putIn("hub");
 
         makeWebPageDoor().enter();
 
         expect(popups).toHaveLength(0);
         expect(window.location.href).toBe(WEB_PAGE);
-        expect(sentRequests()).toEqual([]);
+        // Out of the room by the door, into none (see ServerRoomManager.onRequestRoomChangeSignalReceived), which no
+        // room comes after.
+        expect(sentRequests()).toEqual([{roomID: "", allowFallback: false, destinationDoorLabel: ""}]);
+        expect(sentExitDoorIds()).toEqual(["a-door"]);
         expect(ongoingClientProcessExists("roomChange")).toBe(false);
+        // The page is done with: the loading screen covers it, and what it would say of itself as it goes stays unsaid.
+        expect(ongoingClientProcessExists("pageTerminated")).toBe(true);
+        SocketsClient.emitSetObjectMetadataSignal(new SetObjectMetadataSignal("hub", "a-player",
+            ObjectMetadataKeyEnumMap.Activity, SpeakerActivityEnumMap.Away));
+        expect(fake.state.sent).toHaveLength(1);
 
         // Nor is one that names no room locked.
         window.location.href = "";
@@ -576,6 +595,18 @@ describe("a multiplayer room, where the connection matters as it did", () => {
 
         expect(notifications).toEqual([]);
         expect(window.location.href).toBe(WEB_PAGE);
+    });
+
+    it("is left for a web page without a connection too, keeping no word of the door to send once one comes back, " +
+        "when it would take the user out of the room they came back to", async () => {
+        await putIn("hub");
+        fake.state.connected = false;
+
+        makeWebPageDoor().enter();
+
+        expect(window.location.href).toBe(WEB_PAGE);
+        expect(fake.state.sent).toEqual([]);
+        expect(notifications).toEqual([]);
     });
 
     it("waits out a dropped connection, and then for the room the server sends", async () => {

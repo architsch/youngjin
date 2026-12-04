@@ -12,6 +12,7 @@ import AddressUtil from "../../networking/util/addressUtil";
 import CookieUtil from "../../networking/util/cookieUtil";
 import LogUtil from "../../../shared/system/util/logUtil";
 import SignInProvider from "../types/signInProvider/signInProvider";
+import AnonymousGuestUtil from "./anonymousGuestUtil";
 
 export const USER_NAME_BASE_MAX_LENGTH = 24;
 
@@ -95,13 +96,13 @@ function getRedirectURL(provider: SignInProvider): string
     return `${AddressUtil.getEnvDynamicURL()}/${USER_API_ROUTE_PATH}/login_${provider.id}_callback`;
 }
 
-// The browser's current account, only if it is a guest's.
+// The browser's current account, only if it is an anonymous guest's (see AnonymousGuestUtil).
 async function findBrowsersGuest(req: Request): Promise<{id: string, lastLoginAt: number} | undefined>
 {
     const token = req.cookies[CookieUtil.getAuthTokenName()];
     const userID = token ? UserTokenUtil.getUserIdFromToken(token) : undefined;
     const dbUser = userID ? await DBUserUtil.findUserById(userID) : null;
-    return (userID != undefined && dbUser?.userType == UserTypeEnumMap.Guest)
+    return (userID != undefined && dbUser != null && AnonymousGuestUtil.isAnonymousGuest(dbUser))
         ? {id: userID, lastLoginAt: dbUser.lastLoginAt} : undefined;
 }
 
@@ -116,16 +117,15 @@ async function signIn(email: string, preferredName: string, req: Request, res: R
         return false;
     }
 
-    // A guest may be upgraded (new email) or discarded (existing account). A member signing in as someone else is left
-    // untouched.
+    // An anonymous guest may be upgraded (new email) or discarded (existing account). Any other account the browser holds
+    // is left untouched.
     const guestId = (await findBrowsersGuest(req))?.id;
 
     if (existingUsersResult.data.length > 0) // previously registered user
     {
         const dbUser = existingUsersResult.data[0];
-        // Delete the orphaned guest document (if different from existing account)
         if (guestId && guestId !== dbUser.id)
-            DBUserUtil.deleteUser(guestId); // fire-and-forget
+            void DBUserUtil.deleteAnonymousGuest(guestId);
         // Sign JWT with the existing account's document ID
         UserTokenUtil.addTokenForUserId(dbUser.id!, req, res);
         return true;

@@ -22,6 +22,7 @@ import EncodableRawByteNumber from "../../../shared/networking/types/encodableRa
 import SignalTypeConfigMap from "../../../shared/networking/maps/signalTypeConfigMap";
 import EncodableData from "../../../shared/networking/types/encodableData";
 import RequestRoomChangeSignal from "../../../shared/room/types/requestRoomChangeSignal";
+import { RoomTypeEnumMap } from "../../../shared/room/types/roomType";
 import { connectionStateObservable, notificationMessageObservable } from "../../system/clientObservables";
 import { tryStartClientProcess, endClientProcess, ongoingClientProcessExists } from "../../system/types/clientProcess";
 import BufferState from "../../../shared/networking/types/bufferState";
@@ -227,6 +228,16 @@ const SocketsClient =
         emitWhenReady("requestRoomChangeSignal", params);
         return true;
     },
+    // Takes the user out of a multiplayer room through a door to a web page, before their page goes there, so that the
+    // others see them walk into it (see ServerRoomManager.onRequestRoomChangeSignalReceived).
+    leaveThroughDoor: (doorId: string): void =>
+    {
+        const room = App.getCurrentRoom();
+        if (!socket.connected || room == undefined || room.roomType == RoomTypeEnumMap.SinglePlayer)
+            return;
+        PetDriverUtil.tellHowPetsAre();
+        emitWhenReady("requestRoomChangeSignal", new RequestRoomChangeSignal("", false, "", doorId));
+    },
     emitMoveVoxelBlockSignal: (params: MoveVoxelBlockSignal) =>
     {
         emitWhenReady("moveVoxelBlockSignal", params);
@@ -317,9 +328,13 @@ function endReconnectWait()
         endClientProcess("reconnect");
 }
 
+// No new signal leaves a page that has been left (see PageLeaveUtil): its player is out of the room, or about to be.
+// One already retrying still goes, as a held-back request to leave by a door must.
 function emitWhenReady(signalType: string, signalData: EncodableData,
     maxRetries: number = 10, retryInterval: number = 200)
 {
+    if (ongoingClientProcessExists("pageTerminated"))
+        return;
     const minClientToServerSendInterval = SignalTypeConfigMap.getConfigByType(signalType).minClientToServerSendInterval;
     if (minClientToServerSendInterval <= 0)
     {

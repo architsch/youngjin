@@ -5,6 +5,7 @@ import UserTokenUtil from "./userTokenUtil";
 import CookieUtil from "../../networking/util/cookieUtil";
 import { UserTypeEnumMap } from "../../../shared/user/types/userType";
 import LogUtil from "../../../shared/system/util/logUtil";
+import AnonymousGuestUtil from "./anonymousGuestUtil";
 
 // Dev-only fake OAuth sign-in, whichever provider is chosen: promotes the current guest with a unique fake email (the
 // "new account" path), without contacting a provider. Called only when MODE == "dev".
@@ -18,11 +19,11 @@ const DevOAuthUtil =
         const userName = `DevOAuth-${unique}`;
         const email = `${userName.toLowerCase()}@dev.local`;
 
-        // Like the real callback, a signed-in member is not treated as a guest (a second account is made).
+        // Like the real callback, only an anonymous guest is made a member: for any other account a second one is made.
         const currentToken = req.cookies[CookieUtil.getAuthTokenName()];
         const currentUserID = currentToken ? UserTokenUtil.getUserIdFromToken(currentToken) : undefined;
         const currentUser = currentUserID ? await DBUserUtil.findUserById(currentUserID) : null;
-        const guestId = currentUser?.userType == UserTypeEnumMap.Guest ? currentUserID : undefined;
+        const guestId = (currentUser != null && AnonymousGuestUtil.isAnonymousGuest(currentUser)) ? currentUserID : undefined;
 
         if (guestId)
         {

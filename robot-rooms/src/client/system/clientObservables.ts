@@ -41,9 +41,10 @@ export const roomChangedObservable = new Observable<RoomRuntimeMemory>();
 export const voxelBlockEditObservable = new Observable<{kind: "add" | "remove" | "move" | "retexture",
     quadIndex: number, own: boolean}>();
 
-// An object added or removed, including players joining and leaving, or a room's object's settings changed.
+// An object added or removed, including players joining and leaving, or a room's object's settings changed. throughDoor:
+// a player gone by a door, whose body walks into it (see PlayerGameObject).
 export const objectEditObservable = new Observable<{kind: "add" | "remove" | "change", object: AddObjectSignal,
-    own: boolean}>();
+    own: boolean, throughDoor?: boolean}>();
 
 // A room's object placed somewhere else: a drag let go of, a tool's move, an undo or a redo of one, or someone else's.
 export const objectPlacedObservable = new Observable<{object: AddObjectSignal, own: boolean}>();

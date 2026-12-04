@@ -6,24 +6,53 @@ import { cameraModeObservable, myPlayerHiddenObservable,
 import InstancedMeshComposer from "../../components/instancedMeshComposer";
 import SpeechBubble from "../../components/speechBubble";
 import AddObjectSignal from "../../../../shared/object/types/addObjectSignal";
-import { PLAYER_HEIGHT, PLAYER_RADIUS_XZ } from "../../../../shared/object/types/objectTypeConfig/playerObjectTypeConfig";
+import ObjectWaypoint from "../../../../shared/object/types/objectWaypoint";
+import { PLAYER_HEIGHT, PLAYER_MAX_TURN_INPUT, PLAYER_RADIUS_XZ,
+    PLAYER_TURN_RATE_PER_INPUT } from "../../../../shared/object/types/objectTypeConfig/playerObjectTypeConfig";
 import { ObjectMetadataKey, ObjectMetadataKeyEnumMap } from "../../../../shared/object/types/objectMetadataKey";
 import AdminPrefsUtil from "../../../../shared/object/util/adminPrefsUtil";
+import DoorEntranceUtil from "../../../../shared/object/util/doorEntranceUtil";
+import ObjectPathUtil from "../../../../shared/object/util/objectPathUtil";
 import App from "../../../app";
 
 const playerHalfHeightWithMargin = 0.5 * PLAYER_HEIGHT + 1;
 const playerRadiusWithMargin = PLAYER_RADIUS_XZ + 1;
+// A body walking into a door turns the way it goes as fast as a player can turn.
+const WALK_IN_TURN_RATE = PLAYER_TURN_RATE_PER_INPUT * PLAYER_MAX_TURN_INPUT;
 
+const UP = new THREE.Vector3(0, 1, 0);
 const vector3Temp = new THREE.Vector3();
+const quaternionTemp = new THREE.Quaternion();
 
 export default class PlayerGameObject extends GameObject
 {
+    // Bodies walking into the doors their players left the room by (see onLeaveThroughDoor).
+    private static walkingIn: Set<PlayerGameObject> = new Set();
+
     private instancedMeshComposer: InstancedMeshComposer;
     private speechBubble: SpeechBubble;
 
     // Cached from the AdminPrefs metadata, since the user's own visibility is recomputed per frame.
     private ghostMode: boolean;
     private tooCloseToCamera: boolean = false;
+
+    // The walk into a door, as the body's middle goes, and the waypoint it is going to.
+    private walkIn: ObjectWaypoint[] = [];
+    private nextWaypoint: number = 0;
+
+    // After the room's objects have moved this frame.
+    static updateWalkingIn(deltaTime: number): void
+    {
+        for (const player of PlayerGameObject.walkingIn)
+            player.walkOn(deltaTime);
+    }
+
+    // Those still on their way are gone at once, the room they walked in being left.
+    static endWalkingIn(): void
+    {
+        for (const player of PlayerGameObject.walkingIn)
+            player.vanish();
+    }
 
     constructor(params: AddObjectSignal)
     {
@@ -68,6 +97,61 @@ export default class PlayerGameObject extends GameObject
             return;
         this.ghostMode = AdminPrefsUtil.getObjectPrefs(this.params).ghostMode;
         this.refreshOtherPlayerVisibility();
+    }
+
+    // The body walks into the door and goes once behind it, while the rest (its collider, its bubble) goes with the
+    // player. Not a ghost's body, which nobody sees, nor the one whose eyes the camera is at.
+    onLeaveThroughDoor(door: AddObjectSignal): boolean
+    {
+        if (this.ghostMode || this.isSeenThrough())
+            return false;
+        this.walkIn = DoorEntranceUtil.getWalkIn(door, this.position);
+        this.nextWaypoint = 0;
+        PlayerGameObject.walkingIn.add(this);
+        return true;
+    }
+
+    async onDespawn(): Promise<void>
+    {
+        if (!PlayerGameObject.walkingIn.has(this))
+        {
+            await super.onDespawn();
+            return;
+        }
+        this.obj.removeFromParent();
+        for (const component of Object.values(this.components))
+        {
+            if (component !== this.instancedMeshComposer)
+                await component.onDespawn?.();
+        }
+    }
+
+    private walkOn(deltaTime: number): void
+    {
+        const position = this.obj.position;
+        this.nextWaypoint = ObjectPathUtil.advance(this.walkIn, this.nextWaypoint, position, deltaTime);
+        if (this.nextWaypoint >= this.walkIn.length)
+        {
+            this.vanish();
+            return;
+        }
+        const to = this.walkIn[this.nextWaypoint].pos;
+        const wayX = to.x - position.x;
+        const wayZ = to.z - position.z;
+        if (wayX * wayX + wayZ * wayZ > 1e-8)
+        {
+            // Its transform's direction points behind it (see PlayerProximityDetector).
+            quaternionTemp.setFromAxisAngle(UP, Math.atan2(-wayX, -wayZ));
+            this.obj.quaternion.rotateTowards(quaternionTemp, WALK_IN_TURN_RATE * deltaTime);
+        }
+        this.notifyTransformChanged();
+        this.instancedMeshComposer.update(deltaTime);
+    }
+
+    private vanish(): void
+    {
+        PlayerGameObject.walkingIn.delete(this);
+        void this.instancedMeshComposer.onDespawn();
     }
 
     // A ghost's body and bubble are hidden from everyone (see AdminPrefs), and a body too close from the camera alone. The

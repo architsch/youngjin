@@ -16,6 +16,7 @@ import { ObjectMetadataKeyEnumMap } from "../../shared/object/types/objectMetada
 import { UserTypeEnumMap } from "../../shared/user/types/userType";
 import PlayerMessageExpiryUtil from "./util/playerMessageExpiryUtil";
 import PetPlayUtil from "../object/util/petPlayUtil";
+import DoorEntranceUtil from "../../shared/object/util/doorEntranceUtil";
 
 const socketUserContexts: {[userID: string]: UserContext} = {};
 const playerObjectByUserID: {[userID: string]: AddObjectSignal} = {};
@@ -128,8 +129,10 @@ const ServerUserManager =
         PlayerMessageExpiryUtil.noteMessage(userID);
         return roomRuntimeMemory;
     },
+    // exitDoorId: the door the user goes through, which the others see their player walk into if it is one within their
+    // reach (see DoorEntranceUtil.findExitDoor).
     removeUserFromRoom: async (socketUserContext: UserContext, prevRoomShouldExist: boolean,
-        savePlayerMetadata: boolean) =>
+        savePlayerMetadata: boolean, exitDoorId: string = "") =>
     {
         const user = socketUserContext.user;
         const roomID = ServerRoomManager.currentRoomIDByUserID[user.id];
@@ -154,11 +157,15 @@ const ServerUserManager =
         if (savePlayerMetadata && metadataSnapshot)
             recentDisconnectMetadata[user.id] = {metadata: metadataSnapshot, timestamp: Date.now()};
 
+        const room = roomRuntimeMemory.room;
+        const player = playerObjectByUserID[user.id];
+        const exitDoor = (player == undefined) ? undefined
+            : DoorEntranceUtil.findExitDoor(room, exitDoorId, player.transform.pos);
         const objectIds = getIdsOfNonPersistentObjectsSpawnedByUser(roomID, user.id);
         for (const objectId of objectIds)
         {
-            ServerObjectManager.removeObjectAsServer(roomRuntimeMemory.room, user,
-                new RemoveObjectSignal(roomRuntimeMemory.room.id, objectId), user.id);
+            ServerObjectManager.removeObjectAsServer(room, user, new RemoveObjectSignal(room.id, objectId,
+                (objectId == player?.objectId) ? exitDoor?.objectId ?? "" : ""), user.id);
         }
 
         if (roomRuntimeMemory.participantUserNameByID[user.id] == undefined)

@@ -28,7 +28,7 @@ const _mockDBUserUtil = vi.hoisted(() => ({
     saveMultipleUsersPlayerMetadata: vi.fn(),
     upgradeGuestToMember: vi.fn(),
     deleteStaleGuestsByTier: vi.fn(),
-    deleteUser: vi.fn(),
+    deleteAnonymousGuest: vi.fn(),
 }));
 
 // ─── Apply mocks ──────────────────────────────────────────────────────────

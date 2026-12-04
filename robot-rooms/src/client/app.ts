@@ -31,6 +31,7 @@ import "./audio/util/audioTriggerUtil"; // Side-effect: plays the sounds gamepla
 import "./ui/util/signInPromptUtil"; // Side-effect: asks a guest to sign in as they gain a dollar
 import ParticleSystem from "./graphics/particle/particleSystem";
 import DollarBillGameObject from "./object/types/gameObject/dollarBillGameObject";
+import PlayerGameObject from "./object/types/gameObject/playerGameObject";
 import RoomTexturePackChangedSignal from "../shared/room/types/roomTexturePackChangedSignal";
 import RoomPrefsChangedSignal from "../shared/room/types/roomPrefsChangedSignal";
 import RoomLightingUtil from "./graphics/light/util/roomLightingUtil";
@@ -282,6 +283,7 @@ async function unloadCurrentRoom()
         throw new Error(`No room to unload.`);
 
     DollarBillGameObject.landFlying();
+    PlayerGameObject.endWalkingIn();
     ClientVoxelManager.unload();
     await ClientObjectManager.unload();
     // After the objects have released their sprites, emitters and sounds.
@@ -307,6 +309,7 @@ function update()
         // After the watched player has moved this frame.
         WatchedPlayerCameraUtil.update(deltaTime);
         DollarBillGameObject.updateFlying(deltaTime);
+        PlayerGameObject.updateWalkingIn(deltaTime);
         ParticleSystem.update(deltaTime);
         GraphicsManager.update();
         AudioManager.update();

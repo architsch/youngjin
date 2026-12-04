@@ -13,7 +13,7 @@ const _mockDBUserUtil = vi.hoisted(() => ({
     findUserById: vi.fn(),
     lookUpUserById: vi.fn(),
     upgradeGuestToMember: vi.fn(),
-    deleteUser: vi.fn(),
+    deleteAnonymousGuest: vi.fn(),
     updateLastLogin: vi.fn(),
     setOwnedRoomID: vi.fn(),
     fromDBType: vi.fn((u: any) => u),
@@ -235,14 +235,14 @@ describe("Google OAuth lifecycle (Scenario 10)", () => {
             success: true,
             data: [{ id: "existing-member", userName: "existing", email: "existing@gmail.com", userType: UserTypeEnumMap.Member }],
         });
-        _mockDBUserUtil.deleteUser.mockResolvedValue({ success: true, data: [] });
+        _mockDBUserUtil.deleteAnonymousGuest.mockResolvedValue(true);
 
         // Current session has a different guest, signing in from a room
         const { req, res } = createMockReqRes({ auth_token_dev: "valid-orphan-guest", oauth_return_room_dev: ROOM_ID });
         await UserSignInUtil.loginCallback(GoogleSignInProvider, req, res);
 
         // Should delete the orphaned guest
-        expect(_mockDBUserUtil.deleteUser).toHaveBeenCalledWith("orphan-guest");
+        expect(_mockDBUserUtil.deleteAnonymousGuest).toHaveBeenCalledWith("orphan-guest");
         // Should sign token for existing member
         expect(_mockUserTokenUtil.addTokenForUserId).toHaveBeenCalledWith(
             "existing-member", req, res,
@@ -303,10 +303,37 @@ describe("Google OAuth lifecycle (Scenario 10)", () => {
         await UserSignInUtil.loginCallback(GoogleSignInProvider, req, res);
 
         // Only a guest is an orphan of the sign-in; the member left behind keeps their account.
-        expect(_mockDBUserUtil.deleteUser).not.toHaveBeenCalled();
+        expect(_mockDBUserUtil.deleteAnonymousGuest).not.toHaveBeenCalled();
         expect(_mockUserTokenUtil.addTokenForUserId).toHaveBeenCalledWith(
             "existing-member", req, res,
         );
+    });
+
+    it("an account whose type says guest is still an account: signing in elsewhere neither deletes nor takes it over", async () => {
+        _mockRestAPI.post.mockResolvedValue({ status: 200, data: { access_token: "google-access-token-ghi" } });
+        // A member's row, its type set to a guest's by hand.
+        _mockDBUserUtil.findUserById.mockResolvedValue(
+            { id: "account-1", userName: "account", userType: UserTypeEnumMap.Guest, email: "account@gmail.com" });
+
+        // Into another existing account: the account left behind stays.
+        _mockRestAPI.get.mockResolvedValue({ status: 200, data: { email: "existing@gmail.com" } });
+        _mockDBSearchUtil.users.withEmail.mockResolvedValue({ success: true,
+            data: [{ id: "existing-member", userName: "existing", email: "existing@gmail.com", userType: UserTypeEnumMap.Member }] });
+        const existing = createMockReqRes({ auth_token_dev: "valid-account-1" });
+        await UserSignInUtil.loginCallback(GoogleSignInProvider, existing.req, existing.res);
+        expect(_mockDBUserUtil.deleteAnonymousGuest).not.toHaveBeenCalled();
+        expect(_mockUserTokenUtil.addTokenForUserId).toHaveBeenCalledWith("existing-member", existing.req, existing.res);
+
+        // With a new email: a member of its own, the account keeping its email.
+        _mockRestAPI.get.mockResolvedValue({ status: 200, data: { email: "second@gmail.com" } });
+        _mockDBSearchUtil.users.withEmail.mockResolvedValue({ success: true, data: [] });
+        _mockDBSearchUtil.users.withUserName.mockResolvedValue({ success: true, data: [] });
+        _mockDBUserUtil.createUser.mockResolvedValue({ success: true, data: [{ id: "second-member" }] });
+        const fresh = createMockReqRes({ auth_token_dev: "valid-account-1" });
+        await UserSignInUtil.loginCallback(GoogleSignInProvider, fresh.req, fresh.res);
+        expect(_mockDBUserUtil.upgradeGuestToMember).not.toHaveBeenCalled();
+        expect(_mockDBUserUtil.createUser).toHaveBeenCalledWith("second", UserTypeEnumMap.Member, "second@gmail.com");
+        expect(_mockUserTokenUtil.addTokenForUserId).toHaveBeenCalledWith("second-member", fresh.req, fresh.res);
     });
 
     it("Google OAuth fails gracefully when no auth code provided", async () => {

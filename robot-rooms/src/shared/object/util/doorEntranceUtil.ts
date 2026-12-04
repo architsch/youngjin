@@ -3,8 +3,8 @@ import Vec3 from "../../math/types/vec3";
 import Geometry3DUtil from "../../math/util/geometry3DUtil";
 import Vector3DUtil from "../../math/util/vector3DUtil";
 import Room from "../../room/types/room";
-import { COLLISION_LAYER_HEIGHT, NUM_COLLISION_LAYERS, NUM_VOXEL_COLS, NUM_VOXEL_ROWS, UNIT_VEC3,
-    VOXEL_CELL_SIZE } from "../../system/sharedConstants";
+import { COLLISION_LAYER_HEIGHT, NUM_COLLISION_LAYERS, NUM_VOXEL_COLS, NUM_VOXEL_ROWS, SIGNAL_BATCH_SEND_INTERVAL,
+    UNIT_VEC3, VOXEL_CELL_SIZE } from "../../system/sharedConstants";
 import Voxel from "../../voxel/types/voxel";
 import VoxelVertex from "../../voxel/types/voxelVertex";
 import VoxelPathUtil from "../../voxel/util/voxelPathUtil";
@@ -12,14 +12,20 @@ import VoxelQueryUtil from "../../voxel/util/voxelQueryUtil";
 import ObjectTypeConfigMap from "../maps/objectTypeConfigMap";
 import AddObjectSignal from "../types/addObjectSignal";
 import ObjectTransform from "../types/objectTransform";
-import DoorObjectTypeConfig, { ENTERING_STRIDE_LENGTH,
+import ObjectWaypoint from "../types/objectWaypoint";
+import DoorObjectTypeConfig, { DOOR_USE_DISTANCE, ENTERING_SPEED, ENTERING_STRIDE_LENGTH, ENTRANCE_DIST_IN_FRONT_OF_DOOR,
     SPAWN_DIST_BEHIND_DOOR } from "../types/objectTypeConfig/doorObjectTypeConfig";
-import { PLAYER_HEIGHT, PLAYER_RADIUS_XZ } from "../types/objectTypeConfig/playerObjectTypeConfig";
+import { PLAYER_HEIGHT, PLAYER_MAX_WALK_INPUT, PLAYER_RADIUS_XZ,
+    PLAYER_WALK_SPEED_PER_INPUT } from "../types/objectTypeConfig/playerObjectTypeConfig";
 import ObjectObstacleUtil from "./objectObstacleUtil";
 
 // How far from where a door puts its arrivals a player still stands there: more than a stored position is off by (see
 // ObjectTransform).
 const AT_DOOR_DISTANCE = 0.01;
+// How far across the floor from a door a player leaving through it may be where the room last had them: as far as it
+// may be used from, and as far as a player walks while two batches of their moves are on their way.
+export const EXIT_REACH = DOOR_USE_DISTANCE
+    + 2 * PLAYER_WALK_SPEED_PER_INPUT * PLAYER_MAX_WALK_INPUT * SIGNAL_BATCH_SEND_INTERVAL / 1000;
 // How far off the line of a walk out of a door a player on it may be: bodies in the doorway push one another a little.
 const ON_WALK_DISTANCE = 0.3;
 // A body that only touches a block isn't in it.
@@ -34,7 +40,7 @@ const doorTypeIndex = ObjectTypeConfigMap.getIndexByType("Door");
 // Where a player arriving through a door is put (see SpawnHotspotUtil): behind it, facing into the room, to walk out
 // in front of it (see PlayerController, AgentBodyUtil). Where blocks or what is as solid fill the place that walk ends
 // in, it would never get there, so the player is put instead on the nearest spot in front of the door where a body
-// stands clear, and walks nowhere.
+// stands clear, and walks nowhere. One leaving through a door is seen to walk the other way.
 const DoorEntranceUtil =
 {
     getArrivalTransform: (room: Room, door: AddObjectSignal): ObjectTransform =>
@@ -67,6 +73,27 @@ const DoorEntranceUtil =
                 nearest = {from, to, distance};
         }
         return (nearest == undefined) ? undefined : {from: nearest.from, to: nearest.to};
+    },
+    // The door a player standing there leaves the room through, which the others see them walk into (see
+    // PlayerGameObject): the one by that id, if it is a door within their reach; undefined for anything else.
+    findExitDoor: (room: Room, doorId: string, pos: Vec3): AddObjectSignal | undefined =>
+    {
+        const door = room.objectById[doorId];
+        if (door == undefined || door.objectTypeIndex != doorTypeIndex)
+            return undefined;
+        const {x, z} = door.transform.pos;
+        return (Math.hypot(pos.x - x, pos.z - z) <= EXIT_REACH) ? door : undefined;
+    },
+    // The walk out of a door reversed, as a middle at pos goes: onto its line, where it ends or as near the door's face
+    // as pos already is, and along it to behind the door.
+    getWalkIn: (door: AddObjectSignal, pos: Vec3): ObjectWaypoint[] =>
+    {
+        const behind = getTransformBehind(door).pos;
+        const inward = getInward(door);
+        const depth = Vector3DUtil.dot(Vector3DUtil.subtract(pos, door.transform.pos), inward);
+        const onLine = Vector3DUtil.add(behind, Vector3DUtil.scale(inward,
+            SPAWN_DIST_BEHIND_DOOR + Math.min(Math.max(depth, 0), ENTRANCE_DIST_IN_FRONT_OF_DOOR)));
+        return [{pos: onLine, speed: ENTERING_SPEED}, {pos: behind, speed: ENTERING_SPEED}];
     },
 }
 

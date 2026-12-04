@@ -90,8 +90,10 @@ const ServerObjectManager =
             return false;
         }
 
+        // Passed on with no door, which only the server names.
         const socketRoomContext = ServerRoomManager.socketRoomContexts[roomID];
-        socketRoomContext.multicastSignalFromUser("removeObjectSignal", signal, socketUserContext);
+        socketRoomContext.multicastSignalFromUser("removeObjectSignal", new RemoveObjectSignal(room.id, signal.objectId),
+            socketUserContext);
         if (petSold != undefined)
             PetServerUtil.sell(socketUserContext, room, petSold);
         return true;

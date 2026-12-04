@@ -2325,8 +2325,9 @@ describe("AI agents", () => {
             expect((await walking as any).outcome).toBe("interrupted");
         });
 
-        it("look lists the doors and where they lead, and use_door walks through one", async () => {
+        it("look lists the doors and where they lead, and use_door walks through one, as the others see it go", async () => {
             harness.seedHub(OTHER_HUB_ID);
+            const human = await joinHuman("Alice");
             const agent = await arriveAgent("Bot-1");
             flush(5);
             const door = ServerRoomManager.roomRuntimeMemories[HUB_ID].room.objectById[ENTRANCE_DOOR_OBJECT_ID];
@@ -2335,10 +2336,15 @@ describe("AI agents", () => {
             expect((AgentToolUtil.look(agent) as any).doors).toEqual([expect.objectContaining({
                 id: ENTRANCE_DOOR_OBJECT_ID, leadsTo: OTHER_HUB_ID})]);
 
+            const playerId = playerIdOf(agent);
+            receivedSignals(human);
             const result = await flushUntil(AgentToolUtil.useDoor(agent, ENTRANCE_DOOR_OBJECT_ID)) as any;
 
             expect(result.room?.id).toBe(OTHER_HUB_ID);
             expect(currentRoomID(agent)).toBe(OTHER_HUB_ID);
+            // Its body is to walk into the door it went through.
+            expect(receivedSignals(human).filter(({signalType}) => signalType == "removeObjectSignal")
+                .map(({signal}) => [signal.objectId, signal.exitDoorId])).toEqual([[playerId, ENTRANCE_DOOR_OBJECT_ID]]);
         });
 
         it("use_door refuses a locked door and one that isn't there", async () => {
