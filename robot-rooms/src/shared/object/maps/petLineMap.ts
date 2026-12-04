@@ -73,8 +73,8 @@ const CUE_LINES: {[cue in PetCue]: PetLine[]} = {
 };
 
 // What a pet says to be looked after: each shows the button that does it (see ScreenControlMap).
-const DYING_LINE = sorry(`I'm dying. Give me <control name="wrench"/> \u{1F622}`);
-const POWERLESS_LINE = sorry(`I'm out of battery. Give me <control name="battery"/>`);
+const DYING_LINE = sorry(`I'm dying. <control name="wrench"/> me \u{1F622}`);
+const POWERLESS_LINE = sorry(`I'm out of battery. <control name="battery"/> me`);
 
 // What pets chat in, once given (see use).
 let lines: PetLineData | undefined = undefined;

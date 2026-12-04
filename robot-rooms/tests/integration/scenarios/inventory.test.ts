@@ -61,6 +61,7 @@ import ObjectPathUtil from "../../../src/shared/object/util/objectPathUtil";
 import EncodableByteString from "../../../src/shared/networking/types/encodableByteString";
 import EncodableRawByteNumber from "../../../src/shared/networking/types/encodableRawByteNumber";
 import PhysicsManager from "../../../src/shared/physics/physicsManager";
+import PhysicsColliderStateUtil from "../../../src/shared/physics/util/physicsColliderStateUtil";
 import Vec3 from "../../../src/shared/math/types/vec3";
 import Geometry3DUtil from "../../../src/shared/math/util/geometry3DUtil";
 import Room from "../../../src/shared/room/types/room";
@@ -1475,16 +1476,17 @@ describe("believing how someone got near a bill", () => {
 
     // Walks their body as the room's physics walks any, a browser's or an agent's, at a walk along a heading (standing
     // still where there is none), the server noting where it got to five times a second, as a browser reports it, or
-    // all at once after a stall. Says whether it believed every move, and how many a stream had a part in.
+    // all at once after a stall. Says whether it believed every move, how many a stream had a part in, and where each
+    // move it noted ended.
     function walkByPhysics(user: ConnectedUser, heading: (seconds: number) => number | undefined, seconds: number,
-        stall?: {from: number, to: number}): {believed: boolean, forced: number}
+        stall?: {from: number, to: number}): {believed: boolean, forced: number, reports: Vec3[]}
     {
         const player = harness.getPlayerObject(user.user.id)!;
         const ctx = user.socketUserContext;
         let pos = {...player.transform.pos};
         let reported = {...pos};
         const held: Vec3[] = [];
-        const result = {believed: true, forced: 0};
+        const result = {believed: true, forced: 0, reports: [] as Vec3[]};
         let forced = false;
         for (let step = 1; step <= Math.round(seconds / SUB_STEP); ++step)
         {
@@ -1508,6 +1510,7 @@ describe("believing how someone got near a bill", () => {
             {
                 PlayerMotionCheckUtil.noteMove(ctx, getRoom(), reported, at);
                 reported = at;
+                result.reports.push(at);
                 result.believed &&= PlayerMotionCheckUtil.isTrusted(ctx);
             }
         }
@@ -1597,6 +1600,37 @@ describe("believing how someone got near a bill", () => {
         expect(overlap).toBeGreaterThan(0);
         expect(overlap).toBeLessThan(0.05);
         expect(walk.believed).toBe(true);
+    });
+
+    it("believes a body climbing two steps in one go and off their far side, in a fan's stream or out of one", async () => {
+        // Into a flight of steps from beside it, its climb under way as it reports, on up the next step's corner or a block
+        // hanging beside the first, and off the far side: from under a block's height at one report to over it, in the
+        // air, at the next.
+        const walks = [{start: {x: 2, z: 12.61}, steps: {row: 46, col: 51}, hanging: undefined, fanAlongWall: undefined,
+            headings: [5, 6, 10, 6, 53, 4, 182, 74], seconds: 8}, {start: {x: 9.8, z: 2.03}, steps: {row: 9, col: 11},
+            hanging: {row: 10, col: 12}, fanAlongWall: 3.5, headings: [239, 112], seconds: 2}];
+        for (const [i, {start, steps, hanging, fanAlongWall, headings, seconds}] of walks.entries())
+        {
+            harness.reset();
+            harness.seedHub(HUB_ID);
+            const user = await join("climber", {x: start.x, y: STANDING_Y, z: start.z});
+            const voxels = getRoom().voxelGrid.voxels;
+            for (let step = 0; step < 6; ++step)
+                VoxelQueryUtil.getVoxel(voxels, steps.row, steps.col + step)!.blockLayerMask |= (1 << (1 + (step >> 1))) - 1;
+            if (hanging != undefined)
+                VoxelQueryUtil.getVoxel(voxels, hanging.row, hanging.col)!.blockLayerMask |= 1 << 1;
+            if (fanAlongWall != undefined)
+                addFan("fan", WALLS[0].pos(fanAlongWall), WALLS[0].dir);
+            const walk = walkByPhysics(user, at => headings[Math.floor(at) % headings.length] * Math.PI / 180, seconds);
+            const feet = walk.reports.map(pos => pos.y - STANDING_Y);
+            const inTheAir = (pos: Vec3) => !PhysicsColliderStateUtil.boxOverlapsHardCollider(
+                PhysicsManager.physicsRooms[HUB_ID], {center: {...pos, y: pos.y - STANDING_Y - 0.005},
+                    halfSize: {x: PLAYER_RADIUS_XZ, y: 0.005, z: PLAYER_RADIUS_XZ}});
+            expect(feet.some((height, j) => j > 0 && feet[j - 1] < COLLISION_LAYER_HEIGHT
+                && height > COLLISION_LAYER_HEIGHT && inTheAir(walk.reports[j])), `walk ${i}`).toBe(true);
+            expect(walk.forced > 0, `walk ${i}`).toBe(fanAlongWall != undefined);
+            expect(walk.believed, `walk ${i}`).toBe(true);
+        }
     });
 
     it("believes a body tossed up by a fan on the floor, or thrown across the room by one on a wall", async () => {

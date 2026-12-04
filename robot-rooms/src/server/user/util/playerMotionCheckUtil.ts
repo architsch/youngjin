@@ -20,9 +20,9 @@ import PlayerMotionState from "../types/playerMotionState";
 const WALK_SPEED = PLAYER_WALK_SPEED_PER_INPUT * PLAYER_MAX_WALK_INPUT;
 export const ALLOWANCE = {capacity: 1.25 * WALK_SPEED, refillPerSecond: 1.25 * WALK_SPEED};
 const FORCED_ALLOWANCE = {capacity: 3 * WALK_SPEED, refillPerSecond: 25};
-// How far over where they were last held up (by something under them, or a stream) a player with nothing under them may
-// be, in world units: a step's climb. A stream tosses nobody higher than it reaches. Past a moment unheld, they must be
-// falling, if more slowly than gravity has them fall.
+// How far over where they were last held up (by something under them, what they were climbing, or a stream) a player
+// with nothing under them may be, in world units: a step's climb. A stream tosses nobody higher than it reaches. Past a
+// moment unheld, they must be falling, if more slowly than gravity has them fall.
 const MAX_STEP_UP = PlayerObjectTypeConfig.components.spawnedByAny.collider.maxClimbableHeight;
 const FALL_GRACE_MS = 500;
 const MIN_FALL_SPEED = 0.5 * GRAVITY_SPEED;
@@ -83,9 +83,10 @@ const PlayerMotionCheckUtil =
         }
 
         const feetY = getFeetY(to);
-        if (forced || isStanding(room.id, to))
+        const footing = getFooting(room.id, to) ?? (forced ? feetY : undefined);
+        if (footing != undefined)
         {
-            state.heldFeetY = feetY;
+            state.heldFeetY = footing;
             state.heldAt = now;
             return;
         }
@@ -129,13 +130,27 @@ function getFeetY(pos: Vec3): number
     return pos.y - 0.5 * PLAYER_HEIGHT;
 }
 
-// Whether anything solid holds up a player in the middle of a place, under any part of their feet however little, as
-// their physics finds it.
-function isStanding(roomID: string, pos: Vec3): boolean
+// How high something solid holds up a player there, if anything does: at their feet, whatever is under any part of them
+// however little; or at the top of what they are climbing, where the climb takes them (see PhysicsCollisionUtil).
+function getFooting(roomID: string, pos: Vec3): number | undefined
 {
-    const underFeet: AABB3 = {center: {x: pos.x, y: getFeetY(pos) - 0.5 * SUPPORT_DEPTH, z: pos.z},
-        halfSize: {x: PLAYER_RADIUS_XZ, y: 0.5 * SUPPORT_DEPTH, z: PLAYER_RADIUS_XZ}};
-    return PhysicsColliderStateUtil.boxOverlapsHardCollider(PhysicsManager.physicsRooms[roomID], underFeet);
+    const feetY = getFeetY(pos);
+    const underToStepUp: AABB3 = {center: {x: pos.x, y: feetY + 0.5 * (MAX_STEP_UP - SUPPORT_DEPTH), z: pos.z},
+        halfSize: {x: PLAYER_RADIUS_XZ, y: 0.5 * (MAX_STEP_UP + SUPPORT_DEPTH), z: PLAYER_RADIUS_XZ}};
+    let footing = -Infinity;
+    for (const collider of PhysicsColliderStateUtil.findOverlappingColliderStates(PhysicsManager.physicsRooms[roomID],
+        underToStepUp))
+    {
+        if (!collider.colliderConfig.applyHardCollisionToOthers)
+            continue;
+        const {center, halfSize} = collider.hitbox;
+        const top = center.y + halfSize.y;
+        if (top > feetY && top - feetY <= MAX_STEP_UP)
+            footing = Math.max(footing, top);
+        else if (center.y - halfSize.y < feetY)
+            footing = Math.max(footing, feetY);
+    }
+    return (footing == -Infinity) ? undefined : footing;
 }
 
 // Whether a block they could step up onto touches a player's side.

@@ -104,11 +104,12 @@ export const CHEAT_PETS = 8;
 export const PLAYER_SHAPE_PRICE_DOLLARS = 10;
 // What adding a cannon to a room costs, each time (see CannonObjectTypeConfig).
 export const CANNON_PRICE_DOLLARS = 10;
-// What a pet costs to generate (see PetObjectTypeConfig), which selling one in good health gives back (see PetSaleUtil).
+// What a pet costs to generate (see PetObjectTypeConfig), and what it sells for in full health (see PetSaleUtil).
 export const PET_PRICE_DOLLARS = 50;
+export const PET_SALE_PRICE_DOLLARS = 40;
 // What it costs to put a battery into a pet, which charges it, and a wrench, which mends it (see PetInjectionUtil).
-export const PET_BATTERY_PRICE_DOLLARS = 5;
-export const PET_WRENCH_PRICE_DOLLARS = 10;
+export const PET_BATTERY_PRICE_DOLLARS = 3;
+export const PET_WRENCH_PRICE_DOLLARS = 8;
 
 // Physics
 

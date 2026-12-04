@@ -114,7 +114,7 @@ import PetInjectionUtil from "../../../src/shared/object/util/petInjectionUtil";
 import PetNeedsUtil from "../../../src/shared/object/util/petNeedsUtil";
 import PetOwnerUtil from "../../../src/shared/object/util/petOwnerUtil";
 import PetRecordUtil, { MAX_PETS_PER_USER } from "../../../src/shared/object/util/petRecordUtil";
-import PetSaleUtil, { PET_SALE_PRICE_STEPS } from "../../../src/shared/object/util/petSaleUtil";
+import PetSaleUtil from "../../../src/shared/object/util/petSaleUtil";
 import PetShareUtil from "../../../src/shared/object/util/petShareUtil";
 import PetShownStateUtil, { PET_BATTERY_LEVELS,
     PET_RUST_LEVELS } from "../../../src/shared/object/util/petShownStateUtil";
@@ -127,7 +127,8 @@ import PhysicsManager from "../../../src/shared/physics/physicsManager";
 import Vec3 from "../../../src/shared/math/types/vec3";
 import Room from "../../../src/shared/room/types/room";
 import { COLLISION_LAYER_HEIGHT, HOUR_IN_MS, INSTANCED_TIN_MATERIAL_ID, OBJECT_MESSAGE_MAX_LENGTH,
-    PET_BATTERY_PRICE_DOLLARS, PET_PRICE_DOLLARS, PET_WRENCH_PRICE_DOLLARS, PLAYER_MESSAGE_EXPIRATION_MS,
+    PET_BATTERY_PRICE_DOLLARS, PET_PRICE_DOLLARS, PET_SALE_PRICE_DOLLARS, PET_WRENCH_PRICE_DOLLARS,
+    PLAYER_MESSAGE_EXPIRATION_MS,
     SIGNAL_BATCH_SEND_INTERVAL, SITE_URL, STOREY_FLOOR_COLLISION_LAYER, UNIT_VEC3,
     VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
 import User from "../../../src/shared/user/types/user";
@@ -565,16 +566,23 @@ describe("a user's record of their pets", () => {
 });
 
 describe("what a pet sells for, and what goes into one", () => {
-    it(`sells for all of its price down to two thirds of its health, and a step less for each third below`, () => {
-        expect(PetSaleUtil.getPrice(1)).toBe(PET_PRICE_DOLLARS);
-        for (let step = 1; step <= PET_SALE_PRICE_STEPS; ++step)
+    it(`sells for $${PET_SALE_PRICE_DOLLARS} in full health, less than it cost, and as much less as its health is, to the nearest dollar`, () => {
+        expect(PetSaleUtil.getPrice(1)).toBe(PET_SALE_PRICE_DOLLARS);
+        expect(PET_SALE_PRICE_DOLLARS).toBeLessThan(PET_PRICE_DOLLARS);
+        for (let dollars = 0; dollars <= PET_SALE_PRICE_DOLLARS; ++dollars)
         {
-            const price = Math.round(PET_PRICE_DOLLARS * step / PET_SALE_PRICE_STEPS);
-            expect(PetSaleUtil.getPrice((step - 1) / PET_SALE_PRICE_STEPS + 0.001)).toBe(price);
-            expect(PetSaleUtil.getPrice(step / PET_SALE_PRICE_STEPS - 0.001)).toBe(price);
+            const health = dollars / PET_SALE_PRICE_DOLLARS;
+            const halfADollar = 0.5 / PET_SALE_PRICE_DOLLARS;
+            expect(PetSaleUtil.getPrice(health)).toBe(dollars);
+            expect(PetSaleUtil.getPrice(Math.max(0, health - 0.99 * halfADollar))).toBe(dollars);
+            expect(PetSaleUtil.getPrice(Math.min(1, health + 0.99 * halfADollar))).toBe(dollars);
         }
-        expect(PetSaleUtil.getPrice(0)).toBe(Math.round(PET_PRICE_DOLLARS / PET_SALE_PRICE_STEPS));
-        expect(PetSaleUtil.getPrice(-1)).toBe(Math.round(PET_PRICE_DOLLARS / PET_SALE_PRICE_STEPS));
+        expect(PetSaleUtil.getPrice(-1)).toBe(0);
+        expect(PetSaleUtil.getPrice(2)).toBe(PET_SALE_PRICE_DOLLARS);
+        // The healthier, never the cheaper (healths drawn as millionths, see fast-check's doubles near zero).
+        const health = fc.integer({min: 0, max: 1_000_000}).map(millionths => millionths / 1_000_000);
+        fc.assert(fc.property(health, health, (a, b) =>
+            PetSaleUtil.getPrice(Math.max(a, b)) >= PetSaleUtil.getPrice(Math.min(a, b))));
     });
 
     it("takes a battery while a cell of its indicator is dark, and a wrench while it shows rust, each for its price", async () => {
@@ -668,8 +676,9 @@ describe("how a pet behaves", () => {
             return {travelled, fastest, asked};
         };
 
-        // Beside its owner, it strolls off now and then.
-        const b = behave(identity("Rex", {curiosity: TOP_LEVEL}), {energy: 0.0001}, owner.user.id);
+        // Beside its owner, it strolls off now and then: out of battery within its first second.
+        const b = behave(identity("Rex", {curiosity: TOP_LEVEL}),
+            {energy: 0.5 / (PET_ENERGY_HOURS * HOUR_IN_MS / 1000)}, owner.user.id);
         live(b, 1);
         expect(PetBehaviorUtil.isPowerless(b)).toBe(true);
         const shown = PetBehaviorUtil.getShownState(b);
@@ -2916,7 +2925,7 @@ describe("coming into a room after their owner", () => {
         expect(next!.pos.y).toBe(entrance.spot.pos.y);
     });
 
-    it("the spot is in front of the door its owner came in by, wherever along the walk out of it they are found, and pets set out from behind it", async () => {
+    it("the spot is in front of the door its owner came in by, wherever along the walk out of it they are found, and pets set out from behind it, facing out of it", async () => {
         await join("a-stranger", STRANGER_SPOT);
         const door = getObjects(ObjectTypeConfigMap.getIndexByType("Door"))[0];
         const behind = DoorEntranceUtil.getArrivalTransform(getRoom(), door);
@@ -2924,20 +2933,27 @@ describe("coming into a room after their owner", () => {
         expect(Math.hypot(end.x - behind.pos.x, end.z - behind.pos.z)).toBeGreaterThan(0.5);
         const standAt = (playerPos: Vec3) => PetBodyUtil.getStandingPos({x: playerPos.x, y: behind.pos.y - STANDING_Y, z: playerPos.z});
         const near = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 1e-9;
-        // Behind the door still, half-way out of it, or at the end of the walk, pushed a little aside.
+        const turnedAbout = {x: -behind.dir.x, y: behind.dir.y, z: -behind.dir.z};
+        // Behind the door still, half-way out of it, or at the end of the walk, pushed a little aside; facing into the
+        // room or turned about (one out of battery turns too slowly to turn about in the wall in time).
         for (const [share, aside] of [[0, 0], [0.5, 0], [1, 0.2]])
         {
             const along = {x: end.x - behind.pos.x, z: end.z - behind.pos.z};
             const at = {x: behind.pos.x + along.x * share + along.z * aside, y: behind.pos.y,
                 z: behind.pos.z + along.z * share - along.x * aside};
-            const found = PetEntranceUtil.create(getRoom(), new ObjectTransform(at, behind.dir, {...UNIT_VEC3}), [], Date.now());
-            expect(near(found.spot.pos, standAt(end))).toBe(true);
-            expect(near(found.from!, standAt(behind.pos))).toBe(true);
+            for (const dir of [behind.dir, turnedAbout])
+            {
+                const found = PetEntranceUtil.create(getRoom(), new ObjectTransform(at, dir, {...UNIT_VEC3}), [], Date.now());
+                expect(near(found.spot.pos, standAt(end))).toBe(true);
+                expect(near(found.from!, standAt(behind.pos))).toBe(true);
+                expect(NpcFacingUtil.getDegreesOff(behind.pos, NpcFacingUtil.getDir(found.spot.facing), end)).toBe(0);
+            }
         }
-        // Anyone put down anywhere else has their pets come in right there, from nowhere.
-        const elsewhere = PetEntranceUtil.create(getRoom(), new ObjectTransform({...OWNER_SPOT}, behind.dir, {...UNIT_VEC3}), [],
+        // Anyone put down anywhere else has their pets come in right there, from nowhere, looking their way.
+        const elsewhere = PetEntranceUtil.create(getRoom(), new ObjectTransform({...OWNER_SPOT}, turnedAbout, {...UNIT_VEC3}), [],
             Date.now());
         expect(elsewhere.spot.pos).toEqual(PetBodyUtil.getStandingPos({...OWNER_SPOT, y: 0}));
+        expect(elsewhere.spot.facing).toBe(PetBodyUtil.getFacing(turnedAbout));
         expect(elsewhere.from).toBeUndefined();
         expect(PetEntranceUtil.isFree(getRoom(), standAt(end))).toBe(true);
     });
@@ -3116,14 +3132,15 @@ describe("owning a pet", () => {
         expect(remove(other, "petAAAA1")).toBe(false);
         expect(getRoom().objectById["petAAAA1"]).toBeDefined();
 
-        // In full health, for all it cost.
+        // In full health, for its sale price.
         expect(remove(user, "petAAAA1")).toBe(true);
-        expect(dollarsOf(user)).toBe(PET_PRICE_DOLLARS);
+        expect(dollarsOf(user)).toBe(PET_SALE_PRICE_DOLLARS);
         expect(recordsOf(user).map(record => record.petId)).toEqual(["petAAAA2"]);
-        // In poor health, for a third of it.
+        // In poor health, for as much less.
         expect(report(user, {petAAAA2: {...PetNeedsUtil.getFresh(), health: 0.2}})).toBe(true);
         expect(remove(user, "petAAAA2")).toBe(true);
-        expect(dollarsOf(user)).toBe(PET_PRICE_DOLLARS + PetSaleUtil.getPrice(0.2));
+        expect(PetSaleUtil.getPrice(0.2)).toBe(Math.round(0.2 * PET_SALE_PRICE_DOLLARS));
+        expect(dollarsOf(user)).toBe(PET_SALE_PRICE_DOLLARS + PetSaleUtil.getPrice(0.2));
         expect(recordsOf(user)).toEqual([]);
 
         await DBUserWriteQueueUtil.settle(user.user.id);
@@ -3823,7 +3840,7 @@ describe("a user's record, whatever happens to their connection", () => {
         expect(kept.map(record => record.petId)).toEqual(["petAAAA2"]);
         expect(Math.abs(kept[0].needs.health - 0.5)).toBeLessThan(FINE_STEP);
         expect(vi.mocked(DBPetUtil.savePets).mock.calls.map(call => call[2]))
-            .toEqual([-PET_PRICE_DOLLARS, -PET_PRICE_DOLLARS, PET_PRICE_DOLLARS]);
+            .toEqual([-PET_PRICE_DOLLARS, -PET_PRICE_DOLLARS, PET_SALE_PRICE_DOLLARS]);
     });
 
     it("is kept by a shutdown, for everyone still in a room", async () => {

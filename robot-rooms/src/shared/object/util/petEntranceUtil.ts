@@ -12,6 +12,7 @@ import { PLAYER_HEIGHT } from "../types/objectTypeConfig/playerObjectTypeConfig"
 import PetEntrance from "../types/petEntrance";
 import AdminPrefsUtil from "./adminPrefsUtil";
 import DoorEntranceUtil from "./doorEntranceUtil";
+import NpcFacingUtil from "./npcFacingUtil";
 import ObjectObstacleUtil from "./objectObstacleUtil";
 import PetBodyUtil, { PET_WALKER } from "./petBodyUtil";
 import PetOwnerUtil from "./petOwnerUtil";
@@ -31,16 +32,19 @@ const BODY_GAP = 0.1;
 const PetEntranceUtil =
 {
     // The pets given, about to come into a room after their owner. Their spot is in front of the door their owner came
-    // in by, looking into the room, and they set out from behind it; or, where their owner was put down anywhere else,
-    // it is right there, and they set out from nowhere. arrival: the owner's transform as they arrived, or wherever
-    // along their walk out of the door they are by now.
+    // in by, looking into the room, and they set out from behind it, facing out of it whichever way their owner faces (a
+    // turn in the wall could outlast the walk, for one out of battery); or, where their owner was put down anywhere
+    // else, it is right there, looking their owner's way, and they set out from nowhere. arrival: the owner's transform
+    // as they arrived, or wherever along their walk out of the door they are by now.
     create: (room: Room, arrival: ObjectTransform, petIds: string[], now: number): PetEntrance =>
     {
         const walk = DoorEntranceUtil.getWalk(room, arrival.pos);
         const standAt = (playerPos: Vec3) =>
             PetBodyUtil.getStandingPos({x: playerPos.x, y: arrival.pos.y - 0.5 * PLAYER_HEIGHT, z: playerPos.z});
+        const facing = (walk == undefined) ? PetBodyUtil.getFacing(arrival.dir)
+            : NpcFacingUtil.getDegrees({x: walk.to.x - walk.from.x, y: 0, z: walk.to.z - walk.from.z});
         return {
-            spot: {pos: standAt(walk?.to ?? arrival.pos), facing: PetBodyUtil.getFacing(arrival.dir)},
+            spot: {pos: standAt(walk?.to ?? arrival.pos), facing},
             from: (walk == undefined) ? undefined : standAt(walk.from),
             waiting: [...petIds],
             since: now,

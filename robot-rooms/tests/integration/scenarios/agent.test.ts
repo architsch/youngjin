@@ -134,7 +134,8 @@ import PetChatUtil, { PET_ANSWER_PAUSE_MS } from "../../../src/server/agent/util
 import PetLineMap from "../../../src/shared/object/maps/petLineMap";
 // What pets chat in, as the server has it.
 import "../../../src/server/agent/data/petLines";
-import { PET_REACTION_MS } from "../../../src/shared/object/util/petBehaviorUtil";
+import PetBehaviorUtil, { PET_ENTERING_TIMEOUT_MS, PET_REACTION_MS } from "../../../src/shared/object/util/petBehaviorUtil";
+import { PET_ENTRANCE_PATIENCE_MS } from "../../../src/shared/object/util/petEntranceUtil";
 import { PET_VIEW_DEGREES } from "../../../src/shared/object/util/petListenerUtil";
 import PetPlayUtil from "../../../src/server/object/util/petPlayUtil";
 import PetServerUtil from "../../../src/server/object/util/petServerUtil";
@@ -153,7 +154,7 @@ import PetOwnerUtil from "../../../src/shared/object/util/petOwnerUtil";
 import PetRecordUtil, { MAX_PETS_PER_USER } from "../../../src/shared/object/util/petRecordUtil";
 import PetSaleUtil from "../../../src/shared/object/util/petSaleUtil";
 import PetShownStateUtil, { PET_BATTERY_LEVELS, PET_RUST_LEVELS } from "../../../src/shared/object/util/petShownStateUtil";
-import { PET_BATTERY_PRICE_DOLLARS, PET_PRICE_DOLLARS,
+import { PET_BATTERY_PRICE_DOLLARS, PET_PRICE_DOLLARS, PET_SALE_PRICE_DOLLARS,
     PET_WRENCH_PRICE_DOLLARS } from "../../../src/shared/system/sharedConstants";
 import AgentSignalUtil from "../../../src/server/agent/util/agentSignalUtil";
 import AgentGridUtil from "../../../src/server/agent/util/agentGridUtil";
@@ -1578,7 +1579,7 @@ describe("AI agents", () => {
             expect(result.generated).toEqual(expect.objectContaining({name: "Rex", owner: "Keeper", yours: true,
                 at: expect.objectContaining({row: FLOOR.row, column: FLOOR.column}),
                 battery: `${PET_BATTERY_LEVELS}/${PET_BATTERY_LEVELS}`, rust: `0/${PET_RUST_LEVELS}`,
-                takesBattery: false, takesWrench: false, sellsFor: PET_PRICE_DOLLARS}));
+                takesBattery: false, takesWrench: false, sellsFor: PET_SALE_PRICE_DOLLARS}));
             const id = result.generated.id;
             expect(PetIdentityUtil.getObjectIdentity(roomOf(agent).objectById[id]).traits).toEqual(expect.objectContaining(
                 {dependence: 1, sociability: 1, aggressiveness: 2, bravery: 0, curiosity: 2}));
@@ -1588,7 +1589,7 @@ describe("AI agents", () => {
 
             // look lists it, to its owner with what it would sell for, and to anyone else without.
             expect((AgentToolUtil.look(agent) as any).pets).toEqual([expect.objectContaining(
-                {id, name: "Rex", yours: true, sellsFor: PET_PRICE_DOLLARS})]);
+                {id, name: "Rex", yours: true, sellsFor: PET_SALE_PRICE_DOLLARS})]);
             const visitor = await arriveAgent("Visitor");
             const seen = (AgentToolUtil.look(visitor) as any).pets;
             expect(seen).toEqual([expect.objectContaining({id, name: "Rex", owner: "Keeper"})]);
@@ -1702,6 +1703,77 @@ describe("AI agents", () => {
                 stepPets(1);
             expect(flushes).toBeLessThan(20);
             expect(PetBodyUtil.isClear(room, pet.transform.pos)).toBe(true);
+        });
+
+        it("an agent's pets out of battery follow it all the same: gone from the room with it, and each out of the door into the next, even with its back to the room", async () => {
+            harness.seedHub(OTHER_HUB_ID);
+            const agent = await arriveAgent("Keeper");
+            agent.inventory[DOLLAR] = 2 * PET_PRICE_DOLLARS;
+            const ids: string[] = [];
+            for (const column of [FLOOR.column, FLOOR.column + 4])
+            {
+                ids.push((await AgentPetUtil.generate(agent, {name: `Rex ${column}`, on: {...FLOOR, column}}) as any).generated.id);
+                stepPets(1);
+            }
+            const beats = vi.spyOn(PetBehaviorUtil, "update");
+            stepPets(1);
+            for (const [behavior] of beats.mock.calls)
+            {
+                if (ids.includes(behavior.objectId))
+                    behavior.needs.energy = 0;
+            }
+            stepPets(5);
+            const left = roomOf(agent);
+            for (const id of ids)
+            {
+                expect(PetPlayUtil.getNeeds(left, id)!.energy).toBe(0);
+                expect(PetShownStateUtil.getObjectState(left.objectById[id]).powerless).toBe(true);
+            }
+
+            waitOutTripThrottle();
+            await AgentToolUtil.travel(agent, OTHER_HUB_ID);
+            expect(currentRoomID(agent)).toBe(OTHER_HUB_ID);
+            expect(ids.filter(id => left.objectById[id] != undefined)).toEqual([]);
+            expect(recordsOf(agent).map(record => record.needs.energy)).toEqual([0, 0]);
+
+            // Out of the door, it turns back to it before its pets set out from behind it, and stays on the spot they
+            // come out to.
+            const room = roomOf(agent);
+            const door = Object.values(room.objectById).find(obj => obj.objectTypeIndex == ObjectTypeConfigMap.getIndexByType("Door"))!;
+            const walk = DoorEntranceUtil.getWalk(room, DoorEntranceUtil.getArrivalTransform(room, door).pos)!;
+            flush(10);
+            const turned = await flushUntil(AgentToolUtil.face(agent, {direction: AgentGridUtil.getHeading(
+                {x: walk.from.x - walk.to.x, y: 0, z: walk.from.z - walk.to.z})})) as any;
+            expect(turned.outcome).toBe("arrived");
+            expect(DoorEntranceUtil.getWalk(room, positionOf(agent))).toBeDefined();
+
+            // Each is put behind the door, in the wall, and is out of it before its walk out runs out.
+            const addedAt = new Map<string, number>(), clearAt = new Map<string, number>();
+            const maxFlushes = 2 * ids.length * (PET_ENTRANCE_PATIENCE_MS + PET_ENTERING_TIMEOUT_MS) / 200;
+            for (let flushes = 1; flushes <= maxFlushes && clearAt.size < ids.length; ++flushes)
+            {
+                stepPets(1);
+                for (const id of ids)
+                {
+                    const pet = room.objectById[id];
+                    if (pet == undefined)
+                        continue;
+                    if (!addedAt.has(id))
+                    {
+                        addedAt.set(id, flushes);
+                        expect(PetBodyUtil.isClear(room, pet.transform.pos)).toBe(false);
+                    }
+                    else if (!clearAt.has(id) && PetBodyUtil.isClear(room, pet.transform.pos))
+                        clearAt.set(id, flushes);
+                }
+            }
+            expect([...clearAt.keys()].sort()).toEqual([...ids].sort());
+            for (const id of ids)
+            {
+                expect(clearAt.get(id)! - addedAt.get(id)!).toBeLessThanOrEqual(PET_ENTERING_TIMEOUT_MS / 200);
+                expect(PetPlayUtil.getNeeds(room, id)!.energy).toBe(0);
+                expect(PetShownStateUtil.getObjectState(room.objectById[id]).powerless).toBe(true);
+            }
         });
 
         it("an agent's pets past its share of a room crowded with owners go out to wait, and come back in as they were once there is room", async () => {

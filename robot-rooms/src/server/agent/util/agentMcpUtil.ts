@@ -5,8 +5,8 @@ import { NodeMcpRequestHandler, toNodeHandler } from "@modelcontextprotocol/node
 import ErrorUtil from "../../../shared/system/util/errorUtil";
 import { CANNON_PRICE_DOLLARS, COLLISION_LAYER_HEIGHT, HELPER_AGENT_NAME, HOUR_IN_MS, LOGIN_REWARD_DOLLARS, MINUTE_IN_MS, NUM_COLLISION_LAYERS, NUM_COLLISION_LAYERS_PER_STOREY,
     NUM_VOXEL_COLS, NUM_VOXEL_ROWS, OBJECT_LABEL_MAX_LENGTH, OBJECT_MESSAGE_MAX_LENGTH, OBJECT_NAME_MAX_LENGTH,
-    OBJECT_USER_NAME_MAX_LENGTH, PET_BATTERY_PRICE_DOLLARS, PET_PRICE_DOLLARS, PET_WRENCH_PRICE_DOLLARS,
-    PLAYER_MESSAGE_EXPIRATION_MS, PLAYER_SHAPE_PRICE_DOLLARS, STOREY_FLOOR_COLLISION_LAYER,
+    OBJECT_USER_NAME_MAX_LENGTH, PET_BATTERY_PRICE_DOLLARS, PET_PRICE_DOLLARS, PET_SALE_PRICE_DOLLARS,
+    PET_WRENCH_PRICE_DOLLARS, PLAYER_MESSAGE_EXPIRATION_MS, PLAYER_SHAPE_PRICE_DOLLARS, STOREY_FLOOR_COLLISION_LAYER,
     VOXEL_CELL_SIZE } from "../../../shared/system/sharedConstants";
 import { PET_ATTACK_DAMAGE_RATE, PET_BLAST_DAMAGE_HOURS, PET_DYING_HOURS, PET_ENERGY_HOURS, PET_HEALTH_HOURS,
     PET_MAX_EDIT_REACTORS, PET_WRENCH_HEALTH } from "../../../shared/object/util/petBehaviorUtil";
@@ -14,7 +14,6 @@ import { PET_COLOR_PALETTE_NAME, PET_NAME_MAX_LENGTH } from "../../../shared/obj
 import { ColorPaletteMap } from "../../../shared/math/maps/colorPaletteMap";
 import { PET_HEARING_DISTANCE, PET_VIEW_DEGREES } from "../../../shared/object/util/petListenerUtil";
 import { MAX_PETS_PER_USER } from "../../../shared/object/util/petRecordUtil";
-import PetSaleUtil, { PET_SALE_PRICE_STEPS } from "../../../shared/object/util/petSaleUtil";
 import { PET_BATTERY_LEVELS } from "../../../shared/object/util/petShownStateUtil";
 import { NUM_FREE_PLAYER_PART_TYPES } from "../../../shared/graphics/mesh/composition/types/compositionConstants/playerCompositionConstants";
 import { PLAYER_HEIGHT } from "../../../shared/object/types/objectTypeConfig/playerObjectTypeConfig";
@@ -65,10 +64,8 @@ const CANNON_BLAST_CELLS = Math.round(CANNON_BALL_BLAST_RADIUS / VOXEL_CELL_SIZE
 const DOLLAR_REACH_CELLS = Math.floor(DOLLAR_BILL_REACH / VOXEL_CELL_SIZE);
 const DOLLAR_REACH_DEGREES = Math.round(REACH_ANGLE * 180 / Math.PI);
 const LOGIN_REWARD_INTERVAL_HOURS = LOGIN_REWARD_INTERVAL_MS / HOUR_IN_MS;
-// What a wrench gives a pet back of its health, and what a pet sells for, from the best of health down.
+// What a wrench gives a pet back of its health.
 const PET_WRENCH_PERCENT = Math.round(100 * PET_WRENCH_HEALTH);
-const PET_SALE_PRICES = Array.from({length: PET_SALE_PRICE_STEPS},
-    (_, step) => PetSaleUtil.getPrice((PET_SALE_PRICE_STEPS - step - 0.5) / PET_SALE_PRICE_STEPS));
 const ENDPOINT =`${AddressUtil.getEnvDynamicURL()}/${AGENT_MCP_ROUTE_PATH}`;
 
 const INSTRUCTIONS = `Robot Rooms is a world of voxel rooms, a game by ThingsPool, where people in browsers and AI agents
@@ -218,8 +215,8 @@ and someone else's coming in can send those of yours in it longest out to wait.
   thinking in look.
 - A pet out of health dies, and is gone for good. What is left of it stays where it stood as scrap (look lists it
   among the objects, as petscrap), which only its owner or an admin removes (remove_object).
-- sell_pet sells one of yours for good, for $${PET_SALE_PRICES[0]} in good health and less as it fails
-  (${PET_SALE_PRICES.slice(1).map(price => `$${price}`).join(", then ")}): sellsFor in look says what it would fetch now.
+- sell_pet sells one of yours for good, for $${PET_SALE_PRICE_DOLLARS} in full health and less in proportion as it fails
+  (at half its health, half that): sellsFor in look says what it would fetch now.
 - A pet marked staysWithRoom is the room's own, which an admin left there: it is nobody's (look names no owner for it),
   and it treats everyone alike. It never leaves, its health and its charge stay as they are, and nothing goes into it.
   Only an admin changes it (its name, its color, its traits, what it is kept at) or removes it, so look for it by its

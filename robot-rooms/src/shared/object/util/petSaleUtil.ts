@@ -1,16 +1,12 @@
-import { PET_PRICE_DOLLARS } from "../../system/sharedConstants";
-
-// How many steps a pet's worth falls in as its health does.
-export const PET_SALE_PRICE_STEPS = 3;
+import { PET_SALE_PRICE_DOLLARS } from "../../system/sharedConstants";
 
 const PetSaleUtil =
 {
-    // What its owner is paid for a pet in such health (from 0 to 1) as they sell it: all of its price down to two thirds
-    // of its health, two thirds of it down to one third, and one third below that.
+    // What its owner is paid for a pet in such health (from 0 to 1) as they sell it: its sale price in full health, and
+    // as much less as its health is, to the nearest dollar.
     getPrice: (health: number): number =>
     {
-        const step = Math.min(PET_SALE_PRICE_STEPS, Math.floor(Math.max(0, health) * PET_SALE_PRICE_STEPS) + 1);
-        return Math.round(PET_PRICE_DOLLARS * step / PET_SALE_PRICE_STEPS);
+        return Math.round(PET_SALE_PRICE_DOLLARS * Math.min(1, Math.max(0, health)));
     },
 }
 

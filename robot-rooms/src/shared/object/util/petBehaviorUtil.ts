@@ -61,8 +61,8 @@ import StringUtil from "../../math/util/stringUtil";
 // anger, horror and fatigue come and go with what happens to it and what it is like (see PetTraits).
 
 // How long a pet's health lasts from full, and its battery, while it is played.
-export const PET_HEALTH_HOURS = 12;
-export const PET_ENERGY_HOURS = 1.5;
+export const PET_HEALTH_HOURS = 24;
+export const PET_ENERGY_HOURS = 3;
 // Health left for less than this long is failing: it says so.
 export const PET_DYING_HOURS = 1;
 // How many times as fast its health goes while another pet attacks it, and the hours' worth a cannon ball's blast takes:
