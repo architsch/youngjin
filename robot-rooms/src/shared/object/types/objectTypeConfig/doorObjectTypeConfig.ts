@@ -120,10 +120,10 @@ const DoorObjectTypeConfig =
             },
             playerProximityDetector: {
                 maxDist: DOOR_USE_DISTANCE,
-                maxLookAngle: 0.25*Math.PI,
+                maxLookAngle: 0.45*Math.PI,
                 // Prompts only from in front of the face: excludes a just-arrived player standing behind
                 // it and positions edge-on beside it.
-                maxFaceAngle: Math.PI/4,
+                maxFaceAngle: 0.45*Math.PI,
                 checkLineOfSight: true, // A door across the room can stand behind anything built since.
             },
             speechBubble: {
