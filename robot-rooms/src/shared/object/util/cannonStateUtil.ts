@@ -20,10 +20,10 @@ const PITCH_CHAR_INDEX = 5;
 const TIME_CHAR_INDEX = 7;
 const SHOTS_CHAR_INDEX = 9;
 // What a phase's time left is stored within, in seconds: longer than any phase lasts.
-const MAX_TIME_LEFT = 16;
+export const MAX_TIME_LEFT = 16;
 // How a new cannon's barrel is raised, in radians.
 const DEFAULT_PITCH = 0.3;
-const MAX_VALUE_LENGTH = 128;
+export const MAX_VALUE_LENGTH = 128;
 
 const phases = Object.values(CannonPhaseEnumMap);
 

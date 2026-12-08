@@ -191,8 +191,8 @@ export default class WorldSpaceSelectionUtil
     }
 
     // Selects the first voxel quad or object along a line of sight (nearest first) that can be selected.
-    // Refusing objects (e.g. another player) are looked past; a refusing quad ends the search, since a
-    // room surface hides what lies behind it.
+    // Refusing objects (e.g. a helper, to anyone but an admin) are looked past; a refusing quad ends the search,
+    // since a room surface hides what lies behind it.
     static trySelectInLineOfSight(lineOfSight: ObjectHit[]): boolean
     {
         for (const {gameObject, instanceId} of lineOfSight)

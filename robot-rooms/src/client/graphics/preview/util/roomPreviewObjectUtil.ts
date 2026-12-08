@@ -216,7 +216,7 @@ async function createPartsMesh(placedParts: {part: InstancedMeshCompositionPart,
         if (rustAttrib)
             InstancedPartUtil.setInstanceRust(rustAttrib, instanceId, part.rust ?? 0);
         if (glyphAttribs)
-            InstancedPartUtil.setInstanceGlyph(glyphAttribs.glyph, glyphAttribs.shape, instanceId, part.glyph, false);
+            InstancedPartUtil.setInstanceGlyph(glyphAttribs.glyph, glyphAttribs.shape, instanceId, part.glyph, false, false);
     });
     return mesh;
 }

@@ -165,8 +165,10 @@ describe("a player shown busy", () => {
 
         for (let i = 0; i < capacity; ++i)
             expect(await sendActivity(editor, (i % 2 == 0) ? Typing : None), `change ${i}`).toBe(true);
-        expect(await sendActivity(editor, Typing)).toBe(false);
-        expect(activityOf(editor)).toBe(None);
+        const lastKept = ((capacity - 1) % 2 == 0) ? Typing : None;
+        const next = (lastKept == Typing) ? None : Typing;
+        expect(await sendActivity(editor, next)).toBe(false);
+        expect(activityOf(editor)).toBe(lastKept);
         expect(activitySentTo(watcher, editor)).toHaveLength(capacity);
 
         expect(UserBudgetUtil.getLevel(editor.user.id, "edit")).toBe(USER_BUDGETS.edit.capacity);
@@ -174,8 +176,8 @@ describe("a player shown busy", () => {
         expect(milestones.mock.calls.some(call => call[1] == FunnelMilestoneEnumMap.Built)).toBe(false);
 
         vi.setSystemTime(Date.now() + 1000 / refillPerSecond);
-        expect(await sendActivity(editor, Typing)).toBe(true);
-        expect(activityOf(editor)).toBe(Typing);
+        expect(await sendActivity(editor, next)).toBe(true);
+        expect(activityOf(editor)).toBe(next);
     });
 
     // ─── The user's own browser ────────────────────────────────────────

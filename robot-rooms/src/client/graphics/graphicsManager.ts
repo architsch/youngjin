@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
-import { graphicsContextRestoredObservable } from "../system/clientObservables";
+import { gameModeObservable, graphicsContextRestoredObservable } from "../system/clientObservables";
 import { endClientProcess, ongoingClientProcessExists, tryStartClientProcess } from "../system/types/clientProcess";
 import { ATMOSPHERE_COLOR_PALETTE_NAME, LIGHT_COLOR_PALETTE_NAME, MAX_ROOM_X, MAX_ROOM_Y, MAX_ROOM_Z,
     MINUTE_IN_MS } from "../../shared/system/sharedConstants";
@@ -14,7 +14,7 @@ import NumUtil from "../../shared/math/util/numUtil";
 import ShaderPrecompileUtil from "./util/shaderPrecompileUtil";
 import AtmosphereMaterialUtil from "./util/atmosphereMaterialUtil";
 import ParticleMaterialUtil from "./particle/util/particleMaterialUtil";
-import { setEmissiveShaderTime } from "./shaders/instancedEmissiveShader";
+import { setEmissiveGlareOutlinesShown, setEmissiveShaderTime } from "./shaders/instancedEmissiveShader";
 import MirrorReflectionUtil from "./util/mirrorReflectionUtil";
 import { CAMERA_FOV_DEGREES, MIRRORED_LAYER } from "../system/clientConstants";
 
@@ -213,6 +213,7 @@ const GraphicsManager =
         ParticleMaterialUtil.setRoomHasLamps(lightBlockMap.hasLightSources());
         AtmosphereMaterialUtil.update(camera);
         setEmissiveShaderTime(performance.now() / 1000);
+        setEmissiveGlareOutlinesShown(gameModeObservable.peek() == "edit");
         // Before the room: the glass shows what this draws.
         MirrorReflectionUtil.render(gameRenderer, scene, camera, pointLight,
             fullResolutionHeld ? 1 : reflectionDensity);

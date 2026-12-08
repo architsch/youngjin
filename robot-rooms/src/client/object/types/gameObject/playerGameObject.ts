@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import GameObject from "./gameObject";
 import GraphicsManager from "../../../graphics/graphicsManager";
+import ObjectSelection from "../../../graphics/types/gizmo/objectSelection";
+import VoxelQuadSelection from "../../../graphics/types/gizmo/voxelQuadSelection";
 import { cameraModeObservable, myPlayerHiddenObservable,
     objectSelectionObservable } from "../../../system/clientObservables";
 import InstancedMeshComposer from "../../components/instancedMeshComposer";
@@ -97,6 +99,12 @@ export default class PlayerGameObject extends GameObject
             return;
         this.ghostMode = AdminPrefsUtil.getObjectPrefs(this.params).ghostMode;
         this.refreshOtherPlayerVisibility();
+        // Someone else's ghost is nothing to hold selected: the selection moves on from it, as from one who left.
+        if (objectSelectionObservable.peek()?.gameObject === this && !this.canBeSelected())
+        {
+            ObjectSelection.unselect(true);
+            VoxelQuadSelection.trySelectBestQuadNearby(this.position);
+        }
     }
 
     // The body walks into the door and goes once behind it, while the rest (its collider, its bubble) goes with the

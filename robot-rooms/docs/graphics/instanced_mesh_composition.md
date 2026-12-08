@@ -47,7 +47,7 @@ Metadata is stored and sent once per object, so a spelled-out composition is exp
 - A cap is shared by its category's types (see `ObjectCategoryConfigMap`), so a category contributes its greediest type once rather than every type it holds.
 - Objects vary independently, so each mesh's maximum is taken on its own; the result is exact, not padded.
 - Only composed meshes are listed. Voxel quads, pictures (a canvas's or a prop's), labels, mirrors' glass, dollar bills and what is printed on pets size their own meshes from their room caps.
-- A part may carry what its material draws per instance: a tin part its rust, an emissive part a glyph (see [materials_and_shaders.md](materials_and_shaders.md)). The composer writes both for every such part, since a pooled instance keeps what its last holder left.
+- A part may carry what its material draws per instance: a tin part its rust, an emissive part a glyph and its flags (see [materials_and_shaders.md](materials_and_shaders.md)). The composer writes both for every such part, since a pooled instance keeps what its last holder left.
 - The inputs are code, so an integration test fails when the committed table no longer matches; re-run SSG.
 
 ## Thumbnails

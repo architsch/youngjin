@@ -142,9 +142,10 @@ export default class InstancedMeshGraphics extends GameObjectComponent
     }
 
     // See InstancedMeshBinding.updateInstanceGlyph.
-    updateInstanceGlyph(instancedMeshId: string, instanceId: number, glyph: EmissiveGlyph | undefined, dims: boolean)
+    updateInstanceGlyph(instancedMeshId: string, instanceId: number, glyph: EmissiveGlyph | undefined, dims: boolean,
+        outlinedInGlare: boolean)
     {
-        bindingMap[instancedMeshId].updateInstanceGlyph(instanceId, glyph, dims);
+        bindingMap[instancedMeshId].updateInstanceGlyph(instanceId, glyph, dims, outlinedInGlare);
     }
 
     // See InstancedMeshBinding.drawImageAtTexel. Addressed by mesh, since what is drawn may be shared by

@@ -293,8 +293,9 @@ describe("the audio bundle builder", () => {
     });
 
     it("keeps what lies above the bundle's highest frequency from folding back into what is heard", () => {
-        const highRate = 96000;
-        const resampled = AudioResampleUtil.resample(sine(0.1, highRate, 30000, 0.5), highRate, RATE);
+        // A tone between the bundle's highest frequency and the higher rate's own.
+        const highRate = 2 * RATE;
+        const resampled = AudioResampleUtil.resample(sine(0.1, highRate, 0.7 * RATE, 0.5), highRate, RATE);
         let sumOfSquares = 0;
         for (let i = 64; i < resampled.length - 64; ++i)
             sumOfSquares += resampled[i] * resampled[i];
@@ -509,7 +510,7 @@ describe("the game's own sounds", () => {
 
     it("end in silence, or run their end on into their start when they loop", () => {
         const knocked = ProceduralSoundUtil.render(knock, RATE);
-        expect(knocked[knocked.length - 1]).toBe(0);
+        expect(Math.abs(knocked[knocked.length - 1])).toBe(0);
         const whirring = ProceduralSoundUtil.render(whir, RATE);
         let largestStep = 0;
         for (let i = 1; i < whirring.length; ++i)

@@ -13,6 +13,7 @@ import { LAST_UNSCALED_OBJECT_GROUP_VERSION, writeLegacyObjectGroup } from "../h
 import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfigMap";
 import ObjectScaleUtil from "../../../src/shared/object/util/objectScaleUtil";
 import LabelTextUtil from "../../../src/shared/object/util/labelTextUtil";
+import { MAX_LAMP_INTENSITY, MAX_LAMP_RANGE } from "../../../src/shared/graphics/light/util/lampLightUtil";
 import CanvasObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/canvasObjectTypeConfig";
 import LampObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/lampObjectTypeConfig";
 import StringUtil from "../../../src/shared/math/util/stringUtil";
@@ -241,16 +242,17 @@ describe("object transform ranges and migration", () => {
             new ObjectTransform({x: 12, y: 2.5, z: 4}, {x: 0, y: 0, z: 1}, {...UNIT_VEC3}),
             (lightProperties == undefined) ? {} : {[lightKey]: new EncodableByteString(lightProperties)});
         // Color, intensity and range, one char each: a soft green that was dropped, and a pure blue that wasn't.
-        const blob = buildRoomBlob(encodeCurrentVoxelGrid(), [lamp("tinted", char(47) + char(8) + char(9)),
-            lamp("kept", char(87)), lamp("unset", undefined)], LAST_SIX_SATURATION_LIGHT_VERSION);
+        const blob = buildRoomBlob(encodeCurrentVoxelGrid(),
+            [lamp("tinted", char(47) + char(MAX_LAMP_INTENSITY) + char(MAX_LAMP_RANGE)),
+                lamp("kept", char(87)), lamp("unset", undefined)], LAST_SIX_SATURATION_LIGHT_VERSION);
         const {objectGroup} = decodeRoomBlob(blob);
         const colorOf = (object: AddObjectSignal) =>
             ColorPaletteMap[LIGHT_COLOR_PALETTE_NAME][LampObjectTypeConfig.util.getColorIndex(object)];
 
         const tinted = objectGroup.objectById["tinted"];
         expect(colorOf(tinted)).toBe("#c2ffc2");
-        expect(LampObjectTypeConfig.util.getIntensity(tinted)).toBe(8);
-        expect(LampObjectTypeConfig.util.getRange(tinted)).toBe(9);
+        expect(LampObjectTypeConfig.util.getIntensity(tinted)).toBe(MAX_LAMP_INTENSITY);
+        expect(LampObjectTypeConfig.util.getRange(tinted)).toBe(MAX_LAMP_RANGE);
         expect(colorOf(objectGroup.objectById["kept"])).toBe("#0000ff");
         expect(objectGroup.objectById["unset"].metadata[lightKey]).toBeUndefined();
 

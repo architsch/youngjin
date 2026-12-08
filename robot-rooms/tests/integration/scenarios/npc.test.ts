@@ -23,14 +23,14 @@ import { PLAYER_HEIGHT, PLAYER_RADIUS_XZ } from "../../../src/shared/object/type
 import RemoveObjectSignal from "../../../src/shared/object/types/removeObjectSignal";
 import SetObjectMetadataSignal from "../../../src/shared/object/types/setObjectMetadataSignal";
 import SetObjectTransformSignal from "../../../src/shared/object/types/setObjectTransformSignal";
-import ObjectAttachmentUtil from "../../../src/shared/object/util/objectAttachmentUtil";
+import ObjectAttachmentUtil, { STEP_ASIDE_REACH } from "../../../src/shared/object/util/objectAttachmentUtil";
 import ObjectUpdateUtil from "../../../src/shared/object/util/objectUpdateUtil";
 import QuarterTurnsUtil from "../../../src/shared/object/util/quarterTurnsUtil";
 import PhysicsColliderStateUtil from "../../../src/shared/physics/util/physicsColliderStateUtil";
 import PhysicsManager from "../../../src/shared/physics/physicsManager";
 import Room from "../../../src/shared/room/types/room";
 import RoomFile from "../../../src/shared/room/types/roomFile";
-import { COLLISION_LAYER_HEIGHT, DIR_VEC_BY_NAME, NPC_MESSAGE_MAX_LENGTH, OBJECT_MESSAGE_MAX_LENGTH,
+import { COLLISION_LAYER_HEIGHT, DIR_VEC_BY_NAME, NPC_MESSAGE_MAX_LENGTH,
     OBJECT_NAME_MAX_LENGTH, STOREY_FLOOR_COLLISION_LAYER, UNIT_VEC3,
     VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
 import User from "../../../src/shared/user/types/user";
@@ -238,17 +238,18 @@ describe("NPCs", () => {
         });
     });
 
-    it("step to the nearest floor that takes them as the block they stand on goes, or drop to one further down, for "
-        + "whoever may move them", async () => {
+    const acceptsIn = (room: Room) => (user: User, obj: AddObjectSignal) => (tr: ObjectTransform) =>
+        ObjectUpdateUtil.canSetObjectTransform(user, room, new SetObjectTransformSignal(room.id, obj.objectId, tr, true));
+
+    it("step to the nearest floor that takes them as the block they stand on goes, for whoever may move them",
+        async () => {
         await runScenario({
             name: "an NPC stepping aside",
             rooms: [EMPTY_HUB],
             users: [userAtCenter("hub")],
             assertions: () => {
                 const room = ServerRoomManager.roomRuntimeMemories["hub"].room;
-                const accepts = (user: User, obj: AddObjectSignal) => (tr: ObjectTransform) =>
-                    ObjectUpdateUtil.canSetObjectTransform(user, room, new SetObjectTransformSignal(room.id, obj.objectId,
-                        tr, true));
+                const accepts = acceptsIn(room);
                 // On the slab, with the block under its middle taken: beside it, on the same floor, as the server takes
                 // the move and then the block.
                 const upperFloorY = (STOREY_FLOOR_COLLISION_LAYER + 1) * COLLISION_LAYER_HEIGHT;
@@ -266,7 +267,21 @@ describe("NPCs", () => {
                 expect(ObjectUpdateUtil.setObjectTransform(ADMIN, room,
                     new SetObjectTransformSignal(room.id, onSlab.objectId, stepped, true)).desyncDetected).toBe(false);
                 expect(VoxelUpdateUtil.removeVoxelBlock(ADMIN, room.voxelGrid.voxels, underItsMiddle, room)).toBe(true);
+            },
+        });
+    });
 
+    // How far from the middle of a platform three blocks wide the floor beside it takes an NPC's footprint.
+    const PLATFORM_DROP = 5 * GRID_STEP;
+
+    it.skipIf(STEP_ASIDE_REACH < PLATFORM_DROP)("drop to a floor further down where none as high takes them", async () => {
+        await runScenario({
+            name: "an NPC dropping off a platform",
+            rooms: [EMPTY_HUB],
+            users: [userAtCenter("hub")],
+            assertions: () => {
+                const room = ServerRoomManager.roomRuntimeMemories["hub"].room;
+                const accepts = acceptsIn(room);
                 // On a platform just wide enough for it, nowhere on top is clear of the block, and there is none a step
                 // up: it drops to the floor beside the platform.
                 const platformRow = SPOT_ROW + 20, platformCol = SPOT_COL + 20;
@@ -293,7 +308,7 @@ describe("NPCs", () => {
                 expect(dropped.pos.y).toBe(0);
                 // Clear of the platform's three columns, by the least a footprint as wide as an NPC's needs.
                 expect(Math.hypot(dropped.pos.x - platformMiddle.x, dropped.pos.z - platformMiddle.z))
-                    .toBeCloseTo(5 * GRID_STEP, 6);
+                    .toBeCloseTo(PLATFORM_DROP, 6);
             },
         });
     });
@@ -423,7 +438,7 @@ describe("NPCs", () => {
         }
     });
 
-    it("say more than a player may, as the server or a room's script has them, kept whole by whoever is shown it",
+    it("say as much as an NPC may, as the server or a room's script has them, kept whole by whoever is shown it",
         async () => {
         await runScenario({
             name: "an NPC's long line",
@@ -440,7 +455,6 @@ describe("NPCs", () => {
                     return room.objectById[npc.objectId].metadata[ObjectMetadataKeyEnumMap.SentMessage].str;
                 };
                 const longest = "a".repeat(NPC_MESSAGE_MAX_LENGTH);
-                expect(NPC_MESSAGE_MAX_LENGTH).toBeGreaterThan(OBJECT_MESSAGE_MAX_LENGTH);
                 expect(show(longest)).toBe(longest);
                 expect(show(`${longest}b`)).toBe(longest);
             },

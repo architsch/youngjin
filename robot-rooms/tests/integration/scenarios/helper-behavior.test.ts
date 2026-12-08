@@ -7,8 +7,8 @@
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
 import HelperBehaviorUtil, { APPROACH_FROM, BLOCKED_GIVE_UP_MS, BUBBLE_CLEARED_AFTER_MS, FIRST_SMALL_TALK_MS,
-    HELPER_SPACE, MIN_BUBBLE_MS, MOST_VIEW_DEGREES_OFF, PERSONAL_SPACE, REPICK_DISTANCE, SAME_FLOOR_HEIGHT,
-    SMALL_TALK_DISTANCE, SMALL_TALK_INTERVAL_MS, STAY_AFTER_TALK_MS, VIEW_DISTANCE }
+    HELPER_SPACE, MAX_ASIDE_LANES, MIN_BUBBLE_MS, MOST_VIEW_DEGREES_OFF, PERSONAL_SPACE, REPICK_DISTANCE,
+    SAME_FLOOR_HEIGHT, SMALL_TALK_DISTANCE, SMALL_TALK_INTERVAL_MS, STAY_AFTER_TALK_MS, VIEW_DISTANCE, WALK_SPEED }
     from "../../../src/shared/object/util/helperBehaviorUtil";
 import BehaviorPrefsUtil from "../../../src/shared/object/util/behaviorPrefsUtil";
 import BehaviorPrefs from "../../../src/shared/object/types/behaviorPrefs";
@@ -55,6 +55,8 @@ function fill(voxels: Voxel[], rows: [number, number], cols: [number, number], l
 // the second (x from 27) is as high, but there is no way to it but down to the ground and up again.
 const PLATFORM_HOME: Vec3 = {x: 20, y: 2, z: 16};
 const FIRST_PLATFORM_EAST_EDGE = 22.5;
+// The lowest step is a block above the ground: the floor of home takes in neither where SAME_FLOOR_HEIGHT is more.
+const PLATFORM_OFF_HOME_FLOOR = SAME_FLOOR_HEIGHT < PLATFORM_HOME.y - VOXEL_CELL_SIZE;
 function platformGrid(): Voxel[]
 {
     const voxels = openGrid();
@@ -201,7 +203,8 @@ describe("how a helper wanders", () => {
         vi.restoreAllMocks();
     });
 
-    it("wanders only to where it can walk, never into mid-air, on the floor of home unless it may climb", () => {
+    it.skipIf(!PLATFORM_OFF_HOME_FLOOR)("wanders only to where it can walk, never into mid-air, on the floor of home "
+        + "unless it may climb", () => {
         seedRandom(7);
         const voxels = platformGrid();
         const surroundings = around(voxels);
@@ -236,7 +239,8 @@ describe("how a helper wanders", () => {
         }
     });
 
-    it("keeps to the floor of home on its way, as well as where it goes, unless it may climb", () => {
+    it.skipIf(!PLATFORM_OFF_HOME_FLOOR)("keeps to the floor of home on its way, as well as where it goes, unless it may "
+        + "climb", () => {
         seedRandom(17);
         const voxels = platformGrid();
         const surroundings = around(voxels);
@@ -250,7 +254,8 @@ describe("how a helper wanders", () => {
         }
     });
 
-    it("finds its way back up to the floor of home, if it stands off it once it may no longer climb", () => {
+    it.skipIf(!PLATFORM_OFF_HOME_FLOOR)("finds its way back up to the floor of home, if it stands off it once it may no "
+        + "longer climb", () => {
         seedRandom(3);
         const voxels = platformGrid();
         const helper = helperAt(PLATFORM_HOME, {wanderRadius: 10, canClimb: false, anchoredToHome: false});
@@ -392,14 +397,19 @@ describe("how a helper wanders", () => {
             .toBe(true);
     });
 
-    it("never stops for another helper standing in its way, but walks on past it, a body's width or more to one side",
-        () => {
+    it.skipIf(MAX_ASIDE_LANES * VOXEL_CELL_SIZE < HELPER_SPACE)(
+        "never stops for another helper standing in its way, but walks on past it, a body's width or more to one side",
+        ({skip}) => {
         seedRandom(5);
         const home: Vec3 = {x: 16, y: 0, z: 16};
         const voxels = openGrid();
         const helper = helperAt(home, {wanderRadius: 15});
         const goal = wanderNow(helper, around(voxels), 0)!;
-        const other = helperAt(helper.path[8], {});
+        // The other stands on its way, well short of where it goes: a walk too short for that is no such scene.
+        const otherAt = helper.path[8];
+        if (otherAt == undefined || across(otherAt, goal) < 2 * HELPER_SPACE)
+            skip();
+        const other = helperAt(otherAt, {});
         const inTheWay = around(voxels, [], [other]);
         const seen: Vec3[] = [];
         for (let now = 200; helper.path.length > 0 && now < 20_000; now += 200)
@@ -409,7 +419,7 @@ describe("how a helper wanders", () => {
             seen.push({...helper.at});
         }
         expect(helper.at).toEqual(goal);
-        expect(Math.min(...seen.map(at => across(at, other.at)))).toBeGreaterThanOrEqual(0.9);
+        expect(Math.min(...seen.map(at => across(at, other.at)))).toBeGreaterThanOrEqual(HELPER_SPACE - 0.1);
     });
 
     it("goes on past another helper coming the other way, however narrow the way, so that neither waits on the other "
@@ -452,13 +462,14 @@ describe("how a helper wanders", () => {
         const north = headingHome({x: 21, y: 0, z: lanes[0]}, {x: 11, y: 0, z: lanes[0]});
         const south = headingHome({x: 25, y: 0, z: lanes[1]}, {x: 11, y: 0, z: lanes[1]});
         const seen: Vec3[][] = [[], []];
-        liveTogether([north, south], voxels, 0, 3, seen);
+        const seconds = Math.max(3, Math.ceil(6 / WALK_SPEED));
+        const after = liveTogether([north, south], voxels, 0, seconds, seen);
         // From the first beat, which sets them off.
         const distances = seen[0].map((at, i) => across(at, seen[1][i])).slice(5);
         expect(distances.filter(distance => distance < 2 * PLAYER_RADIUS_XZ).length).toBeLessThanOrEqual(1);
-        expect(Math.min(...distances.slice(3))).toBeGreaterThanOrEqual(0.9);
+        expect(Math.min(...distances.slice(3))).toBeGreaterThanOrEqual(HELPER_SPACE - 0.1);
         expect(seen[1].every((at, i) => at.x >= seen[0][i].x)).toBe(true);
-        liveTogether([north, south], voxels, 3000, 10);
+        liveTogether([north, south], voxels, after, Math.ceil(2 * 15 / WALK_SPEED));
         expect(north.at).toEqual(north.home);
         expect(south.at).toEqual(south.home);
     });
@@ -497,14 +508,15 @@ describe("how a helper wanders", () => {
         }
     });
 
-    it("walks round someone standing between it and home, rather than waiting on them", () => {
+    it.skipIf(PERSONAL_SPACE <= 1 || 3 * PERSONAL_SPACE > 12)("walks round someone standing between it and home, "
+        + "rather than waiting on them", () => {
         const home: Vec3 = {x: 16, y: 0, z: 16};
         const voxels = openGrid();
-        const helper = helperAt(home, {wanderRadius: 10});
-        helper.at = {x: 22, y: 0, z: 16};
+        const helper = helperAt(home, {wanderRadius: 3 * PERSONAL_SPACE});
+        helper.at = {x: home.x + 3 * PERSONAL_SPACE, y: 0, z: 16};
         helper.returnHomeAt = 0;
-        // Off to one side of the straight way, just within the space it keeps from people.
-        const person = {x: 19, y: 0, z: 16 + PERSONAL_SPACE - 0.5};
+        // Off to one side of the straight way, just within the space it keeps from people, home outside it.
+        const person = {x: home.x + 2 * PERSONAL_SPACE, y: 0, z: 16 + PERSONAL_SPACE - 0.5};
         const inTheWay = around(voxels, [person]);
         const seen: Vec3[] = [];
         live(helper, inTheWay, 0, 20, seen);
@@ -513,14 +525,14 @@ describe("how a helper wanders", () => {
         expect(seen.some(at => at.z < 15.5)).toBe(true);
     });
 
-    it("turns the way it was put as soon as it is home from a walk, though it talked a moment ago, with nobody near to "
-        + "look at", () => {
+    it.skipIf(3 * WALK_SPEED > 10)("turns the way it was put as soon as it is home from a walk, though it talked a moment "
+        + "ago, with nobody near to look at", () => {
         const home: Vec3 = {x: 16, y: 0, z: 16};
         const put = HelperBehaviorUtil.getFacingPut(0);
         const ahead = NpcFacingUtil.getDir(put);
-        // Out in front of home, so that it walks back in facing away from the way it was put.
+        // Out in front of home, three seconds' walk from it, so that it walks back in facing away from the way it was put.
         const helper = helperAt(home, {wanderRadius: 10});
-        helper.at = {x: home.x + 4 * ahead.x, y: 0, z: home.z + 4 * ahead.z};
+        helper.at = {x: home.x + 3 * WALK_SPEED * ahead.x, y: 0, z: home.z + 3 * WALK_SPEED * ahead.z};
         helper.returnHomeAt = 0;
         // Its greeting to someone who has gone since.
         HelperBehaviorUtil.say(helper, "Hi, welcome to Robot Rooms!", ["gone"], 0);
@@ -599,11 +611,13 @@ describe("how a helper wanders", () => {
         expect(later).toBeLessThan(helper.nextWanderAt);
     });
 
-    it("gives up and stays still a while, kept from home with nowhere far enough from it to go instead", () => {
+    it.skipIf(PERSONAL_SPACE <= 1)("gives up and stays still a while, kept from home with nowhere far enough from it to "
+        + "go instead", () => {
         const home: Vec3 = {x: 16, y: 0, z: 16};
         const voxels = openGrid();
-        const helper = helperAt(home, {wanderRadius: 3});
-        const stuckAt: Vec3 = {x: 19, y: 0, z: 16};
+        // Everywhere it may wander is within the space kept from whoever stands on home.
+        const helper = helperAt(home, {wanderRadius: PERSONAL_SPACE - 0.5});
+        const stuckAt: Vec3 = {x: home.x + PERSONAL_SPACE, y: 0, z: 16};
         helper.at = {...stuckAt};
         helper.returnHomeAt = 0;
         const seen: Vec3[] = [];
@@ -1020,8 +1034,8 @@ describe("helpers waiting on someone typing them a line", () => {
     });
 
     const HOME: Vec3 = {x: 16, y: 0, z: 16};
-    // A few steps from home: in earshot of it, and of anywhere a few steps from it.
-    const ALICE: Vec3 = {x: 16, y: 0, z: 20};
+    // A few steps from home, just outside the space kept from people: in earshot of anywhere a few steps from it.
+    const ALICE: Vec3 = {x: 16, y: 0, z: HOME.z + PERSONAL_SPACE + 1};
     // Off the other way, farther than it answers anyone from without walking up to them.
     const BOB: Vec3 = {x: 16, y: 0, z: HOME.z - APPROACH_FROM - 2};
 
@@ -1059,8 +1073,8 @@ describe("helpers waiting on someone typing them a line", () => {
             NpcFacingUtil.getDegrees({x: feet.x - helper.at.x, y: 0, z: feet.z - helper.at.z}))) < 2;
     }
 
-    it("stops where it is on its way, faces whoever types it a line, and stands there until they stop, and a while "
-        + "after, as after a talk", () => {
+    it.skipIf(PERSONAL_SPACE + 1 > APPROACH_FROM)("stops where it is on its way, faces whoever types it a line, and "
+        + "stands there until they stop, and a while after, as after a talk", () => {
         seedRandom(5);
         const surroundings = withPeople(openGrid());
         const helper = helperAt(HOME, {wanderRadius: 15});

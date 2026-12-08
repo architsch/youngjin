@@ -41,8 +41,9 @@ const SocketsServer =
     init: (server: http.Server): void =>
     {
         io = new socketIO.Server(server, {
-            pingTimeout: 5000, // default: 20000
-            pingInterval: 10000, // default: 25000
+            // Socket.IO's defaults. Shorter ones cut off a phone that freezes the page for a moment in the background.
+            pingTimeout: 20000,
+            pingInterval: 25000,
             cors: {
                 // Same-origin setup: page at app.thingspool.net → socket at app.thingspool.net
                 origin: AddressUtil.getEnvDynamicURL(),
@@ -105,8 +106,8 @@ const SocketsServer =
                     });
                 }
 
-                socket.on("disconnect", async () => {
-                    console.log(`(SocketsServer) Client disconnected :: ${JSON.stringify(user)}`);
+                socket.on("disconnect", async (reason) => {
+                    console.log(`(SocketsServer) Client disconnected (${reason}) :: ${JSON.stringify(user)}`);
                     await UserSessionUtil.release(socketUserContext);
                 });
 

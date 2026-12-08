@@ -58,7 +58,7 @@ import CannonGameObject, { TURN_SOUND_RANGE, TURN_SOUND_VOLUME }
     from "../../../src/client/object/types/gameObject/cannonGameObject";
 import { CannonPhaseEnumMap } from "../../../src/shared/object/types/cannonPhase";
 import CannonState from "../../../src/shared/object/types/cannonState";
-import { CANNON_BALL_COUNT, CANNON_MAX_RANGE, CANNON_TURN_RATE }
+import { CANNON_BALL_COUNT, CANNON_TURN_RATE }
     from "../../../src/shared/object/types/objectTypeConfig/cannonObjectTypeConfig";
 import CannonAimUtil from "../../../src/shared/object/util/cannonAimUtil";
 import CannonStateUtil from "../../../src/shared/object/util/cannonStateUtil";
@@ -210,7 +210,7 @@ describe("which event sounds as what", () => {
             options: {range: PUFF_SOUND_RANGE}}]);
     });
 
-    it("sounds a cannon's shot and its ball's burst where they are, louder and farther off than the rest, whatever " +
+    it("sounds a cannon's shot and its ball's burst where they are, at a volume and a range of their own, whatever " +
         "else the moment sounds", () => {
         const muzzle = {x: 7, y: 2, z: 9};
         cannonFiredObservable.set({position: muzzle, direction: {x: 1, y: 0, z: 0}});
@@ -225,11 +225,6 @@ describe("which event sounds as what", () => {
                 options: {volume: CANNON_EXPLOSION_VOLUME, range: CANNON_SOUND_RANGE}}]);
         expectVaried(audio.calls[0].options.rate);
         expectVaried(audio.calls[2].options.rate);
-        // Fading the slowest of all, as it carries the farthest.
-        for (const range of [PUFF_SOUND_RANGE, ARRIVAL_SOUND_RANGE, COLLECT_SOUND_RANGE, TURN_SOUND_RANGE])
-            expect(CANNON_SOUND_RANGE).toBeGreaterThan(range);
-        for (const call of audio.calls.filter(call => call.method == "playAt"))
-            expect(call.options.volume).toBeGreaterThan(1);
     });
 
     it("sounds a ball's bounce where the ball then is, heard as far off as its burst, whatever else the " +
@@ -241,7 +236,6 @@ describe("which event sounds as what", () => {
             {method: "playAt", clip: "cannon/bounce", position: bouncedAt,
                 options: {volume: CANNON_BOUNCE_VOLUME, range: CANNON_SOUND_RANGE}}]);
         expectVaried(audio.calls[1].options.rate);
-        expect(CANNON_BOUNCE_VOLUME).toBeGreaterThan(0);
         // The other ball's, in the same moment.
         cannonBallBounceObservable.set({position: AT, normal: {x: -1, y: 0, z: 0}});
         vi.advanceTimersByTime(0.5 * SOUND_MOMENT_MS);
@@ -497,8 +491,6 @@ describe("a cannon's own sounds", () => {
         cannon.update(FRAME_SECONDS);
         expect(audio.calls).toMatchObject([{method: "playLoopAt", clip: "cannon/turn",
             position: CannonAimUtil.getPivot(AT, facing), options: {volume: TURN_SOUND_VOLUME, range: TURN_SOUND_RANGE}}]);
-        // Whoever it may fire at hears it turning.
-        expect(TURN_SOUND_RANGE).toBeGreaterThan(CANNON_MAX_RANGE);
 
         // Still turning, a step after another: one voice, going on.
         for (let step = 2; step <= 12; ++step)

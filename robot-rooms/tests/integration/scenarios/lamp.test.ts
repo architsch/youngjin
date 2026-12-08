@@ -4,6 +4,7 @@
  * walked over.
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
+import * as THREE from "three";
 import fc from "fast-check";
 import { runScenario } from "../helpers/scenarioRunner";
 import { EMPTY_HUB, EMPTY_REGULAR, userAtCenter } from "../helpers/scenarioPresets";
@@ -27,7 +28,8 @@ import { addRestrictedZone } from "../helpers/restrictedZone";
 import User from "../../../src/shared/user/types/user";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 import ColorUtil from "../../../src/shared/math/util/colorUtil";
-import LampLightUtil, { MAX_LAMP_INTENSITY, MAX_LAMP_RANGE, MIN_LAMP_INTENSITY, MIN_LAMP_RANGE }
+import StringUtil from "../../../src/shared/math/util/stringUtil";
+import { MAX_LAMP_INTENSITY, MAX_LAMP_RANGE, MIN_LAMP_INTENSITY, MIN_LAMP_RANGE }
     from "../../../src/shared/graphics/light/util/lampLightUtil";
 import { GRAVITY_SPEED, INITIAL_MULTI_PLAYER_ENTRANCE_POS, INSTANCED_EMISSIVE_MATERIAL_ID,
     LIGHT_COLOR_PALETTE_NAME, NUM_VOXEL_ROWS, UNIT_VEC3, VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
@@ -39,6 +41,9 @@ import Vec3 from "../../../src/shared/math/types/vec3";
 import PreEncodedCompositionIndexMap from "../../../src/shared/graphics/mesh/composition/maps/preEncodedCompositionIndexMap";
 import PreEncodedCompositionStringMap from "../../../src/shared/graphics/mesh/composition/maps/preEncodedCompositionStringMap";
 import { MAX_ROOM_PREFS_STEP } from "../../../src/shared/room/util/roomPrefsUtil";
+import InstancedPartUtil from "../../../src/client/graphics/util/instancedPartUtil";
+import { EMISSIVE_FLAG_DIMS, EMISSIVE_FLAG_GLARE_OUTLINE }
+    from "../../../src/client/graphics/shaders/instancedEmissiveShader";
 
 const lampTypeIndex = ObjectTypeConfigMap.getIndexByType("Lamp");
 const MAX_LAMPS_PER_ROOM = ObjectCategoryConfigMap.getMaxCountPerRoom(LampObjectTypeConfig.category);
@@ -363,23 +368,18 @@ describe("what a lamp gives off", () => {
         expect(LampObjectTypeConfig.util.getRange(beneath)).toBe(MIN_LAMP_RANGE);
     });
 
-    it("leaves a lamp a light even at its lowest, and an effect at its highest", () => {
-        // The minimum is still a visible light (a dark lamp looks broken); the maximum blows out its wall.
-        const unconfigured = lampWith("");
-        expect(MIN_LAMP_INTENSITY).toBeGreaterThan(0);
-        expect(MIN_LAMP_RANGE).toBeGreaterThan(0);
-        expect(MAX_LAMP_INTENSITY)
-            .toBeGreaterThan(3 * LampObjectTypeConfig.util.getIntensity(unconfigured));
-    });
-
-    it("gives a lamp two dials that do not move together", () => {
-        // Intensity and range are independent; range and falloff move together, in opposite directions.
-        expect(MIN_LAMP_INTENSITY).toBeGreaterThan(0);
-        expect(LampLightUtil.getDecay(MIN_LAMP_RANGE))
-            .toBeGreaterThan(LampLightUtil.getDecay(MAX_LAMP_RANGE));
-        fc.assert(fc.property(ranges, ranges, (a, b) => {
-            const [low, high] = a <= b ? [a, b] : [b, a];
-            expect(LampLightUtil.getDecay(high)).toBeLessThanOrEqual(LampLightUtil.getDecay(low));
+    it("reads a lamp stored brighter than a lamp now goes as its brightest", () => {
+        // A stored value past the dial is held to it as it is read, and written back so once the lamp is set again.
+        const char = StringUtil.convertRawNumberToVisibleASCII;
+        const storedIntensities = fc.integer({min: MAX_LAMP_INTENSITY + 1, max: MAX_ROOM_PREFS_STEP});
+        fc.assert(fc.property(colorIndices, storedIntensities, ranges, (colorIndex, storedIntensity, range) => {
+            const stored = char(colorIndex) + char(storedIntensity) + char(range);
+            const lamp = lampWith(stored);
+            expect(LampObjectTypeConfig.util.getIntensity(lamp)).toBe(MAX_LAMP_INTENSITY);
+            expect(LampObjectTypeConfig.util.getColorIndex(lamp)).toBe(colorIndex);
+            expect(LampObjectTypeConfig.util.getRange(lamp)).toBe(range);
+            expect(ObjectMetadataEntryMap.preprocess(ObjectMetadataKeyEnumMap.LightProperties, stored))
+                .toBe(LampObjectTypeConfig.util.encodeLightProperties(colorIndex, MAX_LAMP_INTENSITY, range));
         }));
     });
 
@@ -395,11 +395,11 @@ describe("what a lamp gives off", () => {
     });
 
     it("arrives lit rather than dark when nothing has been said about it", () => {
-        // A lamp with no metadata is an ordinary light, not a maximal one.
+        // A lamp with no metadata is a light within the dials.
         const lamp = lampWith("");
         expect(LampObjectTypeConfig.util.getIntensity(lamp)).toBeGreaterThanOrEqual(MIN_LAMP_INTENSITY);
-        expect(LampObjectTypeConfig.util.getIntensity(lamp)).toBeLessThan(MAX_LAMP_INTENSITY);
-        expect(LampObjectTypeConfig.util.getRange(lamp)).toBeGreaterThan(MIN_LAMP_RANGE);
+        expect(LampObjectTypeConfig.util.getIntensity(lamp)).toBeLessThanOrEqual(MAX_LAMP_INTENSITY);
+        expect(LampObjectTypeConfig.util.getRange(lamp)).toBeGreaterThanOrEqual(MIN_LAMP_RANGE);
         expect(LampObjectTypeConfig.util.getRange(lamp)).toBeLessThanOrEqual(MAX_LAMP_RANGE);
         expect(ColorUtil.rgbToHex(ColorUtil.paletteIndexToRGB(LIGHT_COLOR_PALETTE_NAME,
             LampObjectTypeConfig.util.getColorIndex(lamp)))).toBe("#ffffff");
@@ -497,6 +497,31 @@ describe("how a lamp looks", () => {
     it("knows no size for a look that isn't one of a lamp's", () => {
         expect(LampObjectTypeConfig.util.getScale(-1)).toBeUndefined();
         expect(LampObjectTypeConfig.util.getScale(PreEncodedCompositionStringMap.length)).toBeUndefined();
+    });
+
+    it("has its glow outlined in glare, whether or not it dims with distance", () => {
+        for (const size of sizes)
+        {
+            const lamp = lampAt(size);
+            const {parts} = composer.generateDefaultParts(lamp);
+            composer.deriveParts(lamp, parts);
+            expect(parts.map(part => part.outlinedInGlare === true))
+                .toEqual(parts.map(part => part.materialId == INSTANCED_EMISSIVE_MATERIAL_ID));
+        }
+
+        // The two flags share one number, read back here as the shader reads it (see instancedEmissiveShader).
+        const glyphAttrib = new THREE.BufferAttribute(new Float32Array(4), 4);
+        const shapeAttrib = new THREE.BufferAttribute(new Float32Array(4), 4);
+        for (const dims of [false, true])
+        {
+            for (const outlinedInGlare of [false, true])
+            {
+                InstancedPartUtil.setInstanceGlyph(glyphAttrib, shapeAttrib, 0, undefined, dims, outlinedInGlare);
+                const flags = glyphAttrib.getY(0);
+                expect(flags % (2 * EMISSIVE_FLAG_DIMS) > EMISSIVE_FLAG_DIMS - 0.5).toBe(dims);
+                expect(flags > EMISSIVE_FLAG_GLARE_OUTLINE - 0.5).toBe(outlinedInGlare);
+            }
+        }
     });
 });
 

@@ -163,9 +163,10 @@ async function buildMeshes(encoded: string, root: THREE.Object3D): Promise<THREE
                     part.mouldingColor.x, part.mouldingColor.y, part.mouldingColor.z,
                     part.mouldingThickness, part.mouldingIsConvex);
             }
-            // A thumbnail is seen from wherever it is drawn, so nothing in it dims with distance.
+            // A thumbnail is seen from wherever it is drawn, in no room's light, so nothing in it dims with distance
+            // or is outlined in glare.
             InstancedPartUtil.setInstanceRust(rustAttrib, instanceId, part.rust ?? 0);
-            InstancedPartUtil.setInstanceGlyph(glyphAttrib, glyphShapeAttrib, instanceId, part.glyph, false);
+            InstancedPartUtil.setInstanceGlyph(glyphAttrib, glyphShapeAttrib, instanceId, part.glyph, false, false);
         });
         meshes.push(mesh);
     }

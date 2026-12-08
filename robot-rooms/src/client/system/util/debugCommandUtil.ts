@@ -32,7 +32,7 @@ const PET_NEED_NAMES: (keyof PetNeeds)[] = ["health", "energy", "anger", "horror
 // "petscale NAME P": the pets of that name, whatever its case, are drawn P percent as wide from side to side, held to
 // this range (see petDrawnWidthsObservable).
 const PET_WIDTH_COMMAND_PATTERN = /^petscale\s+(.+?)\s+(\d+(?:\.\d+)?)$/;
-const PET_WIDTH_PERCENT_RANGE = [1, 1000];
+export const PET_WIDTH_PERCENT_RANGE = [1, 1000];
 // "spawn pets", or "spawn pets N": pets of random natures put down around the user for nothing, CHEAT_PETS of them or N;
 // and "despawn pets": all of theirs taken away again (see PetCheatUtil).
 const SPAWN_PETS_COMMAND_PATTERN = /^spawn pets(?:\s+(\d+))?$/;

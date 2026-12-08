@@ -5,9 +5,9 @@ export const viewScalePerWheelNotch = 1.15;
 
 // Wheel pixels per notch. Trackpads send small continuous deltas (and pinch as ctrl+wheel), which the
 // continuous reading handles.
-const wheelPixelsPerNotch = 100;
-const wheelLinesPerNotch = 3;
-const wheelPagesPerNotch = 1;
+export const wheelPixelsPerNotch = 100;
+export const wheelLinesPerNotch = 3;
+export const wheelPagesPerNotch = 1;
 
 // Caps huge deltas (free-spinning wheels, fast scrolling).
 const maxWheelNotchesPerEvent = 3;

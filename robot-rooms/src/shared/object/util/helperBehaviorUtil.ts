@@ -55,7 +55,7 @@ export const BUBBLE_NOTICE_MS = 1000;
 export const BUBBLE_MS_PER_CHAR = 80;
 export const BUBBLE_CLEARED_AFTER_MS = 20_000;
 // A stroll, in world units a second.
-const WALK_SPEED = 2;
+export const WALK_SPEED = 2;
 // Where it goes, idly or part of the way to meet someone it answers from farther off than APPROACH_FROM (to stop
 // MEETING_DISTANCE short of them), is within its wander radius of home (see BehaviorPrefs). It never walks up closer
 // than PERSONAL_SPACE to anyone, so that its bubble keeps in their view.
@@ -67,7 +67,7 @@ export const PERSONAL_SPACE = 3;
 // floor there allows (see getAside).
 export const HELPER_SPACE = 1;
 const PASSING_LOOKAHEAD = 3;
-const MAX_ASIDE_LANES = 2;
+export const MAX_ASIDE_LANES = 2;
 // The most of its pace it walks at while it lets another helper walking its way go first (see getStride).
 const YIELDING_PACE = 0.5;
 // Its ways are planned a cell farther off from people than that, since a step between two vertices just clear of
@@ -75,7 +75,7 @@ const YIELDING_PACE = 0.5;
 const PLANNED_SPACE = PERSONAL_SPACE + VOXEL_CELL_SIZE;
 // Where it wanders to is at least this share of its radius from where it stands. Kept from going there (or home) this
 // long, it wanders off at once to somewhere at least REPICK_DISTANCE from there instead, or as far as its radius allows.
-const MIN_WANDER_SHARE = 0.4;
+export const MIN_WANDER_SHARE = 0.4;
 export const BLOCKED_GIVE_UP_MS = 2000;
 export const REPICK_DISTANCE = 2 * PERSONAL_SPACE;
 // Its way anywhere is looked for out to a walk this many times as long as the farthest it may go, and a little more.

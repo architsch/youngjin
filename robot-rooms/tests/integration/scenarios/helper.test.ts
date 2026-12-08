@@ -2036,13 +2036,11 @@ describe("helpers", () => {
             `(knows how to play) hi there, I'm ${person.user.userName}!`));
     });
 
-    it("keeps to an agent's hourly limit, lower than a person's, telling it so (not at every line), and renews it the "
-        + "next hour", async () => {
+    it("keeps to an agent's hourly limit, telling it so (not at every line), and renews it the next hour", async () => {
         const mira = standNpc(FIRST_HUB_ID, "Mira");
         await live(1);
         const agent = await registerAndAttend("Endless-Agent", "10.9.9.6");
         await live(10);
-        expect(HELPER_MAX_REPLIES_PER_AGENT_PER_HOUR).toBeLessThan(HELPER_MAX_REPLIES_PER_PERSON_PER_HOUR);
 
         // Each line is answered once the last answer has been up long enough to read.
         const perLine = Math.ceil(MIN_BUBBLE_MS / 1000) + 1;

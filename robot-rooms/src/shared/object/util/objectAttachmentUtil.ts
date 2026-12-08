@@ -23,7 +23,7 @@ const FACE_PLANE_STEP = VOXEL_CELL_SIZE;
 const EDGE_EPSILON = 0.01;
 
 // How far across a floor an object that steps aside looks for a spot (see findSpotSteppingAside), in world units.
-const STEP_ASIDE_REACH = 2;
+export const STEP_ASIDE_REACH = 2;
 
 const ObjectAttachmentUtil =
 {

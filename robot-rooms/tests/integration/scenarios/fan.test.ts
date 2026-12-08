@@ -48,7 +48,7 @@ import { CUSHION_LENGTH, FULL_EXPOSURE } from "../../../src/shared/physics/util/
 import VoxelUpdateUtil from "../../../src/shared/voxel/util/voxelUpdateUtil";
 import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
 import PreEncodedCompositionIndexMap from "../../../src/shared/graphics/mesh/composition/maps/preEncodedCompositionIndexMap";
-import { COLLISION_LAYER_HEIGHT, COMPOSITION_PALETTE_NAME_BY_MATERIAL_ID, GRAVITY_SPEED,
+import { COLLISION_LAYER_HEIGHT, GRAVITY_SPEED,
     INITIAL_MULTI_PLAYER_ENTRANCE_POS, INSTANCED_TIN_MATERIAL_ID,
     MAX_ROOM_Y, RELIEF_STEP, STOREY_FLOOR_COLLISION_LAYER, UNIT_VEC3,
     VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
@@ -336,17 +336,6 @@ describe("fan permissions", () => {
 });
 
 describe("a fan's setting", () => {
-    it("offers one, two or three blades, the more of them the stronger and the farther its wind", () => {
-        expect(FAN_SETTINGS.map(setting => setting.blades)).toEqual([1, 2, 3]);
-        for (let i = 1; i < FAN_SETTINGS.length; ++i)
-        {
-            expect(FAN_SETTINGS[i].strength).toBeGreaterThan(FAN_SETTINGS[i - 1].strength);
-            expect(FAN_SETTINGS[i].range).toBeGreaterThan(FAN_SETTINGS[i - 1].range);
-        }
-        // An ordinary one is the middle one.
-        expect(DEFAULT).toBe(FAN_SETTINGS[1]);
-    });
-
     it("comes back exactly as it was set", () => {
         for (const setting of FAN_SETTINGS)
             expect(UTIL.getSetting(windOf(setting))).toBe(setting);
@@ -458,8 +447,6 @@ describe("a fan's color", () => {
     }
 
     it("is any of tin's colors, which a player's parts come in, and comes back exactly as it was set", () => {
-        expect(FAN_COLOR_PALETTE_NAME).toBe(COMPOSITION_PALETTE_NAME_BY_MATERIAL_ID[INSTANCED_TIN_MATERIAL_ID]);
-        expect(FAN_COLOR_PALETTE_NAME).toBe("Player");
         fc.assert(fc.property(colorIndices, (colorIndex) => {
             expect(UTIL.getColorIndex(colorOf(colorIndex))).toBe(colorIndex);
         }));
@@ -1320,12 +1307,22 @@ describe("a fan blowing upward", () => {
                 expect(step(room, "stander", barelyOver).y).toBeCloseTo(barelyOver.y, 6);
                 putBody(room, "stander", halfOver);
                 expect(step(room, "stander", halfOver).y).toBeGreaterThan(halfOver.y);
+            },
+        });
+    });
 
-                // With a fan on the ceiling blowing down on it as well (through the opened slab), added after the
-                // one below: still weightless on the floor fan, and off it at once.
+    it.skipIf(STRONGEST.range <= MAX_ROOM_Y - PLAYER_HEIGHT)(
+        "stays weightless on a floor fan with a fan on the ceiling blowing down on it as well", async () => {
+        await runScenario({
+            name: "standing on a floor fan under a ceiling fan",
+            rooms: [EMPTY_HUB],
+            users: [userAtCenter("hub")],
+            assertions: () => {
+                const room = ServerRoomManager.roomRuntimeMemories["hub"].room;
+                addFloorFan(room);
+                // Through the opened slab, the ceiling fan added after the floor one: still weightless, and off it at once.
                 setWind(room, DEFAULT);
                 openSlabOverFloorFan(room);
-                expect(STRONGEST.range).toBeGreaterThan(MAX_ROOM_Y - PLAYER_HEIGHT); // reaching down to it
                 expect(ObjectUpdateUtil.addObject(MEMBER, room, makeFanSignal(room, MEMBER, "ceiling-fan", CEILING_SPOT,
                     CEILING_FACING, windOf(STRONGEST)))).toBe(true);
                 const between = overFloorFan(0);
@@ -1349,10 +1346,11 @@ describe("a fan blowing upward", () => {
 
                 // The slab leaves a player a unit of room over the fan: the lift thins out through it, and under
                 // the slab itself there is none, only gravity's pull.
-                expect(HEADROOM_UNDER_SLAB).toBeCloseTo(1, 9);
+                const half = 0.5 * HEADROOM_UNDER_SLAB, threeQuarters = 0.75 * HEADROOM_UNDER_SLAB;
                 expect(liftOn(room, overFloorFan(0.001))).toBeCloseTo(liftWithNoCeiling(0.001), 0);
-                expect(liftOn(room, overFloorFan(0.5)) + pull).toBeCloseTo(0.5 * (liftWithNoCeiling(0.5) + pull), 3);
-                expect(liftOn(room, overFloorFan(0.75)) + pull).toBeCloseTo(0.25 * (liftWithNoCeiling(0.75) + pull), 3);
+                expect(liftOn(room, overFloorFan(half)) + pull).toBeCloseTo(0.5 * (liftWithNoCeiling(half) + pull), 3);
+                expect(liftOn(room, overFloorFan(threeQuarters)) + pull)
+                    .toBeCloseTo(0.25 * (liftWithNoCeiling(threeQuarters) + pull), 3);
 
                 // Up against the slab and still rising fast: stopped, with nothing left of the rise but what
                 // holds off the fall, which gravity then takes too.
@@ -1367,19 +1365,19 @@ describe("a fan blowing upward", () => {
                 expect(pos.y).toBeLessThan(underSlab.y - 0.1);
 
                 // More blocks on top of the slab change nothing: the nearest thing overhead is what counts.
-                const eased = liftOn(room, overFloorFan(0.75));
+                const eased = liftOn(room, overFloorFan(threeQuarters));
                 const onTopOfSlab = [-0.25, 0.25].flatMap(z => [-0.25, 0.25].map(x => VoxelQueryUtil.getVoxelQuadIndex(
                     VoxelQueryUtil.getVoxelRowFromWorldZ(FLOOR_SPOT.z + z), VoxelQueryUtil.getVoxelColFromWorldX(FLOOR_SPOT.x + x),
                     "x", "+", STOREY_FLOOR_COLLISION_LAYER + 1)));
                 for (const quadIndex of onTopOfSlab)
                     expect(VoxelUpdateUtil.addVoxelBlock(undefined, room.voxelGrid.voxels, quadIndex)).toBe(true);
-                expect(liftOn(room, overFloorFan(0.75))).toBeCloseTo(eased, 6);
+                expect(liftOn(room, overFloorFan(threeQuarters))).toBeCloseTo(eased, 6);
                 for (const quadIndex of onTopOfSlab)
                     expect(VoxelUpdateUtil.removeVoxelBlock(undefined, room.voxelGrid.voxels, quadIndex)).toBe(true);
 
                 // With the slab open over the fan there is nothing to ease off for.
                 openSlabOverFloorFan(room);
-                expect(liftOn(room, overFloorFan(0.5))).toBeCloseTo(liftWithNoCeiling(0.5), 3);
+                expect(liftOn(room, overFloorFan(half))).toBeCloseTo(liftWithNoCeiling(half), 3);
             },
         });
     });

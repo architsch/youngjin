@@ -16,7 +16,7 @@ const LampLightUtil =
 // Minimum is still a visible light (lamps are never "off"). The maximum intentionally exceeds normal
 // lighting for dramatic blown-out effects (see LIGHT_BLOCK_MAP_MAX_BRIGHTNESS).
 export const MIN_LAMP_INTENSITY = 1;
-export const MAX_LAMP_INTENSITY = 12;
+export const MAX_LAMP_INTENSITY = 8;
 
 // Reach in blocks, from a small pool to a room-length wash.
 export const MIN_LAMP_RANGE = 3;

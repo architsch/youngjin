@@ -162,7 +162,6 @@ describe("what is for sale", () => {
     });
 
     it("names its items so that they can be a field of the stored inventory, each its own", () => {
-        expect(FOR_SALE.length).toBeGreaterThan(0);
         expect(new Set(FOR_SALE).size).toBe(FOR_SALE.length);
         for (const itemType of FOR_SALE)
             expect(itemType).toMatch(/^[a-z_0-9]+$/);

@@ -179,7 +179,8 @@ describe("label atlas allocation", () => {
         }), {numRuns: 300});
 
         // The largest labels all at once, the tightest case.
-        const largest = {numCols: toCells(3.5), numRows: toCells(3.5)};
+        const largestSize = ObjectScaleUtil.getObjectSize(labelTypeIndex, {...labelScaling.maxScale, z: 1});
+        const largest = {numCols: toCells(largestSize.x), numRows: toCells(largestSize.y)};
         expect(packLargestFirst([...Array(numLabels).fill(largest), ...Array(numDoors).fill(doorPlate)])
             .every(region => region != undefined)).toBe(true);
     });
@@ -621,7 +622,7 @@ describe("label lettering layout", () => {
     it("starts a new line at every line break, keeping a blank line between lines but none at the ends", () => {
         for (const autoSize of [true, false])
         {
-            const {lines} = layOut("\none\n\ntwo three\n", 1000, 1000, autoSize, 20);
+            const {lines} = layOut("\none\n\ntwo three\n", 100_000, 1000, autoSize, 20);
             expect(lines, `autoSize ${autoSize}`).toEqual(["one", "", "two three"]);
         }
     });

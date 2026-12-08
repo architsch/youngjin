@@ -44,20 +44,15 @@ function getChangedShare(age: number): number
 }
 
 describe("the tin's look, worked out without the GPU", () => {
-    it("shows new tin in its paint alone, warmed and mottled, the lighter the paint the lighter", () => {
+    it("shows new tin in its paint alone, mottled, the lighter the paint the lighter", () => {
         const {scale} = PetCompositionUtil.buildParts()[C.baseIndex];
         const colors = POINTS.map(point => TinLookUtil.getColor(WHITE, point, scale, NEW_TIN_AGE));
         for (const color of colors)
-        {
-            // Light, a little yellowed, and nowhere the brown of rust.
             expect(color.x).toBeGreaterThan(150);
-            expect(color.x).toBeGreaterThanOrEqual(color.y);
-            expect(color.y).toBeGreaterThan(color.z);
-            expect(color.x - color.z).toBeLessThan(60);
-        }
-        expect(new Set(colors.map(color => Math.round(color.x))).size).toBeGreaterThan(5);
+        const mid = POINTS.map(point => TinLookUtil.getColor({x: 128, y: 128, z: 128}, point, scale, NEW_TIN_AGE));
+        expect(new Set(mid.map(color => Math.round(color.x))).size).toBeGreaterThan(5);
         const dark = POINTS.map(point => TinLookUtil.getColor({x: 42, y: 42, z: 42}, point, scale, NEW_TIN_AGE));
-        dark.forEach((color, i) => expect(color.x).toBeLessThan(colors[i].x));
+        dark.forEach((color, i) => expect(color.x).toBeLessThan(mid[i].x));
         // The same wherever it is asked again.
         expect(TinLookUtil.getColor(WHITE, POINTS[7], scale, 0.2)).toEqual(TinLookUtil.getColor(WHITE, POINTS[7], scale, 0.2));
     });

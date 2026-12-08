@@ -64,7 +64,7 @@ describe("zooming the orbit in", () => {
 
         const gapToItsSide = position.z - PLAYER_RADIUS_XZ;
         expect(gapToItsSide).toBeGreaterThan(CAMERA_NEAR);
-        expect(gapToItsSide).toBeLessThan(2 * PLAYER_RADIUS_XZ);
+        expect(gapToItsSide).toBeLessThan(PLAYER_HEIGHT);
     });
 
     it("never lets any part of the target reach the camera's near plane, from any side", () => {

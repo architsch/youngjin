@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import EmissiveGlyph from "../../../shared/graphics/mesh/composition/types/emissiveGlyph";
 import { EMISSIVE_ANIMATION_BLINK, EMISSIVE_ANIMATION_DROOP, EMISSIVE_ANIMATION_FLICKER, EMISSIVE_ANIMATION_STEP,
-    EMISSIVE_KIND_BATTERY, EMISSIVE_KIND_FACE } from "../shaders/instancedEmissiveShader";
+    EMISSIVE_FLAG_DIMS, EMISSIVE_FLAG_GLARE_OUTLINE, EMISSIVE_KIND_BATTERY, EMISSIVE_KIND_FACE }
+    from "../shaders/instancedEmissiveShader";
 
 const tempObj = new THREE.Object3D();
 const vec3Temp = new THREE.Vector3();
@@ -61,14 +62,14 @@ const InstancedPartUtil =
         return true;
     },
 
-    // What an "InstancedEmissive" instance draws, and whether it dims with distance (see instancedEmissiveShader):
-    // whether that changed it. No glyph is the instance's plain color.
+    // What an "InstancedEmissive" instance draws, whether it dims with distance and whether it is outlined in glare
+    // (see instancedEmissiveShader): whether that changed it. No glyph is the instance's plain color.
     setInstanceGlyph: (glyphAttrib: THREE.BufferAttribute, shapeAttrib: THREE.BufferAttribute, instanceId: number,
-        glyph: EmissiveGlyph | undefined, dims: boolean): boolean =>
+        glyph: EmissiveGlyph | undefined, dims: boolean, outlinedInGlare: boolean): boolean =>
     {
         const values = glyphValuesTemp;
         values.fill(0);
-        values[1] = dims ? 1 : 0;
+        values[1] = (dims ? EMISSIVE_FLAG_DIMS : 0) + (outlinedInGlare ? EMISSIVE_FLAG_GLARE_OUTLINE : 0);
         values[3] = 1;
         if (glyph?.kind == "face")
         {

@@ -218,6 +218,16 @@ here blocks the commit regardless of anything else.
 npm run test:integration
 ```
 
+Every test file the pass added to or changed is then run through the tweak check, which runs it with
+the constants it loads at other values and names each one a test fails for. A test that passes only
+at a constant's present value stops a later commit that changes nothing but that value, which the rule
+**a tweaked constant fails no test**, in full at
+[`../../rules/tests-and-constants.md`](../../rules/tests-and-constants.md), forbids:
+
+```bash
+npm run test:tweaks -- --tests <file>
+```
+
 Note that Vitest transpiles without type-checking, so a type error in a test file surfaces as a
 runtime failure or not at all. The type gate for `src/` is the build, which is what CI runs; the
 tests, with the dev tools they import, are type-checked by a config of their own, which the

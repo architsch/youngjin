@@ -333,7 +333,10 @@ export default class InstancedMeshComposer extends GameObjectComponent
             else if (part.materialId == INSTANCED_TIN_MATERIAL_ID)
                 this.instancedMeshGraphics.updateInstanceRust(instancedMeshId, instanceId, part.rust ?? 0);
             else if (part.materialId == INSTANCED_EMISSIVE_MATERIAL_ID)
-                this.instancedMeshGraphics.updateInstanceGlyph(instancedMeshId, instanceId, part.glyph, part.dims == true);
+            {
+                this.instancedMeshGraphics.updateInstanceGlyph(instancedMeshId, instanceId, part.glyph,
+                    part.dims == true, part.outlinedInGlare == true);
+            }
         }
 
         // Return obsolete instances

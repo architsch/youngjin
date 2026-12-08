@@ -171,7 +171,11 @@ function createInstancedEmissiveMaterial(p: InstancedEmissiveMaterialParams): TH
     newMaterial.polygonOffset = true;
     newMaterial.polygonOffsetFactor = -2;
     newMaterial.polygonOffsetUnits = -2;
-    newMaterial.onBeforeCompile = installInstancedEmissiveShader;
+    newMaterial.onBeforeCompile = (shader) =>
+    {
+        LightBlockMapMaterialUtil.bindColorUniform(shader);
+        installInstancedEmissiveShader(shader);
+    };
     return newMaterial;
 }
 

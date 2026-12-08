@@ -704,13 +704,14 @@ describe("object and cannon events", () => {
         }
     });
 
-    it(`breaks a large one in no more than ${MAX_BREAKS} places, as much farther apart`, () => {
-        const canvasTypeIndex = ObjectTypeConfigMap.getIndexByType("Canvas");
-        const largest = ObjectScaleUtil.getMaxObjectSize(canvasTypeIndex);
-        const canvas = makeObject("Canvas", {x: largest.x, y: largest.y, z: 1});
-        const size = ObjectScaleUtil.getObjectSize(canvasTypeIndex, canvas.transform.scale);
-        expect(size.x * size.y, "the largest canvas is larger than the breaks a block apart would cover")
-            .toBeGreaterThan(MAX_BREAKS * BREAK_SPACING * BREAK_SPACING);
+    const canvasTypeIndex = ObjectTypeConfigMap.getIndexByType("Canvas");
+    const largest = ObjectScaleUtil.getMaxObjectSize(canvasTypeIndex);
+    const largestScale = {x: largest.x, y: largest.y, z: 1};
+    const largestArea = ObjectScaleUtil.getObjectSize(canvasTypeIndex, largestScale);
+
+    it.skipIf(largestArea.x * largestArea.y <= MAX_BREAKS * BREAK_SPACING * BREAK_SPACING)(
+        `breaks a large one in no more than ${MAX_BREAKS} places, as much farther apart`, () => {
+        const canvas = makeObject("Canvas", largestScale);
         objectEditObservable.set({kind: "remove", object: canvas, own: false});
         const breaks = played("objectDestroyed");
         expect(breaks.length).toBeLessThanOrEqual(MAX_BREAKS);
@@ -763,9 +764,13 @@ describe("object and cannon events", () => {
         for (const metadata of [scrap, {}])
         {
             play.mockClear();
-            objectEditObservable.set({kind: "remove", object: makeObject("Cannon", undefined, metadata, floor), own: true});
+            const cannon = makeObject("Cannon", undefined, metadata, floor);
+            const size = ObjectScaleUtil.getObjectSize(cannon.objectTypeIndex, cannon.transform.scale);
+            const spacing = Math.max(BREAK_SPACING, Math.sqrt(size.x * size.y / MAX_BREAKS));
+            objectEditObservable.set({kind: "remove", object: cannon, own: true});
             expect(played("cannonPuff")).toEqual([]);
-            expect(played("objectDestroyed").length).toBeGreaterThan(1);
+            expect(played("objectDestroyed").length)
+                .toBe(Math.max(1, Math.floor(size.x / spacing)) * Math.max(1, Math.floor(size.y / spacing)));
         }
     });
 

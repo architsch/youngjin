@@ -202,8 +202,8 @@ and fog (Sep 13), everyday objects and blocks half the old size, for finer shape
 you, AI agents joining as players, and fans that blow people about (Oct 22), and then dollar bills to collect, with
 cannons to buy with them (Nov 14).
 
-Things a visitor might make or do (ideas, not places that already exist; each uses only what the guide names):
-- A two-story house: one-block steps make stairs anyone can walk up.
+Things a visitor might make or do (ideas, not places that already exist):
+- A two-story house, with a staircase of one-block steps.
 - A little gallery: paintings from <control name="addPainting"/>, lit by lamps of different colors.
 - A bounce park, with fans on the floor.
 - A cozy corner, furnished with everyday objects from <control name="addObject"/>.

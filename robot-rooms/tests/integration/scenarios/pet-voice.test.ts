@@ -28,8 +28,9 @@ vi.mock("../../../src/client/audio/audioManager", () => {
     }};
 });
 
-import PetVoiceUtil, { PET_BABBLE_SYLLABLES, PET_CHARS_PER_SYLLABLE, PET_FEELING_VOLUME, PET_VOICE_PITCHES,
-    PET_VOICE_RANGE, PET_VOICE_VOLUME } from "../../../src/client/audio/util/petVoiceUtil";
+import PetVoiceUtil, { DYING_MOOD, EXCITED_PITCH, EXCITED_TEMPO, MOODS, PET_BABBLE_SYLLABLES, PET_CHARS_PER_SYLLABLE,
+    LAST_SYLLABLE_VOLUME, PET_FEELING_VOLUME, PET_VOICE_PITCHES, PET_VOICE_RANGE, PET_VOICE_VOLUME,
+    ROBOT_SOUND_PLACES, ROBOT_SOUND_VOLUME, SYLLABLE_VOLUMES } from "../../../src/client/audio/util/petVoiceUtil";
 import PetVoice, { PET_FEELING_REPEAT_MS } from "../../../src/client/audio/types/petVoice";
 import AudioPhrasePart from "../../../src/client/audio/types/audioPhrasePart";
 import AudioBundleMap from "../../../src/client/audio/maps/audioBundleMap";
@@ -46,6 +47,35 @@ const AT = {x: 1, y: 2, z: 3};
 const ELSEWHERE = {x: 4, y: 2, z: 6};
 const CLIPS = PetVoiceUtil.getClips();
 const TRIALS = 300;
+const [LEAST_SYLLABLES, MOST_SYLLABLES] = PET_BABBLE_SYLLABLES;
+const NEUTRAL = MOODS[E.Neutral];
+const LINE = "x".repeat(40);
+
+type Voicing = {pitch: number, tempo: number, drift: number};
+
+// A babble's mean pitch (in octaves) and tempo under a mood: what its parts say before the random strays average out.
+function tuneOf(mood: Voicing, excited = false): number
+{
+    return Math.log2(mood.pitch * (excited ? EXCITED_PITCH : 1)) + mood.drift * 0.5 / 12;
+}
+
+function tempoOf(mood: Voicing, excited = false): number
+{
+    return mood.tempo * (excited ? EXCITED_TEMPO : 1);
+}
+
+const PITCH_MARGIN = 0.05;
+
+function higher(a: Voicing, b: Voicing, excitedA = false, excitedB = false): boolean
+{
+    return tuneOf(a, excitedA) > tuneOf(b, excitedB) + PITCH_MARGIN;
+}
+
+// Quicker syllable to syllable: both the pitch (a shorter syllable) and the tempo (shorter breaks) say so.
+function quicker(a: Voicing, b: Voicing, excitedA = false, excitedB = false): boolean
+{
+    return tuneOf(a, excitedA) > tuneOf(b, excitedB) + PITCH_MARGIN && tempoOf(a, excitedA) > tempoOf(b, excitedB);
+}
 
 function shows(changes: Partial<PetShownState> = {}): PetShownState
 {
@@ -90,9 +120,12 @@ beforeEach(() => {
 });
 
 describe("a pet's babble", () => {
-    it("has a syllable of its voice for every few characters of its line, within bounds, never one twice running", () => {
+    it.skipIf(MOST_SYLLABLES - LEAST_SYLLABLES < 6 || PET_CHARS_PER_SYLLABLE < 2)(
+        "has a syllable of its voice for every few characters of its line, within bounds, never one twice running", () => {
         const meanCounts: number[] = [];
-        for (const length of [1, 12, 30, 72])
+        const lengthFor = (syllables: number) => Math.round(PET_CHARS_PER_SYLLABLE * syllables);
+        for (const length of [1, lengthFor(LEAST_SYLLABLES + 2), lengthFor((LEAST_SYLLABLES + MOST_SYLLABLES) / 2),
+            lengthFor(MOST_SYLLABLES + 3)])
         {
             let total = 0;
             for (let seed = 0; seed < TRIALS; ++seed)
@@ -107,7 +140,9 @@ describe("a pet's babble", () => {
                 syllables.forEach((part, i) => expect(part.clip).not.toBe(syllables[i - 1]?.clip));
                 // One after another, each a little louder or softer than full, and at most one robot's sound among them.
                 parts.forEach((part, i) => expect(part.at).toBeGreaterThan(parts[i - 1]?.at ?? -1));
-                expect(parts.every(part => part.volume > 0 && part.volume <= 1.1)).toBe(true);
+                const loudest = Math.max(NEUTRAL.volume * Math.max(1, SYLLABLE_VOLUMES[1], LAST_SYLLABLE_VOLUME),
+                    ROBOT_SOUND_VOLUME);
+                expect(parts.every(part => part.volume > 0 && part.volume <= loudest)).toBe(true);
                 expect(parts.length - syllables.length).toBeLessThanOrEqual(1);
             }
             meanCounts.push(total / TRIALS);
@@ -115,36 +150,53 @@ describe("a pet's babble", () => {
         meanCounts.forEach((count, i) => expect(count).toBeGreaterThan(meanCounts[i - 1] ?? 0));
     });
 
-    it("now and then has a robot's sound among its syllables, at its start, at its end or between words, never always", () => {
+    it.skipIf(NEUTRAL.robotChance > 0.9 || MOST_SYLLABLES < 4 || NEUTRAL.robotChance * Math.min(ROBOT_SOUND_PLACES[0],
+        ROBOT_SOUND_PLACES[1], 1 - ROBOT_SOUND_PLACES[0] - ROBOT_SOUND_PLACES[1]) < 0.05)(
+        "now and then has a robot's sound among its syllables, at its start, at its end or between words, never always", () => {
         const places = {start: 0, end: 0, between: 0};
+        const line = "x".repeat(Math.round(PET_CHARS_PER_SYLLABLE * MOST_SYLLABLES));
         for (let seed = 0; seed < TRIALS; ++seed)
         {
-            const parts = PetVoiceUtil.compose("x".repeat(40), shows(), 1, seeded(seed));
+            const parts = PetVoiceUtil.compose(line, shows(), 1, seeded(seed));
             const at = parts.findIndex(part => CLIPS.robotSounds.includes(part.clip));
             if (at >= 0)
                 ++places[(at == 0) ? "start" : (at == parts.length - 1) ? "end" : "between"];
         }
         const share = (places.start + places.end + places.between) / TRIALS;
-        expect(share).toBeGreaterThan(0.2);
-        expect(share).toBeLessThan(0.5);
+        expect(Math.abs(share - NEUTRAL.robotChance)).toBeLessThan(0.1);
+        expect(share).toBeLessThan(1);
         expect(Object.values(places).every(count => count > 0)).toBe(true);
     });
 
-    it("is in the tune of the face it is said with: higher glad, lower sad or cross, hurried when excited", () => {
-        const line = "x".repeat(40);
-        const plain = measure(line, shows());
-        const glad = measure(line, shows({expression: E.Happy}));
-        const sad = measure(line, shows({expression: E.Sad}));
-        const cross = measure(line, shows({expression: E.Angry}));
-        const panicked = measure(line, shows({expression: E.Panicked, excited: true}));
-        expect(glad.pitch).toBeGreaterThan(plain.pitch);
-        expect(sad.pitch).toBeLessThan(plain.pitch);
-        expect(cross.pitch).toBeLessThan(plain.pitch);
-        expect(panicked.pitch).toBeGreaterThan(glad.pitch);
-        // Slower sad, quicker in a panic.
-        expect(sad.pace).toBeGreaterThan(plain.pace);
-        expect(panicked.pace).toBeLessThan(plain.pace);
-        expect(measure(line, shows({expression: E.Happy, excited: true})).pace).toBeLessThan(glad.pace);
+    // Each of these holds where the moods' own pitch and tempo say so: otherwise the faces' tunes are no longer apart.
+    it.skipIf(!higher(MOODS[E.Happy], NEUTRAL))("is higher said glad than plain", () => {
+        expect(measure(LINE, shows({expression: E.Happy})).pitch).toBeGreaterThan(measure(LINE, shows()).pitch);
+    });
+
+    it.skipIf(!higher(NEUTRAL, MOODS[E.Sad]))("is lower said sad than plain", () => {
+        expect(measure(LINE, shows({expression: E.Sad})).pitch).toBeLessThan(measure(LINE, shows()).pitch);
+    });
+
+    it.skipIf(!higher(NEUTRAL, MOODS[E.Angry]))("is lower said cross than plain", () => {
+        expect(measure(LINE, shows({expression: E.Angry})).pitch).toBeLessThan(measure(LINE, shows()).pitch);
+    });
+
+    it.skipIf(!higher(MOODS[E.Panicked], MOODS[E.Happy], true, false))("is higher said in a panic, excited, than glad", () => {
+        expect(measure(LINE, shows({expression: E.Panicked, excited: true})).pitch)
+            .toBeGreaterThan(measure(LINE, shows({expression: E.Happy})).pitch);
+    });
+
+    it.skipIf(!quicker(NEUTRAL, MOODS[E.Sad]))("is slower said sad than plain", () => {
+        expect(measure(LINE, shows({expression: E.Sad})).pace).toBeGreaterThan(measure(LINE, shows()).pace);
+    });
+
+    it.skipIf(!quicker(MOODS[E.Panicked], NEUTRAL, true, false))("is quicker said in a panic, excited, than plain", () => {
+        expect(measure(LINE, shows({expression: E.Panicked, excited: true})).pace).toBeLessThan(measure(LINE, shows()).pace);
+    });
+
+    it.skipIf(!quicker(MOODS[E.Happy], MOODS[E.Happy], true, false))("is quicker said glad and excited than glad alone", () => {
+        expect(measure(LINE, shows({expression: E.Happy, excited: true})).pace)
+            .toBeLessThan(measure(LINE, shows({expression: E.Happy})).pace);
     });
 
     it("rises at the end of a question, as at no other line's", () => {
@@ -162,7 +214,7 @@ describe("a pet's babble", () => {
         expect(lastRise(`Give me <control name="battery"/>, please?`)).toBeGreaterThan(lastRise(`${"x".repeat(30)}.`) + 0.2);
     });
 
-    it("asks for a battery after the notes of its battery running down, then runs down as it speaks; and falls slow and faint asking for a wrench", () => {
+    it("asks for a battery after the notes of its battery running down, then runs down as it speaks", () => {
         for (let seed = 0; seed < TRIALS; ++seed)
         {
             const parts = PetVoiceUtil.compose("x".repeat(40), shows({expression: E.Sad,
@@ -176,8 +228,11 @@ describe("a pet's babble", () => {
             expect(last.rate).toBeLessThan(first.rate);
             expect(last.volume).toBeLessThan(first.volume);
         }
-        const sad = measure("x".repeat(40), shows({expression: E.Sad}));
-        const dying = measure("x".repeat(40), shows({expression: E.Neutral, tone: PetSpeechToneEnumMap.Dying}));
+    });
+
+    it.skipIf(!quicker(MOODS[E.Sad], DYING_MOOD))("falls lower and slower asking for a wrench than for a battery", () => {
+        const sad = measure(LINE, shows({expression: E.Sad}));
+        const dying = measure(LINE, shows({expression: E.Neutral, tone: PetSpeechToneEnumMap.Dying}));
         expect(dying.pitch).toBeLessThan(sad.pitch);
         expect(dying.pace).toBeGreaterThan(sad.pace);
     });

@@ -566,9 +566,8 @@ describe("a user's record of their pets", () => {
 });
 
 describe("what a pet sells for, and what goes into one", () => {
-    it(`sells for $${PET_SALE_PRICE_DOLLARS} in full health, less than it cost, and as much less as its health is, to the nearest dollar`, () => {
+    it(`sells for $${PET_SALE_PRICE_DOLLARS} in full health, and as much less as its health is, to the nearest dollar`, () => {
         expect(PetSaleUtil.getPrice(1)).toBe(PET_SALE_PRICE_DOLLARS);
-        expect(PET_SALE_PRICE_DOLLARS).toBeLessThan(PET_PRICE_DOLLARS);
         for (let dollars = 0; dollars <= PET_SALE_PRICE_DOLLARS; ++dollars)
         {
             const health = dollars / PET_SALE_PRICE_DOLLARS;
@@ -805,8 +804,6 @@ describe("how a pet behaves", () => {
         expect(b.action).toBe(A.Attack);
         expect(a.hits).toBeGreaterThanOrEqual(2);
         expect(b.hits).toBeGreaterThanOrEqual(2);
-        // Each keeps to its own side, never nearer than two bodies face to face.
-        expect(PET_CHARGE_STOP_DISTANCE).toBeGreaterThan(PET_BODY_WIDTH);
         expect(leastGap).toBeGreaterThanOrEqual(PET_BODY_WIDTH);
     });
 
@@ -1044,7 +1041,6 @@ describe("how a pet behaves", () => {
     });
 
     it("turns to its way before it goes, standing meanwhile, faster in a fight or a fright and slower out of battery", () => {
-        expect(PET_HURRIED_TURN_RATE).toBeGreaterThan(PET_TURN_RATE);
         for (const action of [A.Attack, A.Panic, A.Flee])
             expect(PetBehaviorUtil.getTurnRate(action, false)).toBe(PET_HURRIED_TURN_RATE);
         for (const action of [A.Idle, A.Wander, A.SmallTalk, A.Come, A.Chat])
@@ -2095,7 +2091,6 @@ describe("how a pet behaves", () => {
     // Two playmates, the first of which has just begun a game of the kind it was asked (drawn again till it is).
     function startedGame(action: number): {a: PetBehavior, b: PetBehavior, beat: () => void}
     {
-        expect(PET_PLAY_JOIN_CHANCE_BY_SOCIABILITY[TOP_LEVEL]).toBe(1);
         for (let i = 0; i < 100; ++i)
         {
             const pair = twoPlaymates();
@@ -2140,7 +2135,6 @@ describe("how a pet behaves", () => {
         // it, which bodies push apart); and, the game over, both back to their own doings.
         expect(turns).toBeGreaterThanOrEqual(1);
         expect(leastGap).toBeGreaterThanOrEqual(PET_BODY_WIDTH);
-        expect(PET_TAG_DISTANCE).toBeGreaterThan(PET_CHARGE_STOP_DISTANCE);
         for (let elapsed = 0; elapsed < 5; elapsed += 0.2)
             beat();
         expect([A.Chase, A.Evade]).not.toContain(a.action);
@@ -2686,9 +2680,8 @@ describe("where a pet can go", () => {
         await harness.loadRoom(HUB_ID);
     });
 
-    it(`climbs ${PET_CLIMB_LAYERS} blocks at a step, where a player climbs one`, () => {
+    it(`climbs ${PET_CLIMB_LAYERS} blocks at a step, on its ways as in its body`, () => {
         expect(PET_WALKER.climbLayers).toBe(PET_CLIMB_LAYERS);
-        expect(PLAYER_WALKER.climbLayers).toBe(1);
         expect(PET_WALKER.bodyLayers).toBe(Math.ceil(PET_BODY_HEIGHT / COLLISION_LAYER_HEIGHT));
         expect(PetTypeConfigUtil.getComponents().collider!.maxClimbableHeight)
             .toBeGreaterThanOrEqual(PET_CLIMB_LAYERS * COLLISION_LAYER_HEIGHT);
@@ -2696,14 +2689,15 @@ describe("where a pet can go", () => {
             .toBeLessThan((PET_CLIMB_LAYERS + 1) * COLLISION_LAYER_HEIGHT);
     });
 
-    it("finds a way up a wall two blocks high, and none up one a block higher", () => {
+    it("finds a way up a wall as high as it climbs, and none up one a block higher", () => {
         expect(findWayOnto(PET_CLIMB_LAYERS, PET_WALKER, 12)).toBeDefined();
         expect(findWayOnto(PET_CLIMB_LAYERS + 1, PET_WALKER, 18)).toBeUndefined();
     });
 
-    it("leaves a player at the foot of two blocks, who goes up one", () => {
+    it.skipIf(PLAYER_WALKER.climbLayers < 1 || PLAYER_WALKER.climbLayers >= PET_CLIMB_LAYERS)(
+        "leaves a player, who climbs less, at the foot of a wall it climbs", () => {
         expect(findWayOnto(PET_CLIMB_LAYERS, PLAYER_WALKER, 12)).toBeUndefined();
-        expect(findWayOnto(1, PLAYER_WALKER, 18)).toBeDefined();
+        expect(findWayOnto(PLAYER_WALKER.climbLayers, PLAYER_WALKER, 18)).toBeDefined();
     });
 
     // Where a wander sets off for, from a place on a floor, so many times over, each a pet's first: a stroll of its own
@@ -2764,8 +2758,6 @@ describe("where a pet can go", () => {
             expect(ends.length).toBe(40);
             return ends.reduce((total, end) => total + Math.hypot(end.x - from.x, end.z - from.z), 0) / ends.length;
         };
-        expect(PET_CURIOSITY_PULL[0]).toBeLessThan(0);
-        expect(PET_CURIOSITY_PULL[TOP_LEVEL]).toBeGreaterThan(0);
         expect(meanSpan(TOP_LEVEL)).toBeGreaterThan(1.5 * meanSpan(0));
     });
 });

@@ -363,15 +363,16 @@ export default class InstancedMeshBinding
             markInstanceForUpload(rustAttrib, instanceId);
     }
 
-    // What an "InstancedEmissive" instance draws, and whether it dims with distance (see instancedEmissiveShader).
-    // Given to every such instance, and skipped where unchanged, as its age is to a tin one.
-    updateInstanceGlyph(instanceId: number, glyph: EmissiveGlyph | undefined, dims: boolean)
+    // What an "InstancedEmissive" instance draws, whether it dims with distance and whether it is outlined in glare
+    // (see instancedEmissiveShader). Given to every such instance, and skipped where unchanged, as its age is to a
+    // tin one.
+    updateInstanceGlyph(instanceId: number, glyph: EmissiveGlyph | undefined, dims: boolean, outlinedInGlare: boolean)
     {
         if (!this.instancedMesh)
             return;
         const glyphAttrib = this.getOrCreateInstancedAttribute(EMISSIVE_GLYPH_ATTRIBUTE, 4);
         const shapeAttrib = this.getOrCreateInstancedAttribute(EMISSIVE_GLYPH_SHAPE_ATTRIBUTE, 4);
-        if (InstancedPartUtil.setInstanceGlyph(glyphAttrib, shapeAttrib, instanceId, glyph, dims))
+        if (InstancedPartUtil.setInstanceGlyph(glyphAttrib, shapeAttrib, instanceId, glyph, dims, outlinedInGlare))
         {
             markInstanceForUpload(glyphAttrib, instanceId);
             markInstanceForUpload(shapeAttrib, instanceId);

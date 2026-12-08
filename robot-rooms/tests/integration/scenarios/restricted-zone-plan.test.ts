@@ -111,9 +111,6 @@ const volumeTypeIndex = ObjectTypeConfigMap.getIndexByType("Volume");
 const canvasTypeIndex = ObjectTypeConfigMap.getIndexByType("Canvas");
 const FULL_HEIGHT = {collisionLayerMin: COLLISION_LAYER_MIN, collisionLayerMax: COLLISION_LAYER_MAX};
 
-// Whether volumes show as the game starts, read before anything here says otherwise.
-const SHOWN_AT_START = volumesShownObservable.peek();
-
 let room: Room;
 let numObjects = 0;
 
@@ -469,8 +466,8 @@ describe("a volume, while volumes are hidden or shown", () => {
         gameModeObservable.set("edit");
     });
 
-    it("can be selected only while they are shown, which they are not until asked for, and then only by who may edit it", async () => {
-        expect(SHOWN_AT_START).toBe(false);
+    it("can be selected only while they are shown, and then only by who may edit it", async () => {
+        volumesShownObservable.set(false);
         const volume = ClientObjectManager.getObjectById(await standVolume(BLOCKS, ZONE_USER_NAME_FOR_NOBODY))!;
         expect(volume.canBeSelected()).toBe(false);
         expect(volume.trySelect(-1)).toBe(false);

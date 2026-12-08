@@ -12,7 +12,6 @@ import { getPendingSignals } from "../helpers/invariants";
 import { regularRoom, namedUser, usersInRoom } from "../helpers/scenarioPresets";
 import {
     encodePlayerComposition, decodePlayerComposition, playerCodecPrefix,
-    PLAYER_CODEC_TYPE, PLAYER_CODEC_VERSION,
     decodeDoorComposition, doorCodecPrefix, generateDefaultDoorComposition, getLooks,
 } from "../helpers/composition";
 import { PlayerCompositionCodec } from "../../../src/shared/graphics/mesh/composition/types/compositionCodec/playerCompositionCodec";
@@ -479,8 +478,6 @@ describe("player mesh composition", () => {
         const prefix = playerCodecPrefix();
         const encoded = encodePlayerComposition(0);
         expect(encoded.startsWith(prefix)).toBe(true);
-        expect(PLAYER_CODEC_TYPE).toBeGreaterThanOrEqual(0);
-        expect(PLAYER_CODEC_VERSION).toBeGreaterThanOrEqual(0);
     });
 });
 

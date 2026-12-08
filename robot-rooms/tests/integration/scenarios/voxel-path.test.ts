@@ -4,7 +4,7 @@
  * body walks straight across a floor.
  */
 import { describe, it, expect } from "vitest";
-import VoxelPathUtil, { BODY_LAYERS, MAX_DROP_LAYERS } from "../../../src/shared/voxel/util/voxelPathUtil";
+import VoxelPathUtil, { BODY_LAYERS, MAX_DROP_LAYERS, PLAYER_WALKER } from "../../../src/shared/voxel/util/voxelPathUtil";
 import VoxelGrid from "../../../src/shared/voxel/types/voxelGrid";
 import Voxel from "../../../src/shared/voxel/types/voxel";
 import VoxelVertex from "../../../src/shared/voxel/types/voxelVertex";
@@ -50,19 +50,21 @@ describe("walking paths", () => {
         expect(VoxelPathUtil.findPath(narrow, vertex(31, 10), vertex(31, 50))).toBeUndefined();
     });
 
-    it("climbs onto a platform one layer high, but not two without a step", () => {
+    const CLIMB = Math.floor(PLAYER_WALKER.climbLayers);
+    it.skipIf(CLIMB < 1 || CLIMB + 1 + BODY_LAYERS > NUM_COLLISION_LAYERS)(
+        "climbs onto a platform as high as it can climb, but not one layer higher without a step", () => {
         const low = openGrid();
-        fill(low, [20, 30], [20, 30], [0, 0]);
-        const up = VoxelPathUtil.findPath(low, vertex(10, 10), vertex(25, 25, 1));
-        expect(up?.[up.length - 1]).toEqual(vertex(25, 25, 1));
+        fill(low, [20, 30], [20, 30], [0, CLIMB - 1]);
+        const up = VoxelPathUtil.findPath(low, vertex(10, 10), vertex(25, 25, CLIMB));
+        expect(up?.[up.length - 1]).toEqual(vertex(25, 25, CLIMB));
 
         const high = openGrid();
-        fill(high, [20, 30], [20, 30], [0, 1]);
-        expect(VoxelPathUtil.findPath(high, vertex(10, 10), vertex(25, 25, 2))).toBeUndefined();
+        fill(high, [20, 30], [20, 30], [0, CLIMB]);
+        expect(VoxelPathUtil.findPath(high, vertex(10, 10), vertex(25, 25, CLIMB + 1))).toBeUndefined();
 
         // A single step beside it makes the way.
         fill(high, [24, 26], [18, 19], [0, 0]);
-        expect(VoxelPathUtil.findPath(high, vertex(10, 10), vertex(25, 25, 2))).toBeDefined();
+        expect(VoxelPathUtil.findPath(high, vertex(10, 10), vertex(25, 25, CLIMB + 1))).toBeDefined();
     });
 
     it("drops down from a ledge however high, within reason", () => {

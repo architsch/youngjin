@@ -60,6 +60,7 @@ Rebuild requests (a lamp changed, block work edited) are batched and handled onc
 - It comes in a few fixed sizes, picked from thumbnails as it is added and later to suit whichever face it is on.
 - Its look is a glow over its whole footprint, drawn with the **unlit** material (shared with the player's face, and not lit by the field). Each size has its own pre-encoded look, and the lamp draws the one for its size, so nothing about the look is stored (see [instanced_mesh_composition.md](instanced_mesh_composition.md)).
 - The glow's color is derived from its light.
+- In edit mode a glow gets a thin dark outline where the lamp light on the faces around it would show them as bright as the glow itself, so lamps lost in each other's light can still be found and selected. The glow's own material draws it, from the field read once per lamp: no mesh or draw call is added, and play mode shows none.
 - Its light is given by two points **in front of its face** (`LightSource`). It comes out in the cell layers touching the face, because the fill stops at once in a block: a lamp built over is dark, and one partly built over lights from what is left open. It is measured from a point further out from a wall than that, which lamp ranges are tuned to.
 - Lamp intensity and range steps are the quantities themselves (multiplier, world units), so the UI can display and accept them directly.
 

@@ -31,17 +31,17 @@ const WORD_ACCENT = 0.7;
 const QUESTION_RISE = [1, 4];
 const EXCLAMATION_RISE = 2;
 // How loud a syllable is: a word's first in full, the others a little less, and a line's last quieter, unless exclaimed.
-const SYLLABLE_VOLUMES = [0.85, 1];
-const LAST_SYLLABLE_VOLUME = 0.85;
+export const SYLLABLE_VOLUMES = [0.85, 1];
+export const LAST_SYLLABLE_VOLUME = 0.85;
 // A robot's sound in a babble: at its start, at its end, or else between two words, by these shares; its pitch, about
 // its voice's, straying so many semitones either way; its loudness; and the break on either side.
-const ROBOT_SOUND_PLACES = [0.35, 0.45];
+export const ROBOT_SOUND_PLACES = [0.35, 0.45];
 const ROBOT_SOUND_SPREAD = 1;
-const ROBOT_SOUND_VOLUME = 0.9;
+export const ROBOT_SOUND_VOLUME = 0.9;
 const ROBOT_SOUND_GAP_SECONDS = 0.03;
 // Excited (hopping), it speaks this much faster, and higher.
-const EXCITED_TEMPO = 1.15;
-const EXCITED_PITCH = 1.06;
+export const EXCITED_TEMPO = 1.15;
+export const EXCITED_PITCH = 1.06;
 // Asking for a battery, it opens with the notes of a toy switched off and runs down as it speaks: its last syllable
 // this much lower and slower than its first, and quieter by this share.
 const RUN_DOWN_PITCH = 0.65;
@@ -62,7 +62,7 @@ const E = PetExpressionEnumMap;
 // How the face a line is said with colors its babble: its pitch and pace (over the voice's own), its loudness, how far
 // each syllable strays from the tune (semitones, either way), how far the tune falls or rises over the line, how much
 // its syllables bounce up and down in turn, the vowels it favors, how often a robot's sound comes among them, and which.
-const MOODS: {[expression: number]: {pitch: number, tempo: number, volume: number, spread: number, drift: number,
+export const MOODS: {[expression: number]: {pitch: number, tempo: number, volume: number, spread: number, drift: number,
     bounce: number, vowels: string, robotChance: number, robotSounds: AudioClipName[]}} = {
     [E.Neutral]: {pitch: 1, tempo: 1, volume: 1, spread: 1.5, drift: -2, bounce: 0, vowels: "aeiou", robotChance: 0.35,
         robotSounds: [BEEP, BOOP, BIP, BWEEP, BLOOP]},
@@ -78,7 +78,7 @@ const MOODS: {[expression: number]: {pitch: number, tempo: number, volume: numbe
         robotSounds: [BIP, BEEP]},
 };
 // Asking for a wrench: slow, low and faint, falling away.
-const DYING_MOOD = {...MOODS[E.Sad], pitch: 0.82, tempo: 0.7, volume: 0.75, drift: -5};
+export const DYING_MOOD = {...MOODS[E.Sad], pitch: 0.82, tempo: 0.7, volume: 0.75, drift: -5};
 // What each feeling sounds as.
 const FEELING_CLIPS: {[feeling in PetFeeling]: AudioClipName} = {
     surprise: "pet/surprise",

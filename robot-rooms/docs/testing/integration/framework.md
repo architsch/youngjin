@@ -30,6 +30,14 @@ See [workflow.md](workflow.md#the-db-suite-and-the-firestore-emulator) for how t
 ## Property-based tests
 fast-check generates random action sequences across weight profiles (balanced, connect-heavy, voxel-heavy, etc.), with and without latency, in Regular and Hub rooms. Structural invariants are checked after each sequence.
 
+## Tests and constants
+No test fails only because a constant under `src/` took another value (`.claude/rules/tests-and-constants.md`):
+- **Read it.** Expected values, waits, counts, positions "just inside" something, numbers in expected text and in test names come from the constant, derived the way the code derives them. A module-private constant is exported in place.
+- **Assert nothing about it.** No `expect` whose subject is built from constants alone: not a value, not a range, not one setting against another.
+- **Build the scene from it.** Where a scene only makes sense for some values, the condition goes to `it.skipIf` or `describe.skipIf`, as wide as the scene allows; never an assertion.
+- **Check it**: `npm run test:tweaks -- --tests <file>` on every new or changed test file (see [workflow.md](workflow.md#the-tweak-check)).
+- **Older tests** still laid out around a value are listed in `tests/integration/tweakDebts.json`. `setup.ts` reports one as skipped, not failed, once its constant has changed (`helpers/tweakDebts.ts`). The list only shrinks: rewriting a listed test to follow its constant takes it off.
+
 ## Adding tests
 - **Scenario**:
   ```typescript

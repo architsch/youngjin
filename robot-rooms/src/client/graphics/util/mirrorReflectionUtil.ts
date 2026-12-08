@@ -8,7 +8,7 @@ import ShaderPrecompileUtil from "./shaderPrecompileUtil";
 
 // The reflection is drawn into one square target this many texels a side: at most a texel to each pixel the glass
 // covers on screen (see render), and fewer where it covers more pixels than that.
-const TEXTURE_SIZE = 1024;
+export const TEXTURE_SIZE = 1024;
 
 // No reflection is drawn for a camera nearer the glass's plane than this, from which it is seen edge-on.
 const MIN_CAMERA_DISTANCE = 0.01;

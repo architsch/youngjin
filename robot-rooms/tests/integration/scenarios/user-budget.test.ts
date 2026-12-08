@@ -274,7 +274,10 @@ describe("users' budgets", () => {
         expect(await moveTo(walker, OUT_OF_THE_DOORWAY)).toBe(true);
     });
 
-    it("puts a player moved farther than its distance budget back, for its sender alone, until it has filled again",
+    const FIRST_END_X = 4.5;
+    const LONGEST_JUMP = 24;
+    it.skipIf(USER_BUDGETS.distance.capacity <= Math.abs(FIRST_END_X - OUT_OF_THE_DOORWAY.x))(
+        "puts a player moved farther than its distance budget back, for its sender alone, until it has filled again",
         async () => {
         const runner = await joinHuman("Runner");
         const watcher = await joinHuman("Watcher");
@@ -283,13 +286,16 @@ describe("users' budgets", () => {
         wait(capacity / refillPerSecond);
         getPendingSignals(runner, "setObjectTransformSignal").length = 0;
 
-        // Back and forth across the hub, a long jump each time: as far as the budget goes, and no farther.
-        const ends = [{...OUT_OF_THE_DOORWAY, x: 4.5}, {...OUT_OF_THE_DOORWAY, x: 28.5}];
-        const jump = ends[1].x - ends[0].x;
+        // Back and forth across the hub, a jump each time that leaves the budget half a jump short of the one after
+        // the last, so that the last never lands exactly on the budget.
+        const firstLeg = Math.abs(FIRST_END_X - OUT_OF_THE_DOORWAY.x);
+        const wholeJumps = Math.max(0, Math.ceil((capacity - firstLeg) / LONGEST_JUMP - 0.5));
+        const jump = (capacity - firstLeg) / (wholeJumps + 0.5);
+        const ends = [{...OUT_OF_THE_DOORWAY, x: FIRST_END_X}, {...OUT_OF_THE_DOORWAY, x: FIRST_END_X + jump}];
         let jumps = 0;
         while (await moveTo(runner, ends[jumps % 2]) && isNear(positionOf(runner), ends[jumps % 2]))
             ++jumps;
-        expect(jumps).toBe(Math.floor((capacity - Math.abs(ends[0].x - OUT_OF_THE_DOORWAY.x)) / jump) + 1);
+        expect(jumps).toBe(Math.floor((capacity - firstLeg) / jump) + 1);
 
         const before = ends[(jumps + 1) % 2];
         expect(isNear(positionOf(runner), before)).toBe(true);

@@ -1,0 +1,162 @@
+{
+ "about": "What the tweak check leaves out, and why (see tweakCheck.js, and .claude/rules/tests-and-constants.md). definitions: constants never tweaked, by name, by a pattern on the name (or on 'Name.path.to.number' for one number of an object), or by a part of the file's path. limits: values the game itself cannot take, one way (dirs) or both. committedCopies: tests of a generated file's committed copy.",
+ "definitions": [
+  {
+   "why": "Units, geometry and the arithmetic of a formula: a millisecond count, a unit vector, a square's corners, the 180 that turns radians into degrees. Another value is wrong, not tuned.",
+   "names": [
+    "NEAR_EPSILON", "MINUTE_IN_MS", "HOUR_IN_MS", "DAY_IN_MS", "ZERO_VEC3", "UNIT_VEC3", "DIR_VEC_BY_NAME",
+    "DIR_VEC_BY_CODE", "FORWARD_DIR", "BACKWARD_DIR", "UP", "DOWN", "WORLD_UP", "TAU", "DIRECTION_VECTORS",
+    "DIRECTIONS", "POW_25_7", "WHITE_X", "WHITE_Z", "LAB_KNEE", "SQUARE_CORNERS", "CORNERS", "LEFT_FOR_RIGHT",
+    "ON_VERTEX", "NUM_HALVES", "QUAD_CORNER_UVS", "NORMALIZE_BY_NUM_NEIGHBORS", "FULL_TURN", "SIDE_DIRS",
+    "COUNTER_SIDES", "OUT", "BODY_HALF_SIZE", "CANNON_TURN_DEGREES_A_SECOND", "DOLLAR_REACH_DEGREES", "INSTRUCTIONS"
+   ],
+   "patterns": ["^unitQuad", "^flatOnGroundQuat$", "^hiddenInstanceMatrix$", "^glassCorners$", "^axis[XYZ]$"],
+   "files": []
+  },
+  {
+   "why": "Codes, flags and stored formats: what a stored room, an encoded signal, a composition string or a read file holds. Another value is another format, and stored rooms, shipped room files and recorded fixtures hold this one.",
+   "names": [
+    "SFNT_SIGNATURES", "GZIP_MAGIC_BYTES", "GEOMETRY_CODE_BY_ID", "COMPOSITION_CODEC_VERSION", "MAX_COMPOSITION_INDEX",
+    "ATMOSPHERE_COLORS_CARRIED_OVER_TO", "MAX_ENCODED_VOXEL_GRID_BYTES", "DOCUMENT_ID_MAX_LENGTH",
+    "MAX_ROOM_PREFS_STEP", "X_RANGE", "Y_RANGE", "Z_RANGE", "SCALE_RANGE", "dirVecRange", "FONT_SIZES",
+    "latestVersion", "MAX_RAW", "MAX_RAW_PAIR", "BOUNCE_COUNT_SPAN", "MOOD_SIGNS", "OPENERS", "CLOSERS",
+    "NAME_PATTERN", "TOKEN_PATTERN", "HEAD_LENGTH", "DIGIT_SEGMENTS"
+   ],
+   "patterns": [
+    "EnumMap$", "^signalTypeConfigPairs$", "_CHAR_INDEX$", "_CHAR_INDICES$", "_FLAG$", "_RADIX$", "_CODE$",
+    "^CHARS_PER_", "^LEGACY_", "^FIRST_.*_VERSION$", "^DEFAULT_.*(_STEP|_COLOR_INDEX|_JOIN_PRIORITY)$",
+    "^EMISSIVE_(KIND|FLAG|ANIMATION)_", "^WAVE_FORMAT_", "\\.instancedMeshComposer\\.codecVersion$"
+   ],
+   "files": ["versionMigration/", "compositionCodec/"]
+  },
+  {
+   "why": "The grid a room is built on: its size, its layers and its cells. Every stored room is laid out on it.",
+   "names": [
+    "NUM_COLLISION_LAYERS", "COLLISION_LAYER_HEIGHT", "MID_ROOM_Y", "NUM_COLLISION_LAYERS_PER_STOREY",
+    "NUM_VOXEL_ROWS", "NUM_VOXEL_COLS", "VOXEL_CELL_SIZE", "PHYSICS_VOXEL_SIZE_XZ", "PHYSICS_VOXEL_SIZE_Y",
+    "NUM_VOXEL_QUADS_PER_COLLISION_LAYER", "NUM_VOXEL_QUADS_PER_VOXEL", "MAX_VISIBLE_VOXEL_QUADS_PER_ROOM",
+    "GENERATED_WALL_THICKNESS", "INITIAL_MULTI_PLAYER_ENTRANCE_POS", "NUM_VERTEX_ROWS", "NUM_VERTEX_COLS",
+    "HALF_BLOCK", "GRID_STEP", "LAYER_STRIDE", "FULL_BLOCK_LAYER_MASK"
+   ],
+   "patterns": [
+    "^COLLISION_LAYER_\\d\\d_TO_\\d\\d$", "^COLLISION_LAYER_NULL$", "^AgentGridUtil\\.(floorLayer|ceilingLayer)$"
+   ],
+   "files": []
+  },
+  {
+   "why": "Atlas and GPU layouts: cell sizes, texture sizes and the numbers a shader's text or a mesh's attributes are laid out by. The shipped atlases and the shaders are built to them.",
+   "names": [
+    "LABEL_ATLAS_SIZE", "LABEL_ATLAS_CELL_SIZE", "LABEL_ATLAS_CELL_WORLD_SIZE", "PICTURE_ATLAS_SIZE",
+    "PICTURE_ATLAS_CELL_SIZE", "PICTURE_ATLAS_CELL_WORLD_SIZE", "PICTURE_ATLAS_MAX_REGION_CELLS",
+    "VOXEL_TEXTURE_CELL_SIZE", "NUM_VOXEL_TEXTURE_COLS", "NUM_VOXEL_TEXTURE_ROWS", "NUM_PACK_VOXEL_TEXTURES",
+    "TEXTURE_WIDTH", "TEXTURE_HEIGHT", "FLOATS_PER_INSTANCE", "PARTICLE_PARAM_ROW_TEXELS", "PARTICLE_PARAM_TEXEL",
+    "PARTICLE_CURVE_SAMPLES", "PACK_EDGE_ROWS", "VOXEL_TEXTURE_PACK_GRID_CELL_SIZE", "imageMetadataList",
+    "subfolderGridSizes", "ImageMapSeeds"
+   ],
+   "patterns": ["_GLSL$"],
+   "files": []
+  },
+  {
+   "why": "An object's shape: the sizes it comes in, the grid it is scaled on, the box it collides by (a player's, a pet's and a cannon ball's body among them) and the parts its model is put together from. Its looks are pre-encoded for these, and rooms (their storeys, their doors, the paths across them), stored and shipped, are built for them.",
+   "names": [
+    "PLAYER_HEIGHT", "PLAYER_RADIUS_XZ", "PET_BODY_HEIGHT", "PET_BODY_WIDTH", "PET_HITBOX_WIDTH", "CANNON_BALL_RADIUS",
+    "DOLLAR_BILL_LENGTH", "BASE_SIZE", "UNIT_PLAYER_PART_LENGTH", "SAFE_PLAYER_PART_CIRCLE_DIAMETER_IN_UNITS",
+    "SAFE_PLAYER_PART_CIRCLE_STICK_OUT_LENGTH_IN_UNITS"
+   ],
+   "patterns": [
+    "ObjectTypeConfig\\.scaling\\.(scaleStep|minScale|maxScale)\\.", "\\.collider\\.baseHitboxSize\\.",
+    "^(SIZES|START_SCALES)$", "CompositionConstants$"
+   ],
+   "files": ["graphics/mesh/composition/util/", "graphics/mesh/composition/types/compositionBuilder/"]
+  },
+  {
+   "why": "What a stored room-prefs step means: the ends and the curve of each dial of a room's light, air and sky. Another value re-lights or re-skies every room stored with it, as the source says where it sets them.",
+   "names": [],
+   "patterns": [],
+   "files": ["shared/room/util/roomPrefsUtil.ts", "shared/graphics/light/util/headLightUtil.ts"]
+  }
+ ],
+ "committedCopies": {
+  "about": "Tests that compare a committed, generated file with what the constants give now. One fails until `npm run beforeCommit` writes the file again, which every commit does, so its failures are not counted.",
+  "tests": [
+   {
+    "file": "audio.test.ts",
+    "name": "the audio bundle builder > left the committed map as it makes it of the game's own sounds and the committed manifest"
+   },
+   {
+    "file": "instanced-mesh-capacity.test.ts",
+    "name": "instanced mesh capacity > the generated table matches the current compositions and room caps (re-run SSG if not)"
+   },
+   {
+    "file": "instanced-mesh-capacity.test.ts",
+    "name": "instanced mesh capacity > a room full of every category, in any decodable appearance, fits every mesh"
+   },
+   {
+    "file": "voxel-texture-pack.test.ts",
+    "name": "the shipped packs > ship the atlases the builder makes of them today"
+   },
+   {
+    "file": "voxel-texture-pack.test.ts",
+    "name": "the shipped packs > ship the procedural rows as they are drawn today"
+   }
+  ]
+ },
+ "limits": [
+  {
+   "name": "WEBP_QUALITY",
+   "dirs": ["up"],
+   "why": "An image is written at a quality from 1 to 100, and the encoder refuses any other."
+  },
+  {
+   "name": "HELPER_GUIDE_MAX_LENGTH",
+   "dirs": ["down"],
+   "why": "The cap the helpers' guide is held under (.claude/rules/helpers-keep-up.md): a lower one is a cap the guide has first to be cut to."
+  },
+  {
+   "name": "ROOM_BOX_MARGIN_IN_BLOCKS",
+   "dirs": ["down"],
+   "why": "The ray walk never judges the block it ends in, and the block just past the floor is the one the floor tile tops, so its box reaches two blocks past the room."
+  },
+  {
+   "name": "configByCategory",
+   "dirs": ["up"],
+   "why": "The mesh capacities written for a room's caps are a committed, generated table, and the label and picture atlases hold only so many: a higher cap overflows them until the build writes the table again."
+  },
+  {
+   "name": "MAX_PALETTE_SIZE",
+   "dirs": ["down"],
+   "why": "A palette position is one stored character: ColorUtil throws on a palette that holds more colors than it names."
+  },
+  {
+   "name": "VALUE_NOISE_PERIOD",
+   "why": "The baked noise texture repeats only where it covers whole lattice cells: its size is a whole multiple of the period."
+  },
+  {
+   "name": "VALUE_NOISE_TEXTURE_SIZE",
+   "why": "The baked noise texture repeats only where it covers whole lattice cells: its size is a whole multiple of the period."
+  },
+  {
+   "name": "VALUE_NOISE_FBM_PERIOD",
+   "why": "Drifting air wraps without a seam only where every octave comes back onto itself: the period times each octave's ratio is a whole number."
+  },
+  {
+   "name": "VALUE_NOISE_SECOND_OCTAVE",
+   "why": "Drifting air wraps without a seam only where every octave comes back onto itself: the period times each octave's ratio is a whole number."
+  },
+  {
+   "name": "VALUE_NOISE_THIRD_OCTAVE",
+   "why": "Drifting air wraps without a seam only where every octave comes back onto itself: the period times each octave's ratio is a whole number."
+  },
+  {
+   "name": "MAX_PACKED_DUTY",
+   "dirs": ["up"],
+   "why": "A particle's waveform packs its shape's code with the duty fraction in one number, so the fraction stays below 1."
+  },
+  {
+   "name": "CUTOFF",
+   "file": "ssg/util/audioResampleUtil.ts",
+   "dirs": ["up"],
+   "why": "A share of the lower rate's highest frequency: past 1 the resampler lets through what folds back into what is heard."
+  }
+ ]
+}

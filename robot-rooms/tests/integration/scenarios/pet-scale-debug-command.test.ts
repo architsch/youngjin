@@ -41,7 +41,7 @@ vi.mock("../../../src/client/object/components/speechBubble", () => ({
 
 import App from "../../../src/client/app";
 import { notificationMessageObservable, petDrawnWidthsObservable } from "../../../src/client/system/clientObservables";
-import DebugCommandUtil from "../../../src/client/system/util/debugCommandUtil";
+import DebugCommandUtil, { PET_WIDTH_PERCENT_RANGE } from "../../../src/client/system/util/debugCommandUtil";
 import ObjectFactory from "../../../src/client/object/factories/objectFactory";
 import EasingMotion from "../../../src/client/object/components/easingMotion";
 import GameObject from "../../../src/client/object/types/gameObject/gameObject";
@@ -135,10 +135,11 @@ describe("the debug command that draws the pets of a name narrower or wider", ()
     });
 
     it("holds the share to its range", () => {
-        DebugCommandUtil.run("petscale foo 0");
-        expect(petDrawnWidthsObservable.peek()["foo"]).toBe(0.01);
-        DebugCommandUtil.run("petscale foo 5000");
-        expect(petDrawnWidthsObservable.peek()["foo"]).toBe(10);
+        const [least, most] = PET_WIDTH_PERCENT_RANGE;
+        DebugCommandUtil.run(`petscale foo ${Math.max(0, least - 1)}`);
+        expect(petDrawnWidthsObservable.peek()["foo"]).toBe(least / 100);
+        DebugCommandUtil.run(`petscale foo ${most + 1}`);
+        expect(petDrawnWidthsObservable.peek()["foo"]).toBe(most / 100);
     });
 
     it("is no command without a name and a percentage after it", () => {

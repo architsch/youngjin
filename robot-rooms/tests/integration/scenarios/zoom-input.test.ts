@@ -71,15 +71,16 @@ vi.mock("../../../src/client/graphics/util/cameraUtil", () => ({
 import PlayerPointerInput from "../../../src/client/object/components/helpers/player/playerPointerInput";
 import PlayerController from "../../../src/client/object/components/playerController";
 import GizmoDragUtil from "../../../src/client/graphics/util/gizmoDragUtil";
-import ScrollAreaUtil, { MIN_OVERFLOW_PX } from "../../../src/client/ui/util/scrollAreaUtil";
+import ScrollAreaUtil, { MIN_OVERFLOW_PX, WHEEL_LINE_PX } from "../../../src/client/ui/util/scrollAreaUtil";
 import { gameModeObservable, numOpenPopupsObservable } from "../../../src/client/system/clientObservables";
 import { endClientProcess, tryStartClientProcess } from "../../../src/client/system/types/clientProcess";
-import { viewScalePerWheelNotch } from "../../../src/client/object/components/helpers/player/pointer/pointerZoomInput";
+import { viewScalePerWheelNotch, wheelPixelsPerNotch, wheelLinesPerNotch, wheelPagesPerNotch }
+    from "../../../src/client/object/components/helpers/player/pointer/pointerZoomInput";
 
 // What one notch of a wheel pushed away scales the view by, and what a browser reports a notch as, in pixels (or as
 // three lines, or a page).
 const ONE_NOTCH_IN = viewScalePerWheelNotch;
-const NOTCH_PX = 100;
+const NOTCH_PX = wheelPixelsPerNotch;
 
 /** A row of tiles wider than its box, which scrolls sideways only (e.g. the texture strip). */
 function strip(parentElement: FakeElement | null = null): FakeElement
@@ -249,7 +250,8 @@ describe("a wheel roll", () => {
 
     it("zooms by the notch, whatever unit the wheel reports it in", () => {
         // Pulled toward the user, which zooms out.
-        for (const init of [{deltaY: NOTCH_PX, deltaMode: 0}, {deltaY: 3, deltaMode: 1}, {deltaY: 1, deltaMode: 2}])
+        for (const init of [{deltaY: wheelPixelsPerNotch, deltaMode: 0}, {deltaY: wheelLinesPerNotch, deltaMode: 1},
+            {deltaY: wheelPagesPerNotch, deltaMode: 2}])
         {
             roll(canvas, init);
             expect(frameViewScale(), JSON.stringify(init)).toBeCloseTo(1 / ONE_NOTCH_IN, 6);
@@ -387,7 +389,7 @@ describe("a wheel rolled up or down over a strip that only scrolls sideways", ()
         const byLines = strip(), byPages = strip();
 
         rollOver(byLines, {deltaY: 3, deltaMode: 1});
-        expect(byLines.scrollLeft).toBeCloseTo(NOTCH_PX, 6);
+        expect(byLines.scrollLeft).toBeCloseTo(3 * WHEEL_LINE_PX, 6);
 
         // A page is the strip's own width.
         rollOver(byPages, {deltaY: 1, deltaMode: 2});

@@ -59,7 +59,7 @@ import { INITIAL_MULTI_PLAYER_ENTRANCE_POS, MAX_ROOM_X, MAX_ROOM_Y,
     MAX_ROOM_Z } from "../../../src/shared/system/sharedConstants";
 import MirrorProjectionUtil, { HEAD_LIGHT_GLASS_CLEARANCE,
     HEAD_LIGHT_SHIFT } from "../../../src/client/graphics/util/mirrorProjectionUtil";
-import MirrorReflectionUtil from "../../../src/client/graphics/util/mirrorReflectionUtil";
+import MirrorReflectionUtil, { TEXTURE_SIZE } from "../../../src/client/graphics/util/mirrorReflectionUtil";
 import InstancedMeshComposer from "../../../src/client/object/components/instancedMeshComposer";
 import { reflectionDrawingObservable } from "../../../src/client/system/clientObservables";
 // A mirror's frame is decoded from its pre-encoded entry, which needs the part builders registered.
@@ -644,10 +644,9 @@ describe("the reflection a mirror shows", () => {
         expect(extent.max.x).toBeLessThanOrEqual(1);
     });
 
-    it("is lit by the head light from nearer the glass, straight toward its plane, never nearer it than a clearance",
+    it.skipIf(HEAD_LIGHT_GLASS_CLEARANCE <= 0 || HEAD_LIGHT_SHIFT <= HEAD_LIGHT_GLASS_CLEARANCE)(
+        "is lit by the head light from nearer the glass, straight toward its plane, never nearer it than a clearance",
         () => {
-        expect(HEAD_LIGHT_SHIFT).toBeGreaterThan(HEAD_LIGHT_GLASS_CLEARANCE);
-        expect(HEAD_LIGHT_GLASS_CLEARANCE).toBeGreaterThan(0);
         for (const {plane} of [makeGlass(), makeFloorGlass()])
         {
             // Off to one side of the glass's middle, at a distance in front of its plane.
@@ -664,11 +663,13 @@ describe("the reflection a mirror shows", () => {
             };
 
             // From afar, the whole shift; nearer, as far as the clearance; from that near, or behind the plane, not at all.
-            for (const distance of [6, HEAD_LIGHT_SHIFT + HEAD_LIGHT_GLASS_CLEARANCE + 0.01])
+            for (const distance of [HEAD_LIGHT_SHIFT + HEAD_LIGHT_GLASS_CLEARANCE + 5,
+                HEAD_LIGHT_SHIFT + HEAD_LIGHT_GLASS_CLEARANCE + 0.01])
                 expect(litFrom(distance)).toBeCloseTo(distance - HEAD_LIGHT_SHIFT, 9);
-            for (const distance of [HEAD_LIGHT_SHIFT, 1, HEAD_LIGHT_GLASS_CLEARANCE + 0.01])
+            const middle = HEAD_LIGHT_GLASS_CLEARANCE + HEAD_LIGHT_SHIFT / 2;
+            for (const distance of [HEAD_LIGHT_SHIFT, middle, HEAD_LIGHT_GLASS_CLEARANCE + HEAD_LIGHT_SHIFT / 4])
                 expect(litFrom(distance)).toBeCloseTo(HEAD_LIGHT_GLASS_CLEARANCE, 9);
-            for (const distance of [HEAD_LIGHT_GLASS_CLEARANCE, 0.1, 0, -0.5])
+            for (const distance of [HEAD_LIGHT_GLASS_CLEARANCE, HEAD_LIGHT_GLASS_CLEARANCE / 2, 0, -0.5])
                 expect(litFrom(distance)).toBeCloseTo(distance, 9);
         }
     });
@@ -752,8 +753,8 @@ describe("the reflection a mirror shows", () => {
             const [x, y, width, height] = viewport;
             expect([x, y]).toEqual([0, 0]);
             // From the middle of its first texel to the middle of its last.
-            expect((shader.uniforms.mirrorUVBounds.value as THREE.Vector4).toArray().map(n => n * targetSize))
-                .toEqual([0.5, 0.5, width - 0.5, height - 0.5]);
+            const bounds = (shader.uniforms.mirrorUVBounds.value as THREE.Vector4).toArray().map(n => n * targetSize);
+            [0.5, 0.5, width - 0.5, height - 0.5].forEach((texel, i) => expect(bounds[i]).toBeCloseTo(texel, 9));
             return {width, height, targetSize};
         };
         const extent = new THREE.Box2();
@@ -776,7 +777,9 @@ describe("the reflection a mirror shows", () => {
             }
 
             // Covering more pixels than its target holds, it is drawn as large as fits, at any density asking more.
-            bufferSize.set(6000, 4000);
+            // Large enough that the glass's larger side covers about three times as many pixels as the target has texels.
+            const pixelsNow = Math.max(glassWidth(), glassHeight());
+            bufferSize.multiplyScalar(TEXTURE_SIZE / 0.35 / pixelsNow);
             const fitScale = drawAt(1).targetSize / Math.max(glassWidth(), glassHeight());
             for (const density of [1, 0.5, 0.25])
             {

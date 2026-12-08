@@ -5,7 +5,7 @@ import { ScrollEdge } from "../types/scrollEdge";
 export const MIN_OVERFLOW_PX = 1;
 
 // What a wheel that reports lines scrolls by per line, so that its notch of three matches a notch in pixels.
-const WHEEL_LINE_PX = 100 / 3;
+export const WHEEL_LINE_PX = 100 / 3;
 
 // The 2D UI's scrollable areas: the one a wheel rolled over finds, and the edges an area's contents run past.
 const ScrollAreaUtil =

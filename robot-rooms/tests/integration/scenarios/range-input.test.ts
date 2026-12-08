@@ -5,9 +5,10 @@
 import { describe, it, expect } from "vitest";
 import fc from "fast-check";
 import RangeValueUtil from "../../../src/client/ui/util/rangeValueUtil";
+import { MAX_LAMP_INTENSITY, MIN_LAMP_INTENSITY } from "../../../src/shared/graphics/light/util/lampLightUtil";
 
 // A lamp's dials (see LampLightUtil).
-const LAMP_INTENSITY = {min: 1, max: 12, step: 1};
+const LAMP_INTENSITY = {min: MIN_LAMP_INTENSITY, max: MAX_LAMP_INTENSITY, step: 1};
 // The camera's zoom, at the other extreme: a hundred steps of a hundredth each.
 const ZOOM = {min: 0, max: 1, step: 0.01};
 
@@ -19,8 +20,9 @@ function parse(typed: string, slider: {min: number, max: number, step: number}):
 describe("a slider value that was typed rather than dragged", () => {
     it("takes a value between two steps down to the step below it", () => {
         // Floor, not round, so typing never asks for more than was typed.
-        expect(parse("9.9", LAMP_INTENSITY)).toBe(9);
-        expect(parse("9.1", LAMP_INTENSITY)).toBe(9);
+        const stepBelowTop = LAMP_INTENSITY.max - 1;
+        expect(parse(`${stepBelowTop}.9`, LAMP_INTENSITY)).toBe(stepBelowTop);
+        expect(parse(`${stepBelowTop}.1`, LAMP_INTENSITY)).toBe(stepBelowTop);
         expect(parse("0.549", ZOOM)).toBeCloseTo(0.54, 6);
     });
 

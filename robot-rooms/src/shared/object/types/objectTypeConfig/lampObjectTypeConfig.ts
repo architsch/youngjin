@@ -124,14 +124,18 @@ const LampObjectTypeConfig =
                         params, parts);
                     return {params, parts};
                 },
-                // The glow takes its light's color. Light changes recompose the parts (see LampGameObject).
+                // The glow takes its light's color, and is outlined where lamp light would hide it from someone
+                // editing (see instancedEmissiveShader). Light changes recompose the parts (see LampGameObject).
                 deriveParts: (obj: AddObjectSignal, parts: InstancedMeshCompositionPart[]) => {
                     const color = ColorUtil.paletteIndexToRGB(LIGHT_COLOR_PALETTE_NAME,
                         readColorIndex(getLightProperties(obj)));
                     for (const part of parts)
                     {
                         if (part.materialId == INSTANCED_EMISSIVE_MATERIAL_ID)
+                        {
                             part.color = {...color};
+                            part.outlinedInGlare = true;
+                        }
                     }
                 },
                 // Straight on, so the sizes compare (a type's thumbnails share one framing).

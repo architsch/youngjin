@@ -58,6 +58,22 @@ systemctl list-timers | grep apt-daily-upgrade
 ```
 Automatic reboots stay off (see [Applying a kernel update](maintenance.md#applying-a-kernel-update)).
 
+Make the daily apt jobs yield to the game, which their runs otherwise stall on this small machine:
+```
+for u in apt-daily apt-daily-upgrade; do
+  mkdir -p /etc/systemd/system/$u.service.d
+  cat > /etc/systemd/system/$u.service.d/yield-to-game.conf <<EOF
+[Service]
+CPUSchedulingPolicy=idle
+IOSchedulingClass=idle
+MemoryHigh=256M
+EOF
+done
+systemctl daemon-reload
+systemctl show apt-daily.service apt-daily-upgrade.service -p CPUSchedulingPolicy -p IOSchedulingClass -p MemoryHigh
+```
+Expect `5`, `3` and `268435456` for each unit. The reload may start `apt-daily` at once, and it re-draws both timers' random delays.
+
 ### 6. Install Nginx
 ```
 apt install -y nginx && systemctl enable --now nginx

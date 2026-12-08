@@ -88,6 +88,9 @@ import InstancedColorMaterialParams from "../../../src/shared/graphics/material/
 import ClientObjectManager from "../../../src/client/object/clientObjectManager";
 import SinglePlayerActionMap from "../../../src/client/singlePlayer/maps/singlePlayerActionMap";
 import PlayerGameObject from "../../../src/client/object/types/gameObject/playerGameObject";
+// The client's config of a player's character, which registers itself on load (see ObjectTypeClientConfigMap): who may
+// select one is read off it.
+import "../../../src/client/object/types/objectTypeClientConfig/playerObjectTypeClientConfig";
 import { cameraModeObservable, clientFeatureFlagsObservable, editModeOpeningOverrideObservable,
     gameModeObservable, manualSelectionObservable, myPlayerHiddenObservable, notificationMessageObservable,
     objectSelectionObservable,
@@ -97,7 +100,8 @@ import { cameraModeObservable, clientFeatureFlagsObservable, editModeOpeningOver
 import { EDIT_MODE_OPENING_REACH, EDIT_MODE_OPENING_TILT } from "../../../src/client/system/clientConstants";
 import { FeatureFlag } from "../../../src/shared/system/types/featureFlag";
 import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfigMap";
-import { PLAYER_HEIGHT, PLAYER_RADIUS_XZ } from "../../../src/shared/object/types/objectTypeConfig/playerObjectTypeConfig";
+import { PLAYER_HEIGHT, PLAYER_MAX_WALK_INPUT, PLAYER_RADIUS_XZ,
+    PLAYER_WALK_SPEED_PER_INPUT } from "../../../src/shared/object/types/objectTypeConfig/playerObjectTypeConfig";
 import { COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MIN, GENERATED_WALL_THICKNESS, GRAVITY_SPEED, UNIT_VEC3,
     VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
 import ObjectTransform from "../../../src/shared/object/types/objectTransform";
@@ -170,11 +174,11 @@ function makePicture(): GameObject
     return picture as unknown as GameObject;
 }
 
-/** Somebody else's character, which the user may not select. */
-function makeOtherPlayer(): GameObject
+/** A helper, which nobody but an admin may select. */
+function makeHelper(): GameObject
 {
     return {
-        params: { objectTypeIndex: ObjectTypeConfigMap.getIndexByType("Player"),
+        params: { objectTypeIndex: ObjectTypeConfigMap.getIndexByType("Npc"),
             transform: unitTransform(0, 0, 0) },
         trySelect: (): boolean => false,
     } as unknown as GameObject;
@@ -840,6 +844,29 @@ describe("the orbit while physics moves the user", () => {
         expect(cameraPosition().sub(player.position).distanceTo(about)).toBeLessThan(1e-6);
     });
 
+    it("goes with another player's character once that is selected, wherever it walks, and comes to rest about it as before", () => {
+        const {character} = makeCharacterOf("someone-else");
+        gameModeObservable.set("edit");
+        expect(character.trySelect(-1)).toBe(true);
+        settle();
+        const start = cameraPosition();
+        const about = start.clone().sub(character.position);
+
+        // Across the room at a player's full pace, while the user stands where they are.
+        const walk = new THREE.Vector3(4, 0, -3);
+        const frames = Math.round(walk.length() / (PLAYER_WALK_SPEED_PER_INPUT * PLAYER_MAX_WALK_INPUT) / FRAME);
+        for (let frame = 0; frame < frames; frame++)
+        {
+            character.obj.position.addScaledVector(walk, 1 / frames);
+            playerCamera.update(FRAME, playerObject, NO_IMPOSED_DISPLACEMENT, NO_FORCE);
+        }
+
+        // Along with it by most of the walk as it stops, and all the way once it stands.
+        expect(cameraPosition().sub(start).dot(walk) / walk.lengthSq()).toBeGreaterThan(0.5);
+        settle();
+        expect(cameraPosition().sub(character.position).distanceTo(about)).toBeLessThan(1e-6);
+    });
+
     it("takes nothing of an orbit that is over into the next one: that starts from the eye", () => {
         cameraModeObservable.set({type: "orbit", target: BLOCK, minDistance: 5});
         settle();
@@ -888,7 +915,7 @@ describe("entering edit mode", () => {
         const quadIndex = floorQuadIndexOf(10, 10);
 
         GameModeUtil.enterEditMode(makeCharacter(),
-            lookingAt(hitOn(makeOtherPlayer()), hitOnVoxelQuad(quadIndex)));
+            lookingAt(hitOn(makeHelper()), hitOnVoxelQuad(quadIndex)));
 
         expect(voxelQuadSelectionObservable.peek()?.quadIndex).toBe(quadIndex);
     });
@@ -923,7 +950,7 @@ describe("entering edit mode", () => {
 
         GameModeUtil.enterEditMode(makeCharacter(), (maxDistance, pitchDownAngle) => {
             casts.push([maxDistance, pitchDownAngle]);
-            return (pitchDownAngle == 0) ? [hitOn(makeOtherPlayer())] : [hitOnVoxelQuad(quadIndex)];
+            return (pitchDownAngle == 0) ? [hitOn(makeHelper())] : [hitOnVoxelQuad(quadIndex)];
         });
 
         expect(casts).toEqual([[EDIT_MODE_OPENING_REACH, 0], [EDIT_MODE_OPENING_REACH, EDIT_MODE_OPENING_TILT]]);
@@ -933,7 +960,7 @@ describe("entering edit mode", () => {
     it("falls back on the user's own character when nothing in view can be selected, and orbits it", () => {
         const character = makeCharacter();
 
-        GameModeUtil.enterEditMode(character, () => [hitOn(makeOtherPlayer())]);
+        GameModeUtil.enterEditMode(character, () => [hitOn(makeHelper())]);
 
         expect(GameModeUtil.isInEditMode()).toBe(true);
         expect(objectSelectionObservable.peek()?.gameObject).toBe(character);
@@ -2244,6 +2271,81 @@ describe("the user's own character", () => {
 });
 
 describe("another player's character", () => {
+    it("is anyone's to select in edit mode, framed by its own size, and nobody's in play mode", () => {
+        const {character} = makeCharacterOf("someone-else");
+        expect(character.trySelect(-1)).toBe(false);
+        expect(ObjectSelection.isSelected()).toBe(false);
+
+        const own = makeCharacter();
+        (ClientObjectManager.getMyPlayer as Mock).mockReturnValue(own);
+        GameModeUtil.enterEditMode(own, lookingAt(hitOnVoxelQuad(floorQuadIndexOf(10, 10))));
+        expect(character.trySelect(-1)).toBe(true);
+        expect(objectSelectionObservable.peek()?.gameObject).toBe(character);
+
+        const mode = cameraModeObservable.peek();
+        expect(mode.type == "orbit" && mode.minDistance).toBe(0);
+        expect(mode.type == "orbit" && mode.target.center.y).toBe(0.5 * PLAYER_HEIGHT);
+
+        // The user's identity is their own character's alone, which the person button goes to from here.
+        expect(OwnIdentityUtil.isShown()).toBe(false);
+        OwnIdentityUtil.toggle();
+        expect(objectSelectionObservable.peek()?.gameObject).toBe(own);
+        expect(GameModeUtil.isInEditMode()).toBe(true);
+    });
+
+    it("is what edit mode opens on, standing in the middle of the view", () => {
+        const {character} = makeCharacterOf("someone-else");
+
+        GameModeUtil.enterEditMode(makeCharacter(),
+            lookingAt(hitOn(character), hitOnVoxelQuad(floorQuadIndexOf(10, 10))));
+
+        expect(objectSelectionObservable.peek()?.gameObject).toBe(character);
+        expect(VoxelQuadSelection.isSelected()).toBe(false);
+    });
+
+    it("is nobody else's to select in ghost mode, so that edit mode looks past it, though its own user selects theirs", () => {
+        const {character: ghost} = makeCharacterOf("someone-else");
+        setGhostMode(ghost, true);
+        const quadIndex = floorQuadIndexOf(10, 10);
+
+        GameModeUtil.enterEditMode(makeCharacter(), lookingAt(hitOn(ghost), hitOnVoxelQuad(quadIndex)));
+        expect(voxelQuadSelectionObservable.peek()?.quadIndex).toBe(quadIndex);
+        expect(ghost.trySelect(-1)).toBe(false);
+        expect(ObjectSelection.isSelected()).toBe(false);
+
+        const {character: own} = makeCharacterOf(App.getUser().id);
+        setGhostMode(own, true);
+        expect(own.trySelect(-1)).toBe(true);
+        expect(objectSelectionObservable.peek()?.gameObject).toBe(own);
+    });
+
+    it("is let go of as it turns ghost, the selection moving on to the floor where it stood", () => {
+        gameModeObservable.set("edit");
+        const {character} = makeCharacterOf("someone-else");
+        expect(character.trySelect(-1)).toBe(true);
+
+        setGhostMode(character, true);
+
+        expect(ObjectSelection.isSelected()).toBe(false);
+        expect(voxelQuadSelectionObservable.peek()?.quadIndex).toBe(floorQuadIndexOf(
+            VoxelQueryUtil.getVoxelRowFromWorldZ(character.position.z),
+            VoxelQueryUtil.getVoxelColFromWorldX(character.position.x)));
+    });
+
+    it("stays selected through anything else said of it, and through its own user's turning ghost", () => {
+        gameModeObservable.set("edit");
+        const {character} = makeCharacterOf("someone-else");
+        expect(character.trySelect(-1)).toBe(true);
+        setGhostMode(character, false);
+        character.onSetMetadata(ObjectMetadataKeyEnumMap.SentMessage, "hello");
+        expect(objectSelectionObservable.peek()?.gameObject).toBe(character);
+
+        const {character: own} = makeCharacterOf(App.getUser().id);
+        expect(own.trySelect(-1)).toBe(true);
+        setGhostMode(own, true);
+        expect(objectSelectionObservable.peek()?.gameObject).toBe(own);
+    });
+
     it("is hidden, speech bubble and all, while in ghost mode, and shown again once it leaves", () => {
         const {character, shown} = makeCharacterOf("someone-else");
         setGhostMode(character, true);
