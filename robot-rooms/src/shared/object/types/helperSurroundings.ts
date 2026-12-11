@@ -20,6 +20,7 @@ type HelperSurroundings = {
     showFacing: () => void,
     showSaying: () => void,
     showThinking: () => void,
+    showFace: () => void,
 };
 
 export default HelperSurroundings;

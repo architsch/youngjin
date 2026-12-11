@@ -53,7 +53,7 @@ function backupRoot() { return `${PREFIX}playtest_backup`; }
 // here detects drift — `inspect` and `verify-migration` both measure against these numbers, so a stale
 // one reports migrated rows as outdated and hides real staleness. Bump alongside
 // src/server/db/types/versionMigration/.
-const CURRENT_VERSION = { users: 7, rooms: 8 };
+const CURRENT_VERSION = { users: 9, rooms: 8 };
 
 const ROOM_TYPE_REGULAR = 1;
 
@@ -98,10 +98,12 @@ function buildUser(version, runID, index)
     if (version >= 3) row.ftue = "";
 
     // v4 -> v5 adds acquisitionSource and funnel; v5 -> v6 agentKeyHash and agentInterests; v6 -> v7 inventory and
-    // lastLoginRewardAt.
+    // lastLoginRewardAt; v7 -> v8 welcomeRewardDue (a guest never yet in a multiplayer room); v8 -> v9 chatMemory.
     if (version >= 5) { row.acquisitionSource = ""; row.funnel = ""; }
     if (version >= 6) { row.agentKeyHash = ""; row.agentInterests = ""; }
     if (version >= 7) { row.inventory = {}; row.lastLoginRewardAt = now; }
+    if (version >= 8) row.welcomeRewardDue = true;
+    if (version >= 9) row.chatMemory = {};
 
     return addLegacyStoredID(row, version, CURRENT_VERSION.users, runID);
 }

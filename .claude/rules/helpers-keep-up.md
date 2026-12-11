@@ -76,6 +76,17 @@ What they show and look at:
 7. **Sights** (`HelperBehaviorUtil`'s `findSights`): a new kind of thing in a room may be one they go and
    look at, with remark lines of its own kind.
 
+What an answer can have them do, pets too (see `docs/gameplay/ai_chat.md`):
+
+8. **What is around them** (`ChatSceneUtil`, with its words in `ChatSceneWordsUtil`): a new kind of thing
+   in a room that someone could ask a helper or a pet to go to, or to show them, is listed there, in words
+   a model can tell it by. A new sight (item 7) is one already.
+9. **What they can be asked to do** (`ChatTaskKind`, played by `HelperBehaviorUtil` and `PetBehaviorUtil`;
+   the form in `CHAT_PROTOCOL`, `chatReplyUtil.ts`): a feature that gives people a new thing to do together
+   with a helper or a pet becomes a kind of task for both, with its line in the form and its words for
+   agents (`TASK_WORDS`, and `AgentPetUtil`'s for a pet's action). A change that makes a line of the form
+   untrue rewrites it. The form says what a reply may do, never how the game works.
+
 ## Two more changes that reach them
 
 - **A pictured control's look.** A control a message pictures (`<control name="..."/>`, mostly in
@@ -92,7 +103,8 @@ What they show and look at:
 ## How
 
 1. **Find every line that names the feature**, by its new words, its old ones and its controls' names:
-   grep `src/server/agent/data/`, `RULES`, `NpcPersonalityMap` and `REFUSAL_LINES`, not only the guide.
+   grep `src/server/agent/data/`, `RULES`, `CHAT_PROTOCOL`, `NpcPersonalityMap` and `REFUSAL_LINES`, not
+   only the guide.
    A line made untrue is rewritten or removed, never left beside a new one; where putting it right
    would take a detail of how the thing works, it is cut, not corrected. A small addition to a feature
    earns no line of its own, only a feature on the scale of cannons or dollars does. Most changes to how

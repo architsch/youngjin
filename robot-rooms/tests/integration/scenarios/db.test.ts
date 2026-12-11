@@ -29,6 +29,7 @@ import { ATMOSPHERE_COLOR_PALETTE_NAME, HOUR_IN_MS, LIGHT_COLOR_PALETTE_NAME, LO
     MINUTE_IN_MS, TUTORIAL_SINGLE_PLAYER_MODE, WELCOME_REWARD_DOLLARS } from "../../../src/shared/system/sharedConstants";
 import { COLLECTION_HELPER_SPENDING, COLLECTION_ROOMS, COLLECTION_USERS, DB_MAX_WRITES_PER_COMMIT,
     GUEST_MAX_AGE_BY_TIER_PHASE, LOGIN_COUNT_MIN_GAP_MS, LOGIN_REWARD_INTERVAL_MS } from "../../../src/server/system/serverConstants";
+import DBChatMemoryUtil from "../../../src/server/db/util/dbChatMemoryUtil";
 import DBHelperSpendingUtil from "../../../src/server/db/util/dbHelperSpendingUtil";
 import DBInventoryUtil from "../../../src/server/db/util/dbInventoryUtil";
 import DBPetUtil from "../../../src/server/db/util/dbPetUtil";
@@ -70,6 +71,7 @@ function currentUser(overrides: Partial<DBUser> = {}): DBRow
         inventory: {},
         lastLoginRewardAt: 1_000,
         welcomeRewardDue: false,
+        chatMemory: {},
         ...overrides,
     } as DBRow;
 }
@@ -77,14 +79,21 @@ function currentUser(overrides: Partial<DBUser> = {}): DBRow
 // As stored before users had an inventory, which a value of undefined can't say to Firestore.
 function userFromBeforeInventories(overrides: Partial<DBUser> = {}): DBRow
 {
-    const {inventory, lastLoginRewardAt, welcomeRewardDue, ...row} = currentUser({version: 6, ...overrides});
+    const {inventory, lastLoginRewardAt, welcomeRewardDue, chatMemory, ...row} = currentUser({version: 6, ...overrides});
     return row;
 }
 
 // As stored before a new guest's welcome reward.
 function userFromBeforeWelcomes(overrides: Partial<DBUser> = {}): DBRow
 {
-    const {welcomeRewardDue, ...row} = currentUser({version: 7, ...overrides});
+    const {welcomeRewardDue, chatMemory, ...row} = currentUser({version: 7, ...overrides});
+    return row;
+}
+
+// As stored before helpers and pets remembered whom they talked with.
+function userFromBeforeChatMemories(overrides: Partial<DBUser> = {}): DBRow
+{
+    const {chatMemory, ...row} = currentUser({version: 8, ...overrides});
     return row;
 }
 
@@ -1370,6 +1379,18 @@ describe.skipIf(!emulatorAvailable)("DB query layer (Firestore emulator)", () =>
             expect(Object.fromEntries(rows.map(row => [row.id, row.welcomeRewardDue]))).toEqual(
                 {inTutorial: true, inHub: false, member: false, agent: false, beforeInventories: true});
         });
+
+        it("gives a row from before helpers and pets remembered anyone a memory with nothing in it", async () => {
+            await EmulatorDB.seed(COLLECTION_USERS, {
+                before: userFromBeforeChatMemories(),
+                longBefore: userFromBeforeInventories(),
+            });
+
+            const rows = (await selectUsers().run()).data;
+
+            expect(Object.fromEntries(rows.map(row => [row.id, [row.version, row.chatMemory]]))).toEqual(
+                {before: [USER_VERSION, {}], longBefore: [USER_VERSION, {}]});
+        });
     });
 
     // ─── Making a guest a member ─────────────────────────────────────────────
@@ -1682,6 +1703,89 @@ describe.skipIf(!emulatorAvailable)("DB query layer (Firestore emulator)", () =>
 
             expect(await DBHelperSpendingUtil.getSpent(date)).toBe(1750);
             expect(await DBHelperSpendingUtil.getSpent("2099-12-30")).toBe(0);
+        });
+    });
+
+    // ─── What helpers and pets remember of a user (each text written by its own path) ──
+
+    describe("what helpers and pets remember of a user", () =>
+    {
+        // Keys as ChatMemoryUtil makes them, with what a field path would otherwise read as its own marks.
+        const HELPER_KEY = "hubAAAAAAAAAAAAAAAAA/npc.1";
+        const PET_KEY = "pet/user.one/pet`A~*[1]";
+
+        it("keeps each text under its key: a write leaves the texts it doesn't name, and all else the row holds, as they "
+            + "were, and one given as nothing is removed", async () => {
+            await EmulatorDB.seed(COLLECTION_USERS, {u1: currentUser({inventory: {dollar: 2},
+                chatMemory: {general: "Likes jazz", [HELPER_KEY]: "Drives a bus"}})});
+
+            expect(await DBChatMemoryUtil.save("u1", {general: "Likes jazz\nPlays chess", [PET_KEY]: "Gave me a wheel"}))
+                .toBe(true);
+            let stored = await EmulatorDB.readStored(COLLECTION_USERS, "u1");
+            expect(stored?.chatMemory).toEqual({general: "Likes jazz\nPlays chess", [HELPER_KEY]: "Drives a bus",
+                [PET_KEY]: "Gave me a wheel"});
+            expect([stored?.version, stored?.inventory, stored?.userName]).toEqual([USER_VERSION, {dollar: 2}, "user"]);
+
+            expect(await DBChatMemoryUtil.save("u1", {[HELPER_KEY]: undefined, [PET_KEY]: "Gave me two wheels"})).toBe(true);
+            stored = await EmulatorDB.readStored(COLLECTION_USERS, "u1");
+            expect(stored?.chatMemory).toEqual({general: "Likes jazz\nPlays chess", [PET_KEY]: "Gave me two wheels"});
+            expect(await DBChatMemoryUtil.load("u1")).toEqual(stored?.chatMemory);
+
+            // Nothing to write is no write.
+            expect(await DBChatMemoryUtil.save("u1", {})).toBe(true);
+            expect((await EmulatorDB.readStored(COLLECTION_USERS, "u1"))?.chatMemory).toEqual(stored?.chatMemory);
+        });
+
+        it("loses nothing to writes made together, each of a text of its own", async () => {
+            await EmulatorDB.seed(COLLECTION_USERS, {u1: currentUser({chatMemory: {general: "Likes jazz"}})});
+            const keys = ["a", "b", "c", "d", "e"].map(name => `room/${name}`);
+
+            expect(await Promise.all(keys.map(key => DBChatMemoryUtil.save("u1", {[key]: `Met at ${key}`}))))
+                .toEqual(keys.map(() => true));
+
+            expect((await EmulatorDB.readStored(COLLECTION_USERS, "u1"))?.chatMemory).toEqual(
+                {general: "Likes jazz", ...Object.fromEntries(keys.map(key => [key, `Met at ${key}`]))});
+        });
+
+        it("writes into a row not yet migrated, which is migrated with it, keeping what it held", async () => {
+            await EmulatorDB.seed(COLLECTION_USERS, {
+                before: userFromBeforeChatMemories({inventory: {dollar: 4}}),
+                longBefore: userFromBeforeInventories({userName: "old"}),
+            });
+
+            expect(await DBChatMemoryUtil.save("before", {general: "Likes jazz"})).toBe(true);
+            expect(await DBChatMemoryUtil.save("longBefore", {[HELPER_KEY]: "Drives a bus"})).toBe(true);
+
+            const before = await EmulatorDB.readStored(COLLECTION_USERS, "before");
+            expect([before?.version, before?.chatMemory, before?.inventory]).toEqual(
+                [USER_VERSION, {general: "Likes jazz"}, {dollar: 4}]);
+            const longBefore = await EmulatorDB.readStored(COLLECTION_USERS, "longBefore");
+            expect([longBefore?.version, longBefore?.chatMemory, longBefore?.inventory, longBefore?.userName]).toEqual(
+                [USER_VERSION, {[HELPER_KEY]: "Drives a bus"}, {}, "old"]);
+            const [row] = (await selectUsers().where("id", "==", "longBefore").run()).data;
+            expect(row.chatMemory).toEqual({[HELPER_KEY]: "Drives a bus"});
+        });
+
+        it("reads what is remembered afresh once it changes, whatever was cached, and only its texts", async () => {
+            await EmulatorDB.seed(COLLECTION_USERS, {u1: currentUser({chatMemory: {general: "Likes jazz",
+                [HELPER_KEY]: 7 as unknown as string}})});
+            expect(await DBChatMemoryUtil.load("u1")).toEqual({general: "Likes jazz"});
+
+            await DBChatMemoryUtil.save("u1", {general: "Likes blues"});
+
+            expect(await DBChatMemoryUtil.load("u1")).toEqual({general: "Likes blues"});
+            expect((await DBUserUtil.lookUpUserById("u1")).data[0].chatMemory.general).toBe("Likes blues");
+        });
+
+        it("says so, and makes no row, for a user who is gone, whose memory is not read as an empty one", async () => {
+            const logged = vi.spyOn(LogUtil, "log").mockImplementation(() => {});
+
+            expect(await DBChatMemoryUtil.save("nobody", {general: "Likes jazz"})).toBe(false);
+
+            expect(await EmulatorDB.readStored(COLLECTION_USERS, "nobody")).toBeUndefined();
+            expect(await DBChatMemoryUtil.load("nobody")).toBeUndefined();
+            expect(logged.mock.calls.some(([message]) => String(message).startsWith("DBChatMemoryUtil"))).toBe(true);
+            logged.mockRestore();
         });
     });
 });

@@ -16,12 +16,16 @@ import HelperChatTurn from "../types/helperChatTurn";
 import HelperChatUsage from "../types/helperChatUsage";
 import HelperConversation from "../types/helperConversation";
 import HelperIdentity from "../types/helperIdentity";
+import ChatReply from "../types/chatReply";
+import ChatReplyUtil, { CHAT_PROTOCOL, CHAT_REMINDER } from "./chatReplyUtil";
 
 // What a helper says when someone talks to it, from Claude (see HelperAgentUtil). Each reply is paid for, so they are
 // paid from a daily budget in dollars, worked out from the tokens each one took, and limited per person an hour, across
 // every helper; kept short; and asked for only with what the reply needs: the rules, the guide and the knowledge
 // (cached, the same for every helper), who the helper is, the character it plays and its mood for the talk (see
 // helperPersonalities.ts), a few things on its mind (see helperTopics.ts), and the person's own recent lines with it.
+// Where its caller tells it about whoever it answers (what is remembered of them, what is around it), it is told how
+// to write what it then does and what is to be remembered too (see ChatReplyUtil), and its reply is read in those parts.
 // What a pet says to whoever speaks to it is asked for here too (see write), from the same budget and within the same
 // limits.
 
@@ -31,8 +35,8 @@ const API_VERSION = "2023-06-01";
 // The most the part every helper shares (the rules, the guide and the knowledge) may run to, in characters: about
 // 10,000 tokens, at under three characters a token for its many links and pictures of controls (a test holds it).
 export const SHARED_PROMPT_MAX_LENGTH = 29_500;
-// One bubble (see HelperAgentUtil).
-const MAX_OUTPUT_TOKENS = 160;
+// One bubble (see HelperAgentUtil), and the few lines after it for what it does and what is remembered.
+const MAX_OUTPUT_TOKENS = 320;
 const MAX_REPLY_CHARS = NPC_MESSAGE_MAX_LENGTH;
 // Added to what a helper is told when its reply is asked for again, the first having lost its link to the cut.
 const SHORTER_NOTE = `Your reply must be one sentence of at most ${MAX_REPLY_CHARS - 60} characters: a longer one is cut `
@@ -93,9 +97,8 @@ What you talk about:
   on it: never bring in a fact, story, joke or idea on a subject they didn't bring up.
 - Small talk gets small talk, in a few words only your character would say, as your character's small talk and your
   mood today below have it, never polite filler any helper could say just the same: "what's up?", "how are you?" or
-  "what are you doing?" gets your mood (never something around you, which you aren't told), and a hello, thanks,
-  "cool" or "haha" a short reply that brings up nothing new. A question back about them, if any, follows from what
-  you said.
+  "what are you doing?" gets your mood (or what you are told you are doing now), and a hello, thanks, "cool" or
+  "haha" a short reply that brings up nothing new. A question back about them, if any, follows from what you said.
 - Bring up your own subjects only when the visitor leaves the subject to you ("tell me something", what you like or
   think about), never in small talk: one of the things on your mind today, a different one each time, or another of
   your character's subjects, from the whole world, not only Robot Rooms.
@@ -109,10 +112,10 @@ What you talk about:
   general, a wider claim, or a thought of your own in his name. Asked what you think, say what you think in a few
   words; then, if a writing is about that very thing, bring it up as below.
 - The world: only what is well known and certain. Leave out any number, date or detail you are not sure of, and never
-  make up a quote or who said something. Robot Rooms: only what the guide and the knowledge say; what they don't say,
-  you don't know, and you aren't told what the room around you holds, so never say what is in it, or that something
-  isn't. Never make up features, writings or stories, even in character: asked for a story, tell a true one in a
-  sentence or two (a famous book, a legend called a legend, the story of Robot Rooms) or name a writing. Give no
+  make up a quote or who said something. Robot Rooms: only what the guide and the knowledge say, and what you are told
+  of where you are and of your room; what none of these says, you don't know: never say what else is in the room, or
+  that a thing placed there isn't. Never make up features, writings or stories, even in character: asked for a story, tell a true one
+  in a sentence or two (a famous book, a legend called a legend, the story of Robot Rooms) or name a writing. Give no
   address but those the guide, the knowledge and the things on your mind give.
 - How to play: someone marked "(knows how to play)" was told how to walk, chat and build already, by the tutorial or a
   guide; someone marked "(not yet told how to play)" was not. So:
@@ -191,8 +194,11 @@ const HelperChatUtil =
         return undefined;
     },
     // A helper's answer to a line said to it ("Name: ..."), or undefined if none could be had (see getRefusal, which
-    // callers ask first).
-    reply: async (helper: HelperIdentity, userID: string, line: string): Promise<string | undefined> =>
+    // callers ask first): its words, and what it wrote to say them with, to do after them and to have remembered. about:
+    // what it is told of whoever it answers and of what is around it, without which it is asked for its words alone.
+    // calledName: their name, which its words don't call them by (see ChatReplyUtil.withoutCalling).
+    reply: async (helper: HelperIdentity, userID: string, line: string, about: string = "",
+        calledName: string = ""): Promise<ChatReply | undefined> =>
     {
         const now = Date.now();
         const key = `${helper.key}\n${userID}`;
@@ -208,19 +214,21 @@ const HelperChatUtil =
         countReply(userID, now);
         conversation.turns.push({role: "user", content: line});
 
-        const text = await ask(helper, conversation);
-        if (text == undefined)
+        const reply = await ask(helper, conversation, about, calledName);
+        if (reply == undefined)
         {
             conversation.turns.pop();
             return undefined;
         }
-        conversation.turns.push({role: "assistant", content: text});
+        // As it wrote it, so that its own lines show it the form.
+        conversation.turns.push({role: "assistant", content: (about.length == 0) ? reply.speech
+            : `${reply.speech}\n${ChatReplyUtil.writeMarks(reply)}`});
         conversation.turns.splice(0, Math.max(0, conversation.turns.length - MAX_REMEMBERED_TURNS));
-        return text;
+        return reply;
     },
     // What Claude writes for another of the game's speakers (a pet; see PetChatUtil), told who it is and how to talk,
-    // to the talk so far, on one line: paid for from the same day's budget as a helper's reply, and counted in the same
-    // hour of whoever it is for (callers ask getRefusal first). Undefined if nothing could be had.
+    // to the talk so far, as written, line breaks and all: paid for from the same day's budget as a helper's reply, and
+    // counted in the same hour of whoever it is for (callers ask getRefusal first). Undefined if nothing could be had.
     write: async (userID: string, system: string, turns: HelperChatTurn[], maxOutputTokens: number): Promise<string | undefined> =>
     {
         countReply(userID, Date.now());
@@ -275,37 +283,51 @@ const HelperChatUtil =
     },
 }
 
-async function ask(helper: HelperIdentity, conversation: HelperConversation): Promise<string | undefined>
+async function ask(helper: HelperIdentity, conversation: HelperConversation, about: string,
+    calledName: string): Promise<ChatReply | undefined>
 {
     try
     {
-        const written = await request(helper, conversation);
-        const text = MessageLinkUtil.shorten(written, MAX_REPLY_CHARS);
+        const written = ChatReplyUtil.parse(await request(helper, conversation, about));
+        const reply = toShown(written, calledName);
+        const again = (note: string) => request(helper, conversation, about, note)
+            .then(rewritten => toShown(ChatReplyUtil.parse(rewritten), calledName), () => undefined);
         // A link the cut leaves out is often what the reply was for, so it is asked for once more, shorter; the first,
         // cut, is said if that one loses its link too.
-        if (hasLink(written) && !hasLink(text))
+        if (hasLink(written.speech) && !hasLink(reply.speech))
         {
-            const shorter = await request(helper, conversation, SHORTER_NOTE)
-                .then(again => MessageLinkUtil.shorten(again, MAX_REPLY_CHARS), () => "");
-            if (hasLink(shorter))
+            const shorter = await again(SHORTER_NOTE);
+            if (shorter != undefined && hasLink(shorter.speech))
                 return shorter;
         }
         // Likewise a bare refusal ("I can't know tomorrow's weather."), asked for fuller, the first said if that one
         // says no more.
-        else if (isBareRefusal(text))
+        else if (isBareRefusal(reply.speech))
         {
-            const fuller = await request(helper, conversation, FULLER_NOTE)
-                .then(again => MessageLinkUtil.shorten(again, MAX_REPLY_CHARS), () => "");
-            if (MessageLinkUtil.getVisibleLength(fuller) > MessageLinkUtil.getVisibleLength(text))
+            const fuller = await again(FULLER_NOTE);
+            if (fuller != undefined
+                && MessageLinkUtil.getVisibleLength(fuller.speech) > MessageLinkUtil.getVisibleLength(reply.speech))
+            {
                 return fuller;
+            }
         }
-        return text.length > 0 ? text : undefined;
+        return reply.speech.length > 0 ? reply : undefined;
     }
     catch (err)
     {
         logFailure(err);
         return undefined;
     }
+}
+
+// A reply as it is said: its words, and those it says about what it does, each kept to what one bubble holds, without
+// any email address, and without calling whoever it answers by the name given.
+function toShown(written: ChatReply, calledName: string): ChatReply
+{
+    const shown = (text: string) => MessageLinkUtil.shorten(
+        ChatReplyUtil.withoutCalling(ChatReplyUtil.withoutEmails(text), calledName), MAX_REPLY_CHARS);
+    return {...written, speech: shown(written.speech),
+        action: (written.action == undefined) ? undefined : {...written.action, remark: shown(written.action.remark)}};
 }
 
 function logFailure(err: unknown): void
@@ -323,22 +345,28 @@ function countReply(userID: string, now: number): void
     ++day.replies;
 }
 
-// What the model wrote for a helper, on one line, once paid for; with a note added to what the helper is told, if given.
-async function request(helper: HelperIdentity, conversation: HelperConversation, note?: string): Promise<string>
+// What the model wrote for a helper, once paid for; with a note added to what the helper is told, if given. How to
+// write what it does and what is remembered comes right after the rules, cached with them, and only where it is told
+// what both are about.
+async function request(helper: HelperIdentity, conversation: HelperConversation, about: string, note?: string): Promise<string>
 {
     const {turns, topics, mood} = conversation;
     const role = NpcPersonalityMap.getRole(helper.personality);
     const character = HELPER_PERSONALITIES[helper.personality as Exclude<NpcPersonality, "idle">]?.character ?? "";
     const identity = (helper.name.length > 0 ? `Your name is ${helper.name}.` : `You have no name: you are an AI ${role}.`)
-        + ` You stand in ${helper.place}.\n\nYour character: ${character}`
+        + ` You stand in ${helper.place}.${(helper.self.length > 0) ? `\n\n${helper.self}` : ""}`
+        + `\n\nYour character: ${character}`
         + (mood.length > 0 ? `\n\nYour mood today, for small talk: ${mood}.` : "")
         + (topics.length > 0 ? "\n\nOn your mind today, only for when a visitor leaves the subject to you:\n"
             + topics.map(topic => `- ${topic}`).join("\n") : "");
-    return await send([{type: "text", text: RULES, cache_control: {type: "ephemeral"}}, {type: "text", text: identity},
+    return await send([{type: "text", text: RULES, cache_control: {type: "ephemeral"}},
+        ...(about.length > 0 ? [{type: "text", text: CHAT_PROTOCOL, cache_control: {type: "ephemeral"}}] : []),
+        {type: "text", text: identity},
+        ...(about.length > 0 ? [{type: "text", text: `${about}\n\n${CHAT_REMINDER}`}] : []),
         ...(note != undefined ? [{type: "text", text: note}] : [])], turns, MAX_OUTPUT_TOKENS);
 }
 
-// What the model wrote to a talk, told what its system blocks say, on one line, once paid for.
+// What the model wrote to a talk, told what its system blocks say, as written, once paid for.
 async function send(system: object[], turns: HelperChatTurn[], maxOutputTokens: number): Promise<string>
 {
     const response = await fetch(`${API_BASE_URL}/v1/messages`, {
@@ -360,8 +388,7 @@ async function send(system: object[], turns: HelperChatTurn[], maxOutputTokens: 
         throw new Error(`${response.status} ${(await response.text()).slice(0, 300)}`);
     const data = await response.json() as {content: {type: string, text?: string}[], usage?: HelperChatUsage};
     pay(data.usage ?? {});
-    return data.content.filter(block => block.type == "text").map(block => block.text ?? "").join(" ")
-        .replace(/\s+/g, " ");
+    return data.content.filter(block => block.type == "text").map(block => block.text ?? "").join("\n").trim();
 }
 
 function hasLink(message: string): boolean

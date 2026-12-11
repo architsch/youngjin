@@ -5,6 +5,7 @@ import InstancedMeshComposer from "../../../object/components/instancedMeshCompo
 import ColorUtil from "../../../../shared/math/util/colorUtil";
 import PlayerCompositionParams from "../../../../shared/graphics/mesh/composition/types/compositionParams/playerCompositionParams";
 import PlayerCompositionConstants from "../../../../shared/graphics/mesh/composition/types/compositionConstants/playerCompositionConstants";
+import { InstancedMeshCompositionCodecTypeEnumMap } from "../../../../shared/graphics/mesh/composition/types/instancedMeshCompositionCodecType";
 import PlayerShapeUnlockUtil from "../../../inventory/util/playerShapeUnlockUtil";
 import { inventoryObservable } from "../../../system/clientObservables";
 import PaletteColorInput from "../input/paletteColorInput";
@@ -27,6 +28,9 @@ const columns: {title: string, colorKey: keyof PlayerCompositionParams["colors"]
     {title: "Bottom", colorKey: "bottom", paletteName: "Player", part: {key: "bottom", builderName: "PlayerBottom"}},
     {title: "Eyes", colorKey: "eye", paletteName: "PlayerEye"},
 ];
+// An NPC's head and torso have one shape each, and its eyes' color is the face on its screen (see NpcCompositionCodec).
+const npcColumns = columns.map(column => (column.colorKey == "head" || column.colorKey == "torso")
+    ? {...column, part: undefined} : (column.colorKey == "eye") ? {...column, title: "Face"} : column);
 
 export default function CustomizePlayerPanel({ gameObject, shapesLocked = false, onClose }: Props)
 {
@@ -56,10 +60,12 @@ export default function CustomizePlayerPanel({ gameObject, shapesLocked = false,
         setEditCount(prev => prev + 1);
     };
 
+    const shownColumns = (getComposer(gameObject)?.getCodecType() == InstancedMeshCompositionCodecTypeEnumMap.Npc)
+        ? npcColumns : columns;
     // Closable only where its owner says so (see ScrollPanel): the user's own character's goes away with the
     // selection or edit mode.
     return <ScrollPanel id="customizePlayerOptions" onClose={onClose}>
-        {columns.map((column, columnIndex) =>
+        {shownColumns.map((column, columnIndex) =>
             <div key={"part-slot-" + column.colorKey} className="flex flex-row items-stretch gap-3 shrink-0">
                 <div className="flex flex-col items-center gap-2 shrink-0">
                     <div className="flex flex-row items-center gap-1 shrink-0">
@@ -83,7 +89,7 @@ export default function CustomizePlayerPanel({ gameObject, shapesLocked = false,
                             PlayerShapeUnlockUtil.unlock(column.part!.key, shape, elementId, onUnlocked)}
                     />}
                 </div>
-                {columnIndex < columns.length - 1 &&
+                {columnIndex < shownColumns.length - 1 &&
                     <div className="w-px self-stretch bg-gray-500"/>}
             </div>
         )}

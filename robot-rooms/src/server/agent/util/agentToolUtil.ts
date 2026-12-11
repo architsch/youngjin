@@ -116,6 +116,8 @@ const AgentToolUtil =
             chattingWith: helper.chattingWith,
             waitingFor: helper.waitingFor,
             lookingAt: helper.lookingAt,
+            doing: helper.doing,
+            expression: helper.expression,
         }));
         const people = [...players, ...guides]
             .sort((a, b) => a.distance - b.distance)

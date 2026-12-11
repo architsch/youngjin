@@ -51,7 +51,7 @@ sections are worth knowing individually:
 
 | Section | What it settles |
 |---|---|
-| `os` | Patch backlog, pending reboot, and whether `unattended-upgrades` is *actually* running |
+| `os` | Patch backlog, pending reboot, services still running a library an update replaced (`replacedLibraries`), and whether `unattended-upgrades` is *actually* running |
 | `disk` | Root and `/boot` usage, journal size, PM2 log backlog, apt cache, `rc`-state packages |
 | `certs` / `certTimer` | Let's Encrypt expiry per domain, and whether a renewal timer exists at all |
 | `security` | sshd's effective config, fail2ban jails, SSH probing volume, listening ports |

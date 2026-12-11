@@ -1,6 +1,6 @@
 import StringUtil from "../../../shared/math/util/stringUtil";
 import { PetActionEnumMap } from "../../../shared/object/types/petAction";
-import { PetExpressionEnumMap } from "../../../shared/object/types/petExpression";
+import { FaceExpressionEnumMap } from "../../../shared/object/types/faceExpression";
 import PetShownState from "../../../shared/object/types/petShownState";
 import { PetSpeechToneEnumMap } from "../../../shared/object/types/petSpeechTone";
 import MessageLinkUtil from "../../../shared/object/util/messageLinkUtil";
@@ -58,7 +58,7 @@ const SYLLABLES: [AudioClipName, string][] = [["pet/voice/ba", "a"], ["pet/voice
     ["pet/voice/du", "u"], ["pet/voice/ge", "e"], ["pet/voice/ka", "a"], ["pet/voice/ki", "i"], ["pet/voice/mo", "o"],
     ["pet/voice/na", "a"], ["pet/voice/ti", "i"], ["pet/voice/wa", "a"], ["pet/voice/yu", "u"]];
 
-const E = PetExpressionEnumMap;
+const E = FaceExpressionEnumMap;
 // How the face a line is said with colors its babble: its pitch and pace (over the voice's own), its loudness, how far
 // each syllable strays from the tune (semitones, either way), how far the tune falls or rises over the line, how much
 // its syllables bounce up and down in turn, the vowels it favors, how often a robot's sound comes among them, and which.
@@ -76,6 +76,24 @@ export const MOODS: {[expression: number]: {pitch: number, tempo: number, volume
         robotSounds: [BOOP]},
     [E.Panicked]: {pitch: 1.3, tempo: 1.35, volume: 1, spread: 1, drift: 0, bounce: 3, vowels: "iiee", robotChance: 0.4,
         robotSounds: [BIP, BEEP]},
+    [E.Laughing]: {pitch: 1.16, tempo: 1.25, volume: 1, spread: 1.5, drift: 0, bounce: 3, vowels: "aaai", robotChance: 0.5,
+        robotSounds: [BEEP, BIP]},
+    [E.Loving]: {pitch: 1.08, tempo: 0.9, volume: 0.9, spread: 1, drift: -1, bounce: 1, vowels: "ooau", robotChance: 0.4,
+        robotSounds: [BWEEP, BLOOP]},
+    [E.Crying]: {pitch: 0.9, tempo: 0.75, volume: 0.85, spread: 2, drift: -5, bounce: 1, vowels: "ouuu", robotChance: 0.3,
+        robotSounds: [BLOOP]},
+    [E.Scared]: {pitch: 1.22, tempo: 1.2, volume: 0.85, spread: 1.5, drift: 1, bounce: 2, vowels: "iieu", robotChance: 0.3,
+        robotSounds: [BIP]},
+    [E.Confused]: {pitch: 1, tempo: 0.9, volume: 0.95, spread: 2, drift: 3, bounce: 0, vowels: "uueo", robotChance: 0.4,
+        robotSounds: [BWEEP, BOOP]},
+    [E.Shy]: {pitch: 1.1, tempo: 0.9, volume: 0.7, spread: 1, drift: -1, bounce: 1, vowels: "iieu", robotChance: 0.25,
+        robotSounds: [BIP]},
+    [E.Winking]: {pitch: 1.1, tempo: 1.05, volume: 1, spread: 1.5, drift: 1, bounce: 1, vowels: "aaei", robotChance: 0.5,
+        robotSounds: [BWEEP, BIP]},
+    [E.Excited]: {pitch: 1.2, tempo: 1.2, volume: 1.05, spread: 2, drift: 2, bounce: 3, vowels: "aaie", robotChance: 0.55,
+        robotSounds: [BEEP, BWEEP, BIP]},
+    [E.Thinking]: {pitch: 0.98, tempo: 0.85, volume: 0.9, spread: 1, drift: 0, bounce: 0, vowels: "uuoe", robotChance: 0.45,
+        robotSounds: [BOOP, BLOOP]},
 };
 // Asking for a wrench: slow, low and faint, falling away.
 export const DYING_MOOD = {...MOODS[E.Sad], pitch: 0.82, tempo: 0.7, volume: 0.75, drift: -5};

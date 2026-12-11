@@ -1,0 +1,853 @@
+/**
+ * Integration tests: what is around a helper or a pet as someone speaks to it (ChatSceneUtil), found over rooms built
+ * for each case: the things placed there, the doors, the pets, helpers and people in it, within its reach and beyond
+ * it, and the places with nothing of their own to tell them by (a nook, a corner, an open spot, another floor, the far
+ * end); what an answer about one of them has its speaker do; and the words a reply is told it all in, with where it is
+ * and the way to the Main Hub (ChatSceneWordsUtil).
+ */
+import { describe, it, expect } from "vitest";
+import fs from "fs";
+import path from "path";
+import ChatSceneUtil, { CHAT_DOOR_TO_WEB_PAGE, CHAT_SCENE_CORNER_WALLS, CHAT_SCENE_FAR_DISTANCE,
+    CHAT_SCENE_FLOOR_HEIGHT, CHAT_SCENE_HUNG_HEIGHT, CHAT_SCENE_MAX_DOORS, CHAT_SCENE_MAX_MOVERS,
+    CHAT_SCENE_MAX_MOVERS_ELSEWHERE, CHAT_SCENE_MAX_THINGS, CHAT_SCENE_MIN_PLACE_DISTANCE, CHAT_SCENE_NOOK_WALLS,
+    CHAT_SCENE_WALL_REACH } from "../../../src/shared/object/util/chatSceneUtil";
+import ChatSceneWordsUtil, { CHAT_SCENE_FAR, CHAT_SCENE_NEARNESS, KEEPS_POST_NOTE,
+    MAIN_HUB_PLATE_WORDS } from "../../../src/server/agent/util/chatSceneWordsUtil";
+import { CHAT_ROOM_KINDS, ChatRoomKind } from "../../../src/server/agent/types/chatRoomKind";
+import HelperRemarkUtil from "../../../src/server/agent/util/helperRemarkUtil";
+import HubRoomUtil from "../../../src/server/room/util/hubRoomUtil";
+import { MAIN_HUB_ROOM_ID } from "../../../src/server/system/serverConstants";
+import Room from "../../../src/shared/room/types/room";
+import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
+import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfigMap";
+import AddObjectSignal from "../../../src/shared/object/types/addObjectSignal";
+import { CHAT_PLACE_KINDS, ChatPlaceKind } from "../../../src/shared/object/types/chatPlaceKind";
+import ChatSceneEntry from "../../../src/shared/object/types/chatSceneEntry";
+import ChatSceneSubject from "../../../src/shared/object/types/chatSceneSubject";
+import { ChatTaskKind, ChatTaskKindEnumMap } from "../../../src/shared/object/types/chatTaskKind";
+import { NpcPersonality } from "../../../src/shared/object/types/npcPersonality";
+import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
+import LampObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/lampObjectTypeConfig";
+import { PLAYER_HEIGHT } from "../../../src/shared/object/types/objectTypeConfig/playerObjectTypeConfig";
+import ObjectTransform from "../../../src/shared/object/types/objectTransform";
+import { PetAction, PetActionEnumMap } from "../../../src/shared/object/types/petAction";
+import AdminPrefsUtil from "../../../src/shared/object/util/adminPrefsUtil";
+import BehaviorPrefsUtil from "../../../src/shared/object/util/behaviorPrefsUtil";
+import PetBodyUtil, { PET_WALKER } from "../../../src/shared/object/util/petBodyUtil";
+import PetIdentityUtil from "../../../src/shared/object/util/petIdentityUtil";
+import PetShownStateUtil from "../../../src/shared/object/util/petShownStateUtil";
+import EncodableByteString from "../../../src/shared/networking/types/encodableByteString";
+import Vec3 from "../../../src/shared/math/types/vec3";
+import { COLLISION_LAYER_HEIGHT, HUB_ROOM_ID_KEYWORD, MAX_ROOM_X, NUM_COLLISION_LAYERS, NUM_VOXEL_COLS,
+    TUTORIAL_SINGLE_PLAYER_MODE, VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
+import Voxel from "../../../src/shared/voxel/types/voxel";
+import VoxelGrid from "../../../src/shared/voxel/types/voxelGrid";
+import VoxelWalker from "../../../src/shared/voxel/types/voxelWalker";
+import VoxelPathUtil, { PLAYER_WALKER } from "../../../src/shared/voxel/util/voxelPathUtil";
+
+const M = ObjectMetadataKeyEnumMap;
+const K = ChatTaskKindEnumMap;
+const TOP_LAYER = NUM_COLLISION_LAYERS - 1;
+// A painting of the picture map's manifest that a remark could name, if it has one now (which pictures are enabled is
+// the author's call); where only a picture's being there matters, any path does.
+const MANIFEST: {images: {path: string}[]} = JSON.parse(fs.readFileSync(path.resolve(__dirname,
+    "../../../../public/app/assets/pictures/manifest.json"), "utf8"));
+const NAMED_PAINTING = MANIFEST.images.map(image => image.path)
+    .find(picture => HelperRemarkUtil.describe({objectType: "Canvas", picture})?.kind == "art");
+const PAINTING = NAMED_PAINTING ?? "1/1";
+
+// A room with nothing in it: every voxel open, the room's own floor under all of them.
+function openGrid(): Voxel[]
+{
+    const voxels = VoxelGrid.createBaseGrid().voxels;
+    for (const voxel of voxels)
+        voxel.blockLayerMask = 0;
+    return voxels;
+}
+
+function fill(voxels: Voxel[], rows: [number, number], cols: [number, number], layers: [number, number]): void
+{
+    for (let row = rows[0]; row <= rows[1]; ++row)
+        for (let col = cols[0]; col <= cols[1]; ++col)
+            for (let layer = layers[0]; layer <= layers[1]; ++layer)
+                voxels[row * NUM_VOXEL_COLS + col].blockLayerMask |= 1 << layer;
+}
+
+function clear(voxels: Voxel[], rows: [number, number], cols: [number, number], layers: [number, number]): void
+{
+    for (let row = rows[0]; row <= rows[1]; ++row)
+        for (let col = cols[0]; col <= cols[1]; ++col)
+            for (let layer = layers[0]; layer <= layers[1]; ++layer)
+                voxels[row * NUM_VOXEL_COLS + col].blockLayerMask &= ~(1 << layer);
+}
+
+// Where the one asked stands in most scenes, the middle of the room, and how far it may go (made up for them).
+const FROM: Vec3 = {x: 16, y: 0, z: 16};
+const RANGE = 12;
+
+function east(distance: number, y: number = 0): Vec3
+{
+    return {x: FROM.x + distance, y, z: FROM.z};
+}
+
+// Put there by a user of its own, unless by the one given.
+function object(objectType: string, objectId: string, pos: Vec3, metadata: {[key: number]: string} = {},
+    userName: string = "Admin", userID: string = `user-of-${objectId}`): AddObjectSignal
+{
+    return new AddObjectSignal("room", userID, userName, ObjectTypeConfigMap.getIndexByType(objectType),
+        objectId, new ObjectTransform({...pos}, {x: 0, y: 0, z: 1}, {x: 1, y: 1, z: 1}),
+        Object.fromEntries(Object.entries(metadata).map(([key, str]) => [key, new EncodableByteString(str)])));
+}
+
+// A door with these words on its plate, leading to a room by its id (this one's own leads nowhere), or out of the game
+// to a web page.
+function door(objectId: string, pos: Vec3, plate: string, leadsTo: {roomID?: string, url?: string} = {}): AddObjectSignal
+{
+    return object("Door", objectId, pos, {[M.Label]: plate,
+        ...(leadsTo.roomID != undefined ? {[M.DestinationRoomId]: leadsTo.roomID} : {}),
+        ...(leadsTo.url != undefined ? {[M.DestinationUrl]: leadsTo.url} : {})});
+}
+
+function sign(objectId: string, pos: Vec3, text: string): AddObjectSignal
+{
+    return object("Label", objectId, pos, {[M.Label]: text});
+}
+
+// A lamp of a color of the light palette, as bright and far-reaching as one just placed.
+function lamp(objectId: string, pos: Vec3, colorIndex: number): AddObjectSignal
+{
+    const plain = object("Lamp", objectId, pos);
+    const {util} = LampObjectTypeConfig;
+    return object("Lamp", objectId, pos,
+        {[M.LightProperties]: util.encodeLightProperties(colorIndex, util.getIntensity(plain), util.getRange(plain))});
+}
+
+function canvas(objectId: string, pos: Vec3, picture: string): AddObjectSignal
+{
+    return object("Canvas", objectId, pos, {[M.ImagePath]: picture});
+}
+
+// An NPC an admin stood there (its position is its feet's), played as that character.
+function npc(objectId: string, feet: Vec3, name: string, personality: NpcPersonality = "guide"): AddObjectSignal
+{
+    return object("Npc", objectId, feet,
+        {[M.BehaviorPrefs]: BehaviorPrefsUtil.encode({...BehaviorPrefsUtil.decode(""), personality}), [M.Label]: name});
+}
+
+// Someone's pet (a user of its own's, unless the owner is given), or one a room keeps.
+function pet(objectId: string, feet: Vec3, name: string, action: PetAction = PetActionEnumMap.Idle,
+    owner?: {id: string, name: string}, objectType: "Pet" | "ServerPet" = "Pet"): AddObjectSignal
+{
+    return object(objectType, objectId, PetBodyUtil.getStandingPos(feet), {
+        [M.PetIdentity]: PetIdentityUtil.encode({...PetIdentityUtil.decode(""), name}),
+        [M.PetState]: PetShownStateUtil.encode({...PetShownStateUtil.decode(""), action}),
+    }, owner?.name, owner?.id);
+}
+
+// Someone's player (its position is its middle), a person's unless marked otherwise.
+function player(objectId: string, feet: Vec3, name: string, metadata: {[key: number]: string} = {}): AddObjectSignal
+{
+    return object("Player", objectId, {x: feet.x, y: feet.y + 0.5 * PLAYER_HEIGHT, z: feet.z}, metadata, name);
+}
+
+// What is around one standing there, among these objects.
+function observe(voxels: Voxel[], objects: AddObjectSignal[], from: Vec3 = FROM, options: {selfObjectId?: string,
+    speakerObjectId?: string, helperPlaces?: {[objectId: string]: Vec3}, range?: number, climbs?: boolean,
+    walker?: VoxelWalker, stays?: boolean} = {}): ChatSceneEntry[]
+{
+    return ChatSceneUtil.observe(voxels, Object.fromEntries(objects.map(obj => [obj.objectId, obj])), from,
+        {selfObjectId: "", speakerObjectId: "", helperPlaces: {}, range: RANGE, climbs: true, ...options});
+}
+
+function idsOf(entries: ChatSceneEntry[]): string[]
+{
+    return entries.map(entry => entry.objectId);
+}
+
+function thingsOf(entries: ChatSceneEntry[]): ChatSceneEntry[]
+{
+    return entries.filter(entry => !entry.moves && entry.subject.objectType != "Place");
+}
+
+function moversOf(entries: ChatSceneEntry[]): ChatSceneEntry[]
+{
+    return entries.filter(entry => entry.moves);
+}
+
+function placesOf(entries: ChatSceneEntry[]): ChatSceneEntry[]
+{
+    return entries.filter(entry => entry.subject.objectType == "Place");
+}
+
+function placeOf(entries: ChatSceneEntry[], kind: ChatPlaceKind): ChatSceneEntry | undefined
+{
+    return entries.find(entry => entry.subject.objectType == "Place" && entry.subject.place == kind);
+}
+
+function spanOf(a: Vec3, b: Vec3): number
+{
+    return Math.hypot(a.x - b.x, a.z - b.z);
+}
+
+describe("what a helper or a pet is told is around it", () => {
+    // Hung this high over a floor, a thing is on that floor.
+    const HUNG_AT = 0.5 * CHAT_SCENE_HUNG_HEIGHT;
+
+    it("lists the things placed in the room, then whoever is in it, then places, each kind the nearest first", () => {
+        const objects = [
+            sign("sign", east(4), "Welcome"),
+            player("bolt", east(7), "Bolt", {[M.AgentMark]: "1"}),
+            object("Fan", "fan", east(5)),
+            npc("mira", east(4.5), "Mira"),
+            lamp("lamp", east(2), 0),
+            player("sam", east(6), "Sam"),
+            canvas("canvas", east(3, HUNG_AT), PAINTING),
+            pet("husky", east(2.5), "Husky"),
+        ];
+        const entries = observe(openGrid(), objects);
+        const listed = ["lamp", "canvas", "sign", "fan", "husky", "mira", "sam", "bolt"];
+        expect(idsOf(entries).slice(0, listed.length)).toEqual(listed);
+        expect(entries.slice(listed.length).every(entry => entry.subject.objectType == "Place" && entry.objectId == ""))
+            .toBe(true);
+
+        expect(entries.map(entry => entry.subject).slice(0, listed.length)).toEqual([
+            {objectType: "Lamp", color: 0, distance: 2, floors: 0},
+            {objectType: "Canvas", picture: PAINTING, distance: 3, floors: 0},
+            {objectType: "Label", text: "Welcome", distance: 4, floors: 0},
+            {objectType: "Fan", distance: 5, floors: 0},
+            {objectType: "Pet", name: "Husky", tie: "othersPet", ownerName: "Admin", distance: 2.5, floors: 0},
+            {objectType: "Npc", name: "Mira", distance: 4.5, floors: 0},
+            {objectType: "Player", name: "Sam", distance: 6, floors: 0},
+            {objectType: "Agent", name: "Bolt", distance: 7, floors: 0},
+        ]);
+        expect(entries.slice(0, listed.length).map(entry => entry.moves))
+            .toEqual([false, false, false, false, true, true, true, true]);
+        // A thing is where it was put, and a body where its feet are.
+        expect(entries[1].at).toEqual(east(3, HUNG_AT));
+        expect(entries[4].at).toEqual(east(2.5));
+        expect(entries[5].at).toEqual(east(4.5));
+        expect(entries[6].at).toEqual(east(6));
+    });
+
+    it("finds a helper where it stands now, not where its NPC was put", () => {
+        const [mira] = observe(openGrid(), [npc("mira", east(RANGE + 2), "Mira")], FROM, {helperPlaces: {mira: east(3)}});
+        expect(mira.objectId).toBe("mira");
+        expect(mira.at).toEqual(east(3));
+        expect(mira.subject.distance).toBe(3);
+    });
+
+    it("leaves out itself, whoever it answers, and what nobody could go to", () => {
+        const objects = [
+            npc("self", FROM, "Mira"),
+            player("speaker", east(1), "Sam"),
+            pet("dead", east(2), "Rusty", PetActionEnumMap.Dead),
+            player("ghost", east(3), "Admin", {[M.AdminPrefs]: AdminPrefsUtil.encode({ghostMode: true})}),
+            npc("unplayed", east(4), "Statue", "idle"),
+            canvas("bare", east(5, HUNG_AT), ""),
+            object("Prop", "empty", east(5.5)),
+            object("DollarBill", "bill", east(6)),
+            pet("alive", east(6.5), "Husky"),
+            player("seen", east(7), "Bo"),
+        ];
+        const entries = observe(openGrid(), objects, FROM, {selfObjectId: "self", speakerObjectId: "speaker"});
+        expect(idsOf(entries).filter(objectId => objectId.length > 0)).toEqual(["alive", "seen"]);
+    });
+
+    it("of those alike in every way but where they are, tells only the nearest", () => {
+        const objects = [
+            lamp("twin", east(5), 1), lamp("near", east(2), 1), lamp("other", east(6), 2),
+            sign("farExit", east(7), "Exit"), sign("exit", east(3), "Exit"),
+            pet("rex2", east(4), "Rex"), pet("rex", east(2.5), "Rex"), pet("max", east(8), "Max"),
+        ];
+        const entries = observe(openGrid(), objects);
+        expect(idsOf(thingsOf(entries))).toEqual(["near", "exit", "other"]);
+        expect(idsOf(moversOf(entries))).toEqual(["rex", "max"]);
+    });
+
+    it("tells no more things, doors or those who move within its reach than it has room for: the nearest; and of the "
+        + "others who move, as many more as it has room for, out of its reach", () => {
+        const signs = Array.from({length: Math.floor(CHAT_SCENE_MAX_THINGS) + 2},
+            (_, i) => sign(`sign-${i}`, east(1 + 0.25 * i), `Sign ${i}`));
+        const doors = Array.from({length: Math.floor(CHAT_SCENE_MAX_DOORS) + 2},
+            (_, i) => door(`door-${i}`, east(1.05 + 0.25 * i), `Door ${i}`, {roomID: HUB_ROOM_ID_KEYWORD}));
+        const people = Array.from({length: Math.floor(CHAT_SCENE_MAX_MOVERS) + 2},
+            (_, i) => player(`player-${i}`, east(1.1 + 0.25 * i), `Person ${i}`));
+        const entries = observe(openGrid(), [...signs, ...doors, ...people].reverse());
+        expect(idsOf(thingsOf(entries).filter(entry => entry.subject.objectType != "Door")))
+            .toEqual(signs.slice(0, CHAT_SCENE_MAX_THINGS).map(obj => obj.objectId));
+        expect(idsOf(entries.filter(entry => entry.subject.objectType == "Door")))
+            .toEqual(doors.slice(0, CHAT_SCENE_MAX_DOORS).map(obj => obj.objectId));
+        const movers = moversOf(entries);
+        expect(idsOf(movers.filter(entry => !entry.subject.outOfReach)))
+            .toEqual(people.slice(0, CHAT_SCENE_MAX_MOVERS).map(obj => obj.objectId));
+        expect(idsOf(movers.filter(entry => entry.subject.outOfReach))).toEqual(people
+            .slice(CHAT_SCENE_MAX_MOVERS, CHAT_SCENE_MAX_MOVERS + CHAT_SCENE_MAX_MOVERS_ELSEWHERE).map(obj => obj.objectId));
+    });
+
+    it("tells no thing farther off than it may go, and whoever is, only as out of its reach", () => {
+        const objects = [sign("within", east(RANGE - 1), "In"), sign("beyond", east(RANGE + 1), "Out"),
+            player("close", east(RANGE - 2), "Sam"), player("far", east(RANGE + 2), "Bo")];
+        const told = observe(openGrid(), objects).filter(entry => entry.objectId.length > 0);
+        expect(idsOf(told)).toEqual(["within", "close", "far"]);
+        expect(told.map(entry => entry.subject.outOfReach ?? false)).toEqual([false, false, true]);
+    });
+
+    it("tells each door with where it leads, those within its reach after the things and those beyond it last, marked "
+        + "so", () => {
+        const objects = [
+            sign("sign", east(2), "Welcome"),
+            door("toHubs", east(3), "Hubs", {roomID: HUB_ROOM_ID_KEYWORD}),
+            door("toPage", east(4), "Site", {url: "https://thingspool.net/"}),
+            door("nowhere", east(5), "Back", {roomID: "room"}),
+            player("sam", east(6), "Sam"),
+            door("toRoom", east(RANGE + 2), "Far", {roomID: "someRoomAAAAAAAAAAAA"}),
+        ];
+        const entries = observe(openGrid(), objects);
+        expect(idsOf(entries).filter(objectId => objectId.length > 0))
+            .toEqual(["sign", "toHubs", "toPage", "nowhere", "sam", "toRoom"]);
+        expect(entries.at(-1)!.subject).toMatchObject({objectType: "Door", text: "Far",
+            leadsTo: "someRoomAAAAAAAAAAAA", outOfReach: true});
+        const leadsTo = Object.fromEntries(entries.filter(entry => entry.subject.objectType == "Door")
+            .map(entry => [entry.objectId, entry.subject.leadsTo]));
+        expect(leadsTo).toEqual({toHubs: HUB_ROOM_ID_KEYWORD, toPage: CHAT_DOOR_TO_WEB_PAGE, nowhere: "",
+            toRoom: "someRoomAAAAAAAAAAAA"});
+        expect(entries.filter(entry => entry.subject.outOfReach).map(entry => entry.objectId)).toEqual(["toRoom"]);
+    });
+
+    it("tells whose each pet is: the room's, theirs, its own human's, or someone else's by their name; and its own human "
+        + "as such, with no name", () => {
+        const objects = [
+            player("sam", east(1), "Sam"),
+            player("ann", east(2), "Ann"),
+            pet("self", FROM, "Rex", PetActionEnumMap.Idle, {id: "user-of-ann", name: "Ann"}),
+            pet("samsPet", east(3), "Husky", PetActionEnumMap.Idle, {id: "user-of-sam", name: "Sam"}),
+            pet("annsPet", east(4), "Max", PetActionEnumMap.Idle, {id: "user-of-ann", name: "Ann"}),
+            pet("bosPet", east(5), "Bolt", PetActionEnumMap.Idle, {id: "user-of-bo", name: "Bo"}),
+            pet("roomsPet", east(6), "Dot", PetActionEnumMap.Idle, {id: "user-of-admin", name: "Admin"}, "ServerPet"),
+        ];
+        const entries = observe(openGrid(), objects, FROM, {selfObjectId: "self", speakerObjectId: "sam"});
+        const subjectOf = (objectId: string) => entries.find(entry => entry.objectId == objectId)!.subject;
+        expect(subjectOf("ann")).toMatchObject({objectType: "Player", name: "", tie: "yourHuman"});
+        expect(subjectOf("samsPet")).toMatchObject({name: "Husky", tie: "theirPet"});
+        expect(subjectOf("annsPet")).toMatchObject({name: "Max", tie: "yourHumansPet"});
+        expect(subjectOf("bosPet")).toMatchObject({name: "Bolt", tie: "othersPet", ownerName: "Bo"});
+        expect(subjectOf("roomsPet")).toMatchObject({name: "Dot", tie: "roomsPet"});
+        for (const objectId of ["samsPet", "annsPet", "roomsPet"])
+            expect(subjectOf(objectId).ownerName).toBeUndefined();
+        // A helper has no human, nor does a pet answer for anyone else's.
+        const toHelper = observe(openGrid(), [npc("mira", FROM, "Mira"), ...objects.slice(0, 2), ...objects.slice(3)],
+            FROM, {selfObjectId: "mira", speakerObjectId: "sam"});
+        expect(toHelper.find(entry => entry.objectId == "ann")!.subject).toMatchObject({name: "Ann"});
+        expect(toHelper.find(entry => entry.objectId == "ann")!.subject.tie).toBeUndefined();
+        expect(toHelper.find(entry => entry.objectId == "annsPet")!.subject).toMatchObject({tie: "othersPet",
+            ownerName: "Ann"});
+    });
+
+    it("tells one that keeps to its post all that is in its room as out of its reach, and no place", () => {
+        const objects = [sign("sign", east(2), "Welcome"), door("toHubs", east(3), "Hubs", {roomID: HUB_ROOM_ID_KEYWORD}),
+            player("sam", east(4), "Sam")];
+        const kept = observe(openGrid(), objects, FROM, {stays: true});
+        expect(idsOf(kept)).toEqual(["sign", "toHubs", "sam"]);
+        expect(kept.every(entry => entry.subject.outOfReach)).toBe(true);
+        expect(placesOf(kept)).toEqual([]);
+    });
+
+    // A platform five units high in an open room (x from 20 to 30, z from 10 to 22), with stairs of one-block steps up to
+    // its west side along z = 16, from x = 11.
+    const STOREY_LAYERS = 10;
+    const STOREY_Y = STOREY_LAYERS * COLLISION_LAYER_HEIGHT;
+    const STOREY_RANGE = 20;
+    const BELOW: Vec3 = {x: 8, y: 0, z: 16};
+    const ABOVE: Vec3 = {x: 25, y: STOREY_Y, z: 16};
+    function storeyGrid(): Voxel[]
+    {
+        const voxels = openGrid();
+        fill(voxels, [20, 43], [40, 59], [0, STOREY_LAYERS - 1]);
+        for (let step = 1; step < STOREY_LAYERS; ++step)
+        {
+            const westCol = 40 - 2 * (STOREY_LAYERS - step);
+            fill(voxels, [30, 33], [westCol, westCol + 1], [0, step - 1]);
+        }
+        return voxels;
+    }
+
+    it.skipIf(STOREY_Y <= CHAT_SCENE_HUNG_HEIGHT)("tells which floor each is on; and to one that keeps to its own, no "
+        + "thing on another, and whoever is there only as out of its reach", () => {
+        const objects = [
+            canvas("low", {x: 9, y: HUNG_AT, z: 16}, PAINTING),
+            canvas("high", {x: 22, y: STOREY_Y + HUNG_AT, z: 16}, PAINTING),
+            player("below", {x: 10, y: 0, z: 16}, "Sam"),
+            player("above", {x: 24, y: STOREY_Y, z: 16}, "Bo"),
+        ];
+        const floorsOf = (entries: ChatSceneEntry[]) => Object.fromEntries(entries
+            .filter(entry => entry.objectId.length > 0).map(entry => [entry.objectId, entry.subject.floors]));
+
+        expect(floorsOf(observe(storeyGrid(), objects, BELOW, {range: STOREY_RANGE})))
+            .toEqual({low: 0, high: 1, below: 0, above: 1});
+        expect(floorsOf(observe(storeyGrid(), objects, ABOVE, {range: STOREY_RANGE})))
+            .toEqual({low: -1, high: 0, below: -1, above: 0});
+        const kept = observe(storeyGrid(), objects, BELOW, {range: STOREY_RANGE, climbs: false});
+        expect(floorsOf(kept)).toEqual({low: 0, below: 0, above: 1});
+        expect(kept.find(entry => entry.objectId == "above")!.subject.outOfReach).toBe(true);
+    });
+
+    describe("the places with nothing of their own", () => {
+        // Near enough the middle of the room that no wall is within reach of anywhere it can walk to, nor the far end.
+        const NEAR_RANGE = CHAT_SCENE_MIN_PLACE_DISTANCE + 2 * VOXEL_CELL_SIZE;
+        const ONLY_OPEN_ABOUT = NEAR_RANGE < CHAT_SCENE_FAR_DISTANCE && NEAR_RANGE + CHAT_SCENE_WALL_REACH < FROM.x;
+
+        it.skipIf(!ONLY_OPEN_ABOUT)("tells an open spot, the nearest that is a walk away", () => {
+            const places = placesOf(observe(openGrid(), [], FROM, {range: NEAR_RANGE}));
+            expect(places.map(place => place.subject.place)).toEqual(["open"]);
+            const [open] = places;
+            expect(open).toMatchObject({objectId: "", moves: false});
+            expect(open.subject.floors).toBe(0);
+            expect(open.subject.distance).toBeCloseTo(spanOf(open.at, FROM));
+            expect(open.subject.distance).toBeGreaterThanOrEqual(CHAT_SCENE_MIN_PLACE_DISTANCE);
+            expect(open.subject.distance).toBeLessThan(CHAT_SCENE_MIN_PLACE_DISTANCE + VOXEL_CELL_SIZE);
+            expect(VoxelPathUtil.isStandable(openGrid(), VoxelPathUtil.toVertex(open.at)!)).toBe(true);
+        });
+
+        // Six units in from the room's north-west corner, free to walk far enough for a far end.
+        const BY_CORNER: Vec3 = {x: 6, y: 0, z: 6};
+        const WIDE_RANGE = 1.2 * CHAT_SCENE_FAR_DISTANCE + 1;
+        // Of the eight ways, the two walls of a corner close five.
+        const WALLS_IN_A_CORNER = 5;
+        const IN_THE_CORNER: Vec3 = {x: VOXEL_CELL_SIZE, y: 0, z: VOXEL_CELL_SIZE};
+        const CORNER_IS_TOLD = CHAT_SCENE_CORNER_WALLS <= WALLS_IN_A_CORNER && CHAT_SCENE_NOOK_WALLS > WALLS_IN_A_CORNER
+            && CHAT_SCENE_WALL_REACH < BY_CORNER.x && CHAT_SCENE_WALL_REACH >= VOXEL_CELL_SIZE
+            && spanOf(IN_THE_CORNER, BY_CORNER) >= CHAT_SCENE_MIN_PLACE_DISTANCE
+            && spanOf(IN_THE_CORNER, BY_CORNER) <= WIDE_RANGE && BY_CORNER.x + WIDE_RANGE <= MAX_ROOM_X - VOXEL_CELL_SIZE;
+
+        it.skipIf(!CORNER_IS_TOLD)("tells a corner between walls, an open spot and the far end of where it can walk", () => {
+            const places = placesOf(observe(openGrid(), [], BY_CORNER, {range: WIDE_RANGE}));
+            expect(places.map(place => place.subject.place).sort()).toEqual(["corner", "far", "open"]);
+            for (const place of places)
+            {
+                expect(place.subject.distance).toBeCloseTo(spanOf(place.at, BY_CORNER));
+                expect(place.subject.distance).toBeGreaterThanOrEqual(CHAT_SCENE_MIN_PLACE_DISTANCE);
+                expect(place.subject.floors).toBe(0);
+            }
+            const corner = placeOf(places, "corner")!;
+            expect(corner.at.x).toBeLessThanOrEqual(CHAT_SCENE_WALL_REACH);
+            expect(corner.at.z).toBeLessThanOrEqual(CHAT_SCENE_WALL_REACH);
+            const open = placeOf(places, "open")!;
+            expect(open.at.x).toBeGreaterThan(CHAT_SCENE_WALL_REACH);
+            expect(open.at.z).toBeGreaterThan(CHAT_SCENE_WALL_REACH);
+            const far = placeOf(places, "far")!;
+            expect(far.subject.distance).toBeGreaterThanOrEqual(CHAT_SCENE_FAR_DISTANCE);
+            expect(far.subject.distance).toBeLessThanOrEqual(WIDE_RANGE);
+        });
+
+        // A chamber two units wide and six long (x from 10 to 16, z from 5 to 7), walled about to the ceiling, with a
+        // doorway in its west wall, toward BY_CORNER. At its east end, the walls close seven of the eight ways.
+        const CHAMBER = {west: 10, east: 16, north: 5, south: 7};
+        const CHAMBER_END: Vec3 = {x: CHAMBER.east - VOXEL_CELL_SIZE, y: 0, z: 6};
+        const WALLS_AT_CHAMBER_END = 7;
+        const NOOK_IS_TOLD = CHAT_SCENE_NOOK_WALLS <= WALLS_AT_CHAMBER_END
+            && CHAT_SCENE_WALL_REACH >= 0.5 * (CHAMBER.south - CHAMBER.north) + VOXEL_CELL_SIZE
+            && spanOf(CHAMBER_END, BY_CORNER) >= CHAT_SCENE_MIN_PLACE_DISTANCE;
+        function chamberGrid(): Voxel[]
+        {
+            const voxels = openGrid();
+            fill(voxels, [8, 15], [18, 33], [0, TOP_LAYER]);
+            clear(voxels, [10, 13], [20, 31], [0, TOP_LAYER]);
+            clear(voxels, [11, 12], [18, 19], [0, TOP_LAYER]);
+            return voxels;
+        }
+
+        it.skipIf(!NOOK_IS_TOLD)("tells a nook closed in by walls, and then no corner", () => {
+            const places = placesOf(observe(chamberGrid(), [], BY_CORNER));
+            expect(placeOf(places, "corner")).toBeUndefined();
+            const nook = placeOf(places, "nook")!;
+            expect(nook.at.x).toBeGreaterThan(CHAMBER.west);
+            expect(nook.at.x).toBeLessThan(CHAMBER.east);
+            expect(nook.at.z).toBeGreaterThan(CHAMBER.north);
+            expect(nook.at.z).toBeLessThan(CHAMBER.south);
+            expect(nook.subject.floors).toBe(0);
+        });
+
+        it.skipIf(STOREY_Y <= CHAT_SCENE_FLOOR_HEIGHT)("tells a level place on another floor, never one on the stairs "
+            + "to it, to one that climbs", () => {
+            const up = placeOf(observe(storeyGrid(), [], BELOW, {range: STOREY_RANGE}), "floor")!;
+            expect(up.subject.floors).toBe(1);
+            expect(up.at.y).toBe(STOREY_Y);
+
+            const down = placeOf(observe(storeyGrid(), [], ABOVE, {range: STOREY_RANGE}), "floor")!;
+            expect(down.subject.floors).toBe(-1);
+            expect(down.at.y).toBe(0);
+
+            const kept = observe(storeyGrid(), [], BELOW, {range: STOREY_RANGE, climbs: false});
+            expect(placeOf(kept, "floor")).toBeUndefined();
+            expect(placesOf(kept).every(place => place.subject.floors == 0)).toBe(true);
+        });
+
+        // A pen of one standing place in the middle of the room, walled to the ceiling but for a gap in its east wall as
+        // high as a pet.
+        const PEN_FROM: Vec3 = {x: 16.5, y: 0, z: 16.5};
+        const PEN_EAST = 18;
+        function penGrid(): Voxel[]
+        {
+            const voxels = openGrid();
+            fill(voxels, [30, 35], [30, 35], [0, TOP_LAYER]);
+            clear(voxels, [32, 33], [32, 33], [0, TOP_LAYER]);
+            clear(voxels, [32, 33], [34, 35], [0, PET_WALKER.bodyLayers - 1]);
+            return voxels;
+        }
+
+        it("tells no place to one that can walk nowhere", () => {
+            expect(observe(penGrid(), [], PEN_FROM)).toEqual([]);
+        });
+
+        // An open spot east of the pen: out of reach of its wall and of the room's, and within the walk allowed.
+        const OPEN_BEYOND_PEN = PEN_EAST + 2 * CHAT_SCENE_WALL_REACH < MAX_ROOM_X && Math.max(
+            PEN_EAST - PEN_FROM.x + CHAT_SCENE_WALL_REACH, CHAT_SCENE_MIN_PLACE_DISTANCE + VOXEL_CELL_SIZE) <= RANGE;
+
+        it.skipIf(PET_WALKER.bodyLayers >= PLAYER_WALKER.bodyLayers || !OPEN_BEYOND_PEN)(
+            "tells a pet the places a pet can walk to", () => {
+            const open = placeOf(observe(penGrid(), [], PEN_FROM, {walker: PET_WALKER}), "open")!;
+            expect(spanOf(open.at, PEN_FROM)).toBeGreaterThan(PEN_EAST - PEN_FROM.x);
+            expect(VoxelPathUtil.isStandable(penGrid(), VoxelPathUtil.toVertex(open.at)!, PET_WALKER)).toBe(true);
+        });
+    });
+});
+
+describe("what an answer about something around it has its speaker do", () => {
+    const THING: ChatSceneEntry = {subject: {objectType: "Fan", distance: 2, floors: 0}, objectId: "fan",
+        at: {x: 18, y: 0, z: 16}, moves: false};
+    const MOVER: ChatSceneEntry = {subject: {objectType: "Pet", name: "Husky", distance: 3, floors: 0}, objectId: "husky",
+        at: {x: 19, y: 0, z: 16}, moves: true};
+    const PLACE: ChatSceneEntry = {subject: {objectType: "Place", place: "open", distance: 4, floors: 0}, objectId: "",
+        at: {x: 20, y: 0, z: 16}, moves: false};
+    const SCENE = [THING, MOVER, PLACE];
+
+    it("goes to what stays put, and joins whoever may move, whichever of the two the answer said", () => {
+        for (const kind of [K.Go, K.Join])
+        {
+            expect(ChatSceneUtil.toTask(kind, 1, "Nice fan!", SCENE))
+                .toEqual({kind: K.Go, targetId: "fan", at: THING.at, remark: "Nice fan!"});
+            expect(ChatSceneUtil.toTask(kind, 2, "Hi!", SCENE))
+                .toEqual({kind: K.Join, targetId: "husky", at: MOVER.at, remark: "Hi!"});
+            expect(ChatSceneUtil.toTask(kind, 3, "", SCENE)).toEqual({kind: K.Go, targetId: "", at: PLACE.at, remark: ""});
+        }
+    });
+
+    it("leads to a thing by its object, and to someone by where they stand now", () => {
+        expect(ChatSceneUtil.toTask(K.Lead, 1, "Here!", SCENE))
+            .toEqual({kind: K.Lead, targetId: "fan", at: THING.at, remark: "Here!"});
+        expect(ChatSceneUtil.toTask(K.Lead, 2, "", SCENE)).toEqual({kind: K.Lead, targetId: "", at: MOVER.at, remark: ""});
+        expect(ChatSceneUtil.toTask(K.Lead, 3, "", SCENE)).toEqual({kind: K.Lead, targetId: "", at: PLACE.at, remark: ""});
+    });
+
+    it("is given a place of its own, not the scene's", () => {
+        const task = ChatSceneUtil.toTask(K.Go, 1, "", SCENE)!;
+        expect(task.at).not.toBe(THING.at);
+    });
+
+    it("takes up nothing about what the scene has no such number for, nor about what is out of its reach", () => {
+        for (const kind of [K.Go, K.Lead, K.Join])
+            for (const index of [undefined, 0, -1, 1.5, SCENE.length + 1])
+                expect(ChatSceneUtil.toTask(kind, index, "Hm.", SCENE)).toBeUndefined();
+        const toldOnly = SCENE.map(entry => ({...entry, subject: {...entry.subject, outOfReach: true}}));
+        for (const kind of [K.Go, K.Lead, K.Join])
+            for (let index = 1; index <= toldOnly.length; ++index)
+                expect(ChatSceneUtil.toTask(kind, index, "Hm.", toldOnly)).toBeUndefined();
+    });
+
+    it("needs nothing around it to follow, keep away, hop, run about or stop", () => {
+        for (const kind of [K.Follow, K.Avoid, K.Hop, K.RunAbout, K.Stop])
+        {
+            for (const index of [undefined, 1])
+            {
+                expect(ChatSceneUtil.toTask(kind, index, "Off I go!", (index == undefined) ? [] : SCENE))
+                    .toEqual({kind, targetId: "", at: undefined, remark: "Off I go!"});
+            }
+        }
+    });
+});
+
+// The Main Hub and another hub, registered as the server registers hubs as it starts, for as long as a test runs.
+const GUEST_HUB_ID = "guestHubAAAAAAAAAAAA";
+function withHubs(run: () => void): void
+{
+    for (const hubID of [MAIN_HUB_ROOM_ID, GUEST_HUB_ID])
+        HubRoomUtil.registerHub(hubID, "");
+    try
+    {
+        run();
+    }
+    finally
+    {
+        for (const hubID of [MAIN_HUB_ROOM_ID, GUEST_HUB_ID])
+            delete HubRoomUtil.initialJoinPriorityByHubRoomID[hubID];
+    }
+}
+
+describe("the words a reply is told where it is and what is around it in", () => {
+    function subject(told: Partial<ChatSceneSubject> & {objectType: string}): ChatSceneSubject
+    {
+        return {distance: 0, floors: 0, ...told};
+    }
+
+    // All a reply is told of the moment, in a room a player made unless another kind is given.
+    function tell(around: ChatSceneSubject[], options: {room?: ChatRoomKind, keepsPost?: boolean, remembered?: string,
+        doing?: ChatTaskKind, forThem?: boolean} = {}): string
+    {
+        return ChatSceneWordsUtil.compose(options.remembered ?? "", {room: options.room ?? "players", around,
+            keepsPost: options.keepsPost ?? false}, options.doing, options.forThem ?? false);
+    }
+
+    // The lines of a text that name something by number.
+    function numberedLines(text: string): string[]
+    {
+        return text.split("\n").filter(line => /^\d+\. /.test(line));
+    }
+
+    function lineOf(told: Partial<ChatSceneSubject> & {objectType: string}): string
+    {
+        return numberedLines(tell([subject(told)]))[0];
+    }
+
+    // What it is told it is doing: the last part of the text.
+    function doingOf(kind: ChatTaskKind | undefined, forThem: boolean): string
+    {
+        return tell([], {doing: kind, forThem}).split("\n\n").pop()!;
+    }
+
+    // The words for how far off something is.
+    const wordsAt = (distance: number) => CHAT_SCENE_NEARNESS.find(({within}) => distance <= within)?.words
+        ?? CHAT_SCENE_FAR;
+
+    it("gives what is remembered first, then where it is, then what is around it, then what it is doing", () => {
+        const parts = tell([subject({objectType: "Fan"})], {remembered: "They like tea.", doing: K.Hop, forThem: true})
+            .split("\n\n");
+        expect(parts).toHaveLength(4);
+        expect(parts[0]).toBe("They like tea.");
+        expect(parts[1]).toContain(ChatSceneWordsUtil.describeRoom("players"));
+        expect(numberedLines(parts[1])).toEqual([]);
+        expect(numberedLines(parts[2])).toHaveLength(1);
+        expect(parts[3]).toBe(doingOf(K.Hop, true));
+
+        const unremembered = tell([subject({objectType: "Fan"})], {doing: K.Hop, forThem: true});
+        expect(unremembered).toBe(parts.slice(1).join("\n\n"));
+    });
+
+    it("numbers what is around it from 1, in the order given", () => {
+        const around = [subject({objectType: "Fan"}), subject({objectType: "Pet", name: "Husky"}),
+            subject({objectType: "Place", place: "open"}), subject({objectType: "Lamp", color: 0})];
+        const lines = numberedLines(tell(around));
+        expect(lines.map(line => line.slice(0, line.indexOf(".")))).toEqual(["1", "2", "3", "4"]);
+        expect(lines[0]).toContain(HelperRemarkUtil.describe(around[0])!.name);
+        expect(lines[1]).toContain("Husky");
+        expect(lines[3]).toContain(HelperRemarkUtil.describe(around[3])!.name);
+    });
+
+    it.skipIf(NAMED_PAINTING == undefined)("names a painting as a remark on it would", () => {
+        const painting = HelperRemarkUtil.describe({objectType: "Canvas", picture: PAINTING})!;
+        expect(lineOf({objectType: "Canvas", picture: PAINTING})).toContain(painting.name);
+    });
+
+    it("names a thing as a remark on it would, and one no remark could name by what it is", () => {
+        expect(lineOf({objectType: "Label", text: "Welcome"}))
+            .toContain(HelperRemarkUtil.describe({objectType: "Label", text: "Welcome"})!.name);
+
+        const unknown = "1/no-such-picture";
+        expect(HelperRemarkUtil.describe({objectType: "Canvas", picture: unknown})).toBeUndefined();
+        for (const objectType of ["Canvas", "Prop"])
+        {
+            const line = lineOf({objectType, picture: unknown});
+            expect(line).toMatch(/^1\. \S/);
+            expect(line).not.toContain(unknown);
+            expect(line).not.toContain("undefined");
+        }
+        expect(lineOf({objectType: "Canvas", picture: unknown})).not.toBe(lineOf({objectType: "Prop", picture: unknown}));
+    });
+
+    it("names whoever may move by name and by what they are", () => {
+        const kinds = ["Pet", "Npc", "Player", "Agent"];
+        const named = kinds.map(objectType => lineOf({objectType, name: "Robin"}));
+        expect(named.every(line => line.includes("Robin"))).toBe(true);
+        expect(new Set(named).size).toBe(kinds.length);
+
+        const nameless = kinds.map(objectType => lineOf({objectType, name: ""}));
+        expect(new Set(nameless).size).toBe(kinds.length);
+        for (const line of nameless)
+            expect(line).toMatch(/^1\. \p{L}/u);
+    });
+
+    it("tells each kind of place apart", () => {
+        const lines = CHAT_PLACE_KINDS.map(place => lineOf({objectType: "Place", place, floors: (place == "floor") ? 1 : 0}));
+        expect(new Set(lines).size).toBe(CHAT_PLACE_KINDS.length);
+    });
+
+    it("says how far off each is, by the nearest band of nearness it is within", () => {
+        const bounds = CHAT_SCENE_NEARNESS.map(({within}) => within);
+        for (const distance of [0, ...bounds, ...bounds.map(within => 0.5 * within)])
+            expect(lineOf({objectType: "Fan", distance}).endsWith(`: ${wordsAt(distance)}`)).toBe(true);
+        expect(lineOf({objectType: "Fan", distance: Math.max(...bounds) + 1}).endsWith(`: ${CHAT_SCENE_FAR}`)).toBe(true);
+        expect(lineOf({objectType: "Fan", distance: 0}).endsWith(`: ${CHAT_SCENE_NEARNESS[0].words}`)).toBe(true);
+    });
+
+    it("says which floor each is on that is not on its own", () => {
+        const count = (text: string, word: string) => text.split(word).length - 1;
+        const level = lineOf({objectType: "Fan", floors: 0});
+        expect(count(level, "above") + count(level, "below")).toBe(0);
+        expect(count(lineOf({objectType: "Fan", floors: 1}), "above")).toBe(1);
+        expect(count(lineOf({objectType: "Fan", floors: -1}), "below")).toBe(1);
+        // Another floor is told as the one above or below, once.
+        expect(count(lineOf({objectType: "Place", place: "floor", floors: 1}), "above")).toBe(1);
+        expect(count(lineOf({objectType: "Place", place: "floor", floors: -1}), "below")).toBe(1);
+    });
+
+    it("says so where nothing around it could be named, and tells one that keeps to its post that instead", () => {
+        const nothing = tell([]).split("\n\n");
+        expect(nothing).toHaveLength(3);
+        expect(numberedLines(nothing[1])).toEqual([]);
+
+        const atPost = tell([], {keepsPost: true}).split("\n\n");
+        expect(atPost).toEqual([nothing[0], KEEPS_POST_NOTE, nothing[2]]);
+        expect(nothing[1]).not.toBe(KEEPS_POST_NOTE);
+    });
+
+    it("numbers only what is within its reach, and tells the rest after it with no number; and to one that keeps to its "
+        + "post, all of it so", () => {
+        const around = [subject({objectType: "Fan"}), subject({objectType: "Pet", name: "Rex"}),
+            subject({objectType: "Door", text: "Exit", outOfReach: true}),
+            subject({objectType: "Player", name: "Bo", outOfReach: true})];
+        const told = tell(around).split("\n\n")[1];
+        expect(numberedLines(told).map(line => line.slice(0, line.indexOf(".")))).toEqual(["1", "2"]);
+        const unnumbered = told.split("\n").filter(line => line.startsWith("- "));
+        expect(unnumbered).toHaveLength(2);
+        expect(unnumbered[0]).toContain("Exit");
+        expect(unnumbered[1]).toContain("Bo");
+
+        const kept = tell(around, {keepsPost: true}).split("\n\n")[1];
+        expect(kept.startsWith(KEEPS_POST_NOTE)).toBe(true);
+        expect(numberedLines(kept)).toEqual([]);
+        expect(kept.split("\n").filter(line => line.startsWith("- "))).toHaveLength(around.length);
+    });
+
+    it("tells whose each pet is, someone else's by their name, and its own human as such", () => {
+        const ties = (["roomsPet", "theirPet", "yourHumansPet"] as const)
+            .map(tie => lineOf({objectType: "Pet", name: "Rex", tie}));
+        const others = lineOf({objectType: "Pet", name: "Rex", tie: "othersPet", ownerName: "Bo"});
+        const untied = lineOf({objectType: "Pet", name: "Rex"});
+        expect(new Set([...ties, others, untied]).size).toBe(ties.length + 2);
+        expect(others).toContain("Bo");
+        const human = lineOf({objectType: "Player", name: "", tie: "yourHuman"});
+        expect(human).toContain("your human");
+        expect(human).not.toBe(lineOf({objectType: "Player", name: ""}));
+    });
+
+    it("says where each door leads", () => withHubs(() => {
+        const leadingTo = (leadsTo: string, room: ChatRoomKind = "players") =>
+            numberedLines(tell([subject({objectType: "Door", text: "Go", leadsTo})], {room}))[0];
+        const lines = [leadingTo(CHAT_DOOR_TO_WEB_PAGE), leadingTo(""), leadingTo(HUB_ROOM_ID_KEYWORD),
+            leadingTo(MAIN_HUB_ROOM_ID), leadingTo(GUEST_HUB_ID, "mainHub"), leadingTo(GUEST_HUB_ID, "hub"),
+            leadingTo(TUTORIAL_SINGLE_PLAYER_MODE), leadingTo("someRoomAAAAAAAAAAAA")];
+        expect(new Set(lines).size).toBe(lines.length);
+        expect(leadingTo(MAIN_HUB_ROOM_ID)).toContain("Main Hub");
+    }));
+
+    describe("where it is", () => {
+        const OWN_PLACE = "- Asked how to have a room or a place of their own:";
+        const WAY_TO_MAIN_HUB = "- Asked where the Main Hub is:";
+        const lineAfter = (text: string, heading: string) => text.split("\n").find(line => line.startsWith(heading))
+            ?.slice(heading.length).trim() ?? "";
+        const ownPlace = (room: ChatRoomKind) => lineAfter(tell([], {room}), OWN_PLACE);
+        const wayToMainHub = (around: ChatSceneSubject[], options: {room?: ChatRoomKind, keepsPost?: boolean} = {}) =>
+            lineAfter(tell(around, options), WAY_TO_MAIN_HUB);
+        const mainHubDoor = (told: Partial<ChatSceneSubject> = {}) =>
+            subject({objectType: "Door", text: "Main Hub", ...told});
+
+        it("tells the kind of room it is in", () => {
+            for (const room of CHAT_ROOM_KINDS)
+                expect(tell([], {room}).split("\n\n")[0]).toContain(ChatSceneWordsUtil.describeRoom(room));
+            expect(new Set(CHAT_ROOM_KINDS.map(ChatSceneWordsUtil.describeRoom)).size).toBe(CHAT_ROOM_KINDS.length);
+        });
+
+        it("tells someone who asks for a place of their own to claim an empty area of a guest room: on the Main Hub's "
+            + "second floor, or in the Main Hub, on the second floor, or in a guest room, that one", () => {
+            expect(ownPlace("mainHub")).toContain("second floor");
+            expect(ownPlace("mainHub")).not.toContain("Main Hub");
+            expect(ownPlace("guestRoom")).toContain("this guest room");
+            for (const room of CHAT_ROOM_KINDS.filter(room => room != "mainHub" && room != "guestRoom"))
+                expect(ownPlace(room)).toContain("Main Hub's second floor");
+            for (const room of CHAT_ROOM_KINDS)
+                expect(ownPlace(room)).toMatch(/empty area/);
+        });
+
+        it("tells someone in the Main Hub who asks for it that they are in it, whatever doors it has", () => {
+            const inIt = wayToMainHub([], {room: "mainHub"});
+            expect(inIt).toContain("in it already");
+            expect(wayToMainHub([mainHubDoor()], {room: "mainHub"})).toBe(inIt);
+        });
+
+        it("leads them by its number to the nearest door within its reach whose plate says Main Hub, in any case and "
+            + "across lines", () => {
+            const around = [subject({objectType: "Fan"}),
+                mainHubDoor({text: MAIN_HUB_PLATE_WORDS.toUpperCase(), distance: 6}),
+                mainHubDoor({text: `Back to the\n${MAIN_HUB_PLATE_WORDS.split(" ").join("\n")}`, distance: 2}),
+                mainHubDoor({distance: 1, outOfReach: true})];
+            expect(wayToMainHub(around)).toContain("DO LEAD 3");
+            for (const room of CHAT_ROOM_KINDS.filter(room => room != "mainHub"))
+                expect(wayToMainHub(around, {room})).toContain("DO LEAD 3");
+        });
+
+        it("tells where its door is, and no number, where it is out of its reach or it keeps to its post", () => {
+            const far = wayToMainHub([mainHubDoor({distance: 20, outOfReach: true})]);
+            expect(far).not.toMatch(/DO LEAD|number/);
+            expect(far).toContain(wordsAt(20));
+            const atPost = wayToMainHub([mainHubDoor({distance: 2})], {keepsPost: true});
+            expect(atPost).not.toMatch(/DO LEAD|number/);
+            expect(atPost).toContain(wordsAt(2));
+            for (const way of [far, atPost])
+                expect(way).toContain("can't lead them there");
+        });
+
+        it("tells them to find the door that says Main Hub where it knows of none", () => {
+            for (const around of [[], [subject({objectType: "Door", text: "Exit", leadsTo: HUB_ROOM_ID_KEYWORD})]])
+                expect(wayToMainHub(around)).toContain(`Find the door that says "Main Hub"`);
+        });
+
+        it("finds the door to the Main Hub by where it leads, where no plate says so", () => withHubs(() => {
+            const around = [subject({objectType: "Door", text: "Lobby", leadsTo: GUEST_HUB_ID}),
+                subject({objectType: "Door", text: "Out", leadsTo: MAIN_HUB_ROOM_ID, distance: 4})];
+            expect(wayToMainHub(around)).toContain("DO LEAD 2");
+        }));
+
+        it("knows the Main Hub, a guest room by its door to it, another hub, and any other room", () => withHubs(() => {
+            const roomOf = (id: string, roomType: number, objects: AddObjectSignal[] = []) => ({id, roomType,
+                objectById: Object.fromEntries(objects.map(obj => [obj.objectId, obj]))}) as unknown as Room;
+            const {getRoomKind} = ChatSceneWordsUtil;
+            expect(getRoomKind(roomOf(MAIN_HUB_ROOM_ID, RoomTypeEnumMap.Hub))).toBe("mainHub");
+            expect(getRoomKind(roomOf(GUEST_HUB_ID, RoomTypeEnumMap.Hub,
+                [door("back", FROM, "Lobby", {roomID: MAIN_HUB_ROOM_ID})]))).toBe("guestRoom");
+            expect(getRoomKind(roomOf(GUEST_HUB_ID, RoomTypeEnumMap.Hub,
+                [door("out", FROM, "Hubs", {roomID: HUB_ROOM_ID_KEYWORD})]))).toBe("hub");
+            expect(getRoomKind(roomOf("someRoomAAAAAAAAAAAA", RoomTypeEnumMap.Regular,
+                [door("back", FROM, "Lobby", {roomID: MAIN_HUB_ROOM_ID})]))).toBe("players");
+            expect(getRoomKind(roomOf("tutorial", RoomTypeEnumMap.SinglePlayer))).toBe("singlePlayer");
+            expect(getRoomKind(undefined)).toBe("players");
+        }));
+    });
+
+    it("says what an answer of its own has it doing, and for whom where it is about them", () => {
+        const kinds = [K.Go, K.Lead, K.Join, K.Follow, K.Avoid, K.Hop, K.RunAbout];
+        const idle = doingOf(undefined, false);
+        expect(doingOf(K.Stop, true)).toBe(idle);
+        expect(new Set([idle, ...kinds.map(kind => doingOf(kind, true))]).size).toBe(kinds.length + 1);
+        for (const text of kinds.flatMap(kind => [doingOf(kind, true), doingOf(kind, false)]))
+        {
+            expect(text).not.toContain("{who}");
+            expect(text).toContain("DO STOP");
+        }
+        expect(idle).not.toContain("DO STOP");
+
+        for (const kind of [K.Lead, K.Follow, K.Avoid])
+            expect(doingOf(kind, true)).not.toBe(doingOf(kind, false));
+        for (const kind of [K.Go, K.Join, K.Hop, K.RunAbout])
+            expect(doingOf(kind, true)).toBe(doingOf(kind, false));
+    });
+});

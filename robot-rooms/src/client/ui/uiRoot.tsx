@@ -32,6 +32,7 @@ import ConfirmForm from "./components/form/confirmForm";
 import RoomFilePreviewForm from "./components/form/roomFilePreviewForm";
 import WebPageForm from "./components/form/webPageForm";
 import GeneratePetForm from "./components/form/generatePetForm";
+import PetSignInForm from "./components/form/petSignInForm";
 import PetZodiacForm from "./components/form/petZodiacForm";
 import { FeatureFlag } from "../../shared/system/types/featureFlag";
 import useCloseGesture from "./util/closeGesture";
@@ -257,6 +258,9 @@ export default function UIRoot({ env, user }: UIRootProps)
                 </Popup>;
                 case "generatePet": return <Popup key={i} title="Generate Pet">
                     <GeneratePetForm selection={state.params.selection}/>
+                </Popup>;
+                case "petSignIn": return <Popup key={i} title="" showCloseButton={true}>
+                    <PetSignInForm/>
                 </Popup>;
                 case "editPet": return <Popup key={i} title="Edit Pet">
                     <GeneratePetForm pet={state.params.pet}/>

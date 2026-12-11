@@ -167,12 +167,6 @@ export default class PetGameObject extends GameObject
         this.nextWaypoint = 0;
     }
 
-    // A line said aloud that only this browser shows (see SpeechBubble.showNotice).
-    sayAloud(text: string): void
-    {
-        this.voice.babble(text, this.shown, this.position);
-    }
-
     onSetMetadata(key: ObjectMetadataKey, value: string)
     {
         super.onSetMetadata(key, value);

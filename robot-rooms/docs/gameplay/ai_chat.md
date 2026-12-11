@@ -1,0 +1,71 @@
+# AI Chat: Memory and Tasks
+
+Reference: @src/server/agent/util/chatReplyUtil.ts , @src/server/agent/util/chatMemoryUtil.ts , @src/server/agent/util/chatVisitorUtil.ts , @src/server/agent/util/playerLookUtil.ts , @src/server/agent/util/chatSceneWordsUtil.ts , @src/server/agent/util/helperSelfWordsUtil.ts , @src/server/agent/types/chatRoomKind.ts , @src/server/db/util/dbChatMemoryUtil.ts , @src/shared/object/util/chatSceneUtil.ts , @src/shared/object/types/chatTask.ts , @src/shared/object/types/chatTaskKind.ts , @src/shared/object/types/chatSceneSubject.ts , @src/shared/object/types/chatSceneTie.ts , @src/shared/object/types/helperTask.ts , @src/shared/object/types/petTask.ts , @src/server/agent/util/helperChatUtil.ts , @src/server/agent/util/petChatUtil.ts , @src/shared/object/util/helperBehaviorUtil.ts , @src/shared/object/util/petBehaviorUtil.ts
+
+What a helper or a pet that answers through Claude (see [agents.md](../networking/agents.md#helpers) and [pet.md](pet.md#talking-with-people)) remembers of whoever it answers, the face it says its answer with, and what that answer sets it doing for a while. All ride on the one reply: none costs a request of its own.
+
+## One reply, four parts
+| Part | Written as | Read into | Goes to |
+|---|---|---|---|
+| its words | plain lines | the speech | the bubble |
+| the face it says them with | at most one `FACE` line | a `FaceExpression` (`CHAT_FACE_WORDS`) | its screen, for whoever plays it |
+| what it then does | at most one `DO` line | a `ChatReplyAction`: a kind, and the number of something around it | a `ChatTask`, for whoever plays it |
+| what to remember | `NOTE` lines, always | `ChatMemoryEdit`s | the user's row |
+
+- The form is one text for helpers and pets (`CHAT_PROTOCOL`), told after each one's own rules and cached apart from them.
+- `ChatReplyUtil` reads a reply. Whatever is none of the marked lines is its words; a marked line it can't make out is dropped, never said.
+- The `NOTE` part is asked for every time, "none" included, so that the model weighs it every time; and what it is told ends on a reminder of the form (`CHAT_REMINDER`), since it heeds best what it read last.
+- Its earlier replies are shown back to it as written, marks included, which keeps it to the form.
+- After its own instructions it is told, anew for each reply: who it answers, what is remembered of them, where it is, what is in its room, and what it is doing now (`ChatSceneWordsUtil`).
+
+## What it is told of itself
+- What its own object holds as each reply is asked for, read anew, so an admin's change is told at once:
+  - **A helper** (`HelperSelfWordsUtil`): its name, the kind of room it stands in, the admin who put it there, its look in words (`PlayerLookUtil`), and how its `BehaviorPrefs` have it get about (how far it wanders, whether it climbs, whether it goes back to its spot, how long it stands between). A browser sends the same of a helper it plays with its request (`HelperRouter`).
+  - **A pet** (`PetChatUtil`): its name, its body's color, its traits, how it is now, and its human, or, a room's pet, the admin who brought it. Never its sign, which is an admin's alone to know.
+- What shows only for a moment (which way it faces, its bubble, its thinking, its face) is left out.
+
+## Memory
+- **Where**: `DBUser.chatMemory`, a map of texts. One, under `CHAT_MEMORY_GENERAL_KEY`, every helper and pet shares: what the user is like. Each other is one helper's or pet's own: what is between the two, opening with a line of the days they have talked.
+- **Keys**: a helper's by its room and its NPC (by its single-player mode, where a browser plays it); a user's pet's by its owner and itself, so it knows someone in whichever room it meets them; a room's pet's by its room and itself.
+- **Who the user is** (name, kind of account, email address, visits, their robot's look in words, their pets' names) is never stored: `ChatVisitorUtil` reads it from the connected user and their player as each reply is asked for, so a sign-in, a new look or a new pet is told at once.
+  - A pet is told neither the name nor the address: a model says a name it is told in every line. A shared line that names the user is dropped for the same reason. The one name it has from what it is (its human's, or the admin's who brought a room's pet) it is told, and a call by it after a talk's first answer is taken out (`ChatReplyUtil.withoutCalling`).
+  - A helper is told the address only while `HELPER_TOLD_EMAIL`. Nothing said aloud or remembered holds one: the form forbids it, and both are scrubbed.
+- **Changes**: the lines are shown numbered, and a reply asks for a new line, a line put anew or a line forgotten, by its number. A numbered change is made only while the lines are still those the reply was shown; a new line always, the oldest giving way once the text is full.
+- **Limits** (`CHAT_MEMORY_MAX_*`): the lines of a text, the length of a line, and how many helpers and pets keep lines of one user, past which the one talked with longest ago is forgotten. No line holds an email address, a web address or a long number.
+- **Reading and writing** (`ChatMemoryUtil`, `DBChatMemoryUtil`): read once and held in memory a while; written in turn with the user's other writes (`DBUserWriteQueueUtil`), each text by its own field, so the rest of the row is left alone. A row that couldn't be read is told nothing of, and never written.
+- Agents are remembered as people are.
+
+## Where it is
+- The kind of room (`ChatRoomKind`): the Main Hub (`MAIN_HUB_ROOM_ID`, or the first hub where the server has no such hub), a guest room (a hub with a door leading to the Main Hub), another hub, a room a player made, or a single-player room.
+- With it, two answers in that room's terms: where someone may have a place of their own (an empty area of a guest room, whose doors are on the Main Hub's second floor), and the way to the Main Hub. In it, it says so; else the door whose plate says "Main Hub", letter case aside, or the nearest leading there: within its reach it leads them (`DO LEAD`), out of it it tells where the door is; with none, it tells them to find that door.
+
+## What is around it
+- A `DO` line names where it goes by a number in the scene it was told (`ChatSceneUtil`), observed from the room as whoever plays it holds it.
+- Within its reach, the scene lists the nearest things placed that a helper would look at, the doors, the pets, helpers and people about (never whoever it answers), and a few places with nothing of their own, told apart by the blocks about them (`ChatPlaceKind`). Then, marked out of its reach (beyond how far it may go, or on another floor for one that doesn't climb), the room's other doors and those moving about: told of, but never named by a `DO` line. No thing out of its reach is listed.
+- A door is told with where it leads; a pet with whose it is (`ChatSceneTie`), its owner's name when it is neither the speaker's nor its own human's; a pet's own human with no name, as "your human".
+- One that keeps to its post is told so, with everything as out of its reach, and no places.
+- The server finds the words (`ChatSceneWordsUtil`): what each is, its name, how far off and on which floor. It is told that this is all it knows of the room.
+- The server observes for its own helpers and for every pet. A browser observes for the helpers it plays, sends the list with its request (`HelperRouter`), and reads the action it gets back against that same list.
+
+## Faces
+- A `FACE` line is the model's to write where its words carry a feeling of its own (never the speaker's); it stands beside a `DO` line, so a pet may hop looking glad, or keep away looking sad.
+- **A helper** (`HelperBehaviorUtil`) shows it from when the answer is up until a while after it has been read (`FEELING_LINGER_MS`), or while the task that answer set it about lasts; an answer said without one clears it. Before that comes thinking, while it works out an answer; after it, glad while it hops or runs about. Its greeting and its remarks on what it looks at carry fixed faces (a remark's, by its taste).
+- The server shows a helper's face to its room as `Expression`, which the room doesn't keep, and tells it to whoever comes in; a browser sets it on a helper it plays.
+- **A pet** (`PetBehaviorUtil`) shows it in place of its mood's, as long as that would last, or while the task lasts; a start, panic, sleep and an attack still come first. The server sends it with the answer (`PetChatSignal`), and it reaches the room in the pet's shown state.
+- Agents see it in `look`: a guide's or a pet's `expression`.
+
+## Tasks
+- `ChatTaskKind`: going to a thing or a place, leading whoever asked there, joining someone else, following whoever asked, keeping away from them, hopping, running about, and giving up the one before. A new one takes the place of the last.
+- Whether it does what was asked is the model's to decide, in character: it refuses in its words and writes no line.
+- A task begins once the answer is up (a pet's, once it has been read) and runs until it is done, or its time is up (`TASK_MS`, `PET_TASK_MS`). It may end on words: the remark written after the line's bar, said on getting there, or the excuse for leaving off following.
+- **Going**: a helper stands where it would to look at a thing, or as near a place as it can get. A way cut short (someone or something in it since) is looked for again; once ways stop bringing it nearer, it says its word where it stands.
+- **Leading**: it goes ahead at a pace a person keeps up with, stops where they fall behind, turns to them and calls them on, and goes on once they are near again.
+- **Joining**: it goes up to the other and says its remark, which a helper or a pet answers in fixed words, no model asked (`VISIT_REPLIES`, a pet's line for the cue).
+- **Played by** `HelperBehaviorUtil` (`HelperTask`) and `PetBehaviorUtil` (`PetTask`), wherever each is played. The server tells a browser the task of a pet it plays with the pet's answer (`PetChatSignal`), and of a helper it plays with the reply.
+- **A helper** gives its task up when held, left alone, or left by whoever it leads, follows or keeps from, and stands by while it answers someone or waits on someone typing. One that never wanders only hops, and is told so (see above).
+- **A pet** leaves it for whatever is more pressing (see [pet.md](pet.md#behavior)) and takes it up again after, while its time lasts.
+- Agents see it in `look`: a guide's `doing`, and a pet's action.
+
+## Keeping it current
+- A feature that adds something to go to, or a new kind of thing to do, reaches the scene, the tasks and the form in the same change (see `.claude/rules/helpers-keep-up.md`).
+- The samplers ask the real model for whole replies, parts and all, and show what each would remember, show and do: `dev/scripts/helper/sampleHelperReplies.js`, `dev/scripts/helper/samplePetReplies.js` (the `gameplay-ai` skill says how).

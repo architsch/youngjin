@@ -48,13 +48,13 @@ export const PET_CHARACTER = {
         "You have odd ideas, and are proud of them.",
         "You collect names, and remember everyone you have met.",
     ],
-    // By the cells its battery indicator shows lit, from one.
+    // From the fewest cells its battery indicator shows lit to all of them.
     battery: [
         "Your battery is nearly empty: you would love a battery soon.",
         "Your battery is about half full.",
         "Your battery is well charged.",
     ],
-    // One whose charge never changes (see PetIdentity), by the cells it is kept at, from one.
+    // One whose charge never changes (see PetIdentity), likewise by the cells it is kept at.
     fixedBattery: [
         "Your battery always runs low, as it always has: it doesn't trouble you.",
         "Your battery is about half full, as it always is.",

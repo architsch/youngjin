@@ -3,7 +3,6 @@ import SetObjectMetadataSignal from "../../../shared/object/types/setObjectMetad
 import ObjectTypeConfigMap from "../../../shared/object/maps/objectTypeConfigMap";
 import { ObjectMetadataKeyEnumMap } from "../../../shared/object/types/objectMetadataKey";
 import PlayerObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/playerObjectTypeConfig";
-import ObjectCompositionUtil from "../../../shared/object/util/objectCompositionUtil";
 import AdminPrefsUtil from "../../../shared/object/util/adminPrefsUtil";
 import ColorUtil from "../../../shared/math/util/colorUtil";
 import CompositionMetadataUtil from "../../../shared/graphics/mesh/composition/util/compositionMetadataUtil";
@@ -20,35 +19,10 @@ import AgentRoomUtil from "./agentRoomUtil";
 import AgentSignalUtil from "./agentSignalUtil";
 import AgentBudgetUtil from "./agentBudgetUtil";
 import HelperAgentUtil from "./helperAgentUtil";
+import PlayerLookUtil from "./playerLookUtil";
 
-// The parts with a shape, by the names the customize panel shows them under, and their keys in the composition. The
-// eyes, which come after the head there, have a color only.
-const PARTS: {[part: string]: keyof PlayerCompositionParams["types"]} = {
-    head: "head",
-    ears: "ear",
-    hat: "hat",
-    torso: "torso",
-    arms: "arm",
-    bottom: "bottom",
-};
-const EYES = "eyes";
-
-// What each shape is, in a few words, in the order of its part's builders (PlayerHead_0 first; see PlayerHead), which
-// agents number them by, and the panel lays them out in. A shape redesigned there is described anew here.
-const SHAPE_NAMES: {[part: string]: string[]} = {
-    head: ["box", "drum, its round face forward", "can, round all around", "rolling pin, round on top",
-        "box banded around the middle", "cylinder banded around the middle"],
-    ears: ["box", "disc", "plate with a knob", "speaker: a wide disc with a small one on it", "block with an antenna",
-        "wing sweeping back"],
-    hat: ["antenna", "brimmed hat", "flat cap", "propeller beanie", "crown", "crest"],
-    torso: ["box", "cylinder", "broad block over a narrower one", "chest, narrow waist and hips",
-        "broad cylinder over a narrower one", "bellows"],
-    arms: ["straight block", "thick upper arm, thin forearm", "thin arm with a hand", "pipe with ball joints",
-        "forearm held forward, with a fist", "pincer"],
-    bottom: ["a big wheel on each side", "two wheels on each side", "three small wheels on each side",
-        "one wheel in a fork, like a unicycle", "two wheels in a frame, like a bicycle",
-        "three wheels in a row under a deck"],
-};
+// The parts, what each shape is, and a character's look read and described (see PlayerLookUtil).
+const {PARTS, EYES, SHAPE_NAMES, read: readParams, describe} = PlayerLookUtil;
 
 const PART_PALETTE = "Player";
 const EYE_PALETTE = "PlayerEye";
@@ -177,32 +151,10 @@ const AgentAppearanceUtil =
     },
 }
 
-// The look browsers draw a character in (see ObjectCompositionUtil): what it stores, or else its default.
-function readParams(obj: AddObjectSignal): PlayerCompositionParams
-{
-    const params = {} as PlayerCompositionParams;
-    ObjectCompositionUtil.decode(obj, params, []);
-    return params;
-}
-
 function encode(params: PlayerCompositionParams): string
 {
     const composer = PlayerObjectTypeConfig.components.spawnedByAny.instancedMeshComposer;
     return CompositionMetadataUtil.encode(composer.codecType, composer.codecVersion, params);
-}
-
-function describe(obj: AddObjectSignal): AgentAppearance
-{
-    const params = readParams(obj);
-    const appearance: AgentAppearance = {};
-    for (const [part, key] of Object.entries(PARTS))
-    {
-        appearance[part] = {shape: params.types[key] + 1, shape_name: SHAPE_NAMES[part][params.types[key]],
-            color: ColorUtil.rgbToHex(params.colors[key])};
-        if (part == "head")
-            appearance[EYES] = {color: ColorUtil.rgbToHex(params.colors.eye)};
-    }
-    return appearance;
 }
 
 // Someone in the room by name, as look lists people: a player (but a ghost; see AdminPrefsUtil), else a guide.

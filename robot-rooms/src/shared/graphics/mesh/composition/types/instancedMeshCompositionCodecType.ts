@@ -12,4 +12,5 @@ export const InstancedMeshCompositionCodecTypeEnumMap: Record<string, number> =
     Cannon: 8,
     CannonBall: 9,
     Pet: 10,
+    Npc: 11,
 }

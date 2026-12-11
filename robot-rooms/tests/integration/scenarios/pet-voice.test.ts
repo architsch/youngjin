@@ -36,13 +36,13 @@ import AudioPhrasePart from "../../../src/client/audio/types/audioPhrasePart";
 import AudioBundleMap from "../../../src/client/audio/maps/audioBundleMap";
 import { ProceduralSounds } from "../../../src/server/ssg/data/proceduralSounds";
 import { PetActionEnumMap } from "../../../src/shared/object/types/petAction";
-import { PetExpressionEnumMap } from "../../../src/shared/object/types/petExpression";
+import { FaceExpressionEnumMap } from "../../../src/shared/object/types/faceExpression";
 import PetShownState from "../../../src/shared/object/types/petShownState";
 import { PetSpeechToneEnumMap } from "../../../src/shared/object/types/petSpeechTone";
 import PetShownStateUtil from "../../../src/shared/object/util/petShownStateUtil";
 
 const A = PetActionEnumMap;
-const E = PetExpressionEnumMap;
+const E = FaceExpressionEnumMap;
 const AT = {x: 1, y: 2, z: 3};
 const ELSEWHERE = {x: 4, y: 2, z: 6};
 const CLIPS = PetVoiceUtil.getClips();

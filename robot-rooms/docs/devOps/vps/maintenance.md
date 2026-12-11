@@ -69,15 +69,81 @@ apt-get -s full-upgrade | grep -E '^(Inst|Remv)'
 apt-get -y -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef full-upgrade
 pm2 save && systemctl is-enabled pm2-root   # PM2 resurrects only the saved list
 ls /boot/vmlinuz-* && dpkg --audit          # fallback kernel present, nothing half-installed
+```
+cafe24's panel (나의서비스관리 → 서버원격 관리) is only a power switch: no console reaches the boot menu. So the new kernel boots once, and the old one stays the default (entry ids from `grep menuentry /boot/grub/grub.cfg`):
+```
+sed -i 's/^GRUB_DEFAULT=0$/GRUB_DEFAULT=saved/' /etc/default/grub && update-grub
+grub-set-default 'gnulinux-advanced-<uuid>>gnulinux-<old>-generic-advanced-<uuid>'
+grub-reboot 'gnulinux-advanced-<uuid>>gnulinux-<new>-generic-advanced-<uuid>'
+grub-editenv list                           # saved_entry = old, next_entry = new
 systemctl reboot
 ```
+- The reboot takes live and staging down together, so it waits for a moment when nobody is connected: `ss -Htn state established "( sport = :3000 )"` (`:3001` for staging) counts browsers, while AI agents hold no socket.
+- If the new kernel doesn't come back, 강제종료 and then 시작 in that panel boot the old one.
+
 After the reboot:
 ```
 uname -r
 pm2 status
 systemctl is-active nginx ssh fail2ban pm2-root
 curl -s -o /dev/null -w '%{http_code}\n' https://app.thingspool.net/health
+sed -i 's/^GRUB_DEFAULT=saved$/GRUB_DEFAULT=0/' /etc/default/grub && update-grub
+grub-editenv - unset saved_entry            # the newest kernel is the default again
 ```
+- PM2 numbers the apps from 0 again and appends to the old logs of the same number, so a log reader starts from the last `Listening to port`.
+
+## Upgrading to the next Ubuntu LTS
+Free security updates end for 22.04 on 2027-05-31, and for 24.04 on 2029-05-31. The upgrade is done in place, since there is no second server and no console. Each step below leaves a way back that needs only SSH or the panel's power switch. **Human-scheduled**, at a quiet hour with the user present. Two things it relies on:
+- `/etc/systemd/network/50-virtio-kernel-names.link` keeps the network card's kernel name `eth0`, and `/etc/network/interfaces` (ifupdown, from universe) configures it. A release upgrade leaves both in place.
+- The upgrader switches third-party sources off (NodeSource) and may treat their packages as obsolete.
+
+1. **Patch fully, then back up what the repository doesn't hold.** The upgrader refuses while updates are pending, kernels included: apply those first, as in [Applying a kernel update](#applying-a-kernel-update). The archive holds private keys, so keep it out of the repository.
+```
+ssh root@222.239.251.208 'tar czf - /etc /var/spool/cron /root/service-account-key.json /root/.pm2/dump.pm2 /root/.pm2/module_conf.json /root/actions-runner/.runner /root/actions-runner/.credentials /root/actions-runner/.credentials_rsaparams /root/actions-runner/.env /root/actions-runner/.path' > ~/vps-backup-$(date +%F).tgz
+```
+2. **Safety nets**, removed in step 5:
+   - A rescue unit. Two minutes after boot, if there is no default route, it brings the card up with plain `ip`, whatever its name; if nothing listens on port 22, it starts a spare sshd.
+   - Keeping our configs: a package's new default lands beside ours as `.dpkg-dist`.
+   - cafe24's firewall (방화벽관리) must let port 1022 through, where the upgrader runs a spare sshd while it works.
+```
+cat > /usr/local/sbin/upgrade-rescue.sh <<'EOF'
+#!/bin/sh
+sleep 120
+if ! ip route | grep -q '^default'; then
+  IF=$(ls /sys/class/net | grep -v '^lo$' | head -1)
+  ip link set "$IF" up
+  ip addr add 222.239.251.208/24 dev "$IF"          # as in /etc/network/interfaces
+  ip route add default via 222.239.251.1 onlink
+fi
+ss -Htln '( sport = :22 )' | grep -q . || { mkdir -p /run/sshd; /usr/sbin/sshd; }
+EOF
+chmod +x /usr/local/sbin/upgrade-rescue.sh
+printf '[Unit]\nDescription=Network and SSH rescue for a release upgrade\n[Service]\nExecStart=/usr/local/sbin/upgrade-rescue.sh\n[Install]\nWantedBy=multi-user.target\n' > /etc/systemd/system/upgrade-rescue.service
+systemctl enable upgrade-rescue.service
+printf 'Dpkg::Options {"--force-confdef";"--force-confold";};\n' > /etc/apt/apt.conf.d/99-release-upgrade
+```
+3. **Upgrade**, inside tmux so a dropped SSH session doesn't stop it. Live and staging keep serving, with brief drops while services restart.
+```
+tmux new -s upgrade
+do-release-upgrade -f DistUpgradeViewNonInteractive
+```
+4. **Before rebooting.** Then boot the new kernel once and reboot when nobody is connected, as in [Applying a kernel update](#applying-a-kernel-update).
+```
+curl -fsSL https://deb.nodesource.com/setup_24.x | bash -   # NodeSource back on (use .nvmrc's major)
+node -v || apt-get install -y nodejs                         # PM2 cannot start without it
+nginx -t && sshd -t
+find /etc -name '*.dpkg-dist'                                # new defaults beside our configs: merge what matters
+```
+5. **After the reboot**, put the boot default back as in [Applying a kernel update](#applying-a-kernel-update), then:
+```
+lsb_release -d && uname -r
+systemctl is-active nginx ssh fail2ban pm2-root actions.runner.architsch-youngjin.thingspool
+pm2 status && certbot renew --dry-run
+systemctl disable upgrade-rescue.service
+rm /etc/systemd/system/upgrade-rescue.service /usr/local/sbin/upgrade-rescue.sh /etc/apt/apt.conf.d/99-release-upgrade
+```
+   Then `node dev/scripts/vps/maintenance.js audit --refresh` from the repository, and a push, which confirms the runner deploys.
+- **No SSH after the reboot:** give the rescue unit three minutes, then 강제종료 and 시작 in the panel, which boots the old kernel. If that fails too, cafe24's support or an OS reinstall (OS재설치) is left, rebuilt with [basic-setup.md](basic-setup.md) and the backup.
 
 ## Reclaiming disk space
 Log limits from [basic-setup.md](basic-setup.md#10-bound-the-logs) do not clear an existing backlog.

@@ -41,6 +41,9 @@ import AgentToolUtil, { MEETING_DISTANCE, WEB_PAGE_DOOR_NOTE } from "../../../sr
 import AgentTypingUtil from "../../../src/server/agent/util/agentTypingUtil";
 import AgentRoomSettingsUtil from "../../../src/server/agent/util/agentRoomSettingsUtil";
 import AgentAppearanceUtil from "../../../src/server/agent/util/agentAppearanceUtil";
+import PlayerLookUtil from "../../../src/server/agent/util/playerLookUtil";
+import FaceExpressionUtil from "../../../src/shared/object/util/faceExpressionUtil";
+import { FaceExpressionEnumMap } from "../../../src/shared/object/types/faceExpression";
 import AgentRoomUtil from "../../../src/server/agent/util/agentRoomUtil";
 import DollarBillUtil, { REACH_ANGLE, SPAWN_INTERVAL_MS } from "../../../src/server/inventory/util/dollarBillUtil";
 import { AGENT_REQUESTS_PER_MINUTE } from "../../../src/server/networking/util/rateLimitUtil";
@@ -145,6 +148,7 @@ import ServerPetObjectTypeConfig from "../../../src/shared/object/types/objectTy
 import PetNeedsUtil from "../../../src/shared/object/util/petNeedsUtil";
 import PetShareUtil from "../../../src/shared/object/util/petShareUtil";
 import DBUserWriteQueueUtil from "../../../src/server/db/util/dbUserWriteQueueUtil";
+import { PetAction, PetActionEnumMap } from "../../../src/shared/object/types/petAction";
 import PetShownState from "../../../src/shared/object/types/petShownState";
 import DoorEntranceUtil from "../../../src/shared/object/util/doorEntranceUtil";
 import PetBodyUtil from "../../../src/shared/object/util/petBodyUtil";
@@ -820,7 +824,8 @@ describe("AI agents", () => {
             expect(seen.objects.some((obj: any) => obj.id == npc)).toBe(false);
         });
 
-        it("are told by name how they look, as people see them", async () => {
+        it("are told by name how they look, as people see them: a screen lit with a face for a head, over a printed "
+            + "torso, and a player's other parts", async () => {
             const npc = await standHelper("Mira");
             const agent = await arriveAgent("Admirer");
 
@@ -828,7 +833,13 @@ describe("AI agents", () => {
             expect(seen.name).toBe("Mira");
             const drawn: any = {};
             ObjectCompositionUtil.decode(roomOf(agent).objectById[npc], drawn, []);
-            expect(seen.appearance.head.shape).toBe(drawn.types.head + 1);
+            expect(seen.appearance.head).toEqual({shape_name: PlayerLookUtil.HELPER_SHAPE_NAMES.head,
+                color: ColorUtil.rgbToHex(drawn.colors.head)});
+            expect(seen.appearance.torso).toEqual({shape_name: PlayerLookUtil.HELPER_SHAPE_NAMES.torso,
+                color: ColorUtil.rgbToHex(drawn.colors.torso)});
+            expect(seen.appearance[PlayerLookUtil.FACE]).toEqual({color: ColorUtil.rgbToHex(drawn.colors.eye)});
+            expect(seen.appearance).not.toHaveProperty(PlayerLookUtil.EYES);
+            expect(seen.appearance.hat.shape).toBe(drawn.types.hat + 1);
             expect(seen.appearance.bottom.color).toBe(ColorUtil.rgbToHex(drawn.colors.bottom));
         });
 
@@ -855,6 +866,8 @@ describe("AI agents", () => {
                     {x: 0, y: 1, z: 0}, {x: 1, y: 1, z: 1}), true));
             roomContext.multicastSignal("setObjectMetadataSignal", new SetObjectMetadataSignal(HUB_ID, npc,
                 ObjectMetadataKeyEnumMap.Facing, NpcFacingUtil.encode(45)));
+            roomContext.multicastSignal("setObjectMetadataSignal", new SetObjectMetadataSignal(HUB_ID, npc,
+                ObjectMetadataKeyEnumMap.Expression, FaceExpressionUtil.encode(FaceExpressionEnumMap.Happy)));
             roomContext.multicastSignal("setObjectMetadataSignal", new SetObjectMetadataSignal(HUB_ID, npc,
                 ObjectMetadataKeyEnumMap.SentMessage, "Hi Listener, welcome!"));
 
@@ -993,10 +1006,13 @@ describe("AI agents", () => {
                 + "near hears this while your bubble still shows it)");
             await HelperAgentUtil.tick();
             expect(mira().thinking).toBeUndefined();
+            expect(mira().expression).toBeUndefined();
 
             expect(await flushUntil(AgentToolUtil.walkTo(agent, {person: "mira"}))).toMatchObject({outcome: "arrived"});
             await HelperAgentUtil.tick();
             expect(mira().thinking).toBe(true);
+            // Its screen shows it too.
+            expect(mira().expression).toBe(FaceExpressionUtil.getName(FaceExpressionEnumMap.Thinking));
         });
     });
 
@@ -1897,6 +1913,24 @@ describe("AI agents", () => {
             // Nothing has been said to it yet.
             expect(rex().thinking).toBeUndefined();
             expect(await AgentToolUtil.say(agent, "hello")).toMatchObject({heardBy: "Rex"});
+        });
+
+        it("look says in words what a pet is doing, whatever it is shown doing, each thing an answer of its own can set "
+            + "it about in words of its own", async () => {
+            const agent = await arriveAgent("Keeper");
+            agent.inventory[DOLLAR] = PET_PRICE_DOLLARS;
+            const {id} = (await AgentPetUtil.generate(agent, {name: "Rex", on: FLOOR, dependence: "low"}) as any).generated;
+            const room = ServerRoomManager.roomRuntimeMemories[ServerRoomManager.currentRoomIDByUserID[agent.user.id]].room;
+            const doingAs = (action: PetAction): unknown => {
+                show(room, id, {action});
+                return (AgentToolUtil.look(agent) as any).pets.find((pet: any) => pet.id == id).doing;
+            };
+
+            for (const [name, action] of Object.entries(PetActionEnumMap))
+                expect(doingAs(action), name).toEqual(expect.stringMatching(/\S/));
+            const A = PetActionEnumMap;
+            const bidden = [A.Follow, A.Avoid, A.Visit, A.Lead, A.Seek];
+            expect(new Set(bidden.map(doingAs)).size).toBe(bidden.length);
         });
     });
 
@@ -3634,6 +3668,13 @@ describe("AI agents", () => {
                 expect(instructions).toMatch(/led out of the game, to a web page \(its leadsTo in look is the page's address\)/);
                 expect(instructions).toContain("use_door only tells you the address");
                 expect(listed.find(tool => tool.name == "use_door")?.description).toContain("(webPage)");
+                // What a guide's or a pet's own answer may set it about, where look shows it, and that both remember.
+                expect(instructions).toMatch(/A guide's answer may set it about what you asked of it:[^.]*showing you the way/);
+                expect(instructions).toMatch(/A pet's answer may set it about what you asked of it, as a guide's may/);
+                expect(instructions.match(/Its doing in look says which while it lasts/g)).toHaveLength(2);
+                expect(instructions).toContain("Guides and pets remember whom they have talked with");
+                expect(listed.find(tool => tool.name == "look")?.description)
+                    .toContain("a guide also with what an answer of its own has set it doing");
                 // Connector directories refuse servers that send the model to outside instructions or have it ask
                 // its user for visits, so the manual is offered to whoever runs the agent, as information.
                 expect(client.getInstructions()).toContain(`The manual, for whoever runs you:\n${AGENT_MANUAL_URL}\n`);

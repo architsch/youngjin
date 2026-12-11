@@ -10,7 +10,7 @@ import PetObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/p
 import PetScrapObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/petScrapObjectTypeConfig";
 import ServerPetObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/serverPetObjectTypeConfig";
 import { PetActionEnumMap } from "../../../shared/object/types/petAction";
-import { PetExpressionEnumMap } from "../../../shared/object/types/petExpression";
+import { FaceExpressionEnumMap } from "../../../shared/object/types/faceExpression";
 import { PetInjectionEnumMap } from "../../../shared/object/types/petInjection";
 import PetRecord from "../../../shared/object/types/petRecord";
 import RemoveObjectSignal from "../../../shared/object/types/removeObjectSignal";
@@ -164,7 +164,7 @@ const PetServerUtil =
     {
         const owner = getOwner(pet);
         const shown = {...PetShownStateUtil.getObjectState(pet), action: PetActionEnumMap.Dead,
-            expression: PetExpressionEnumMap.Off, targetId: ""};
+            expression: FaceExpressionEnumMap.Off, targetId: ""};
         PetServerUtil.tell(room, pet, ObjectMetadataKeyEnumMap.SentMessage, "");
         PetServerUtil.tell(room, pet, ObjectMetadataKeyEnumMap.PetState, PetShownStateUtil.encode(shown));
 

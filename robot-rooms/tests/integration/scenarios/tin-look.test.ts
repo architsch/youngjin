@@ -9,7 +9,7 @@ import TinLookUtil from "../../../src/client/graphics/util/tinLookUtil";
 import PetCompositionConstants from "../../../src/shared/graphics/mesh/composition/types/compositionConstants/petCompositionConstants";
 import PetCompositionUtil from "../../../src/shared/graphics/mesh/composition/util/petCompositionUtil";
 import Vec3 from "../../../src/shared/math/types/vec3";
-import { PetExpressionEnumMap } from "../../../src/shared/object/types/petExpression";
+import { FaceExpressionEnumMap } from "../../../src/shared/object/types/faceExpression";
 import { PET_BATTERY_LEVELS, PET_RUST_LEVELS } from "../../../src/shared/object/util/petShownStateUtil";
 
 const C = PetCompositionConstants;
@@ -27,7 +27,7 @@ for (let i = 0; i < 24; ++i)
 function getBodyAge(rust: number): number
 {
     const parts = PetCompositionUtil.buildParts();
-    PetCompositionUtil.pose(parts, rust, PET_RUST_LEVELS, PET_BATTERY_LEVELS, PetExpressionEnumMap.Neutral, false, false);
+    PetCompositionUtil.pose(parts, rust, PET_RUST_LEVELS, PET_BATTERY_LEVELS, FaceExpressionEnumMap.Neutral, false, false);
     return parts[C.baseIndex].rust!;
 }
 

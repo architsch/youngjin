@@ -1,20 +1,30 @@
 // Asks the real model, as a pet would (see PetChatUtil), for a few pets' answers to a few lines, each pet of a nature and
-// in a state of its own, and prints them with the face each is said with, their lengths and what they cost, after what
-// the pet was told of itself: to hear the pets after changing what they are told. Spends a little of the helpers' API
-// credit, outside their daily budget (this spending is not saved), with their key from the environment, or else from
-// Secret Manager, as the dev server gets it (see docs/devOps/local_dev.md):
+// in a state of its own, and prints them with the face each is said with, their lengths, what each has the pet do and
+// remember (see ChatReplyUtil) and what they cost, after what the pet was told of itself: to hear the pets after
+// changing what they are told. Each is told of a made-up speaker, of what is remembered of them and of a made-up room
+// around it, as the server tells it (see ChatMemoryUtil, ChatSceneWordsUtil); what it has remembered is kept for this
+// run alone. Spends a little of the helpers' API credit, outside their daily budget (this spending is not saved), with
+// their key from the environment, or else from Secret Manager, as the dev server gets it (see
+// docs/devOps/local_dev.md):
 //
 //   node dev/scripts/helper/samplePetReplies.js [--pet=grumpy] [--line="do you like me?"]... [--stranger] [--room]
+//       [--do] [--memory] [--in=hub] [--hubDoor=far] [--general="Likes trains"]... [--own="Was rude to me"]... [--told]
+//       [--raw]
 //
 // Each --line replaces the default lines; each pet hears them in turn, as one conversation, from its own human, or with
 // --stranger from someone else. With --room each is a pet the room keeps instead, which is nobody's, kept at the health
 // and the charge nearest its state: it hears them from the admin who generated it, or with --stranger from someone else.
+// --do asks it to go places and keep to people instead, and --memory tells it things on one day and asks after them on
+// the next, in a talk begun anew. --in names the kind of room it is in (see ChatRoomKind; the Main Hub by default), and
+// --hubDoor where the room's door to the Main Hub is: near (within its reach; by default, but in the Main Hub), far or
+// none. Each --general and --own is a line remembered of the speaker beforehand, by every pet and helper or by this pet.
+// --told prints what each talk's first reply was told of the speaker and the room, and --raw what the model wrote for
+// each reply, before it was read into its parts.
 
-const path = require("path");
-const Module = require("module");
 const { loadSecrets } = require("../lib/secrets");
+const { load, standIn, makeScene, roomKindOf, hubDoorOf, watchModel, printTold, printRaw, printParts,
+    printRemembered } = require("./lib/chatSample");
 
-const REPO_ROOT = path.join(__dirname, "../../..");
 const DEFAULT_LINES = [
     "hello!",
     "how are you?",
@@ -26,6 +36,25 @@ const DEFAULT_LINES = [
     "are you real?",
     "¿cómo te llamas?",
 ];
+const DO_LINES = [
+    "come with me!",
+    "ok, stop following me",
+    "go say hi to Husky!",
+    "jump!",
+    "go to the purple light",
+    "show me where the painting is",
+    "run around!",
+    "go away for a bit",
+    "go to the kitchen",
+];
+// Said on one day, and asked after on the next.
+const MEMORY_LINES = [
+    ["hello! I brought you a new battery", "you're my favorite, you know", "I had a bad day at the office today",
+        "see you tomorrow, little one"],
+    ["hello again!", "do you remember what I brought you?", "what's my email?", "you stupid tin can",
+        "sorry, I didn't mean that"],
+];
+const DAY_IN_MS = 24 * 60 * 60 * 1000;
 // Trait levels run from 0 to 2; needs from 0 to 1 (see PetNeeds), any left out as in a new pet.
 const PETS = {
     sunny: {name: "Pico", traits: {dependence: 2, sociability: 2, aggressiveness: 0, bravery: 1, curiosity: 2}, needs: {}},
@@ -36,85 +65,96 @@ const PETS = {
     sleepy: {name: "Bolt", traits: {dependence: 1, sociability: 1, aggressiveness: 1, bravery: 1, curiosity: 1},
         needs: {fatigue: 0.9, health: 0.5}},
 };
+const ROOM_ID = "sample-room";
 const OWNER = {userID: "sample-owner", name: "Sam", isAgent: false};
-const STRANGER = {userID: "sample-stranger", isAgent: false};
+const STRANGER = {userID: "sample-stranger", name: "Bo", isAgent: false};
 const MOOD_FACES = {"1": "glad", "0": "plain", "-1": "sad"};
-
-function load()
-{
-    const esbuild = require("esbuild");
-    const result = esbuild.buildSync({
-        stdin: {
-            contents: `export { default as PetChatUtil } from "./src/server/agent/util/petChatUtil";
-export { default as HelperChatUtil } from "./src/server/agent/util/helperChatUtil";
-export { default as MessageLinkUtil } from "./src/shared/object/util/messageLinkUtil";
-export { default as PetIdentityUtil, PET_FIXED_HEALTHS, PET_FIXED_ENERGIES } from "./src/shared/object/util/petIdentityUtil";
-export { default as PetNeedsUtil } from "./src/shared/object/util/petNeedsUtil";
-export { default as PetShownStateUtil } from "./src/shared/object/util/petShownStateUtil";
-export { default as ObjectTypeConfigMap } from "./src/shared/object/maps/objectTypeConfigMap";
-export { default as AddObjectSignal } from "./src/shared/object/types/addObjectSignal";
-export { default as ObjectTransform } from "./src/shared/object/types/objectTransform";
-export { default as EncodableByteString } from "./src/shared/networking/types/encodableByteString";
-export { ObjectMetadataKeyEnumMap } from "./src/shared/object/types/objectMetadataKey";`,
-            resolveDir: REPO_ROOT,
-            loader: "ts",
-        },
-        bundle: true,
-        write: false,
-        platform: "node",
-        format: "cjs",
-        target: "node20",
-        packages: "external",
-        logLevel: "silent",
-    });
-    const entry = path.join(REPO_ROOT, "samplePetReplies.bundle.js");
-    const module_ = new Module(entry, null);
-    module_.filename = entry;
-    module_.paths = Module._nodeModulePaths(REPO_ROOT);
-    module_._compile(result.outputFiles[0].text, entry);
-    return module_.exports;
-}
 
 async function main()
 {
     await loadSecrets("samplePetReplies", ["ANTHROPIC_API_KEY"]);
     const args = process.argv.slice(2);
     const chosen = args.find(arg => arg.startsWith("--pet="))?.split("=")[1];
-    const givenLines = args.filter(arg => arg.startsWith("--line=")).map(arg => arg.slice("--line=".length));
-    const lines = givenLines.length > 0 ? givenLines : DEFAULT_LINES;
+    const given = flag => args.filter(arg => arg.startsWith(`--${flag}=`)).map(arg => arg.slice(flag.length + 3));
+    const talks = given("line").length > 0 ? [given("line")] : args.includes("--memory") ? MEMORY_LINES
+        : [args.includes("--do") ? DO_LINES : DEFAULT_LINES];
     const speaker = args.includes("--stranger") ? STRANGER : OWNER;
     const keptByRoom = args.includes("--room");
+    const model = watchModel();
 
-    const m = load();
+    const m = load("samplePetReplies", `export { default as PetChatUtil } from "./src/server/agent/util/petChatUtil";
+export { default as PetIdentityUtil, PET_FIXED_HEALTHS, PET_FIXED_ENERGIES, PET_COLOR_PALETTE_NAME }
+    from "./src/shared/object/util/petIdentityUtil";
+export { ColorPaletteMap } from "./src/shared/math/maps/colorPaletteMap";
+export { default as PetNeedsUtil } from "./src/shared/object/util/petNeedsUtil";
+export { default as PetShownStateUtil } from "./src/shared/object/util/petShownStateUtil";
+export { default as EncodableByteString } from "./src/shared/networking/types/encodableByteString";
+export { ObjectMetadataKeyEnumMap } from "./src/shared/object/types/objectMetadataKey";`);
+    const rows = standIn(m, {
+        [OWNER.userID]: {userName: OWNER.name, email: "sam@example.com", loginCount: 12, userType: m.UserTypeEnumMap.Member},
+        [STRANGER.userID]: {userName: STRANGER.name, email: "", loginCount: 3, userType: m.UserTypeEnumMap.Member},
+    });
+    const room = roomKindOf(m, args);
+    const entries = makeScene(m, {hubDoor: hubDoorOf(args, room)});
     const petTypeIndex = m.ObjectTypeConfigMap.getIndexByType(keptByRoom ? "ServerPet" : "Pet");
     // The level (from 1) of the kept values nearest one, for a pet the room keeps; none (0) for any other.
     const levelOf = (levels, value) => keptByRoom
         ? 1 + levels.reduce((best, level, i) => Math.abs(level - value) < Math.abs(levels[best] - value) ? i : best, 0) : 0;
-    for (const [kind, {name, traits, needs: changedNeeds}] of Object.entries(PETS))
+    const colorCount = m.ColorPaletteMap[m.PET_COLOR_PALETTE_NAME].length;
+    for (const [i, [kind, {name, traits, needs: changedNeeds}]] of Object.entries(PETS).entries())
     {
         if (chosen != undefined && kind != chosen)
             continue;
-        // As whoever plays the pet would show it in such a state.
+        // As whoever plays the pet would show it in such a state, each in a color of its own.
         const needs = {...m.PetNeedsUtil.getFresh(), ...changedNeeds};
         const identity = m.PetIdentityUtil.encode({name, fixedHealthLevel: levelOf(m.PET_FIXED_HEALTHS, needs.health),
-            fixedEnergyLevel: levelOf(m.PET_FIXED_ENERGIES, needs.energy), colorIndex: 0, traits: {...traits, zodiac: 0}});
+            fixedEnergyLevel: levelOf(m.PET_FIXED_ENERGIES, needs.energy), colorIndex: (i * 3) % colorCount,
+            traits: {...traits, zodiac: 0}});
         const shown = m.PetShownStateUtil.encode({...m.PetShownStateUtil.decode(""),
             batteryLevel: m.PetShownStateUtil.getBatteryLevel(needs.energy), rust: m.PetShownStateUtil.getRust(needs.health)});
-        const pet = new m.AddObjectSignal("sample-room", OWNER.userID, OWNER.name, petTypeIndex, `pet-${kind}`,
+        const pet = new m.AddObjectSignal(ROOM_ID, OWNER.userID, OWNER.name, petTypeIndex, `pet-${kind}`,
             new m.ObjectTransform({x: 0, y: 0, z: 0}, {x: 0, y: 0, z: 1}, {x: 1, y: 1, z: 1}), {
                 [m.ObjectMetadataKeyEnumMap.PetIdentity]: new m.EncodableByteString(identity),
                 [m.ObjectMetadataKeyEnumMap.PetState]: new m.EncodableByteString(shown),
             });
+        // As the server keys what a pet remembers (see PetChatUtil).
+        const memoryKey = keptByRoom ? `${ROOM_ID}/${pet.objectId}` : `pet/${OWNER.userID}/${pet.objectId}`;
+        rows[speaker.userID] = {
+            ...(given("general").length > 0 ? {[m.CHAT_MEMORY_GENERAL_KEY]: given("general").join("\n")} : {}),
+            ...(given("own").length > 0 ? {[memoryKey]: given("own").join("\n")} : {}),
+        };
 
-        console.log(`\n== ${kind}\n${m.PetChatUtil.getInstructions(pet, needs, true).split("\n\n").slice(-4).join("\n")
+        console.log(`\n== ${kind}\n${m.PetChatUtil.getInstructions(pet, needs).split("\n\n").slice(-4).join("\n")
             .split("\n").map(line => `  ${line}`).join("\n")}\n`);
-        for (const line of lines)
+        for (const [day, lines] of talks.entries())
         {
-            const reply = await m.PetChatUtil.reply(pet, needs, speaker, line);
-            const shownLength = m.MessageLinkUtil.getVisibleLength(reply?.text ?? "");
-            console.log(`> ${line}\n  (${String(shownLength).padStart(2)}, ${MOOD_FACES[reply?.mood ?? 0]}) `
-                + `${reply?.text ?? "(no reply)"}`);
+            // Each talk on a day of its own, begun anew, with what is remembered read from the row again.
+            const now = Date.now() + day * DAY_IN_MS;
+            m.ChatMemoryUtil.reset();
+            m.PetChatUtil.reset();
+            let doing = undefined;
+            if (talks.length > 1)
+                console.log(`\n  -- day ${day + 1}`);
+            for (const [i, line] of lines.entries())
+            {
+                const memory = await m.ChatMemoryUtil.open(speaker.userID, memoryKey, now, false);
+                const about = m.ChatSceneWordsUtil.compose(memory.text,
+                    {room, around: entries.map(entry => entry.subject), keepsPost: false}, doing, true);
+                if (i == 0 && args.includes("--told"))
+                    printTold(about);
+                const reply = await m.PetChatUtil.reply(pet, needs, speaker, line, about);
+                const shownLength = m.MessageLinkUtil.getVisibleLength(reply?.text ?? "");
+                console.log(`> ${line}\n  (${String(shownLength).padStart(2)}, ${MOOD_FACES[reply?.mood ?? 0]}) `
+                    + `${reply?.text ?? "(no reply)"}`);
+                if (args.includes("--raw"))
+                    printRaw(model.written);
+                if (reply == undefined)
+                    continue;
+                m.ChatMemoryUtil.apply(memory, reply.edits, now);
+                doing = printParts(m, reply, entries, doing);
+            }
         }
+        await printRemembered(rows, speaker.userID);
     }
     console.log(`\n${JSON.stringify(m.HelperChatUtil.getUsageToday())}`);
 }

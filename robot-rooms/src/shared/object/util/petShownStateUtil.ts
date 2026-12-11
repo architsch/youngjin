@@ -3,7 +3,7 @@ import StringUtil from "../../math/util/stringUtil";
 import AddObjectSignal from "../types/addObjectSignal";
 import { ObjectMetadataKeyEnumMap } from "../types/objectMetadataKey";
 import { PetActionEnumMap } from "../types/petAction";
-import { PetExpressionEnumMap } from "../types/petExpression";
+import { FaceExpressionEnumMap } from "../types/faceExpression";
 import PetShownState from "../types/petShownState";
 import { PetSpeechToneEnumMap } from "../types/petSpeechTone";
 
@@ -38,7 +38,7 @@ const FACING_STEP = 4;
 const MAX_TARGET_ID_LENGTH = 32;
 
 const actions = Object.values(PetActionEnumMap);
-const expressions = Object.values(PetExpressionEnumMap);
+const expressions = Object.values(FaceExpressionEnumMap);
 const tones = Object.values(PetSpeechToneEnumMap);
 
 // Encodes and decodes what a pet shows of itself (see PetShownState). Decoding is total, so any string is a value: by
@@ -56,7 +56,7 @@ const PetShownStateUtil =
         const facing = read(FACING_CHAR_INDEX);
         return {
             action: actions.includes(action) ? action : PetActionEnumMap.Idle,
-            expression: expressions.includes(expression) ? expression : PetExpressionEnumMap.Neutral,
+            expression: expressions.includes(expression) ? expression : FaceExpressionEnumMap.Neutral,
             sleepy: (flags & SLEEPY_FLAG) != 0,
             powerless: (flags & POWERLESS_FLAG) != 0,
             excited: (flags & EXCITED_FLAG) != 0,
@@ -77,7 +77,7 @@ const PetShownStateUtil =
         const chars: string[] = new Array(HEAD_LENGTH).fill(SPARE_CHAR);
         chars[ACTION_CHAR_INDEX] = write(actions.includes(state.action) ? state.action : PetActionEnumMap.Idle);
         chars[EXPRESSION_CHAR_INDEX] = write(expressions.includes(state.expression) ? state.expression
-            : PetExpressionEnumMap.Neutral);
+            : FaceExpressionEnumMap.Neutral);
         chars[FLAGS_CHAR_INDEX] = write((state.sleepy ? SLEEPY_FLAG : 0) | (state.powerless ? POWERLESS_FLAG : 0)
             | (state.excited ? EXCITED_FLAG : 0)
             | ((tones.includes(state.tone) ? state.tone : PetSpeechToneEnumMap.Normal) << TONE_SHIFT));

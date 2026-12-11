@@ -2,6 +2,7 @@ import Room from "../../../room/types/room";
 import RoomValidationUtil from "../../../room/util/roomValidationUtil";
 import { OBJECT_MESSAGE_MAX_LENGTH, PET_PRICE_DOLLARS } from "../../../system/sharedConstants";
 import User from "../../../user/types/user";
+import { UserTypeEnumMap } from "../../../user/types/userType";
 import AddObjectSignal from "../addObjectSignal";
 import { ObjectCategoryEnumMap } from "../objectCategory";
 import { ObjectMetadataKeyEnumMap } from "../objectMetadataKey";
@@ -46,16 +47,16 @@ const PetObjectTypeConfig =
         const record = records.find(owned => owned.petId == obj.objectId);
         // One of theirs is who their record says it is, and comes in wherever whoever plays it has it (behind the door
         // its owner came by, in the wall; see PetEntranceUtil), within their share of the room (see PetShareUtil). Any
-        // other is a new one, which needs somewhere clear to stand and room in their record, and which an admin
-        // generates for the room instead; it comes in past their share, whose excess then goes out (see
-        // PetShareServerUtil).
+        // other is a new one, which needs somewhere clear to stand and room in their record, which a guest must sign in
+        // for, and which an admin generates for the room instead; it comes in past their share, whose excess then goes
+        // out (see PetShareServerUtil).
         if (record != undefined)
         {
             return PetIdentityUtil.encode(record.identity) == obj.metadata[ObjectMetadataKeyEnumMap.PetIdentity]?.str
                 && PetShareUtil.hasRoomFor(room, user.id);
         }
         return PetBodyUtil.isClear(room, obj.transform.pos) && records.length < MAX_PETS_PER_USER
-            && !RoomValidationUtil.userIsAdmin(user);
+            && user.userType != UserTypeEnumMap.Guest && !RoomValidationUtil.userIsAdmin(user);
     },
     canUserRemoveObject: (user: User, room: Room, obj: AddObjectSignal) => {
         return obj.sourceUserID == user.id;

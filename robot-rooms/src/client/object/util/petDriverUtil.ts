@@ -72,9 +72,7 @@ const needsByPetId = new Map<string, PetNeeds>();
 const soldPetIds = new Set<string>();
 // The pets that have just died here, whose last word of how they are is still to be told.
 const deadNeeds = new Map<string, PetNeeds>();
-// Until when a pet not yet played here is to be held, once it is (see hold); and the way one just brought in behind a
-// door is to walk out of it, once it is played (see PetEntranceUtil).
-const heldUntilByPetId = new Map<string, number>();
+// The way a pet just brought in behind a door is to walk out of it, once it is played (see PetEntranceUtil).
 const wayInByPetId = new Map<string, Vec3[]>();
 const gustFrightAt = new Map<string, number>();
 // The pet the server last said stands waiting on the user as they type, and when it said so.
@@ -180,17 +178,6 @@ const PetDriverUtil =
         drives.forEach(drive => Object.assign(drive.behavior.needs, needs));
         return drives.size;
     },
-    // Keeps one of the user's pets standing idle and silent for a while from now, whatever else it would do; one not
-    // played here yet (just generated) from then on.
-    hold: (objectId: string, milliseconds: number): void =>
-    {
-        const now = performance.now();
-        const drive = drives.get(objectId);
-        if (drive != undefined)
-            PetBehaviorUtil.hold(drive.behavior, now, milliseconds);
-        else
-            heldUntilByPetId.set(objectId, now + milliseconds);
-    },
     // Tells the server how the user's pets are now: ahead of what would otherwise leave it with an older word (the
     // user's leaving the room).
     tellHowPetsAre: (): void =>
@@ -232,7 +219,10 @@ const PetDriverUtil =
         else if (signal.text.length == 0)
             PetBehaviorUtil.attend(drive.behavior, surroundings, signal.speakerObjectId);
         else
-            PetBehaviorUtil.answer(drive.behavior, surroundings, signal.speakerObjectId, {text: signal.text, mood: signal.mood});
+        {
+            PetBehaviorUtil.answer(drive.behavior, surroundings, signal.speakerObjectId,
+                {text: signal.text, mood: signal.mood, face: signal.face}, signal.task);
+        }
     },
 }
 
@@ -258,7 +248,6 @@ function forget(objectId: string): void
     soldPetIds.add(objectId);
     drives.delete(objectId);
     needsByPetId.delete(objectId);
-    heldUntilByPetId.delete(objectId);
     wayInByPetId.delete(objectId);
 }
 
@@ -283,7 +272,6 @@ function onRoomChanged(): void
     gustFrightAt.clear();
     soldPetIds.clear();
     deadNeeds.clear();
-    heldUntilByPetId.clear();
     wayInByPetId.clear();
     entrance = undefined;
     entranceHeldUntil = 0;
@@ -424,10 +412,6 @@ function findPets(room: Room, player: AddObjectSignal, now: number): void
             ?? PetNeedsUtil.getFresh();
         const behavior = PetBehaviorUtil.create(objectId, pet.sourceUserID, PetIdentityUtil.getObjectIdentity(pet), needs,
             PetBodyUtil.getFeet(pet.transform.pos), PetBodyUtil.getFacing(pet.transform.dir), now);
-        const heldUntil = heldUntilByPetId.get(objectId) ?? 0;
-        heldUntilByPetId.delete(objectId);
-        if (heldUntil > now)
-            PetBehaviorUtil.hold(behavior, now, heldUntil - now);
         PetBehaviorUtil.enter(behavior, wayInByPetId.get(objectId) ?? [], now);
         wayInByPetId.delete(objectId);
         drives.set(objectId, {

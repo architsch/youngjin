@@ -304,16 +304,6 @@
    }
   },
   {
-   "constant": "FELT_AT",
-   "file": "src/server/agent/util/petChatUtil.ts",
-   "written": "{anger: 0.5, horror: 0.4, fatigue: 0.7}",
-   "tests": {
-    "helper.test.ts": [
-     "helpers > with pets in the room, which answer through Claude too > tells a pet how to talk, who it is and how it is, and nothing of its sign"
-    ]
-   }
-  },
-  {
    "constant": "CLEARANCE",
    "file": "src/server/inventory/util/dollarBillFlightUtil.ts",
    "written": "0.3",
@@ -793,9 +783,6 @@
     "agent.test.ts": [
      "AI agents > pets > an agent's pet is played by the server, and comes into the next room after it for nothing, out of the door it came by"
     ],
-    "composition.test.ts": [
-     "player mesh composition > keeps every part of every shape inside the player's collider, and so below where speech bubbles start"
-    ],
     "door.test.ts": [
      "the wall a door needs > lets whoever arrives behind it walk out in front of it, however thin"
     ],
@@ -814,16 +801,6 @@
     "helper.test.ts": [
      "helpers > takes its collider where it is shown, as each browser's goes, and home again with it, while the room keeps it at home",
      "helpers > walks toward someone it answers from farther off, stopping within its wander radius, and home again a while after, while the room keeps it at home"
-    ]
-   }
-  },
-  {
-   "constant": "ANSWER_PAUSE_MS",
-   "file": "src/shared/object/util/helperBehaviorUtil.ts",
-   "written": "1500",
-   "tests": {
-    "helper.test.ts": [
-     "helpers > looks at whoever it answers, one at a time, and at whoever talks to it while it's free"
     ]
    }
   },
@@ -910,7 +887,6 @@
    "tests": {
     "helper.test.ts": [
      "helpers > holds still for everyone while an admin holds it, the drop included, and goes on once let go",
-     "helpers > keeps a little way off from whom it answers: stays put for someone near, stops short of someone farther off",
      "helpers > never steps up closer than a few steps to anyone in its way",
      "helpers > takes its collider where it is shown, as each browser's goes, and home again with it, while the room keeps it at home",
      "helpers > walks round a cannon in its way, which is as solid as a block, never through it",
@@ -1180,9 +1156,6 @@
     "agent.test.ts": [
      "AI agents > pets > generate_pet buys one that stands on a floor, named and of the nature asked for, which look lists"
     ],
-    "helper.test.ts": [
-     "helpers > with pets in the room, which answer through Claude too > tells a pet how to talk, who it is and how it is, and nothing of its sign"
-    ],
     "pet.test.ts": [
      "how a pet behaves > charging a pet that charges it back, strikes it again and again without running through it",
      "how a pet behaves > dances with another pet: a little way off it, turned to it, hopping, now and then stepping round it",
@@ -1309,9 +1282,6 @@
    "file": "src/shared/object/util/petShownStateUtil.ts",
    "written": "3",
    "tests": {
-    "helper.test.ts": [
-     "helpers > with pets in the room, which answer through Claude too > tells a pet how to talk, who it is and how it is, and nothing of its sign"
-    ],
     "pet.test.ts": [
      "what a pet shows of itself, and how it is > lights a cell of its indicator for each third of a charge it reaches into, and none once it is spent",
      "who a pet is > is kept at a health and a charge of its own only where it says which, counted from one"
@@ -1427,10 +1397,6 @@
    "file": "src/shared/system/sharedConstants.ts",
    "written": "72",
    "tests": {
-    "helper.test.ts": [
-     "helpers > keeps looking at whom its words are for while they are read, and turns to the next with the next words",
-     "helpers > turns to whom it is thinking of an answer to as soon as its words to someone else have been read"
-    ],
     "pet.test.ts": [
      "how a pet behaves > says nothing longer than a bubble takes, however it says it, and pictures no control but a battery and a wrench"
     ]
@@ -2820,7 +2786,6 @@
      "helpers > hears someone far off only when they name it, or call for a helper",
      "helpers > hears, of what someone said that no helper heard, only what is still up as they come near, and that once",
      "helpers > never chats with another helper while an admin holds either",
-     "helpers > tells Claude whether each person speaking has been told how to play, as things stand when it answers, and never their name, which it would put in every reply",
      "helpers > waits, of the helpers near someone typing, on the one their line would be for, the one they face, and never on one out of earshot, a ghost or one gone",
      "helpers > with pets in the room, which answer through Claude too > has a pet hear only who speaks near it on its floor, awake and charged, or whoever says its name",
      "helpers > with pets in the room, which answer through Claude too > has no pet hear anyone while its owner's page is hidden, whose browser plays none of their pets meanwhile, but one the room keeps"
@@ -3179,7 +3144,6 @@
      "helpers > hears, of what someone said that no helper heard, only what is still up as they come near, and that once",
      "helpers > is heard, of the helpers in earshot, as the one the speaker faces, though another is nearer, and of two about as much in front, as the nearer",
      "helpers > never chats with another helper while an admin holds either",
-     "helpers > tells Claude whether each person speaking has been told how to play, as things stand when it answers, and never their name, which it would put in every reply",
      "helpers > waits, of the helpers near someone typing, on the one their line would be for, the one they face, and never on one out of earshot, a ghost or one gone",
      "helpers > with pets in the room, which answer through Claude too > has a pet hear only who speaks near it on its floor, awake and charged, or whoever says its name",
      "helpers > with pets in the room, which answer through Claude too > has one listener answer a line, helper or pet: the one it names, or else the one the speaker faces"
@@ -3369,16 +3333,6 @@
    }
   },
   {
-   "constant": "DEFAULT_WANDER_RADIUS",
-   "file": "src/shared/object/util/behaviorPrefsUtil.ts",
-   "written": "3",
-   "tests": {
-    "helper.test.ts": [
-     "helpers > tells Claude whether each person speaking has been told how to play, as things stand when it answers, and never their name, which it would put in every reply"
-    ]
-   }
-  },
-  {
    "constant": "LONGEST_IDLE_TIME",
    "file": "src/shared/object/util/behaviorPrefsUtil.ts",
    "written": "30",
@@ -3473,7 +3427,6 @@
      "helpers > hears, of what someone said that no helper heard, only what is still up as they come near, and that once",
      "helpers > is heard, of the helpers in earshot, as the one the speaker faces, though another is nearer, and of two about as much in front, as the nearer",
      "helpers > stands still for whoever near it types it a line, wherever it was going, facing them, and goes on a while after they stop",
-     "helpers > tells Claude whether each person speaking has been told how to play, as things stand when it answers, and never their name, which it would put in every reply",
      "helpers > turns to face whoever it greets, whichever way that is, and keeps them in view as they move",
      "helpers > waits, of the helpers near someone typing, on the one their line would be for, the one they face, and never on one out of earshot, a ghost or one gone"
     ]
@@ -3835,7 +3788,6 @@
      "AI agents > pets > say tells which pet missed it for not being faced, 15 degrees off at most, and how to be heard"
     ],
     "helper.test.ts": [
-     "helpers > with pets in the room, which answer through Claude too > has a pet hear only someone who faces it, no more than 135 degrees off: behind them or off to their side, it hears nothing, its name included",
      "helpers > with pets in the room, which answer through Claude too > has one listener answer a line, helper or pet: the one it names, or else the one the speaker faces"
     ]
    }
@@ -4024,7 +3976,6 @@
      "NPCs > are an admin's alone to lay, in a hub or in somebody's own room",
      "NPCs > are kept with the room, and counted apart from its players",
      "NPCs > are moved across floors and removed by an admin alone",
-     "NPCs > have a player's body, standing on the floor from its feet up",
      "NPCs > need a floor under their feet",
      "NPCs > need room for their whole body over the floor they stand on",
      "NPCs > rest on the blocks they stand on",

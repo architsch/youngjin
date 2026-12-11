@@ -8,6 +8,7 @@ import { FramedPanelCompositionCodec } from "../types/compositionCodec/framedPan
 import { CannonCompositionCodec } from "../types/compositionCodec/cannonCompositionCodec";
 import { CannonBallCompositionCodec } from "../types/compositionCodec/cannonBallCompositionCodec";
 import { PetCompositionCodec } from "../types/compositionCodec/petCompositionCodec";
+import { NpcCompositionCodec } from "../types/compositionCodec/npcCompositionCodec";
 
 export const InstancedMeshCompositionCodecMap: {[codecType: number]: InstancedMeshCompositionCodec} = {
     [InstancedMeshCompositionCodecTypeEnumMap.Default]: DefaultCompositionCodec,
@@ -18,4 +19,5 @@ export const InstancedMeshCompositionCodecMap: {[codecType: number]: InstancedMe
     [InstancedMeshCompositionCodecTypeEnumMap.Cannon]: CannonCompositionCodec,
     [InstancedMeshCompositionCodecTypeEnumMap.CannonBall]: CannonBallCompositionCodec,
     [InstancedMeshCompositionCodecTypeEnumMap.Pet]: PetCompositionCodec,
+    [InstancedMeshCompositionCodecTypeEnumMap.Npc]: NpcCompositionCodec,
 }

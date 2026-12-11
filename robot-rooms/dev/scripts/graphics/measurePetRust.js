@@ -38,7 +38,7 @@ export { VALUE_NOISE_SECOND_OCTAVE, VALUE_NOISE_THIRD_OCTAVE } from "./src/clien
 export { default as PetCompositionUtil } from "./src/shared/graphics/mesh/composition/util/petCompositionUtil";
 export { default as PetCompositionConstants, PET_DEFAULT_WIDTH_SCALE } from "./src/shared/graphics/mesh/composition/types/compositionConstants/petCompositionConstants";
 export { default as PetShownStateUtil, PET_RUST_LEVELS } from "./src/shared/object/util/petShownStateUtil";
-export { PetExpressionEnumMap } from "./src/shared/object/types/petExpression";
+export { FaceExpressionEnumMap } from "./src/shared/object/types/faceExpression";
 export { INSTANCED_TIN_MATERIAL_ID } from "./src/shared/system/sharedConstants";`,
             resolveDir: REPO_ROOT,
             loader: "ts",
@@ -237,7 +237,7 @@ const gameParts = m.PetCompositionUtil.buildParts();
 const gameAges = [];
 for (let step = 0; step < steps; ++step)
 {
-    m.PetCompositionUtil.pose(gameParts, step, steps, 0, m.PetExpressionEnumMap.Neutral, false, false);
+    m.PetCompositionUtil.pose(gameParts, step, steps, 0, m.FaceExpressionEnumMap.Neutral, false, false);
     gameAges.push(Number(gameParts[C.baseIndex].rust.toFixed(4)));
 }
 m.PetCompositionUtil.poseScrap(gameParts);

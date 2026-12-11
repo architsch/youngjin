@@ -21,6 +21,7 @@ type PopupState =
     | { popupType: "roomFilePreview"; params: RoomFilePreviewProps }
     | { popupType: "webPage"; params: WebPageProps }
     | { popupType: "generatePet"; params: GeneratePetProps }
+    | { popupType: "petSignIn" }
     | { popupType: "editPet"; params: EditPetProps }
     | { popupType: "petZodiac"; params: PetZodiacProps }
 

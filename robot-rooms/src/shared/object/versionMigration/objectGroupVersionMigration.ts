@@ -21,6 +21,7 @@ import Vector3DUtil from "../../math/util/vector3DUtil";
 import Vec3 from "../../math/types/vec3";
 import { ObjectMetadataKeyEnumMap } from "../types/objectMetadataKey";
 import CompositionMetadataUtil from "../../graphics/mesh/composition/util/compositionMetadataUtil";
+import { InstancedMeshCompositionCodecTypeEnumMap } from "../../graphics/mesh/composition/types/instancedMeshCompositionCodecType";
 import PreEncodedCompositionIndexMap from "../../graphics/mesh/composition/maps/preEncodedCompositionIndexMap";
 // Matching a finish to its nearest look decodes compositions, which needs the part builders registered.
 // The server registers them nowhere else.
@@ -103,6 +104,9 @@ const LEGACY_ZONE_VOLUME_OBJECT_ID_PREFIX = "restricted_zone_";
 // number itself, and its personality, by id.
 const LEGACY_WANDER_RADIUS_KEY = 19;
 const LEGACY_PERSONALITY_KEY = 20;
+
+// The codec a helper's look was stored through before its body became its own: a player's, whose string it keeps.
+export const LEGACY_NPC_CODEC_TYPE = 1;
 
 // Each bitmap frame's look-alike in wood inputs, by atlas cell (row by row): frame and inner colors from
 // the "Timber" palette, band width and profile. The old borders came in four widths, each kept at the
@@ -301,6 +305,22 @@ const converters: ((objectGroup: ObjectGroup, roomID: string, sourceVoxelGridVer
                 prefs.personality = NpcPersonalityMap.read(personality);
             object.metadata[ObjectMetadataKeyEnumMap.BehaviorPrefs] =
                 new EncodableByteString(BehaviorPrefsUtil.encode(prefs));
+        }
+    },
+    (objectGroup: ObjectGroup) => { // version 9 -> 10
+        // A helper's body became its own (see NpcCompositionCodec), its look still stored as a player's is: only the codec
+        // the look names changed.
+        const npcTypeIndex = ObjectTypeConfigMap.getIndexByType("Npc");
+        const legacyPrefix = StringUtil.convertRawNumberToVisibleASCII(LEGACY_NPC_CODEC_TYPE);
+        const prefix = StringUtil.convertRawNumberToVisibleASCII(InstancedMeshCompositionCodecTypeEnumMap.Npc);
+        for (const object of Object.values(objectGroup.objectById))
+        {
+            const look = object.metadata[ObjectMetadataKeyEnumMap.InstancedMeshComposition]?.str;
+            if (object.objectTypeIndex === npcTypeIndex && look != undefined && look.startsWith(legacyPrefix))
+            {
+                object.metadata[ObjectMetadataKeyEnumMap.InstancedMeshComposition] =
+                    new EncodableByteString(prefix + look.slice(legacyPrefix.length));
+            }
         }
     },
 ];

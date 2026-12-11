@@ -6,6 +6,7 @@ import Vector3DUtil from "../../../shared/math/util/vector3DUtil";
 import EncodableByteString from "../../../shared/networking/types/encodableByteString";
 import ObjectTypeConfigMap from "../../../shared/object/maps/objectTypeConfigMap";
 import AddObjectSignal from "../../../shared/object/types/addObjectSignal";
+import ChatTask from "../../../shared/object/types/chatTask";
 import { ObjectMetadataKeyEnumMap } from "../../../shared/object/types/objectMetadataKey";
 import ObjectTransform from "../../../shared/object/types/objectTransform";
 import PetObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/petObjectTypeConfig";
@@ -149,11 +150,11 @@ const PetPlayUtil =
             PetBehaviorUtil.attend(play.behavior, observeFor(room, petObjectId), speakerObjectId);
         return play != undefined;
     },
-    answer: (room: Room, petObjectId: string, speakerObjectId: string, line: PetLine): boolean =>
+    answer: (room: Room, petObjectId: string, speakerObjectId: string, line: PetLine, task?: ChatTask): boolean =>
     {
         const play = findPlays(room)?.pets.get(petObjectId);
         if (play != undefined)
-            PetBehaviorUtil.answer(play.behavior, observeFor(room, petObjectId), speakerObjectId, line);
+            PetBehaviorUtil.answer(play.behavior, observeFor(room, petObjectId), speakerObjectId, line, task);
         return play != undefined;
     },
     // Something a user has just built or changed in their room, which a pet played here may have a word for: a block,

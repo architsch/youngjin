@@ -8,11 +8,17 @@ import { SpeakerActivityEnumMap } from "../../../shared/object/types/speakerActi
 import PetChatSignal from "../../../shared/object/types/petChatSignal";
 import PetLine from "../../../shared/object/types/petLine";
 import PetNeeds from "../../../shared/object/types/petNeeds";
+import ChatSceneEntry from "../../../shared/object/types/chatSceneEntry";
+import ChatTask from "../../../shared/object/types/chatTask";
+import { ChatTaskKind } from "../../../shared/object/types/chatTaskKind";
+import ChatSceneUtil from "../../../shared/object/util/chatSceneUtil";
 import MessageLinkUtil from "../../../shared/object/util/messageLinkUtil";
-import PetIdentityUtil from "../../../shared/object/util/petIdentityUtil";
+import { PET_TASK_MS } from "../../../shared/object/util/petBehaviorUtil";
+import PetBodyUtil, { PET_WALKER } from "../../../shared/object/util/petBodyUtil";
+import PetIdentityUtil, { PET_TRAIT_LEVELS } from "../../../shared/object/util/petIdentityUtil";
 import PetNeedsUtil from "../../../shared/object/util/petNeedsUtil";
 import PetOwnerUtil from "../../../shared/object/util/petOwnerUtil";
-import PetShownStateUtil from "../../../shared/object/util/petShownStateUtil";
+import PetShownStateUtil, { PET_BATTERY_LEVELS } from "../../../shared/object/util/petShownStateUtil";
 import Room from "../../../shared/room/types/room";
 import { MINUTE_IN_MS, OBJECT_MESSAGE_MAX_LENGTH } from "../../../shared/system/sharedConstants";
 import PetPlayUtil from "../../object/util/petPlayUtil";
@@ -23,7 +29,13 @@ import { PET_CHARACTER } from "../data/petCharacter";
 import AgentUserContext from "../types/agentUserContext";
 import PetConversation from "../types/petConversation";
 import PetPendingLines from "../types/petPendingLines";
+import PetReply from "../types/petReply";
+import ChatMemoryUtil from "./chatMemoryUtil";
+import ChatReplyUtil, { CHAT_PROTOCOL, CHAT_REMINDER } from "./chatReplyUtil";
+import ChatSceneWordsUtil from "./chatSceneWordsUtil";
+import HelperAgentUtil from "./helperAgentUtil";
 import HelperChatUtil from "./helperChatUtil";
+import PlayerLookUtil from "./playerLookUtil";
 
 // What a pet says when someone speaks to it, from Claude, as a helper's answers are (see HelperChatUtil, which pays for
 // both from one budget): whichever pet a line is for (see HelperBehaviorUtil.pickListener) is told so at once, for it to
@@ -31,6 +43,8 @@ import HelperChatUtil from "./helperChatUtil";
 // it with. The pet a line would be for while it is still being typed is told that too, for it to stand turned to its
 // typist meanwhile. Whoever plays the pet is told each: the server itself (see PetPlayUtil), or else its user's browser
 // (see PetChatSignal). Where no answer can be paid for, it answers in a fixed word or two instead (see PetLineMap).
+// As a helper is, it is told what is remembered of whoever it answers and what is around it, and its answer may have
+// it do something for a while (see ChatTask) and change what is remembered (see ChatMemoryUtil).
 
 // Someone's lines to a pet are answered together once they have paused this long, and let go if still unanswered this
 // long after that.
@@ -39,16 +53,37 @@ const UNANSWERED_LINES_TTL_MS = 30_000;
 // One bubble (see PetObjectTypeConfig), and what is left of that for the words once the model is asked to be brief.
 const MAX_REPLY_CHARS = OBJECT_MESSAGE_MAX_LENGTH;
 const ASKED_REPLY_CHARS = MAX_REPLY_CHARS - 12;
-const MAX_OUTPUT_TOKENS = 100;
+// The line, and the few after it for what it does and what is remembered.
+const MAX_OUTPUT_TOKENS = 240;
+// What it is told of as being around it is within this of it, across the floor.
+export const PET_SCENE_RANGE = 24;
 // What is remembered of a talk with one person, and for how long after they last spoke.
 const MAX_REMEMBERED_TURNS = 8;
 const CONVERSATION_TTL_MS = 20 * MINUTE_IN_MS;
 // Health under which a pet is failing, and under which it is worn, whether it runs down or is kept there (see
 // PET_CHARACTER.body); the anger, horror and fatigue from which it feels them.
 const BODY_HEALTHS = [1 / 3, 2 / 3];
-const FELT_AT = {anger: 0.5, horror: 0.4, fatigue: 0.7};
+export const FELT_AT = {anger: 0.5, horror: 0.4, fatigue: 0.7};
 // The sign a line begins with for the face it is said with (see getRules), by the line's mood (see PetLine).
 const MOOD_SIGNS: {[sign: string]: number} = {"+": 1, "-": -1, "=": 0};
+// Whole replies, told last: a pet whose rules show its line alone as the form writes nothing after it otherwise.
+export const PET_REPLY_FORM = `Only for the form, five replies:
++I like it here!
+NOTE none
+
++You like frogs? So do I!
+FACE EXCITED
+NOTE G+ Likes frogs
+
+-Hmph. A new wheel? Leave it there.
+NOTE Y+ Brought me a new wheel
+
+-Hey, that was not nice!
+FACE ANGRY
+NOTE Y+ Called me a rust bucket
+
+=A baker? I have never tasted bread.
+NOTE Y+ Works as a baker`;
 // A run of the robot's sounds a pet's voice makes by itself (see PetVoiceUtil), written out as words of their own: at
 // a line's start or after a sentence's end, up to a comma or the end of a sentence, or of the line.
 export const PET_ROBOT_SOUND = String.raw`(?:be+p|bo+p|bi+p|ble+p|bli+p|blo+p|bz+t?|whi+r+)`;
@@ -60,8 +95,8 @@ const SPELLED_ROBOT_SOUNDS = new RegExp(String.raw`(^|[.!?…]\s+)${PET_ROBOT_SO
 const OWNED_PET = {
     near: "your human",
     speakers: `Each line said to you begins with who says it, in brackets: your human (who owns you) or someone else, an AI agent
-marked as one. That mark is for you alone: never repeat it. Your human's name, when you are told it, is for greeting
-them, never for a line after.`,
+marked as one. That mark is for you alone: never repeat it. Your human's name is for greeting them as a talk opens,
+and for telling whoever asks whose you are: never call anyone by it after that.`,
 };
 const ROOMS_PET = {
     near: "this room, your home",
@@ -91,7 +126,8 @@ How you talk:
 - Take in what was said and answer it, as a bright little robot would: a simple question (a sum, a word, a color, a
   fact everyone knows) gets its true answer, a feeling gets yours, a joke gets a laugh or one back. Only for something
   long or hard (homework, code, news) or how the game works, say in your own way that it is beyond a little robot, in
-  a few words that still fit what was asked. Never make up a fact.
+  a few words that still fit what was asked; but what you are told below of where you are and what is in your room,
+  you tell as it is. Never make up a fact.
 - Of yourself, say only what you are told below, and what any toy robot could say of itself. What you are like is for
   your voice: never list it or name it. If you need a battery or a wrench, say so when it fits.
 - You are a robot pet in a game, played by an AI: say so when asked whether you are real or a person.
@@ -100,11 +136,24 @@ How you talk:
 
 ${whose.speakers}`;
 
+// Who speaks to a pet: how each line of theirs is marked (see getRules), and what heads all it is told of them, without
+// which a pet told its human's name takes what it remembers of someone else for its human's.
+const SPEAKERS = {
+    human: {mark: "your human", told: "Whoever you now answer is your human: all that follows is about them.\n\n"},
+    other: {mark: "someone else", told: "Whoever you now answer is someone else, not your human: all that follows is "
+        + "about them, the one speaking to you, and none of it about your human.\n\n"},
+    anyone: {mark: "someone", told: ""},
+};
+
 // What each person has said to each pet that is still to be answered, by room, pet and person; the pets being
-// answered for, by room and pet; and each pet's talk with each person, by pet and person.
+// answered for, by room and pet; each pet's talk with each person, by pet and person; and what an answer last set each
+// pet about, by room and pet, with whose line it was and when (whoever plays it knows how it went, not the server),
+// whom it went up to and with what word, and whether a helper it went up to has been told of that word (see takeVisit).
 const pending = new Map<string, PetPendingLines>();
 const answering = new Set<string>();
 const conversations = new Map<string, PetConversation>();
+const tasks = new Map<string, {kind: ChatTaskKind, userID: string, at: number, targetId: string, remark: string,
+    visited: boolean}>();
 
 const PetChatUtil =
 {
@@ -145,6 +194,34 @@ const PetChatUtil =
         tell(room, pet, speaker.objectId, undefined);
         showThinking(roomID, petObjectId, true);
     },
+    // A helper has come up to a pet of its room and had its word with it (see HelperAgentUtil): the pet has a fixed word
+    // back, as whoever plays it has it say.
+    answerVisitor: (roomID: string, petObjectId: string, visitorObjectId: string): void =>
+    {
+        const room = ServerRoomManager.roomRuntimeMemories[roomID]?.room;
+        const pet = room?.objectById[petObjectId];
+        if (room != undefined && pet != undefined && PetOwnerUtil.isPet(pet))
+            tell(room, pet, visitorObjectId, PetLineMap.pickCueLine("wordless"));
+    },
+    // A pet that an answer of its own sent up to this helper, as it has its word with it, which the room is shown it
+    // saying, for the helper to have a word back (see HelperAgentUtil): told once.
+    takeVisit: (roomID: string, helperObjectId: string): AddObjectSignal | undefined =>
+    {
+        const room = ServerRoomManager.roomRuntimeMemories[roomID]?.room;
+        for (const [petKey, task] of tasks)
+        {
+            const [taskRoomID, petObjectId] = petKey.split("\n");
+            if (taskRoomID != roomID || task.targetId != helperObjectId || task.visited || task.remark.length == 0)
+                continue;
+            const pet = room?.objectById[petObjectId];
+            if (pet?.metadata[ObjectMetadataKeyEnumMap.SentMessage]?.str == task.remark)
+            {
+                task.visited = true;
+                return pet;
+            }
+        }
+        return undefined;
+    },
     // Whether a pet has someone's lines still to answer, which it is shown thinking of.
     isThinking: (roomID: string, petObjectId: string): boolean =>
     {
@@ -177,17 +254,18 @@ const PetChatUtil =
         }
     },
     // What a pet is told as someone speaks to it: how to talk and whose it is, then who it is and how it is now (see
-    // describe). Its human's name only as a talk opens, since a model told a name says it in every line.
-    getInstructions: (pet: AddObjectSignal, needs: PetNeeds, opening: boolean): string =>
+    // describe).
+    getInstructions: (pet: AddObjectSignal, needs: PetNeeds): string =>
     {
         const owned = PetOwnerUtil.getOwnerUserID(pet).length > 0;
-        return `${getRules(owned ? OWNED_PET : ROOMS_PET)}\n\n${describe(pet, needs, opening, owned)}`;
+        return `${getRules(owned ? OWNED_PET : ROOMS_PET)}\n\n${describe(pet, needs, owned)}`;
     },
     // What a pet answers what someone says to it, in Claude's words, kept in its talk with them; undefined if nothing
     // could be had. Whether it can be paid for is the caller's to ask first (see HelperChatUtil.getRefusal). needs: how
-    // whoever plays the pet last had it.
+    // whoever plays the pet last had it. about: what it is told of whoever it answers and of what is around it, without
+    // which it is asked for its line alone.
     reply: async (pet: AddObjectSignal, needs: PetNeeds, speaker: {userID: string, isAgent: boolean},
-        text: string): Promise<PetLine | undefined> =>
+        text: string, about: string = ""): Promise<PetReply | undefined> =>
     {
         const now = Date.now();
         const key = `${pet.objectId}\n${speaker.userID}`;
@@ -200,29 +278,39 @@ const PetChatUtil =
 
         // Never by name, which a model then opens every line with; and nobody is a room's pet's human.
         const ownerUserID = PetOwnerUtil.getOwnerUserID(pet);
-        const who = (ownerUserID.length == 0) ? "someone" : (speaker.userID == ownerUserID) ? "your human" : "someone else";
+        const who = (ownerUserID.length == 0) ? SPEAKERS.anyone
+            : (speaker.userID == ownerUserID) ? SPEAKERS.human : SPEAKERS.other;
         const opening = conversation.turns.length == 0;
-        conversation.turns.push({role: "user", content: `(${who}${speaker.isAgent ? ", an AI agent" : ""}) ${text}`});
-        const written = await HelperChatUtil.write(speaker.userID, PetChatUtil.getInstructions(pet, needs, opening),
-            conversation.turns, MAX_OUTPUT_TOKENS);
-        const line = (written == undefined) ? undefined : PetChatUtil.readLine(written);
-        if (line == undefined)
+        conversation.turns.push({role: "user", content: `(${who.mark}${speaker.isAgent ? ", an AI agent" : ""}) ${text}`});
+        const instructions = PetChatUtil.getInstructions(pet, needs) + (about.length == 0 ? ""
+            : `\n\n${CHAT_PROTOCOL}\n\n${who.told}${about}\n\n${CHAT_REMINDER}\n${PET_REPLY_FORM}`);
+        const written = await HelperChatUtil.write(speaker.userID, instructions, conversation.turns, MAX_OUTPUT_TOKENS);
+        const parts = (written == undefined) ? undefined : ChatReplyUtil.parse(written, true);
+        // Its human's name is for greeting them as a talk opens (see OWNED_PET): later, it calls nobody by it.
+        const line = (parts == undefined) ? undefined : PetChatUtil.readLine(opening ? parts.speech
+            : ChatReplyUtil.withoutCalling(parts.speech, pet.sourceUserName));
+        if (parts == undefined || line == undefined)
         {
             conversation.turns.pop();
             return undefined;
         }
+        // What it says about what it does is a line as any other of its, though its face is its own then.
+        const action = (parts.action == undefined) ? undefined
+            : {...parts.action, remark: PetChatUtil.readLine(parts.action.remark)?.text ?? ""};
         // Kept as it is asked to be written, so that what it reads of its own lines shows it the form.
         const sign = Object.keys(MOOD_SIGNS).find(each => MOOD_SIGNS[each] == line.mood) ?? "=";
-        conversation.turns.push({role: "assistant", content: `${sign}${line.text}`});
+        conversation.turns.push({role: "assistant", content: `${sign}${line.text}` + ((about.length == 0) ? ""
+            : `\n${ChatReplyUtil.writeMarks({face: parts.face, action, edits: parts.edits})}`)});
         conversation.turns.splice(0, Math.max(0, conversation.turns.length - MAX_REMEMBERED_TURNS));
-        return line;
+        return {...line, face: parts.face, action, edits: parts.edits};
     },
     // A line as the model wrote it: the sign of the face it is said with, if it has one, then its words, kept to the
-    // plain text one bubble holds, without robot's sounds spelled out. Undefined for one with no words. The sign is read
-    // from the plain text, so no mark of emphasis around the line leaves it among the words; of two, the last counts.
+    // plain text one bubble holds, without robot's sounds spelled out, nor any email address. Undefined for one with no
+    // words. The sign is read from the plain text, so no mark of emphasis around the line leaves it among the words; of
+    // two, the last counts.
     readLine: (written: string): PetLine | undefined =>
     {
-        const [, signs, words] = /^((?:[+=\-−–][\s"'“”]*)*)([^]*)$/.exec(toPlainText(written))!;
+        const [, signs, words] = /^((?:[+=\-−–][\s"'“”]*)*)([^]*)$/.exec(toPlainText(ChatReplyUtil.withoutEmails(written)))!;
         const sign = (signs.replace(/[^+=\-−–]/g, "").slice(-1) || "=").replace(/[−–]/, "-");
         const text = MessageLinkUtil.shorten(withoutRobotSounds(words), MAX_REPLY_CHARS);
         return (text.length > 0) ? {text, mood: MOOD_SIGNS[sign] ?? 0} : undefined;
@@ -233,33 +321,68 @@ const PetChatUtil =
         pending.clear();
         answering.clear();
         conversations.clear();
+        tasks.clear();
     },
 }
 
-// Answers someone's lines to a pet: in Claude's words where they can be paid for and had, else in a fixed word or two.
-// Nothing, if either has left meanwhile.
+// Answers someone's lines to a pet: in Claude's words where they can be paid for and had, else in a fixed word or two,
+// with what the answer sets it about, if anything. Nothing, if either has left meanwhile.
 async function answer(lines: PetPendingLines): Promise<void>
 {
     const {roomID, petObjectId, userID} = lines;
-    let line: PetLine | undefined = undefined;
+    const petKey = `${roomID}\n${petObjectId}`;
+    let reply: PetReply | undefined = undefined;
+    let scene: ChatSceneEntry[] = [];
     if (await HelperChatUtil.getRefusal(userID, lines.isAgent) == undefined)
     {
-        const room = ServerRoomManager.roomRuntimeMemories[roomID]?.room;
-        const pet = room?.objectById[petObjectId];
-        if (room == undefined || pet == undefined)
+        const found = find(roomID, petObjectId, userID);
+        if (found == undefined)
+            return;
+        const ownerUserID = PetOwnerUtil.getOwnerUserID(found.pet);
+        // Its own wherever its owner takes it; a room's pet is that room's.
+        const memory = await ChatMemoryUtil.open(userID, (ownerUserID.length > 0)
+            ? `pet/${ownerUserID}/${petObjectId}` : `${roomID}/${petObjectId}`, Date.now(), false);
+        const {room, pet, speaker} = find(roomID, petObjectId, userID) ?? {};
+        if (room == undefined || pet == undefined || speaker == undefined)
             return;
         // As whoever plays it last had it: the server itself, or its owner's record of it.
         const needs = PetPlayUtil.getNeeds(room, pet.objectId)
-            ?? PetOwnerUtil.findRecord(room, PetOwnerUtil.getOwnerUserID(pet), pet.objectId)?.needs
+            ?? PetOwnerUtil.findRecord(room, ownerUserID, pet.objectId)?.needs
             ?? PetNeedsUtil.getFresh();
-        line = await PetChatUtil.reply(pet, needs, {userID, isAgent: lines.isAgent}, lines.lines.join(" "));
+        scene = ChatSceneUtil.observe(room.voxelGrid.voxels, room.objectById, PetBodyUtil.getFeet(pet.transform.pos), {
+            selfObjectId: pet.objectId, speakerObjectId: speaker.objectId, range: PET_SCENE_RANGE, climbs: true,
+            walker: PET_WALKER, helperPlaces: Object.fromEntries(HelperAgentUtil.getHelpers(roomID)
+                .map(helper => [helper.objectId, helper.at]))});
+        const task = tasks.get(petKey);
+        const doing = (task != undefined && Date.now() - task.at < (PET_TASK_MS[task.kind] ?? 0)) ? task : undefined;
+        reply = await PetChatUtil.reply(pet, needs, {userID, isAgent: lines.isAgent}, lines.lines.join(" "),
+            ChatSceneWordsUtil.compose(memory.text, {room: ChatSceneWordsUtil.getRoomKind(room),
+                around: scene.map(entry => entry.subject), keepsPost: false}, doing?.kind, doing?.userID == userID));
+        if (reply != undefined)
+            ChatMemoryUtil.apply(memory, reply.edits, Date.now());
     }
+    const {room, pet, speaker} = find(roomID, petObjectId, userID) ?? {};
+    if (room == undefined || pet == undefined || speaker == undefined)
+        return;
+    const action = reply?.action;
+    const task = (action == undefined) ? undefined : ChatSceneUtil.toTask(action.kind, action.index, action.remark, scene);
+    if (task != undefined)
+    {
+        tasks.set(petKey, {kind: task.kind, userID, at: Date.now(), targetId: task.targetId, remark: task.remark,
+            visited: false});
+    }
+    tell(room, pet, speaker.objectId, reply ?? PetLineMap.pickCueLine("wordless"), task);
+}
+
+// A pet of a room and the player of someone speaking to it, while both are still there.
+function find(roomID: string, petObjectId: string, userID: string):
+    {room: Room, pet: AddObjectSignal, speaker: AddObjectSignal} | undefined
+{
     const room = ServerRoomManager.roomRuntimeMemories[roomID]?.room;
     const pet = room?.objectById[petObjectId];
     const speaker = ServerUserManager.getPlayerObject(userID);
-    if (room == undefined || pet == undefined || speaker == undefined || room.objectById[speaker.objectId] != speaker)
-        return;
-    tell(room, pet, speaker.objectId, line ?? PetLineMap.pickCueLine("wordless"));
+    return (room == undefined || pet == undefined || speaker == undefined || room.objectById[speaker.objectId] != speaker)
+        ? undefined : {room, pet, speaker};
 }
 
 // Shows the room a pet thinking of an answer, or no longer, as a helper is shown (see SpeakerActivity), without changing
@@ -271,9 +394,9 @@ function showThinking(roomID: string, petObjectId: string, thinking: boolean): v
             thinking ? SpeakerActivityEnumMap.Typing : SpeakerActivityEnumMap.None));
 }
 
-// Who a pet is and how it is now, as it is told (see PET_CHARACTER): by what it shows of itself, and how whoever plays
-// it last had it.
-function describe(pet: AddObjectSignal, needs: PetNeeds, opening: boolean, owned: boolean): string
+// Who a pet is and how it is now, as it is told (see PET_CHARACTER), and who brought it: its human, or the admin who did
+// for one the room keeps. Never its sign, which is for admins alone to know.
+function describe(pet: AddObjectSignal, needs: PetNeeds, owned: boolean): string
 {
     const C = PET_CHARACTER;
     const identity = PetIdentityUtil.getObjectIdentity(pet);
@@ -289,31 +412,43 @@ function describe(pet: AddObjectSignal, needs: PetNeeds, opening: boolean, owned
         ...(needs.horror >= FELT_AT.horror ? [C.frightened] : []),
         ...(shown.action == PetActionEnumMap.Sleep ? [C.woken] : (needs.fatigue >= FELT_AT.fatigue) ? [C.sleepy] : []),
     ];
+    const broughtBy = (pet.sourceUserName.length == 0) ? ""
+        : owned ? ` Your human is ${pet.sourceUserName}.` : ` ${pet.sourceUserName}, an admin of the game, brought you here.`;
     return [
-        `Your name is ${identity.name}.${(opening && owned) ? ` Your human is ${pet.sourceUserName}.` : ""}`,
+        `Your name is ${identity.name}, and your body is ${PlayerLookUtil.nameColor(PetIdentityUtil.getBodyColor(identity))}.`
+            + broughtBy,
         "",
         "What you are like:",
-        ...[(owned ? C.dependence : C.roomDependence)[dependence], C.sociability[sociability],
-            C.aggressiveness[aggressiveness], C.bravery[bravery],
-            C.curiosity[curiosity], C.quirks[quirkIndex]].map(trait => `- ${trait}`),
+        ...[wordsAt(owned ? C.dependence : C.roomDependence, dependence, PET_TRAIT_LEVELS),
+            wordsAt(C.sociability, sociability, PET_TRAIT_LEVELS),
+            wordsAt(C.aggressiveness, aggressiveness, PET_TRAIT_LEVELS), wordsAt(C.bravery, bravery, PET_TRAIT_LEVELS),
+            wordsAt(C.curiosity, curiosity, PET_TRAIT_LEVELS), C.quirks[quirkIndex]].map(trait => `- ${trait}`),
         "",
         "How you are right now:",
-        ...[batteries[Math.max(0, Math.min(batteries.length, shown.batteryLevel) - 1)], body,
+        ...[wordsAt(batteries, shown.batteryLevel - 1, PET_BATTERY_LEVELS), body,
             ...(feelings.length > 0 ? feelings : [C.fine])].map(state => `- ${state}`),
     ].join("\n");
 }
 
-// Tells whoever plays a pet that someone has spoken to it (no line yet), or what it answers them: the server itself
-// (see PetPlayUtil), or else its user's browser.
-function tell(room: Room, pet: AddObjectSignal, speakerObjectId: string, line: PetLine | undefined): void
+// The words for one of a number of levels, from 0, in a table running from the least to the most, however many each has.
+function wordsAt(table: string[], level: number, levels: number): string
 {
-    const playedHere = (line == undefined) ? PetPlayUtil.attend(room, pet.objectId, speakerObjectId)
-        : PetPlayUtil.answer(room, pet.objectId, speakerObjectId, line);
+    const within = Math.min(Math.max(level, 0), levels - 1);
+    return table[Math.round(within * (table.length - 1) / Math.max(1, levels - 1))];
+}
+
+// Tells whoever plays a pet that someone has spoken to it (no line yet), or what it answers them, and what that answer
+// sets it about, if anything: the server itself (see PetPlayUtil), or else its user's browser.
+function tell(room: Room, pet: AddObjectSignal, speakerObjectId: string, line: PetLine | undefined, task?: ChatTask): void
+{
+    const said: PetLine | undefined = (line == undefined) ? undefined : {text: line.text, mood: line.mood, face: line.face};
+    const playedHere = (said == undefined) ? PetPlayUtil.attend(room, pet.objectId, speakerObjectId)
+        : PetPlayUtil.answer(room, pet.objectId, speakerObjectId, said, task);
     const ownerUserID = PetOwnerUtil.getOwnerUserID(pet);
     if (!playedHere && isIn(room, ownerUserID))
     {
         ServerRoomManager.socketRoomContexts[room.id]?.unicastSignal("petChatSignal", new PetChatSignal(room.id,
-            pet.objectId, speakerObjectId, line?.text ?? "", line?.mood ?? 0, false), ownerUserID);
+            pet.objectId, speakerObjectId, said?.text ?? "", said?.mood ?? 0, false, task, said?.face), ownerUserID);
     }
 }
 

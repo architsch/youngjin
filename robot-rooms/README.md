@@ -143,6 +143,7 @@ This folder is the whole project: its npm scripts run here, and the paths in its
     - [Inventory and Dollar Bills](docs/gameplay/inventory.md)
     - [Cannons](docs/gameplay/cannon.md)
     - [Pets](docs/gameplay/pet.md)
+    - [AI Chat: Memory and Tasks](docs/gameplay/ai_chat.md)
 
 - **Networking**
     - [Authentication Flows](docs/networking/authentication.md)

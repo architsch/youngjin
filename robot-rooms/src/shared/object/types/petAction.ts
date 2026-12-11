@@ -37,4 +37,12 @@ export const PetActionEnumMap: Record<string, PetAction> =
     Chase: 16,
     Evade: 17,
     Dance: 18,
+    // What an answer of its own set it about (see ChatTask): keeping to whoever asked, or away from them, by their
+    // player's object id; going somewhere, by the object id of the thing there, if any; leading whoever asked somewhere,
+    // by their player's object id; and going up to someone else to have a word, by their object's id.
+    Follow: 19,
+    Avoid: 20,
+    Visit: 21,
+    Lead: 22,
+    Seek: 23,
 }

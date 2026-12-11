@@ -2,6 +2,7 @@ import pictureManifest from "../../../../../public/app/assets/pictures/manifest.
 import ColorUtil from "../../../shared/math/util/colorUtil";
 import HelperRemarkSubject from "../../../shared/object/types/helperRemarkSubject";
 import { NpcPersonality } from "../../../shared/object/types/npcPersonality";
+import { FaceExpression, FaceExpressionEnumMap } from "../../../shared/object/types/faceExpression";
 import { CANVAS_IMAGE_SUBFOLDER } from "../../../shared/object/types/objectTypeConfig/canvasObjectTypeConfig";
 import LabelTextUtil from "../../../shared/object/util/labelTextUtil";
 import { LIGHT_COLOR_PALETTE_NAME } from "../../../shared/system/sharedConstants";
@@ -35,6 +36,10 @@ const WHITE_SATURATION = 0.15;
 const PALE_SATURATION = 0.45;
 // How strongly a helper's feeling for a thing draws it to go and look at it.
 const PULL: {[taste in HelperRemarkTaste]: number} = {love: 6, mixed: 3, like: 3, dislike: 2, meh: 1};
+// The face it says its remark with.
+const FACES: {[taste in HelperRemarkTaste]: FaceExpression | undefined} = {love: FaceExpressionEnumMap.Loving,
+    like: FaceExpressionEnumMap.Happy, mixed: FaceExpressionEnumMap.Confused, dislike: FaceExpressionEnumMap.Sad,
+    meh: undefined};
 // How likely a helper is to like each interest one step more than its personality does, or one step less.
 const OWN_LIKING_CHANCE = 0.08;
 const OWN_DISLIKING_CHANCE = 0.05;
@@ -51,10 +56,11 @@ const PLAIN_TEXT = /^[\p{L}\p{N} ,.!?&-]+$/u;
 // thinks of it and why, in its personality's voice (see helperRemarks.ts). No model is asked, so remarks cost nothing.
 const HelperRemarkUtil =
 {
-    // Of the things it could go and look at, the one it does, by its place among them, and what it says of it; none
-    // when it can say nothing of any of them (a picture the manifest doesn't have, a personality that isn't played).
+    // Of the things it could go and look at, the one it does, by its place among them, and what it says of it, with what
+    // face; none when it can say nothing of any of them (a picture the manifest doesn't have, a personality that isn't
+    // played).
     pick: (npc: {objectId: string, personality: NpcPersonality}, subjects: HelperRemarkSubject[]):
-        {index: number, text: string} | undefined =>
+        {index: number, text: string, face: FaceExpression | undefined} | undefined =>
     {
         const voice = HELPER_REMARKS[npc.personality as Exclude<NpcPersonality, "idle">];
         if (voice == undefined)
@@ -66,7 +72,8 @@ const HelperRemarkUtil =
         });
         let roll = Math.random() * options.reduce((sum, {feeling}) => sum + PULL[feeling.taste], 0);
         const chosen = options.find(({feeling}) => (roll -= PULL[feeling.taste]) < 0) ?? options[options.length - 1];
-        return (chosen == undefined) ? undefined : {index: chosen.index, text: compose(voice, chosen.thing, chosen.feeling)};
+        return (chosen == undefined) ? undefined : {index: chosen.index, text: compose(voice, chosen.thing, chosen.feeling),
+            face: FACES[chosen.feeling.taste]};
     },
     // A helper's tastes, the same every time for one NPC (by its id): its personality's, each a step more or less now and
     // then, a favorite color, and a favorite painter, whose work it loves. -1 dislikes, 0 neither, 1 likes, 2 loves.

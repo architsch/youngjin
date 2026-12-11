@@ -131,6 +131,9 @@ export const HELPER_DAILY_BUDGET_DOLLARS = IS_PUBLIC_SITE ? 3 : 0.2;
 // once), or one agent, who could keep them talking far longer.
 export const HELPER_MAX_REPLIES_PER_PERSON_PER_HOUR = 300;
 export const HELPER_MAX_REPLIES_PER_AGENT_PER_HOUR = 10;
+// Whether a helper or a pet is told the email address of whoever it answers, with the rest of what the game knows of
+// them (see ChatVisitorUtil). It is told never to say it, and none is shown in a bubble or remembered either way.
+export const HELPER_TOLD_EMAIL = true;
 
 // What each user may do at once, and how fast that comes back, per second (see UserBudgetUtil). Set well above what a
 // person does, so that only scripts meet them.
@@ -152,6 +155,11 @@ export const USER_BUDGETS: {[kind in UserBudgetKind]: {capacity: number, refillP
     agentReads: {capacity: 30, refillPerSecond: 1},
     agentActions: {capacity: 15, refillPerSecond: 0.5},
 };
+
+// Rooms
+
+// The live server's Main Hub, whose second floor has the doors to the guest rooms (see RoomPickerUtil.getMainHubRoomID).
+export const MAIN_HUB_ROOM_ID = "GxgXHxppWFCcVAIZ6DBQ";
 
 // SSG (the generator of the game's static content: its error pages and the assets it loads from the site)
 

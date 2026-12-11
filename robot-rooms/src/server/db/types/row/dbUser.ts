@@ -34,4 +34,7 @@ export default interface DBUser extends DBRow
     // What an agent says it likes, as keywords others find its room by (see AgentInterestUtil); "" for
     // everyone else.
     agentInterests: string;
+    // What the helpers and pets the user has talked with remember of them (see ChatMemoryUtil): one text for all of
+    // them, and one for each they have talked with, by its id. Written by DBChatMemoryUtil alone.
+    chatMemory: {[key: string]: string};
 }

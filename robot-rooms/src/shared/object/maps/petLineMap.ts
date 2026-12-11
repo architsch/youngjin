@@ -70,6 +70,11 @@ const CUE_LINES: {[cue in PetCue]: PetLine[]} = {
         happy("Not this time!")],
     dance: [happy("Let's dance!"), happy("Dance with me!"), happy("La la la!"), happy("Twirl!"), happy("Shall we dance?"),
         happy("Spin, spin!"), happy("We've got moves!")],
+    lead: [plain("This way!"), plain("Come on, follow me!"), plain("Keep up!"), happy("Over here!"),
+        plain("Still coming?")],
+    arrived: [happy("Here it is!"), happy("We made it!"), happy("Ta-da! Right here!"), happy("This is the spot!")],
+    leave: [plain("That's enough walking for me. Bye for now!"), plain("I have robot things to do. See you!"),
+        plain("Break time for me. See you around!"), plain("Off I go. That was fun!")],
 };
 
 // What a pet says to be looked after: each shows the button that does it (see ScreenControlMap).

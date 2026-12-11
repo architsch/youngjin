@@ -36,22 +36,7 @@ export const PlayerCompositionCodec: InstancedMeshCompositionCodec = {
         decodedParams: InstancedMeshCompositionParams,
         decodedParts: InstancedMeshCompositionPart[]): void =>
     {
-        let charOffset = 2; // First two chars are for the codec's type and version, respectively.
-        Object.assign(decodedParams, getBaseParams()); // Filled in place, so that the caller's params object gets updated.
-        decodedParams.types.head = decodePartType("head", strToDecode, charOffset++);
-        decodedParams.types.ear = decodePartType("ear", strToDecode, charOffset++);
-        decodedParams.types.hat = decodePartType("hat", strToDecode, charOffset++);
-        decodedParams.types.torso = decodePartType("torso", strToDecode, charOffset++);
-        decodedParams.types.arm = decodePartType("arm", strToDecode, charOffset++);
-        decodedParams.types.bottom = decodePartType("bottom", strToDecode, charOffset++);
-        decodedParams.colors.head = ColorUtil.paletteIndexToRGB("Player", StringUtil.convertVisibleASCIIToRawNumber(strToDecode, charOffset++));
-        decodedParams.colors.ear = ColorUtil.paletteIndexToRGB("Player", StringUtil.convertVisibleASCIIToRawNumber(strToDecode, charOffset++));
-        decodedParams.colors.hat = ColorUtil.paletteIndexToRGB("Player", StringUtil.convertVisibleASCIIToRawNumber(strToDecode, charOffset++));
-        decodedParams.colors.torso = ColorUtil.paletteIndexToRGB("Player", StringUtil.convertVisibleASCIIToRawNumber(strToDecode, charOffset++));
-        decodedParams.colors.arm = ColorUtil.paletteIndexToRGB("Player", StringUtil.convertVisibleASCIIToRawNumber(strToDecode, charOffset++));
-        decodedParams.colors.bottom = ColorUtil.paletteIndexToRGB("Player", StringUtil.convertVisibleASCIIToRawNumber(strToDecode, charOffset++));
-        // Last, so a look stored without it reads back the palette's first (green).
-        decodedParams.colors.eye = ColorUtil.paletteIndexToRGB("PlayerEye", StringUtil.convertVisibleASCIIToRawNumber(strToDecode, charOffset++));
+        decodeCharacterParams(strToDecode, decodedParams);
         constructParts(decodedParams, decodedParts);
     },
     getRandomComposition: (seed: number, objectSize: Vec3):
@@ -61,41 +46,7 @@ export const PlayerCompositionCodec: InstancedMeshCompositionCodec = {
     },
     getStructuralVariants: (): string[] =>
     {
-        // A slot's parts depend only on its own type, so the appearance putting the most parts in a mesh
-        // takes, in each slot, the type whose own parts use that mesh the most. One variant per mesh.
-        const slotNames = Object.keys(SLOT_PART_CONSTRUCTORS);
-
-        // 1. What each type of each slot adds on its own: countsByType[type][instancedMeshId], per slot.
-        const countsByTypeBySlot: {[slotName: string]: {[instancedMeshId: string]: number}[]} = {};
-        const instancedMeshIds: string[] = [];
-        for (const slotName of slotNames)
-        {
-            countsByTypeBySlot[slotName] = [];
-            for (let type = 0; type < PlayerCompositionConstants.numTypes[slotName]; ++type)
-            {
-                const counts = countSlotPartsByMesh(slotName, type);
-                countsByTypeBySlot[slotName].push(counts);
-                for (const instancedMeshId in counts)
-                {
-                    if (!instancedMeshIds.includes(instancedMeshId))
-                        instancedMeshIds.push(instancedMeshId);
-                }
-            }
-        }
-
-        // 2. For each mesh, every slot takes its type with the most parts in that mesh.
-        const variants: string[] = [];
-        for (const instancedMeshId of instancedMeshIds)
-        {
-            const params: InstancedMeshCompositionParams = getBaseParams();
-            for (const slotName of slotNames)
-            {
-                const countByType = countsByTypeBySlot[slotName].map(counts => counts[instancedMeshId] ?? 0);
-                params.types[slotName] = countByType.indexOf(Math.max(...countByType));
-            }
-            variants.push(PlayerCompositionCodec.encode(params, []));
-        }
-        return variants;
+        return getCharacterStructuralVariants(Object.keys(SLOT_PART_CONSTRUCTORS), PlayerCompositionCodec.encode);
     },
 }
 
@@ -107,8 +58,30 @@ export function getRandomFreeComposition(seed: number):
     return drawComposition(seed, () => NUM_FREE_PLAYER_PART_TYPES);
 }
 
-function drawComposition(seed: number, getNumTypes: (partName: string) => number):
-    {params: InstancedMeshCompositionParams, parts: InstancedMeshCompositionPart[]}
+// A character's look as its string stores it, a player's or a helper's (see NpcCompositionCodec), filled in place, so
+// that the caller's params object gets updated.
+export function decodeCharacterParams(strToDecode: string, decodedParams: InstancedMeshCompositionParams): void
+{
+    let charOffset = 2; // First two chars are for the codec's type and version, respectively.
+    Object.assign(decodedParams, getBaseParams());
+    decodedParams.types.head = decodePartType("head", strToDecode, charOffset++);
+    decodedParams.types.ear = decodePartType("ear", strToDecode, charOffset++);
+    decodedParams.types.hat = decodePartType("hat", strToDecode, charOffset++);
+    decodedParams.types.torso = decodePartType("torso", strToDecode, charOffset++);
+    decodedParams.types.arm = decodePartType("arm", strToDecode, charOffset++);
+    decodedParams.types.bottom = decodePartType("bottom", strToDecode, charOffset++);
+    decodedParams.colors.head = ColorUtil.paletteIndexToRGB("Player", StringUtil.convertVisibleASCIIToRawNumber(strToDecode, charOffset++));
+    decodedParams.colors.ear = ColorUtil.paletteIndexToRGB("Player", StringUtil.convertVisibleASCIIToRawNumber(strToDecode, charOffset++));
+    decodedParams.colors.hat = ColorUtil.paletteIndexToRGB("Player", StringUtil.convertVisibleASCIIToRawNumber(strToDecode, charOffset++));
+    decodedParams.colors.torso = ColorUtil.paletteIndexToRGB("Player", StringUtil.convertVisibleASCIIToRawNumber(strToDecode, charOffset++));
+    decodedParams.colors.arm = ColorUtil.paletteIndexToRGB("Player", StringUtil.convertVisibleASCIIToRawNumber(strToDecode, charOffset++));
+    decodedParams.colors.bottom = ColorUtil.paletteIndexToRGB("Player", StringUtil.convertVisibleASCIIToRawNumber(strToDecode, charOffset++));
+    // Last, so a look stored without it reads back the palette's first (green).
+    decodedParams.colors.eye = ColorUtil.paletteIndexToRGB("PlayerEye", StringUtil.convertVisibleASCIIToRawNumber(strToDecode, charOffset++));
+}
+
+// A character's look drawn from the seed, each part's shape from the first so many.
+export function drawCharacterParams(seed: number, getNumTypes: (partName: string) => number): PlayerCompositionParams
 {
     const rand = new RandomNumberGenerator(seed);
 
@@ -126,7 +99,60 @@ function drawComposition(seed: number, getNumTypes: (partName: string) => number
     params.colors.arm = ColorUtil.paletteIndexToRGB("Player", rand.randomInt(0, ColorUtil.getPaletteSize("Player")));
     params.colors.bottom = ColorUtil.paletteIndexToRGB("Player", rand.randomInt(0, ColorUtil.getPaletteSize("Player")));
     params.colors.eye = ColorUtil.paletteIndexToRGB("PlayerEye", rand.randomInt(0, ColorUtil.getPaletteSize("PlayerEye")));
+    return params;
+}
 
+// One slot's parts, placed on the body as its own type has them.
+export function constructSlot(slotName: string, params: PlayerCompositionParams,
+    parts: InstancedMeshCompositionPart[]): void
+{
+    SLOT_PART_CONSTRUCTORS[slotName](params, parts);
+}
+
+// Variants of a character's body whose parts are the same in every look but for the slots named (see
+// InstancedMeshCompositionCodec.getStructuralVariants), encoded as given. A slot's parts depend only on its own type, so
+// the look putting the most parts in a mesh takes, in each slot, the type whose own parts use that mesh the most. One
+// variant per mesh.
+export function getCharacterStructuralVariants(slotNames: string[],
+    encode: (params: InstancedMeshCompositionParams, parts: InstancedMeshCompositionPart[]) => string): string[]
+{
+    // 1. What each type of each slot adds on its own: countsByType[type][instancedMeshId], per slot.
+    const countsByTypeBySlot: {[slotName: string]: {[instancedMeshId: string]: number}[]} = {};
+    const instancedMeshIds: string[] = [];
+    for (const slotName of slotNames)
+    {
+        countsByTypeBySlot[slotName] = [];
+        for (let type = 0; type < PlayerCompositionConstants.numTypes[slotName]; ++type)
+        {
+            const counts = countSlotPartsByMesh(slotName, type);
+            countsByTypeBySlot[slotName].push(counts);
+            for (const instancedMeshId in counts)
+            {
+                if (!instancedMeshIds.includes(instancedMeshId))
+                    instancedMeshIds.push(instancedMeshId);
+            }
+        }
+    }
+
+    // 2. For each mesh, every slot takes its type with the most parts in that mesh.
+    const variants: string[] = [];
+    for (const instancedMeshId of instancedMeshIds)
+    {
+        const params: InstancedMeshCompositionParams = getBaseParams();
+        for (const slotName of slotNames)
+        {
+            const countByType = countsByTypeBySlot[slotName].map(counts => counts[instancedMeshId] ?? 0);
+            params.types[slotName] = countByType.indexOf(Math.max(...countByType));
+        }
+        variants.push(encode(params, []));
+    }
+    return variants;
+}
+
+function drawComposition(seed: number, getNumTypes: (partName: string) => number):
+    {params: InstancedMeshCompositionParams, parts: InstancedMeshCompositionPart[]}
+{
+    const params = drawCharacterParams(seed, getNumTypes);
     const parts: InstancedMeshCompositionPart[] = [];
     constructParts(params, parts);
     return {params, parts};

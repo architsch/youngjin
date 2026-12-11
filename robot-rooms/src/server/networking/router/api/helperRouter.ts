@@ -3,11 +3,19 @@ import { Request, Response } from "express";
 import User from "../../../../shared/user/types/user";
 import StringUtil from "../../../../shared/math/util/stringUtil";
 import MessageLinkUtil from "../../../../shared/object/util/messageLinkUtil";
-import { OBJECT_LABEL_MAX_LENGTH, OBJECT_MESSAGE_MAX_LENGTH,
-    OBJECT_NAME_MAX_LENGTH } from "../../../../shared/system/sharedConstants";
+import { DOCUMENT_ID_MAX_LENGTH, OBJECT_INSTANCED_MESH_COMPOSITION_METADATA_MAX_LENGTH, OBJECT_LABEL_MAX_LENGTH,
+    OBJECT_MESSAGE_MAX_LENGTH, OBJECT_NAME_MAX_LENGTH,
+    OBJECT_USER_NAME_MAX_LENGTH } from "../../../../shared/system/sharedConstants";
+import BehaviorPrefsUtil from "../../../../shared/object/util/behaviorPrefsUtil";
 import UserIdentificationUtil from "../../../user/util/userIdentificationUtil";
 import HelperAgentUtil from "../../../agent/util/helperAgentUtil";
 import { MAX_SIGHTS } from "../../../../shared/object/util/helperBehaviorUtil";
+import { CHAT_PLACE_KINDS } from "../../../../shared/object/types/chatPlaceKind";
+import ChatSceneSubject from "../../../../shared/object/types/chatSceneSubject";
+import { ChatTaskKindEnumMap } from "../../../../shared/object/types/chatTaskKind";
+import { CHAT_SCENE_TIES } from "../../../../shared/object/types/chatSceneTie";
+import { CHAT_SCENE_MAX_DOORS, CHAT_SCENE_MAX_MOVERS, CHAT_SCENE_MAX_MOVERS_ELSEWHERE,
+    CHAT_SCENE_MAX_THINGS } from "../../../../shared/object/util/chatSceneUtil";
 
 const HelperRouter = express.Router();
 
@@ -20,21 +28,45 @@ export const MAX_OBJECT_ID_LENGTH = 64;
 const MAX_OBJECT_TYPE_LENGTH = 16;
 const MAX_PICTURE_LENGTH = 32;
 const MAX_COLOR_INDEX = 93;
+// What is in a helper's room, as ChatSceneUtil lists it at most: things, doors, whoever may move within its reach and
+// beyond it, and a place of each kind.
+const MAX_SCENE = CHAT_SCENE_MAX_THINGS + CHAT_SCENE_MAX_DOORS + CHAT_SCENE_MAX_MOVERS + CHAT_SCENE_MAX_MOVERS_ELSEWHERE
+    + CHAT_PLACE_KINDS.length;
+const TASK_KINDS = Object.values(ChatTaskKindEnumMap);
+// An NPC's look and its BehaviorPrefs, as long as its metadata holds them.
+export const MAX_LOOK_LENGTH = OBJECT_INSTANCED_MESH_COMPOSITION_METADATA_MAX_LENGTH;
+export const MAX_PREFS_LENGTH = BehaviorPrefsUtil.canonicalize("").length;
 
 // What a helper in the user's single-player room answers what they said to it, as the browser that plays it asks (see
-// HelperAgentUtil.answerAlone): "" for nothing to say.
+// HelperAgentUtil.answerAlone): "" for nothing to say. The browser may say who put its NPC there, its look and its
+// BehaviorPrefs, what is around the helper (see ChatSceneUtil), whether it leaves its post at all and what it is doing,
+// and is then told what its answer has it do, if anything, about one of those things by its place among them (from 1),
+// and the face it says it with, if any.
 HelperRouter.post("/reply", UserIdentificationUtil.identifyAnyUser, async (req: Request, res: Response): Promise<void> => {
     const user = User.fromString((req as any).userString);
-    const { objectId, name, personality, text } = req.body ?? {};
+    const { objectId, name, personality, placedBy, look, prefs, text, around, walksOff, doing } = req.body ?? {};
     if (!isTextUpTo(objectId, MAX_OBJECT_ID_LENGTH) || !isTextUpTo(name, OBJECT_NAME_MAX_LENGTH)
         || !isTextUpTo(personality, OBJECT_NAME_MAX_LENGTH) || !isTextUpTo(text, MAX_TEXT_LENGTH)
-        || text.trim().length == 0 || MessageLinkUtil.getVisibleLength(text) > MAX_LINES * OBJECT_MESSAGE_MAX_LENGTH)
+        || (placedBy != undefined && !isOneLineUpTo(placedBy, OBJECT_USER_NAME_MAX_LENGTH))
+        || (look != undefined && !isTextUpTo(look, MAX_LOOK_LENGTH))
+        || (prefs != undefined && !isTextUpTo(prefs, MAX_PREFS_LENGTH))
+        || text.trim().length == 0 || MessageLinkUtil.getVisibleLength(text) > MAX_LINES * OBJECT_MESSAGE_MAX_LENGTH
+        || (around != undefined && !(Array.isArray(around) && around.length <= MAX_SCENE && around.every(isSceneSubject)))
+        || (walksOff != undefined && typeof walksOff != "boolean")
+        || (doing != undefined && !TASK_KINDS.includes(doing)))
     {
         res.status(400).send("Invalid request.");
         return;
     }
-    const reply = await HelperAgentUtil.answerAlone(user.id, { objectId, name, personality }, text.trim());
-    res.status(200).json({ reply });
+    const subjects: ChatSceneSubject[] = (around ?? []).map((subject: ChatSceneSubject) => ({
+        objectType: subject.objectType, picture: subject.picture, color: subject.color, text: subject.text,
+        name: subject.name, tie: subject.tie, ownerName: subject.ownerName, place: subject.place,
+        leadsTo: subject.leadsTo, distance: subject.distance, floors: subject.floors,
+        outOfReach: subject.outOfReach }));
+    const { reply, task, face } = await HelperAgentUtil.answerAlone(user.id,
+        { objectId, name, personality, placedBy: placedBy?.trim(), look, prefs }, text.trim(),
+        { subjects, walksOff: walksOff === true, doing });
+    res.status(200).json({ reply, task, face });
 });
 
 // What two helpers in the user's single-player room say as they chat, as the browser that plays them asks (see
@@ -54,8 +86,8 @@ HelperRouter.post("/smalltalk", UserIdentificationUtil.identifyAnyUser, (req: Re
 });
 
 // Which of the things a helper in the user's single-player room could go and look at it does, and what it says of it,
-// as the browser that plays it asks (see HelperAgentUtil.remarkAlone): the NPC by its id and personality, and the
-// thing by its place among them, -1 for none.
+// with what face, as the browser that plays it asks (see HelperAgentUtil.remarkAlone): the NPC by its id and
+// personality, and the thing by its place among them, -1 for none.
 HelperRouter.post("/remark", UserIdentificationUtil.identifyAnyUser, (req: Request, res: Response): void => {
     const user = User.fromString((req as any).userString);
     const { objectId, personality, things } = req.body ?? {};
@@ -75,6 +107,12 @@ function isTextUpTo(value: unknown, maxLength: number): value is string
     return typeof value == "string" && StringUtil.truncateByCodePoints(value, maxLength) == value;
 }
 
+// Text of one line, with no control character: a name, as it is told.
+function isOneLineUpTo(value: unknown, maxLength: number): value is string
+{
+    return isTextUpTo(value, maxLength) && !/\p{Cc}/u.test(value);
+}
+
 // A thing as HelperRemarkSubject describes it: its type, and maybe its picture, its light's color and its words.
 function isThing(thing: any): boolean
 {
@@ -83,6 +121,22 @@ function isThing(thing: any): boolean
         && (thing.color == undefined || (Number.isInteger(thing.color) && thing.color >= 0
             && thing.color <= MAX_COLOR_INDEX))
         && (thing.text == undefined || isTextUpTo(thing.text, OBJECT_LABEL_MAX_LENGTH));
+}
+
+// Something in a helper's room as ChatSceneSubject describes it: a thing (a door with where it leads), or someone by name
+// (a pet with whose it is), or a place by its kind, with how far off it is and on which floor, and whether it is out of
+// the helper's reach.
+function isSceneSubject(subject: any): boolean
+{
+    return isThing(subject)
+        && (subject.name == undefined || isTextUpTo(subject.name, OBJECT_NAME_MAX_LENGTH))
+        && (subject.tie == undefined || CHAT_SCENE_TIES.includes(subject.tie))
+        && (subject.ownerName == undefined || isTextUpTo(subject.ownerName, OBJECT_NAME_MAX_LENGTH))
+        && (subject.place == undefined || CHAT_PLACE_KINDS.includes(subject.place))
+        && (subject.leadsTo == undefined || isTextUpTo(subject.leadsTo, DOCUMENT_ID_MAX_LENGTH))
+        && typeof subject.distance == "number" && Number.isFinite(subject.distance) && subject.distance >= 0
+        && Number.isInteger(subject.floors) && Math.abs(subject.floors) <= 1
+        && (subject.outOfReach == undefined || typeof subject.outOfReach == "boolean");
 }
 
 export default HelperRouter;

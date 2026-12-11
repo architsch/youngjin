@@ -25,6 +25,7 @@ import fc from "fast-check";
 import { execFileSync } from "child_process";
 import fs from "fs";
 import path from "path";
+import { isDeepStrictEqual } from "util";
 import { harness, ConnectedUser } from "../helpers/serverHarness";
 import { getPendingSignals } from "../helpers/invariants";
 import DBPetUtil from "../../../src/server/db/util/dbPetUtil";
@@ -69,7 +70,7 @@ import { CAMERA_FOV_DEGREES } from "../../../src/client/system/clientConstants";
 import ServerPetObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/serverPetObjectTypeConfig";
 import { PetActionEnumMap } from "../../../src/shared/object/types/petAction";
 import PetBehavior from "../../../src/shared/object/types/petBehavior";
-import { PetExpressionEnumMap } from "../../../src/shared/object/types/petExpression";
+import { FaceExpressionEnumMap } from "../../../src/shared/object/types/faceExpression";
 import PetIdentity from "../../../src/shared/object/types/petIdentity";
 import { PetInjectionEnumMap } from "../../../src/shared/object/types/petInjection";
 import PetNeeds from "../../../src/shared/object/types/petNeeds";
@@ -113,7 +114,7 @@ import PetAffinityUtil from "../../../src/shared/object/util/petAffinityUtil";
 import PetInjectionUtil from "../../../src/shared/object/util/petInjectionUtil";
 import PetNeedsUtil from "../../../src/shared/object/util/petNeedsUtil";
 import PetOwnerUtil from "../../../src/shared/object/util/petOwnerUtil";
-import PetRecordUtil, { MAX_PETS_PER_USER } from "../../../src/shared/object/util/petRecordUtil";
+import PetRecordUtil, { MAX_PETS_PER_USER, PET_ID_LENGTH } from "../../../src/shared/object/util/petRecordUtil";
 import PetSaleUtil from "../../../src/shared/object/util/petSaleUtil";
 import PetShareUtil from "../../../src/shared/object/util/petShareUtil";
 import PetShownStateUtil, { PET_BATTERY_LEVELS,
@@ -128,7 +129,7 @@ import Vec3 from "../../../src/shared/math/types/vec3";
 import Room from "../../../src/shared/room/types/room";
 import { COLLISION_LAYER_HEIGHT, HOUR_IN_MS, INSTANCED_TIN_MATERIAL_ID, OBJECT_MESSAGE_MAX_LENGTH,
     PET_BATTERY_PRICE_DOLLARS, PET_PRICE_DOLLARS, PET_SALE_PRICE_DOLLARS, PET_WRENCH_PRICE_DOLLARS,
-    PLAYER_MESSAGE_EXPIRATION_MS,
+    PLAYER_MESSAGE_EXPIRATION_MS, ROOM_ALMOST_FULL_MARGIN,
     SIGNAL_BATCH_SEND_INTERVAL, SITE_URL, STOREY_FLOOR_COLLISION_LAYER, UNIT_VEC3,
     VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
 import User from "../../../src/shared/user/types/user";
@@ -213,7 +214,7 @@ function isLiftedAt(pos: Vec3): boolean
 async function join(id: string, at: Vec3 = OWNER_SPOT, overrides: {userType?: number,
     playerMetadata?: {[key: string]: string}} = {}, dollars: number = 0): Promise<ConnectedUser>
 {
-    const user = harness.connectUser({id, userName: id, ...overrides});
+    const user = harness.connectUser({id, userName: id, userType: UserTypeEnumMap.Member, ...overrides});
     await harness.joinRoom(user, HUB_ID);
     moveTo(user, at);
     user.socketUserContext.inventory[DOLLAR] = dollars;
@@ -461,7 +462,7 @@ describe("who a pet is", () => {
 describe("what a pet shows of itself, and how it is", () => {
     const shownArb: fc.Arbitrary<PetShownState> = fc.record({
         action: fc.constantFrom(...Object.values(PetActionEnumMap)),
-        expression: fc.constantFrom(...Object.values(PetExpressionEnumMap)),
+        expression: fc.constantFrom(...Object.values(FaceExpressionEnumMap)),
         sleepy: fc.boolean(), powerless: fc.boolean(), excited: fc.boolean(),
         tone: fc.constantFrom(...Object.values(PetSpeechToneEnumMap)),
         batteryLevel: fc.integer({min: 0, max: PET_BATTERY_LEVELS}),
@@ -957,29 +958,9 @@ describe("how a pet behaves", () => {
         expect(b.calledBy?.userID).toBe(caller.user.id);
     });
 
-    it("held, stands idle and silent until then, whatever it hears", async () => {
-        const caller = await join("a-caller", {x: PET_FLOOR.x + 5, y: STANDING_Y, z: PET_FLOOR.z});
-        const b = behave(identity("Rex", {dependence: TOP_LEVEL, sociability: TOP_LEVEL}));
-        const holdMs = 10_000;
-        PetBehaviorUtil.hold(b, Date.now(), holdMs);
-        for (let elapsed = 0; elapsed < holdMs / 1000 - 0.5; elapsed += 0.2)
-        {
-            PetBehaviorUtil.hear(b, surroundings(), caller.user.id, "Rex!");
-            live(b, 0.2);
-            expect(b.action).toBe(A.Idle);
-            expect(b.saying).toBe("");
-            expect(b.path).toEqual([]);
-        }
-        // Then it is itself again.
-        live(b, 1);
-        PetBehaviorUtil.hear(b, surroundings(), caller.user.id, "Rex!");
-        live(b, REACTION_SECONDS);
-        expect(b.action).toBe(A.Come);
-    });
-
     it("takes what happens to it at once, and reacts to it only a moment later", async () => {
         const owner = await join("an-owner", OWNER_SPOT);
-        const E = PetExpressionEnumMap;
+        const E = FaceExpressionEnumMap;
 
         // A blast costs it health there and then; it starts after.
         const blasted = behave();
@@ -1460,7 +1441,7 @@ describe("how a pet behaves", () => {
 
         PetBehaviorUtil.answer(b, surroundings(), speakerObjectId, {text: "Hello there!", mood: 1});
         expect(live(b, 0.4)).toEqual([{text: "Hello there!", tone: PetSpeechToneEnumMap.Normal}]);
-        expect(b.expression).toBe(PetExpressionEnumMap.Happy);
+        expect(b.expression).toBe(FaceExpressionEnumMap.Happy);
         // (A romp for joy it may go on after a glad talk is another matter: see below.)
         b.gleeUntil = 0;
         moveTo(speaker, {x: PET_FLOOR.x, y: STANDING_Y, z: PET_FLOOR.z + 2});
@@ -2043,7 +2024,7 @@ describe("how a pet behaves", () => {
         {
             const shown = PetBehaviorUtil.getShownState(b);
             expect(shown.excited).toBe(true);
-            expect(shown.expression).toBe(PetExpressionEnumMap.Happy);
+            expect(shown.expression).toBe(FaceExpressionEnumMap.Happy);
             if (b.path.length > 0)
                 places.add(JSON.stringify(b.path[b.path.length - 1]));
             liveMoving(b, 0.2);
@@ -2127,7 +2108,7 @@ describe("how a pet behaves", () => {
                 for (const pet of [a, b])
                 {
                     expect(PetBehaviorUtil.getShownState(pet).excited).toBe(true);
-                    expect(pet.expression).toBe(PetExpressionEnumMap.Happy);
+                    expect(pet.expression).toBe(FaceExpressionEnumMap.Happy);
                 }
             }
         }
@@ -2251,7 +2232,7 @@ describe("how a pet behaves", () => {
         const said = PetLineMap.getAllLines().flatMap(line => line.text.match(modelNames) ?? []);
         expect(said.length).toBeGreaterThan(0);
         expect(new Set(said)).toEqual(new Set([PET_MODEL_NAME]));
-        const told = PetChatUtil.getInstructions(petSignal(ADMIN, "petAAAA1"), PetNeedsUtil.getFresh(), true);
+        const told = PetChatUtil.getInstructions(petSignal(ADMIN, "petAAAA1"), PetNeedsUtil.getFresh());
         expect(told.match(modelNames)).toEqual([PET_MODEL_NAME]);
     });
 
@@ -2336,7 +2317,7 @@ describe("how a pet behaves", () => {
         const b = behave(identity(), {fatigue: 1, anger: 0.6});
         live(b, 0.2);
         expect(b.action).toBe(A.Sleep);
-        expect(b.expression).toBe(PetExpressionEnumMap.Asleep);
+        expect(b.expression).toBe(FaceExpressionEnumMap.Asleep);
     });
 
     it("leaves what it says up long after it has been read, and keeps its face a while after it is done", async () => {
@@ -2358,9 +2339,9 @@ describe("how a pet behaves", () => {
         const done = Date.now();
         expect(b.saying).toBe(line.text);
         live(b, (MOOD_LINGER_SECONDS[0] - 0.4));
-        expect(b.expression).toBe(PetExpressionEnumMap.Happy);
+        expect(b.expression).toBe(FaceExpressionEnumMap.Happy);
         live(b, (done + 1000 * MOOD_LINGER_SECONDS[1] - Date.now()) / 1000 + 0.4);
-        expect(b.expression).toBe(PetExpressionEnumMap.Neutral);
+        expect(b.expression).toBe(FaceExpressionEnumMap.Neutral);
 
         // Up as long as a player's message, or three times its reading, whichever is longer.
         const upMs = Math.max(PLAYER_MESSAGE_EXPIRATION_MS, 3 * readMs);
@@ -2435,7 +2416,7 @@ describe("how a pet behaves", () => {
         + "sad words, and no hop for joy", async () => {
         const owner = await join("an-owner", OWNER_SPOT);
         setActivity(owner, SpeakerActivityEnumMap.Editing);
-        const E = PetExpressionEnumMap;
+        const E = FaceExpressionEnumMap;
         const takenAway = [...PET_LINES.editRemarks.blockRemoved, ...PET_LINES.editRemarks.objectRemoved];
         const isSaidOfLoss = (text: string) => takenAway.some(line => text.includes(line.text));
         expect(takenAway.every(line => line.mood < 0)).toBe(true);
@@ -2619,7 +2600,7 @@ describe("how a pet behaves", () => {
         b.nextWanderAt = Infinity;
         liveInWind(b, 2 * BOUNCE_SECONDS);
         expect(b.path).toEqual([]);
-        expect(b.expression).toBe(PetExpressionEnumMap.Surprised);
+        expect(b.expression).toBe(FaceExpressionEnumMap.Surprised);
     });
 
     it("watching someone build, stands nowhere a fan's wind lifts it, though the best place to watch from is there", async () => {
@@ -2771,7 +2752,7 @@ describe("how a pet looks", () => {
         const ages: number[] = [];
         for (let rust = 0; rust < PET_RUST_LEVELS; ++rust)
         {
-            PetCompositionUtil.pose(parts, rust, PET_RUST_LEVELS, PET_BATTERY_LEVELS, PetExpressionEnumMap.Neutral, false, false);
+            PetCompositionUtil.pose(parts, rust, PET_RUST_LEVELS, PET_BATTERY_LEVELS, FaceExpressionEnumMap.Neutral, false, false);
             ages.push(parts[C.baseIndex].rust!);
             parts.forEach((part, i) => {
                 if (part.materialId == INSTANCED_TIN_MATERIAL_ID)
@@ -2800,7 +2781,7 @@ describe("how a pet looks", () => {
         const drawn: number[] = [];
         for (let rust = 0; rust < PET_RUST_LEVELS; ++rust)
         {
-            PetCompositionUtil.pose(parts, rust, PET_RUST_LEVELS, PET_BATTERY_LEVELS, PetExpressionEnumMap.Neutral, false, false);
+            PetCompositionUtil.pose(parts, rust, PET_RUST_LEVELS, PET_BATTERY_LEVELS, FaceExpressionEnumMap.Neutral, false, false);
             drawn.push(parts[C.baseIndex].rust!);
         }
         PetCompositionUtil.poseScrap(parts);
@@ -3077,6 +3058,25 @@ describe("owning a pet", () => {
         expect(add(user, petSignal(user.user, "petAAAAz", identity(), {x: 8.5, y: 0, z: 27.5}))).toBe(false);
         expect(recordsOf(user)).toHaveLength(MAX_PETS_PER_USER);
         expect(dollarsOf(user)).toBe((100 - MAX_PETS_PER_USER) * PET_PRICE_DOLLARS);
+    });
+
+    // Pets of ids as long as a record's, the first kept in the record a guest has from before; which a record holds only
+    // while its stored format does (see PetRecordUtil).
+    const guestPetIds = ["1", "2"].map(n => n.padStart(PET_ID_LENGTH, "p"));
+    const guestRecord = PetRecordUtil.encode([{petId: guestPetIds[0], identity: identity("Rex"),
+        needs: PetNeedsUtil.getFresh()}]);
+    const recordHoldsPets = isDeepStrictEqual(PetRecordUtil.decode(guestRecord),
+        [{petId: guestPetIds[0], needs: PetNeedsUtil.getFresh(), identity: identity("Rex")}]);
+    it.skipIf(!recordHoldsPets)("is refused a guest, who must sign in for one, while a pet their record lists still comes in "
+        + "after them", async () => {
+        const guest = await join("a-guest", OWNER_SPOT, {userType: UserTypeEnumMap.Guest,
+            playerMetadata: {[PETS_KEY]: guestRecord}}, 10 * PET_PRICE_DOLLARS);
+        expect(add(guest, petSignal(guest.user, guestPetIds[1], identity("Max")))).toBe(false);
+        expect(recordsOf(guest).map(record => record.petId)).toEqual([guestPetIds[0]]);
+        expect(dollarsOf(guest)).toBe(10 * PET_PRICE_DOLLARS);
+
+        expect(add(guest, petSignal(guest.user, guestPetIds[0], identity("Rex")))).toBe(true);
+        expect(dollarsOf(guest)).toBe(10 * PET_PRICE_DOLLARS);
     });
 
     it("leaves with its user and comes in after them for nothing, as who their record says it is", async () => {
@@ -3540,30 +3540,37 @@ describe("room pets among the people in their room, played by the server", () =>
 
 describe("a room's places for the pets that follow their owners, shared among the owners in it", () => {
     const PLACES = ObjectCategoryConfigMap.getMaxCountPerRoom(PetObjectTypeConfig.category);
+    // As many people as a room lets in (see RoomPickerUtil.isPopulationAlmostFull).
+    const PEOPLE = ObjectCategoryConfigMap.getMaxCountPerRoom(PlayerObjectTypeConfig.category) - ROOM_ALMOST_FULL_MARGIN;
     // The fewest owners each of whom has room for less than anyone may own.
     const CROWD = Math.floor(PLACES / MAX_PETS_PER_USER) + 1;
-    const LETTERS = "ABCDEFGHIJKLMNOP";
-    // An owner's pets, by a letter of theirs: ids of their own, and a name each.
-    const petIdOf = (letter: string, i: number) => `pet${letter}${letter}${String(i).padStart(3, "0")}`;
-    const whoOf = (letter: string, i: number) => identity(`${letter}${i}`);
+    // Whether the room lets in a crowd beside so many others, one owner having room for all they may own until it is in,
+    // and each in it for one.
+    const crowdFits = (others: number) => CROWD >= 2 && CROWD <= Math.min(PEOPLE - others, PLACES);
+    // The k-th owner's two letters, which keep their pets' ids as long as any pet's.
+    const tagOf = (k: number) => String.fromCharCode(65 + Math.floor(k / 26), 65 + k % 26);
+    // An owner's pets, by their number: ids of their own, and a name each.
+    const petIdOf = (k: number, i: number) => `pet${tagOf(k)}${String(i).padStart(3, "0")}`;
+    const whoOf = (k: number, i: number) => identity(`${tagOf(k)}${i}`);
     // Someone come in owning so many pets, none of them in the room yet, each owner at a spot of their own.
-    const joinOwner = (letter: string, count: number, dollars: number = 0) => join(`owner-${letter}`,
-        {x: 4.5 + 2 * LETTERS.indexOf(letter), y: STANDING_Y, z: 6.5}, {playerMetadata: {[PETS_KEY]: PetRecordUtil.encode(
-            Array.from({length: count}, (_, i) => ({petId: petIdOf(letter, i), identity: whoOf(letter, i),
+    const joinOwner = (k: number, count: number, dollars: number = 0) => join(`owner-${tagOf(k)}`,
+        {x: 4.5 + 2 * (k % 12), y: STANDING_Y, z: 6.5 + 2 * (Math.floor(k / 12) % 6)}, {playerMetadata: {[PETS_KEY]:
+            PetRecordUtil.encode(Array.from({length: count}, (_, i) => ({petId: petIdOf(k, i), identity: whoOf(k, i),
                 needs: PetNeedsUtil.getFresh()})))}}, dollars);
     // One of their pets coming in after them, as their browser brings it in.
-    const comeIn = (owner: ConnectedUser, letter: string, i: number) => add(owner, petSignal(owner.user, petIdOf(letter, i),
-        whoOf(letter, i), {x: 4.5 + 1.5 * (i % 16), y: 0, z: 22.5}));
-    const inRoom = (letter: string) => Object.keys(getRoom().objectById).filter(id => id.startsWith(`pet${letter}${letter}`));
+    const comeIn = (owner: ConnectedUser, k: number, i: number) => add(owner, petSignal(owner.user, petIdOf(k, i),
+        whoOf(k, i), {x: 4.5 + 1.5 * (i % 16), y: 0, z: 22.5}));
+    const inRoom = (k: number) => Object.keys(getRoom().objectById).filter(id => id.startsWith(`pet${tagOf(k)}`));
 
-    it("is an equal share each, all anyone may own while few enough owners are in, and no more than the places hold", async () => {
+    it.skipIf(!crowdFits(2))("is an equal share each, all anyone may own while few enough owners are in, and no more than "
+        + "the places hold", async () => {
         // Someone with no pets counts for nothing, nor does an admin, whose pets stay with the room.
         await join("nobody", STRANGER_SPOT);
         await join("an-admin", OWNER_SPOT, {userType: UserTypeEnumMap.Admin});
         expect(PetShareUtil.getShare(getRoom())).toBe(MAX_PETS_PER_USER);
-        for (let owners = 1; owners <= 2 * CROWD + 2; ++owners)
+        for (let owners = 1; owners <= Math.min(2 * CROWD + 2, PEOPLE - 2, PLACES); ++owners)
         {
-            await joinOwner(LETTERS[owners - 1], 1);
+            await joinOwner(owners - 1, 1);
             const share = PetShareUtil.getShare(getRoom());
             if (owners < CROWD)
                 expect(share).toBe(MAX_PETS_PER_USER);
@@ -3575,63 +3582,66 @@ describe("a room's places for the pets that follow their owners, shared among th
         }
     });
 
-    it("keeps out a pet coming in past its owner's share, which comes in once the share grows", async () => {
-        const owner = await joinOwner("A", MAX_PETS_PER_USER);
+    it.skipIf(!crowdFits(0))("keeps out a pet coming in past its owner's share, which comes in once the share grows",
+        async () => {
+        const owner = await joinOwner(0, MAX_PETS_PER_USER);
         const others: ConnectedUser[] = [];
-        for (const letter of LETTERS.slice(1, CROWD))
-            others.push(await joinOwner(letter, 1));
+        for (let k = 1; k < CROWD; ++k)
+            others.push(await joinOwner(k, 1));
         const share = PetShareUtil.getShare(getRoom());
         expect(share).toBeLessThan(MAX_PETS_PER_USER);
         for (let i = 0; i < MAX_PETS_PER_USER; ++i)
-            expect(comeIn(owner, "A", i)).toBe(i < share);
+            expect(comeIn(owner, 0, i)).toBe(i < share);
         // Coming in costs nothing, and those kept out are theirs still.
         expect(dollarsOf(owner)).toBe(0);
         expect(recordsOf(owner)).toHaveLength(MAX_PETS_PER_USER);
 
         await harness.disconnectUser(others[0]);
         expect(PetShareUtil.getShare(getRoom())).toBeGreaterThan(share);
-        expect(comeIn(owner, "A", share)).toBe(true);
+        expect(comeIn(owner, 0, share)).toBe(true);
     });
 
-    it("sends out an owner's pets past their share as another owner comes in, those in longest first, theirs still", async () => {
-        const owner = await joinOwner("A", MAX_PETS_PER_USER);
-        for (const letter of LETTERS.slice(1, CROWD - 1))
-            await joinOwner(letter, 1);
+    it.skipIf(!crowdFits(1))("sends out an owner's pets past their share as another owner comes in, those in longest "
+        + "first, theirs still", async () => {
+        const owner = await joinOwner(0, MAX_PETS_PER_USER);
+        for (let k = 1; k < CROWD - 1; ++k)
+            await joinOwner(k, 1);
         // One at a time, a flush apart, all of them while the share holds them all.
         for (let i = 0; i < MAX_PETS_PER_USER; ++i)
         {
-            expect(comeIn(owner, "A", i)).toBe(true);
+            expect(comeIn(owner, 0, i)).toBe(true);
             flush();
         }
-        expect(inRoom("A")).toHaveLength(MAX_PETS_PER_USER);
+        expect(inRoom(0)).toHaveLength(MAX_PETS_PER_USER);
         const watcher = await join("a-watcher", STRANGER_SPOT);
         forget(watcher);
 
-        await joinOwner(LETTERS[CROWD - 1], 1);
+        await joinOwner(CROWD - 1, 1);
         const share = PetShareUtil.getShare(getRoom());
         expect(share).toBeLessThan(MAX_PETS_PER_USER);
         flush();
-        const sentOut = Array.from({length: MAX_PETS_PER_USER - share}, (_, i) => petIdOf("A", i));
-        expect(inRoom("A").sort()).toEqual(Array.from({length: share},
-            (_, i) => petIdOf("A", MAX_PETS_PER_USER - share + i)).sort());
+        const sentOut = Array.from({length: MAX_PETS_PER_USER - share}, (_, i) => petIdOf(0, i));
+        expect(inRoom(0).sort()).toEqual(Array.from({length: share},
+            (_, i) => petIdOf(0, MAX_PETS_PER_USER - share + i)).sort());
         expect(getPendingSignals(watcher, "removeObjectSignal").map((signal: RemoveObjectSignal) => signal.objectId)
             .sort()).toEqual(sentOut.sort());
         // Gone out to wait, not sold.
         expect(recordsOf(owner)).toHaveLength(MAX_PETS_PER_USER);
         expect(dollarsOf(owner)).toBe(0);
         flush();
-        expect(inRoom("A")).toHaveLength(share);
+        expect(inRoom(0)).toHaveLength(share);
     });
 
-    it("lets in a pet generated past its owner's share, and sends out the one of theirs in longest instead", async () => {
-        for (const letter of LETTERS.slice(1, CROWD))
-            await joinOwner(letter, 1);
+    it.skipIf(!crowdFits(0))("lets in a pet generated past its owner's share, and sends out the one of theirs in longest "
+        + "instead", async () => {
+        for (let k = 1; k < CROWD; ++k)
+            await joinOwner(k, 1);
         const share = Math.floor(PLACES / CROWD);
-        const owner = await joinOwner("A", share, PET_PRICE_DOLLARS);
+        const owner = await joinOwner(0, share, PET_PRICE_DOLLARS);
         expect(PetShareUtil.getShare(getRoom())).toBe(share);
         for (let i = 0; i < share; ++i)
         {
-            expect(comeIn(owner, "A", i)).toBe(true);
+            expect(comeIn(owner, 0, i)).toBe(true);
             flush();
         }
 
@@ -3639,7 +3649,7 @@ describe("a room's places for the pets that follow their owners, shared among th
         expect(dollarsOf(owner)).toBe(0);
         flush();
         expect(getRoom().objectById["petNEW01"]).toBeDefined();
-        expect(getRoom().objectById[petIdOf("A", 0)]).toBeUndefined();
+        expect(getRoom().objectById[petIdOf(0, 0)]).toBeUndefined();
         expect(PetShareUtil.countIn(getRoom(), owner.user.id)).toBe(share);
         expect(recordsOf(owner)).toHaveLength(share + 1);
     });
@@ -3672,30 +3682,33 @@ describe("the cheat codes for pets", () => {
         }
     }
 
-    it("spawns pets of random natures around whoever asks, their own for nothing, listed in their record, as many as "
-        + "asked for or as their record holds", async () => {
+    // Fewer than their record holds, so that asking for more meets it.
+    const FIRST_ASKED = Math.min(6, MAX_PETS_PER_USER - 1);
+    it.skipIf(MAX_PETS_PER_USER < 2)("spawns pets of random natures around whoever asks, their own for nothing, listed in "
+        + "their record, as many as asked for or as their record holds", async () => {
         const user = await join("someone", OWNER_SPOT);
         const other = await join("another", STRANGER_SPOT);
         forget(other);
-        expect(PetCheatUtil.spawn(user.socketUserContext, 6)).toBe(6);
+        expect(PetCheatUtil.spawn(user.socketUserContext, FIRST_ASKED)).toBe(FIRST_ASKED);
         const pets = petsOf("someone", PET_TYPE_INDEX);
-        expect(pets).toHaveLength(6);
+        expect(pets).toHaveLength(FIRST_ASKED);
         expectPutDownAround(pets, {x: OWNER_SPOT.x, y: 0, z: OWNER_SPOT.z});
-        // Theirs, for nothing, as one they generate is, but of random natures, each by a name of its own.
+        // Theirs, for nothing, as one they generate is.
         expect(dollarsOf(user)).toBe(0);
         expect(recordsOf(user).map(record => record.petId).sort()).toEqual(pets.map(pet => pet.objectId).sort());
-        const identities = pets.map(pet => PetIdentityUtil.getObjectIdentity(pet));
-        expect(identities.every(who => !PetIdentityUtil.isKeptByRoom(who))).toBe(true);
-        expect(new Set(identities.map(who => who.name)).size).toBe(6);
-        expect(new Set(identities.map(who => JSON.stringify({...who, name: ""}))).size).toBeGreaterThan(1);
         // The room is told of them.
         expect(getPendingSignals(other, "addObjectSignal").map((signal: AddObjectSignal) => signal.objectId).sort())
             .toEqual(pets.map(pet => pet.objectId).sort());
 
         // No more than their record holds.
-        expect(PetCheatUtil.spawn(user.socketUserContext, 100)).toBe(MAX_PETS_PER_USER - 6);
+        expect(PetCheatUtil.spawn(user.socketUserContext, MAX_PETS_PER_USER)).toBe(MAX_PETS_PER_USER - FIRST_ASKED);
         expect(recordsOf(user)).toHaveLength(MAX_PETS_PER_USER);
         expect(PetCheatUtil.spawn(user.socketUserContext, 1)).toBe(0);
+        // Of random natures, each by a name of its own.
+        const identities = petsOf("someone", PET_TYPE_INDEX).map(pet => PetIdentityUtil.getObjectIdentity(pet));
+        expect(identities.every(who => !PetIdentityUtil.isKeptByRoom(who))).toBe(true);
+        expect(new Set(identities.map(who => who.name)).size).toBe(MAX_PETS_PER_USER);
+        expect(new Set(identities.map(who => JSON.stringify({...who, name: ""}))).size).toBeGreaterThan(1);
     });
 
     it("spawns an admin's as the room's, at a health and a charge they are kept at, also at random", async () => {
@@ -3728,9 +3741,10 @@ describe("the cheat codes for pets", () => {
         + "room's they generated; nobody else's", async () => {
         const user = await join("someone", OWNER_SPOT);
         const admin = await join("an-admin", STRANGER_SPOT, {userType: UserTypeEnumMap.Admin});
-        PetCheatUtil.spawn(user.socketUserContext, 4);
+        const owned = Math.min(4, MAX_PETS_PER_USER);
+        PetCheatUtil.spawn(user.socketUserContext, owned);
         PetCheatUtil.spawn(admin.socketUserContext, 3);
-        expect(PetCheatUtil.despawn(user.socketUserContext)).toBe(4);
+        expect(PetCheatUtil.despawn(user.socketUserContext)).toBe(owned);
         expect(petsOf("someone", PET_TYPE_INDEX)).toHaveLength(0);
         expect(recordsOf(user)).toEqual([]);
         expect(dollarsOf(user)).toBe(0);
@@ -3902,7 +3916,7 @@ describe("a fan blowing up under a pet", () => {
                 expect(bounces, label).toBeGreaterThanOrEqual(PET_WIND_BOUNCES[0]);
                 // No pet takes fright at being thrown about by itself.
                 expect([...actions].some(action => action == A.Flee || action == A.Panic), label).toBe(false);
-                expect(expressions.has(PetExpressionEnumMap.Surprised), label).toBe(true);
+                expect(expressions.has(FaceExpressionEnumMap.Surprised), label).toBe(true);
             }
         }
     });

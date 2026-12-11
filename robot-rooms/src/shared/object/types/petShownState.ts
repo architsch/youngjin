@@ -1,12 +1,12 @@
 import { PetAction } from "./petAction";
-import { PetExpression } from "./petExpression";
+import { FaceExpression } from "./faceExpression";
 
 // What a pet shows of itself, as its PetState metadata holds it (see PetShownStateUtil): all a browser draws it from,
 // and all another pet takes notice of.
 export default interface PetShownState
 {
     action: PetAction;
-    expression: PetExpression;
+    expression: FaceExpression;
     // Its eyes keep drooping shut: it is tired.
     sleepy: boolean;
     // Its battery is empty: its face flickers, and it does nothing but wander, slowly (see PET_POWERLESS_PACE).

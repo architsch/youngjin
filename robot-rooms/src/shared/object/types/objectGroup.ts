@@ -17,7 +17,7 @@ let temp_roomID = "";
 let temp_participantUserNameByID: { [userID: string]: string } = {};
 let temp_sourceVoxelGrid: VoxelGrid | undefined;
 
-const latestVersion = 9;
+const latestVersion = 10;
 
 export default class ObjectGroup extends EncodableData
 {

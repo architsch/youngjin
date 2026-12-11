@@ -49,6 +49,7 @@ const DBUserUtil =
             welcomeRewardDue: userType == UserTypeEnumMap.Guest,
             agentKeyHash,
             agentInterests: "",
+            chatMemory: {},
         };
         const result = await new DBQuery<{id: string}>()
             .insertInto(COLLECTION_USERS)

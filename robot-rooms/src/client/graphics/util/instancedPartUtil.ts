@@ -79,7 +79,8 @@ const InstancedPartUtil =
             values[3] = glyph.brightness;
             values[4] = glyph.eyeOpen;
             values[5] = glyph.mouthCurve;
-            values[6] = glyph.mouthOpen;
+            values[6] = glyph.mouthStyle;
+            values[7] = glyph.marks;
         }
         else if (glyph?.kind == "battery")
         {

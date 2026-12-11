@@ -1,13 +1,15 @@
 import Vec3 from "../../math/types/vec3";
+import ChatTask from "./chatTask";
 import { PetAction } from "./petAction";
 import { PetEditKind } from "./petEditKind";
 import PetEditSite from "./petEditSite";
-import { PetExpression } from "./petExpression";
+import { FaceExpression } from "./faceExpression";
 import PetIdentity from "./petIdentity";
 import PetLine from "./petLine";
 import PetNeeds from "./petNeeds";
 import PetNotice from "./petNotice";
 import { PetSpeechTone } from "./petSpeechTone";
+import PetTask from "./petTask";
 
 // A pet as its behavior has it, wherever it is played (see PetBehaviorUtil). Times are whoever plays it's own clock, in
 // milliseconds.
@@ -56,11 +58,13 @@ type PetBehavior = {
     sayingUntil: number,
     bubbleUntil: number,
     addressee: string,
-    // The face it shows, which follows from the rest: the mood of what it says or does (see PetLine) until a time, and
-    // a start it gives until another. Likewise whether it hops: in a panic, and for joy until a time.
-    expression: PetExpression,
+    // The face it shows, which follows from the rest: the mood of what it says or does (see PetLine) until a time, the
+    // face its last line was said with, if any, until another or for as long as what that line set it about, and a start
+    // it gives until a third. Likewise whether it hops: in a panic, and for joy until a time.
+    expression: FaceExpression,
     mood: number,
     moodUntil: number,
+    feeling: {expression: FaceExpression, until: number, task: PetTask | undefined} | undefined,
     startledUntil: number,
     excited: boolean,
     joyUntil: number,
@@ -81,8 +85,6 @@ type PetBehavior = {
     nextPlayAt: number,
     // Until when it begins none of those of its own accord, having just been at one.
     quietUntil: number,
-    // Until when it is kept standing idle and silent, whatever else it would do (see PetBehaviorUtil.hold).
-    heldUntil: number,
     // Until when it may still be on its way into the room, doing nothing else (see PetBehaviorUtil.enter); 0 once it is
     // in.
     enteringUntil: number,
@@ -159,9 +161,12 @@ type PetBehavior = {
     calledBy: {userID: string, from: number, until: number} | undefined,
     stayUntil: number,
     // Who has just spoken to it, or is typing it a line, by their player's object, whom it means to turn to, likewise,
-    // and how long it then stands waiting on them; and its answer to someone, until it is too late to say.
+    // and how long it then stands waiting on them; and its answer to someone, with what that sets it about, if anything,
+    // until it is too late to say.
     heard: {personObjectId: string, from: number, until: number, wait: number} | undefined,
-    reply: {personObjectId: string, line: PetLine, until: number} | undefined,
+    reply: {personObjectId: string, line: PetLine, task: ChatTask | undefined, until: number} | undefined,
+    // What an answer of its own has set it about, if anything (see PetTask).
+    task: PetTask | undefined,
     // How far off whoever it is turned to may go before it leaves them (see PetBehaviorUtil).
     chatReach: number,
     // Whether what it asks for next, when it has two things to ask for, is a battery.

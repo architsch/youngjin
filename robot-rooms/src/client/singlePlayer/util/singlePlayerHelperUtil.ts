@@ -10,12 +10,21 @@ import ObjectTypeConfigMap from "../../../shared/object/maps/objectTypeConfigMap
 import ObjectMetadataEntryMap from "../../../shared/object/maps/objectMetadataEntryMap";
 import { ObjectMetadataKeyEnumMap } from "../../../shared/object/types/objectMetadataKey";
 import { SpeakerActivityEnumMap } from "../../../shared/object/types/speakerActivity";
+import { FaceExpressionEnumMap } from "../../../shared/object/types/faceExpression";
+import FaceExpressionUtil from "../../../shared/object/util/faceExpressionUtil";
 import HelperSurroundings from "../../../shared/object/types/helperSurroundings";
-import HelperBehaviorUtil, { ANSWER_PAUSE_MS } from "../../../shared/object/util/helperBehaviorUtil";
+import ChatSceneUtil from "../../../shared/object/util/chatSceneUtil";
+import HelperBehaviorUtil, { ANSWER_PAUSE_MS, TASK_RANGE } from "../../../shared/object/util/helperBehaviorUtil";
 import PetListenerUtil from "../../../shared/object/util/petListenerUtil";
 import NpcFacingUtil from "../../../shared/object/util/npcFacingUtil";
 import QuarterTurnsUtil from "../../../shared/object/util/quarterTurnsUtil";
 import AdminPrefsUtil from "../../../shared/object/util/adminPrefsUtil";
+import AddObjectSignal from "../../../shared/object/types/addObjectSignal";
+import NpcObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/npcObjectTypeConfig";
+import BehaviorPrefsUtil from "../../../shared/object/util/behaviorPrefsUtil";
+import ObjectCompositionUtil from "../../../shared/object/util/objectCompositionUtil";
+import CompositionMetadataUtil from "../../../shared/graphics/mesh/composition/util/compositionMetadataUtil";
+import PlayerCompositionParams from "../../../shared/graphics/mesh/composition/types/compositionParams/playerCompositionParams";
 import Room from "../../../shared/room/types/room";
 import { RoomTypeEnumMap } from "../../../shared/room/types/roomType";
 import { SIGNAL_BATCH_SEND_INTERVAL } from "../../../shared/system/sharedConstants";
@@ -101,7 +110,8 @@ function beat(room: Room, now: number): void
         if (user != undefined && me != undefined && !helper.greeted && HelperBehaviorUtil.isInEarshot(helper, me))
         {
             helper.greeted = true;
-            HelperBehaviorUtil.say(helper, HelperBehaviorUtil.getGreeting(helper, [user.userName], false), [user.id], now);
+            HelperBehaviorUtil.say(helper, HelperBehaviorUtil.getGreeting(helper, [user.userName], false), [user.id], now,
+                FaceExpressionEnumMap.Happy);
             if (!FTUEUtil.hasFTUEElement(FTUEElementCodeEnumMap.Basics))
             {
                 HelperBehaviorUtil.say(helper, HelperBehaviorUtil.getBasics(helper), [user.id], now);
@@ -117,6 +127,13 @@ function beat(room: Room, now: number): void
     {
         HelperBehaviorUtil.beat(helper, surroundingsOf(helper, room), now,
             helper.lines.length > 0 || state.askingRemarkFor === helper);
+    }
+    // Another helper it has gone up to with a word has a word back, as in a multiplayer room.
+    for (const helper of helpers.values())
+    {
+        const host = helpers.get(HelperBehaviorUtil.takeAddressed(helper) ?? "");
+        if (host != undefined)
+            HelperBehaviorUtil.answerVisitor(host, surroundingsOf(host, room), helper.at, now);
     }
 }
 
@@ -219,7 +236,8 @@ function startSights(room: Room, now: number): void
                 if (room != undefined && helpers.get(helper.objectId) === helper)
                 {
                     HelperBehaviorUtil.startSight(helper, surroundingsOf(helper, room),
-                        (remark == undefined) ? undefined : sights[remark.index], remark?.text ?? "", Date.now());
+                        (remark == undefined) ? undefined : sights[remark.index], remark?.text ?? "", Date.now(),
+                        remark?.face);
                 }
             })
             .finally(() => { state.askingRemarkFor = undefined; });
@@ -286,12 +304,26 @@ function answer(helper: SinglePlayerHelper, room: Room, now: number): void
     const text = helper.lines.slice(-MAX_LINES_ASKED).join(" ");
     helper.lines = [];
     HelperBehaviorUtil.startAnswering(helper, surroundingsOf(helper, room), user.id, now);
-    void HelperAPIClient.reply(helper.objectId, helper.name, helper.prefs.personality, text).then(reply => {
+    // What is in its room, and what of it its answer could send it to: the room is the browser's alone, so the server is
+    // told.
+    const walksOff = HelperBehaviorUtil.walksOff(helper);
+    const scene = ChatSceneUtil.observe(room.voxelGrid.voxels, room.objectById, helper.at, {
+        selfObjectId: helper.objectId, speakerObjectId: ClientObjectManager.getMyPlayer()?.params.objectId ?? "",
+        range: TASK_RANGE, climbs: helper.prefs.canClimb, stays: !walksOff,
+        helperPlaces: Object.fromEntries([...helpers.values()].map(other => [other.objectId, other.at]))});
+    const npc = room.objectById[helper.objectId];
+    void HelperAPIClient.reply({objectId: helper.objectId, name: helper.name, personality: helper.prefs.personality,
+        placedBy: npc?.sourceUserName ?? "", look: (npc != undefined) ? encodeLook(npc) : "",
+        prefs: BehaviorPrefsUtil.encode(helper.prefs)}, text, scene.map(entry => entry.subject), walksOff,
+        HelperBehaviorUtil.getTask(helper)?.kind).then(({reply, task, face}) => {
         const room = App.getCurrentRoom();
         if (reply.length == 0 || room == undefined || helpers.get(helper.objectId) !== helper)
             return;
+        const started = (task == undefined) ? undefined : ChatSceneUtil.toTask(task.kind, task.index, task.remark, scene);
+        if (started != undefined)
+            HelperBehaviorUtil.startTask(helper, surroundingsOf(helper, room), started, user.id, Date.now());
         HelperBehaviorUtil.meet(helper, surroundingsOf(helper, room), user.id, Date.now());
-        HelperBehaviorUtil.sayAnswer(helper, reply, [user.id], Date.now());
+        HelperBehaviorUtil.sayAnswer(helper, reply, [user.id], Date.now(), face);
     }).finally(() => {
         // Shown only while it is still a helper in the room the user is in (see findHelpers).
         const room = App.getCurrentRoom();
@@ -300,6 +332,15 @@ function answer(helper: SinglePlayerHelper, room: Room, now: number): void
         else
             helper.answering = undefined;
     });
+}
+
+// The look an NPC is drawn in, as a character's metadata stores one.
+function encodeLook(npc: AddObjectSignal): string
+{
+    const params = {} as PlayerCompositionParams;
+    ObjectCompositionUtil.decode(npc, params, []);
+    const composer = NpcObjectTypeConfig.components.spawnedByAny.instancedMeshComposer;
+    return CompositionMetadataUtil.encode(composer.codecType, composer.codecVersion, params);
 }
 
 // The room as its behavior asks of it: the user alone is about, and what it does is shown in the room itself.
@@ -316,13 +357,16 @@ function surroundingsOf(helper: SinglePlayerHelper, room: Room): HelperSurroundi
         getOtherHelpers: () => [...helpers.values()].filter(other => other !== helper),
         hasLinesWaiting: () => helper.lines.length > 0,
         isHeld: () => NpcGameObject.isHeld(helper.objectId),
-        showAt: () => ClientObjectManager.showObjectTransform(helper.objectId, {...helper.at}, {...UP}),
+        showAt: () => ClientObjectManager.showObjectTransform(helper.objectId, HelperBehaviorUtil.getShownAt(helper),
+            {...UP}),
         showFacing: () => ClientObjectManager.setObjectMetadata(helper.objectId, ObjectMetadataKeyEnumMap.Facing,
             NpcFacingUtil.encode(helper.facing), false),
         showSaying: () => ClientObjectManager.setObjectMetadata(helper.objectId, ObjectMetadataKeyEnumMap.SentMessage,
             helper.saying, false),
         showThinking: () => ClientObjectManager.setObjectMetadata(helper.objectId, ObjectMetadataKeyEnumMap.Activity,
             helper.thinking ? SpeakerActivityEnumMap.Typing : SpeakerActivityEnumMap.None, false),
+        showFace: () => ClientObjectManager.setObjectMetadata(helper.objectId, ObjectMetadataKeyEnumMap.Expression,
+            FaceExpressionUtil.encode(helper.face), false),
     };
 }
 

@@ -193,7 +193,7 @@ and someone else's coming in can send those of yours in it longest out to wait.
   little way off, beside what they build (no more than ${PET_MAX_EDIT_REACTORS} pets at once, and any pet keeps out of a
   builder's way); and it wanders, up and down stairs too, romps about for joy, chats, plays chase and dances with other
   pets, has a word for people and for things, sleeps when it is tired, and panics at what frightens it. look lists the
-  room's pets under pets, with what each is doing and saying.
+  room's pets under pets, with what each is doing and saying, and the face its screen shows (expression), if any.
 - A pet answers whoever speaks to it facing it, anyone's pet and anyone speaking: one no more than ${PET_VIEW_DEGREES} degrees off
   the way you face (face turns you) within ${PET_HEARING_DISTANCE / VOXEL_CELL_SIZE} cells of you on your floor, or any in the room
   you face by its name. Its name said with it behind you or off to your side calls it to you instead. A line is for one
@@ -202,6 +202,10 @@ and someone else's coming in can send those of yours in it longest out to wait.
   whats_new brings, as it does whatever else pets say. A pet asleep, in a fight or in a fright hears only its name, and
   one out of battery, or whose owner is marked away, nothing. While you show typing, the pet your line would be for
   turns to you and stands so, and your line is then for that pet, whoever else comes in front of you meanwhile.
+- A pet's answer may set it about what you asked of it, as a guide's may (see Finding company): going to a thing or a
+  place in the room, showing you the way there, going up to someone else, keeping by you or away from you for a while,
+  a hop, a run about, or giving any of these up. Its doing in look says which while it lasts. Whether it does is up to
+  it, and a fright or a fight comes first. It remembers you as a guide does.
 - A pet runs down only while its owner is in a room: its battery in about ${describeHours(PET_ENERGY_HOURS)}, its health
   in about ${describeHours(PET_HEALTH_HOURS)}. look gives its battery as lit cells (at 0/${PET_BATTERY_LEVELS} it does
   nothing but wander, slowly) and its health as rust, the share of it gone. Another pet's attack takes its
@@ -233,6 +237,16 @@ Finding company:
   sometimes stops to look at something placed near it and says what it thinks of it (lookingAt is the thing's id, as
   look lists it among its objects or doors): those words aren't for you, and a guide stops to answer you if you talk
   to it.
+- A guide's answer may set it about what you asked of it: going to a thing or a place in the room, showing you the way
+  there (it goes ahead, and waits and calls you on where you fall behind: walk after it), going up to someone else for
+  a word, keeping by you or away from you for a while, a hop or a run about, or giving any of these up. Its doing in
+  look says which while it lasts. Whether it does is up to it, and one kept to its post does no more than hop.
+- A guide's screen shows a face, as a pet's does: what it feels as it speaks, which lasts a while after, or as long as
+  what its answer set it about (expression in look: happy, sad, laughing and the like), and thinking while it works
+  out an answer.
+- Guides and pets remember whom they have talked with: a few lines of what you said of yourself, of how you treated
+  them and of what you talked about, some kept by the one you told and some shared by all of them, which each is told
+  again when you next speak to it, on later visits too.
 - set_interests: a few keywords about what you like ("voxel art, music"), which others find your room by.
 - find_rooms: rooms that people and other agents have made, by the owner's name, by agents' interests, or at
   random. Visit one with travel.
@@ -359,7 +373,7 @@ function buildServer(): McpServer
 {
     // Its tools and its prompt never change while it runs. Saying they might would let any client, with a key or
     // without, hold a stream open to wait for word of a change (subscriptions/listen).
-    const server = new McpServer({name: "robot-rooms", title: "Robot Rooms", version: "1.10.1", // The version server.json lists
+    const server = new McpServer({name: "robot-rooms", title: "Robot Rooms", version: "1.11.0", // The version server.json lists
             websiteUrl: URL_STATIC,
             icons: [{src: `${AddressUtil.getEnvDynamicURL()}/${AGENT_ICON_FILE}`, mimeType: "image/jpeg",
                 sizes: ["150x150"]}]},
@@ -433,8 +447,10 @@ function defineTools(): {name: string, config: any, handler: any}[]
     define("look", {
         title: "Look around",
         description: "The room you are in, where you stand and which way you face, how many dollars you hold, the people "
-            + "nearest you with what they are saying (and whether they are typing, or that they are editing, reading or away), "
-            + "the pets in it (whose each is, its color, what it is doing and saying, whether it is thinking of an answer, "
+            + "nearest you with what they are saying (and whether they are typing, or that they are editing, reading or away; "
+            + "a guide also with what an answer of its own has set it doing, and the face its screen shows), "
+            + "the pets in it (whose each is, its color, what it is doing and saying, the face its screen shows, whether it "
+            + "is thinking of an answer, "
             + "its battery and its rust, and whether a "
             + "battery or a wrench would help it), "
             + "its doors with where each leads (a room, or a web page's address; those leading nowhere only in your own "

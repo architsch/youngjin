@@ -4,6 +4,7 @@ import { INSTANCE_COLORED_MATERIAL_IDS, INSTANCED_EMISSIVE_MATERIAL_ID, INSTANCE
 import InstancedMeshComposition from "./helpers/mesh/instancedMeshComposition";
 import { InstancedMeshCompositionParams } from "../../../shared/graphics/mesh/composition/types/compositionParams/instancedMeshCompositionParams";
 import InstancedMeshCompositionPart from "../../../shared/graphics/mesh/composition/types/instancedMeshCompositionPart";
+import { InstancedMeshCompositionCodecType } from "../../../shared/graphics/mesh/composition/types/instancedMeshCompositionCodecType";
 import GameObject from "../types/gameObject/gameObject";
 import GameObjectComponent from "./gameObjectComponent";
 import InstancedMeshGraphics from "./instancedMeshGraphics";
@@ -159,6 +160,13 @@ export default class InstancedMeshComposer extends GameObjectComponent
             this.refreshInstancedMeshes();
     }
 
+    // Whether its instances are parked out of sight as it now draws them, for what is drawn on it apart from its parts
+    // (see HelperPrint).
+    isParked(): boolean
+    {
+        return this.hidden || (this.hiddenFromCamera && !reflectionDrawingObservable.peek());
+    }
+
     // Visits all instances across meshes, for whole-object actions (e.g. occlusion hiding).
     forEachInstance(visit: (instancedMeshId: string, instanceId: number) => void)
     {
@@ -187,6 +195,10 @@ export default class InstancedMeshComposer extends GameObjectComponent
     getParams(): InstancedMeshCompositionParams
     {
         return this.instancedMeshComposition.params;
+    }
+    getCodecType(): InstancedMeshCompositionCodecType
+    {
+        return this.instancedMeshComposition.codecType;
     }
     // The first part drawn in the given material, for objects that place their own drawing by a part.
     getPartWithMaterial(materialId: string): InstancedMeshCompositionPart | undefined
@@ -267,9 +279,8 @@ export default class InstancedMeshComposer extends GameObjectComponent
 
     private refreshInstancedMeshes()
     {
-        const drawingReflection = reflectionDrawingObservable.peek();
-        const parked = this.hidden || (this.hiddenFromCamera && !drawingReflection);
-        const offset = drawingReflection ? this.reflectionOffset : NO_OFFSET;
+        const parked = this.isParked();
+        const offset = reflectionDrawingObservable.peek() ? this.reflectionOffset : NO_OFFSET;
         for (const instancedMeshId in this.nextIndexByInstancedMeshIdTemp)
             this.nextIndexByInstancedMeshIdTemp[instancedMeshId] = 0;
 

@@ -342,6 +342,34 @@ vi.mock("../../../src/server/db/util/dbPetUtil", async () => {
     }};
 });
 
+vi.mock("../../../src/server/db/util/dbChatMemoryUtil", () => ({
+    default: {
+        // A user with no row can't be read. Its being one transaction, which leaves the rest of the row alone, is the DB
+        // suite's.
+        load: vi.fn(async (userID: string) => {
+            if (_latencyConfig.enabled) await _randomDelay();
+            const u = _userStore[userID];
+            return (u == undefined) ? undefined : {...(u.chatMemory ?? {})};
+        }),
+        save: vi.fn(async (userID: string, texts: {[key: string]: string | undefined}) => {
+            if (_latencyConfig.enabled) await _randomDelay();
+            const u = _userStore[userID];
+            if (u == undefined)
+                return false;
+            const chatMemory = {...(u.chatMemory ?? {})};
+            for (const [key, text] of Object.entries(texts))
+            {
+                if (text == undefined)
+                    delete chatMemory[key];
+                else
+                    chatMemory[key] = text;
+            }
+            u.chatMemory = chatMemory;
+            return true;
+        }),
+    },
+}));
+
 vi.mock("../../../src/server/db/util/dbOAuthClientUtil", () => ({
     default: {
         create: vi.fn(async (clientID: string, name: string, redirectURIs: string[]) => {
@@ -360,6 +388,7 @@ setIsServer(); // Must be called before any server module logic runs (e.g. Playe
 import User from "../../../src/shared/user/types/user";
 import ServerRoomManager from "../../../src/server/room/serverRoomManager";
 import AgentAwayLogUtil from "../../../src/server/agent/util/agentAwayLogUtil";
+import ChatMemoryUtil from "../../../src/server/agent/util/chatMemoryUtil";
 import ServerUserManager from "../../../src/server/user/serverUserManager";
 import ServerObjectManager from "../../../src/server/object/serverObjectManager";
 import RoomPickerUtil from "../../../src/server/room/util/roomPickerUtil";
@@ -460,6 +489,7 @@ export const harness = {
         // Users' ids come round again from test to test.
         UserBudgetUtil.budgetsByUserID.clear();
         PlayerMessageExpiryUtil.expiresAtByUserID.clear();
+        ChatMemoryUtil.reset();
 
         resetStores();
         resetUserCounter();
@@ -680,6 +710,18 @@ export const harness = {
     getStoredPlayerMetadata(userID: string): {[key: string]: string} | undefined
     {
         return _userStore[userID]?.playerMetadata;
+    },
+
+    /** chatMemory stored in the mocked DBUser (see ChatMemoryUtil); none for a row that never had any written. */
+    getStoredChatMemory(userID: string): {[key: string]: string} | undefined
+    {
+        return _userStore[userID]?.chatMemory;
+    },
+
+    /** Stores chatMemory in the mocked DBUser, as an earlier visit would have left it. */
+    setStoredChatMemory(userID: string, chatMemory: {[key: string]: string}): void
+    {
+        _userStore[userID].chatMemory = {...chatMemory};
     },
 
 

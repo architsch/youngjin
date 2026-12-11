@@ -6,7 +6,7 @@ import PetIdentityUtil from "./petIdentityUtil";
 import PetNeedsUtil, { PET_NEEDS_LENGTH } from "./petNeedsUtil";
 
 // The most pets a user owns at once (an admin's stay with the room instead; see ServerPetObjectTypeConfig).
-export const MAX_PETS_PER_USER = 16;
+export const MAX_PETS_PER_USER = 2;
 // A pet's id is its object's in every room it follows its owner into: as long as an object's random one (see
 // ObjectIdUtil), of letters and digits alone.
 export const PET_ID_LENGTH = 8;

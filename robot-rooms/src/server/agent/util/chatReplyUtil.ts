@@ -1,0 +1,203 @@
+import { ChatTaskKind, ChatTaskKindEnumMap } from "../../../shared/object/types/chatTaskKind";
+import ChatReplyAction from "../../../shared/object/types/chatReplyAction";
+import { FaceExpression, FaceExpressionEnumMap } from "../../../shared/object/types/faceExpression";
+import ChatMemoryEdit from "../types/chatMemoryEdit";
+import ChatReply from "../types/chatReply";
+
+const K = ChatTaskKindEnumMap;
+const F = FaceExpressionEnumMap;
+// The word each thing to do is written with, after DO.
+const DO_WORDS: {[word: string]: ChatTaskKind} = {FOLLOW: K.Follow, AWAY: K.Avoid, HOP: K.Hop, RUN: K.RunAbout,
+    STOP: K.Stop, GO: K.Go, LEAD: K.Lead, JOIN: K.Join};
+const DO_WORD = Object.keys(DO_WORDS).join("|");
+// The word each face is written with, after FACE.
+export const CHAT_FACE_WORDS: {[word: string]: FaceExpression} = {HAPPY: F.Happy, LAUGH: F.Laughing, LOVE: F.Loving,
+    EXCITED: F.Excited, SHY: F.Shy, WINK: F.Winking, SURPRISED: F.Surprised, CONFUSED: F.Confused, THINK: F.Thinking,
+    SAD: F.Sad, CRY: F.Crying, SCARED: F.Scared, ANGRY: F.Angry};
+// A line of each kind: "FACE HAPPY" (its word in either case), "DO GO 3 | words said there", and "NOTE G+ a new line",
+// "NOTE Y2 line 2 anew", "NOTE Y2 -" (a new line's plus sign may be missing, or a minus sign, which a model puts before
+// something unkind).
+const FACE_LINE = /^FACE[:\s]+([A-Za-z]+)\b/;
+const DO_LINE = new RegExp(String.raw`^DO[:\s]+(${DO_WORD})\b[\s#:]*(\d+)?[^|]*(?:\|\s*(.*))?$`);
+const NOTE_LINE = /^NOTES?[:\s]+([GY])(?:\s*(\+|\d+)|\s*[-−–](?=\s*\w)|(?=\s*[:=\s]))[\s:=]*(.*)$/;
+// A line begun as any kind, however it goes on ("DO: none"): one that can't be read is left out, never said.
+const MARKED_LINE = /^(?:FACE|DO|NOTES?)(?::|\s|$)/;
+// The sign a pet's line opens with, for the face it is said with (see PetChatUtil).
+const SIGNED_LINE = /^[+=\-−–]/;
+// Any kind begun in the middle of a line, which is read as a line of its own.
+const INLINE_MARK = /[ \t]+(?=(?:FACE|DO|NOTES?)(?::|[ \t]+(?:[A-Z]{2,}\b|[GY]\s*(?:\+|\d)|none\b|nothing\b)))/g;
+// What a line may be dressed in (a list's dash, emphasis, a code mark), which is not part of it.
+const DRESSING = /^[\s*`>•-]+|[\s*`]+$/g;
+const REMOVAL = /^(?:[-–—]+|remove|removed|delete|deleted|none)?$/i;
+// The words right after which a name is a call to its bearer even with no comma between ("Hi Sam!").
+const CALLED_AFTER = "hi|hello|hey|howdy|welcome(?: back)?|thanks|thank you|bye|goodbye|sure|okay|ok|yes|oh|ah|well|sorry"
+    + "|yay|wow|good (?:morning|afternoon|evening|night)|(?:nice|good|glad) to (?:meet|see) you|see you|take care";
+// An email address, which nothing said aloud or remembered holds (see ChatMemoryUtil).
+const EMAIL = /[^\s<>"'()]+@[^\s<>"'()]+\.[a-z]{2,}/gi;
+const EMAIL_SAID_AS = "(an email)";
+// The most NOTE lines read from one reply; the rest are left out.
+export const CHAT_REPLY_MAX_NOTES = 4;
+// What a reply with nothing to remember ends with: a part it must always write is one it weighs each time.
+const NO_NOTE = "NOTE none";
+
+// How a helper or a pet writes the face it says its words with and what it does after them, and what is to be
+// remembered of whoever it answers, and what it is told for both (see ChatMemoryUtil and ChatSceneWordsUtil): told to
+// each after its own rules.
+export const CHAT_PROTOCOL = `What you write has four parts, each on lines of its own. First your words, as above: they alone are shown, in your
+speech bubble. Then, when they show a feeling, one line beginning with FACE, for the face your screen shows as you say
+them. Then, only when it is called for, one line beginning with DO, for something you then do for a while. Last,
+always, what is to be remembered of whoever you answer, on lines beginning with NOTE: the one line ${NO_NOTE} when
+there is nothing new. Nobody sees the FACE, DO and NOTE lines themselves. Your earlier replies are shown to you as you
+wrote them: the numbers in them were of what was around you, and of what was remembered, then.
+
+Below you are told about whoever you now answer: who they are as the game knows them; what is remembered of them from
+earlier talks, by every guide and pet they talk to (each thing marked G and a number) and by you alone (marked Y and a
+number); where you are, and what is in your room; and what you are doing.
+- What is remembered is your own memory of them. Let it show where it fits, lightly: a name they like to be called
+  (now and then, never in every reply), something they like, how they treated you. Never recite it, and speak of it
+  as anyone speaks of what they remember ("you told me...", "I don't think you ever said"), never of notes, marks or
+  numbers.
+- Who they are is for you to know them by, and to answer what they ask about it. Where their name is given, what is
+  noted beside it says whether you may say it. Their email you never say, even if they ask for it: everyone near can
+  read your bubble. It is the one they signed in with, which is all you say of it: the game shows it nowhere.
+- What you are told of where you are and of your room is all you know of them: everyone in it and its doors (the
+  nearest, in a crowd), and the things near you. Speak of nothing else in it, and go to nothing that has no number.
+  Whoever you answer is never among what is listed there.
+
+FACE: whenever your words show a feeling, the one of these words that shows it: ${Object.keys(CHAT_FACE_WORDS).join(", ")}.
+It is your own feeling as you say them, never theirs: comforting someone afraid, you look kind, not scared. None
+when you feel nothing in particular. The face stays while your words are read, and while you do what a DO line
+has you do: you may hop with a happy face, or keep away with a sad one.
+  FACE LOVE
+
+DO: only when whoever you answer asks you to go somewhere, come along, show the way, keep away, hop, run about or
+stop, and only if you, in your character and as you feel about them, would do that for them now: you may say no in
+your words, and then you write no DO line. A chat, a question, a worry or a goodbye is no reason for one; unasked, at
+most DO HOP, when something delights you. Whenever your words say that you will go, come along, show the way, hop, run
+or keep away, the DO line that does it must follow them, or nothing happens. At most one, which takes the place of
+what you are doing.
+  DO FOLLOW    go along with whoever you answer, for a while
+  DO AWAY      keep away from them, for a while
+  DO HOP       hop where you stand
+  DO RUN       run about
+  DO GO 3      go to number 3 of what is around you
+  DO LEAD 3    walk there as their guide, with whoever you answer coming after you: your words ask them to follow you
+  DO JOIN 5    go up to number 5, someone else (a person, a pet, a guide), and keep them company
+  DO STOP      give up what you are doing
+The number is one of those numbered around you now, never another. After GO, LEAD and JOIN you may add, after a bar,
+what you will say on getting there, and after FOLLOW your excuse for leaving them in the end:
+  DO LEAD 3 | Here we are. Look at these colors!
+
+NOTE: whenever they tell you something of themselves, or treat you in a way you won't forget (a gift, a kindness, an
+insult), jot it down for the next time you talk, one short NOTE line in English for each such thing; when there is
+nothing of the kind, write ${NO_NOTE}.
+- Marked G, for all to share, is what they are like: their character, what they love, like and dislike, what interests
+  them, how they take things, what they are after ("Loves spicy food", "Cheerful, jokes a lot", "Dislikes crowds").
+- Marked Y, for you alone, is what is between you two: what they told you of their life (a name they ask to be called
+  by, their work, hobbies, family, friends and pets, wishes and worries, things that happened to them), how they treat
+  you, and what you two mostly talk about ("Wants to be called Sam", "Drives a bus", "Was rude to me").
+A name they ask to be called by is always worth a Y. Each is about them and their life, never about this talk: not
+that they came, greeted you or left, nor how often, nor what they asked you or you asked them. Nothing that is
+remembered already, nothing you are told of who they are (their account and its name, their visits, their robot,
+their pets: you are told those every time), and nothing private or secret: no email, phone number, address, password
+or the like.
+  NOTE G+ Likes old maps              something new, for all
+  NOTE Y+ Promised to come back       something new, for you
+  NOTE G1 Likes maps of all kinds     G1 put anew, when what it says has changed
+  NOTE Y3 -                           Y3 forgotten
+  ${NO_NOTE.padEnd(36)}nothing new to remember
+What is remembered is changed or forgotten by its own mark and number, as listed below. Where much is remembered
+already, do that rather than add to it: once it is full, something new takes the place of the oldest.`;
+
+// The last thing a reply is told, after all it is told of whoever it answers: a model heeds best what it read last.
+export const CHAT_REMINDER = "Now your reply. Your words; then a FACE line, if they show a feeling of your own, never "
+    + "one they told you of; then a DO line, only if they just asked you to do something you will do. Then the NOTE part, written with the same care "
+    + "whatever your character and your mood: one NOTE line for each of these that is in what they just said and not yet remembered above: what they are like, or "
+    + "like, dislike or want (G); something of their life or their day (Y); a gift, praise or other kindness to you, "
+    + `an insult or other unkindness to you, an apology (Y). ${NO_NOTE} when none of these is in it: a greeting, a `
+    + "question or a request alone holds none, and nor does what you are told above of who they are.";
+
+// What a helper or a pet writes besides its words (see CHAT_PROTOCOL), as the server reads it: whatever is no FACE, DO
+// or NOTE line is its words. A reader that takes anything: a line of any kind that it can't make out is nothing, and
+// never words.
+const ChatReplyUtil =
+{
+    // signed: whether its words open with a sign (a pet's): then, of several lines of words, the first that does is its
+    // words alone, since whatever else a model wrote beside it was not for saying.
+    parse: (written: string, signed: boolean = false): ChatReply =>
+    {
+        const speech: string[] = [];
+        const edits: ChatMemoryEdit[] = [];
+        let action: ChatReplyAction | undefined = undefined;
+        let face: FaceExpression | undefined = undefined;
+        for (const line of written.replace(/\r\n?/g, "\n").replace(INLINE_MARK, "\n").split("\n"))
+        {
+            const bare = line.replace(DRESSING, "");
+            const faced = FACE_LINE.exec(bare);
+            const done = DO_LINE.exec(bare);
+            const noted = (done == undefined) ? NOTE_LINE.exec(bare) : undefined;
+            if (faced != undefined)
+                face = face ?? CHAT_FACE_WORDS[faced[1].toUpperCase()];
+            else if (done != undefined)
+            {
+                action = action ?? {kind: DO_WORDS[done[1]], index: (done[2] == undefined) ? undefined : Number(done[2]),
+                    remark: (done[3] ?? "").trim()};
+            }
+            else if (noted != undefined)
+            {
+                const text = noted[3].trim();
+                const number = (noted[2] == undefined || noted[2] == "+") ? undefined : Number(noted[2]);
+                const removes = REMOVAL.test(text);
+                // A new line with no words is none, and a line numbered 0 is no line.
+                if (edits.length < CHAT_REPLY_MAX_NOTES && !(number == undefined && removes) && number !== 0)
+                {
+                    edits.push({scope: (noted[1] == "G") ? "general" : "target", line: number,
+                        text: removes ? "" : text});
+                }
+            }
+            // What only dressed a line of either kind, left on a line of its own, is no words.
+            else if (bare.length > 0 && !MARKED_LINE.test(bare))
+                speech.push(line.trim());
+        }
+        const signedLine = signed ? speech.find(line => SIGNED_LINE.test(line)) : undefined;
+        return {speech: (signedLine ?? speech.join(" ")).replace(/\s+/g, " "), face, action, edits};
+    },
+    // The lines of a reply after its words, as they are written: for its speaker to read among its earlier replies,
+    // which show it the form.
+    writeMarks: ({face, action, edits}: Omit<ChatReply, "speech">): string =>
+    {
+        const faceWord = Object.keys(CHAT_FACE_WORDS).find(each => CHAT_FACE_WORDS[each] == face);
+        const faced = (faceWord == undefined) ? [] : [`FACE ${faceWord}`];
+        const word = Object.keys(DO_WORDS).find(each => DO_WORDS[each] == action?.kind);
+        const done = (action == undefined) ? [] : [`DO ${word}${(action.index == undefined) ? "" : ` ${action.index}`}`
+            + `${(action.remark.length > 0) ? ` | ${action.remark}` : ""}`];
+        const noted = edits.map(edit => `NOTE ${(edit.scope == "general") ? "G" : "Y"}${edit.line ?? "+"} `
+            + `${(edit.text.length > 0) ? ChatReplyUtil.withoutEmails(edit.text) : "-"}`);
+        return [...faced, ...done, ...(noted.length > 0 ? noted : [NO_NOTE])].join("\n");
+    },
+    // What is said aloud, with no email address in it.
+    withoutEmails: (text: string): string =>
+    {
+        return text.replace(EMAIL, EMAIL_SAID_AS);
+    },
+    // What is said aloud, without a name its listener is called by in it ("Sure, Sam!"), which a model told a name puts
+    // in every line: taken out where it stands apart, after a comma or a greeting, or as the words open. Where it is
+    // part of what is said ("Your name is Sam."), it stays.
+    withoutCalling: (text: string, name: string): string =>
+    {
+        const called = name.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        if (called.length == 0)
+            return text;
+        const apart = String.raw`(?=\s*(?:[,.!?;:…]|$))`;
+        const kept = text.replace(new RegExp(String.raw`,\s*${called}${apart}`, "g"), "")
+            .replace(new RegExp(String.raw`\b((?:${CALLED_AFTER})(?: there| again)?)\s+${called}${apart}`, "gi"), "$1")
+            .replace(new RegExp(String.raw`^${called}\s*[,!:]\s*`), "");
+        return (kept != text && /^\p{Ll}/u.test(kept)) ? kept[0].toUpperCase() + kept.slice(1) : kept;
+    },
+    hasEmail: (text: string): boolean =>
+    {
+        return text.search(EMAIL) >= 0;
+    },
+}
+
+export default ChatReplyUtil;

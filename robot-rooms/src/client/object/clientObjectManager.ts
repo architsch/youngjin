@@ -37,7 +37,8 @@ const voxelTypeIndex = ObjectTypeConfigMap.getIndexByType("Voxel");
 const cannonTypeIndex = ObjectTypeConfigMap.getIndexByType("Cannon");
 // What a helper or a pet shows of what it is doing as whoever plays it sets it, which is no edit of the room.
 const LIVE_METADATA_KEYS: ObjectMetadataKey[] = [ObjectMetadataKeyEnumMap.SentMessage, ObjectMetadataKeyEnumMap.Facing,
-    ObjectMetadataKeyEnumMap.Activity, ObjectMetadataKeyEnumMap.PetState, ObjectMetadataKeyEnumMap.PetNeeds];
+    ObjectMetadataKeyEnumMap.Activity, ObjectMetadataKeyEnumMap.Expression, ObjectMetadataKeyEnumMap.PetState,
+    ObjectMetadataKeyEnumMap.PetNeeds];
 
 // Voxel objects are spawned once (autoUnload=false) and persist for the app's lifetime.
 let voxelsSpawned = false;

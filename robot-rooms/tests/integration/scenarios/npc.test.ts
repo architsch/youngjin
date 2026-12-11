@@ -19,6 +19,13 @@ import BehaviorPrefsUtil, { DEFAULT_MIN_IDLE_TIME, DEFAULT_WANDER_RADIUS, LONGES
 import ObjectGroup from "../../../src/shared/object/types/objectGroup";
 import BufferState from "../../../src/shared/networking/types/bufferState";
 import { writeLegacyObjectGroup } from "../helpers/legacyObjectGroup";
+import { LEGACY_NPC_CODEC_TYPE } from "../../../src/shared/object/versionMigration/objectGroupVersionMigration";
+import ObjectCompositionUtil from "../../../src/shared/object/util/objectCompositionUtil";
+import CompositionMetadataUtil from "../../../src/shared/graphics/mesh/composition/util/compositionMetadataUtil";
+import { PlayerCompositionCodec }
+    from "../../../src/shared/graphics/mesh/composition/types/compositionCodec/playerCompositionCodec";
+import PlayerCompositionParams
+    from "../../../src/shared/graphics/mesh/composition/types/compositionParams/playerCompositionParams";
 import { PLAYER_HEIGHT, PLAYER_RADIUS_XZ } from "../../../src/shared/object/types/objectTypeConfig/playerObjectTypeConfig";
 import RemoveObjectSignal from "../../../src/shared/object/types/removeObjectSignal";
 import SetObjectMetadataSignal from "../../../src/shared/object/types/setObjectMetadataSignal";
@@ -164,7 +171,7 @@ describe("NPCs", () => {
         });
     });
 
-    it("have a player's body, standing on the floor from its feet up", async () => {
+    it("take up a player's room, standing on the floor from their feet up", async () => {
         await runScenario({
             name: "an NPC's body",
             rooms: [EMPTY_HUB],
@@ -436,6 +443,35 @@ describe("NPCs", () => {
             expect(obj.metadata[legacyWanderRadius], obj.objectId).toBeUndefined();
             expect(obj.metadata[legacyPersonality], obj.objectId).toBeUndefined();
         }
+    });
+
+    it("keep the look rooms stored them in while their body was a player's, read as a helper's now", () => {
+        const COMPOSITION = ObjectMetadataKeyEnumMap.InstancedMeshComposition;
+        const stood = (objectTypeIndex: number, objectId: string, look?: string) =>
+            new AddObjectSignal("room", "admin", "Admin", objectTypeIndex, objectId,
+                new ObjectTransform({x: 10, y: 0, z: 10}, {...DIR_VEC_BY_NAME["+y"]}, {...UNIT_VEC3}),
+                (look == undefined) ? {} : {[COMPOSITION]: new EncodableByteString(look)});
+        const {params} = PlayerCompositionCodec.getRandomComposition(5, UNIT_VEC3);
+        const composer = NpcObjectTypeConfig.components.spawnedByAny.instancedMeshComposer;
+        const legacyLook = CompositionMetadataUtil.encode(LEGACY_NPC_CODEC_TYPE, composer.codecVersion, params);
+        const doorTypeIndex = ObjectTypeConfigMap.getIndexByType("Door");
+        const view = new Uint8Array(16 * 1024);
+        const writeState = new BufferState(view);
+        writeLegacyObjectGroup(writeState, [stood(npcTypeIndex, "looked", legacyLook), stood(npcTypeIndex, "plain"),
+            stood(doorTypeIndex, "door", legacyLook)], 9);
+
+        const group = ObjectGroup.decodeWithParams(new BufferState(view.subarray(0, writeState.byteIndex)), "room") as
+            ObjectGroup;
+        const lookOf = (objectId: string) => group.objectById[objectId].metadata[COMPOSITION]?.str;
+        expect(lookOf("looked")!.slice(0, 2)).toBe(CompositionMetadataUtil.getCodecPrefix(composer.codecType,
+            composer.codecVersion));
+        expect(lookOf("looked")!.slice(2)).toBe(legacyLook.slice(2));
+        const drawn = {} as PlayerCompositionParams;
+        ObjectCompositionUtil.decode(group.objectById["looked"], drawn, []);
+        expect(drawn.colors).toEqual(params.colors);
+        expect(drawn.types).toEqual({...params.types, head: 0, torso: 0});
+        expect(lookOf("plain")).toBeUndefined();
+        expect(lookOf("door")).toBe(legacyLook);
     });
 
     it("say as much as an NPC may, as the server or a room's script has them, kept whole by whoever is shown it",

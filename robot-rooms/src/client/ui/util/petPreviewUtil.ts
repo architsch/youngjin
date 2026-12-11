@@ -5,7 +5,7 @@ import Vec2 from "../../../shared/math/types/vec2";
 import Vec3 from "../../../shared/math/types/vec3";
 import ColorUtil from "../../../shared/math/util/colorUtil";
 import Vector3DUtil from "../../../shared/math/util/vector3DUtil";
-import { PetExpressionEnumMap } from "../../../shared/object/types/petExpression";
+import { FaceExpressionEnumMap } from "../../../shared/object/types/faceExpression";
 import { PET_COLOR_PALETTE_NAME } from "../../../shared/object/util/petIdentityUtil";
 import { PET_RUST_LEVELS } from "../../../shared/object/util/petShownStateUtil";
 import TinLookUtil from "../../graphics/util/tinLookUtil";
@@ -53,7 +53,7 @@ const PetPreviewUtil =
         const bodyColor = ColorUtil.paletteIndexToRGB(PET_COLOR_PALETTE_NAME, colorIndex);
         const parts = PetCompositionUtil.buildParts();
         PetCompositionUtil.paint(parts, bodyColor);
-        PetCompositionUtil.pose(parts, rust, PET_RUST_LEVELS, batteryLevel, PetExpressionEnumMap.Neutral, false, false);
+        PetCompositionUtil.pose(parts, rust, PET_RUST_LEVELS, batteryLevel, FaceExpressionEnumMap.Neutral, false, false);
         const wheels = parts.slice(C.firstWheelIndex, C.firstWheelIndex + C.numWheels);
         // The base, the upper half on it, and the label on its front, each over the last.
         const boxes = [parts[C.baseIndex], parts[C.headIndex], parts[C.firstLabelIndex]];

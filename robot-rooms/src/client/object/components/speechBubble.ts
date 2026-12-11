@@ -72,9 +72,6 @@ export default class SpeechBubble extends GameObjectComponent
     private thinkingExpectedUntil: number = 0;
     // The color its words show in, if not the bubble's own (see setWordsColor).
     private wordsColor: string | undefined = undefined;
-    // Words and a button of this browser's own, which take the place of what the speaker says until a time (see
-    // showNotice).
-    private notice: {text: string, buttonLabel: string, onClick: () => void, until: number} | undefined = undefined;
     // What a click on the bubble itself does, if anything (see setOnClick).
     private onBubbleClick: (() => void) | undefined = undefined;
 
@@ -113,11 +110,6 @@ export default class SpeechBubble extends GameObjectComponent
         if (this.thinkingExpectedUntil > 0 && performance.now() >= this.thinkingExpectedUntil)
         {
             this.thinkingExpectedUntil = 0;
-            this.refresh();
-        }
-        if (this.notice != undefined && performance.now() >= this.notice.until)
-        {
-            this.notice = undefined;
             this.refresh();
         }
 
@@ -203,14 +195,6 @@ export default class SpeechBubble extends GameObjectComponent
         this.displayMessage(this.message, false);
     }
 
-    // Shows words, and a button after them, over the speaker for a while, in the place of whatever it says meanwhile: this
-    // browser's own, which nobody else sees (a pet asking the guest who generated it to sign in; see PetGenerationUtil).
-    showNotice(text: string, buttonLabel: string, onClick: () => void, milliseconds: number): void
-    {
-        this.notice = {text, buttonLabel, onClick, until: performance.now() + milliseconds};
-        this.displayMessage(this.message, true);
-    }
-
     // The color the speaker's words show in from now on, their name aside (a pet's, by what it speaks of; see
     // PetGameObject); undefined for the bubble's own.
     setWordsColor(color: string | undefined): void
@@ -272,9 +256,8 @@ export default class SpeechBubble extends GameObjectComponent
         this.message = message;
         const prepend = this.componentConfig.prependUserNameToMessage;
         const activity = SpeakerActivityUtil.get(this.gameObject.params);
-        const notice = this.notice;
-        const busyElsewhere = notice == undefined && SpeakerActivityUtil.replacesWords(activity);
-        const saying = notice != undefined || (!busyElsewhere && message.length > 0);
+        const busyElsewhere = SpeakerActivityUtil.replacesWords(activity);
+        const saying = !busyElsewhere && message.length > 0;
 
         if (!prepend && !busyElsewhere && !saying)
         {
@@ -282,10 +265,7 @@ export default class SpeechBubble extends GameObjectComponent
             return;
         }
 
-        // (A notice's button is as wide as a link of its label.)
-        const segments: MessageSegment[] = (notice != undefined)
-            ? [{kind: "text", text: `${notice.text} `}, {kind: "link", href: "", label: notice.buttonLabel}]
-            : saying ? MessageLinkUtil.parse(message) : [];
+        const segments: MessageSegment[] = saying ? MessageLinkUtil.parse(message) : [];
         this.showSpeechBubble();
         this.bubbleElement!.replaceChildren();
         this.bubbleElement!.style.maxWidth = this.getMaxWidth(segments);
@@ -318,7 +298,6 @@ export default class SpeechBubble extends GameObjectComponent
         {
             words.appendChild((segment.kind == "text") ? document.createTextNode(segment.text)
                 : (segment.kind == "control") ? ScreenControlPictureUtil.create(segment.control)
-                : (notice != undefined) ? createNoticeButton(segment.label, notice.onClick)
                 : createLinkButton(segment.href, segment.label));
         }
 
@@ -426,16 +405,6 @@ function createLinkButton(href: string, label: string): HTMLElement
     button.title = href;
     button.append(label, createLinkIcon());
     OverlayClickTargetUtil.makeClickable(button, () => MessageLinkOpenUtil.open(href));
-    return button;
-}
-
-// A notice's button (see SpeechBubble.showNotice), which looks as a link's does, without its arrow.
-function createNoticeButton(label: string, onClick: () => void): HTMLElement
-{
-    const button = document.createElement("span");
-    button.className = "speechBubbleNoticeButton yj-link-button";
-    button.append(label);
-    OverlayClickTargetUtil.makeClickable(button, onClick);
     return button;
 }
 

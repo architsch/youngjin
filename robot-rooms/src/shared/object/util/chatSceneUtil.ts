@@ -1,0 +1,281 @@
+import Vec3 from "../../math/types/vec3";
+import { MAX_ROOM_X, MAX_ROOM_Z, VOXEL_CELL_SIZE } from "../../system/sharedConstants";
+import Voxel from "../../voxel/types/voxel";
+import VoxelVertex from "../../voxel/types/voxelVertex";
+import VoxelWalker from "../../voxel/types/voxelWalker";
+import VoxelPathUtil, { PLAYER_WALKER } from "../../voxel/util/voxelPathUtil";
+import VoxelQueryUtil from "../../voxel/util/voxelQueryUtil";
+import ObjectTypeConfigMap from "../maps/objectTypeConfigMap";
+import AddObjectSignal from "../types/addObjectSignal";
+import { ChatPlaceKind } from "../types/chatPlaceKind";
+import ChatSceneEntry from "../types/chatSceneEntry";
+import ChatSceneSubject from "../types/chatSceneSubject";
+import { ChatSceneTie } from "../types/chatSceneTie";
+import ChatTask from "../types/chatTask";
+import { ChatTaskKind, ChatTaskKindEnumMap } from "../types/chatTaskKind";
+import { ObjectMetadataKeyEnumMap } from "../types/objectMetadataKey";
+import DoorObjectTypeConfig from "../types/objectTypeConfig/doorObjectTypeConfig";
+import { PLAYER_HEIGHT } from "../types/objectTypeConfig/playerObjectTypeConfig";
+import { PetActionEnumMap } from "../types/petAction";
+import AdminPrefsUtil from "./adminPrefsUtil";
+import HelperBehaviorUtil from "./helperBehaviorUtil";
+import LabelTextUtil from "./labelTextUtil";
+import ObjectObstacleUtil from "./objectObstacleUtil";
+import PetBodyUtil from "./petBodyUtil";
+import PetIdentityUtil from "./petIdentityUtil";
+import PetOwnerUtil from "./petOwnerUtil";
+import PetShownStateUtil from "./petShownStateUtil";
+
+// The most things placed in the room, doors, and pets, helpers and people a scene lists within reach, and the most of
+// those out of it: the nearest of each, and of those alike in every way (two lamps of one color) only the nearest.
+export const CHAT_SCENE_MAX_THINGS = 10;
+export const CHAT_SCENE_MAX_DOORS = 8;
+export const CHAT_SCENE_MAX_MOVERS = 6;
+export const CHAT_SCENE_MAX_MOVERS_ELSEWHERE = 12;
+// Where a door leads out of the game, to a web page (see getDoorDestination): no room's id is this.
+export const CHAT_DOOR_TO_WEB_PAGE = "web";
+// Feet this much higher or lower stand on another floor; a thing hung on a wall is on the floor under it.
+export const CHAT_SCENE_FLOOR_HEIGHT = 1;
+export const CHAT_SCENE_HUNG_HEIGHT = PLAYER_HEIGHT + CHAT_SCENE_FLOOR_HEIGHT;
+// A place is told from where one stands only this far off, and "far" only from this far.
+export const CHAT_SCENE_MIN_PLACE_DISTANCE = 3;
+export const CHAT_SCENE_FAR_DISTANCE = 10;
+// The walls about a place are looked for this far out from it, the eight ways across the floor, at about the height of
+// a body's chest. Walled this many ways it is a nook, and this many a corner (one straight wall closes three); open
+// with none.
+export const CHAT_SCENE_WALL_REACH = 3;
+const WALL_HEIGHT = 0.6 * PLAYER_HEIGHT;
+export const CHAT_SCENE_NOOK_WALLS = 6;
+export const CHAT_SCENE_CORNER_WALLS = 4;
+const DIRECTIONS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+
+// What is in the room of a helper or a pet as someone speaks to it, for its answer to know of and to send it somewhere
+// (see ChatTask): within its reach, the things placed there that are worth going to, the doors, the pets, helpers and
+// people, and a few places with nothing of their own, found from the blocks about them; and beyond it, the room's other
+// doors, pets, helpers and people, which it knows of but goes to none of. Read from the room as whoever plays it holds
+// it; what each is called is the server's to say (see ChatSceneWordsUtil).
+const ChatSceneUtil =
+{
+    // Those within reach first, and those out of it after, marked so. from: its feet. selfObjectId, speakerObjectId: its
+    // own object and the player of whoever it answers, which are left out. helperPlaces: where each helper of the room
+    // stands now, by its NPC's id, which the room keeps at home. range: how far it may go, and climbs: whether to another
+    // floor; no thing beyond either is listed. stays: whether it keeps to its post, which puts all out of its reach.
+    observe: (voxels: Voxel[], objectById: {[objectId: string]: AddObjectSignal}, from: Vec3, options: {
+        selfObjectId: string, speakerObjectId: string, helperPlaces: {[objectId: string]: Vec3}, range: number,
+        climbs: boolean, walker?: VoxelWalker, stays?: boolean}): ChatSceneEntry[] =>
+    {
+        const {selfObjectId, speakerObjectId, helperPlaces, range, climbs} = options;
+        const self = objectById[selfObjectId];
+        const tiedTo = {speaker: objectById[speakerObjectId]?.sourceUserID ?? "",
+            human: (self == undefined) ? "" : PetOwnerUtil.getOwnerUserID(self)};
+        const things: ChatSceneEntry[] = [];
+        const doors: ChatSceneEntry[] = [];
+        const movers: ChatSceneEntry[] = [];
+        const away: ChatSceneEntry[] = [];
+        for (const obj of Object.values(objectById))
+        {
+            if (obj.objectId == selfObjectId || obj.objectId == speakerObjectId)
+                continue;
+            const mover = describeMover(obj, tiedTo);
+            const thing = (mover == undefined) ? HelperBehaviorUtil.describeThing(obj) : undefined;
+            if (mover == undefined && thing == undefined)
+                continue;
+            const at = (mover == undefined) ? obj.transform.pos
+                : (mover.objectType == "Pet") ? PetBodyUtil.getFeet(obj.transform.pos)
+                : (mover.objectType == "Npc") ? (helperPlaces[obj.objectId] ?? obj.transform.pos)
+                : VoxelPathUtil.feetOf(obj.transform.pos);
+            const rise = at.y - from.y;
+            const floors = (rise < -CHAT_SCENE_FLOOR_HEIGHT) ? -1
+                : (rise > (mover == undefined ? CHAT_SCENE_HUNG_HEIGHT : CHAT_SCENE_FLOOR_HEIGHT)) ? 1 : 0;
+            const distance = getSpan(at, from);
+            const near = distance <= range && (climbs || floors == 0);
+            const entry: ChatSceneEntry = {subject: {...(mover ?? thing!), distance, floors}, objectId: obj.objectId,
+                at: {...at}, moves: mover != undefined};
+            if (thing?.objectType == "Door")
+            {
+                entry.subject.leadsTo = ChatSceneUtil.getDoorDestination(obj);
+                doors.push(near ? entry : toldOnly(entry));
+            }
+            else if (mover != undefined)
+                (near ? movers : away).push(entry);
+            else if (near)
+                things.push(entry);
+        }
+        const nearestDoors = nearestOfEach(doors).slice(0, CHAT_SCENE_MAX_DOORS);
+        const nearestMovers = nearestOfEach(movers);
+        const entries = [
+            ...nearestOfEach(things).slice(0, CHAT_SCENE_MAX_THINGS),
+            ...nearestDoors.filter(door => !door.subject.outOfReach),
+            ...nearestMovers.slice(0, CHAT_SCENE_MAX_MOVERS),
+            ...(options.stays ? [] : findPlaces(voxels, objectById, from, range, climbs, options.walker ?? PLAYER_WALKER)),
+            ...nearestDoors.filter(door => door.subject.outOfReach),
+            ...nearestOfEach([...nearestMovers.slice(CHAT_SCENE_MAX_MOVERS), ...away])
+                .slice(0, CHAT_SCENE_MAX_MOVERS_ELSEWHERE).map(toldOnly),
+        ];
+        return options.stays ? entries.map(toldOnly) : entries;
+    },
+    // Where a door leads: a room's id, the hubs (HUB_ROOM_ID_KEYWORD), a web page out of the game
+    // (CHAT_DOOR_TO_WEB_PAGE), or "" for nowhere, as one leading back into its own room does.
+    getDoorDestination: (door: AddObjectSignal): string =>
+    {
+        if (DoorObjectTypeConfig.util.getDestinationUrl(door).length > 0)
+            return CHAT_DOOR_TO_WEB_PAGE;
+        const roomID = DoorObjectTypeConfig.util.getDestinationRoomId(door);
+        return (roomID == door.roomID) ? "" : roomID;
+    },
+    // What an answer has its speaker do, about the entry of that number in the scene it was asked with (from 1), if it
+    // is about one within its reach; undefined where it needs one and names none. Going to someone who may move is
+    // joining them, joining what stays put is going to it, and leading someone to a mover leads to where it now stands.
+    toTask: (kind: ChatTaskKind, index: number | undefined, remark: string, entries: ChatSceneEntry[]): ChatTask | undefined =>
+    {
+        const K = ChatTaskKindEnumMap;
+        if (kind != K.Go && kind != K.Lead && kind != K.Join)
+            return {kind, targetId: "", at: undefined, remark};
+        const entry = (index == undefined) ? undefined : entries[index - 1];
+        if (entry == undefined || entry.subject.outOfReach)
+            return undefined;
+        if (kind == K.Lead)
+            return {kind, targetId: entry.moves ? "" : entry.objectId, at: {...entry.at}, remark};
+        return {kind: entry.moves ? K.Join : K.Go, targetId: entry.objectId, at: {...entry.at}, remark};
+    },
+}
+
+// A pet that lives, a helper that is played, or a player that can be seen: by what it is, and its name; a pet with whose
+// it is, by the user ids of whoever the answer is for and of the answering pet's own human ("" for none), and that
+// human with no name, which the pet is told apart (see PetChatUtil).
+function describeMover(obj: AddObjectSignal, tiedTo: {speaker: string, human: string}):
+    Omit<ChatSceneSubject, "distance" | "floors"> | undefined
+{
+    const objectType = ObjectTypeConfigMap.getConfigByIndex(obj.objectTypeIndex).objectType;
+    if (PetOwnerUtil.isPet(obj))
+    {
+        if (PetShownStateUtil.getObjectState(obj).action == PetActionEnumMap.Dead)
+            return undefined;
+        const owner = PetOwnerUtil.getOwnerUserID(obj);
+        const tie: ChatSceneTie = (owner.length == 0) ? "roomsPet" : (owner == tiedTo.speaker) ? "theirPet"
+            : (owner == tiedTo.human) ? "yourHumansPet" : "othersPet";
+        return {objectType: "Pet", name: PetIdentityUtil.getObjectIdentity(obj).name, tie,
+            ...(tie == "othersPet" ? {ownerName: obj.sourceUserName} : {})};
+    }
+    if (objectType == "Npc")
+    {
+        return HelperBehaviorUtil.isPlayed(obj)
+            ? {objectType, name: LabelTextUtil.toName(LabelTextUtil.getText(obj))} : undefined;
+    }
+    if (objectType != "Player" || AdminPrefsUtil.isGhost(obj))
+        return undefined;
+    const isAgent = (obj.metadata[ObjectMetadataKeyEnumMap.AgentMark]?.str ?? "") == "1";
+    return (tiedTo.human.length > 0 && obj.sourceUserID == tiedTo.human)
+        ? {objectType: isAgent ? "Agent" : "Player", name: "", tie: "yourHuman"}
+        : {objectType: isAgent ? "Agent" : "Player", name: obj.sourceUserName};
+}
+
+// Something the scene tells of, which no answer may send it to.
+function toldOnly(entry: ChatSceneEntry): ChatSceneEntry
+{
+    return {...entry, subject: {...entry.subject, outOfReach: true}};
+}
+
+// Nearest first, and of those alike in all a scene tells of them but where they are, only the nearest.
+function nearestOfEach(entries: ChatSceneEntry[]): ChatSceneEntry[]
+{
+    const seen = new Set<string>();
+    return entries.sort((a, b) => a.subject.distance - b.subject.distance).filter(({subject}) => {
+        const key = [subject.objectType, subject.picture, subject.color, subject.text, subject.name, subject.tie,
+            subject.ownerName, subject.leadsTo, subject.floors].join("\n");
+        const first = !seen.has(key);
+        seen.add(key);
+        return first;
+    });
+}
+
+// A few places it can walk to with nothing of their own to tell them by: the one most closed in by walls (a nook, or
+// else a corner), one out in the open, a level one on another floor, and one as far off as it can get; each only where
+// the room has one, the nearest of its kind that is a walk away.
+function findPlaces(voxels: Voxel[], objectById: {[objectId: string]: AddObjectSignal}, from: Vec3, range: number,
+    climbs: boolean, walker: VoxelWalker): ChatSceneEntry[]
+{
+    const start = VoxelPathUtil.findStandingVertexNear(voxels, from, 1, undefined, walker);
+    if (start == undefined)
+        return [];
+    const onFloor = (vertex: VoxelVertex) => Math.abs(VoxelPathUtil.toWorld(vertex).y - from.y) <= CHAT_SCENE_FLOOR_HEIGHT;
+    const reach = VoxelPathUtil.findReach(voxels, start, range, vertex => climbs || onFloor(vertex),
+        ObjectObstacleUtil.getClearance(objectById), walker);
+    const picked = new Map<ChatPlaceKind, {vertex: VoxelVertex, walls: number}>();
+    let last: VoxelVertex | undefined = undefined;
+    // Nearest first, so the first of a kind is the nearest (of the walled kinds, the nearest of the most walled).
+    for (const vertex of reach.vertices)
+    {
+        const place = VoxelPathUtil.toWorld(vertex);
+        if (getSpan(place, from) < CHAT_SCENE_MIN_PLACE_DISTANCE)
+            continue;
+        last = vertex;
+        if (!onFloor(vertex))
+        {
+            if (!picked.has("floor") && isLevel(voxels, vertex, walker))
+                picked.set("floor", {vertex, walls: 0});
+            continue;
+        }
+        const walls = countWalls(voxels, place);
+        const kind: ChatPlaceKind | undefined = (walls >= CHAT_SCENE_NOOK_WALLS) ? "nook"
+            : (walls >= CHAT_SCENE_CORNER_WALLS) ? "corner" : (walls == 0) ? "open" : undefined;
+        if (kind != undefined && walls > (picked.get(kind)?.walls ?? -1))
+            picked.set(kind, {vertex, walls});
+    }
+    // A nook is the better of the two walled kinds, and said alone.
+    if (picked.has("nook"))
+        picked.delete("corner");
+    if (last != undefined && getSpan(VoxelPathUtil.toWorld(last), from) >= CHAT_SCENE_FAR_DISTANCE
+        && ![...picked.values()].some(({vertex}) => vertex === last))
+    {
+        picked.set("far", {vertex: last, walls: 0});
+    }
+    return [...picked].map(([place, {vertex}]) => {
+        const at = VoxelPathUtil.toWorld(vertex);
+        const subject: ChatSceneSubject = {objectType: "Place", place, distance: getSpan(at, from),
+            floors: onFloor(vertex) ? 0 : Math.sign(at.y - from.y)};
+        return {subject, objectId: "", at, moves: false};
+    });
+}
+
+// Whether no way across the floor from a vertex steps up or down: a place on a floor, never on the stairs to it.
+function isLevel(voxels: Voxel[], vertex: VoxelVertex, walker: VoxelWalker): boolean
+{
+    return !DIRECTIONS.some(([dc, dr]) => {
+        for (let step = 1; step <= walker.climbLayers; ++step)
+        {
+            if ([vertex.layer - step, vertex.layer + step].some(layer => VoxelPathUtil.isStandable(voxels,
+                {row: vertex.row + dr, col: vertex.col + dc, layer}, walker)))
+            {
+                return true;
+            }
+        }
+        return false;
+    });
+}
+
+// How many of the eight ways across the floor from a place are walled within reach: by a block, or the room's own edge.
+function countWalls(voxels: Voxel[], place: Vec3): number
+{
+    const y = place.y + WALL_HEIGHT;
+    return DIRECTIONS.filter(([dx, dz]) => {
+        for (let out = VOXEL_CELL_SIZE; out <= CHAT_SCENE_WALL_REACH; out += VOXEL_CELL_SIZE)
+        {
+            const x = place.x + dx * out;
+            const z = place.z + dz * out;
+            if (x <= 0 || x >= MAX_ROOM_X || z <= 0 || z >= MAX_ROOM_Z
+                || VoxelQueryUtil.isPointInVoxelBlock(voxels, {x, y, z}))
+            {
+                return true;
+            }
+        }
+        return false;
+    }).length;
+}
+
+function getSpan(a: Vec3, b: Vec3): number
+{
+    return Math.hypot(a.x - b.x, a.z - b.z);
+}
+
+export default ChatSceneUtil;

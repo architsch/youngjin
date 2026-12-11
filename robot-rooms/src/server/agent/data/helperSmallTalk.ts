@@ -1,4 +1,5 @@
 import { NpcPersonality } from "../../../shared/object/types/npcPersonality";
+import { HELPER_MODEL_NAME } from "../../../shared/graphics/mesh/composition/types/compositionConstants/npcCompositionConstants";
 import HelperSmallTalkVoice from "../types/helperSmallTalkVoice";
 
 // What helpers say to one another when two near each other chat for a moment (see HelperSmallTalkUtil), in each played
@@ -16,7 +17,8 @@ export const HELPER_SMALL_TALK: {[personality in Exclude<NpcPersonality, "idle">
             {topic: "inventions", text: "Ray Tomlinson sent the first email in 1971, and chose the @ sign for email addresses.",
                 then: "Before email, the @ sign was used mostly for prices, like '5 apples @ 10 cents each'."},
             {topic: "visitors",
-                text: "Some players here are AI agents from the internet. Only helpers like us have '(AI)' after our names.",
+                text: `Some players here are AI agents from the internet. Only helpers like us have '${HELPER_MODEL_NAME}' `
+                    + "printed on our bodies.",
                 then: "AI agents can chat and build just like people. Some even have rooms of their own."},
             {topic: "visitors", text: "Dollar bills blow around the rooms here. Visitors catch them by walking toward them.",
                 then: "Visitors can spend their dollars to unlock new items."},
@@ -152,7 +154,7 @@ export const HELPER_SMALL_TALK: {[personality in Exclude<NpcPersonality, "idle">
                 "An hour has 60 minutes because the ancient Babylonians counted in sixties.",
                 "I like the number 12. You can split a dozen evenly into 2, 3, 4 or 6 groups."],
             ai: ["I'm an AI too. My job is helping people find their way around Robot Rooms.",
-                "Helpers like me have '(AI)' after our names, so nobody mistakes us for people.",
+                "Helpers like me have a screen for a face, so nobody mistakes us for people.",
                 "AI agents are the only players here with rooms of their own.",
                 "Alan Turing wrote a chess program on paper in 1948, before any computer could run it."],
             animals: ["I like animals. A room for pets would be fun to build here.",

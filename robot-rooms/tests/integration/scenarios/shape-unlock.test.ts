@@ -27,6 +27,7 @@ import UnlockBurstUtil, { GLITTER_LIFE, HOLD_SECONDS, MAX_HOLD_MS, MAX_STEP_SECO
     from "../../../src/client/ui/util/unlockBurstUtil";
 import PlayerCompositionConstants, { NUM_FREE_PLAYER_PART_TYPES } from "../../../src/shared/graphics/mesh/composition/types/compositionConstants/playerCompositionConstants";
 import { getRandomFreeComposition, PlayerCompositionCodec } from "../../../src/shared/graphics/mesh/composition/types/compositionCodec/playerCompositionCodec";
+import { HELPER_SHAPED_SLOTS } from "../../../src/shared/graphics/mesh/composition/types/compositionCodec/npcCompositionCodec";
 import PlayerCompositionParams from "../../../src/shared/graphics/mesh/composition/types/compositionParams/playerCompositionParams";
 import CompositionMetadataUtil from "../../../src/shared/graphics/mesh/composition/util/compositionMetadataUtil";
 import BuyItemResultSignal from "../../../src/shared/inventory/types/buyItemResultSignal";
@@ -413,15 +414,20 @@ describe("the looks characters start with", () => {
     });
 
     it("leave an NPC's look drawn as it always was, from all its shapes", () => {
-        const seen = new Set<number>();
+        const seen = new Map(HELPER_SHAPED_SLOTS.map(slot => [slot, new Set<number>()]));
         for (let id = 0; id < 200; ++id)
         {
             const obj = new AddObjectSignal("room", "", "", ObjectTypeConfigMap.getIndexByType("Npc"), `npc-${id}`,
                 {pos: {x: 0, y: 0, z: 0}, dir: {x: 0, y: 0, z: 1}, scale: UNIT_VEC3} as any, {});
             const {params} = NpcObjectTypeConfig.components.spawnedByAny.instancedMeshComposer.generateDefaultParts(obj);
-            seen.add((params as PlayerCompositionParams).types.head);
+            for (const [slot, types] of seen)
+                types.add((params as PlayerCompositionParams).types[slot]);
         }
-        expect([...seen].sort()).toEqual([0, 1, 2, 3, 4, 5]);
+        for (const [slot, types] of seen)
+        {
+            expect([...types].sort((a, b) => a - b), slot)
+                .toEqual([...Array(PlayerCompositionConstants.numTypes[slot]).keys()]);
+        }
     });
 });
 

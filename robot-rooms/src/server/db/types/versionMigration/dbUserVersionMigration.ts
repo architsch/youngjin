@@ -61,6 +61,12 @@ const DBUserVersionMigration: DBVersionMigration = [
         row.welcomeRewardDue = row.welcomeRewardDue ?? (row.userType == UserTypeEnumMap.Guest && (row.lastRoomID ?? "") == "");
         return row;
     },
+    // v8 -> v9: add "chatMemory". Defaulted, not assigned, as with "inventory": DBChatMemoryUtil writes it outside
+    // DBQuery.
+    async (row: any) => {
+        row.chatMemory = row.chatMemory ?? {};
+        return row;
+    },
 ];
 
 export default DBUserVersionMigration;

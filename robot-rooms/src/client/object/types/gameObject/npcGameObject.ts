@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import GameObject from "./gameObject";
 import InstancedMeshComposer from "../../components/instancedMeshComposer";
+import InstancedMeshGraphics from "../../components/instancedMeshGraphics";
 import SpeechBubble from "../../components/speechBubble";
+import HelperPrint from "../../components/helpers/npc/helperPrint";
 import App from "../../../app";
 import GraphicsManager from "../../../graphics/graphicsManager";
 import WorldSpaceOutlineCircle from "../../../graphics/types/gizmo/generic/worldSpaceOutlineCircle";
@@ -17,6 +19,7 @@ import BehaviorPrefsUtil from "../../../../shared/object/util/behaviorPrefsUtil"
 import HelperBehaviorUtil from "../../../../shared/object/util/helperBehaviorUtil";
 import LabelTextUtil from "../../../../shared/object/util/labelTextUtil";
 import NpcFacingUtil from "../../../../shared/object/util/npcFacingUtil";
+import ObjectCompositionUtil from "../../../../shared/object/util/objectCompositionUtil";
 import { RoomTypeEnumMap } from "../../../../shared/room/types/roomType";
 import SinglePlayerModeConfigMap from "../../../../shared/singlePlayer/maps/singlePlayerModeConfigMap";
 import ObjectPoseUtil from "../../util/objectPoseUtil";
@@ -31,20 +34,23 @@ const MAX_TURN_SPEED = 360;
 const TURNED_WITHIN = 0.1;
 // The circle of how far a helper goes lies this far over its floor.
 const WANDER_CIRCLE_LIFT = 0.02;
+const LISTENER_KEY = "npcGameObject";
 
 // A radius an admin is dragging a helper's wander slider through, shown round it before it is set (see
 // previewWanderRadius).
 let wanderRadiusPreview: {objectId: string, radius: number} | undefined = undefined;
 
 // A character an admin stood on a floor (see NpcObjectTypeConfig). Its transform is an attached object's: on the
-// floor, facing up out of it. Its body is a player's, built upright about its own middle, so it is posed apart from
-// that transform: stood on the floor, and turned toward the way it faces (see getFacing) over a moment. Where it is
-// played (see isPlayed), it is a helper, an AI character, walking, turning and talking (see HelperBehaviorUtil).
+// floor, facing up out of it. Its body is built upright about its own middle, so it is posed apart from that transform:
+// stood on the floor, and turned toward the way it faces (see getFacing) over a moment. Its torso is printed as an AI's
+// (see HelperPrint), and its screen shows the face it is given (its Expression). Where it is played (see isPlayed), it
+// is a helper, an AI character, walking, turning and talking (see HelperBehaviorUtil).
 export default class NpcGameObject extends GameObject
 {
     private body: THREE.Object3D = new THREE.Object3D();
     private instancedMeshComposer: InstancedMeshComposer;
     private speechBubble: SpeechBubble;
+    private print: HelperPrint;
     private glide: {from: Vec3, to: Vec3, dir: Vec3, elapsed: number} | undefined = undefined;
     // The way the body faces as drawn (see NpcFacingUtil).
     private drawnFacing: number;
@@ -103,12 +109,23 @@ export default class NpcGameObject extends GameObject
         this.body.add(this.visualObj);
         this.drawnFacing = this.getFacing();
         this.poseBody();
+
+        this.print = new HelperPrint(this, this.components.instancedMeshGraphics as InstancedMeshGraphics,
+            this.instancedMeshComposer);
+        // What is printed on its body goes where its body is drawn, each time that is.
+        this.instancedMeshComposer.instancesPlacedObservable.addListener(LISTENER_KEY, () => this.print.place());
     }
 
+    async onSpawn(): Promise<void>
+    {
+        await super.onSpawn();
+        await this.print.load();
+    }
+
+    // Its name alone: the print on its torso says it is an AI.
     getSpeakerName(): string
     {
-        const name = LabelTextUtil.toName(LabelTextUtil.getText(this.params));
-        return this.isPlayed() ? `${name} (AI)`.trim() : name;
+        return LabelTextUtil.toName(LabelTextUtil.getText(this.params));
     }
 
     // For automation (see AutomationBridgeUtil).
@@ -152,12 +169,19 @@ export default class NpcGameObject extends GameObject
     async onDespawn(): Promise<void>
     {
         this.despawned = true;
+        this.instancedMeshComposer.instancesPlacedObservable.removeListener(LISTENER_KEY);
+        this.print.dispose();
         await super.onDespawn();
         this.wanderCircle?.dispose();
         this.wanderCircle = undefined;
     }
 
-    // Whether it is played as a helper, which people are told is an AI: where NPCs are played, as its personality has it.
+    forEachOwnedInstance(visit: (instancedMeshId: string, instanceId: number) => void)
+    {
+        this.print.forEachInstance(visit);
+    }
+
+    // Whether it is played as a helper, an AI character: where NPCs are played, as its personality has it.
     // Otherwise its room's script alone moves it or gives it words.
     isPlayed(): boolean
     {
@@ -179,6 +203,11 @@ export default class NpcGameObject extends GameObject
         super.onSetMetadata(key, value);
         if (key === ObjectMetadataKeyEnumMap.Label)
             this.speechBubble.refresh();
+        else if (key === ObjectMetadataKeyEnumMap.Expression)
+        {
+            ObjectCompositionUtil.deriveParts(this.params, this.instancedMeshComposer.getParts());
+            this.instancedMeshComposer.redrawParts();
+        }
     }
 
     private updateGlide(deltaTime: number)

@@ -8,6 +8,7 @@ import DBUserUtil from "../../db/util/dbUserUtil";
 import ServerRoomManager from "../serverRoomManager";
 import HubRoomCandidate from "../types/hubRoomCandidate";
 import HubRoomUtil from "./hubRoomUtil";
+import { MAIN_HUB_ROOM_ID } from "../../system/serverConstants";
 
 const RoomPickerUtil =
 {
@@ -89,6 +90,17 @@ const RoomPickerUtil =
     {
         return pickEarliestByPriorityRoomID(Object.entries(HubRoomUtil.initialJoinPriorityByHubRoomID)
             .map(([roomID, initialJoinPriority]) => ({roomID, initialJoinPriority, population: 0})));
+    },
+    // The Main Hub: MAIN_HUB_ROOM_ID, or the first hub on a server with no hub of that id (staging's, a dev server's).
+    // "" with no hub.
+    getMainHubRoomID: (): string =>
+    {
+        return (HubRoomUtil.initialJoinPriorityByHubRoomID[MAIN_HUB_ROOM_ID] != undefined) ? MAIN_HUB_ROOM_ID
+            : RoomPickerUtil.getFirstHubRoomID();
+    },
+    isHubRoomID: (roomID: string): boolean =>
+    {
+        return HubRoomUtil.initialJoinPriorityByHubRoomID[roomID] != undefined;
     },
     getRoomPopulation: (roomRuntimeMemory: RoomRuntimeMemory): number =>
     {

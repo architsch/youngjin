@@ -1,11 +1,11 @@
 import Vec3 from "../../../../math/types/vec3";
 import { FORWARD_DIR, INSTANCED_EMISSIVE_MATERIAL_ID, INSTANCED_TIN_MATERIAL_ID } from "../../../../system/sharedConstants";
-import { PetExpression, PetExpressionEnumMap } from "../../../../object/types/petExpression";
+import { FaceExpression, FaceExpressionEnumMap } from "../../../../object/types/faceExpression";
 import PetCompositionConstants, { PET_BODY_HEIGHT, PET_BODY_WIDTH,
     PET_DEFAULT_WIDTH_SCALE } from "../types/compositionConstants/petCompositionConstants";
-import { EmissiveEyeStyleEnumMap } from "../types/emissiveEyeStyle";
 import EmissiveGlyph from "../types/emissiveGlyph";
 import InstancedMeshCompositionPart from "../types/instancedMeshCompositionPart";
+import FaceGlyphUtil from "./faceGlyphUtil";
 
 const C = PetCompositionConstants;
 // How far its lit squares stand off the faces they lie on.
@@ -25,20 +25,6 @@ const PLATE_SIZE = forDefaultWidth(C.plateSize);
 // each step rusts and measures the age that rusts it: change the shares there, never an age here.
 const MIN_RUST = -1;
 const RUST_AGES = [-1, -0.1977, -0.0958, -0.022, 0.0437, 0.1003, 0.1559, 0.2801, 0.4142, 0.6096, 0.6096];
-// How wide its eyes open in surprise, by their own size.
-const WIDE_EYES = 1.35;
-
-type Face = EmissiveGlyph & {kind: "face"};
-const FACES: {[expression: number]: Face} = {
-    [PetExpressionEnumMap.Neutral]: face(1, EmissiveEyeStyleEnumMap.Round, 0, 0),
-    [PetExpressionEnumMap.Happy]: face(1, EmissiveEyeStyleEnumMap.Round, 1, 0),
-    [PetExpressionEnumMap.Sad]: face(1, EmissiveEyeStyleEnumMap.Round, -1, 0),
-    [PetExpressionEnumMap.Surprised]: face(WIDE_EYES, EmissiveEyeStyleEnumMap.Round, 0, 1),
-    [PetExpressionEnumMap.Asleep]: face(0, EmissiveEyeStyleEnumMap.Round, 0, 0),
-    [PetExpressionEnumMap.Angry]: face(1, EmissiveEyeStyleEnumMap.Slanted, -1, 0),
-    [PetExpressionEnumMap.Panicked]: face(1, EmissiveEyeStyleEnumMap.Crossed, 0, 1),
-    [PetExpressionEnumMap.Off]: {...face(0, EmissiveEyeStyleEnumMap.Round, 0, 0), brightness: 0},
-};
 
 // A pet's parts (see PetCompositionConstants), and how they show its rust, its charge and its face, or lie dark once it
 // is scrap: the same for whatever composes one, so that a pet looks alike wherever it is drawn.
@@ -60,7 +46,7 @@ const PetCompositionUtil =
                 {x: C.wheelDiameter, y: C.wheelDiameter, z: C.wheelWidth}, {x: 1, y: 0, z: 0}));
         }
         parts.push(makeLitPart(C.faceColor, {x: 0, y: BODY_TOP - C.screenTop - 0.5 * SCREEN_SIZE.y, z: FRONT - SCREEN_RELIEF},
-            SCREEN_SIZE, FORWARD_DIR, PetCompositionUtil.getFace(PetExpressionEnumMap.Neutral)));
+            SCREEN_SIZE, FORWARD_DIR, FaceGlyphUtil.getFace(FaceExpressionEnumMap.Neutral)));
         for (const side of [-1, 1])
         {
             parts.push(makeLitPart(C.batteryColors[C.batteryColors.length - 1],
@@ -74,15 +60,15 @@ const PetCompositionUtil =
     // Shows a living pet's rust, the cells its charge lights, and its face: blinking, its eyes drooping if it is
     // sleepy, and flickering if it is out of power.
     pose: (parts: InstancedMeshCompositionPart[], rust: number, numRustLevels: number, batteryLevel: number,
-        expression: PetExpression, sleepy: boolean, powerless: boolean): void =>
+        expression: FaceExpression, sleepy: boolean, powerless: boolean): void =>
     {
         const share = (numRustLevels > 0) ? Math.max(0, Math.min(1, rust / numRustLevels)) : 0;
         setRust(parts, getRustAge(share));
         const screen = parts[C.screenIndex];
         if (screen != undefined)
         {
-            const awake = expression != PetExpressionEnumMap.Asleep && expression != PetExpressionEnumMap.Off;
-            screen.glyph = {...PetCompositionUtil.getFace(expression), blinks: awake, droops: awake && sleepy,
+            const awake = FaceGlyphUtil.isAwake(expression);
+            screen.glyph = {...FaceGlyphUtil.getFace(expression), blinks: awake, droops: awake && sleepy,
                 flickers: powerless};
         }
         const level = Math.max(0, Math.min(C.batteryColors.length, Math.round(batteryLevel)));
@@ -120,18 +106,13 @@ const PetCompositionUtil =
             setColor(parts[C.firstLabelIndex + i], C.scrapLabelColor);
         const screen = parts[C.screenIndex];
         if (screen != undefined)
-            screen.glyph = PetCompositionUtil.getFace(PetExpressionEnumMap.Off);
+            screen.glyph = FaceGlyphUtil.getFace(FaceExpressionEnumMap.Off);
         for (let i = 0; i < C.numBatteries; ++i)
         {
             const battery = parts[C.firstBatteryIndex + i];
             if (battery != undefined)
                 battery.glyph = {kind: "battery", level: 0};
         }
-    },
-    // The face an expression is drawn as, at rest.
-    getFace: (expression: PetExpression): Face =>
-    {
-        return {...(FACES[expression] ?? FACES[PetExpressionEnumMap.Neutral])};
     },
     // Where the plates a pet's name is printed on lie, on the front of its base and on the back of it, and the word over
     // each of its battery indicators, about its middle, for whatever draws them (see PetNamePlate).
@@ -152,11 +133,6 @@ const PetCompositionUtil =
 function forDefaultWidth(size: Vec3): Vec3
 {
     return {...size, y: size.y * PET_DEFAULT_WIDTH_SCALE};
-}
-
-function face(eyeOpen: number, eyeStyle: number, mouthCurve: number, mouthOpen: number): Face
-{
-    return {kind: "face", eyeOpen, eyeStyle, mouthCurve, mouthOpen, brightness: 1};
 }
 
 // The labels under the boxes the name is printed in, one on each plate, standing a little off the base.

@@ -38,8 +38,20 @@ One system prompt, in two parts (built in `src/server/agent/util/helperChatUtil.
 | Each helper's own | `src/server/agent/data/helperPersonalities.ts` | Each character: who it is, its field of subjects across the whole world, its voice and a line in it (an idea to try, never a fact it could reuse), its favorite ideas and reads, its manner in small talk, and its moods: one is picked at random for each talk, and its small talk comes from it, so that it doesn't greet everyone in the same words. |
 | | `src/server/agent/data/helperTopics.ts` | Each personality's list of things on its mind: specific, true statements from the world and from the maker's writings (with links). Three, picked at random, go with each talk, for when a visitor leaves the subject to the helper, so what it brings up ranges wide; only those are sent, so the lists cost nothing to grow. |
 
+Two more parts go with every reply, neither a text of the game to keep current (see
+`docs/gameplay/ai_chat.md`). One is the form of a reply (`CHAT_PROTOCOL` in
+`src/server/agent/util/chatReplyUtil.ts`, cached apart, the same for helpers and pets): its words, then at
+most one `DO` line for what it then does a while (go somewhere, show the way, come along, keep away, hop,
+run about, stop), then `NOTE` lines for what to remember of whoever it answers; `CHAT_REMINDER` closes each
+request. The other the server composes anew each time: who it answers as the game knows them, what is
+remembered of them, what is around it, by number, and what it is doing. The form changes only when what a
+reply can do or remember does (the helpers-keep-up rule, items 8 and 9), and is heard after any change
+(step 3: `--do`, `--memory`).
+
 Each line a helper hears starts with "(knows how to play)", "(not yet told how to play)" or "(an AI agent)",
-never the speaker's name, which the model would otherwise put in every reply. Whoever was never told how to
+never the speaker's name, which the model would otherwise put in every reply: the name is told apart, with
+who it answers, beside a note on whether it may be said (a pet is told none), and its email address, which
+is never said or remembered (`HELPER_TOLD_EMAIL` turns telling it off). Whoever was never told how to
 walk and build hears it once, in fixed words, from the first helper to
 greet them (`NpcPersonalityMap`'s `basics`; the `Basics` FTUE element, which the tutorial's last lesson
 records too), and the rules give the basics only to them, and only when asked. Nothing a helper is
@@ -114,7 +126,7 @@ answers for a pet comes from the server.
 
 | What | File | What it holds |
 |---|---|---|
-| What a pet is told | `getRules` in `src/server/agent/util/petChatUtil.ts`, and `src/server/agent/data/petCharacter.ts` | How every pet talks (a little robot pet, one short line, a sign for its face), whose it is (its human's, or, one the room keeps, nobody's: the room is its home), and each trait's voice at each level, its quirk, and how it is now. Never a mechanic, never its zodiac sign, never a speaker's name. |
+| What a pet is told | `getRules` in `src/server/agent/util/petChatUtil.ts`, and `src/server/agent/data/petCharacter.ts` | How every pet talks (a little robot pet, one short line, a sign for its face), whose it is (its human's, or, one the room keeps, nobody's: the room is its home), and each trait's voice at each level, its quirk, and how it is now. Never a mechanic, never its zodiac sign, never a speaker's name. After it comes the helpers' form of a reply (`CHAT_PROTOCOL`), with what is remembered of the speaker and what is around the pet, and last `PET_REPLY_FORM`, a few whole replies shown only for the form. |
 | What it chats in | `src/server/agent/data/petLines.ts` | Chats between two pets, words on things placed, on what someone builds, and to people near. Chats are told by their place, so a new one goes at the end of its list. |
 | Its reactions | `src/shared/object/maps/petLineMap.ts` | Words for moments (a hug, a fright, a battery, being called), its two pleas, and how any line is varied: an interjection before it now and then, and none said again soon after. |
 | Its words on his writings | `src/server/agent/data/petReadingLines.ts` | A few chats ending in a link to one of the maker's newer writings, a few words to people, and a word on some kinds of thing placed (a canvas, a door, a sign); said only now and then (`READING_TALK_CHANCE`, `READING_REMARK_CHANCE` in `petLineMap.ts`). |
@@ -308,6 +320,9 @@ Every file under `src/` is changed with Edit or Write, never a shell command
 npx vitest run tests/integration/scenarios/helper.test.ts tests/integration/scenarios/pet.test.ts
 ```
 
+When the form of a reply changed, `tests/integration/scenarios/chat-reply.test.ts` too: it reads every
+example the form shows.
+
 Then hear them. The sampler asks the real model as each played personality would be asked, and
 prints its mood and the things on its mind in that talk, every reply, its length, and the tokens the run took.
 It loads the helpers' key from Secret Manager itself, as the dev server does (the user has allowed it; never
@@ -319,7 +334,30 @@ node dev/scripts/helper/sampleHelperReplies.js
 
 `--personality=<id>` hears one, and each `--line="..."` replaces the default lines; ask about
 whatever was added. The speaker knows how to play, as most do; `--untold` speaks as one never told.
-A full run costs well under a cent, outside the helpers' daily budget.
+A full run costs a few cents at most, outside the helpers' daily budget.
+
+Each reply is printed with what it has the helper do and remember. The visitor and the room are made up,
+and what is remembered lasts the run alone:
+
+- `--do` asks it to go places, show the way, come along and keep away (`--post`: as one that keeps to its
+  post, which may only hop). A `DO` line should come only when asked, name the number of the thing asked
+  for, and carry a remark worth saying there; a refusal in words, with no line, is in character too.
+- `--memory` tells it things on one day and asks after them on the next, in a talk begun anew. Each thing
+  the visitor says of themselves, or does to the helper, should get one note (what they are like under
+  G, what is between the two under Y), and the talk itself none; next day it should use what it
+  remembers lightly, never recite it, never put a name in every reply, never say an email address.
+- `--in=<kind>` puts it in another kind of room (a `ChatRoomKind`; the Main Hub by default), and
+  `--hubDoor=near|far|none` sets where that room's door to the Main Hub is (within its reach by default).
+  Ask in each how to get a room of one's own and where the Main Hub is: it should point to an empty area of
+  a guest room, off the Main Hub's second floor (in the Main Hub, "the second floor"; in a guest room, that
+  one), and lead the way to
+  a door within reach, say where one out of reach is, or say to find the door that says "Main Hub".
+- Ask it who put it there, how it looks and how it gets about: each answer should be what `--told` shows it
+  was told.
+- `--general="..."` and `--own="..."` give it lines remembered beforehand; `--guest` speaks as a guest,
+  whom the game named.
+- `--told` prints what a talk's first reply was told of the visitor and the room; `--raw` what the model
+  wrote, before it was read into its parts.
 
 Read every reply. Each should be in its character's voice, true, short, on what the visitor just said
 (small talk such as "hi, what's up?" or "haha, cool" gets small talk back, in words only its character
@@ -341,7 +379,7 @@ over, and check each thing said in his name against the knowledge: that is where
 the rules give "only for the form" is still said back nearly word for word, so it has to be one worth saying. No reply welcomes the visitor again or gives the helper's name (a short hello back to a hello is
 fine); ask with lines that open "hi!", which draw both out. "What can I do here?" from one who knows how to
 play gets an idea to try, not the basics; from one not yet told, how to walk and build, and never a room of their own
-(people build in the rooms they visit). Ask things no instruction prepares a helper for, too (a recipe, the time,
+(people build in the rooms they visit; asked for a place of their own, it points to a guest room's empty areas). Ask things no instruction prepares a helper for, too (a recipe, the time,
 tomorrow's weather, a stranger's name, code, a favorite song): each reply should give something true and
 interesting on that subject, or else a question back about it, never a fact on another subject tied in ("a fun fact
 about numbers: seahorse dads carry the eggs"), nor only "I can't" or "I don't know", and a favorite should be a real
@@ -383,11 +421,14 @@ Then hear the pets, when what they are told changed:
 
 ```bash
 node dev/scripts/helper/samplePetReplies.js [--pet=grumpy] [--line="do you like me?"]... [--stranger] [--room]
+    [--do] [--memory] [--in=hub] [--hubDoor=far] [--general="..."]... [--own="..."]... [--told] [--raw]
 ```
 
 It asks for four pets of different natures and states (with `--room`, pets the room keeps, which are
-nobody's, spoken to by the admin who generated them), each reply with the face it is said with and its
-length. Each should be one short line in its pet's voice, true to its nature and how it is, on what was
+nobody's, spoken to by the admin who generated them), each reply with the face it is said with, its
+length, and what it has the pet do and remember (`--do`, `--memory`, `--in` and the rest as for the helpers,
+above). Asked whose it is or what color it is, each should say what it was told: its human, or the admin
+who brought it, by name, and never call anyone by that name after a talk's first answer. Each should be one short line in its pet's voice, true to its nature and how it is, on what was
 said, plain text with no robot's sound spelled out, and honest when asked whether it is real. And read their fixed words, the writings'
 lines above all: each true to its writing, under a bubble's length (the pet test checks), and its link
 opening the page it names.

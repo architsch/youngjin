@@ -11,6 +11,8 @@ import ObjectTransform from "../../../shared/object/types/objectTransform";
 import PetObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/petObjectTypeConfig";
 import ServerPetObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/serverPetObjectTypeConfig";
 import { PetActionEnumMap } from "../../../shared/object/types/petAction";
+import { FaceExpressionEnumMap } from "../../../shared/object/types/faceExpression";
+import FaceExpressionUtil from "../../../shared/object/util/faceExpressionUtil";
 import { PetInjection, PetInjectionEnumMap } from "../../../shared/object/types/petInjection";
 import RemoveObjectSignal from "../../../shared/object/types/removeObjectSignal";
 import MessageLinkUtil from "../../../shared/object/util/messageLinkUtil";
@@ -60,6 +62,9 @@ const ACTION_WORDS: {[action: number]: string} = {
     [A.Dead]: "dead", [A.PersonRemark]: "talking to someone", [A.Chat]: "turned to someone speaking to it",
     [A.Watch]: "watching someone build", [A.Romp]: "romping about for joy", [A.Chase]: "chasing a pet in play",
     [A.Evade]: "running from a pet in play", [A.Dance]: "dancing with a pet",
+    [A.Follow]: "following someone who asked it to", [A.Avoid]: "keeping away from someone who asked it to",
+    [A.Visit]: "going somewhere it said it would", [A.Lead]: "leading someone somewhere",
+    [A.Seek]: "going up to someone it said it would",
 };
 
 // An agent's pets, and the pets around it (see PetObjectTypeConfig): generating one, putting a battery or a wrench
@@ -185,11 +190,12 @@ const AgentPetUtil =
 }
 
 // Who it is and whose (one the room keeps is nobody's), its color, where it stands, what it is doing and saying (and
-// whether it is thinking of an answer), and what it shows of how it is: the lit cells of its battery indicator, and its
-// rust, as the shares of its health gone. Its owner is told what it would sell for.
+// whether it is thinking of an answer), and what it shows of how it is: the face on its screen, if any, the lit cells
+// of its battery indicator, and its rust, as the shares of its health gone. Its owner is told what it would sell for.
 function describePet(room: Room, user: User, pet: AddObjectSignal): object
 {
     const shown = PetShownStateUtil.getObjectState(pet);
+    const blank = shown.expression == FaceExpressionEnumMap.Neutral || shown.expression == FaceExpressionEnumMap.Off;
     const saying = pet.metadata[ObjectMetadataKeyEnumMap.SentMessage]?.str ?? "";
     const ownerUserID = PetOwnerUtil.getOwnerUserID(pet);
     const mine = ownerUserID == user.id;
@@ -205,6 +211,7 @@ function describePet(room: Room, user: User, pet: AddObjectSignal): object
         doing: ACTION_WORDS[shown.action],
         saying: (saying.length > 0) ? MessageLinkUtil.withControlsInWords(saying) : undefined,
         thinking: PetChatUtil.isThinking(room.id, pet.objectId) ? true : undefined,
+        expression: blank ? undefined : FaceExpressionUtil.getName(shown.expression),
         battery: `${shown.batteryLevel}/${PET_BATTERY_LEVELS}`,
         rust: `${shown.rust}/${PET_RUST_LEVELS}`,
         takesBattery: PetInjectionUtil.canInject(pet, PetInjectionEnumMap.Battery),

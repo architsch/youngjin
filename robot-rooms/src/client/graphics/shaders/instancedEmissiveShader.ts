@@ -10,8 +10,8 @@ import { LIGHT_BLOCK_MAP_SAMPLE_PARS_GLSL } from "./lightBlockMapGLSL";
 // (see EMISSIVE_GLARE_OUTLINE_START). A mesh that sets neither attribute draws plain squares.
 
 // Per instance: (what it draws: 0 its color, 1 a face, 2 a battery; its flags, added up; a face's eye style plus
-// EMISSIVE_ANIMATION_STEP times its animations; how much of its glow shows), and (a face's eye opening, mouth curve
-// and mouth opening; a battery's lit cells).
+// EMISSIVE_ANIMATION_STEP times its animations; how much of its glow shows), and (a face's eye opening, mouth curve,
+// mouth style and marks; a battery's lit cells).
 export const EMISSIVE_GLYPH_ATTRIBUTE = "emissiveGlyph";
 export const EMISSIVE_GLYPH_SHAPE_ATTRIBUTE = "emissiveGlyphShape";
 export const EMISSIVE_KIND_FACE = 1;
@@ -19,19 +19,21 @@ export const EMISSIVE_KIND_BATTERY = 2;
 // An instance's flags: it dims with distance, and it is outlined in glare.
 export const EMISSIVE_FLAG_DIMS = 1;
 export const EMISSIVE_FLAG_GLARE_OUTLINE = 2;
-// A face's animations, added up: it blinks now and then, its eyes keep drooping shut, and it flickers on and off.
-export const EMISSIVE_ANIMATION_STEP = 4;
+// A face's animations, added up: it blinks now and then, its eyes keep drooping shut, and it flickers on and off. The
+// step is above every eye style (see EmissiveEyeStyleEnumMap).
+export const EMISSIVE_ANIMATION_STEP = 8;
 export const EMISSIVE_ANIMATION_BLINK = 1;
 export const EMISSIVE_ANIMATION_DROOP = 2;
 export const EMISSIVE_ANIMATION_FLICKER = 4;
 // A dimming instance shows all of its glow up to this far from the camera, in world units, and none from this far.
 export const EMISSIVE_DIM_START_DISTANCE = 5;
 export const EMISSIVE_DIM_END_DISTANCE = 20;
-// How long a blink's shut eyes last, in seconds, how long a droop takes to come round, and how long a flicker's
-// light and its dark each last.
+// How long a blink's shut eyes last, in seconds, how long a droop takes to come round, how long a flicker's light and
+// its dark each last, and how long a tear takes to run down.
 export const EMISSIVE_BLINK_SECONDS = 0.13;
 export const EMISSIVE_DROOP_SECONDS = 3.2;
 export const EMISSIVE_FLICKER_SECONDS = 0.45;
+export const EMISSIVE_TEAR_SECONDS = 1.4;
 // The lamp light on the faces around an instance outlined in glare (a lamp's glow), in the light block map's units,
 // from which its dark outline starts to show, and from which all of it does: a pale face is as white as the glow by
 // then.
@@ -127,17 +129,56 @@ const FRAGMENT_PARS_GLSL = `
         float along = clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0);
         return length(p - a - ab * along) - halfWidth;
     }
+    // A stroke along a circle about the origin, either side of straight up by the angle whose sine and cosine sc are.
+    float emissiveArc(vec2 p, vec2 sc, float radius, float halfWidth)
+    {
+        p.x = abs(p.x);
+        return ((sc.y * p.x > sc.x * p.y) ? length(p - sc * radius) : abs(length(p) - radius)) - halfWidth;
+    }
+    // A heart about the origin, this tall, its tip down (Inigo Quilez's, from its tip at the origin).
+    float emissiveHeart(vec2 p, float height)
+    {
+        float scale = 1.1036 / height;
+        vec2 q = vec2(abs(p.x), p.y) * scale + vec2(0.0, 0.55);
+        if (q.x + q.y > 1.0)
+            return (length(q - vec2(0.25, 0.75)) - 0.35355) / scale;
+        vec2 toDent = q - vec2(0.0, 1.0);
+        vec2 toSide = q - 0.5 * max(q.x + q.y, 0.0);
+        return sqrt(min(dot(toDent, toDent), dot(toSide, toSide))) * sign(q.x - q.y) / scale;
+    }
+    // A five-pointed star about the origin, a point up: its points this far out, its hollows this share of that
+    // (Inigo Quilez's).
+    float emissiveStar(vec2 p, float radius, float hollow)
+    {
+        const vec2 K1 = vec2(0.809016994, -0.587785252);
+        const vec2 K2 = vec2(-0.809016994, -0.587785252);
+        p.x = abs(p.x);
+        p -= 2.0 * max(dot(K1, p), 0.0) * K1;
+        p -= 2.0 * max(dot(K2, p), 0.0) * K2;
+        p.x = abs(p.x);
+        p.y -= radius;
+        vec2 ba = hollow * vec2(-K1.y, K1.x) - vec2(0.0, 1.0);
+        float along = clamp(dot(p, ba) / dot(ba, ba), 0.0, radius);
+        return length(p - ba * along) * sign(p.y * ba.x - p.x * ba.y);
+    }
 
-    // One eye, about its own middle. towardNose: +1 or -1, the side its other eye is on.
+    // One eye, about its own middle. towardNose: +1 or -1, the side its other eye is on. Only a round eye, plain or cut
+    // by a lid, opens and shuts.
     float emissiveEye(vec2 p, float towardNose, float open, float style)
     {
         const float RADIUS = 0.105;
-        if (style > 1.5) // crossed
+        if (style > 1.5 && style < 2.5) // crossed
         {
             float reach = 0.8 * RADIUS;
             return min(emissiveStroke(p, vec2(-reach, -reach), vec2(reach, reach), 0.026),
                 emissiveStroke(p, vec2(-reach, reach), vec2(reach, -reach), 0.026));
         }
+        if (style > 2.5 && style < 3.5) // arched
+            return emissiveArc(p + vec2(0.0, 0.55 * RADIUS), vec2(0.866, 0.5), 1.1 * RADIUS, 0.026);
+        if (style > 3.5 && style < 4.5)
+            return emissiveHeart(p, 2.3 * RADIUS);
+        if (style > 4.5 && style < 5.5)
+            return emissiveStar(p, 1.4 * RADIUS, 0.45);
         // Shut, a line; opening, an oval growing taller; past open, a larger circle.
         float wide = max(open, 1.0);
         float radius = RADIUS * sqrt(wide);
@@ -145,16 +186,30 @@ const FRAGMENT_PARS_GLSL = `
         float lineDist = emissiveStroke(p, vec2(-radius, 0.0), vec2(radius, 0.0), 0.02);
         float ovalDist = (length(vec2(p.x, p.y / max(tall, 0.001))) - radius) * max(tall, 0.2);
         float dist = (tall < 0.16) ? lineDist : min(ovalDist, lineDist + 0.02 * (1.0 - tall));
-        if (style > 0.5 && tall >= 0.16) // slanted: cut from above by a lid that falls toward the nose
-            dist = max(dist, (p.y - 0.3 * radius) + 0.85 * p.x * towardNose);
+        // Slanted or worried: cut from above by a lid that falls toward the nose, or away from it.
+        if (tall >= 0.16 && ((style > 0.5 && style < 1.5) || style > 5.5))
+            dist = max(dist, (p.y - 0.3 * radius) + 0.85 * p.x * towardNose * ((style > 5.5) ? -1.0 : 1.0));
         return dist;
     }
 
-    // The mouth, about its own middle: a crescent curving up (curve 1) or down (-1), a level line (0), or an "O".
-    float emissiveMouth(vec2 p, float curve, float open)
+    // The mouth, about its own middle: a crescent curving up (curve 1) or down (-1), or a level line (0); an "O"; a
+    // grin, flat on top and round below; or a wavering line.
+    float emissiveMouth(vec2 p, float curve, float style)
     {
-        if (open > 0.5)
+        if (style > 0.5 && style < 1.5)
             return abs(length(p) - 0.075) - 0.026;
+        if (style > 1.5 && style < 2.5)
+        {
+            vec2 halfSize = vec2(0.2, 0.15);
+            vec2 q = p - vec2(0.0, 0.05);
+            return max((length(q / halfSize) - 1.0) * halfSize.y, q.y);
+        }
+        if (style > 2.5)
+        {
+            float wave = 0.028 * sin(p.x * 42.0);
+            float slope = 0.028 * 42.0 * cos(p.x * 42.0);
+            return max(abs(p.y - wave) / sqrt(1.0 + slope * slope) - 0.02, abs(p.x) - 0.23);
+        }
         const float HALF_WIDTH = 0.29;
         const float DEPTH = 0.115;
         float across = clamp(p.x / HALF_WIDTH, -1.0, 1.0);
@@ -210,11 +265,52 @@ const FRAGMENT_GLSL = `
                 if (flickers && fract(time / ${(2 * EMISSIVE_FLICKER_SECONDS).toFixed(2)}) > 0.5)
                     glow = 0.0;
 
-                vec2 eyeOffset = vec2(0.24 * vEmissiveQuad.z, 0.12);
-                float dist = min(
-                    emissiveEye(p - vec2(-eyeOffset.x, eyeOffset.y), 1.0, open, style),
-                    emissiveEye(p - eyeOffset, -1.0, open, style));
-                dist = min(dist, emissiveMouth(p - vec2(0.0, -0.2), vEmissiveShape.y, vEmissiveShape.z));
+                // Rounded, as interpolation can leave it a hair off the whole number, flipping its bits pixel by pixel.
+                float marks = floor(vEmissiveShape.w + 0.5);
+                bool tears = mod(marks, 2.0) > 0.5;
+                bool blush = mod(floor(marks / 2.0), 2.0) > 0.5;
+                bool wink = mod(floor(marks / 4.0), 2.0) > 0.5;
+                bool askew = mod(floor(marks / 8.0), 2.0) > 0.5;
+                bool glance = mod(floor(marks / 16.0), 2.0) > 0.5;
+
+                vec2 gaze = glance ? vec2(0.07, 0.05) : vec2(0.0);
+                vec2 leftEye = vec2(-0.24 * vEmissiveQuad.z, 0.12) + gaze;
+                vec2 rightEye = vec2(0.24 * vEmissiveQuad.z, 0.12) + gaze;
+                float leftSize = askew ? 1.3 : 1.0;
+                float rightSize = askew ? 0.75 : 1.0;
+                float dist = min(emissiveEye((p - leftEye) / leftSize, 1.0, open, style) * leftSize,
+                    wink ? emissiveEye(p - rightEye, -1.0, 1.0, 3.0)
+                        : emissiveEye((p - rightEye) / rightSize, -1.0, open, style) * rightSize);
+                // A glance draws the mouth aside and shorter; askew, it is turned a little.
+                vec2 mouthAt = p - vec2(glance ? 0.1 : 0.0, -0.2);
+                if (askew)
+                    mouthAt = mat2(0.97, -0.24, 0.24, 0.97) * mouthAt;
+                if (glance)
+                    mouthAt.x *= 1.8;
+                dist = min(dist, emissiveMouth(mouthAt, vEmissiveShape.y, vEmissiveShape.z));
+                for (int side = 0; side < 2; ++side)
+                {
+                    vec2 eye = (side == 0) ? leftEye : rightEye;
+                    float outward = (side == 0) ? -1.0 : 1.0;
+                    if (tears)
+                    {
+                        // A stream from under the eye's outer corner, and a drop running down it.
+                        vec2 top = eye + vec2(0.07 * outward, -0.1);
+                        float run = fract(time / ${EMISSIVE_TEAR_SECONDS.toFixed(2)} + 0.5 * float(side));
+                        dist = min(dist, min(emissiveStroke(p, top, top + vec2(0.0, -0.13), 0.018),
+                            length(p - top - vec2(0.0, -0.05 - 0.22 * run)) - 0.03));
+                    }
+                    if (blush)
+                    {
+                        // Three short strokes aslant on each cheek.
+                        for (int i = 0; i < 3; ++i)
+                        {
+                            vec2 stroke = eye + vec2(0.05 * float(i - 1), -0.17);
+                            dist = min(dist, emissiveStroke(p, stroke + vec2(-0.015, -0.024),
+                                stroke + vec2(0.015, 0.024), 0.011));
+                        }
+                    }
+                }
                 // What is lit, and the glass's glow around it.
                 lit = (1.0 - smoothstep(-edge, edge, dist)) + 0.22 * exp(-max(dist, 0.0) * 26.0);
                 // Scan lines, faded out where they would be finer than the pixels showing them.

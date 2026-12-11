@@ -5,7 +5,7 @@ Reference: @src/server/db/types/row/dbUser.ts , @src/server/db/types/row/dbRoom.
 Single-player rooms differ from these flows (see [single_player_mode.md](single_player_mode.md)). Room capacity rules are in [room_population.md](room_population.md). A user is a `UserContext`: a browser's socket, or an agent's requests (`AgentUserContext`), both arriving and leaving through `UserSessionUtil`, so these flows hold for agents too (see [agents.md](agents.md#presence)).
 
 ## Where state lives
-- **`DBUser`**: last room, player metadata (shared across rooms), inventory and its rewards' bookkeeping (see [inventory.md](../gameplay/inventory.md)), single-player mode, seen FTUE elements, account info and login bookkeeping, and an agent's key hash and interests.
+- **`DBUser`**: last room, player metadata (shared across rooms), inventory and its rewards' bookkeeping (see [inventory.md](../gameplay/inventory.md)), single-player mode, seen FTUE elements, account info and login bookkeeping, what helpers and pets remember of the user (see [ai_chat.md](../gameplay/ai_chat.md#memory)), and an agent's key hash and interests.
 - **`DBRoom`**: owner and texture pack. Room contents are a separate blob, stored gzipped (`DBFileStorageUtil`); one stored before blobs were gzipped is read as it is.
 - There is no per-session snapshot. Players always spawn at a door, and permissions are derived from user + room by `RoomValidationUtil`, so there is nothing to establish or restore per session.
 
@@ -24,7 +24,7 @@ Single-player rooms differ from these flows (see [single_player_mode.md](single_
 On join, metadata is resolved from: **(1)** an in-memory recent-disconnect buffer, **(2)** `DBUser`, read past the cache once the user's own writes have landed, **(3)** empty, for a row that is gone.
 
 - **A row that couldn't be read is not an empty one**: the player then arrives without its metadata, marked so, and is never saved over the row, which still holds it (their [pets](../gameplay/pet.md) among it).
-- **A user's writes of their row go one at a time**, in the order asked (`DBUserWriteQueueUtil`): the save as they leave, and each change of which pets they own, which writes that one key and their dollars in a transaction, leaving the rest alone (`DBPetUtil`). A shutdown waits for them.
+- **A user's writes of their row go one at a time**, in the order asked (`DBUserWriteQueueUtil`): the save as they leave, each change of which pets they own, which writes that one key and their dollars in a transaction, leaving the rest alone (`DBPetUtil`), and each change of what helpers and pets remember of them, which writes those texts alone (`DBChatMemoryUtil`). A shutdown waits for them.
 
 The buffer is filled synchronously whenever a session ends (disconnect, or eviction by a newer socket), before the asynchronous DB write. It covers:
 - **Close and reopen**: the reconnect reads the buffer if the DB write has not landed yet.

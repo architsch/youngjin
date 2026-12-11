@@ -1,11 +1,7 @@
 import App from "../../app";
 import VoxelQuadSelection from "../../graphics/types/gizmo/voxelQuadSelection";
 import ClientInventoryManager from "../../inventory/clientInventoryManager";
-import ClientObjectManager from "../../object/clientObjectManager";
-import SpeechBubble from "../../object/components/speechBubble";
-import type PetGameObject from "../../object/types/gameObject/petGameObject";
 import ObjectPlacementUtil from "../../object/util/objectPlacementUtil";
-import PetDriverUtil from "../../object/util/petDriverUtil";
 import StringUtil from "../../../shared/math/util/stringUtil";
 import PetIdentity from "../../../shared/object/types/petIdentity";
 import PetIdentityUtil, { PET_FIXED_ENERGIES, PET_FIXED_HEALTHS,
@@ -25,8 +21,6 @@ export const PET_FIXED_ENERGY_LABELS = PET_FIXED_ENERGIES.map((_, i) => `Level $
 // The signs an admin picks a room's pet's from, each by its number.
 export const PET_ZODIAC_OPTIONS = Array.from({length: NUM_ZODIAC_SIGNS},
     (_, sign) => ({value: `${sign}`, label: PetZodiacUtil.getName(sign)}));
-// How long a guest's new pet asks them to sign in, standing idle meanwhile, in milliseconds.
-export const PET_SIGN_IN_NOTICE_MS = 10_000;
 
 // Generating a pet from the face the user has selected (see GeneratePetForm): they name it and set what it is like, pay
 // for it, and it stands there.
@@ -45,6 +39,18 @@ const PetGenerationUtil =
         return PetGenerationUtil.isOffered() && ClientInventoryManager.getDollarsShown() >= PET_PRICE_DOLLARS
             && ObjectPlacementUtil.canAddPet(selection);
     },
+    // A guest has no pet of their own until they sign in (see PetObjectTypeConfig), and is told so wherever they ask
+    // for one.
+    needsSignIn: (): boolean =>
+    {
+        return App.getUser().userType == UserTypeEnumMap.Guest;
+    },
+    // Whether the Pet button does anything on the face: generates one there, or tells a guest to sign in first.
+    canOpen: (selection: VoxelQuadSelection): boolean =>
+    {
+        return PetGenerationUtil.isOffered()
+            && (PetGenerationUtil.needsSignIn() || PetGenerationUtil.canGenerate(selection));
+    },
     // Whether the user's pets stay with the room, at a health and a charge they pick that never change: an admin's do
     // (see ServerPetObjectTypeConfig).
     picksFixedNeeds: (): boolean =>
@@ -53,7 +59,13 @@ const PetGenerationUtil =
     },
     open: (selection: VoxelQuadSelection): void =>
     {
-        PopupUtil.openPopup({popupType: "generatePet", params: {selection}});
+        PopupUtil.openPopup(PetGenerationUtil.needsSignIn() ? {popupType: "petSignIn"}
+            : {popupType: "generatePet", params: {selection}});
+    },
+    signIn: (): void =>
+    {
+        PopupUtil.closePopup();
+        PopupUtil.openPopup({popupType: "authPrompt"});
     },
     // A name as it is typed: on one line and no longer than a name may be, its spaces left for the words still to come.
     filterName: (typed: string): string =>
@@ -77,25 +89,9 @@ const PetGenerationUtil =
         fixedEnergyIndex: number, colorIndex: number, zodiac: number): Promise<void> =>
     {
         PopupUtil.closePopup();
-        const objectId = await ObjectPlacementUtil.tryAddPet(selection, PetGenerationUtil.makeIdentity(name, traitLevels,
+        await ObjectPlacementUtil.tryAddPet(selection, PetGenerationUtil.makeIdentity(name, traitLevels,
             fixedHealthIndex, fixedEnergyIndex, colorIndex, PetGenerationUtil.picksFixedNeeds(), zodiac));
-        if (objectId != undefined && App.getUser().userType == UserTypeEnumMap.Guest)
-            askToSignIn(objectId);
     },
-}
-
-// A guest's pets are gone with their browser's cookie, so each one they generate asks them to sign in, in its own
-// speech bubble, which nobody else sees; it stands idle meanwhile.
-function askToSignIn(objectId: string): void
-{
-    const pet = ClientObjectManager.getObjectById(objectId) as PetGameObject | undefined;
-    const speechBubble = pet?.components.speechBubble as SpeechBubble | undefined;
-    if (pet == undefined || speechBubble == undefined)
-        return;
-    PetDriverUtil.hold(objectId, PET_SIGN_IN_NOTICE_MS);
-    const ask = "Want to keep me?";
-    speechBubble.showNotice(ask, "Sign In", () => PopupUtil.openPopup({popupType: "authPrompt"}), PET_SIGN_IN_NOTICE_MS);
-    pet.sayAloud(ask);
 }
 
 export default PetGenerationUtil;

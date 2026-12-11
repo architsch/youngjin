@@ -63,6 +63,14 @@ function auditCommands(refresh)
         ["rcpkgs",    `dpkg -l 2>/dev/null | awk '/^rc/ {print $2}'`],
         ["kernels",   `dpkg -l 2>/dev/null | awk '/^ii +linux-image-[0-9]/ {print $2}'`],
         ["dpkgaudit", `dpkg --audit 2>&1 | head -20`],
+        // One line per process still mapping a package's library that an update replaced: pid, unit, name,
+        // libraries. Only /lib and /usr/lib, since an app's own, replaced by a deploy, go when it restarts.
+        ["stalelibs", `for m in $(grep -lE ' /(usr/)?lib[^ ]*\\.so[^ ]* \\(deleted\\)' /proc/[0-9]*/maps 2>/dev/null); do ` +
+                      `d=$(dirname "$m"); ` +
+                      `libs=$(grep -oE ' /(usr/)?lib[^ ]*\\.so[^ ]* \\(deleted\\)' "$m" 2>/dev/null | sed 's/ (deleted)$//' | xargs -rn1 basename | sort -u | paste -sd, -); ` +
+                      `[ -n "$libs" ] || continue; ` +
+                      `unit=$(grep -oE '[^/]+\\.(service|scope)$' "$d/cgroup" 2>/dev/null | tail -1); [ -n "$unit" ] || unit="?"; ` +
+                      `echo "$(basename "$d") $unit $(cat "$d/comm" 2>/dev/null) $libs"; done`],
         // `/bin` symlinks to `/usr/bin`, so canonicalize before deduplicating or a phantom second Node.js appears.
         ["node",      `node -v; for p in $(which -a node); do readlink -f "$p"; done | sort -u`],
         ["pm2",       `pm2 jlist 2>/dev/null`],
@@ -231,6 +239,29 @@ function parseSshd(text)
     return config;
 }
 
+// Grouped by systemd unit, which is what gets restarted.
+function parseReplacedLibraries(text)
+{
+    const byUnit = {};
+    for (const line of (text || "").split("\n"))
+    {
+        const parts = line.trim().split(/\s+/);
+        if (parts.length < 4)
+            continue;
+        const unit = parts[1];
+        const name = parts.slice(2, -1).join(" ");
+        const entry = byUnit[unit] ??= { unit, processes: [], libraries: [] };
+        if (!entry.processes.includes(name))
+            entry.processes.push(name);
+        for (const lib of parts[parts.length - 1].split(","))
+        {
+            if (!entry.libraries.includes(lib))
+                entry.libraries.push(lib);
+        }
+    }
+    return Object.values(byUnit);
+}
+
 function expectedNodeMajor()
 {
     return fs.readFileSync(path.join(REPO_ROOT, ".nvmrc"), "utf8").trim().replace(/^v/, "").split(".")[0];
@@ -297,6 +328,19 @@ function buildFindings(state)
             `A reboot is pending${state.os.rebootPackages.length ? ` (${state.os.rebootPackages.join(", ")})` : ""}.`,
             "Automatic reboots are disabled on purpose, so a kernel or libc update is installed but not running until someone boots it.",
             "Human-only: docs/devOps/vps/maintenance.md#applying-a-kernel-update. This machine serves production — do not reboot as part of an automated run.");
+    }
+
+    const replaced = state.os.replacedLibraries;
+    if (replaced.length > 0)
+    {
+        const names = replaced.map((u) => u.unit.replace(/\.service$/, ""));
+        const shown = names.length > 6 ? `${names.slice(0, 6).join(", ")} and ${names.length - 6} more` : names.join(", ");
+        add("warn", "os",
+            `${replaced.length} unit${replaced.length > 1 ? "s" : ""} still run${replaced.length > 1 ? "" : "s"} libraries an update replaced: ${shown} (os.replacedLibraries lists them).`,
+            "An update replaces a library on disk only. A running program keeps the copy it loaded, security fixes missing, until it restarts, and nothing on this machine restarts services after updates.",
+            state.os.rebootRequired
+                ? "The pending reboot covers it."
+                : "Human-only: restart the units at a quiet moment (restarting nginx or pm2-root drops every player's connection), or reboot when nobody is connected: docs/devOps/vps/maintenance.md#applying-a-kernel-update.");
     }
 
     if (state.os.upgradable.length > LIMITS.upgradable)
@@ -602,6 +646,7 @@ function audit(options)
             loadAverage: (sections.uptime.split("\n")[1] || "").split(" ").slice(0, 3).join(" "),
             rebootRequired: sections.reboot.startsWith("REQUIRED"),
             rebootPackages: sections.reboot.split("\n").slice(1).filter(Boolean),
+            replacedLibraries: parseReplacedLibraries(sections.stalelibs),
             upgradable,
             securityUpgradable: upgradable.filter((l) => /security/i.test(l)).length,
             periodic: sections.periodic,

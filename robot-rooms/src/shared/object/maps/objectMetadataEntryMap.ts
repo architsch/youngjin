@@ -17,6 +17,7 @@ import BehaviorPrefsUtil from "../util/behaviorPrefsUtil";
 import QuarterTurnsUtil from "../util/quarterTurnsUtil";
 import SpeakerActivityUtil from "../util/speakerActivityUtil";
 import NpcFacingUtil from "../util/npcFacingUtil";
+import FaceExpressionUtil from "../util/faceExpressionUtil";
 import ObjectTagUtil from "../util/objectTagUtil";
 import CannonStateUtil from "../util/cannonStateUtil";
 import PetIdentityUtil from "../util/petIdentityUtil";
@@ -122,6 +123,11 @@ const entries: {[key: number]: ObjectMetadataEntry} = {
     // Likewise the server's alone (see HelperAgentUtil).
     [ObjectMetadataKeyEnumMap.Facing]: {
         preprocessingMethod: (rawValue: string) => NpcFacingUtil.canonicalize(rawValue),
+        canUserSet: (_user: User) => false,
+    },
+    // Likewise.
+    [ObjectMetadataKeyEnumMap.Expression]: {
+        preprocessingMethod: (rawValue: string) => FaceExpressionUtil.canonicalize(rawValue),
         canUserSet: (_user: User) => false,
     },
     // A player's own user's to set (see PlayerObjectTypeConfig), and no user's on a helper (see NpcObjectTypeConfig).

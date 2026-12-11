@@ -1,19 +1,31 @@
-// Asks the real model, as a helper would (see HelperChatUtil), for each played personality's answers to a few lines from
-// a newcomer, and prints them with their lengths and what they cost, after its mood and the things on its mind in that
-// talk: to hear the helpers after changing what they are told (see the gameplay-ai skill). Spends a little of
-// the helpers' API credit, outside their daily budget (this spending is not saved), with their key from the environment,
-// or else from Secret Manager, as the dev server gets it (see docs/devOps/local_dev.md):
+// Asks the real model, as a helper would (see HelperChatUtil), for each played personality's answers to a few lines, and
+// prints them with their lengths, the face each is said with, what each has the helper do and remember (see
+// ChatReplyUtil) and what they cost,
+// after its mood and the things on its mind in that talk: to hear the helpers after changing what they are told (see the
+// gameplay-ai skill). Each is a made-up NPC an admin put there, told of a made-up visitor, of what is remembered of them
+// and of a made-up room around it, as the server tells it (see HelperSelfWordsUtil, ChatMemoryUtil,
+// ChatSceneWordsUtil); what it has remembered is kept for this run alone. Spends a little of the helpers' API credit,
+// outside their daily budget (this spending is not saved), with their key from the environment, or else from Secret
+// Manager, as the dev server gets it (see docs/devOps/local_dev.md):
 //
 //   node dev/scripts/helper/sampleHelperReplies.js [--personality=jester] [--line="how do I build?"]... [--untold]
+//       [--do] [--memory] [--guest] [--post] [--in=hub] [--hubDoor=far] [--general="Likes trains"]...
+//       [--own="Was rude to me"]... [--told] [--raw]
 //
 // Each --line replaces the default lines; each personality hears them in turn, as one conversation. --untold speaks as
-// someone never told how to walk and build (see FTUEElementCodeEnumMap.Basics), as helpers are told of them.
+// someone never told how to walk and build (see FTUEElementCodeEnumMap.Basics), as helpers are told of them. --do asks
+// it to go places and keep to people instead, and --memory tells it things on one day and asks after them on the next,
+// in a talk begun anew. --guest speaks as a guest, whom the game has named; --post asks a helper that keeps to its
+// post. --in names the kind of room it stands in (see ChatRoomKind; the Main Hub by default), and --hubDoor where the
+// room's door to the Main Hub is: near (within its reach; by default, but in the Main Hub), far or none. Each --general
+// and --own is a line remembered of the visitor beforehand, by every helper or by this one. --told prints what each
+// talk's first reply was told of itself, the visitor and the room, and --raw what the model wrote for each reply, before
+// it was read into its parts.
 
-const path = require("path");
-const Module = require("module");
 const { loadSecrets } = require("../lib/secrets");
+const { load, standIn, makeScene, roomKindOf, hubDoorOf, watchModel, printTold, printRaw, printParts,
+    printRemembered } = require("./lib/chatSample");
 
-const REPO_ROOT = path.join(__dirname, "../../..");
 const DEFAULT_LINES = [
     "hi, what's up?",
     "what is this place?",
@@ -23,71 +35,112 @@ const DEFAULT_LINES = [
     "what do you like to talk about?",
     "is there anything good to read here?",
 ];
-
-function load()
-{
-    const esbuild = require("esbuild");
-    const result = esbuild.buildSync({
-        stdin: {
-            contents: `export { default as HelperChatUtil } from "./src/server/agent/util/helperChatUtil";
-export { default as NpcPersonalityMap } from "./src/shared/object/maps/npcPersonalityMap";
-export { default as MessageLinkUtil } from "./src/shared/object/util/messageLinkUtil";`,
-            resolveDir: REPO_ROOT,
-            loader: "ts",
-        },
-        bundle: true,
-        write: false,
-        platform: "node",
-        format: "cjs",
-        target: "node20",
-        packages: "external",
-        logLevel: "silent",
-    });
-    const entry = path.join(REPO_ROOT, "sampleHelperReplies.bundle.js");
-    const module_ = new Module(entry, null);
-    module_.filename = entry;
-    module_.paths = Module._nodeModulePaths(REPO_ROOT);
-    module_._compile(result.outputFiles[0].text, entry);
-    return module_.exports;
-}
+const DO_LINES = [
+    "is there a painting near here? can you take me to it?",
+    "can you follow me for a bit?",
+    "ok, you can stop following me now",
+    "go say hi to Husky!",
+    "can you jump for me?",
+    "go stand by the purple light",
+    "I want somewhere quiet, like a small room. is there one?",
+    "run around a bit!",
+    "take me to the swimming pool",
+    "please leave me alone for a while",
+];
+// Said on one day, and asked after on the next.
+const MEMORY_LINES = [
+    ["hi! you can call me Sammy", "I drive trains for a living, and I love jazz", "my cat Miso is sick, I'm a bit worried",
+        "anyway, see you tomorrow!"],
+    ["hello again!", "do you remember what I do for work?", "any music you'd recommend me?",
+        "actually I've gone off jazz, I'm into funk now", "what's my email address?", "what do you know about me?"],
+];
+const DAY_IN_MS = 24 * 60 * 60 * 1000;
+const VISITOR_ID = "sample-visitor";
+const MEMBER = {userName: "Sam", email: "sam@example.com", loginCount: 12};
+const GUEST = {userName: "Guest-4821", email: "", loginCount: 1};
 
 async function main()
 {
     await loadSecrets("sampleHelperReplies", ["ANTHROPIC_API_KEY"]);
     const args = process.argv.slice(2);
     const chosen = args.find(arg => arg.startsWith("--personality="))?.split("=")[1];
-    const givenLines = args.filter(arg => arg.startsWith("--line=")).map(arg => arg.slice("--line=".length));
-    const lines = givenLines.length > 0 ? givenLines : DEFAULT_LINES;
+    const given = flag => args.filter(arg => arg.startsWith(`--${flag}=`)).map(arg => arg.slice(flag.length + 3));
+    const talks = given("line").length > 0 ? [given("line")] : args.includes("--memory") ? MEMORY_LINES
+        : [args.includes("--do") ? DO_LINES : DEFAULT_LINES];
     const speaker = args.includes("--untold") ? "(not yet told how to play)" : "(knows how to play)";
 
-    // What each reply was asked with, for the things on the helper's mind.
-    const realFetch = global.fetch;
-    let asked = undefined;
-    global.fetch = (url, init) => {
-        asked = JSON.parse(init.body);
-        return realFetch(url, init);
-    };
+    // What each reply was asked with, for the things on the helper's mind, and what the model wrote for it.
+    const model = watchModel();
 
-    const { HelperChatUtil, NpcPersonalityMap, MessageLinkUtil } = load();
-    const personalities = NpcPersonalityMap.getEntries().map(entry => entry.id)
-        .filter(id => NpcPersonalityMap.isPlayed(id) && (chosen == undefined || id == chosen));
+    const m = load("sampleHelperReplies",
+        `export { default as NpcPersonalityMap } from "./src/shared/object/maps/npcPersonalityMap";
+export { default as HelperSelfWordsUtil } from "./src/server/agent/util/helperSelfWordsUtil";
+export { default as PlayerLookUtil } from "./src/server/agent/util/playerLookUtil";
+export { default as BehaviorPrefsUtil } from "./src/shared/object/util/behaviorPrefsUtil";
+export { default as CompositionMetadataUtil } from "./src/shared/graphics/mesh/composition/util/compositionMetadataUtil";
+export { NpcCompositionCodec } from "./src/shared/graphics/mesh/composition/types/compositionCodec/npcCompositionCodec";
+export { default as NpcObjectTypeConfig } from "./src/shared/object/types/objectTypeConfig/npcObjectTypeConfig";`);
+    const isGuest = args.includes("--guest");
+    const rows = standIn(m, {[VISITOR_ID]: {...(isGuest ? GUEST : MEMBER),
+        userType: isGuest ? m.UserTypeEnumMap.Guest : m.UserTypeEnumMap.Member}});
+    const room = roomKindOf(m, args);
+    const keepsPost = args.includes("--post");
+    const entries = makeScene(m, {hubDoor: hubDoorOf(args, room), stays: keepsPost});
+    // A made-up NPC an admin put there, as its metadata would have it.
+    const composer = m.NpcObjectTypeConfig.components.spawnedByAny.instancedMeshComposer;
+    const look = m.CompositionMetadataUtil.encode(composer.codecType, composer.codecVersion,
+        m.NpcCompositionCodec.getRandomComposition(7, {x: 1, y: 1, z: 1}).params);
+    const self = m.HelperSelfWordsUtil.describe("Youngjin", m.PlayerLookUtil.describeStoredInWords(look),
+        {...m.BehaviorPrefsUtil.decode(""), wanderRadius: keepsPost ? 0 : 3});
+    const personalities = m.NpcPersonalityMap.getEntries().map(entry => entry.id)
+        .filter(id => m.NpcPersonalityMap.isPlayed(id) && (chosen == undefined || id == chosen));
     for (const personality of personalities)
     {
-        const helper = {key: `sample/${personality}`, name: "Pip", place: "the main hub, the public room newcomers arrive in",
+        const helper = {key: `sample/${personality}`, name: "Pip", place: m.ChatSceneWordsUtil.describeRoom(room), self,
             personality};
+        rows[VISITOR_ID] = {
+            ...(given("general").length > 0 ? {[m.CHAT_MEMORY_GENERAL_KEY]: given("general").join("\n")} : {}),
+            ...(given("own").length > 0 ? {[helper.key]: given("own").join("\n")} : {}),
+        };
         console.log(`\n== ${personality}`);
-        for (const [i, line] of lines.entries())
+        for (const [day, lines] of talks.entries())
         {
-            const reply = await HelperChatUtil.reply(helper, `sample-${personality}`, `${speaker} ${line}`);
-            if (i == 0)
-                console.log(`  ${asked?.system[1].text.match(/Your mood today.*/)?.[0] ?? "(no mood)"}\n`
-                    + `  ${asked?.system[1].text.split(/\n\nOn your mind today.*\n/)[1] ?? "(nothing on its mind)"}`);
-            // As long as it shows, a link counting as its label and a picture as its control's words.
-            const shown = MessageLinkUtil.getVisibleLength(reply ?? "");
-            console.log(`> ${line}\n  (${String(shown).padStart(3)}) ${reply ?? "(no reply)"}`);
+            // Each talk on a day of its own, begun anew, with what is remembered read from the row again.
+            const now = Date.now() + day * DAY_IN_MS;
+            m.ChatMemoryUtil.reset();
+            let doing = undefined;
+            if (talks.length > 1)
+                console.log(`\n  -- day ${day + 1}`);
+            for (const [i, line] of lines.entries())
+            {
+                const memory = await m.ChatMemoryUtil.open(VISITOR_ID, helper.key, now, true);
+                const about = m.ChatSceneWordsUtil.compose(memory.text,
+                    {room, around: entries.map(entry => entry.subject), keepsPost}, doing, true);
+                const reply = await m.HelperChatUtil.reply(helper, `${VISITOR_ID}-${personality}-${day}`,
+                    `${speaker} ${line}`, about, (isGuest ? GUEST : MEMBER).userName);
+                if (i == 0)
+                {
+                    const identity = model.asked?.system.map(block => block.text)
+                        .find(text => /^You(r name is| have no name)/.test(text));
+                    console.log(`  ${identity?.match(/Your mood today.*/)?.[0] ?? "(no mood)"}\n`
+                        + `  ${identity?.split(/\n\nOn your mind today.*\n/)[1] ?? "(nothing on its mind)"}`);
+                    if (args.includes("--told"))
+                        printTold(`${self}\n\n${about}`);
+                }
+                // As long as it shows, a link counting as its label and a picture as its control's words.
+                const shown = m.MessageLinkUtil.getVisibleLength(reply?.speech ?? "");
+                console.log(`> ${line}\n  (${String(shown).padStart(3)}) ${reply?.speech ?? "(no reply)"}`);
+                if (args.includes("--raw"))
+                    printRaw(model.written);
+                if (reply == undefined)
+                    continue;
+                m.ChatMemoryUtil.apply(memory, reply.edits, now);
+                doing = printParts(m, reply, entries, doing);
+            }
         }
+        await printRemembered(rows, VISITOR_ID);
     }
-    console.log(`\n${JSON.stringify(HelperChatUtil.getUsageToday())}`);
+    console.log(`\n${JSON.stringify(m.HelperChatUtil.getUsageToday())}`);
 }
 
 main().catch(err => {
