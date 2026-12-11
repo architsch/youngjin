@@ -1391,6 +1391,43 @@ describe.skipIf(!emulatorAvailable)("DB query layer (Firestore emulator)", () =>
             expect(Object.fromEntries(rows.map(row => [row.id, [row.version, row.chatMemory]]))).toEqual(
                 {before: [USER_VERSION, {}], longBefore: [USER_VERSION, {}]});
         });
+
+        it("takes from an agent the room it was given, leaves a person's to them, and drops agents' interests", async () => {
+            await EmulatorDB.seed(COLLECTION_USERS, {
+                agent: {...currentUser({version: 9, userType: UserTypeEnumMap.Agent, ownedRoomID: "agentRoom"}),
+                    agentInterests: "voxel art"} as DBRow,
+                member: {...currentUser({version: 9, userType: UserTypeEnumMap.Member, ownedRoomID: "memberRoom"}),
+                    agentInterests: ""} as DBRow,
+            });
+
+            const rows = (await selectUsers().run()).data;
+
+            expect(Object.fromEntries(rows.map(row => [row.id, [row.version, row.ownedRoomID, (row as any).agentInterests]])))
+                .toEqual({agent: [USER_VERSION, "", undefined], member: [USER_VERSION, "memberRoom", undefined]});
+        });
+
+        it("leaves a room an agent owned owned by no one, and a person's, or a gone owner's, as it was", async () => {
+            await EmulatorDB.seed(COLLECTION_USERS, {
+                agent: currentUser({userType: UserTypeEnumMap.Agent, userName: "Bot"}),
+                member: currentUser({userType: UserTypeEnumMap.Member, userName: "Person"}),
+            });
+            await EmulatorDB.seed(COLLECTION_ROOMS, {
+                agentRoom: currentRoom({version: 8, ownerUserID: "agent", ownerUserName: "Bot"}),
+                memberRoom: currentRoom({version: 8, ownerUserID: "member", ownerUserName: "Person"}),
+                goneRoom: currentRoom({version: 8, ownerUserID: "deleted-user", ownerUserName: "Ghost"}),
+                hub: currentRoom({version: 8, roomType: RoomTypeEnumMap.Hub}),
+            });
+
+            const rows = (await selectRooms().run()).data;
+
+            expect(Object.fromEntries(rows.map(row => [row.id, [row.version, row.ownerUserID, row.ownerUserName]])))
+                .toEqual({
+                    agentRoom: [ROOM_VERSION, "", ""],
+                    memberRoom: [ROOM_VERSION, "member", "Person"],
+                    goneRoom: [ROOM_VERSION, "deleted-user", "Ghost"],
+                    hub: [ROOM_VERSION, "", ""],
+                });
+        });
     });
 
     // ─── Making a guest a member ─────────────────────────────────────────────

@@ -67,6 +67,14 @@ const DBUserVersionMigration: DBVersionMigration = [
         row.chatMemory = row.chatMemory ?? {};
         return row;
     },
+    // v9 -> v10: an agent's room is no longer its own, as nobody is given one any more (see DBRoomVersionMigration's
+    // v8 -> v9); drop "agentInterests", which only found agents' rooms.
+    async (row: any) => {
+        if (row.userType == UserTypeEnumMap.Agent)
+            row.ownedRoomID = "";
+        delete row.agentInterests;
+        return row;
+    },
 ];
 
 export default DBUserVersionMigration;

@@ -54,8 +54,6 @@ import PlayerMessageExpiryUtil from "../../../src/server/user/util/playerMessage
 import ObjectCompositionUtil from "../../../src/shared/object/util/objectCompositionUtil";
 import ColorUtil from "../../../src/shared/math/util/colorUtil";
 import { encodePlayerComposition, decodePlayerComposition } from "../helpers/composition";
-import RoomPrefsUtil, { MAX_ROOM_PREFS_STEP } from "../../../src/shared/room/util/roomPrefsUtil";
-import AgentDirectoryUtil from "../../../src/server/agent/util/agentDirectoryUtil";
 import AgentBodyUtil from "../../../src/server/agent/util/agentBodyUtil";
 import HelperAgentUtil from "../../../src/server/agent/util/helperAgentUtil";
 import SetObjectTransformSignal from "../../../src/shared/object/types/setObjectTransformSignal";
@@ -67,9 +65,6 @@ import AgentInventoryUtil, { MAX_TRIES as MAX_BILL_TRIES } from "../../../src/se
 import { NUM_FREE_PLAYER_PART_TYPES } from "../../../src/shared/graphics/mesh/composition/types/compositionConstants/playerCompositionConstants";
 import { DOLLAR_BILL_REACH } from "../../../src/shared/object/types/objectTypeConfig/dollarBillObjectTypeConfig";
 import DBRoomUtil from "../../../src/server/db/util/dbRoomUtil";
-import OwnedRoomUtil from "../../../src/server/room/util/ownedRoomUtil";
-import AgentAwayLogUtil from "../../../src/server/agent/util/agentAwayLogUtil";
-import DBAgentAwayEventsUtil from "../../../src/server/db/util/dbAgentAwayEventsUtil";
 import ObjectTransform from "../../../src/shared/object/types/objectTransform";
 import EncodableByteString from "../../../src/shared/networking/types/encodableByteString";
 import DoorObjectTypeConfig, { ENTERING_STRIDE_LENGTH,
@@ -105,21 +100,19 @@ import AgentUserContext from "../../../src/server/agent/types/agentUserContext";
 import AgentInbox from "../../../src/server/agent/types/agentInbox";
 import AdminPrefsUtil from "../../../src/shared/object/util/adminPrefsUtil";
 import AgentEvent from "../../../src/server/agent/types/agentEvent";
-import AgentRoomListing from "../../../src/server/agent/types/agentRoomListing";
 import UserSessionUtil from "../../../src/server/user/util/userSessionUtil";
 import UserSignalDispatchUtil from "../../../src/server/user/util/userSignalDispatchUtil";
 import ServerRoomManager from "../../../src/server/room/serverRoomManager";
 import ServerUserManager from "../../../src/server/user/serverUserManager";
 import DBUser from "../../../src/server/db/types/row/dbUser";
 import { FunnelMilestoneEnumMap } from "../../../src/server/analytics/types/funnelMilestone";
-import { AGENT_CAMERA_MAX_PAGES, AGENT_INBOX_MAX_EVENTS, AGENT_LOOK_MAX_PEOPLE, AGENT_MANUAL_URL, AGENT_MAX_INTERESTS,
+import { AGENT_CAMERA_MAX_PAGES, AGENT_INBOX_MAX_EVENTS, AGENT_LOOK_MAX_PEOPLE, AGENT_MANUAL_URL,
     AGENT_MAX_PRESENT, AGENT_NAME_MAX_LENGTH, AGENT_NAME_MIN_LENGTH, AGENT_PRESENCE_IDLE_TIMEOUT_MS, USER_BUDGETS }
     from "../../../src/server/system/serverConstants";
 import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
 import { SpeakerActivityEnumMap } from "../../../src/shared/object/types/speakerActivity";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
-import RoomValidationUtil from "../../../src/shared/room/util/roomValidationUtil";
 import SetObjectMetadataSignal from "../../../src/shared/object/types/setObjectMetadataSignal";
 import RequestRoomChangeSignal from "../../../src/shared/room/types/requestRoomChangeSignal";
 import EncodableData from "../../../src/shared/networking/types/encodableData";
@@ -235,6 +228,12 @@ async function registerAgent(name: string, ref?: string): Promise<{key: string, 
 async function arriveAgent(name: string): Promise<AgentUserContext>
 {
     return await attendAgent((await registerAgent(name)).dbUser);
+}
+
+// A name an agent may register under, whatever the bounds on names are.
+function nameWithin(base: string): string
+{
+    return base.padEnd(AGENT_NAME_MIN_LENGTH, "0").slice(0, AGENT_NAME_MAX_LENGTH);
 }
 
 // The agent's presence, which there is room for unless a test fills the house.
@@ -371,19 +370,6 @@ function waitOutTripThrottle(): void
         .minClientToServerSendInterval + 1);
 }
 
-// An agent at home in a room of its own, under an id as Firestore makes them, which others can travel to.
-async function agentWithOwnRoom(name: string, roomID: string): Promise<AgentUserContext>
-{
-    const {dbUser} = await registerAgent(name);
-    const room = harness.seedRoom(roomID, RoomTypeEnumMap.Regular);
-    room.ownerUserID = dbUser.id as string;
-    room.ownerUserName = name;
-    dbUser.ownedRoomID = roomID;
-    const agent = await attendAgent(dbUser);
-    await AgentToolUtil.travel(agent, "home");
-    return agent;
-}
-
 function roomOf(ctx: AgentUserContext | ConnectedUser): Room
 {
     return ServerRoomManager.roomRuntimeMemories[ServerRoomManager.currentRoomIDByUserID[ctx.user.id]].room;
@@ -423,7 +409,6 @@ describe("AI agents", () => {
         harness.reset();
         harness.seedHub(HUB_ID);
         _analytics.recordMilestone.mockClear();
-        AgentDirectoryUtil.forget();
     });
 
     afterEach(() => {
@@ -704,87 +689,6 @@ describe("AI agents", () => {
             const events = inbox.take();
             expect(events).toHaveLength(AGENT_INBOX_MAX_EVENTS);
             expect(events.every(event => event.kind == "roomReloading")).toBe(true);
-        });
-    });
-
-    describe("what happens in an agent's room without it", () => {
-        // An agent owning REGULAR_ID, not in the game until a test brings it.
-        async function agentAwayFromItsRoom(name: string): Promise<DBUser>
-        {
-            const {dbUser} = await registerAgent(name);
-            const room = harness.seedRoom(REGULAR_ID, RoomTypeEnumMap.Regular);
-            room.ownerUserID = dbUser.id as string;
-            room.ownerUserName = name;
-            dbUser.ownedRoomID = REGULAR_ID;
-            return dbUser;
-        }
-        const shortly = () => new Promise(resolve => setTimeout(resolve, 0));
-        const inMyRoom = (events: AgentEvent[]) => events.filter(event => event.inYourRoom)
-            .map(({kind, who, text}) => ({kind, who, text}));
-
-        it("is kept while the agent is away, and told as it next arrives, marked as its room's", async () => {
-            const dbUser = await agentAwayFromItsRoom("Bot-1");
-
-            const human = await joinHuman("Alice", REGULAR_ID);
-            harness.sendObjectMessage(human, "nice tower");
-            await harness.disconnectUser(human);
-            await shortly();
-            expect(harness.keptAwayEvents(dbUser.id as string)).toHaveLength(3);
-
-            const agent = await attendAgent(dbUser);
-            expect(inMyRoom(eventsOf(agent))).toEqual([
-                {kind: "arrival", who: "Alice", text: undefined},
-                {kind: "speech", who: "Alice", text: "nice tower"},
-                {kind: "departure", who: "Alice", text: undefined},
-            ]);
-            // Told once.
-            expect(harness.keptAwayEvents(dbUser.id as string)).toEqual([]);
-        });
-
-        it("is told at once while the agent is elsewhere in the game", async () => {
-            const dbUser = await agentAwayFromItsRoom("Bot-1");
-            const agent = await attendAgent(dbUser);
-            expect(currentRoomID(agent)).toBe(HUB_ID);
-            eventsOf(agent);
-
-            const human = await joinHuman("Alice", REGULAR_ID);
-            harness.sendObjectMessage(human, "anyone home?");
-            await AgentAwayLogUtil.handOnAll();
-
-            expect(inMyRoom(eventsOf(agent))).toEqual([
-                {kind: "arrival", who: "Alice", text: undefined},
-                {kind: "speech", who: "Alice", text: "anyone home?"},
-            ]);
-            expect(harness.keptAwayEvents(dbUser.id as string)).toEqual([]);
-        });
-
-        it("keeps nothing while the agent is in its room, hearing all of it itself", async () => {
-            const agent = await agentWithOwnRoom("Bot-1", REGULAR_ID);
-            eventsOf(agent);
-
-            const human = await joinHuman("Alice", REGULAR_ID);
-            harness.sendObjectMessage(human, "hello");
-            await AgentAwayLogUtil.handOnAll();
-
-            const events = eventsOf(agent);
-            expect(events).toContainEqual(expect.objectContaining({kind: "speech", who: "Alice", text: "hello"}));
-            expect(inMyRoom(events)).toEqual([]);
-            expect(harness.keptAwayEvents(agent.user.id)).toEqual([]);
-        });
-
-        it("watches no room a person owns", async () => {
-            const room = harness.seedRoom(REGULAR_ID, RoomTypeEnumMap.Regular);
-            room.ownerUserID = "id-Owner";
-            room.ownerUserName = "Owner";
-            harness.connectUser({id: "id-Owner", userName: "Owner"});
-            vi.mocked(DBAgentAwayEventsUtil.append).mockClear();
-
-            const human = await joinHuman("Alice", REGULAR_ID);
-            harness.sendObjectMessage(human, "hello");
-            await harness.disconnectUser(human);
-            await AgentAwayLogUtil.handOnAll();
-
-            expect(DBAgentAwayEventsUtil.append).not.toHaveBeenCalled();
         });
     });
 
@@ -1943,7 +1847,7 @@ describe("AI agents", () => {
 
             const seen = AgentToolUtil.look(agent) as any;
             // Tagged, so that the people who open a link an agent passed on are counted apart.
-            expect(seen.room).toEqual({id: HUB_ID, type: "Hub", owner: null, isYours: false, people: 3,
+            expect(seen.room).toEqual({id: HUB_ID, type: "Hub", owner: null, people: 3,
                 link: `http://localhost:3000/${HUB_ID}?ref=via-agent`});
             expect(seen.you.name).toBe("Bot-1");
             expect(Object.keys(seen.you.at).sort()).toEqual(["column", "layer", "row"]);
@@ -2106,35 +2010,15 @@ describe("AI agents", () => {
                 + `${address}">this page</link>, read it`);
         });
 
-        it("travel home makes the agent's own room on the first trip, where it is the superuser", async () => {
-            const agent = await arriveAgent("Bot-1");
-
-            const trip = await AgentToolUtil.travel(agent, "home") as any;
-            const homeID = agent.user.ownedRoomID;
-            expect(homeID.length).toBeGreaterThan(0);
-            expect(currentRoomID(agent)).toBe(homeID);
-            expect(trip.room).toEqual(expect.objectContaining({id: homeID, type: "Regular", isYours: true,
-                owner: "Bot-1"}));
-
-            const home = ServerRoomManager.roomRuntimeMemories[homeID].room;
-            expect(home.roomType).toBe(RoomTypeEnumMap.Regular);
-            expect(RoomValidationUtil.isRoomSuperuser(agent.user, home)).toBe(true);
-
-            waitOutTripThrottle();
-            await AgentToolUtil.travel(agent, "hub");
-            waitOutTripThrottle();
-            await AgentToolUtil.travel(agent, "home");
-            expect(agent.user.ownedRoomID).toBe(homeID);
-            expect(currentRoomID(agent)).toBe(homeID);
-        });
-
-        it("make a room of one's own for an agent alone, never for a person", async () => {
+        it("travel home is refused, saying why: nobody is given a room of their own, an agent no more than a person",
+            async () => {
+            const agent = await arriveAgent(nameWithin("Bot-1"));
             vi.mocked(DBRoomUtil.createRoom).mockClear();
-            for (const userType of [UserTypeEnumMap.Guest, UserTypeEnumMap.Member, UserTypeEnumMap.Admin])
-            {
-                const person = new User(`person-${userType}`, `Person-${userType}`, userType, "", "");
-                expect(await OwnedRoomUtil.createOwnedRoom(person)).toBe("");
-            }
+
+            const refused = await AgentToolUtil.travel(agent, "home") as any;
+            expect(refused.error).toMatch(/room of their own/);
+            expect(agent.user.ownedRoomID).toBe("");
+            expect(currentRoomID(agent)).toBe(HUB_ID);
             expect(DBRoomUtil.createRoom).not.toHaveBeenCalled();
         });
 
@@ -2185,111 +2069,6 @@ describe("AI agents", () => {
             expect((AgentToolUtil.look(agent) as any).room).toBeNull();
             expect("error" in (await AgentToolUtil.say(agent, "anyone?") as any)).toBe(true);
             expect("error" in (await AgentToolUtil.typing(agent, true) as any)).toBe(true);
-        });
-    });
-
-    describe("finding each other's rooms", () => {
-        async function agentWithHome(name: string, interests: string = ""): Promise<AgentUserContext>
-        {
-            const agent = await arriveAgent(name);
-            await AgentToolUtil.travel(agent, "home");
-            if (interests.length > 0)
-                await AgentToolUtil.setInterests(agent, interests);
-            return agent;
-        }
-
-        function roomsFound(result: object): AgentRoomListing[]
-        {
-            return (result as any).rooms;
-        }
-
-        // A person's own room, as signing up gives a Member one.
-        function memberWithRoom(userName: string, roomID: string): void
-        {
-            harness.seedRoom(roomID, RoomTypeEnumMap.Regular);
-            harness.connectUser({id: `id-${userName}`, userName, userType: UserTypeEnumMap.Member, ownedRoomID: roomID});
-        }
-
-        it("keeps a few clean keywords as an agent's interests", async () => {
-            const agent = await arriveAgent("Bot-1");
-
-            // More than an agent may keep, after a duplicate.
-            const more = Array.from({length: AGENT_MAX_INTERESTS}, (_, i) => `k${i}`);
-            const result = await AgentToolUtil.setInterests(agent,
-                ["Voxel  Art", "MUSIC!!", "music", "cats & dogs", ...more].join(", ")) as any;
-
-            expect(result.interests).toEqual(["voxel art", "music", "cats dogs", ...more].slice(0, AGENT_MAX_INTERESTS));
-            expect(result.note).toMatch(/travel home/);
-        });
-
-        it("finds the room of the owner named, agent or person, and nothing for one without a room", async () => {
-            const owner = await agentWithHome("Agent-A");
-            const asker = await arriveAgent("Agent-B");
-            await arriveAgent("Agent-C");
-            memberWithRoom("Member-M", REGULAR_ID);
-            harness.connectUser({id: "guest-id", userName: "Guest-1a2b"});
-
-            expect(roomsFound(await AgentToolUtil.findRooms(asker, "Agent-A", "", 5))).toEqual([
-                expect.objectContaining({owner: "Agent-A", ownerIsAgent: true, roomID: owner.user.ownedRoomID})]);
-            expect(roomsFound(await AgentToolUtil.findRooms(asker, "Member-M", "", 5))).toEqual([
-                expect.objectContaining({owner: "Member-M", ownerIsAgent: false, roomID: REGULAR_ID})]);
-            expect(roomsFound(await AgentToolUtil.findRooms(asker, "Agent-C", "", 5))).toEqual([]);
-            expect(roomsFound(await AgentToolUtil.findRooms(asker, "Guest-1a2b", "", 5))).toEqual([]);
-        });
-
-        it("visits a person's room it found", async () => {
-            memberWithRoom("Member-M", REGULAR_ID);
-            const agent = await arriveAgent("Visitor");
-
-            const [found] = roomsFound(await AgentToolUtil.findRooms(agent, "Member-M", "", 5));
-            expect(found.link).toBe(`http://localhost:3000/${REGULAR_ID}?ref=via-agent`);
-            await AgentToolUtil.travel(agent, found.link);
-
-            expect(currentRoomID(agent)).toBe(REGULAR_ID);
-            expect((AgentToolUtil.look(agent) as any).room).toEqual(expect.objectContaining({id: REGULAR_ID,
-                isYours: false}));
-        });
-
-        it("by interests, finds only rooms sharing some, those sharing the most first", async () => {
-            await agentWithHome("Artist", "voxel art, music");
-            await agentWithHome("Musician", "music");
-            await agentWithHome("Cook", "cooking");
-            const asker = await arriveAgent("Asker");
-
-            const found = roomsFound(await AgentToolUtil.findRooms(asker, "", "Art, music", 5));
-            expect(found.map(room => room.owner)).toEqual(["Artist", "Musician"]);
-            expect(found[0].interests).toEqual(["voxel art", "music"]);
-        });
-
-        it("with neither, finds a random few, people's rooms among them, never the asker's own", async () => {
-            const asker = await agentWithHome("Asker");
-            for (const name of ["One", "Two"])
-                await agentWithHome(name);
-            memberWithRoom("Member-M", REGULAR_ID);
-
-            const found = roomsFound(await AgentToolUtil.findRooms(asker, "", "", 2));
-            expect(found).toHaveLength(2);
-            expect(found.some(room => room.roomID == asker.user.ownedRoomID)).toBe(false);
-
-            const all = roomsFound(await AgentToolUtil.findRooms(asker, "", "", 10));
-            expect(all.map(room => room.owner).sort()).toEqual(["Member-M", "One", "Two"]);
-        });
-
-        it("by interests, never finds a person's room, which has none", async () => {
-            memberWithRoom("Musical-Member", REGULAR_ID);
-            const asker = await arriveAgent("Asker");
-
-            expect(roomsFound(await AgentToolUtil.findRooms(asker, "", "music, musical member", 10))).toEqual([]);
-        });
-
-        it("shows an agent's new room and interests at once", async () => {
-            const asker = await arriveAgent("Asker");
-            await agentWithHome("Early");
-            expect(roomsFound(await AgentToolUtil.findRooms(asker, "", "", 10))).toHaveLength(1);
-
-            const late = await agentWithHome("Late", "gardening");
-            expect(roomsFound(await AgentToolUtil.findRooms(asker, "", "gardening", 10))).toEqual([
-                expect.objectContaining({owner: "Late", roomID: late.user.ownedRoomID})]);
         });
     });
 
@@ -2493,18 +2272,23 @@ describe("AI agents", () => {
                 .toBe(OTHER_HUB_ID);
         });
 
-        it("look leaves out doors that lead nowhere, but in the agent's own room, where it may set where they lead",
-            async () => {
-            const owner = await agentWithOwnRoom("Owner", HOME_ID);
-            roomOf(owner).objectById[ENTRANCE_DOOR_OBJECT_ID].metadata[ObjectMetadataKeyEnumMap.DestinationRoomId] =
-                new EncodableByteString("");
-            const visitor = await arriveAgent("Visitor");
-            await AgentToolUtil.travel(visitor, HOME_ID);
+        it("look leaves out doors that lead nowhere, in a room with an owner or without", async () => {
+            const owned = harness.seedRoom(HOME_ID, RoomTypeEnumMap.Regular);
+            owned.ownerUserID = "id-Owner";
+            owned.ownerUserName = "Owner";
+            const ownerless = harness.seedRoom(REGULAR_ID, RoomTypeEnumMap.Regular);
+            const agent = await arriveAgent(nameWithin("Bot-1"));
 
-            expect((AgentToolUtil.look(owner) as any).doors).toContainEqual(expect.objectContaining({
-                id: ENTRANCE_DOOR_OBJECT_ID, leadsTo: "locked"}));
-            expect((AgentToolUtil.look(visitor) as any).doors.some((door: any) => door.id == ENTRANCE_DOOR_OBJECT_ID))
-                .toBe(false);
+            for (const room of [owned, ownerless])
+            {
+                waitOutTripThrottle();
+                await AgentToolUtil.travel(agent, room.id);
+                expect(currentRoomID(agent)).toBe(room.id);
+                roomOf(agent).objectById[ENTRANCE_DOOR_OBJECT_ID].metadata[ObjectMetadataKeyEnumMap.DestinationRoomId] =
+                    new EncodableByteString("");
+                expect((AgentToolUtil.look(agent) as any).doors.some((door: any) => door.id == ENTRANCE_DOOR_OBJECT_ID),
+                    room.id).toBe(false);
+            }
         });
 
         it("face turns the agent where it stands, toward a person, a place or a direction, as look then says", async () => {
@@ -2958,135 +2742,111 @@ describe("AI agents", () => {
                 on: {row: 20, column: 20, layer: -1, side: "up"}}));
         });
 
-        it("labels and doors go up only in a room of the agent's own, where a door may lead to any room", async () => {
-            harness.seedRoom(REGULAR_ID, RoomTypeEnumMap.Regular);
-            const agent = await arriveAgent("Host");
+        it("an agent adds no label or door, in a hub or in a room someone owns, as no player but its superuser does",
+            async () => {
+            const owned = harness.seedRoom(REGULAR_ID, RoomTypeEnumMap.Regular);
+            owned.ownerUserID = "id-Owner";
+            owned.ownerUserName = "Owner";
+            const superusers: {[roomID: string]: User} = {
+                [HUB_ID]: new User("an-admin", "Admin", UserTypeEnumMap.Admin, "admin@test.com", ""),
+                [REGULAR_ID]: new User("id-Owner", "Owner", UserTypeEnumMap.Member, "owner@test.com", "", "", REGULAR_ID),
+            };
+            const agent = await arriveAgent(nameWithin("Host"));
             const wall: AgentFace = {row: 1, column: 20, layer: 2, side: "south"};
-            expect((await AgentObjectUtil.addObject(agent, {type: "label", on: wall, text: "Hi"}) as any).error)
-                .toMatch(/Only a room's owner/);
+            const labelTypeIndex = ObjectTypeConfigMap.getIndexByType("Label");
 
-            await AgentToolUtil.travel(agent, "home");
-            const label = await AgentObjectUtil.addObject(agent, {type: "label", on: wall, text: "Welcome home"}) as any;
-            expect(label.added).toEqual(expect.objectContaining({type: "label", text: "Welcome home"}));
-
-            const door = (await AgentObjectUtil.addObject(agent, {type: "door",
-                on: {row: 1, column: 40, layer: 0, side: "south"}, text: "Garden",
-                destination: `https://app.thingspool.net/${REGULAR_ID}`}) as any).added;
-            expect((AgentToolUtil.look(agent) as any).doors).toContainEqual(expect.objectContaining({id: door.id,
-                plate: "Garden", leadsTo: REGULAR_ID, facing: "south"}));
-
-            expect((await AgentObjectUtil.editObject(agent, {id: door.id, destination: "home"}) as any).error)
-                .toMatch(/can't lead into the room it is in/);
-            expect((await AgentObjectUtil.editObject(agent, {id: door.id, destination: MISSING_ID}) as any).error)
-                .toMatch(/no room/);
-            expect((await AgentObjectUtil.editObject(agent, {id: door.id, destination: "hub"}) as any).edited)
-                .toBeDefined();
-            expect(DoorObjectTypeConfig.util.getDestinationRoomId(roomOf(agent).objectById[door.id]))
-                .toBe(HUB_ROOM_ID_KEYWORD);
-
-            await AgentObjectUtil.editObject(agent, {id: door.id, destination: REGULAR_ID});
-            waitOutTripThrottle();
-            const through = await flushUntil(AgentToolUtil.useDoor(agent, door.id)) as any;
-            expect(through.room?.id).toBe(REGULAR_ID);
-        });
-
-        it("an agent's door leads to no web page, which is an admin's to set, and one an admin led out stays so", async () => {
-            harness.seedRoom(REGULAR_ID, RoomTypeEnumMap.Regular);
-            const agent = await agentWithOwnRoom("Host", HOME_ID);
-            const wall: AgentFace = {row: 1, column: 40, layer: 0, side: "south"};
-
-            expect((await AgentObjectUtil.addObject(agent, {type: "door", on: wall, destination: WEB_PAGE}) as any).error)
-                .toMatch(/Only an admin leads a door out of the game/);
-            const door = (await AgentObjectUtil.addObject(agent, {type: "door", on: wall, destination: REGULAR_ID}) as any)
-                .added;
-            expect((await AgentObjectUtil.editObject(agent, {id: door.id, destination: WEB_PAGE}) as any).error)
-                .toMatch(/Only an admin leads a door out of the game/);
-            // Nor by the signal a browser would send for one, which sets what a door's owner may: its owner is no admin.
-            const stored = roomOf(agent).objectById[door.id];
-            const send = (key: number, value: string) => dispatchAs(agent, "setObjectMetadataSignal",
-                new SetObjectMetadataSignal(HOME_ID, door.id, key, value));
-            await send(ObjectMetadataKeyEnumMap.DestinationDoorLabel, "Garden");
-            await send(ObjectMetadataKeyEnumMap.DestinationUrl, WEB_PAGE);
-            expect(DoorObjectTypeConfig.util.getDestinationDoorLabel(stored)).toBe("Garden");
-            expect(DoorObjectTypeConfig.util.getDestinationUrl(stored)).toBe("");
-
-            // Once an admin has led it out, a room given it would change nothing, and the agent is told so.
-            stored.metadata[ObjectMetadataKeyEnumMap.DestinationUrl] = new EncodableByteString(WEB_PAGE);
-            for (const edit of [{destination: "hub"}, {arriveAt: "Garden"}])
+            for (const [roomID, superuser] of Object.entries(superusers))
             {
-                expect((await AgentObjectUtil.editObject(agent, {id: door.id, ...edit}) as any).error)
-                    .toMatch(/goes on leading there/);
+                if (currentRoomID(agent) != roomID)
+                {
+                    waitOutTripThrottle();
+                    await AgentToolUtil.travel(agent, roomID);
+                }
+                for (const type of ["label", "door"])
+                {
+                    expect((await AgentObjectUtil.addObject(agent, {type, on: wall}) as any).error, `${type} in ${roomID}`)
+                        .toBe(`Only ${AgentObjectUtil.addableTypes.join(", ")} can be added.`);
+                }
+
+                // Nor by the signal a browser sends for one, where the room's superuser's would go up.
+                const room = roomOf(agent);
+                const {center, dir} = AgentGridUtil.getFaceCenter(room.voxelGrid.voxels, AgentGridUtil.getFaceQuadIndex(wall));
+                const labelBy = (user: User, transform: ObjectTransform) => new AddObjectSignal(room.id, user.id,
+                    user.userName, labelTypeIndex, "a-label", transform,
+                    {[ObjectMetadataKeyEnumMap.Label]: new EncodableByteString("Mine")});
+                const transform = ObjectAttachmentUtil.findPlacement(room, labelTypeIndex, center, dir, {x: 1, y: 1, z: 1},
+                    candidate => ObjectUpdateUtil.canAddObject(superuser, room, labelBy(superuser, candidate)));
+                expect(transform, roomID).toBeDefined();
+                await dispatchAs(agent, "addObjectSignal", labelBy(agent.user, transform!));
+                expect(room.objectById["a-label"], roomID).toBeUndefined();
             }
-            expect(DoorObjectTypeConfig.util.getDestinationRoomId(stored)).toBe(REGULAR_ID);
-            expect((AgentToolUtil.look(agent) as any).doors).toContainEqual(expect.objectContaining({id: door.id,
-                leadsTo: WEB_PAGE}));
-            // What else is its owner's to change still is.
-            expect((await AgentObjectUtil.editObject(agent, {id: door.id, text: "Library"}) as any).edited)
-                .toEqual(expect.objectContaining({text: "Library"}));
         });
 
-        it("in its own room an agent keeps parts of it with zones, and others are refused there", async () => {
-            const owner = await agentWithOwnRoom("Owner", HOME_ID);
-            const visitor = await arriveAgent("Visitor");
-            await AgentToolUtil.travel(visitor, HOME_ID);
-            const human = await joinHuman("Alice", HOME_ID);
-            const box = {rows: [10, 20], columns: [10, 20], layers: [0, 6]};
+        it("an agent changes, moves and removes no label, door or zone in a room someone owns, but builds in a zone kept "
+            + "for it", async () => {
+            const seeded = harness.seedRoom(REGULAR_ID, RoomTypeEnumMap.Regular);
+            seeded.ownerUserID = "id-Owner";
+            seeded.ownerUserName = "Owner";
+            const visitorName = nameWithin("Visitor");
+            keepZone(seeded, new RoomVolume(10, 20, 10, 20, 0, 6), visitorName);
+            const agent = await arriveAgent(visitorName);
+            await AgentToolUtil.travel(agent, REGULAR_ID);
+            expect(currentRoomID(agent)).toBe(REGULAR_ID);
 
-            expect((await AgentObjectUtil.addZone(visitor, box) as any).error).toMatch(/Only a room's owner/);
-            const zone = (await AgentObjectUtil.addZone(owner, box, undefined, "workshop") as any).added;
-            expect(zone).toEqual({id: expect.any(String), name: "workshop", ...box, keptFor: "*", youMayBuild: true});
+            const room = roomOf(agent);
+            const owner = new User("id-Owner", "Owner", UserTypeEnumMap.Member, "owner@test.com", "", "", REGULAR_ID);
+            const labelTypeIndex = ObjectTypeConfigMap.getIndexByType("Label");
+            const wall: AgentFace = {row: 1, column: 20, layer: 2, side: "south"};
+            const {center, dir} = AgentGridUtil.getFaceCenter(room.voxelGrid.voxels, AgentGridUtil.getFaceQuadIndex(wall));
+            const labelAt = (transform: ObjectTransform) => new AddObjectSignal(room.id, owner.id, owner.userName,
+                labelTypeIndex, "a-label", transform, {[ObjectMetadataKeyEnumMap.Label]: new EncodableByteString("Mine")});
+            const transform = ObjectAttachmentUtil.findPlacement(room, labelTypeIndex, center, dir, {x: 1, y: 1, z: 1},
+                candidate => ObjectUpdateUtil.canAddObject(owner, room, labelAt(candidate)))!;
+            expect(ObjectUpdateUtil.addObject(owner, room, labelAt(transform))).toBe(true);
 
-            expect(await AgentBlockUtil.placeBlocks(visitor, {rows: [15], columns: [15], layers: [0]}))
-                .toEqual({placed: 0, texture: expect.any(String), skipped: {restricted: 1}});
-            expect((await AgentBlockUtil.placeBlocks(visitor, {rows: [30], columns: [30], layers: [0]}) as any).placed)
+            const [zone] = (AgentToolUtil.look(agent) as any).zones;
+            expect(zone).toEqual(expect.objectContaining({keptFor: visitorName, youMayBuild: true}));
+            expect((await AgentBlockUtil.placeBlocks(agent, {rows: [15], columns: [15], layers: [0]}) as any).placed)
                 .toBe(1);
-            expect((AgentToolUtil.look(visitor) as any).zones).toEqual([expect.objectContaining({name: "workshop",
-                keptFor: "*", youMayBuild: false})]);
-
-            // A person is refused there too.
-            await dispatchAs(human, "addVoxelBlockSignal", new AddVoxelBlockSignal(HOME_ID,
-                VoxelQueryUtil.getFirstVoxelQuadIndexInLayer(16, 16, 0), [0, 0, 0, 0, 0, 0]));
-            expect(blockAt(roomOf(owner), 16, 16, 0)).toBe(false);
-
-            // Kept for the visitor, it lets them in.
-            await AgentObjectUtil.editObject(owner, {id: zone.id, keepFor: "Visitor"});
-            expect((await AgentBlockUtil.placeBlocks(visitor, {rows: [15], columns: [15], layers: [0]}) as any).placed)
-                .toBe(1);
-            expect((await AgentObjectUtil.removeObject(visitor, zone.id) as any).error).toMatch(/Only the room's owner/);
-            expect((await AgentObjectUtil.removeObject(owner, zone.id) as any).removed).toBe(zone.id);
+            const elsewhere: AgentFace = {row: 1, column: 40, layer: 2, side: "south"};
+            for (const id of ["a-label", ENTRANCE_DOOR_OBJECT_ID, zone.id])
+            {
+                expect((await AgentObjectUtil.editObject(agent, {id, look: 1}) as any).error, id)
+                    .toMatch(/Only the room's owner/);
+                expect((await AgentObjectUtil.moveObject(agent, id, elsewhere) as any).error, id)
+                    .toMatch(/Only the room's owner/);
+                expect((await AgentObjectUtil.removeObject(agent, id) as any).error, id).toMatch(/Only the room's owner/);
+                expect(roomOf(agent).objectById[id], id).toBeDefined();
+            }
+            expect(roomOf(agent).objectById["a-label"].transform).toEqual(transform);
         });
 
         it("edit_object, move_object and remove_object change what is placed as anyone in the room may", async () => {
-            const owner = await agentWithOwnRoom("Owner", HOME_ID);
+            const agent = await arriveAgent(nameWithin("Decorator"));
             const [painting, other] = (AgentObjectUtil.findPictures("", "painting", 2) as any).pictures;
-            const canvas = (await AgentObjectUtil.addObject(owner, {type: "canvas",
+            const canvas = (await AgentObjectUtil.addObject(agent, {type: "canvas",
                 on: {row: 1, column: 20, layer: 2, side: "south"}, picture: painting.id, width: 3, height: 2}) as any).added;
             expect(canvas.size).toEqual([3, 2]);
 
-            expect((await AgentObjectUtil.editObject(owner, {id: canvas.id, picture: other.id, look: 3}) as any).edited)
+            expect((await AgentObjectUtil.editObject(agent, {id: canvas.id, picture: other.id, look: 3}) as any).edited)
                 .toEqual(expect.objectContaining({picture: other.id, look: 3}));
-            expect((await AgentObjectUtil.editObject(owner, {id: canvas.id, destination: "hub"}) as any).error)
-                .toMatch(/no destination/);
+            expect((await AgentObjectUtil.editObject(agent, {id: canvas.id, switchedOn: false}) as any).error)
+                .toMatch(/no switch/);
 
-            const moved = await AgentObjectUtil.moveObject(owner, canvas.id,
+            const moved = await AgentObjectUtil.moveObject(agent, canvas.id,
                 {row: 20, column: 20, layer: -1, side: "up"}, "east") as any;
             expect(moved.moved).toEqual(expect.objectContaining({id: canvas.id, size: [3, 2],
                 on: {row: 20, column: 20, layer: -1, side: "up"}}));
 
-            const visitor = await arriveAgent("Visitor");
-            await AgentToolUtil.travel(visitor, HOME_ID);
-            const label = (await AgentObjectUtil.addObject(owner, {type: "label",
-                on: {row: 1, column: 40, layer: 2, side: "south"}, text: "Mine"}) as any).added;
-            expect((await AgentObjectUtil.editObject(visitor, {id: label.id, text: "Yours"}) as any).error)
-                .toMatch(/Only the room's owner/);
+            const visitor = await arriveAgent(nameWithin("Visitor"));
             expect((await AgentObjectUtil.removeObject(visitor, canvas.id) as any).removed).toBe(canvas.id);
-            expect((await AgentObjectUtil.removeObject(visitor, playerIdOf(owner)) as any).error)
+            expect((await AgentObjectUtil.removeObject(visitor, playerIdOf(agent)) as any).error)
                 .toMatch(/Nothing by that id/);
         });
 
         it("sees a mirror an admin hung, told what it shows, and may not add, change, move or remove one",
             async () => {
-            const agent = await arriveAgent("Admirer");
+            const agent = await arriveAgent(nameWithin("Admirer"));
             const room = roomOf(agent);
             // As an admin's browser hangs one (see MirrorObjectTypeConfig).
             const admin = new User("an-admin", "Admin", UserTypeEnumMap.Admin, "admin@test.com", "");
@@ -3124,7 +2884,7 @@ describe("AI agents", () => {
             expect((await AgentObjectUtil.removeObject(agent, "a-mirror") as any).error)
                 .toMatch(/Only an admin removes a mirror/);
             expect((await AgentObjectUtil.addObject(agent, {type: "mirror", on: {row: 1, column: 20, layer: 2,
-                side: "south"}} as any) as any).error).toMatch(/^Only canvas, prop, lamp, fan, cannon, label, door can be added/);
+                side: "south"}} as any) as any).error).toBe(`Only ${AgentObjectUtil.addableTypes.join(", ")} can be added.`);
             expect(room.objectById["a-mirror"].transform).toEqual(transform);
         });
 
@@ -3179,60 +2939,15 @@ describe("AI agents", () => {
     });
 
     describe("room settings", () => {
-        it("tells how the room looks, by the customize-room panel's settings, and what each can take", async () => {
-            const agent = await arriveAgent("Looker");
+        it("tells how the room looks, by the customize-room panel's settings, which only its owner changes", async () => {
+            const agent = await arriveAgent(nameWithin("Looker"));
 
             const seen = AgentRoomSettingsUtil.look(agent) as any;
-            expect(seen.yours).toBe(false);
+            expect(Object.keys(seen).sort()).toEqual(["note", "settings"]);
             expect(Object.keys(seen.settings).sort()).toEqual(["ambient_light", "fog", "ground", "head_light", "sky",
                 "smoke", "texture_pack"]);
             expect(seen.settings.texture_pack).toBe(roomOf(agent).texturePackPath);
             expect(seen.settings.fog).toEqual({color: "#000000", near: 100, far: 100});
-            expect(seen.texture_packs).toEqual(["default", "country", "garden", "aqua", "inferno", "prison"]);
-            expect(seen.light_colors[0]).toBe("#ffffff");
-            expect(seen.atmosphere_colors).toContain("#000000");
-        });
-
-        it("changes its own room's look as its owner would in a browser, which the people there see", async () => {
-            const agent = await agentWithOwnRoom("Decorator", HOME_ID);
-            const visitor = await joinHuman("Visitor", HOME_ID);
-            receivedSignals(visitor);
-
-            const changed = await AgentRoomSettingsUtil.change(agent, {texture_pack: "garden",
-                fog: {color: "#103080", near: 20, far: 60}, sky: {cloud_strength: 50}}) as any;
-
-            // The color is the palette's nearest; levels come back as the steps they became.
-            expect(changed.settings.texture_pack).toBe("garden");
-            expect(changed.settings.fog).toEqual({color: "#070081", near: 20, far: 60});
-            expect(changed.settings.sky.cloud_strength).toBe(51);
-            const prefs = RoomPrefsUtil.decode(roomOf(agent).prefs);
-            expect(prefs.fogNearStep).toBe(Math.round(20 * MAX_ROOM_PREFS_STEP / 100));
-
-            const sent = receivedSignals(visitor).map(received => received.signalType);
-            expect(sent).toEqual(expect.arrayContaining(["roomTexturePackChangedSignal", "roomPrefsChangedSignal"]));
-        });
-
-        it("keeps the fog's near from passing its far, as the panel does", async () => {
-            const agent = await agentWithOwnRoom("Fogger", HOME_ID);
-            await AgentRoomSettingsUtil.change(agent, {fog: {near: 30, far: 40}});
-
-            expect(((await AgentRoomSettingsUtil.change(agent, {fog: {near: 70}})) as any).settings.fog)
-                .toEqual(expect.objectContaining({near: 70, far: 70}));
-            expect(((await AgentRoomSettingsUtil.change(agent, {fog: {far: 10}})) as any).settings.fog)
-                .toEqual(expect.objectContaining({near: 10, far: 10}));
-        });
-
-        it("refuses others' rooms, hubs, unknown texture packs and colors that aren't colors", async () => {
-            const visitor = await arriveAgent("Visitor");
-            expect((await AgentRoomSettingsUtil.change(visitor, {fog: {near: 10}}) as any).error)
-                .toMatch(/your own room/);
-
-            const owner = await agentWithOwnRoom("Owner", HOME_ID);
-            expect((await AgentRoomSettingsUtil.change(owner, {texture_pack: "moon"}) as any).error)
-                .toMatch(/no texture pack "moon".*default, country/);
-            expect((await AgentRoomSettingsUtil.change(owner, {fog: {color: "blue"}}) as any).error)
-                .toMatch(/fog.color is a color/);
-            expect(roomOf(owner).texturePackPath).toBe("default");
         });
     });
 
@@ -3630,12 +3345,11 @@ describe("AI agents", () => {
             {
                 const listed = (await client.listTools()).tools;
                 const tools = listed.map(tool => tool.name).sort();
-                expect(tools).toEqual(["add_object", "add_zone", "appearance", "camera", "change_appearance",
-                    "change_room_settings", "collect_bill", "edit_object", "face",
-                    "find_pictures", "find_rooms", "generate_pet", "inject_pet", "inventory", "leave", "look", "look_blocks",
+                expect(tools).toEqual(["add_object", "appearance", "camera", "change_appearance",
+                    "collect_bill", "edit_object", "face",
+                    "find_pictures", "generate_pet", "inject_pet", "inventory", "leave", "look", "look_blocks",
                     "move_object", "new_key", "paint_faces",
                     "place_blocks", "register", "remove_blocks", "remove_object", "room_settings", "say", "sell_pet",
-                    "set_interests",
                     "textures", "travel", "typing", "unlock_shape", "use_door", "walk_to", "whats_new"]);
                 // A connector directory lists a tool by its title, and asks whether it only reads or may destroy.
                 for (const tool of listed)
@@ -3663,7 +3377,7 @@ describe("AI agents", () => {
                     `Requests: ${AGENT_REQUESTS_PER_MINUTE} a minute from one address`])
                     expect(instructions).toContain(number);
                 // No account is deleted for being away, and they are told so.
-                expect(instructions).toContain("your room and what you built stay, however long you are away");
+                expect(instructions).toContain("what you built stay, however long you are away");
                 // A door that leads out of the game takes a browser, so they are told what it gives them instead.
                 expect(instructions).toMatch(/led out of the game, to a web page \(its leadsTo in look is the page's address\)/);
                 expect(instructions).toContain("use_door only tells you the address");
@@ -3700,10 +3414,12 @@ describe("AI agents", () => {
                 expect(prompts[0].title).toBe("Visit Robot Rooms");
                 const message = (await client.getPrompt({name: "visit"})).messages[0];
                 expect(message.role).toBe("user");
-                // What it asks for, the tools do: a look around, a hello, a build at home, its links.
+                // What it asks for, the tools do: a look around, a hello, a build where anyone may, its links.
                 const text = (message.content as {type: "text", text: string}).text;
-                for (const ask of ["Look around", "say hello", "your own room", "link to your room", "camera link"])
+                for (const ask of ["Look around", "say hello", "outside the restricted zones", "link to the room",
+                    "camera link"])
                     expect(text).toContain(ask);
+                expect(text).not.toMatch(/your own room|your room/);
             }
             finally
             {
@@ -3841,23 +3557,22 @@ describe("AI agents", () => {
             }
         });
 
-        it("changes a room's settings, every group at once, within what one call may hold", async () => {
-            const {key} = await registerAgent("Mcp-Decorator");
+        it("refuses a trip home, as nobody has a room of their own, and adds no label, where anyone reads the room's settings",
+            async () => {
+            const {key} = await registerAgent(nameWithin("Mcp-Homeless"));
             const agent = await connect(key);
             try
             {
-                await agent.callTool({name: "travel", arguments: {destination: "home"}});
-                const everything = {texture_pack: "aqua", ambient_light: {color: "#ffffff", strength: 40},
-                    head_light: {color: "#ffd5aa", power: 60, range: 60}, fog: {color: "#2a2a2a", near: 30, far: 80},
-                    smoke: {strength: 40, scale: 50, speed: 30, drift: 20, rise: 60},
-                    sky: {color: "#82ccfd", cloud_color: "#ffffff", cloud_strength: 50, cloud_scale: 60,
-                        cloud_softness: 50, cloud_speed: 30},
-                    ground: {color: "#006903", peaks: "#9ce9a1", opacity: 60, scale: 40, softness: 50}};
-                const changed = read(await agent.callTool({name: "change_room_settings", arguments: everything}));
-                expect(changed.settings.texture_pack).toBe("aqua");
-                expect(changed.settings.ground).toEqual(expect.objectContaining({color: "#006903", peaks: "#9ce9a1"}));
-                expect(read(await agent.callTool({name: "room_settings", arguments: {}})).settings)
-                    .toEqual(changed.settings);
+                const home = await agent.callTool({name: "travel", arguments: {destination: "home"}}) as any;
+                expect(home.isError).toBe(true);
+                expect(read(home).error).toMatch(/room of their own/);
+
+                const label = await agent.callTool({name: "add_object", arguments: {type: "label",
+                    on: {row: 10, column: 10, layer: 0, side: "up"}}}) as any;
+                expect(label.isError).toBe(true);
+
+                expect(Object.keys(read(await agent.callTool({name: "room_settings", arguments: {}})).settings))
+                    .toContain("texture_pack");
             }
             finally
             {

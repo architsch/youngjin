@@ -7,17 +7,14 @@ import ImageMapUtil from "../../../shared/graphics/image/util/imageMapUtil";
 import PictureSearchUtil from "../../../shared/graphics/image/util/pictureSearchUtil";
 import PreEncodedCompositionIndexMap from "../../../shared/graphics/mesh/composition/maps/preEncodedCompositionIndexMap";
 import CompositionMetadataUtil from "../../../shared/graphics/mesh/composition/util/compositionMetadataUtil";
-import { DOOR_FOOTPRINT_WIDTH } from "../../../shared/graphics/mesh/composition/types/compositionConstants/doorCompositionConstants";
 import ObjectCategoryConfigMap from "../../../shared/object/maps/objectCategoryConfigMap";
 import ObjectTypeConfigMap from "../../../shared/object/maps/objectTypeConfigMap";
 import AddObjectSignal from "../../../shared/object/types/addObjectSignal";
-import { DoorTypeEnumMap } from "../../../shared/object/types/doorType";
 import { ObjectMetadata } from "../../../shared/object/types/objectMetadata";
 import { ObjectMetadataKeyEnumMap } from "../../../shared/object/types/objectMetadataKey";
 import ObjectTransform from "../../../shared/object/types/objectTransform";
 import CanvasObjectTypeConfig, {
     CANVAS_IMAGE_SUBFOLDER } from "../../../shared/object/types/objectTypeConfig/canvasObjectTypeConfig";
-import DoorObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/doorObjectTypeConfig";
 import FanObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/fanObjectTypeConfig";
 import { CANNON_FIRE_INTERVAL_SECONDS, CANNON_MAX_RANGE, CANNON_MIN_RANGE,
     CANNON_SHOTS_IN_A_ROW } from "../../../shared/object/types/objectTypeConfig/cannonObjectTypeConfig";
@@ -35,7 +32,6 @@ import RemoveObjectSignal from "../../../shared/object/types/removeObjectSignal"
 import SetObjectMetadataSignal from "../../../shared/object/types/setObjectMetadataSignal";
 import SetObjectTransformSignal from "../../../shared/object/types/setObjectTransformSignal";
 import LabelTextUtil from "../../../shared/object/util/labelTextUtil";
-import MessageLinkUtil from "../../../shared/object/util/messageLinkUtil";
 import PetIdentityUtil from "../../../shared/object/util/petIdentityUtil";
 import PetOwnerUtil from "../../../shared/object/util/petOwnerUtil";
 import HelperBehaviorUtil from "../../../shared/object/util/helperBehaviorUtil";
@@ -46,17 +42,13 @@ import ObjectUpdateUtil from "../../../shared/object/util/objectUpdateUtil";
 import QuarterTurnsUtil from "../../../shared/object/util/quarterTurnsUtil";
 import Room from "../../../shared/room/types/room";
 import RoomValidationUtil from "../../../shared/room/util/roomValidationUtil";
-import { DIR_VEC_BY_NAME, HUB_ROOM_ID_KEYWORD, OBJECT_USER_NAME_MAX_LENGTH, UNIT_VEC3, VOXEL_CELL_SIZE,
+import { DIR_VEC_BY_NAME, UNIT_VEC3, VOXEL_CELL_SIZE,
     ZONE_USER_NAME_FOR_NOBODY } from "../../../shared/system/sharedConstants";
 import User from "../../../shared/user/types/user";
 import RestrictedZoneUtil from "../../../shared/voxel/util/restrictedZoneUtil";
 import VoxelQueryUtil from "../../../shared/voxel/util/voxelQueryUtil";
-import StringUtil from "../../../shared/math/util/stringUtil";
-import DBRoomUtil from "../../db/util/dbRoomUtil";
-import ServerRoomManager from "../../room/serverRoomManager";
 import { AGENT_LOOK_MAX_OBJECTS, IS_PUBLIC_SITE } from "../../system/serverConstants";
 import AgentBudgetUtil from "./agentBudgetUtil";
-import AgentBox from "../types/agentBox";
 import AgentFace from "../types/agentFace";
 import AgentObjectEdit from "../types/agentObjectEdit";
 import AgentObjectRequest from "../types/agentObjectRequest";
@@ -71,19 +63,14 @@ const NOTHING_BY_THAT_ID = "Nothing by that id is here (look lists what is).";
 const STILL_NPC_NOTE = "A character nobody plays, named by its text: it stands still and says nothing.";
 const MIRROR_ADMIN_NOTE = "Only an admin changes one.";
 
-// What agents may add, by the names they give the types. NPCs, with how a helper is played (its BehaviorPrefs), and
-// mirrors are an admin's alone (see NpcObjectTypeConfig, MirrorObjectTypeConfig), and no agent is one. So is the web
-// page a door leads out of the game to (see ObjectMetadataEntryMap): an agent's door leads to a room.
-const ADDABLE_OBJECT_TYPES = ["Canvas", "Prop", "Lamp", "Fan", "Cannon", "Label", "Door"];
+// What agents may add, by the names they give the types: what any player may. Doors, labels and zones are a room's
+// superuser's, and NPCs and mirrors an admin's (see RoomValidationUtil): no agent is either, nor owns a room.
+const ADDABLE_OBJECT_TYPES = ["Canvas", "Prop", "Lamp", "Fan", "Cannon"];
 // The types whose look is chosen, by its number among their pre-encoded looks (a lamp's follows its size).
 const LOOK_CHOOSING_OBJECT_TYPES = ["Canvas", "Label", "Door"];
 
 // The picture map's subfolder of each kind of picture.
 const PICTURE_SUBFOLDERS: {[kind: string]: string} = {painting: CANVAS_IMAGE_SUBFOLDER, object: PROP_IMAGE_SUBFOLDER};
-
-// What a new label says until it is written on, as a browser's (see ObjectPlacementUtil).
-const NEW_LABEL_TEXT = "Label";
-const NEW_ZONE_NAME = "zone";
 
 // How many of a picture's keywords describe it, which come first.
 const PICTURE_DESCRIPTION_WORDS = 3;
@@ -115,14 +102,10 @@ const CANNON_TURNS_ITSELF = "A working cannon turns itself, after whoever is nea
     + "fired its last ball.";
 const ONLY_SCRAP_TURNS = "Only a cannon's scrap turns this way. A picture on a floor or ceiling turns its top toward "
     + "the side move_object's top names.";
-const ONLY_ADMIN_LEADS_OUT = "Only an admin leads a door out of the game, to a web page. Yours leads to \"hub\", "
-    + "\"home\" (once you have a room), or a room's id or link.";
-const WEB_PAGE_DOOR_STAYS = "An admin made this door lead out of the game, to a web page (look gives its address as "
-    + "leadsTo), and it goes on leading there whatever room it is given: only an admin changes that.";
 
-// What an agent places and arranges: canvases, props, lamps, fans, and (in a room of its own) labels, doors and
-// restricted zones. Each change is sent as the signal a browser sends for a person's, so it passes the same checks
-// (see ObjectUpdateUtil); what they would refuse is refused here first, saying why.
+// What an agent places and arranges: canvases, props, lamps, fans and cannons. Each change is sent as the signal a
+// browser sends for a person's, so it passes the same checks (see ObjectUpdateUtil); what they would refuse is refused
+// here first, saying why.
 const AgentObjectUtil =
 {
     addableTypes: ADDABLE_OBJECT_TYPES.map(objectType => objectType.toLowerCase()),
@@ -178,9 +161,6 @@ const AgentObjectUtil =
         if (spent != undefined)
             return {error: spent};
 
-        if ((objectType == "Door" || objectType == "Label") && !RoomValidationUtil.isRoomSuperuser(user, room))
-            return {error: "Only a room's owner places doors and labels in it (in a hub, nobody may). Your own room is "
-                + "yours: travel home."};
         const full = describeFull(room, objectTypeIndex);
         if (full != undefined)
             return {error: full};
@@ -197,14 +177,14 @@ const AgentObjectUtil =
         if (!ObjectAttachmentUtil.allowsFacing(objectTypeIndex, dir))
             return {error: describeFacings(objectTypeIndex)};
 
-        const made = await makeContent(ctx, room, objectType, request, dir);
+        const made = makeContent(objectType, request, dir);
         if ("error" in made)
             return made;
 
         const objectId = ObjectIdUtil.generateUniqueObjectId(room.objectById);
         const accepts = (transform: ObjectTransform) => ObjectUpdateUtil.canAddObject(user, room,
             new AddObjectSignal(room.id, user.id, user.userName, objectTypeIndex, objectId, transform, made.metadata));
-        const transform = findTransform(room, objectTypeIndex, quadIndex, center, dir, made.scale, accepts);
+        const transform = findTransform(room, objectTypeIndex, center, dir, made.scale, accepts);
         if (transform == undefined)
             return {error: describeNoPlace(room, user, objectTypeIndex, center, dir, made.scale)};
 
@@ -226,7 +206,7 @@ const AgentObjectUtil =
             return {error: NOTHING_BY_THAT_ID};
         const objectType = ObjectTypeConfigMap.getConfigByIndex(obj.objectTypeIndex).objectType;
         const typeName = objectType.toLowerCase();
-        // Said before a door's destination is looked up (see describeUntouchable); the checks below have the last word.
+        // Whose it is to change is said before what it has to change; the checks below have the last word.
         if (["Door", "Label", "Volume"].includes(objectType) && !RoomValidationUtil.isRoomSuperuser(ctx.user, room)
             && !RoomValidationUtil.userIsAdmin(ctx.user))
         {
@@ -237,12 +217,6 @@ const AgentObjectUtil =
 
         const changes: {key: number, value: string}[] = [];
         const refuse = (field: string) => ({error: `A ${typeName} has no ${field} to change.`});
-        if (edit.text != undefined)
-        {
-            if (objectType != "Label" && objectType != "Door")
-                return refuse("text");
-            changes.push({key: ObjectMetadataKeyEnumMap.Label, value: edit.text});
-        }
         if (edit.picture != undefined)
         {
             if (objectType == "Prop")
@@ -261,27 +235,6 @@ const AgentObjectUtil =
                 return {error: describeLooks(objectType)};
             changes.push({key: ObjectMetadataKeyEnumMap.InstancedMeshComposition, value: look});
         }
-        // A room chosen for a door that leads to a web page would change nothing: it goes on leading there.
-        if (objectType == "Door" && (edit.destination != undefined || edit.arriveAt != undefined)
-            && DoorObjectTypeConfig.util.getDestinationUrl(obj).length > 0)
-        {
-            return {error: WEB_PAGE_DOOR_STAYS};
-        }
-        if (edit.destination != undefined)
-        {
-            if (objectType != "Door")
-                return refuse("destination");
-            const destination = await resolveDestination(ctx, room, edit.destination);
-            if ("error" in destination)
-                return destination;
-            changes.push({key: ObjectMetadataKeyEnumMap.DestinationRoomId, value: destination.roomID});
-        }
-        if (edit.arriveAt != undefined)
-        {
-            if (objectType != "Door")
-                return refuse("door to arrive at");
-            changes.push({key: ObjectMetadataKeyEnumMap.DestinationDoorLabel, value: edit.arriveAt});
-        }
         if (edit.switchedOn != undefined)
         {
             if (objectType != "Cannon")
@@ -299,19 +252,6 @@ const AgentObjectUtil =
             changes.push({key: ObjectMetadataKeyEnumMap.QuarterTurns,
                 value: QuarterTurnsUtil.encode(QuarterTurnsUtil.getQuarterTurns(obj) + edit.turn)});
         }
-        if (edit.keepFor != undefined || edit.name != undefined)
-        {
-            if (objectType != "Volume")
-                return refuse((edit.keepFor != undefined) ? "keeper" : "name");
-            const zone = describeBadZone(edit.keepFor ?? VolumeObjectTypeConfig.util.getZoneUserName(obj),
-                edit.name ?? VolumeObjectTypeConfig.util.getName(obj));
-            if (zone != undefined)
-                return {error: zone};
-            if (edit.keepFor != undefined)
-                changes.push({key: ObjectMetadataKeyEnumMap.ZoneUserName, value: edit.keepFor});
-            if (edit.name != undefined)
-                changes.push({key: ObjectMetadataKeyEnumMap.Label, value: edit.name});
-        }
         if (changes.length == 0)
             return {error: "Give something to change."};
 
@@ -323,7 +263,7 @@ const AgentObjectUtil =
             return {error: spent};
         for (const signal of signals)
             await AgentSignalUtil.send(ctx, "setObjectMetadataSignal", signal);
-        return (objectType == "Volume") ? {edited: describeZone(room, ctx.user, obj)} : {edited: describeObject(obj)};
+        return {edited: describeObject(obj)};
     },
     // Rehangs it on another face, at the size it is. A picture on a floor or ceiling turns its top toward the side
     // given (north if none); on a wall it is upright.
@@ -335,9 +275,9 @@ const AgentObjectUtil =
         const obj = room.objectById[objectId];
         if (obj == undefined || !isEditable(obj))
             return {error: NOTHING_BY_THAT_ID};
-        if (!isAttached(obj))
-            return {error: "A zone is moved by removing it and adding another."};
         const user = ctx.user;
+        if (!isAttached(obj))
+            return {error: describeUntouchable(room, user, obj, "moves")};
         const config = ObjectTypeConfigMap.getConfigByIndex(obj.objectTypeIndex);
         if (!config.canUserSetObjectTransform(user, room, obj,
             new SetObjectTransformSignal(room.id, objectId, obj.transform, true))
@@ -371,7 +311,7 @@ const AgentObjectUtil =
             return (signal instanceof SetObjectMetadataSignal) ? ObjectUpdateUtil.canSetObjectMetadata(user, room, signal)
                 : ObjectUpdateUtil.canSetObjectTransform(user, room, signal);
         };
-        const transform = findTransform(room, obj.objectTypeIndex, quadIndex, center, dir, scale, accepts);
+        const transform = findTransform(room, obj.objectTypeIndex, center, dir, scale, accepts);
         if (transform == undefined)
             return {error: describeNoPlace(room, user, obj.objectTypeIndex, center, dir, scale)};
         const spent = AgentBudgetUtil.describeSpentEdits(ctx.user.id, 1);
@@ -402,42 +342,6 @@ const AgentObjectUtil =
 
         await AgentSignalUtil.send(ctx, "removeObjectSignal", signal);
         return (room.objectById[objectId] == undefined) ? {removed: objectId} : {error: "It couldn't be removed."};
-    },
-    // A restricted zone over a box of the room, kept for one user, or for nobody but the room's owner (the default).
-    addZone: async (ctx: AgentUserContext, box: AgentBox, keepFor: string = ZONE_USER_NAME_FOR_NOBODY,
-        name: string = NEW_ZONE_NAME): Promise<object> =>
-    {
-        const room = AgentRoomUtil.getCurrentRoom(ctx);
-        if (room == undefined)
-            return {error: NOT_IN_A_ROOM};
-        const user = ctx.user;
-        if (!RoomValidationUtil.userIsAdmin(user) && !RoomValidationUtil.isRoomSuperuser(user, room))
-            return {error: "Only a room's owner makes zones in it. Your own room is yours: travel home."};
-        const volumeTypeIndex = ObjectTypeConfigMap.getIndexByType(VolumeObjectTypeConfig.objectType);
-        const full = describeFull(room, volumeTypeIndex);
-        if (full != undefined)
-            return {error: full};
-        const volume = AgentGridUtil.toRoomVolume(box);
-        if (typeof volume == "string")
-            return {error: volume};
-        const problem = describeBadZone(keepFor, name);
-        if (problem != undefined)
-            return {error: problem};
-
-        const objectId = ObjectIdUtil.generateUniqueObjectId(room.objectById);
-        const signal = new AddObjectSignal(room.id, user.id, user.userName, volumeTypeIndex, objectId,
-            VolumeObjectTypeConfig.util.makeTransformOfRoomVolume(volume), toMetadata({
-                [ObjectMetadataKeyEnumMap.Label]: name,
-                [ObjectMetadataKeyEnumMap.ZoneUserName]: keepFor,
-            }));
-        if (!ObjectUpdateUtil.canAddObject(user, room, signal))
-            return {error: "The zone couldn't be made."};
-        const spent = AgentBudgetUtil.describeSpentEdits(ctx.user.id, 1);
-        if (spent != undefined)
-            return {error: spent};
-        await AgentSignalUtil.send(ctx, "addObjectSignal", signal);
-        const zone = room.objectById[objectId];
-        return (zone != undefined) ? {added: describeZone(room, user, zone)} : {error: "The zone couldn't be made."};
     },
 }
 
@@ -602,8 +506,8 @@ function getQuarterTurns(dir: Vec3, top: AgentSide | undefined): number
 
 // The metadata a new object of the type starts with, as a browser's would (see ObjectPlacementUtil), and its scale
 // where that is decided by more than room (a picture's, or the size asked for).
-async function makeContent(ctx: AgentUserContext, room: Room, objectType: string, request: AgentObjectRequest,
-    dir: Vec3): Promise<{metadata: ObjectMetadata, scale: Vec3 | undefined} | {error: string}>
+function makeContent(objectType: string, request: AgentObjectRequest,
+    dir: Vec3): {metadata: ObjectMetadata, scale: Vec3 | undefined} | {error: string}
 {
     const objectTypeIndex = ObjectTypeConfigMap.getIndexByType(objectType);
     const sized = getRequestedScale(objectTypeIndex, request);
@@ -652,26 +556,6 @@ async function makeContent(ctx: AgentUserContext, room: Room, objectType: string
             return {scale: undefined, metadata: toMetadata({
                 [ObjectMetadataKeyEnumMap.CannonState]: CannonStateUtil.encodeSwitch(true),
             })};
-        case "Label":
-            return {scale: sized, metadata: toMetadata({
-                [ObjectMetadataKeyEnumMap.Label]: request.text ?? NEW_LABEL_TEXT,
-                ...((look != undefined) ? {[ObjectMetadataKeyEnumMap.InstancedMeshComposition]: look} : {}),
-            })};
-        case "Door":
-        {
-            const destination = await resolveDestination(ctx, room, request.destination ?? "");
-            if ("error" in destination)
-                return destination;
-            // Never a room's default entrance, as a door added by hand isn't until it is made one.
-            return {scale: undefined, metadata: toMetadata({
-                [ObjectMetadataKeyEnumMap.DoorType]: `${DoorTypeEnumMap.CustomEntrance}`,
-                [ObjectMetadataKeyEnumMap.DestinationRoomId]: destination.roomID,
-                ...((request.text != undefined) ? {[ObjectMetadataKeyEnumMap.Label]: request.text} : {}),
-                ...((request.arriveAt != undefined)
-                    ? {[ObjectMetadataKeyEnumMap.DestinationDoorLabel]: request.arriveAt} : {}),
-                ...((look != undefined) ? {[ObjectMetadataKeyEnumMap.InstancedMeshComposition]: look} : {}),
-            })};
-        }
         default:
             return {error: `Only ${AgentObjectUtil.addableTypes.join(", ")} can be added.`};
     }
@@ -703,38 +587,6 @@ function getRequestedScale(objectTypeIndex: number, request: AgentObjectRequest)
         + `${max[1]} high, in whole blocks.`;
 }
 
-// "hub", "home" (the agent's own room), or a room by its id or link, which must exist; "" leads nowhere (locked).
-async function resolveDestination(ctx: AgentUserContext, room: Room,
-    destination: string): Promise<{roomID: string} | {error: string}>
-{
-    const target = destination.trim();
-    if (target.length == 0)
-        return {roomID: ""};
-    if (target.toLowerCase() == HUB_ROOM_ID_KEYWORD)
-        return {roomID: HUB_ROOM_ID_KEYWORD};
-    const roomID = (target.toLowerCase() == "home") ? ctx.user.ownedRoomID : AgentRoomUtil.parseRoomID(target);
-    if (roomID == undefined || roomID.length == 0)
-    {
-        return {error: (MessageLinkUtil.toWebAddress(target) != undefined) ? ONLY_ADMIN_LEADS_OUT
-            : `A door leads to "hub", "home" (once you have a room), or a room's id or link, not "${destination}".`};
-    }
-    if (roomID == room.id)
-        return {error: "A door can't lead into the room it is in."};
-    if (ServerRoomManager.roomRuntimeMemories[roomID] == undefined && await DBRoomUtil.getDBRoom(roomID) == null)
-        return {error: `There is no room ${roomID}.`};
-    return {roomID};
-}
-
-function describeBadZone(keepFor: string, name: string): string | undefined
-{
-    const keeper = keepFor.trim();
-    if (keeper.length == 0 || StringUtil.truncateByCodePoints(keeper, OBJECT_USER_NAME_MAX_LENGTH) != keeper)
-        return `A zone is kept for someone's name, or "${ZONE_USER_NAME_FOR_NOBODY}" for nobody but the room's owner.`;
-    if (!LabelTextUtil.isShortName(name))
-        return "A zone's name is a few words at most.";
-    return undefined;
-}
-
 function toMetadata(values: {[key: number]: string}): ObjectMetadata
 {
     const metadata: ObjectMetadata = {};
@@ -745,16 +597,9 @@ function toMetadata(values: {[key: number]: string}): ObjectMetadata
 
 // Where an object of the type, at the scale given (or the type's default for where it goes), hangs on a face: as near
 // its middle as it can.
-function findTransform(room: Room, objectTypeIndex: number, quadIndex: number, center: Vec3, dir: Vec3,
+function findTransform(room: Room, objectTypeIndex: number, center: Vec3, dir: Vec3,
     scale: Vec3 | undefined, accepts: (transform: ObjectTransform) => boolean): ObjectTransform | undefined
 {
-    // Doors stand on their storey's floor, not wherever there is room (as a browser places them).
-    if (objectTypeIndex == doorTypeIndex)
-    {
-        const y = DoorObjectTypeConfig.util.getOriginYOnWall(quadIndex);
-        const transform = (y != undefined) ? new ObjectTransform({...center, y}, {...dir}, {...UNIT_VEC3}) : undefined;
-        return (transform != undefined && accepts(transform)) ? transform : undefined;
-    }
     const place = (placedScale: Vec3) => ObjectAttachmentUtil.findPlacement(room, objectTypeIndex, center, dir,
         placedScale, accepts);
     return place(scale ?? ObjectScaleUtil.getDefaultScale(objectTypeIndex, fitting => place(fitting) != undefined));
@@ -768,9 +613,6 @@ function describeNoPlace(room: Room, user: User, objectTypeIndex: number, center
     {
         return "A restricted zone covers that spot (look lists the zones).";
     }
-    if (objectTypeIndex == doorTypeIndex)
-        return `A door needs a stretch of wall ${DOOR_FOOTPRINT_WIDTH / VOXEL_CELL_SIZE} blocks wide and a storey high `
-            + "there, standing on the storey's floor, open in front and with nothing else hanging on it.";
     return "There is no room for it on that face: something else hangs there, or the face is too small.";
 }
 
@@ -797,7 +639,7 @@ function describeUntouchable(room: Room, user: User, obj: AddObjectSignal, chang
     if ((objectType == "Door" || objectType == "Label" || objectType == "Volume")
         && !RoomValidationUtil.isRoomSuperuser(user, room))
     {
-        return `Only the room's owner ${change} its doors, labels and zones.`;
+        return `Only the room's owner (in a hub, an admin) ${change} its doors, labels and zones.`;
     }
     if (objectType == "Mirror" && !RoomValidationUtil.userIsAdmin(user))
         return `Only an admin ${change} a mirror.`;

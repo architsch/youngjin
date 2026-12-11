@@ -19,8 +19,6 @@ export const COLLECTION_DEV_RUNTIME = `${DB_PREFIX}_dev_runtime`;
 export const COLLECTION_ACQUISITION = `${DB_PREFIX}acquisition`;
 // What helpers spent on Claude, a document per day (DBHelperSpendingUtil).
 export const COLLECTION_HELPER_SPENDING = `${DB_PREFIX}helper_spending`;
-// What happened in each agent's room while it was away, a document per agent (see AgentAwayLogUtil).
-export const COLLECTION_AGENT_AWAY_EVENTS = `${DB_PREFIX}agent_away_events`;
 // The clients that registered themselves with the agents' OAuth (see AgentOAuthClientUtil).
 export const COLLECTION_OAUTH_CLIENTS = `${DB_PREFIX}oauth_clients`;
 
@@ -90,21 +88,10 @@ export const AGENT_ACQUISITION_SOURCE_PREFIX = "agent";
 export const AGENT_LINK_ACQUISITION_SOURCE = "via-agent";
 // Events kept for an agent until it asks for them; the oldest go first.
 export const AGENT_INBOX_MAX_EVENTS = 100;
-// How often what happens in agents' rooms without them is handed on (see AgentAwayLogUtil): a run of edits within it is
-// one event, and one write for an agent away.
-export const AGENT_AWAY_LOG_FLUSH_MS = MINUTE_IN_MS / 4;
 // How long an agent's typing shows with no word from it: long enough for a model to work out a line.
 export const AGENT_TYPING_EXPIRATION_MS = MINUTE_IN_MS / 2;
 // How many of the nearest people a look reports.
 export const AGENT_LOOK_MAX_PEOPLE = 16;
-// An agent's interests: at most this many keywords, each at most this long.
-export const AGENT_MAX_INTERESTS = 8;
-export const AGENT_INTEREST_MAX_LENGTH = 24;
-// The most room owners the room directory reads, and how long one reading serves (see AgentDirectoryUtil).
-export const AGENT_DIRECTORY_MAX_SCAN = 500;
-export const AGENT_DIRECTORY_TTL_MS = MINUTE_IN_MS;
-// The most rooms one find_rooms gives.
-export const AGENT_FIND_ROOMS_MAX_COUNT = 10;
 // How many of the nearest placed objects a look reports.
 export const AGENT_LOOK_MAX_OBJECTS = 24;
 // How far either way of the agent, in rows and columns, look_blocks shows when given no region.

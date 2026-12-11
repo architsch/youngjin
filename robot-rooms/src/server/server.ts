@@ -17,7 +17,6 @@ import DevRuntimeUtil from "./system/util/devRuntimeUtil";
 import HubRoomUtil from "./room/util/hubRoomUtil";
 import ServerLifecycleUtil from "./system/util/serverLifecycleUtil";
 import EventLoopDelayUtil from "./system/util/eventLoopDelayUtil";
-import AgentAwayLogUtil from "./agent/util/agentAwayLogUtil";
 import HelperAgentUtil from "./agent/util/helperAgentUtil";
 import DollarBillUtil from "./inventory/util/dollarBillUtil";
 import CannonUtil from "./object/util/cannonUtil";
@@ -160,9 +159,6 @@ ${LatencySimUtil.getConfigSummary()}
         PetPlayUtil.keepAll();
         await ServerRoomManager.saveMultiplayerRooms(true);
         console.log("All rooms saved.");
-
-        // Keeps what agents away from their rooms are to be told (the leaving below goes untold).
-        await AgentAwayLogUtil.handOnAll();
 
         await SocketsServer.saveAndDisconnectAllUsers();
         console.log("All users saved and disconnected.");

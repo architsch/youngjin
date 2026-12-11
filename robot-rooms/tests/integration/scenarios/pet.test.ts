@@ -53,7 +53,7 @@ import { PET_LINES } from "../../../src/server/agent/data/petLines";
 import PetChatUtil, { PET_ROBOT_SOUND } from "../../../src/server/agent/util/petChatUtil";
 import { PET_MODEL_NAME } from "../../../src/client/object/util/petPlateDrawUtil";
 import AgentPetUtil from "../../../src/server/agent/util/agentPetUtil";
-import PetCheatUtil, { PET_CHEAT_APART, PET_CHEAT_FARTHEST,
+import PetCheatUtil, { PET_CHEAT_APART, PET_CHEAT_FARTHEST, PET_CHEAT_NAMES,
     PET_CHEAT_NEAREST } from "../../../src/server/object/util/petCheatUtil";
 import AddObjectSignal from "../../../src/shared/object/types/addObjectSignal";
 import { CannonPhaseEnumMap } from "../../../src/shared/object/types/cannonPhase";
@@ -163,6 +163,8 @@ const OWNER_SPOT: Vec3 = {x: 12.5, y: STANDING_Y, z: 16.5};
 const STRANGER_SPOT: Vec3 = {x: 20.5, y: STANDING_Y, z: 20.5};
 const PET_FLOOR: Vec3 = {x: 14.5, y: 0, z: 16.5};
 const OTHER_PET_FLOOR: Vec3 = {x: 16.5, y: 0, z: 18.5};
+// As many people as a room lets in (see RoomPickerUtil.isPopulationAlmostFull).
+const PEOPLE = ObjectCategoryConfigMap.getMaxCountPerRoom(PlayerObjectTypeConfig.category) - ROOM_ALMOST_FULL_MARGIN;
 // How finely a need is kept in its one or two characters, with room for rounding; and a cannon's aim, in radians.
 const COARSE_STEP = 1 / 93 + 0.000001;
 const FINE_STEP = 1 / 8835 + 0.000001;
@@ -3540,8 +3542,6 @@ describe("room pets among the people in their room, played by the server", () =>
 
 describe("a room's places for the pets that follow their owners, shared among the owners in it", () => {
     const PLACES = ObjectCategoryConfigMap.getMaxCountPerRoom(PetObjectTypeConfig.category);
-    // As many people as a room lets in (see RoomPickerUtil.isPopulationAlmostFull).
-    const PEOPLE = ObjectCategoryConfigMap.getMaxCountPerRoom(PlayerObjectTypeConfig.category) - ROOM_ALMOST_FULL_MARGIN;
     // The fewest owners each of whom has room for less than anyone may own.
     const CROWD = Math.floor(PLACES / MAX_PETS_PER_USER) + 1;
     // Whether the room lets in a crowd beside so many others, one owner having room for all they may own until it is in,
@@ -3722,18 +3722,27 @@ describe("the cheat codes for pets", () => {
         expect(pets.every(pet => PetIdentityUtil.isKeptByRoom(PetIdentityUtil.getObjectIdentity(pet)))).toBe(true);
     });
 
-    it("names every pet it spawns a name no pet in the room has, numbering them once the names run out", async () => {
-        const admin = await join("an-admin", {x: 8, y: STANDING_Y, z: 8}, {userType: UserTypeEnumMap.Admin});
-        const users = [await join("someone", {x: 24, y: STANDING_Y, z: 8}), await join("another", {x: 8, y: STANDING_Y, z: 24}),
-            await join("a-third", {x: 24, y: STANDING_Y, z: 24})];
-        let spawned = PetCheatUtil.spawn(admin.socketUserContext, 16);
-        for (const user of users)
-            spawned += PetCheatUtil.spawn(user.socketUserContext, MAX_PETS_PER_USER);
+    // An admin at the middle of the lower floor, and users one after another at the crossings of a grid over all of it.
+    const ADMIN_SPOT: Vec3 = {x: 16, y: STANDING_Y, z: 16};
+    const USER_SPOTS: Vec3[] = Array.from({length: 7 * 7}, (_, i) => ({x: 4 + 4 * (i % 7), y: STANDING_Y,
+        z: 4 + 4 * Math.floor(i / 7)})).filter(spot => spot.x != ADMIN_SPOT.x || spot.z != ADMIN_SPOT.z);
+    const USERS = Math.min(PEOPLE - 1, USER_SPOTS.length);
+    const SERVER_PET_PLACES = ObjectCategoryConfigMap.getMaxCountPerRoom(ServerPetObjectTypeConfig.category);
+    const PET_PLACES = ObjectCategoryConfigMap.getMaxCountPerRoom(PetObjectTypeConfig.category);
+
+    // (The names never run out in a room that holds no more pets than there are names, its own and those users' together.)
+    it.skipIf(SERVER_PET_PLACES + Math.min(PET_PLACES, USERS * MAX_PETS_PER_USER) <= PET_CHEAT_NAMES.length)(
+        "names every pet it spawns a name no pet in the room has, numbering them once the names run out", async () => {
+        // As many of the room's own as it keeps, and then users' until there are more pets than names.
+        const admin = await join("an-admin", ADMIN_SPOT, {userType: UserTypeEnumMap.Admin});
+        let spawned = PetCheatUtil.spawn(admin.socketUserContext, SERVER_PET_PLACES);
+        for (let k = 0; k < USERS && spawned <= PET_CHEAT_NAMES.length; ++k)
+            spawned += PetCheatUtil.spawn((await join(`user-${k}`, USER_SPOTS[k])).socketUserContext, MAX_PETS_PER_USER);
         const names = [...getObjects(PET_TYPE_INDEX), ...getObjects(SERVER_PET_TYPE_INDEX)]
             .map(pet => PetIdentityUtil.getObjectIdentity(pet).name.toLowerCase());
         expect(names).toHaveLength(spawned);
         expect(new Set(names).size).toBe(names.length);
-        expect(spawned).toBeGreaterThan(50);
+        expect(spawned).toBeGreaterThan(PET_CHEAT_NAMES.length);
         expect(names.some(name => / \d+$/.test(name))).toBe(true);
     });
 

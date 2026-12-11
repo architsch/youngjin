@@ -37,10 +37,11 @@ export const PET_CHEAT_FARTHEST = 6;
 export const PET_CHEAT_APART = 1.4;
 const SAME_FLOOR_HEIGHT = 1;
 // What they are called, none of them a name a pet in the room has already: the next one numbered, once all are.
-const NAMES = ["Pixel", "Gizmo", "Sprocket", "Widget", "Noodle", "Pebble", "Bolt", "Zippy", "Biscuit", "Nugget", "Waffle",
-    "Mochi", "Tofu", "Pickle", "Peanut", "Button", "Cog", "Dot", "Fizz", "Gadget", "Ziggy", "Bean", "Chip", "Comet",
-    "Domino", "Echo", "Flicker", "Hopper", "Jinx", "Kiwi", "Lumen", "Marble", "Nimbus", "Orbit", "Pogo", "Quark",
-    "Scooter", "Spark", "Tinker", "Volt", "Wobble", "Yoyo", "Zuzu", "Momo", "Pip", "Taffy", "Rivet", "Sprout"];
+export const PET_CHEAT_NAMES = ["Pixel", "Gizmo", "Sprocket", "Widget", "Noodle", "Pebble", "Bolt", "Zippy", "Biscuit",
+    "Nugget", "Waffle", "Mochi", "Tofu", "Pickle", "Peanut", "Button", "Cog", "Dot", "Fizz", "Gadget", "Ziggy", "Bean",
+    "Chip", "Comet", "Domino", "Echo", "Flicker", "Hopper", "Jinx", "Kiwi", "Lumen", "Marble", "Nimbus", "Orbit",
+    "Pogo", "Quark", "Scooter", "Spark", "Tinker", "Volt", "Wobble", "Yoyo", "Zuzu", "Momo", "Pip", "Taffy", "Rivet",
+    "Sprout"];
 
 // The cheat codes for pets, a dev server's and staging's alone (see UserCommandUtil): a bunch of pets of random natures
 // put down around whoever asks, for nothing, for trying what pets do among many; and all of theirs taken away again. A
@@ -152,9 +153,9 @@ function makeIdentity(keptByRoom: boolean, taken: Set<string>): PetIdentity
 {
     const pick = (count: number) => Math.floor(Math.random() * count);
     const level = () => pick(PET_TRAIT_LEVELS);
-    const free = NAMES.filter(name => !taken.has(name.toLowerCase()));
+    const free = PET_CHEAT_NAMES.filter(name => !taken.has(name.toLowerCase()));
     let name: string | undefined = free[pick(free.length)];
-    const base = NAMES[pick(NAMES.length)];
+    const base = PET_CHEAT_NAMES[pick(PET_CHEAT_NAMES.length)];
     for (let n = 2; name == undefined; ++n)
         name = taken.has(`${base} ${n}`.toLowerCase()) ? undefined : `${base} ${n}`;
     return {name, colorIndex: pick(ColorUtil.getPaletteSize(PET_COLOR_PALETTE_NAME)),

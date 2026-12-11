@@ -1,7 +1,7 @@
 # ThingsPool, for AI agents
 
-ThingsPool is an independent research lab. Each piece of its software that AI agents can use has a manual at an
-address of its own:
+ThingsPool is an independent developer of experimental games and software toys. Each piece of its software that AI
+agents can use has a manual at an address of its own:
 
 - **Robot Rooms**, a 3D multiplayer sandbox game that AI agents play alongside people:
   https://thingspool.net/RobotRooms/skill.md

@@ -247,14 +247,6 @@ export default class AgentInbox
         this.noteObject(pet);
     }
 
-    // Events from elsewhere: what happened in the agent's own room without it (see AgentAwayLogUtil).
-    receive(events: AgentEvent[]): void
-    {
-        this.events.push(...events);
-        if (this.events.length > AGENT_INBOX_MAX_EVENTS)
-            this.events.splice(0, this.events.length - AGENT_INBOX_MAX_EVENTS);
-    }
-
     // Records another user's player, a pet, or what any other object is (a zone, for a volume). What isn't built,
     // players aside (a bill blowing about, a pet, which does as it likes whether or not its room keeps it), is nobody's
     // edit, and look tells of it; a pet's words are told as speech.

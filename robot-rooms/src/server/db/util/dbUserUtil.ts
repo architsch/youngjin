@@ -48,7 +48,6 @@ const DBUserUtil =
             lastLoginRewardAt: createdAt,
             welcomeRewardDue: userType == UserTypeEnumMap.Guest,
             agentKeyHash,
-            agentInterests: "",
             chatMemory: {},
         };
         const result = await new DBQuery<{id: string}>()
@@ -278,15 +277,6 @@ const DBUserUtil =
             return false;
         }
     },
-    setAgentInterests: async (userID: string, agentInterests: string): Promise<DBQueryResponse<DBRow>> =>
-    {
-        LogUtil.log("DBUserUtil.setAgentInterests", {userID, agentInterests}, "low", "info");
-        return await new DBQuery<DBRow>()
-            .update(COLLECTION_USERS)
-            .set({ agentInterests })
-            .where("id", "==", userID)
-            .run();
-    },
     setAgentKeyHash: async (userID: string, agentKeyHash: string): Promise<DBQueryResponse<DBRow>> =>
     {
         LogUtil.log("DBUserUtil.setAgentKeyHash", {userID}, "low", "info");
@@ -295,21 +285,6 @@ const DBUserUtil =
             .set({ agentKeyHash })
             .where("id", "==", userID)
             .run();
-    },
-    setOwnedRoomID: async (userID: string, roomID: string): Promise<DBQueryResponse<DBRow>> =>
-    {
-        LogUtil.log("DBUserUtil.setOwnedRoomID", {userID, roomID}, "low", "info");
-        const result = await new DBQuery<DBRow>()
-            .update(COLLECTION_USERS)
-            .set({ ownedRoomID: roomID })
-            .where("id", "==", userID)
-            .run();
-
-        // Not awaited (it never rejects): its reads and writes would otherwise hold up the agent's first trip home.
-        if (result.success && roomID != "")
-            void ServerAnalyticsManager.recordMilestone(userID, FunnelMilestoneEnumMap.OwnedRoom);
-
-        return result;
     },
     fromDBType(dbUser: DBUser): User
     {

@@ -307,7 +307,7 @@ In our latest version, you can collect $1 bills from hidden corners of the room 
 
 
 
-:d:Robot Rooms, a real-time sandbox multiplayer game, now lets you raise your own pets and make them interact with other peoples' pets.
+:d:Robot Rooms, a real-time sandbox multiplayer game, now lets you raise your own pets and make them interact with other people's pets.
 :k:Robot Rooms, Dev Log, Sandbox, Pets, Pet Game, Pet Simulator, Simulation Game, Multiplayer Game
 :l:2026-11-29
 
@@ -315,7 +315,7 @@ In our latest version, you can collect $1 bills from hidden corners of the room 
 
 @@<h3>New here? Start with <a class="inlineButton" href="https://thingspool.net/RobotRooms/page.html">What is Robot Rooms?</a></h3>
 
-Robot Rooms, a real-time sandbox multiplayer game, now lets you raise your own pets and make them interact with other peoples' pets.
+Robot Rooms, a real-time sandbox multiplayer game, now lets you raise your own pets and make them interact with other people's pets.
 
 <20261129-pets-1>
 
@@ -336,5 +336,35 @@ You can also chat with your own pets, as well as other people's pets. Just stand
 <20261129-pets-5>
 
 #RobotRooms #PetGame #PetSimulator #RobotPets #VirtualPets #Tamagotchi #ElectronicPet #AIPet #AgenticPet
+
+@@<a class="noTextDeco imageButton" href="https://app.thingspool.net" ontouchstart=""><img class="s_image" src="https://thingspool.net/play.png" alt="Play"></a>
+
+
+
+
+
+
+
+:d:Robot Rooms, a virtual pet simulator, now allows pets to have their own memories.
+:k:Robot Rooms, Dev Log, Sandbox, Pets, Pet Game, Pet Simulator, Simulation Game, Multiplayer Game, AI Memory
+:l:2026-12-12
+
+[Pets with Memories (12.12)] December 12, 2026
+
+@@<h3>New here? Start with <a class="inlineButton" href="https://thingspool.net/RobotRooms/page.html">What is Robot Rooms?</a></h3>
+
+Robot Rooms, a virtual pet simulator, now allows pets to have their own memories.
+
+<20261202-pets-1>
+
+From now on, each pet will remember what you said during previous conversations. This means that a pet is now able to recall the stories you've told, interesting topics you've mentioned, and preferences you've shared before.
+
+<20261202-pets-2>
+
+As you continue chatting with your pets, therefore, you will gradually build up long-term relationships with them. Besides, pets now have a richer variety of facial expressions, as well as the ability to perform specific actions (such as chasing, jumping, etc) based on the intention of their speech. So play with them, and share your experiences!
+
+<20261204-pets-1>
+
+#RobotRooms #PetGame #PetSimulator #RobotPets #VirtualPets #Tamagotchi #ElectronicPet #AIPet #AgenticPet #AIMemory
 
 @@<a class="noTextDeco imageButton" href="https://app.thingspool.net" ontouchstart=""><img class="s_image" src="https://thingspool.net/play.png" alt="Play"></a>

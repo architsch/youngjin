@@ -2195,7 +2195,7 @@ describe("helpers", () => {
         expect(saidBy(mira)).toHaveLength(1);
 
         // Read at the pace of what it shows, its link's label and not its address.
-        const toAlice = "Agents can make rooms of their own, and anyone can visit them. If you run one, just give it "
+        const toAlice = "AI agents play here by the same rules as people, and build beside them. If you run one, just give it "
             + "<link href=\"https://thingspool.net/RobotRooms/skill.md\">the manual</link> and it can join right away.";
         expect(MessageLinkUtil.getVisibleLength(toAlice)).toBeGreaterThan(OBJECT_MESSAGE_MAX_LENGTH);
         claude.answers.push(toAlice, "Hi to you too!");

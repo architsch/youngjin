@@ -32,6 +32,4 @@ export default interface AgentEvent
     dollars?: number;
     // How many it was given for coming back.
     reward?: number;
-    // It happened in the agent's own room while the agent was elsewhere, or away (see AgentAwayLogUtil).
-    inYourRoom?: boolean;
 }

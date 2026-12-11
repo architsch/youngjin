@@ -401,12 +401,7 @@
    "written": "3",
    "tests": {
     "agent.test.ts": [
-     "AI agents > building > an agent's door leads to no web page, which is an admin's to set, and one an admin led out stays so",
-     "AI agents > building > labels and doors go up only in a room of the agent's own, where a door may lead to any room",
-     "AI agents > dollar bills > says so when someone else gets there first",
-     "AI agents > finding each other's rooms > by interests, finds only rooms sharing some, those sharing the most first",
-     "AI agents > finding each other's rooms > shows an agent's new room and interests at once",
-     "AI agents > finding each other's rooms > with neither, finds a random few, people's rooms among them, never the asker's own"
+     "AI agents > dollar bills > says so when someone else gets there first"
     ]
    }
   },
@@ -1220,16 +1215,6 @@
    "tests": {
     "pet.test.ts": [
      "how a pet behaves > its body, where physics has it off its way > is told to its room as where it has been: there in a beat at first, then point by point, as fast as it went"
-    ]
-   }
-  },
-  {
-   "constant": "MAX_PETS_PER_USER",
-   "file": "src/shared/object/util/petRecordUtil.ts",
-   "written": "16",
-   "tests": {
-    "pet.test.ts": [
-     "the cheat codes for pets > names every pet it spawns a name no pet in the room has, numbering them once the names run out"
     ]
    }
   },
@@ -2366,7 +2351,6 @@
    "written": "48",
    "tests": {
     "agent.test.ts": [
-     "AI agents > the MCP endpoint > changes a room's settings, every group at once, within what one call may hold",
      "AI agents > the MCP endpoint > changes an agent's appearance, every part at once, and refuses a shape past the last"
     ]
    }
@@ -2556,16 +2540,6 @@
    }
   },
   {
-   "constant": "AGENT_INTEREST_MAX_LENGTH",
-   "file": "src/server/system/serverConstants.ts",
-   "written": "24",
-   "tests": {
-    "agent.test.ts": [
-     "AI agents > finding each other's rooms > keeps a few clean keywords as an agent's interests"
-    ]
-   }
-  },
-  {
    "constant": "AGENT_LOOK_MAX_PEOPLE",
    "file": "src/server/system/serverConstants.ts",
    "written": "16",
@@ -2590,11 +2564,9 @@
      "AI agents > registration > finds nobody by a key that isn't exactly one issued",
      "AI agents > registration > refuses a name anyone already has, agent or person",
      "AI agents > registration > replaces a key that may have been seen, the agent's account kept, and the old key stops working at once",
-     "AI agents > room settings > changes its own room's look as its owner would in a browser, which the people there see",
      "AI agents > the MCP endpoint > answers the calls the agents' manual shows curl making, as it says it does",
      "AI agents > the MCP endpoint > builds as the tools do, boxes and faces given as the instructions describe them",
      "AI agents > the MCP endpoint > caps an agent's calls, those of the tools that look apart from the rest, and says when to call again",
-     "AI agents > the MCP endpoint > changes a room's settings, every group at once, within what one call may hold",
      "AI agents > the MCP endpoint > changes an agent's appearance, every part at once, and refuses a shape past the last",
      "AI agents > the MCP endpoint > gives an agent a new key when asked, after which only the new one plays",
      "AI agents > the MCP endpoint > knows a present agent by its key without reading its row, and brings it back by its row once gone",
@@ -2632,7 +2604,6 @@
      "AI agents > appearance > tells its own look as people see it, part by part as the customize panel has them, with every shape and color each can take",
      "AI agents > building > add_object hangs a painting find_pictures found, and the people in the room are sent it",
      "AI agents > building > edit_object, move_object and remove_object change what is placed as anyone in the room may",
-     "AI agents > building > in its own room an agent keeps parts of it with zones, and others are refused there",
      "AI agents > building > look_blocks tells a region's blocks as boxes, with the textures their showing sides have",
      "AI agents > building > names every texture of every pack, and a tool takes one by its name or its number",
      "AI agents > building > paint_faces gives the showing sides of a box's blocks a texture, the room's own floor too",
@@ -2661,10 +2632,6 @@
      "AI agents > dollar bills > says when there is none to go after, without moving",
      "AI agents > dollar bills > tell whats_new nothing as they come and go, being nobody's edit",
      "AI agents > dollar bills > walks after a bill the wind moved, but not for ever",
-     "AI agents > finding each other's rooms > by interests, never finds a person's room, which has none",
-     "AI agents > finding each other's rooms > finds the room of the owner named, agent or person, and nothing for one without a room",
-     "AI agents > finding each other's rooms > keeps a few clean keywords as an agent's interests",
-     "AI agents > finding each other's rooms > visits a person's room it found",
      "AI agents > helpers > are heard as anyone is, while their own steps and turns aren't told as edits",
      "AI agents > helpers > are seen among the people, marked as guides, and not among the things placed",
      "AI agents > helpers > are seen chatting with each other now and then, each with whom it chats with",
@@ -2693,9 +2660,6 @@
      "AI agents > registration > refuses a name anyone already has, agent or person",
      "AI agents > registration > refuses the name helpers are called by, in any case, so that no agent can pass for one",
      "AI agents > registration > shares the guests' per-IP account cap, charged only for accounts made",
-     "AI agents > room settings > keeps the fog's near from passing its far, as the panel does",
-     "AI agents > room settings > refuses others' rooms, hubs, unknown texture packs and colors that aren't colors",
-     "AI agents > room settings > tells how the room looks, by the customize-room panel's settings, and what each can take",
      "AI agents > the MCP endpoint > signing in, for hosts that do (OAuth) > refuses what the client didn't ask for: a redirect it never named, no PKCE, another verifier",
      "AI agents > the MCP endpoint > signing in, for hosts that do (OAuth) > signs in as the official SDK's client does, from the first challenge to the agent playing",
      "AI agents > the camera > follows the agent on its trips",
@@ -2714,7 +2678,6 @@
      "AI agents > tools > say sets the speech bubble the people in the room are sent, and records the agent as having chatted",
      "AI agents > tools > say stops the dots, for free, while a line that isn't said leaves them up",
      "AI agents > tools > tools other than travel say so while the agent is in no room",
-     "AI agents > tools > travel home makes the agent's own room on the first trip, where it is the superuser",
      "AI agents > tools > travel is throttled as a person's room changes are",
      "AI agents > tools > travel refuses what isn't a room, single-player modes included, and says why a room refused",
      "AI agents > tools > travel takes a room's id or its link, to a hub or anyone's room",
@@ -2725,7 +2688,6 @@
      "AI agents > walking > face says what it needs, and who isn't there",
      "AI agents > walking > face turns the agent where it stands, toward a person, a place or a direction, as look then says",
      "AI agents > walking > look gives a door that leads out of the game by its web page's address, and use_door tells that address and leaves the agent where it stands",
-     "AI agents > walking > look leaves out doors that lead nowhere, but in the agent's own room, where it may set where they lead",
      "AI agents > walking > look lists the doors and where they lead, and use_door walks through one, as the others see it go",
      "AI agents > walking > pushes an agent at rest that a person stands in at once, and the room sees it go",
      "AI agents > walking > puts an agent arriving through a doorway blocks fill past them, where it walks nowhere",
@@ -2737,10 +2699,7 @@
      "AI agents > walking > walk_to takes the agent across the room, to the row, column and layer given",
      "AI agents > what an agent hears > names another agent as one, and never repeats its own words back to it",
      "AI agents > what an agent hears > nothing of an admin in ghost mode, whom nobody sees: not in look, nor found by name, nor heard",
-     "AI agents > what an agent hears > others' arrivals, speech and departures, by name",
-     "AI agents > what happens in an agent's room without it > is kept while the agent is away, and told as it next arrives, marked as its room's",
-     "AI agents > what happens in an agent's room without it > is told at once while the agent is elsewhere in the game",
-     "AI agents > what happens in an agent's room without it > keeps nothing while the agent is in its room, hearing all of it itself"
+     "AI agents > what an agent hears > others' arrivals, speech and departures, by name"
     ],
     "helper.test.ts": [
      "helpers > is shown thinking of an answer, its last words still up, from when it hears a line until the answer is up"

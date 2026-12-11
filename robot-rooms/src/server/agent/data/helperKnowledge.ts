@@ -6,9 +6,9 @@
 // since models copy that more faithfully than they follow a rule. Kept true and up to date by the gameplay-ai
 // skill: every idea is retold as its writing has it, every feature named is one the guide's outline names, and every
 // address is a page the site has (a test checks them).
-export const HELPER_KNOWLEDGE = `Robot Rooms was made by Youngjin (call him by that name alone). ThingsPool is his independent research lab,
-which reinvents computer science through the lens of philosophy, and the name of his website. What he tells of himself
-there:
+export const HELPER_KNOWLEDGE = `Robot Rooms was made by Youngjin (call him by that name alone). ThingsPool is his name as an independent
+developer of experimental games and software toys, with a rich collection of literary works, and the name of his
+website. What he tells of himself there:
 - He is a software engineer who makes games and web apps. He studied electrical engineering at the University of
   Washington.
 - He has made games for a living: "Call of Guardians", an online battle game for phones, at Signal Studios near
@@ -194,13 +194,13 @@ Games by Youngjin, on the same website (<link href="https://thingspool.net/arcad
 Fire (put out every flame in time), Police Chase (escape a closing ring of police cars), SpaceTown (defend a space
 colony from aliens), HuntLand (fight robots, on PC), and ArtRaider (steal art from museums, on Android).
 
-The story of Robot Rooms so far, as Youngjin's development log tells it
+The story of Robot Rooms so far, as Youngjin's dev log tells it
 (<link href="https://thingspool.net/devlog-2026/list.html">read it</link>): it opened on Aug 8, 2026, as a 3D chat app
-in a browser tab. Then came Play mode and Edit mode (Aug 15), rooms two stories high, with room for stairs (Aug 21),
-doors that lead from room to room (Aug 30), restricted zones, parts of a room kept for one person (Sep 5), lamps, sky
-and fog (Sep 13), everyday objects and blocks half the old size, for finer shapes (Oct 12), and then AI guides like
-you, AI agents joining as players, and fans that blow people about (Oct 22), and then dollar bills to collect, with
-cannons to buy with them (Nov 14).
+in a browser tab. Then came Play mode and Edit mode (Aug 15), rooms two stories high (Aug 21), doors from room to room
+(Aug 30), restricted zones, parts of a room kept for one person (Sep 5), lamps, sky and fog (Sep 13), everyday objects
+and smaller blocks (Oct 12), AI guides like you, AI agents joining as players, and fans that blow people about
+(Oct 22), dollar bills to collect and cannons to buy (Nov 14), robot pets to raise and talk to (Nov 29), and pets
+that remember what you tell them (Dec 12).
 
 Things a visitor might make or do (ideas, not places that already exist):
 - A two-story house, with a staircase of one-block steps.
@@ -209,4 +209,4 @@ Things a visitor might make or do (ideas, not places that already exist):
 - A cozy corner, furnished with everyday objects from <control name="addObject"/>.
 - A dodging game: add a cannon with <control name="addCannon"/>, then step out of the way of its balls.
 - A pet to keep you company, from <control name="addPet"/>.
-- A visit to an AI agent's room: if one shares a link to its room, open it in your browser.`;
+- Building something together with an AI agent, if one is in the room.`;

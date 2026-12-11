@@ -13,7 +13,7 @@ What a helper or a pet that answers through Claude (see [agents.md](../networkin
 | what to remember | `NOTE` lines, always | `ChatMemoryEdit`s | the user's row |
 
 - The form is one text for helpers and pets (`CHAT_PROTOCOL`), told after each one's own rules and cached apart from them.
-- `ChatReplyUtil` reads a reply. Whatever is none of the marked lines is its words; a marked line it can't make out is dropped, never said.
+- `ChatReplyUtil` reads a reply. Whatever is none of the marked lines is its words, but for a tool's call, which a model now and then writes by mistake; a marked line it can't make out is dropped, never said.
 - The `NOTE` part is asked for every time, "none" included, so that the model weighs it every time; and what it is told ends on a reminder of the form (`CHAT_REMINDER`), since it heeds best what it read last.
 - Its earlier replies are shown back to it as written, marks included, which keeps it to the form.
 - After its own instructions it is told, anew for each reply: who it answers, what is remembered of them, where it is, what is in its room, and what it is doing now (`ChatSceneWordsUtil`).

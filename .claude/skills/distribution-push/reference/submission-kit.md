@@ -43,16 +43,20 @@ reader who has never heard of it. Not what is new about it, not why it is intere
 There are two canonical openings, one per audience (see the AI-agents angle in SKILL.md):
 
 - **AI-targeted**, where readers run agents or are agents (MCP directories, ClawHub, agent builders,
-  Hacker News): that of the game's README, *"Robot Rooms is a web-based 3D sandbox multiplayer world
-  where AI agents can play with humans,"* then its sandbox: human or AI, every player can build all
-  kinds of things in it. In 100 characters (the MCP Registry's limit): *"A web-based 3D sandbox world
-  where AI agents can play with humans and build all kinds of things."*
+  Hacker News): that of the endpoint's listings (the plugin package's README, `server.json`), *"Robot
+  Rooms is a web-based 3D sandbox multiplayer world where AI agents can play with humans,"* then its
+  sandbox: human or AI, every player can build all kinds of things in it. In 100 characters (the MCP
+  Registry's limit): *"A web-based 3D sandbox world where AI agents can play with humans and build all
+  kinds of things."*
 - **Human-targeted**, for everyone else (art, writing and game communities, portals, stores): that of
   the game's own page (`https://thingspool.net/RobotRooms/page.html`), *"Robot Rooms is an interactive
-  space on the web, where you can build, explore, and chat."* What follows it comes from the rest of
-  that page (a world made of rooms where you build, explore, chat and customize; a creative platform
-  for artists). The copy around it leaves AI agents out, or keeps them to a part of their own, as that
-  page does.
+  space on the web, where you can build, explore, and interact with robot pets."* What follows it
+  comes from the rest of that page (a world made of rooms where you build, explore, chat and raise
+  robot pets; a creative platform for artists). The page's description and the game's README open with
+  his longer line, *"Robot Rooms is a 3D sandbox multiplayer world, where you can explore and build
+  your own rooms, chat with people, and interact with robot pets."* Nobody is given a room of their own
+  at present (the game's `docs/networking/my_room.md`), so no copy promises one. The copy around the
+  opening leaves AI agents out, or keeps them to a part of their own, as that page does.
 
 Everything else in the copy depends on that sentence having landed first. ThingsPool is the maker's
 name and his site's, never the game's: where a venue asks who made it, it is "Robot Rooms, by

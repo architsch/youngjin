@@ -30,12 +30,6 @@ const _latencyConfig = vi.hoisted(() => ({
     maxMs: 0,
 }));
 
-// What agents away from their rooms are to be told, by agent (see AgentAwayLogUtil).
-const _awayEventStore = vi.hoisted(() => {
-    const store: { [agentID: string]: any[] } = {};
-    return store;
-});
-
 // The clients registered with the agents' OAuth, by id (see AgentOAuthClientUtil).
 const _oauthClientStore = vi.hoisted(() => {
     const store: { [clientID: string]: { name: string, redirectURIs: string[] } } = {};
@@ -144,10 +138,6 @@ vi.mock("../../../src/server/db/util/dbSearchUtil", () => ({
         },
         users: {
             all: vi.fn(async () => ({ success: true, data: [] })),
-            withOwnedRoom: vi.fn(async (limit: number) => ({
-                success: true,
-                data: Object.values(_userStore).filter(user => (user.ownedRoomID ?? "").length > 0).slice(0, limit),
-            })),
             withUserName: vi.fn(async (userName: string) => ({
                 success: true,
                 data: Object.values(_userStore).filter(user => user.userName === userName),
@@ -202,13 +192,8 @@ vi.mock("../../../src/server/db/util/dbUserUtil", () => ({
             const id = `user-auto-${++_autoUserCounter.value}`;
             _userStore[id] = { id, userName, userType, email, singlePlayerMode, lastRoomID: "", ownedRoomID: "",
                 ftue: "", playerMetadata: {}, inventory: {}, lastLoginRewardAt: Date.now(), acquisitionSource, funnel: "", agentKeyHash,
-                agentInterests: "", lastLoginAt: Date.now(), loginCount: 0 };
+                lastLoginAt: Date.now(), loginCount: 0 };
             return { success: true, data: [{ id }] };
-        }),
-        setAgentInterests: vi.fn(async (userID: string, agentInterests: string) => {
-            const u = _userStore[userID];
-            if (u) u.agentInterests = agentInterests;
-            return { success: true, data: [] };
         }),
         setAgentKeyHash: vi.fn(async (userID: string, agentKeyHash: string) => {
             const u = _userStore[userID];
@@ -234,11 +219,6 @@ vi.mock("../../../src/server/db/util/dbUserUtil", () => ({
         // The stored count, since updateLastLogin counts nothing here (the rule itself is the DB suite's).
         getLoginCount: vi.fn((u: any) => u.loginCount ?? 0),
         upgradeGuestToMember: vi.fn(async () => ({ success: true, data: [] })),
-        setOwnedRoomID: vi.fn(async (userID: string, roomID: string) => {
-            const u = _userStore[userID];
-            if (u) u.ownedRoomID = roomID;
-            return { success: true, data: [] };
-        }),
     },
 }));
 
@@ -264,21 +244,6 @@ vi.mock("../../../src/server/user/util/userCommandUtil", () => ({
     default: {
         // Must match the real entry point name, or harness user commands fail instead of no-opping.
         onUserCommandSignalReceived: vi.fn(async () => {}),
-    },
-}));
-
-vi.mock("../../../src/server/db/util/dbAgentAwayEventsUtil", () => ({
-    default: {
-        append: vi.fn(async (agentID: string, events: any[]) => {
-            _awayEventStore[agentID] = [...(_awayEventStore[agentID] ?? []), ...events];
-            return true;
-        }),
-        take: vi.fn(async (agentID: string) => {
-            const events = _awayEventStore[agentID] ?? [];
-            delete _awayEventStore[agentID];
-            return events;
-        }),
-        remove: vi.fn(async (agentID: string) => { delete _awayEventStore[agentID]; }),
     },
 }));
 
@@ -387,7 +352,6 @@ setIsServer(); // Must be called before any server module logic runs (e.g. Playe
 
 import User from "../../../src/shared/user/types/user";
 import ServerRoomManager from "../../../src/server/room/serverRoomManager";
-import AgentAwayLogUtil from "../../../src/server/agent/util/agentAwayLogUtil";
 import ChatMemoryUtil from "../../../src/server/agent/util/chatMemoryUtil";
 import ServerUserManager from "../../../src/server/user/serverUserManager";
 import ServerObjectManager from "../../../src/server/object/serverObjectManager";
@@ -478,7 +442,6 @@ export const harness = {
                 PhysicsManager.unload(roomID);
             delete ServerRoomManager.roomRuntimeMemories[roomID];
             delete ServerRoomManager.socketRoomContexts[roomID];
-            AgentAwayLogUtil.unwatchRoom(roomID);
         }
         for (const uid in ServerRoomManager.currentRoomIDByUserID)
             delete ServerRoomManager.currentRoomIDByUserID[uid];
@@ -496,7 +459,6 @@ export const harness = {
 
         for (const k in _roomStore) delete _roomStore[k];
         for (const k in _userStore) delete _userStore[k];
-        for (const k in _awayEventStore) delete _awayEventStore[k];
         _savedMetadataRecords.length = 0;
         _autoRoomCounter.value = 0;
         _autoUserCounter.value = 0;
@@ -506,12 +468,6 @@ export const harness = {
         _latencyConfig.enabled = false;
         _latencyConfig.minMs = 0;
         _latencyConfig.maxMs = 0;
-    },
-
-    /** What is kept for an agent away from its room, as the mocked store holds it (see AgentAwayLogUtil). */
-    keptAwayEvents(agentID: string): any[]
-    {
-        return [...(_awayEventStore[agentID] ?? [])];
     },
 
     /** Seeds a room into the mock DB. */
@@ -722,6 +678,12 @@ export const harness = {
     setStoredChatMemory(userID: string, chatMemory: {[key: string]: string}): void
     {
         _userStore[userID].chatMemory = {...chatMemory};
+    },
+
+    /** Stores ownedRoomID in the mocked DBUser: a room given to a person before nobody was given one. */
+    setStoredOwnedRoomID(userID: string, roomID: string): void
+    {
+        _userStore[userID].ownedRoomID = roomID;
     },
 
 

@@ -4,8 +4,15 @@
 <title>ThingsPool</title>
 <link>https://thingspool.net/library.html</link>
 <description>A collection of essays and thought experiments, which cover a wide range of subjects including computer science, game design, logic, philosophy, and art.</description>
-<lastBuildDate>Tue, 01 Dec 2026 00:00:00 GMT</lastBuildDate>
+<lastBuildDate>Sat, 12 Dec 2026 00:00:00 GMT</lastBuildDate>
 <atom:link href="https://thingspool.net/rss.xml" rel="self" type="application/rss+xml"/>
+<item>
+  <title>Pets with Memories (12.12)</title>
+  <link>https://thingspool.net/devlog-2026/page-12.html</link>
+  <guid isPermaLink="true">https://thingspool.net/devlog-2026/page-12.html</guid>
+  <pubDate>Sat, 12 Dec 2026 00:00:00 GMT</pubDate>
+  <description>Robot Rooms, a virtual pet simulator, now allows pets to have their own memories.</description>
+</item>
 <item>
   <title>Post-AI Computer Science - Volume 7</title>
   <link>https://thingspool.net/shards-of-sanity/page-7.html</link>
@@ -18,7 +25,7 @@
   <link>https://thingspool.net/devlog-2026/page-11.html</link>
   <guid isPermaLink="true">https://thingspool.net/devlog-2026/page-11.html</guid>
   <pubDate>Sun, 29 Nov 2026 00:00:00 GMT</pubDate>
-  <description>Robot Rooms, a real-time sandbox multiplayer game, now lets you raise your own pets and make them interact with other peoples' pets.</description>
+  <description>Robot Rooms, a real-time sandbox multiplayer game, now lets you raise your own pets and make them interact with other people's pets.</description>
 </item>
 <item>
   <title>Post-AI Computer Science - Volume 6</title>
@@ -32,7 +39,7 @@
   <link>https://thingspool.net/RobotRooms/page.html</link>
   <guid isPermaLink="true">https://thingspool.net/RobotRooms/page.html</guid>
   <pubDate>Wed, 18 Nov 2026 00:00:00 GMT</pubDate>
-  <description>Robot Rooms is a 3D sandbox game that runs in your browser, with no download. Build with blocks, chat with people, and explore a world made of rooms.</description>
+  <description>Robot Rooms is a 3D sandbox multiplayer world, where you can explore and build your own rooms, chat with people, and interact with robot pets.</description>
 </item>
 <item>
   <title>Currency System and Cannons (11.14)</title>

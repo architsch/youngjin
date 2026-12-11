@@ -14,7 +14,6 @@ import { createTestRoom } from "../helpers/roomContent";
 
 const mockFindUserById = vi.fn();
 const mockCreateRoom = vi.fn();
-const mockSetOwnedRoomID = vi.fn();
 const mockGetRoomContent = vi.fn();
 const mockGetDBRoom = vi.fn();
 const mockChangeRoomTexturePackPath = vi.fn();
@@ -36,7 +35,6 @@ vi.mock("../../../src/server/db/util/dbUserUtil", () => ({
             return { success: true, data: user ? [user] : [] };
         },
         createUser: vi.fn(async () => ({ success: true, data: [{ id: "new-user" }] })),
-        setOwnedRoomID: (...args: any[]) => mockSetOwnedRoomID(...args),
         setLastRoomID: vi.fn(async () => {}),
         savePlayerMetadata: vi.fn(async () => {}),
         saveMultipleUsersPlayerMetadata: vi.fn(async () => {}),
@@ -226,25 +224,25 @@ describe("room API: create room (Scenario 1)", () => {
         vi.spyOn(console, "log").mockImplementation(() => {});
     });
 
-    it("no person gets a room of their own, a member or an admin, whatever they hold already", async () => {
-        const people = [
+    it("nobody gets a room of their own, a member, an admin or an agent, whatever they hold already", async () => {
+        const users = [
             new User("user-1", "TestUser", UserTypeEnumMap.Member, "test@test.com", "", "", ""),
             new User("user-2", "Owner", UserTypeEnumMap.Member, "owner@test.com", "", "", "existing-room"),
             new User("admin-1", "Admin", UserTypeEnumMap.Admin, "admin@test.com", "", "", ""),
+            new User("agent-1", "Agent", UserTypeEnumMap.Agent, "", "", "", ""),
         ];
         mockCreateRoom.mockResolvedValue({ success: true, data: [{ id: "new-room-1" }] });
 
-        for (const user of people)
+        for (const user of users)
         {
             for (const roomType of [undefined, RoomTypeEnumMap.Regular])
             {
                 const res = await callRoute("post", "/create_room", user, { roomType });
                 expect(res.statusCode, user.userName).toBe(403);
-                expect(res.body).toContain("AI agents");
+                expect(res.body).toContain("room of their own");
             }
         }
         expect(mockCreateRoom).not.toHaveBeenCalled();
-        expect(mockSetOwnedRoomID).not.toHaveBeenCalled();
     });
 
     it("guest user cannot create a room", async () => {

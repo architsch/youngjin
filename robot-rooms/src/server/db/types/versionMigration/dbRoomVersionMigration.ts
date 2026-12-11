@@ -2,6 +2,7 @@ import { DBVersionMigration } from "./dbVersionMigration";
 import DBUserUtil from "../../util/dbUserUtil";
 import LightPaletteVersionMigration from "../../../../shared/math/versionMigration/lightPaletteVersionMigration";
 import RoomPrefsVersionMigration from "../../../../shared/room/versionMigration/roomPrefsVersionMigration";
+import { UserTypeEnumMap } from "../../../../shared/user/types/userType";
 
 // The prefs string's "Light" palette positions: the ambient color, then the head light's (see RoomPrefsUtil).
 const LEGACY_PREFS_LIGHT_COLOR_CHAR_INDICES = [0, 1];
@@ -56,6 +57,17 @@ const DBRoomVersionMigration: DBVersionMigration = [
     // nearest it (as room files do in their version 1).
     async (row: any) => {
         row.prefs = RoomPrefsVersionMigration.convertToAtmospherePalette(row.prefs ?? "");
+        return row;
+    },
+    // v8 -> v9: a room an agent owned is owned by no one (see DBUserVersionMigration's v9 -> v10). One whose owner can't
+    // be read keeps its owner, who is checked on their own row anyway (see RoomValidationUtil.userOwnsRoom).
+    async (row: any) => {
+        if ((row.ownerUserID ?? "").length > 0
+            && (await DBUserUtil.findUserById(row.ownerUserID))?.userType == UserTypeEnumMap.Agent)
+        {
+            row.ownerUserID = "";
+            row.ownerUserName = "";
+        }
         return row;
     },
 ];

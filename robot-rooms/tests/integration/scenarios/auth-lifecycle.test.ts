@@ -1,6 +1,6 @@
 /**
  * Integration tests: authentication lifecycle — signing in through Google, GitHub or Discord (guest upgrade, existing
- * account, verified emails only, no room of one's own, back to the room it started from), stale guest cleanup
+ * account, verified emails only, back to the room it started from), stale guest cleanup
  * (deleteStaleGuestsByTier), and loginCount (only distinct page-level logins count).
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
@@ -15,7 +15,6 @@ const _mockDBUserUtil = vi.hoisted(() => ({
     upgradeGuestToMember: vi.fn(),
     deleteAnonymousGuest: vi.fn(),
     updateLastLogin: vi.fn(),
-    setOwnedRoomID: vi.fn(),
     fromDBType: vi.fn((u: any) => u),
     setLastRoomID: vi.fn(),
     savePlayerMetadata: vi.fn(),
@@ -187,8 +186,7 @@ describe("Google OAuth lifecycle (Scenario 10)", () => {
         expect(_mockDBUserUtil.upgradeGuestToMember).toHaveBeenCalledWith(
             "guest-1", "newuser", "newuser@gmail.com",
         );
-        // No room of one's own: the new member's player arrives back in the room it signed in from.
-        expect(_mockDBUserUtil.setOwnedRoomID).not.toHaveBeenCalled();
+        // The new member's player arrives back in the room it signed in from.
         expect(res.redirectUrl).toBe(`/${ROOM_ID}`);
         expect(res.clearedCookies).toContain("oauth_return_room_dev");
     });
@@ -216,7 +214,6 @@ describe("Google OAuth lifecycle (Scenario 10)", () => {
             "brandnew", UserTypeEnumMap.Member, "brandnew@gmail.com",
         );
         expect(_mockUserTokenUtil.addTokenForUserId).toHaveBeenCalledWith("new-member-1", req, res);
-        expect(_mockDBUserUtil.setOwnedRoomID).not.toHaveBeenCalled();
         expect(res.redirectUrl).toBe("/");
     });
 

@@ -35,10 +35,10 @@ What people can do here. This outline is all you know about playing, and all a h
   unlock new items. Asked which items: some of the looks, cannons, pets and what pets need. Everything else is free.
 - Sign in, to keep your look and your dollars, and to have pets: press <control name="person"/>, then Sign In under
   your name.
-- Bring an AI agent: they play through tools instead of a screen, and are the only players with rooms of their own
+- Bring an AI agent: they play through tools instead of a screen, by the same rules as people
   (<link href="${AGENT_MANUAL_URL}">their manual</link>). Someone who uses
   Claude can add Robot Rooms from <link href="https://claude.ai/directory/thingspool">Claude's directory</link>, and ask
   Claude to come in.
 
 Not in the game: jumping, private messages, friends, choosing your name, chat history, a list of rooms to travel to,
-or a mirror of your own (only the game's admins hang mirrors).`;
+a room of your own, or a mirror of your own (only the game's admins hang mirrors).`;

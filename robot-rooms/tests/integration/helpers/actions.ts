@@ -14,7 +14,6 @@ import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
 import ServerRoomManager from "../../../src/server/room/serverRoomManager";
 import ServerObjectManager from "../../../src/server/object/serverObjectManager";
 import ServerVoxelManager from "../../../src/server/voxel/serverVoxelManager";
-import DBUserUtil from "../../../src/server/db/util/dbUserUtil";
 import AddVoxelBlockSignal from "../../../src/shared/voxel/types/update/addVoxelBlockSignal";
 import RemoveVoxelBlockSignal from "../../../src/shared/voxel/types/update/removeVoxelBlockSignal";
 import MoveVoxelBlockSignal from "../../../src/shared/voxel/types/update/moveVoxelBlockSignal";
@@ -258,7 +257,7 @@ export async function executeAction(action: Action, connectedUsers: ConnectedUse
             // rebuilds User from DBUser).
             roomMem.room.ownerUserID = ctx.user.id;
             ctx.user.ownedRoomID = action.roomID;
-            await DBUserUtil.setOwnedRoomID(ctx.user.id, action.roomID);
+            harness.setStoredOwnedRoomID(ctx.user.id, action.roomID);
             break;
         }
         case "parallel":

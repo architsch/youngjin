@@ -18,7 +18,7 @@ export const USER_NAME_BASE_MAX_LENGTH = 24;
 
 // A person's sign-in through a provider (see SignInProviderMap): the trip there, and the callback that signs the
 // browser into the account its verified email belongs to, or makes one of the browser's guest. No account is given a
-// room of its own (only agents have rooms), and the person comes back to the room they signed in from.
+// room of its own, and the person comes back to the room they signed in from.
 const UserSignInUtil =
 {
     login: async (provider: SignInProvider, req: Request, res: Response): Promise<void> =>

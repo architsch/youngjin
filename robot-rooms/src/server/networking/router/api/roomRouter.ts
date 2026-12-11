@@ -23,8 +23,8 @@ const ROOM_LIST_PAGE_SIZE = 10;
 // Search scan cap: Firestore has no substring queries, so search filters a paged scan in memory.
 const ROOM_SEARCH_MAX_SCAN = 500;
 
-// Hubs, an admin's world-building. No person gets a room of their own: only AI agents do, on their first trip home (see
-// AgentToolUtil.travel).
+// Hubs, an admin's world-building. Nobody is given a room of their own, agents included (see
+// @docs/networking/my_room.md).
 RoomRouter.post("/create_room", UserIdentificationUtil.identifyRegisteredUser, async (req: Request, res: Response): Promise<void> => {
     const user = User.fromString((req as any).userString);
 
@@ -58,7 +58,7 @@ RoomRouter.post("/create_room", UserIdentificationUtil.identifyRegisteredUser, a
         return;
     }
 
-    res.status(403).send("Rooms of one's own are for AI agents only.");
+    res.status(403).send("Nobody is given a room of their own.");
 });
 
 // Permission via resolveConfigurableRoom.

@@ -2,7 +2,7 @@
  * Integration tests: what a helper or a pet writes besides its words (see ChatReplyUtil): the line for the face it says
  * them with, the line for what it then does and the lines for what is to be remembered, as the server reads them
  * however a model writes them, never said aloud; the same lines as a talk keeps them; and what is taken out of the words
- * themselves (an email address, the name of whoever is spoken to).
+ * themselves (an email address, the name of whoever is spoken to, a tool's call a model writes by mistake).
  */
 import { describe, it, expect } from "vitest";
 import ChatReplyUtil, { CHAT_FACE_WORDS, CHAT_PROTOCOL, CHAT_REMINDER, CHAT_REPLY_MAX_NOTES }
@@ -114,6 +114,21 @@ describe("what a helper or a pet writes besides its words", () => {
         // Words that only begin alike are words.
         expect(ChatReplyUtil.parse("Do you like notes? NOTEBOOKS are my thing. DOnuts too. Faces? FACEBOOK?").speech)
             .toBe("Do you like notes? NOTEBOOKS are my thing. DOnuts too. Faces? FACEBOOK?");
+    });
+
+    it("never says a tool's call, as a model now and then writes one, nor any line inside it, and reads the rest", () => {
+        expect(ChatReplyUtil.parse(`It opened on Aug 8. <invoke name="none"></invoke>\n${NO_MARKS}`)).toEqual({
+            speech: "It opened on Aug 8.", action: undefined, edits: []});
+        expect(ChatReplyUtil.parse("Sure, come along!\n<function_calls>\n<invoke name=\"follow\">\n"
+            + "<parameter name=\"who\">Sam</parameter>\n</invoke>\n</function_calls>\nFACE HAPPY\nNOTE G+ Likes walks"))
+            .toEqual({speech: "Sure, come along!", face: HAPPY, action: undefined,
+                edits: [{scope: "general", line: undefined, text: "Likes walks"}]});
+        // A tag of one alone, or left open where the reply was cut short.
+        expect(ChatReplyUtil.parse("Okay! <invoke name=\"none\"/>").speech).toBe("Okay!");
+        expect(ChatReplyUtil.parse("Okay!\n</invoke>\n<invoke name=\"hop\">").speech).toBe("Okay!");
+        // The words' own markup stays.
+        const marked = `Try <control name="addPet"/>, or <link href="https://thingspool.net">read it</link>.`;
+        expect(ChatReplyUtil.parse(marked).speech).toBe(marked);
     });
 
     it("reads a line written after the words on their own line, or dressed as a list or in emphasis", () => {

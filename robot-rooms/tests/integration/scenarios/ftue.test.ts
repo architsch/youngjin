@@ -23,7 +23,6 @@ const _mockDBUserUtil = vi.hoisted(() => ({
     createUser: vi.fn(),
     updateLastLogin: vi.fn(),
     setLastRoomID: vi.fn(),
-    setOwnedRoomID: vi.fn(),
     savePlayerMetadata: vi.fn(),
     saveMultipleUsersPlayerMetadata: vi.fn(),
     upgradeGuestToMember: vi.fn(),
@@ -63,10 +62,6 @@ vi.mock("../../../src/server/db/util/dbSearchUtil", () => ({
         rooms: { all: vi.fn(), withRoomType: vi.fn(), withRoomNameAndType: vi.fn() },
         users: { all: vi.fn(), withUserName: vi.fn(), withEmail: vi.fn(), withUserNameOrEmail: vi.fn() },
     },
-}));
-
-vi.mock("../../../src/server/room/util/ownedRoomUtil", () => ({
-    default: { createOwnedRoom: vi.fn() },
 }));
 
 vi.mock("../../../src/client/networking/api/restAPI", () => ({

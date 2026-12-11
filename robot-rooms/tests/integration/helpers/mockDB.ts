@@ -244,10 +244,4 @@ export const mockDBUserUtil = {
     }),
     updateLastLogin: vi.fn(async () => {}),
     upgradeGuestToMember: vi.fn(async () => ({ success: true, data: [] })),
-    setOwnedRoomID: vi.fn(async (userID: string, roomID: string) =>
-    {
-        const u = userStore[userID];
-        if (u) u.ownedRoomID = roomID;
-        return { success: true, data: [] };
-    }),
 };

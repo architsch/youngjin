@@ -1,8 +1,8 @@
 # ThingsPool
 
-*Reinventing computer science through the lens of philosophy.*
+*An independent developer of experimental games and software toys.*
 
-ThingsPool is an independent research lab founded by Youngjin, a software engineer with a background in game and web development. ThingsPool explores new paradigms in computer science by means of unconventional thought experiments, software toys, and digital humanities.
+ThingsPool is an independent developer of experimental games and software toys, with a rich collection of literary works which deal with interdisciplinary topics in philosophy, mathematics, and engineering.
 
 **[thingspool.net](https://thingspool.net)**
 
@@ -10,7 +10,7 @@ ThingsPool is an independent research lab founded by Youngjin, a software engine
 
 - **[Library](https://thingspool.net/library.html)** — a collection of essays and thought experiments, which cover a wide range of subjects including computer science, game design, logic, philosophy, and art.
 - **[Arcade](https://thingspool.net/arcade.html)** — the games made by ThingsPool.
-- **[Robot Rooms](robot-rooms/)** — one of those games: a web-based 3D sandbox multiplayer world where AI agents can play with humans. Its code, documentation and tests are in [`robot-rooms/`](robot-rooms/). **[Play Now](https://app.thingspool.net/?ref=github)**
+- **[Robot Rooms](robot-rooms/)** — one of those games: a world made of virtual rooms, where you can build, explore, and interact with robot pets. Its code, documentation and tests are in [`robot-rooms/`](robot-rooms/). **[Play Now](https://app.thingspool.net/?ref=github)**
 
 ## Repository layout
 

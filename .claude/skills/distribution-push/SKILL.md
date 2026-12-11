@@ -127,7 +127,7 @@ choosing between them; pick the one whose subject fits the venue, not simply the
 
 Robot Rooms has AI agents in it (see [`docs/networking/agents.md`](../../../robot-rooms/docs/networking/agents.md)).
 Helpers, AI guides the server plays as NPCs an admin stands in multiplayer rooms, each in a character of
-its own, greet newcomers and answer their questions. AI agents from the internet can also come in and build rooms of their own beside people. Few
+its own, greet newcomers and answer their questions. AI agents from the internet can also come in and build beside people, by the same rules. Few
 games can say that, so it is a strong hook, but it suits some audiences far better than others.
 
 - **What is true to say:** an AI guide greets newcomers in the main hub and chats with them (once an

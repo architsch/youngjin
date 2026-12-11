@@ -20,8 +20,7 @@ that are genuinely hard to produce by hand:
   pagination and the denormalized owner name. Staging runs in production mode, so the dev OAuth
   bypass is off and a browser session can only ever become a guest — twenty owners means twenty
   Google accounts, or one seeding command. (Those two endpoints no longer have any UI in front of
-  them; see Step 4.) The same population also drives the agents' `find_rooms`, which reads room owners
-  through `AgentDirectoryUtil`.
+  them; see Step 4.)
 - **Concurrency** — several real clients in one room at once.
 - **A whole client run, watched** — page errors, failed asset requests and what actually rendered,
   across a room load and a mode change, which a human notices only if they happen to be looking.
@@ -173,7 +172,7 @@ fixture that no seeding could produce. So:
 | `seed-population` at the current version | **Yes** — use `--persist` | Reading it does not change it. A stable population makes pagination deterministic between runs. Check `inspect` reports it as `outdated: 0`; if not, the schema moved and the fixture is now single-use. |
 | `seed-users` / `seed-rooms` at an outdated version | **No** | Single-use by nature: the first read migrates the row and writes it back at the current version, after which it is no longer the fixture the test needed. Re-seed every run. |
 | Seeded guests (`userType` 2) | **No** | The server's own hourly stale-guest sweep deletes them regardless of intent. |
-| `seed-agents` | **No** | Nothing sweeps agents, however long they are away, so `cleanup` removes them, their home rooms with them. |
+| `seed-agents` | **No** | Nothing sweeps agents, however long they are away, so `cleanup` removes them. |
 | `downgrade-content` | **No** — and only within one decoder | Refused outright across a change of decoder (see above). Where it is allowed, the next room save re-encodes the blob at the current version, so it is single-use. Always `restore-content` afterwards. |
 | A room already stored below the current version | **No** | Single-use, and not seeded at all — it is left over from before the format changed. The first save after it is entered spends it. |
 
@@ -277,8 +276,7 @@ Two things still cannot be driven, and belong in the report as such:
 
 - **`listRooms` and `searchRooms` exercise the API and nothing else.** A door carries its own
   destination rather than opening a room-list popup, and no room list survives for people — the
-  lists left are the admin's destination chooser and the agents' `find_rooms`, reached over the MCP
-  endpoint. A green `listRooms` proves the endpoint, its pagination and the denormalized owner name,
+  list left is the admin's destination chooser. A green `listRooms` proves the endpoint, its pagination and the denormalized owner name,
   and nothing a person can reach.
 - **`gotoRoom` navigates by URL**, which is not travelling by door. Going through a door *can* now
   be driven (`clickObject` on a door, or the admin's `enterDoorButton`), so use that when the
@@ -441,7 +439,7 @@ Beyond the target boundary:
   prefix is mandatory — a run tagged without it leaves counts behind that cannot be told from real
   visitors and so are never removed. Two more are selected the same way: agents a run registered
   through the endpoint with its playtest ref (their source is `agent-playtest-…`), and the rooms
-  the server made for a user that `cleanup` deletes (an agent's home), by their owner.
+  still owned by a user that `cleanup` deletes, by their owner.
 - `downgrade-content` copies the original blob aside before touching it, and never overwrites an
   existing backup; `restore-content` puts it back and is also run by `cleanup`.
 - Every command reports the target it addressed, so which namespace was touched is never

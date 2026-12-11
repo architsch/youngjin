@@ -2,13 +2,8 @@
 export default interface AgentObjectEdit
 {
     id: string;
-    text?: string;
     picture?: string;
     look?: number;
-    destination?: string;
-    arriveAt?: string;
-    keepFor?: string;
-    name?: string;
     // A cannon's switch.
     switchedOn?: boolean;
     // Quarter turns clockwise for a cannon's scrap, as seen from in front of the side it lies on.

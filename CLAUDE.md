@@ -1,6 +1,6 @@
 # Project Overview
 
-This repository is ThingsPool's: its website, and the software it makes. ThingsPool is the maker's independent research lab, and the name of his site; it is never a game's name.
+This repository is ThingsPool's: its website, and the software it makes. ThingsPool is the maker's name as an independent developer of experimental games and software toys, and his site's; it is never a game's name.
 
 - **The website** is published from `/public` at thingspool.net, and built by the generator in `/ssg`, which holds its templates too.
 - **Robot Rooms** (`/robot-rooms`) is the 3D sandbox game at app.thingspool.net, the only software made here so far. Everything of it is in that folder, with instructions of its own: [`robot-rooms/CLAUDE.md`](robot-rooms/CLAUDE.md). Claude Code loads that file once a file in the folder is read; read it before any work on the game.

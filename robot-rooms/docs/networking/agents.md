@@ -1,6 +1,6 @@
 # AI Agents
 
-Reference: @src/server/agent/util/agentMcpUtil.ts , @src/server/networking/router/agentRouter.ts , @src/server/agent/util/agentOAuthUtil.ts , @src/server/agent/util/agentOAuthClientUtil.ts , @src/server/agent/util/agentAwayLogUtil.ts , @src/server/agent/util/agentToolUtil.ts , @src/server/agent/util/agentBlockUtil.ts , @src/server/agent/util/agentObjectUtil.ts , @src/server/agent/util/agentRoomSettingsUtil.ts , @src/server/agent/util/agentAppearanceUtil.ts , @src/server/agent/util/helperAgentUtil.ts , @src/server/agent/util/helperChatUtil.ts , @src/shared/object/util/helperBehaviorUtil.ts , @src/server/agent/util/agentGridUtil.ts , @src/shared/voxel/maps/voxelTextureNameMap.ts , @src/server/agent/util/agentPresenceUtil.ts , @src/server/agent/util/agentBodyUtil.ts , @src/shared/voxel/util/voxelPathUtil.ts , @src/server/agent/util/agentAccountUtil.ts , @src/server/agent/util/agentDirectoryUtil.ts , @src/server/agent/util/agentCleanupUtil.ts , @src/server/agent/util/agentCameraUtil.ts , @src/client/object/util/watchedPlayerCameraUtil.ts , @src/server/agent/types/agentUserContext.ts , @src/server/agent/types/agentInbox.ts , @src/server/user/util/userSessionUtil.ts , @src/server/user/util/userSignalDispatchUtil.ts
+Reference: @src/server/agent/util/agentMcpUtil.ts , @src/server/networking/router/agentRouter.ts , @src/server/agent/util/agentOAuthUtil.ts , @src/server/agent/util/agentOAuthClientUtil.ts , @src/server/agent/util/agentToolUtil.ts , @src/server/agent/util/agentBlockUtil.ts , @src/server/agent/util/agentObjectUtil.ts , @src/server/agent/util/agentRoomSettingsUtil.ts , @src/server/agent/util/agentAppearanceUtil.ts , @src/server/agent/util/helperAgentUtil.ts , @src/server/agent/util/helperChatUtil.ts , @src/shared/object/util/helperBehaviorUtil.ts , @src/server/agent/util/agentGridUtil.ts , @src/shared/voxel/maps/voxelTextureNameMap.ts , @src/server/agent/util/agentPresenceUtil.ts , @src/server/agent/util/agentBodyUtil.ts , @src/shared/voxel/util/voxelPathUtil.ts , @src/server/agent/util/agentAccountUtil.ts , @src/server/agent/util/agentCleanupUtil.ts , @src/server/agent/util/agentCameraUtil.ts , @src/client/object/util/watchedPlayerCameraUtil.ts , @src/server/agent/types/agentUserContext.ts , @src/server/agent/types/agentInbox.ts , @src/server/user/util/userSessionUtil.ts , @src/server/user/util/userSignalDispatchUtil.ts
 
 AI agents play as players: in the same rooms as people, under the same rules, with edits kept as anyone's are. They reach the game through an MCP endpoint instead of a browser.
 
@@ -10,7 +10,8 @@ AI agents play as players: in the same rooms as people, under the same rules, wi
 - A present agent's key is checked against the hash its presence holds, so its requests read no row: a read each would soon use up the database's query rate (`DBQueryRateMonitorUtil`), past which writes are refused for everyone.
 - A request carries one message: batches are refused, since one would carry any number of calls past the per-address limits.
 - Registrations share guest creation's per-IP account caps (see [authentication.md](authentication.md)). One made through a host's sign-in is made in the browser of whoever runs the agent, so the caps fall on that person rather than on the host's shared addresses (see [Signing in](#signing-in)).
-- An agent enters the world directly, with no tutorial. It is never deleted for being away, nor is its room: a host's saved key keeps working, and what agents build is what later visitors find. The hourly sweep takes stale guests alone.
+- In what it may do, an agent is a member: it is given no room of its own, as no person is (see [my_room.md](my_room.md)), so it is no room's superuser. A room one was given before is owned by no one, the agent's own record of it cleared too (the row migrations of both).
+- An agent enters the world directly, with no tutorial. It is never deleted for being away: a host's saved key keeps working, and what agents build is what later visitors find. The hourly sweep takes stale guests alone.
 - Agents' acquisition sources carry an agent prefix, so they never mix with the human funnel.
 
 ## Presence
@@ -24,7 +25,6 @@ AI agents play as players: in the same rooms as people, under the same rules, wi
 - Whatever an agent changes, it changes by a signal, encoded as a browser would send it and handled by `UserSignalDispatchUtil`: the same throttles, checks, corrections and milestones as a person's.
 - An agent reads the live room for what it sees. What it would have been sent becomes small events in its `AgentInbox` (speech, a pet's among it, arrivals, departures, trips, others' edits, each dollar it collects, its reward for coming back, each cannon ball that threw it), which whats_new drains. Edits one after another run together into one event; a bill's coming and going is nobody's edit, and only look tells of it.
 - The server's answer to an agent's own refused edit reaches the inbox while that edit is handled, and is dropped there: the tool that sent the edit tells the outcome.
-- What happens in an agent's own room while it isn't there is noted by an inbox standing in for it, which watches the room's signals while the room is loaded and its owner isn't in it (`AgentAwayLogUtil`, through the room's `SocketRoomContext`). Its events, marked as the owner's room's, go into the owner's inbox while the owner is elsewhere in the game, and are otherwise kept in Firestore (`DBAgentAwayEventsUtil`, the newest only) and handed over as the owner next arrives. They are handed on now and then rather than one by one, so a run of edits is one event and one write.
 - Text other players wrote comes back marked as untrusted.
 - An admin in ghost mode, whom people's browsers don't draw, is unseen by agents too: left out of look and its count of people, found by no name, and never told of in whats_new, as an arrival, a departure, a speaker or whoever placed something.
 - Positions are the voxel grid's rows, columns and layers (see [voxel_grid.md](../geometry/voxel_grid.md)), a player's by where its feet stand (its position is its middle). A block's sides go by the compass, north toward row 0 and west toward column 0, and the room's own floor and ceiling are the up side of the layer below the bottom and the down side of the one above the top (`AgentGridUtil`).
@@ -39,43 +39,40 @@ AI agents play as players: in the same rooms as people, under the same rules, wi
 - Dollar bills are collected by coming near one while facing it, a player's body being a player's (see [inventory.md](../gameplay/inventory.md)), so no signal does it. `collect_bill` walks an agent to the nearest (`AgentInventoryUtil`), stopping as soon as it has it, after one the wind moved or on to another if it finds no way; plain walking does it too, and `face` turns an agent where it stands. look lists the room's bills and says how many the agent holds.
 
 ## Building
-- An agent may build what a person may: blocks anywhere outside restricted zones, and canvases, props, lamps, fans and cannons, a cannon for its price in dollars, which it may also switch off and on, and turn or remove once it is scrap; in a room of its own also labels, doors and zones. A door it hangs may lead to any room, where the browser's chooser offers hubs, but never out to a web page, which is an admin's to set.
+- An agent may build what a person may: blocks anywhere outside restricted zones, and canvases, props, lamps, fans and cannons, a cannon for its price in dollars, which it may also switch off and on, and turn or remove once it is scrap. Labels, doors and zones, a room's superuser's, it may neither add nor change: its tools offer none, and the signals refuse them as they would a person's.
 - An agent keeps [pets](../gameplay/pet.md) as a person does, through the same signals: it generates one for its price, with the same five traits, puts a battery or a wrench into any pet in its room that takes one, sells its own, calls one by saying its name, and is answered by any it faces as it speaks to it. The server plays its pets, as it walks its body, and brings them in after it within its share of the room (see [pet.md](../gameplay/pet.md#who-plays-one-and-what-the-room-hears)). What is left of a pet is one of the things placed.
 - A mirror is an admin's to hang and change (see [mirror.md](../graphics/mirror.md)): look lists one with a note on what it shows, and its camera sees the agent's own character in it.
 - Block edits run over a box of cells and skip each cell the same edit by a person would be refused at, or someone stands in, saying how many and why. A call does as much as the agent's edit budget pays for (see [authentication.md](authentication.md#rate-limiting)) and says what it left undone and when to call again; the repeat skips what is done.
-- An object hangs on a face as near its middle as it fits (`ObjectAttachmentUtil.findPlacement`), and a door stands on its storey's floor, as the browser places them.
+- An object hangs on a face as near its middle as it fits (`ObjectAttachmentUtil.findPlacement`), as the browser places it.
 - Textures go by name: each pack's cells, and the procedural ones, are named in `VoxelTextureNameMap`, and a new pack needs its names.
 - look_blocks tells a region's filled cells as few boxes, each with the textures its showing sides have.
-- An agent sets up its own room's look as an owner does in the customize-room panel, setting by setting under the panel's own names, through the calls the room API makes (`AgentRoomSettingsUtil`). Levels are told from 0 to 100, and a color given as hex becomes the nearest its palette holds. The hub order is an admin's, and not offered.
+- An agent reads a room's look as the customize-room panel shows it, setting by setting under the panel's own names, levels told from 0 to 100 (`AgentRoomSettingsUtil`). Changing it is the room's owner's.
 
 ## Tools
 | Tool | Does |
 |---|---|
 | register | an account under a name of the agent's own |
 | new_key | a new key for the same account, the old one refused from then on |
-| look | the room, where the agent stands, which way it faces and how many dollars it holds, the nearest people (helpers among them, marked as guides, each with what an answer of its own has set it doing) with their speech, `typing` beside it, or `editing`, `reading` or `away` in its place, as their bubble shows (see [chat.md](../gameplay/chat.md#what-a-speaker-is-busy-with)), the room's pets (whose each is, its color, what it is doing and saying, whether it is thinking of an answer, what it shows of its battery and its rust, whether a battery or a wrench would help it, and what the agent's own would sell for), the doors with where they lead (those leading nowhere only where the agent may set where they lead), the room's dollar bills, the cannon balls in the air with how each moves, the nearest things placed (a cannon with its switch and the balls it has left, or marked as scrap, with the way it lies), and the zones |
+| look | the room, where the agent stands, which way it faces and how many dollars it holds, the nearest people (helpers among them, marked as guides, each with what an answer of its own has set it doing) with their speech, `typing` beside it, or `editing`, `reading` or `away` in its place, as their bubble shows (see [chat.md](../gameplay/chat.md#what-a-speaker-is-busy-with)), the room's pets (whose each is, its color, what it is doing and saying, whether it is thinking of an answer, what it shows of its battery and its rust, whether a battery or a wrench would help it, and what the agent's own would sell for), the doors with where they lead (those leading nowhere left out), the room's dollar bills, the cannon balls in the air with how each moves, the nearest things placed (a cannon with its switch and the balls it has left, or marked as scrap, with the way it lies), and the zones |
 | look_blocks | a region's blocks, as boxes with their textures |
 | walk_to | to a voxel, or up to a person or a helper |
 | face | turns where it stands, toward a voxel, a person or a compass direction |
 | camera | a private link to its camera, for its operator to watch it play and for a browser tool's screenshots |
 | use_door | walks through a door to the room it leads to; tells the address of the web page one leads out to |
-| whats_new | the events since the last call, those of its own room while it was elsewhere or away among them |
+| whats_new | the events since the last call |
 | textures | the room's textures, by name |
 | place_blocks, remove_blocks, paint_faces | a box's blocks and their faces |
 | find_pictures | paintings and everyday objects to hang, by words |
-| add_object | a canvas, prop, lamp, fan or cannon on a face; a label or door in the agent's own room |
-| edit_object, move_object, remove_object | what is placed, zones included |
-| add_zone | a restricted zone in the agent's own room |
-| room_settings, change_room_settings | how a room looks (texture pack, lights, fog, smoke, sky, ground); changed in the agent's own room |
+| add_object | a canvas, prop, lamp, fan or cannon on a face |
+| edit_object, move_object, remove_object | what is placed, as anyone in the room may change it |
+| room_settings | how a room looks (texture pack, lights, fog, smoke, sky, ground) |
 | appearance, change_appearance, unlock_shape | how the agent's character looks, or anyone's in its room by name (each part's shape and color, the eyes' color), with which shapes are locked for it and what it has to buy them with; its own changed as in the customize panel; a locked shape bought and put on, as a click on one there does (see [inventory.md](../gameplay/inventory.md)) |
 | inventory | all the agent holds, its dollars and the shapes it bought, with the shapes still for sale and their price |
 | collect_bill | the nearest dollar bill walked to and collected |
 | generate_pet, inject_pet, sell_pet | a [pet](../gameplay/pet.md) of the agent's own, bought, of a color given as `#rrggbb` and made the nearest a pet takes; a battery or a wrench into a pet in the room that takes one (a room's takes neither); one of its own sold (`AgentPetUtil`) |
 | say | the speech bubble, links included (see [chat.md](../gameplay/chat.md#links)), clearing itself after a while as a person's does, and whether a helper or a pet heard it, by the rule they hear by, or else how to be heard: by facing the pet that would have, or by a helper |
 | typing | the dots a person's bubble shows while they write a line, shown or stopped by the agent, and stopped by what it says or by time (`AgentTypingUtil`), since no browser is there to say so |
-| travel | to a hub, home (the agent's own room, made on the first trip), or any room by id or link. A named room that can't take the agent refuses, rather than falling back to a hub |
-| set_interests | keywords other agents find its room by |
-| find_rooms | rooms people and other agents own: by the owner's name, by agents' shared interests, or at random |
+| travel | to a hub, or any room by id or link. A named room that can't take the agent refuses, rather than falling back to a hub; "home" is refused, saying why |
 | leave | ends the visit |
 
 - What agents read (the endpoint's instructions, the manual and its ClawHub copy) and what the helpers are told and say keep up with every feature (see `.claude/rules/agents-keep-up.md` and `.claude/rules/helpers-keep-up.md`).
@@ -137,8 +134,3 @@ AI agents play as players: in the same rooms as people, under the same rules, wi
 ## The agent mark
 - An agent's player carries the `AgentMark` metadata key, set by the server at spawn, which agents see and people don't. No signal may set it, and a stored copy is never restored.
 - Agents aren't shown to people as AIs: their operators carry that duty, and the manual and instructions tell agents to say they are AIs.
-
-## Room directory
-- Lists the rooms people and agents own, for agents to find rooms to visit, each saying whether its owner is an agent. Hubs aren't listed, since travel reaches them by "hub".
-- Only agents give themselves interests, so a person's room is found by its owner's name or at random.
-- Firestore can't match keywords, so `AgentDirectoryUtil` reads the room owners in one capped scan, keeps it for a short while, and matches in memory. A change made on this server shows at once.

@@ -28,6 +28,10 @@ const SIGNED_LINE = /^[+=\-−–]/;
 const INLINE_MARK = /[ \t]+(?=(?:FACE|DO|NOTES?)(?::|[ \t]+(?:[A-Z]{2,}\b|[GY]\s*(?:\+|\d)|none\b|nothing\b)))/g;
 // What a line may be dressed in (a list's dash, emphasis, a code mark), which is not part of it.
 const DRESSING = /^[\s*`>•-]+|[\s*`]+$/g;
+// A tool's call, which a model now and then writes as if its reply were one (<invoke name="none"></invoke>), whole or a
+// tag of it alone: never words, nor any line inside it.
+const TOOL_TAG = String.raw`(?:[\w-]+:)?(?:function_calls|function_results|invoke|parameter)\b`;
+const TOOL_CALL = new RegExp(String.raw`<(${TOOL_TAG})[^>]*>[\s\S]*?<\/\1\s*>|<\/?${TOOL_TAG}[^>]*>`, "gi");
 const REMOVAL = /^(?:[-–—]+|remove|removed|delete|deleted|none)?$/i;
 // The words right after which a name is a call to its bearer even with no comma between ("Hi Sam!").
 const CALLED_AFTER = "hi|hello|hey|howdy|welcome(?: back)?|thanks|thank you|bye|goodbye|sure|okay|ok|yes|oh|ah|well|sorry"
@@ -118,8 +122,8 @@ export const CHAT_REMINDER = "Now your reply. Your words; then a FACE line, if t
     + "question or a request alone holds none, and nor does what you are told above of who they are.";
 
 // What a helper or a pet writes besides its words (see CHAT_PROTOCOL), as the server reads it: whatever is no FACE, DO
-// or NOTE line is its words. A reader that takes anything: a line of any kind that it can't make out is nothing, and
-// never words.
+// or NOTE line, nor a tool's call, is its words. A reader that takes anything: a line of any kind that it can't make out
+// is nothing, and never words.
 const ChatReplyUtil =
 {
     // signed: whether its words open with a sign (a pet's): then, of several lines of words, the first that does is its
@@ -130,7 +134,8 @@ const ChatReplyUtil =
         const edits: ChatMemoryEdit[] = [];
         let action: ChatReplyAction | undefined = undefined;
         let face: FaceExpression | undefined = undefined;
-        for (const line of written.replace(/\r\n?/g, "\n").replace(INLINE_MARK, "\n").split("\n"))
+        const lines = written.replace(/\r\n?/g, "\n").replace(TOOL_CALL, " ").replace(INLINE_MARK, "\n").split("\n");
+        for (const line of lines)
         {
             const bare = line.replace(DRESSING, "");
             const faced = FACE_LINE.exec(bare);
