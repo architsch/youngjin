@@ -2,18 +2,18 @@
 
 Reference: @src/server/agent/util/chatReplyUtil.ts , @src/server/agent/util/chatMemoryUtil.ts , @src/server/agent/util/chatVisitorUtil.ts , @src/server/agent/util/playerLookUtil.ts , @src/server/agent/util/chatSceneWordsUtil.ts , @src/server/agent/util/helperSelfWordsUtil.ts , @src/server/agent/types/chatRoomKind.ts , @src/server/db/util/dbChatMemoryUtil.ts , @src/shared/object/util/chatSceneUtil.ts , @src/shared/object/types/chatTask.ts , @src/shared/object/types/chatTaskKind.ts , @src/shared/object/types/chatSceneSubject.ts , @src/shared/object/types/chatSceneTie.ts , @src/shared/object/types/helperTask.ts , @src/shared/object/types/petTask.ts , @src/server/agent/util/helperChatUtil.ts , @src/server/agent/util/petChatUtil.ts , @src/shared/object/util/helperBehaviorUtil.ts , @src/shared/object/util/petBehaviorUtil.ts
 
-What a helper or a pet that answers through Claude (see [agents.md](../networking/agents.md#helpers) and [pet.md](pet.md#talking-with-people)) remembers of whoever it answers, the face it says its answer with, and what that answer sets it doing for a while. All ride on the one reply: none costs a request of its own.
+What a helper or a pet that answers through Claude (see [agents.md](../networking/agents.md#helpers) and [pet.md](pet.md#talking-with-people)) remembers of whoever it answers, what that answer sets it doing for a while, and the face a pet says it with. All ride on the one reply: none costs a request of its own.
 
-## One reply, four parts
+## One reply, in parts
 | Part | Written as | Read into | Goes to |
 |---|---|---|---|
 | its words | plain lines | the speech | the bubble |
-| the face it says them with | at most one `FACE` line | a `FaceExpression` (`CHAT_FACE_WORDS`) | its screen, for whoever plays it |
+| the face a pet says them with | at most one `FACE` line | a `FaceExpression` (`CHAT_FACE_WORDS`) | its screen, for whoever plays it |
 | what it then does | at most one `DO` line | a `ChatReplyAction`: a kind, and the number of something around it | a `ChatTask`, for whoever plays it |
 | what to remember | `NOTE` lines, always | `ChatMemoryEdit`s | the user's row |
 
-- The form is one text for helpers and pets (`CHAT_PROTOCOL`), told after each one's own rules and cached apart from them.
-- `ChatReplyUtil` reads a reply. Whatever is none of the marked lines is its words, but for a tool's call, which a model now and then writes by mistake; a marked line it can't make out is dropped, never said.
+- The form is one text for helpers and pets but for the face, which a helper is told nothing of (`CHAT_PROTOCOL`); it comes after each one's own rules, cached apart from them.
+- `ChatReplyUtil` reads a reply. Whatever is none of the marked lines is its words, but for a tool's call, which a model now and then writes by mistake; a marked line it can't make out, or a helper's `FACE` line, is dropped, never said.
 - The `NOTE` part is asked for every time, "none" included, so that the model weighs it every time; and what it is told ends on a reminder of the form (`CHAT_REMINDER`), since it heeds best what it read last.
 - Its earlier replies are shown back to it as written, marks included, which keeps it to the form.
 - After its own instructions it is told, anew for each reply: who it answers, what is remembered of them, where it is, what is in its room, and what it is doing now (`ChatSceneWordsUtil`).
@@ -48,11 +48,10 @@ What a helper or a pet that answers through Claude (see [agents.md](../networkin
 - The server observes for its own helpers and for every pet. A browser observes for the helpers it plays, sends the list with its request (`HelperRouter`), and reads the action it gets back against that same list.
 
 ## Faces
-- A `FACE` line is the model's to write where its words carry a feeling of its own (never the speaker's); it stands beside a `DO` line, so a pet may hop looking glad, or keep away looking sad.
-- **A helper** (`HelperBehaviorUtil`) shows it from when the answer is up until a while after it has been read (`FEELING_LINGER_MS`), or while the task that answer set it about lasts; an answer said without one clears it. Before that comes thinking, while it works out an answer; after it, glad while it hops or runs about. Its greeting and its remarks on what it looks at carry fixed faces (a remark's, by its taste).
-- The server shows a helper's face to its room as `Expression`, which the room doesn't keep, and tells it to whoever comes in; a browser sets it on a helper it plays.
-- **A pet** (`PetBehaviorUtil`) shows it in place of its mood's, as long as that would last, or while the task lasts; a start, panic, sleep and an attack still come first. The server sends it with the answer (`PetChatSignal`), and it reaches the room in the pet's shown state.
-- Agents see it in `look`: a guide's or a pet's `expression`.
+- Pets alone have them, on their screens: a helper has a player's head, with eyes and no more.
+- A `FACE` line is the model's to write where its words carry a feeling of the pet's own (never the speaker's); it stands beside a `DO` line, so a pet may hop looking glad, or keep away looking sad.
+- The pet (`PetBehaviorUtil`) shows it in place of its mood's, as long as that would last, or while the task lasts; a start, panic, sleep and an attack still come first. The server sends it with the answer (`PetChatSignal`), and it reaches the room in the pet's shown state.
+- Agents see it in `look`, as the pet's `expression`.
 
 ## Tasks
 - `ChatTaskKind`: going to a thing or a place, leading whoever asked there, joining someone else, following whoever asked, keeping away from them, hopping, running about, and giving up the one before. A new one takes the place of the last.

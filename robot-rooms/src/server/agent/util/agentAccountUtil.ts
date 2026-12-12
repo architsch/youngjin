@@ -4,6 +4,7 @@ import DBUserUtil from "../../db/util/dbUserUtil";
 import DBSearchUtil from "../../db/util/dbSearchUtil";
 import GuestCreationLimitUtil, { WINDOW_MS } from "../../user/util/guestCreationLimitUtil";
 import AcquisitionSourceUtil from "../../analytics/util/acquisitionSourceUtil";
+import MaintenanceUtil from "../../system/util/maintenanceUtil";
 import { AGENT_ACQUISITION_SOURCE_PREFIX, AGENT_NAME_MAX_LENGTH, AGENT_NAME_MIN_LENGTH } from "../../system/serverConstants";
 import { HELPER_AGENT_NAME, MINUTE_IN_MS } from "../../../shared/system/sharedConstants";
 import AgentRegistrationResult from "../types/agentRegistrationResult";
@@ -22,6 +23,9 @@ const AgentAccountUtil =
     register: async (requestedName: string, ref: string | undefined, ip: string,
         userAgent: string): Promise<AgentRegistrationResult> =>
     {
+        if (MaintenanceUtil.isOn())
+            return {error: "Robot Rooms is closed for maintenance and will be back soon: try again later."};
+
         const userName = requestedName.trim();
         if (!NAME_PATTERN.test(userName) || userName.toLowerCase().startsWith(GUEST_NAME_PREFIX))
         {

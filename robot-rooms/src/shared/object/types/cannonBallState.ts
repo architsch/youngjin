@@ -17,4 +17,7 @@ export default interface CannonBallState
     // How many times it has bounced off something, counted round (see CannonBallStateUtil.countBounce), which tells a
     // browser of a bounce it hasn't shown. Nothing once it has burst.
     bounces: number;
+    // Whether it bursts on the next voxel block it strikes, or on the room's own floor or ceiling, which count as one:
+    // the last thing it bounced off was one of those. Never once it has burst.
+    explodeOnNextVoxelHit: boolean;
 }

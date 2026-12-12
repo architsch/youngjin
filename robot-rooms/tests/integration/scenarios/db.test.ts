@@ -27,12 +27,14 @@ import { ColorPaletteMap } from "../../../src/shared/math/maps/colorPaletteMap";
 import StringUtil from "../../../src/shared/math/util/stringUtil";
 import { ATMOSPHERE_COLOR_PALETTE_NAME, HOUR_IN_MS, LIGHT_COLOR_PALETTE_NAME, LOGIN_REWARD_DOLLARS,
     MINUTE_IN_MS, TUTORIAL_SINGLE_PLAYER_MODE, WELCOME_REWARD_DOLLARS } from "../../../src/shared/system/sharedConstants";
-import { COLLECTION_HELPER_SPENDING, COLLECTION_ROOMS, COLLECTION_USERS, DB_MAX_WRITES_PER_COMMIT,
+import { COLLECTION_HELPER_SPENDING, COLLECTION_ROOMS, COLLECTION_SERVER_STATE, COLLECTION_USERS, DB_MAX_WRITES_PER_COMMIT,
     GUEST_MAX_AGE_BY_TIER_PHASE, LOGIN_COUNT_MIN_GAP_MS, LOGIN_REWARD_INTERVAL_MS } from "../../../src/server/system/serverConstants";
 import DBChatMemoryUtil from "../../../src/server/db/util/dbChatMemoryUtil";
 import DBHelperSpendingUtil from "../../../src/server/db/util/dbHelperSpendingUtil";
 import DBInventoryUtil from "../../../src/server/db/util/dbInventoryUtil";
 import DBPetUtil from "../../../src/server/db/util/dbPetUtil";
+import DBServerStateUtil from "../../../src/server/db/util/dbServerStateUtil";
+import FirebaseUtil from "../../../src/server/networking/util/firebaseUtil";
 import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
 import { NUM_FREE_PLAYER_PART_TYPES } from "../../../src/shared/graphics/mesh/composition/types/compositionConstants/playerCompositionConstants";
 
@@ -1740,6 +1742,36 @@ describe.skipIf(!emulatorAvailable)("DB query layer (Firestore emulator)", () =>
 
             expect(await DBHelperSpendingUtil.getSpent(date)).toBe(1750);
             expect(await DBHelperSpendingUtil.getSpent("2099-12-30")).toBe(0);
+        });
+    });
+
+    // ─── Whether an admin has the game shut (see MaintenanceUtil) ──
+
+    describe("whether the game is shut", () =>
+    {
+        it("is kept as it was last set, and is open where it never was", async () => {
+            const kept = await (await EmulatorDB.getDB()).collection(COLLECTION_SERVER_STATE).listDocuments();
+            await Promise.all(kept.map(doc => doc.delete()));
+            expect(await DBServerStateUtil.isUnderMaintenance()).toBe(false);
+
+            for (const on of [true, false, true])
+            {
+                expect(await DBServerStateUtil.setUnderMaintenance(on)).toBe(true);
+                expect(await DBServerStateUtil.isUnderMaintenance()).toBe(on);
+            }
+        });
+
+        it("is neither where it can't be read, and says when it can't be written", async () => {
+            const logs = EmulatorDB.captureLogs();
+            const unreachable = vi.spyOn(FirebaseUtil, "getDB").mockRejectedValue(new Error("unreachable"));
+            try {
+                expect(await DBServerStateUtil.isUnderMaintenance()).toBeUndefined();
+                expect(await DBServerStateUtil.setUnderMaintenance(true)).toBe(false);
+            }
+            finally {
+                unreachable.mockRestore();
+                logs.restore();
+            }
         });
     });
 

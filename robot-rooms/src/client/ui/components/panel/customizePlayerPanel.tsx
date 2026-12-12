@@ -28,9 +28,8 @@ const columns: {title: string, colorKey: keyof PlayerCompositionParams["colors"]
     {title: "Bottom", colorKey: "bottom", paletteName: "Player", part: {key: "bottom", builderName: "PlayerBottom"}},
     {title: "Eyes", colorKey: "eye", paletteName: "PlayerEye"},
 ];
-// An NPC's head and torso have one shape each, and its eyes' color is the face on its screen (see NpcCompositionCodec).
-const npcColumns = columns.map(column => (column.colorKey == "head" || column.colorKey == "torso")
-    ? {...column, part: undefined} : (column.colorKey == "eye") ? {...column, title: "Face"} : column);
+// An NPC's torso has one shape (see NpcCompositionCodec).
+const npcColumns = columns.map(column => (column.colorKey == "torso") ? {...column, part: undefined} : column);
 
 export default function CustomizePlayerPanel({ gameObject, shapesLocked = false, onClose }: Props)
 {

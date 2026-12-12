@@ -17,12 +17,17 @@ import InstancedMeshGraphics from "../../instancedMeshGraphics";
 const GEOMETRY_ID = "Square";
 // A print is drawn this large, in texels, in the proportions it is printed in (see NpcCompositionConstants.printSize).
 const PRINT_WIDTH = 256;
-const PRINT_HEIGHT = 160;
-const MARGIN = 10;
-const MODEL_FONT_SIZE = 44;
-const MODEL_MIDDLE = 34;
-const BARCODE_TOP = 70;
-const BARCODE_HEIGHT = 64;
+const PRINT_HEIGHT = 224;
+const MARGIN = 6;
+// As large as the longest word of its model fits at.
+const MODEL_FONT_SIZE = 67;
+// The middle of the first word's line, and how far below it the next word's is.
+const MODEL_MIDDLE = 38;
+const MODEL_LINE_HEIGHT = 72;
+const BARCODE_TOP = 164;
+const BARCODE_HEIGHT = 54;
+// Thick enough not to shimmer from a few steps off.
+const BARCODE_BAR_WIDTH = 4;
 // One texture for every helper's print, in cells a print large: one for each helper a room can hold at once.
 const ATLAS_WIDTH = 2048;
 const NUM_ATLAS_COLS = Math.floor(ATLAS_WIDTH / PRINT_WIDTH);
@@ -136,8 +141,11 @@ export default class HelperPrint
         ctx.textBaseline = "middle";
         ctx.textAlign = "center";
         ctx.font = `bold ${MODEL_FONT_SIZE}px ${PRINT_FONT_FAMILY}`;
-        ctx.fillText(HELPER_MODEL_NAME, 0.5 * PRINT_WIDTH, MODEL_MIDDLE, PRINT_WIDTH - 2 * MARGIN);
-        PrintDrawUtil.drawBarcode(ctx, this.key, MARGIN, BARCODE_TOP, PRINT_WIDTH - 2 * MARGIN, BARCODE_HEIGHT);
+        HELPER_MODEL_NAME.split(" ").forEach((word, i) => {
+            ctx.fillText(word, 0.5 * PRINT_WIDTH, MODEL_MIDDLE + i * MODEL_LINE_HEIGHT, PRINT_WIDTH - 2 * MARGIN);
+        });
+        PrintDrawUtil.drawBarcode(ctx, this.key, MARGIN, BARCODE_TOP, PRINT_WIDTH - 2 * MARGIN, BARCODE_HEIGHT,
+            BARCODE_BAR_WIDTH);
         this.graphics.drawCanvasAtTexel(instancedMeshId, region.col * PRINT_WIDTH, region.row * PRINT_HEIGHT, ctx.canvas);
     }
 }

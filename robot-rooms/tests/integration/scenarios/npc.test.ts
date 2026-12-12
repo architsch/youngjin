@@ -469,7 +469,7 @@ describe("NPCs", () => {
         const drawn = {} as PlayerCompositionParams;
         ObjectCompositionUtil.decode(group.objectById["looked"], drawn, []);
         expect(drawn.colors).toEqual(params.colors);
-        expect(drawn.types).toEqual({...params.types, head: 0, torso: 0});
+        expect(drawn.types).toEqual({...params.types, torso: 0});
         expect(lookOf("plain")).toBeUndefined();
         expect(lookOf("door")).toBe(legacyLook);
     });

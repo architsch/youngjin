@@ -22,10 +22,9 @@ export const CANNON_BLAST_PUSH_SPEED = 64;
 export const CANNON_BLAST_LIFT_SPEED = 44;
 
 // A cannon's ball, which the server fires and flies (see CannonBallUtil): straight, with no weight, but for what a
-// fan's stream does to it. Nobody may touch it by any signal. Whatever it strikes it bursts on, throwing the players
-// its blast reaches and breaking the blocks it reaches that anyone could remove, save those a cannon hangs on. But two
-// balls bounce off each other, and one bounces off a mirror, an NPC or a cannon (see ColliderConfig.bouncesSpheres),
-// the faster for each bounce.
+// fan's stream does to it. Nobody may touch it by any signal. It bounces off what it strikes, the faster for each
+// bounce, until it bursts, throwing the bodies its blast reaches and breaking nothing: on a body, or on the second
+// voxel block in a row (see CannonBallState.explodeOnNextVoxelHit).
 // It is no part of what is built, though the room's saves keep it (see ObjectTypeConfigMap.isStoredWithRoom).
 // Its collider is a sphere. Its place and speed are its CannonState (see CannonBallStateUtil), since it may fly past
 // what a transform holds.

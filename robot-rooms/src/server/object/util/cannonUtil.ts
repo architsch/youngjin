@@ -257,8 +257,8 @@ function getNearestPlayer(cannon: AddObjectSignal, players: AddObjectSignal[]): 
 }
 
 // Whether a cannon may fire at a player: in range and not too near, where its barrel tilts to, and with nothing
-// between the barrel's mouth, pointed at their middle, and them, but what a ball bounces off (a mirror, an NPC, another
-// cannon) and pets, none of which hides anybody from it: a pet in the way takes the ball instead.
+// between the barrel's mouth, pointed at their middle, and them, but objects that always bounce a ball (a mirror, an
+// NPC, another cannon) and pets, none of which hides anybody from it: a pet in the way takes the ball instead.
 function mayFireAt(room: Room, cannon: AddObjectSignal, player: AddObjectSignal): boolean
 {
     const {pos, dir} = cannon.transform;

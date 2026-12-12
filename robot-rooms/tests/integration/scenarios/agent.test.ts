@@ -42,8 +42,6 @@ import AgentTypingUtil from "../../../src/server/agent/util/agentTypingUtil";
 import AgentRoomSettingsUtil from "../../../src/server/agent/util/agentRoomSettingsUtil";
 import AgentAppearanceUtil from "../../../src/server/agent/util/agentAppearanceUtil";
 import PlayerLookUtil from "../../../src/server/agent/util/playerLookUtil";
-import FaceExpressionUtil from "../../../src/shared/object/util/faceExpressionUtil";
-import { FaceExpressionEnumMap } from "../../../src/shared/object/types/faceExpression";
 import AgentRoomUtil from "../../../src/server/agent/util/agentRoomUtil";
 import DollarBillUtil, { REACH_ANGLE, SPAWN_INTERVAL_MS } from "../../../src/server/inventory/util/dollarBillUtil";
 import { AGENT_REQUESTS_PER_MINUTE } from "../../../src/server/networking/util/rateLimitUtil";
@@ -728,8 +726,7 @@ describe("AI agents", () => {
             expect(seen.objects.some((obj: any) => obj.id == npc)).toBe(false);
         });
 
-        it("are told by name how they look, as people see them: a screen lit with a face for a head, over a printed "
-            + "torso, and a player's other parts", async () => {
+        it("are told by name how they look, as people see them", async () => {
             const npc = await standHelper("Mira");
             const agent = await arriveAgent("Admirer");
 
@@ -737,12 +734,13 @@ describe("AI agents", () => {
             expect(seen.name).toBe("Mira");
             const drawn: any = {};
             ObjectCompositionUtil.decode(roomOf(agent).objectById[npc], drawn, []);
-            expect(seen.appearance.head).toEqual({shape_name: PlayerLookUtil.HELPER_SHAPE_NAMES.head,
+            expect(seen.appearance.head).toEqual({shape: drawn.types.head + 1,
+                shape_name: PlayerLookUtil.SHAPE_NAMES.head[drawn.types.head],
                 color: ColorUtil.rgbToHex(drawn.colors.head)});
+            // Its torso is its own, whatever shape its look stores.
             expect(seen.appearance.torso).toEqual({shape_name: PlayerLookUtil.HELPER_SHAPE_NAMES.torso,
                 color: ColorUtil.rgbToHex(drawn.colors.torso)});
-            expect(seen.appearance[PlayerLookUtil.FACE]).toEqual({color: ColorUtil.rgbToHex(drawn.colors.eye)});
-            expect(seen.appearance).not.toHaveProperty(PlayerLookUtil.EYES);
+            expect(seen.appearance[PlayerLookUtil.EYES]).toEqual({color: ColorUtil.rgbToHex(drawn.colors.eye)});
             expect(seen.appearance.hat.shape).toBe(drawn.types.hat + 1);
             expect(seen.appearance.bottom.color).toBe(ColorUtil.rgbToHex(drawn.colors.bottom));
         });
@@ -770,8 +768,6 @@ describe("AI agents", () => {
                     {x: 0, y: 1, z: 0}, {x: 1, y: 1, z: 1}), true));
             roomContext.multicastSignal("setObjectMetadataSignal", new SetObjectMetadataSignal(HUB_ID, npc,
                 ObjectMetadataKeyEnumMap.Facing, NpcFacingUtil.encode(45)));
-            roomContext.multicastSignal("setObjectMetadataSignal", new SetObjectMetadataSignal(HUB_ID, npc,
-                ObjectMetadataKeyEnumMap.Expression, FaceExpressionUtil.encode(FaceExpressionEnumMap.Happy)));
             roomContext.multicastSignal("setObjectMetadataSignal", new SetObjectMetadataSignal(HUB_ID, npc,
                 ObjectMetadataKeyEnumMap.SentMessage, "Hi Listener, welcome!"));
 
@@ -910,13 +906,10 @@ describe("AI agents", () => {
                 + "near hears this while your bubble still shows it)");
             await HelperAgentUtil.tick();
             expect(mira().thinking).toBeUndefined();
-            expect(mira().expression).toBeUndefined();
 
             expect(await flushUntil(AgentToolUtil.walkTo(agent, {person: "mira"}))).toMatchObject({outcome: "arrived"});
             await HelperAgentUtil.tick();
             expect(mira().thinking).toBe(true);
-            // Its screen shows it too.
-            expect(mira().expression).toBe(FaceExpressionUtil.getName(FaceExpressionEnumMap.Thinking));
         });
     });
 
@@ -1229,9 +1222,9 @@ describe("AI agents", () => {
                 {row: 30, column: 30, layer: STOREY_FLOOR_COLLISION_LAYER, side: "down"}) as any).error)
                 .toMatch(/only on a floor or a wall/);
 
-            // Nobody takes it away while it works, which it is told, with what it may do instead.
+            // Only an admin, which no agent is, takes it away while it works, as it is told, with what it may do instead.
             const refused = await AgentObjectUtil.removeObject(agent, id) as any;
-            expect(refused.error).toMatch(/scrap/);
+            expect(refused.error).toMatch(/^Only an admin removes a cannon before it is scrap/);
             expect(refused.error).toContain("switched_on");
             expect(room.objectById[id]).toBeDefined();
             // As the server leaves it once it has fired its last ball.
@@ -1248,10 +1241,11 @@ describe("AI agents", () => {
             const {id} = (await AgentObjectUtil.addObject(agent, {type: "cannon", on: FLOOR}) as any).added;
             expect((AgentToolUtil.look(agent) as any).cannonBalls).toEqual([]);
             // As the server has it once it has fired a few.
+            const ballsLeft = Math.ceil(CANNON_BALL_COUNT / 2);
             room.objectById[id].metadata[ObjectMetadataKeyEnumMap.CannonState] = new EncodableByteString(
-                CannonStateUtil.encode({...CannonStateUtil.decode(""), ballsLeft: 13}));
+                CannonStateUtil.encode({...CannonStateUtil.decode(""), ballsLeft}));
             expect((AgentToolUtil.look(agent) as any).objects).toContainEqual(expect.objectContaining({id, type: "cannon",
-                switchedOn: true, ballsLeft: 13}));
+                switchedOn: true, ballsLeft}));
 
             const at = {x: 12.25, y: 2.1, z: 14.25};
             expect(CannonBallUtil.launch(room, at, {x: CANNON_BALL_SPEED, y: 0, z: 0})).toBe(true);
@@ -1372,7 +1366,7 @@ describe("AI agents", () => {
             expect(PlayerMotionCheckUtil.isTrusted(agent)).toBe(true);
             expect(Math.abs(positionOf(agent).z - before.z)).toBeLessThan(0.1);
             expect((AgentToolUtil.look(agent) as any).cannonBalls).toEqual([]);
-            // No bill for a ball that threw someone.
+            // No bill for a ball that burst on someone.
             expect((AgentToolUtil.look(agent) as any).bills).toEqual([]);
         });
 
@@ -3317,7 +3311,7 @@ describe("AI agents", () => {
                 expect(instructions).toContain(`${Math.round(CANNON_TURN_RATE * 180 / Math.PI)} degrees a`);
                 expect(instructions.replace(/\s+/g, " ")).toContain(`pointed for ${CANNON_LOCK_SECONDS} s without a break`);
                 expect(instructions).toContain(`within ${CANNON_MAX_RANGE / VOXEL_CELL_SIZE} cells`);
-                expect(instructions).toContain(`It has ${CANNON_BALL_COUNT} balls`);
+                expect(instructions).toContain(`A new one has ${CANNON_BALL_COUNT} balls`);
                 expect(instructions.replace(/\s+/g, " ")).toMatch(/once it has fired the last it is scrap[^.]*does nothing more/);
                 expect(instructions).not.toMatch(/is gone once/);
                 expect(instructions.replace(/\s+/g, " ")).toContain(
@@ -3325,8 +3319,12 @@ describe("AI agents", () => {
                 expect(instructions).toContain(`${CANNON_BALL_SPEED / VOXEL_CELL_SIZE} cells a second`);
                 expect(instructions.replace(/\s+/g, " ")).toContain(`each bounce adds up to ${
                     CANNON_BALL_BOUNCE_BOOST / VOXEL_CELL_SIZE} cells a second, to ${CANNON_BALL_MAX_SPEED / VOXEL_CELL_SIZE} at most`);
-                expect(instructions.replace(/\s+/g, " ")).toMatch(/A ball bounces off [^.:]*\ba cannon\b/);
-                expect(instructions.replace(/\s+/g, " ")).toMatch(/breaks the blocks it reaches[^.]*\bhold up a cannon\b/);
+                const words = instructions.replace(/\s+/g, " ");
+                expect(words).toContain("only an admin may remove one before it is scrap");
+                expect(words).toContain("A ball bursts on the person or pet it strikes.");
+                expect(words).toMatch(/Off a block[^.]*only once in a row: it bursts on the second, unless[^.]*\ba cannon\b[^.]*in between/);
+                expect(words).toMatch(/The burst throws everyone[^.]*breaks nothing/);
+                expect(words).toMatch(/bursts on a block[^.]*leaves a \$1 bill there, and one that bursts on someone leaves none/);
                 const tools = (await client.listTools()).tools;
                 const addObject = tools.find(tool => tool.name == "add_object")!;
                 expect(addObject.description).toContain(`$${CANNON_PRICE_DOLLARS}`);

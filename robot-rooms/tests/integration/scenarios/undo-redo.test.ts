@@ -8,8 +8,8 @@
  * signals that undo it): blocks put up, taken down and painted, objects hung, taken down, moved,
  * turned and given other values, a block taken down with what hung on it; a single-player room sending
  * nothing; where each step leaves the selection; selections by a click or a movement key undone and
- * redone, in their order among the edits; and an object that costs dollars, whose adding and removal are
- * no part of the history, though a throw of its switch is.
+ * redone, in their order among the edits; and an object that costs dollars, whose adding and removal
+ * (a working one's, by an admin, too) are no part of the history, though a throw of its switch is.
  * Browser-bound client modules are stubbed; the room, the rules, the managers, the gizmos, the object
  * tools, the click path and the key steps run for real. The face tools' own handlers are private to their
  * components, so their sequences are mirrored here.
@@ -1615,7 +1615,7 @@ describe("an object that costs dollars", () => {
     const CANNON_POS = {x: 22.5, y: 0, z: 22.5};
     const UP = {x: 0, y: 1, z: 0};
     const switched = (on: boolean): ObjectMetadata => ({[STATE_KEY]: new EncodableByteString(CannonStateUtil.encodeSwitch(on))});
-    // As the server leaves one once it has fired its last ball: only then may anybody take it away.
+    // As the server leaves one once it has fired its last ball: before that only an admin, as acts here, takes it away.
     const scrap = (): ObjectMetadata => ({[STATE_KEY]: new EncodableByteString(CannonStateUtil.encode(
         {...CannonStateUtil.decode(""), phase: CannonPhaseEnumMap.Scrap, ballsLeft: 0}))});
     const stateOf = (objectId: string) => CannonStateUtil.getObjectState(room.objectById[objectId]);
@@ -1636,14 +1636,15 @@ describe("an object that costs dollars", () => {
         expect(sentSignals()).toEqual([["addObject", canvasId, actingUser.id]]);
     });
 
-    it("is not brought back by an undo once its tools have taken it away", async () => {
-        const cannonId = await standObject(cannonTypeIndex, CANNON_POS, UP, {...UNIT_VEC3}, scrap());
+    it.each([["scrap", scrap], ["with balls still in it, by an admin", () => switched(true)]] as const)(
+        "is not brought back by an undo once its tools have taken it away, %s", async (_what, metadata) => {
+        const cannonId = await standObject(cannonTypeIndex, CANNON_POS, UP, {...UNIT_VEC3}, metadata());
         ObjectEditUtil.openRemoveConfirmPopup(await select(cannonId), "Want to remove this?");
         const popup = popupStateObservable.peek();
         (popup as Extract<typeof popup, {popupType: "confirm"}>).params.onConfirm();
         await settle();
         expect(room.objectById[cannonId]).toBeUndefined();
-        sentSignals();
+        expect(sentSignals()).toEqual([["removeObject", cannonId]]);
 
         expect(await ClientEventHistoryUtil.undo()).not.toBe("done");
         await settle();
@@ -1697,10 +1698,21 @@ describe("an object that costs dollars", () => {
         expect(sentSignals()).toEqual([["metadata", cannonId, STATE_KEY, CannonStateUtil.encodeSwitch(false)]]);
     });
 
+    it("is taken away by its tools for an admin alone while it works, and for anyone once it is scrap", async () => {
+        const working = await select(await standObject(cannonTypeIndex, CANNON_POS, UP, {...UNIT_VEC3}, switched(true)));
+        const scrapped = await select(await standObject(cannonTypeIndex, {...CANNON_POS, x: CANNON_POS.x - 2}, UP,
+            {...UNIT_VEC3}, scrap()));
+        for (const userType of Object.values(UserTypeEnumMap))
+        {
+            (App.getUser as Mock).mockReturnValue(createEditingUser(userType));
+            expect(ObjectEditUtil.canRemoveObject(working), `user type ${userType}`).toBe(userType == UserTypeEnumMap.Admin);
+            expect(ObjectEditUtil.canRemoveObject(scrapped), `user type ${userType}`).toBe(true);
+        }
+    });
+
     it("has its scrap turned by its tools, which a working one isn't, and the turn undone and redone", async () => {
         const working = await select(await standObject(cannonTypeIndex, CANNON_POS, UP, {...UNIT_VEC3}, switched(true)));
         expect(ObjectEditUtil.canQuarterTurn(working)).toBe(false);
-        expect(ObjectEditUtil.canRemoveObject(working)).toBe(false);
 
         const cannonId = await standObject(cannonTypeIndex, {...CANNON_POS, x: CANNON_POS.x - 2}, UP, {...UNIT_VEC3}, scrap());
         const selection = await select(cannonId);

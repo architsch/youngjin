@@ -12,7 +12,7 @@ import { AGENT_MAX_PRESENT } from "../../system/serverConstants";
 // is the server's to keep.
 
 // Arrivals under way, so that requests arriving together share one.
-const pendingArrivals: {[userID: string]: Promise<AgentUserContext>} = {};
+const pendingArrivals: {[userID: string]: Promise<AgentUserContext | undefined>} = {};
 
 const AgentPresenceUtil =
 {
@@ -28,7 +28,7 @@ const AgentPresenceUtil =
             && AgentKeyUtil.matches(parsed.secret, present.keyHash)) ? present : undefined;
     },
     // The agent's context, arriving it first if it isn't present; none if it isn't and as many agents are present as
-    // may be (see AGENT_MAX_PRESENT).
+    // may be (see AGENT_MAX_PRESENT), or a shutdown keeps it out (see MaintenanceUtil).
     attend: async (dbUser: DBUser): Promise<AgentUserContext | undefined> =>
     {
         const userID = dbUser.id as string;
@@ -58,13 +58,14 @@ const AgentPresenceUtil =
     },
 }
 
-async function arrive(dbUser: DBUser): Promise<AgentUserContext>
+async function arrive(dbUser: DBUser): Promise<AgentUserContext | undefined>
 {
     const ctx = new AgentUserContext(DBUserUtil.fromDBType(dbUser), dbUser.funnel ?? "", DBUserUtil.getLoginCount(dbUser),
         dbUser.inventory ?? {}, dbUser.agentKeyHash ?? "");
     // As a browser's visit does, so that a quiet agent is cleaned up as a quiet guest is.
     DBUserUtil.updateLastLogin(ctx.user.id, dbUser.lastLoginAt);
-    await UserSessionUtil.admit(ctx);
+    if (!await UserSessionUtil.admit(ctx))
+        return undefined;
     await UserSessionUtil.joinFirstRoom(ctx);
     return ctx;
 }

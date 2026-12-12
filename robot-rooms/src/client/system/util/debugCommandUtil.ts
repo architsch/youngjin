@@ -109,6 +109,8 @@ const DebugCommandUtil =
             // saved as a file (see RoomEditorUtil, LocalRoomFileUtil).
             case "new room template": RoomEditorUtil.openNewRoom(); break;
             case "fast_forward_daily_reward_clock": fastForwardDailyRewardClock(); break;
+            case "shutdown on": void setShutdown(true); break;
+            case "shutdown off": void setShutdown(false); break;
             default: tellUnknown(command); break;
         }
     },
@@ -271,6 +273,25 @@ function fastForwardDailyRewardClock(): void
     }
     SocketsClient.emitUserCommandSignal(new UserCommandSignal("fastForwardDailyRewardClock"));
     notificationMessageObservable.set("The daily reward is due: reload the page.");
+}
+
+// "shutdown on" / "shutdown off" debug commands. Admin-only (also enforced server-side), on the live server too: the first
+// sends everyone but admins out of the game, to a page that waits for the second (see MaintenanceUtil).
+async function setShutdown(on: boolean): Promise<void>
+{
+    if (!RoomValidationUtil.userIsAdmin(App.getUser()))
+    {
+        notificationMessageObservable.set("Only an admin can shut the game down or open it again.");
+        return;
+    }
+    const response = await UserAPIClient.setShutdown(on);
+    if (response.status < 200 || response.status >= 300)
+    {
+        notificationMessageObservable.set(`Failed to turn the shutdown ${on ? "on" : "off"}.`);
+        return;
+    }
+    notificationMessageObservable.set((on ? "Shutdown is on: only admins can play." : "Shutdown is off: everyone can play.")
+        + (response.data.stored ? "" : " It couldn't be stored, so a restart of the server would undo it."));
 }
 
 export default DebugCommandUtil;

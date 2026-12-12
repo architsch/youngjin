@@ -95,6 +95,10 @@ vi.mock("../../../src/server/user/util/userIdentificationUtil", () => ({
             if (req.userString) next();
             else res.status(401).send("Unauthorized");
         },
+        // Nobody here is one; UserRouter needs it to load.
+        identifyAdmin: async (_req: any, res: any) => {
+            res.status(403).send("Forbidden");
+        },
     },
 }));
 

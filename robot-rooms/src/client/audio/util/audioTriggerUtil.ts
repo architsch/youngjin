@@ -92,7 +92,6 @@ const AudioTriggerUtil =
         AudioManager.playAt("cannon/bounce", bounce.position,
             {volume: CANNON_BOUNCE_VOLUME, range: CANNON_SOUND_RANGE, rate: vary()});
     },
-    // The only sound of its blast: what it breaks makes none.
     onCannonBallBurst: (burst: {position: Vec3}): void =>
     {
         AudioManager.playAt("cannon/explosion", burst.position,

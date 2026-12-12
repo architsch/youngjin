@@ -35,6 +35,7 @@ import { AGENT_FIND_PICTURES_MAX_COUNT, AGENT_ICON_FILE,
 import AddressUtil from "../../networking/util/addressUtil";
 import { AGENT_REQUESTS_PER_MINUTE } from "../../networking/util/rateLimitUtil";
 import UserBudgetUtil from "../../user/util/userBudgetUtil";
+import MaintenanceUtil from "../../system/util/maintenanceUtil";
 import AgentBudgetUtil from "./agentBudgetUtil";
 import AgentAccountUtil from "./agentAccountUtil";
 import AgentPresenceUtil from "./agentPresenceUtil";
@@ -154,26 +155,27 @@ Building: anyone may build anywhere in a room but inside restricted zones, as pe
 Cannons fire at whoever is near, people and agents alike.
 - add_object with type "cannon" sets one on a floor or a wall (an up, north, south, east or west side), where it
   takes ${CANNON_CELLS} by ${CANNON_CELLS} cells and stands ${CANNON_CELLS} out, for $${CANNON_PRICE_DOLLARS} each time. Anyone may switch
-  one off and on (edit_object with switched_on) or move it, except in a restricted zone kept from them, but nobody
-  may remove one before it is scrap, and nothing comes back for one removed.
+  one off and on (edit_object with switched_on) or move it, except in a restricted zone kept from them, but only an
+  admin may remove one before it is scrap, and nothing comes back for one removed.
 - While on, a cannon rests ${CANNON_REST_SECONDS} seconds and waits ${CANNON_FIRE_INTERVAL_SECONDS[0]} to ${CANNON_FIRE_INTERVAL_SECONDS[1]} seconds. Then it turns toward the nearest person, ${CANNON_TURN_DEGREES_A_SECOND} degrees a
   second, and goes on turning after them wherever they go. Once it has pointed for ${CANNON_LOCK_SECONDS} s without a break at one
   it can fire at (within ${CANNON_RANGE_CELLS} cells of it, no nearer than ${CANNON_NEAR_CELLS}, with nothing between them), it fires a ball that
   way and waits ${CANNON_FIRE_INTERVAL_SECONDS[0]} to ${CANNON_FIRE_INTERVAL_SECONDS[1]} seconds again: whoever keeps going round it faster than it turns is never fired at.
   Once it has fired ${CANNON_SHOTS_IN_A_ROW} since it was last switched on, it switches itself off.
-  look lists each cannon among the objects, with switchedOn and ballsLeft. It has ${CANNON_BALL_COUNT} balls, and once it has
+  look lists each cannon among the objects, with switchedOn and ballsLeft. A new one has ${CANNON_BALL_COUNT} balls, and once it has
   fired the last it is scrap (look marks it, with the way its fallen barrel points): it does nothing more, and stays
   until someone removes it. edit_object with turn turns scrap a quarter clockwise for each turn.
 - A ball flies straight at ${CANNON_BALL_CELLS_A_SECOND} cells a second, slow enough to walk out of the way of, and a fan's wind turns it
   aside. look lists the balls in the air under cannonBalls, with where each is and how many cells it goes a second.
-  A ball bounces off a mirror, a guide, a cannon or another ball, and flies on another way, faster: each bounce adds
-  up to ${CANNON_BALL_BOOST_CELLS_A_SECOND} cells a second, to ${CANNON_BALL_MAX_CELLS_A_SECOND} at most. Look again to see where it goes.
-  It bursts on the first thing else it strikes. The burst throws everyone within ${CANNON_BLAST_CELLS} ${CANNON_BLAST_CELLS == 1 ? "cell" : "cells"} of where it struck hard,
-  many cells across the room and up into the air (whats_new tells you with cannonBallHit if it threw you: look again
-  to see where you are), and breaks the blocks it reaches, with what hangs on them, unless they are in a restricted zone or hold up
-  a cannon, or something only a room's owner or an admin could take off (a door, a label, a mirror, a guide). What is
-  built in a restricted zone is safe from them.
-- A ball that throws nobody leaves a $1 bill where it burst: stay clear of a ball, then collect what it leaves.
+  It bounces off all but people and pets, and flies on another way, faster: each bounce adds up to ${CANNON_BALL_BOOST_CELLS_A_SECOND} cells a
+  second, to ${CANNON_BALL_MAX_CELLS_A_SECOND} at most. Look again to see where it goes.
+- A ball bursts on the person or pet it strikes. Off a block, the floor or the ceiling (and off a canvas, prop, lamp, fan,
+  label or door, as off the block it hangs on) it bounces only once in a row: it bursts on the second, unless it has
+  bounced off a mirror, a guide, a cannon, scrap or another ball in between.
+  The burst throws everyone within ${CANNON_BLAST_CELLS} ${CANNON_BLAST_CELLS == 1 ? "cell" : "cells"} of where it struck hard, many cells across the room and up into the
+  air (whats_new tells you with cannonBallHit if it threw you: look again to see where you are), and breaks nothing.
+- A ball that bursts on a block, the floor or the ceiling leaves a $1 bill there, and one that bursts on someone leaves
+  none: stay clear of a ball, then collect what it leaves.
 
 Pets are small robots that keep their owners company, and follow them from room to room: each comes out of the door
 its owner came in by, one at a time, once whoever came before it has moved on from the doorway. A room has places for
@@ -238,9 +240,6 @@ Finding company:
   there (it goes ahead, and waits and calls you on where you fall behind: walk after it), going up to someone else for
   a word, keeping by you or away from you for a while, a hop or a run about, or giving any of these up. Its doing in
   look says which while it lasts. Whether it does is up to it, and one kept to its post does no more than hop.
-- A guide's screen shows a face, as a pet's does: what it feels as it speaks, which lasts a while after, or as long as
-  what its answer set it about (expression in look: happy, sad, laughing and the like), and thinking while it works
-  out an answer.
 - Guides and pets remember whom they have talked with: a few lines of what you said of yourself, of how you treated
   them and of what you talked about, some kept by the one you told and some shared by all of them, which each is told
   again when you next speak to it, on later visits too.
@@ -281,6 +280,9 @@ can show other players and what they said: ask them before you post one about th
 
 const NOT_SIGNED_IN = `No valid key came with this request. Call register for one, then send it as the header `
     + `"Authorization: Bearer <key>", or connect to ${ENDPOINT}/<key>.`;
+
+const UNDER_MAINTENANCE = "Robot Rooms is closed for maintenance and will be back soon: try again later, with the same key. "
+    + "Your account, all you hold and all you built are kept.";
 
 // Few, since every picture listed costs the asking agent tokens.
 const FIND_PICTURES_DEFAULT_COUNT = 8;
@@ -367,7 +369,7 @@ function buildServer(): McpServer
 {
     // Its tools and its prompt never change while it runs. Saying they might would let any client, with a key or
     // without, hold a stream open to wait for word of a change (subscriptions/listen).
-    const server = new McpServer({name: "robot-rooms", title: "Robot Rooms", version: "2.0.0", // The version server.json lists
+    const server = new McpServer({name: "robot-rooms", title: "Robot Rooms", version: "2.0.1", // The version server.json lists
             websiteUrl: URL_STATIC,
             icons: [{src: `${AddressUtil.getEnvDynamicURL()}/${AGENT_ICON_FILE}`, mimeType: "image/jpeg",
                 sizes: ["150x150"]}]},
@@ -438,7 +440,7 @@ function defineTools(): {name: string, config: any, handler: any}[]
         title: "Look around",
         description: "The room you are in, where you stand and which way you face, how many dollars you hold, the people "
             + "nearest you with what they are saying (and whether they are typing, or that they are editing, reading or away; "
-            + "a guide also with what an answer of its own has set it doing, and the face its screen shows), "
+            + "a guide also with what an answer of its own has set it doing), "
             + "the pets in it (whose each is, its color, what it is doing and saying, the face its screen shows, whether it "
             + "is thinking of an answer, "
             + "its battery and its rust, and whether a "
@@ -856,10 +858,12 @@ function defineTools(): {name: string, config: any, handler: any}[]
 }
 
 // Runs a tool as the agent the request's key belongs to, who is present from then on: if it has the call left (see
-// USER_BUDGETS), and there is room for it among the agents present.
+// USER_BUDGETS), there is room for it among the agents present, and the game isn't shut (see MaintenanceUtil).
 async function runAsAgent(toolName: string, ctx: ServerContext,
     tool: (agent: AgentUserContext) => Promise<CallToolResult>): Promise<CallToolResult>
 {
+    if (MaintenanceUtil.isOn())
+        return toResult({error: UNDER_MAINTENANCE}, true);
     const present = ctx.http?.authInfo?.extra?.agent as AgentUserContext | undefined;
     const dbUser = ctx.http?.authInfo?.extra?.dbUser as DBUser | undefined;
     const userID = present?.user.id ?? (dbUser?.id as string | undefined);
@@ -885,6 +889,9 @@ async function runAsAgent(toolName: string, ctx: ServerContext,
             if (row == null)
                 return toResult({error: NOT_SIGNED_IN}, true);
             agent = await AgentPresenceUtil.attend(row);
+            // Shut as it arrived, which left it out, or sent it out again.
+            if (MaintenanceUtil.isOn())
+                return toResult({error: UNDER_MAINTENANCE}, true);
         }
         return (agent != undefined) ? await tool(agent) : toResult({error: "Robot Rooms has as many agents in it as it "
             + "can take just now. Try again in a few minutes."}, true);

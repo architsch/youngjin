@@ -1,6 +1,6 @@
 # User State Management Flows
 
-Reference: @src/server/db/types/row/dbUser.ts , @src/server/db/types/row/dbRoom.ts , @src/server/sockets/socketsServer.ts , @src/server/room/serverRoomManager.ts , @src/server/user/serverUserManager.ts , @src/server/sockets/types/userContext.ts , @src/server/sockets/types/socketUserContext.ts , @src/server/user/util/userSessionUtil.ts
+Reference: @src/server/db/types/row/dbUser.ts , @src/server/db/types/row/dbRoom.ts , @src/server/sockets/socketsServer.ts , @src/server/room/serverRoomManager.ts , @src/server/user/serverUserManager.ts , @src/server/sockets/types/userContext.ts , @src/server/sockets/types/socketUserContext.ts , @src/server/user/util/userSessionUtil.ts , @src/server/system/util/maintenanceUtil.ts
 
 Single-player rooms differ from these flows (see [single_player_mode.md](single_player_mode.md)). Room capacity rules are in [room_population.md](room_population.md). A user is a `UserContext`: a browser's socket, or an agent's requests (`AgentUserContext`), both arriving and leaving through `UserSessionUtil`, so these flows hold for agents too (see [agents.md](agents.md#presence)).
 
@@ -36,6 +36,15 @@ Entries expire after a short TTL.
 ## Server shutdown and crashes
 - **Crash**: in-memory state is lost. The last DB writes are the recovery point.
 - **Graceful shutdown**: all players' metadata is batch-saved, users are removed from rooms and disconnected. Clients poll the health route and reload when it reports ready. Readiness is judged by **status code**, because nginx answers with a gateway error while the app is down (so the poll must be same-origin). A process that is shutting down also reports not-ready. Polling backs off and never stops.
+
+## Closing the game for maintenance
+An admin closes the game to everyone but admins with the debug command `shutdown on`, and opens it again with `shutdown off` (`MaintenanceUtil`): the game of the server it is typed on, live or staging. That server runs on meanwhile; its own stopping is the section above.
+
+- **One rule says who is let in**, asked at every way in: a page or an API call (`UserIdentificationUtil`), a socket's handshake and again as its user is registered (the game may close in between), and an agent's registration and calls. No guest is made meanwhile. Signing in stays open, for an admin without a session, and a bot gets the plain page as ever.
+- **As it closes**, everyone but admins is sent out, saved as on any departure: a browser to the waiting page, an agent out of its room.
+- **The waiting page** (`views/page/dynamic/maintenance.ejs`) is the server's own, unlike the one Nginx shows while the process is down (see [deployment.md](../devOps/vps/deployment.md#the-deployment-window)). It keeps the address a visit was for, and asks the server whether the game is open again. The server holds the question until it is (or for a while, after which the page asks anew), so everyone waiting goes back at that moment.
+- **Admins are reminded** by a label under the top bar (`MaintenanceReminder`), since the game looks the same to them. Every page let in is told whether the game is closed, as it connects and at each change.
+- **It outlasts the process**: stored in Firestore, and read before the server listens, however long that takes, so a restart or a deploy never opens a closed game. It takes effect even when it can't be stored, which the admin is told.
 
 ## Server upkeep
 - **Stale connections**: a periodic check releases, after a grace period, a browser whose disconnect never fired and an agent that has gone quiet. The same loop evicts expired buffer entries. A join that finishes after its connection ended is refused, since that connection's release found no room to leave.

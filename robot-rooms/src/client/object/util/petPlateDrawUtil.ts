@@ -13,6 +13,8 @@ export const PET_POWER_LABEL = "Power";
 
 const MARGIN = 6;
 const MODEL_FONT_SIZE = 40;
+// Thin enough for a good many bars in the little room the model leaves them.
+const BARCODE_BAR_WIDTH = 2;
 // The box the name goes in, where the pet's label lies under it (see PetCompositionConstants.nameBox).
 const NAME_BOX = PetCompositionConstants.nameBox;
 const BOX_LEFT = Math.round(NAME_BOX.left * PET_PLATE_WIDTH);
@@ -42,7 +44,8 @@ const PetPlateDrawUtil =
         ctx.textAlign = "left";
         ctx.fillText(PET_MODEL_NAME, MARGIN, 0.5 * BOX_TOP + 2);
         const barcodeLeft = MARGIN + Math.ceil(ctx.measureText(PET_MODEL_NAME).width) + 12;
-        PrintDrawUtil.drawBarcode(ctx, seed, barcodeLeft, 10, PET_PLATE_WIDTH - MARGIN - barcodeLeft, BOX_TOP - 20);
+        PrintDrawUtil.drawBarcode(ctx, seed, barcodeLeft, 10, PET_PLATE_WIDTH - MARGIN - barcodeLeft, BOX_TOP - 20,
+            BARCODE_BAR_WIDTH);
 
         const boxWidth = BOX_RIGHT - BOX_LEFT;
         const boxHeight = BOX_BOTTOM - BOX_TOP;

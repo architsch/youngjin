@@ -10,6 +10,7 @@ import BotDetectionUtil from "../../networking/util/botDetectionUtil";
 import LogUtil from "../../../shared/system/util/logUtil";
 import DevUserSeedUtil from "./devUserSeedUtil";
 import DevRuntimeUtil from "../../system/util/devRuntimeUtil";
+import MaintenanceUtil from "../../system/util/maintenanceUtil";
 import { SANDBOX_SINGLE_PLAYER_MODE, TUTORIAL_SINGLE_PLAYER_MODE } from "../../../shared/system/sharedConstants";
 import AcquisitionSourceUtil from "../../analytics/util/acquisitionSourceUtil";
 
@@ -54,6 +55,11 @@ async function identifyUserFromReq(req: Request, res: Response,
     try
     {
         const user = await getUserFromReq(req, res, admitsAnonymousVisitors);
+        if (!MaintenanceUtil.admits(user))
+        {
+            MaintenanceUtil.turnAway(req, res);
+            return false;
+        }
         if (!user)
         {
             LogUtil.logRaw("Failed to identify the user", "high", "error");
@@ -171,8 +177,8 @@ async function getUserFromReq(req: Request, res: Response, admitsAnonymousVisito
     }
 
     // No resumable account (missing/invalid token or a deleted guest): mint a guest, only on routes that
-    // admit anonymous visitors.
-    if (!admitsAnonymousVisitors)
+    // admit anonymous visitors, and not while a guest would only be turned away.
+    if (!admitsAnonymousVisitors || MaintenanceUtil.isOn())
         return undefined;
 
     const ip = req.ip || "unknown";

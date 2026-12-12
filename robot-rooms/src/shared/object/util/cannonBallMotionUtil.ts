@@ -52,9 +52,9 @@ const CannonBallMotionUtil =
         return Math.hypot(past(pos.x, MAX_ROOM_X), past(pos.y, MAX_ROOM_Y), past(pos.z, MAX_ROOM_Z))
             >= CANNON_BALL_VANISH_DISTANCE;
     },
-    // A ball bouncing off something that stands where it is (see PhysicsSphereUtil.bounces), its velocity changed in
-    // place: what it carried into the thing, along the way out of it, it now carries out, and it goes on the way that
-    // sends it faster by what a bounce adds, never past the most a ball goes.
+    // A ball bouncing off something that stands where it is, a voxel block or an object, its velocity changed in place:
+    // what it carried into the thing, along the way out of it, it now carries out, and it goes on the way that sends it
+    // faster by what a bounce adds, never past the most a ball goes.
     rebound: (vel: Vec3, normal: Vec3): void =>
     {
         Object.assign(vel, Vector3DUtil.subtract(vel, Vector3DUtil.scale(normal, 2 * Vector3DUtil.dot(vel, normal))));

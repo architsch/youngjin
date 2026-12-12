@@ -90,14 +90,14 @@ const CANNON_NOTE = `A cannon: while on, it waits ${CANNON_FIRE_INTERVAL_SECONDS
     + `${CANNON_MAX_RANGE / VOXEL_CELL_SIZE} cells of it, no nearer than ${CANNON_MIN_RANGE / VOXEL_CELL_SIZE}, with `
     + `nothing between), and fires a ball that way. Once it has fired ${CANNON_SHOTS_IN_A_ROW} since it was switched on, `
     + "it switches itself off; its last ball fired, it turns to scrap. Anyone may switch it off or on (edit_object "
-    + "with switched_on) or move it, but nobody may remove it before it is scrap.";
+    + "with switched_on) or move it, but only an admin may remove it before it is scrap.";
 const SCRAP_NOTE = "Scrap: a cannon that has fired its last ball. It does nothing more, but is still in the way, and a "
     + "ball still bounces off it. pointing is the way its fallen barrel lies. Anyone may turn it (edit_object with turn) "
     + "or remove it (remove_object).";
 const SCRAP_HAS_NO_SWITCH = "That cannon is scrap: it has fired its last ball, and has no switch left. remove_object "
     + "takes it away.";
-const CANNON_STAYS = "Nobody removes a cannon before it is scrap, once it has fired its last ball. Until then you may "
-    + "switch it off (edit_object with switched_on: false) or move it.";
+const CANNON_STAYS = "Only an admin removes a cannon before it is scrap, once it has fired its last ball. Until then you "
+    + "may switch it off (edit_object with switched_on: false) or move it.";
 const CANNON_TURNS_ITSELF = "A working cannon turns itself, after whoever is near: turn is for its scrap, once it has "
     + "fired its last ball.";
 const ONLY_SCRAP_TURNS = "Only a cannon's scrap turns this way. A picture on a floor or ceiling turns its top toward "

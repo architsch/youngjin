@@ -1,11 +1,10 @@
 import Vec3 from "../../math/types/vec3";
 import BehaviorPrefs from "./behaviorPrefs";
-import { FaceExpression } from "./faceExpression";
 import HelperSmallTalk from "./helperSmallTalk";
 import HelperTask from "./helperTask";
 
 // A helper as its behavior has it, wherever it is played (see HelperBehaviorUtil). Its home is where it was put; where it
-// is, the way it faces, what it says and the face it shows are shown, and never kept.
+// is, the way it faces and what it says are shown, and never kept.
 type HelperBehavior = {
     // Its NPC, by its object's id.
     objectId: string,
@@ -44,22 +43,16 @@ type HelperBehavior = {
     // Whether it is shown thinking of an answer (see Thinking): from when it hears a line until it says its answer,
     // or has none to say.
     thinking: boolean,
-    // What it has still to say, bubble by bubble, whom each is for, whether it is an answer, and the face it is said with,
-    // if any.
-    bubbles: {text: string, to: string[], answer: boolean, face?: FaceExpression}[],
+    // What it has still to say, bubble by bubble, whom each is for, and whether it is an answer.
+    bubbles: {text: string, to: string[], answer: boolean}[],
     nextBubbleAt: number,
-    // As shown. The face a bubble was said with lasts until then, or for as long as what an answer it came with set it
-    // about.
-    face: FaceExpression,
-    feeling: {expression: FaceExpression, until: number, task: HelperTask | undefined} | undefined,
     // The chat it is having with another helper, if it is, and when it may begin another.
     smallTalk: HelperSmallTalk | undefined,
     nextSmallTalkAt: number,
     // The thing it has gone to look at, if it has: where the thing was when it set off, the point it faces, what it says
-    // of it and with what face, when it says it (none while still on its way), and whether it has. When it may go and
-    // look at another.
-    sight: {objectId: string, at: Vec3, point: Vec3, remark: string, face: FaceExpression | undefined,
-        saysAt: number | undefined, said: boolean} | undefined,
+    // of it, when it says it (none while still on its way), and whether it has. When it may go and look at another.
+    sight: {objectId: string, at: Vec3, point: Vec3, remark: string, saysAt: number | undefined, said: boolean}
+        | undefined,
     nextSightAt: number,
 };
 

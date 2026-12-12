@@ -10,8 +10,6 @@ import ObjectTypeConfigMap from "../../../shared/object/maps/objectTypeConfigMap
 import ObjectMetadataEntryMap from "../../../shared/object/maps/objectMetadataEntryMap";
 import { ObjectMetadataKeyEnumMap } from "../../../shared/object/types/objectMetadataKey";
 import { SpeakerActivityEnumMap } from "../../../shared/object/types/speakerActivity";
-import { FaceExpressionEnumMap } from "../../../shared/object/types/faceExpression";
-import FaceExpressionUtil from "../../../shared/object/util/faceExpressionUtil";
 import HelperSurroundings from "../../../shared/object/types/helperSurroundings";
 import ChatSceneUtil from "../../../shared/object/util/chatSceneUtil";
 import HelperBehaviorUtil, { ANSWER_PAUSE_MS, TASK_RANGE } from "../../../shared/object/util/helperBehaviorUtil";
@@ -110,8 +108,7 @@ function beat(room: Room, now: number): void
         if (user != undefined && me != undefined && !helper.greeted && HelperBehaviorUtil.isInEarshot(helper, me))
         {
             helper.greeted = true;
-            HelperBehaviorUtil.say(helper, HelperBehaviorUtil.getGreeting(helper, [user.userName], false), [user.id], now,
-                FaceExpressionEnumMap.Happy);
+            HelperBehaviorUtil.say(helper, HelperBehaviorUtil.getGreeting(helper, [user.userName], false), [user.id], now);
             if (!FTUEUtil.hasFTUEElement(FTUEElementCodeEnumMap.Basics))
             {
                 HelperBehaviorUtil.say(helper, HelperBehaviorUtil.getBasics(helper), [user.id], now);
@@ -236,8 +233,7 @@ function startSights(room: Room, now: number): void
                 if (room != undefined && helpers.get(helper.objectId) === helper)
                 {
                     HelperBehaviorUtil.startSight(helper, surroundingsOf(helper, room),
-                        (remark == undefined) ? undefined : sights[remark.index], remark?.text ?? "", Date.now(),
-                        remark?.face);
+                        (remark == undefined) ? undefined : sights[remark.index], remark?.text ?? "", Date.now());
                 }
             })
             .finally(() => { state.askingRemarkFor = undefined; });
@@ -315,7 +311,7 @@ function answer(helper: SinglePlayerHelper, room: Room, now: number): void
     void HelperAPIClient.reply({objectId: helper.objectId, name: helper.name, personality: helper.prefs.personality,
         placedBy: npc?.sourceUserName ?? "", look: (npc != undefined) ? encodeLook(npc) : "",
         prefs: BehaviorPrefsUtil.encode(helper.prefs)}, text, scene.map(entry => entry.subject), walksOff,
-        HelperBehaviorUtil.getTask(helper)?.kind).then(({reply, task, face}) => {
+        HelperBehaviorUtil.getTask(helper)?.kind).then(({reply, task}) => {
         const room = App.getCurrentRoom();
         if (reply.length == 0 || room == undefined || helpers.get(helper.objectId) !== helper)
             return;
@@ -323,7 +319,7 @@ function answer(helper: SinglePlayerHelper, room: Room, now: number): void
         if (started != undefined)
             HelperBehaviorUtil.startTask(helper, surroundingsOf(helper, room), started, user.id, Date.now());
         HelperBehaviorUtil.meet(helper, surroundingsOf(helper, room), user.id, Date.now());
-        HelperBehaviorUtil.sayAnswer(helper, reply, [user.id], Date.now(), face);
+        HelperBehaviorUtil.sayAnswer(helper, reply, [user.id], Date.now());
     }).finally(() => {
         // Shown only while it is still a helper in the room the user is in (see findHelpers).
         const room = App.getCurrentRoom();
@@ -365,8 +361,6 @@ function surroundingsOf(helper: SinglePlayerHelper, room: Room): HelperSurroundi
             helper.saying, false),
         showThinking: () => ClientObjectManager.setObjectMetadata(helper.objectId, ObjectMetadataKeyEnumMap.Activity,
             helper.thinking ? SpeakerActivityEnumMap.Typing : SpeakerActivityEnumMap.None, false),
-        showFace: () => ClientObjectManager.setObjectMetadata(helper.objectId, ObjectMetadataKeyEnumMap.Expression,
-            FaceExpressionUtil.encode(helper.face), false),
     };
 }
 

@@ -73,7 +73,5 @@ export const ObjectMetadataKeyEnumMap: Record<string, number> =
     // For doors: a web page this one leads out of the game to, whatever room it names ("" if none). An admin's alone to
     // set.
     DestinationUrl: 29,
-    // The face a helper's screen shows as whoever plays it has it, shown to its room and never kept (see
-    // FaceExpressionUtil). No signal may set it.
-    Expression: 30,
+    // Retired (slot 30 reserved): the face a helper showed, never kept.
 }

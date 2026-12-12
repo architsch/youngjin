@@ -1,25 +1,12 @@
 import Vec3 from "../../../../math/types/vec3";
-import { FaceExpression } from "../../../../object/types/faceExpression";
 import NpcCompositionConstants from "../types/compositionConstants/npcCompositionConstants";
 import { UNIT_PLAYER_PART_LENGTH } from "../types/compositionConstants/playerCompositionConstants";
-import InstancedMeshCompositionPart from "../types/instancedMeshCompositionPart";
-import FaceGlyphUtil from "./faceGlyphUtil";
 
 const C = NpcCompositionConstants;
 
-// A helper's body as its codec builds it (see NpcCompositionCodec): the face its screen shows, and where its print lies,
-// for whatever draws that (see HelperPrint).
+// Where the print lies on a helper's body (see NpcCompositionCodec), for whatever draws it (see HelperPrint).
 const NpcCompositionUtil =
 {
-    // Shows the face on its screen, blinking unless its eyes are shut.
-    showFace: (parts: InstancedMeshCompositionPart[], expression: FaceExpression): void =>
-    {
-        for (const part of parts)
-        {
-            if (part.glyph?.kind == "face")
-                part.glyph = {...FaceGlyphUtil.getFace(expression), blinks: FaceGlyphUtil.isAwake(expression)};
-        }
-    },
     // On the front of its torso and on the back, near its top, about the body's middle, in world units.
     getPrints: (): {offset: Vec3, dir: Vec3, size: Vec3}[] =>
     {

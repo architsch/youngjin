@@ -21,6 +21,8 @@ export const COLLECTION_ACQUISITION = `${DB_PREFIX}acquisition`;
 export const COLLECTION_HELPER_SPENDING = `${DB_PREFIX}helper_spending`;
 // The clients that registered themselves with the agents' OAuth (see AgentOAuthClientUtil).
 export const COLLECTION_OAUTH_CLIENTS = `${DB_PREFIX}oauth_clients`;
+// What the server keeps of itself from one run to the next (DBServerStateUtil).
+export const COLLECTION_SERVER_STATE = `${DB_PREFIX}server_state`;
 
 // Cohort for visitors without a usable "ref" tag.
 export const ACQUISITION_SOURCE_DIRECT = "direct";
@@ -57,6 +59,12 @@ export const OAUTH_STATE_COOKIE_NAME_BASE = "thingspool_oauth_state";
 export const OAUTH_RETURN_ROOM_COOKIE_NAME_BASE = "thingspool_oauth_return_room";
 // Dev-only cookie carrying the DevRunner runtime's boot id (see DevRuntimeUtil).
 export const DEV_BOOT_ID_COOKIE_NAME = "thingspool_dev_boot_id";
+
+// The page people wait on while an admin has the game shut (see MaintenanceUtil), where that page asks whether it is over,
+// and how long the server holds the question before having it asked anew.
+export const MAINTENANCE_ROUTE_PATH = "maintenance";
+export const MAINTENANCE_WAIT_ROUTE_PATH = `${MAINTENANCE_ROUTE_PATH}/wait`;
+export const MAINTENANCE_HOLD_MS = 25000;
 
 // A signal batch at least this long is sent deflated (see SocketUserContext); a shorter one gains too
 // little by it.

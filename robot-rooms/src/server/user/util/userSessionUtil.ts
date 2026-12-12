@@ -4,6 +4,7 @@ import ServerRoomManager from "../../room/serverRoomManager";
 import RoomPickerUtil from "../../room/util/roomPickerUtil";
 import AddressUtil from "../../networking/util/addressUtil";
 import ServerInventoryManager from "../../inventory/serverInventoryManager";
+import MaintenanceUtil from "../../system/util/maintenanceUtil";
 import EditRateLogUtil from "./editRateLogUtil";
 
 // How a connected user arrives and leaves, whatever carries them (see UserContext).
@@ -11,7 +12,8 @@ const UserSessionUtil =
 {
     // Registers the user. Metadata is bridged by ServerUserManager.recentDisconnectMetadata whether an older
     // connection's end came before (Case B) or after (Case A) this one; Case A only needs the older evicted here.
-    admit: async (ctx: UserContext): Promise<void> =>
+    // False, the connection ended, if a shutdown began as they came in (see MaintenanceUtil).
+    admit: async (ctx: UserContext): Promise<boolean> =>
     {
         const oldContext = ServerUserManager.getSocketUserContext(ctx.user.id);
         if (oldContext)
@@ -22,7 +24,13 @@ const UserSessionUtil =
             await ServerRoomManager.changeUserRoom(oldContext, undefined, false, true, false);
             oldContext.disconnect(AddressUtil.getErrorPageURL("auth-duplication"));
         }
+        if (!MaintenanceUtil.admits(ctx.user))
+        {
+            ctx.disconnect(MaintenanceUtil.getPageURL());
+            return false;
+        }
         ServerUserManager.addUser(ctx);
+        return true;
     },
     // Joins the best room, falling back to one that isn't full.
     joinFirstRoom: async (ctx: UserContext): Promise<void> =>

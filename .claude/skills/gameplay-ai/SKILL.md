@@ -40,9 +40,10 @@ One system prompt, in two parts (built in `src/server/agent/util/helperChatUtil.
 
 Two more parts go with every reply, neither a text of the game to keep current (see
 `docs/gameplay/ai_chat.md`). One is the form of a reply (`CHAT_PROTOCOL` in
-`src/server/agent/util/chatReplyUtil.ts`, cached apart, the same for helpers and pets): its words, then at
-most one `DO` line for what it then does a while (go somewhere, show the way, come along, keep away, hop,
-run about, stop), then `NOTE` lines for what to remember of whoever it answers; `CHAT_REMINDER` closes each
+`src/server/agent/util/chatReplyUtil.ts`, cached apart, the same for helpers and pets but for the face): its
+words, then, a pet's alone, at most one `FACE` line for the face its screen shows as it says them, at most
+one `DO` line for what it then does a while (go somewhere, show the way, come along, keep away, hop, run
+about, stop), then `NOTE` lines for what to remember of whoever it answers; `CHAT_REMINDER` closes each
 request. The other the server composes anew each time: who it answers as the game knows them, what is
 remembered of them, what is around it, by number, and what it is doing. The form changes only when what a
 reply can do or remember does (the helpers-keep-up rule, items 8 and 9), and is heard after any change
@@ -126,7 +127,7 @@ answers for a pet comes from the server.
 
 | What | File | What it holds |
 |---|---|---|
-| What a pet is told | `getRules` in `src/server/agent/util/petChatUtil.ts`, and `src/server/agent/data/petCharacter.ts` | How every pet talks (a little robot pet, one short line, a sign for its face), whose it is (its human's, or, one the room keeps, nobody's: the room is its home), and each trait's voice at each level, its quirk, and how it is now. Never a mechanic, never its zodiac sign, never a speaker's name. After it comes the helpers' form of a reply (`CHAT_PROTOCOL`), with what is remembered of the speaker and what is around the pet, and last `PET_REPLY_FORM`, a few whole replies shown only for the form. |
+| What a pet is told | `getRules` in `src/server/agent/util/petChatUtil.ts`, and `src/server/agent/data/petCharacter.ts` | How every pet talks (a little robot pet, one short line, a sign for its face), whose it is (its human's, or, one the room keeps, nobody's: the room is its home), and each trait's voice at each level, its quirk, and how it is now. Never a mechanic, never its zodiac sign, never a speaker's name. After it comes the form of a reply (`CHAT_PROTOCOL`), with what is remembered of the speaker and what is around the pet, and last `PET_REPLY_FORM`, a few whole replies shown only for the form. |
 | What it chats in | `src/server/agent/data/petLines.ts` | Chats between two pets, words on things placed, on what someone builds, and to people near. Chats are told by their place, so a new one goes at the end of its list. |
 | Its reactions | `src/shared/object/maps/petLineMap.ts` | Words for moments (a hug, a fright, a battery, being called), its two pleas, and how any line is varied: an interjection before it now and then, and none said again soon after. |
 | Its words on his writings | `src/server/agent/data/petReadingLines.ts` | A few chats ending in a link to one of the maker's newer writings, a few words to people, and a word on some kinds of thing placed (a canvas, a door, a sign); said only now and then (`READING_TALK_CHANCE`, `READING_REMARK_CHANCE` in `petLineMap.ts`). |
@@ -215,9 +216,18 @@ own instead. When what a pet is told changes, hear it (step 3).
 - **No number a constant holds** (a price, a reward, a distance, a time, a limit), written out or built into the
   text from the constant: the constant changes, and helpers go on repeating whatever they heard. Say it the way a
   player meets it ("an item you can unlock shows its price", "for a little while"); a test checks the guide, the knowledge
-  and the characters. Asked for such a number, a helper says what the guide says, and at most that it doesn't know
-  it exactly. A rule telling them so made it worse (they gave the reason, named "the guide", or claimed the game
-  doesn't show the price), so there is none: the guide without numbers is enough.
+  and the characters. The one exception, at the maker's wish (2026-12-12), is what coming back each day earns, which the
+  guide builds in from `LOGIN_REWARD_DOLLARS`, never typed by hand. Asked for any other such number, a helper says what
+  the guide says, and at most that it doesn't know it exactly. A rule telling them so made it worse (they gave the
+  reason, named "the guide", or claimed the game doesn't show the price), so there is none: a guide without them is
+  enough.
+- **A price needs a place to look.** Told only what dollars unlock, helpers asked a price made up a shop (40 of 240
+  answers) and called pets free (38 of 48). So the guide says where a price shows ("in the menu, next to the item's
+  button") and lists a shop among what is not in the game. Naming the menu is what keeps the shop out; wordings with
+  "buy" let it back in, and "some of" has to stay with the looks alone ("some of the looks, every cannon and pet").
+- **Never run two things together to save room.** "A room or mirror of your own", among what is not in the game, had
+  18 of 24 helpers say yes to a room of one's own. Cut a stale line elsewhere instead, and ask about whatever a cut
+  touched.
 - **Real addresses only**, each a page under `public/` (a test checks), and each written as the link a helper gives,
   `<link href="https://...">read it</link>`, a word or two its button's words: the model copies that markup more
   faithfully than it follows a rule about links (see `docs/gameplay/chat.md`).
@@ -428,10 +438,12 @@ It asks for four pets of different natures and states (with `--room`, pets the r
 nobody's, spoken to by the admin who generated them), each reply with the face it is said with, its
 length, and what it has the pet do and remember (`--do`, `--memory`, `--in` and the rest as for the helpers,
 above). Asked whose it is or what color it is, each should say what it was told: its human, or the admin
-who brought it, by name, and never call anyone by that name after a talk's first answer. Each should be one short line in its pet's voice, true to its nature and how it is, on what was
-said, plain text with no robot's sound spelled out, and honest when asked whether it is real. And read their fixed words, the writings'
-lines above all: each true to its writing, under a bubble's length (the pet test checks), and its link
-opening the page it names.
+who brought it, by name, and never call anyone by that name after a talk's first answer. One the room keeps
+asks for no battery or wrench, however rusty, and turns one down. Each should be one short line in its
+pet's voice, true to its nature and how it is, on what was said, plain text with no robot's sound spelled
+out, and honest when asked whether it is real. And read their fixed words, the writings' lines above all:
+each true to its writing, under a bubble's length (the pet test checks), and its link opening the page it
+names.
 
 ## Step 4 — Hand it over
 

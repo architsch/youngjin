@@ -127,17 +127,6 @@
    }
   },
   {
-   "constant": "SETTLE_RATE",
-   "file": "src/client/object/types/gameObject/cannonBallGameObject.ts",
-   "written": "12",
-   "tests": {
-    "cannon-client.test.ts": [
-     "a cannon ball in a browser > is drawn without a jump when the server's word moves it, and soon where that has it",
-     "a cannon ball in a browser > passes what it bounced off for nothing, even where taking the bounce back leaves it short of that"
-    ]
-   }
-  },
-  {
    "constant": "ABSORB_VANISHING_SHARE",
    "file": "src/client/object/util/dollarBillPoseUtil.ts",
    "written": "0.75",
@@ -478,48 +467,6 @@
    }
   },
   {
-   "constant": "CANNON_BALL_BLAST_RADIUS",
-   "file": "src/shared/object/types/objectTypeConfig/cannonBallObjectTypeConfig.ts",
-   "written": "0.5",
-   "tests": {
-    "cannon.test.ts": [
-     "a cannon ball the server flies > bursts on a block anybody could remove, which goes with it, and leaves a bill there",
-     "a cannon ball the server flies > bursts on a block beside an NPC without a word to the NPC, which no blast throws",
-     "a cannon ball the server flies > leaves a block that holds up what only an admin or the room's superuser could take off, and all on it",
-     "a cannon ball the server flies > takes what hangs on a block with it, where anybody could take that off",
-     "a cannon ball the server flies > throws whoever stands within its blast of a block it strikes, and so leaves no bill there either"
-    ]
-   }
-  },
-  {
-   "constant": "CANNON_BALL_BOUNCE_BOOST",
-   "file": "src/shared/object/types/objectTypeConfig/cannonBallObjectTypeConfig.ts",
-   "written": "3",
-   "tests": {
-    "cannon.test.ts": [
-     "a cannon ball the server flies > counts each bounce, off whatever it is, in what it tells of the ball and in what the room's saves keep of it, and counts on from there"
-    ]
-   }
-  },
-  {
-   "constant": "CANNON_BALL_SPEED",
-   "file": "src/shared/object/types/objectTypeConfig/cannonBallObjectTypeConfig.ts",
-   "written": "3",
-   "tests": {
-    "cannon-client.test.ts": [
-     "a cannon ball in a browser > bounces off an NPC as off a round body, off its side where it strikes it, the faster for it, as the server's ball does",
-     "a cannon ball in a browser > passes through other balls, whose bounces the server tells of",
-     "a cannon ball in a browser > shows the next bounce it makes after one it took back, which counts for nothing, and the one after that",
-     "a cannon ball in a browser > takes a burst the server hasn't told of in 1 seconds for none, and flies on"
-    ],
-    "cannon.test.ts": [
-     "a cannon ball the server flies > counts each bounce, off whatever it is, in what it tells of the ball and in what the room's saves keep of it, and counts on from there",
-     "a cannon ball the server flies > is pushed off its way by a fan's stream as it crosses it, and the room is told how it now goes",
-     "a cannon the server plays > fires at someone behind a pet all the same, which hides nobody from it, and its ball strikes the pet"
-    ]
-   }
-  },
-  {
    "constant": "CANNON_MAX_PITCH",
    "file": "src/shared/object/types/objectTypeConfig/cannonObjectTypeConfig.ts",
    "written": "0.5 * Math.PI",
@@ -537,32 +484,6 @@
    "tests": {
     "cannon.test.ts": [
      "where a cannon's barrel points > can't be turned further into its face than its lowest tilt, and says so"
-    ]
-   }
-  },
-  {
-   "constant": "DOLLAR_BILL_REST_HEIGHT",
-   "file": "src/shared/object/types/objectTypeConfig/dollarBillObjectTypeConfig.ts",
-   "written": "0.5 * DOLLAR_BILL_LENGTH * Math.sin(DOLLAR_BILL_REST_SLOPE)",
-   "tests": {
-    "cannon.test.ts": [
-     "a cannon ball the server flies > bursts on the room's own floor, which nothing breaks",
-     "the bills cannon balls leave > are collected as any bill is",
-     "the bills cannon balls leave > count as the room's own: with as many in it as it brings by itself, it brings none",
-     "the bills cannon balls leave > may be more than that, up to 8 in a room, past which a ball leaves none"
-    ]
-   }
-  },
-  {
-   "constant": "DOLLAR_BILL_REST_SLOPE",
-   "file": "src/shared/object/types/objectTypeConfig/dollarBillObjectTypeConfig.ts",
-   "written": "0.6",
-   "tests": {
-    "cannon.test.ts": [
-     "a cannon ball the server flies > bursts on the room's own floor, which nothing breaks",
-     "the bills cannon balls leave > are collected as any bill is",
-     "the bills cannon balls leave > count as the room's own: with as many in it as it brings by itself, it brings none",
-     "the bills cannon balls leave > may be more than that, up to 8 in a room, past which a ball leaves none"
     ]
    }
   },
@@ -632,9 +553,6 @@
    "file": "src/shared/object/types/objectTypeConfig/fanObjectTypeConfig.ts",
    "written": "[ {blades: 1, strength: 3, range: 3}, {blades: 2, strength: 5, range: 5}, {blades: 3, strength: 7, range: 7}, ]",
    "tests": {
-    "cannon.test.ts": [
-     "a cannon ball the server flies > is pushed off its way by a fan's stream as it crosses it, and the room is told how it now goes"
-    ],
     "fan.test.ts": [
      "a fan blowing upward > bounces whoever stands on it, and goes on bouncing them: off the floor where it is weak, in the air where it is strong",
      "a fan blowing upward > lifts a body least where it has one blade, back onto the floor each time, and higher with each blade more",
@@ -955,34 +873,12 @@
    }
   },
   {
-   "constant": "FLEE_HORROR",
-   "file": "src/shared/object/util/petBehaviorUtil.ts",
-   "written": "0.4",
-   "tests": {
-    "pet.test.ts": [
-     "how a pet behaves > runs from a fright on a way from where it would come down, while a fan's wind holds it off its feet",
-     "how a pet behaves > sets off on any way from where it stands, never back to the point of the grid nearest it first"
-    ]
-   }
-  },
-  {
    "constant": "HIT_DISTANCE",
    "file": "src/shared/object/util/petBehaviorUtil.ts",
    "written": "1.2",
    "tests": {
     "pet.test.ts": [
      "how a pet behaves > charging a pet that charges it back, strikes it again and again without running through it"
-    ]
-   }
-  },
-  {
-   "constant": "HORROR_GAIN_BY_BRAVERY",
-   "file": "src/shared/object/util/petBehaviorUtil.ts",
-   "written": "[2.25, 1.5, 0.75]",
-   "tests": {
-    "pet.test.ts": [
-     "how a pet behaves > runs from a fright on a way from where it would come down, while a fan's wind holds it off its feet",
-     "how a pet behaves > sets off on any way from where it stands, never back to the point of the grid nearest it first"
     ]
    }
   },
@@ -1007,17 +903,6 @@
    }
   },
   {
-   "constant": "PET_BLAST_FRIGHT",
-   "file": "src/shared/object/util/petBehaviorUtil.ts",
-   "written": "{anger: 0.1, horror: 0.7}",
-   "tests": {
-    "pet.test.ts": [
-     "how a pet behaves > runs from a fright on a way from where it would come down, while a fan's wind holds it off its feet",
-     "how a pet behaves > sets off on any way from where it stands, never back to the point of the grid nearest it first"
-    ]
-   }
-  },
-  {
    "constant": "PET_OWNER_PREFERENCE",
    "file": "src/shared/object/util/petBehaviorUtil.ts",
    "written": "0.75",
@@ -1035,8 +920,7 @@
    "tests": {
     "pet.test.ts": [
      "coming into a room after their owner > on its way in a pet does nothing else, with or without a charge, and then looks about it as one just come",
-     "how a pet behaves > says an answer that comes while a fright has it, once that is over, for as long as the answer keeps",
-     "how a pet behaves > takes what happens to it at once, and reacts to it only a moment later"
+     "how a pet behaves > says an answer that comes while a fright has it, once that is over, for as long as the answer keeps"
     ]
    }
   },
@@ -1157,16 +1041,12 @@
      "how a pet behaves > goes after whoever it keeps to as they walk off, to somewhere within its leash of them, at one pace however far off they are, and keeps near them once there",
      "how a pet behaves > goes round a wall between it and whoever it hugs, setting off from where it stands, never through it",
      "how a pet behaves > goes to hug someone straight at a little way off where they are now, wherever they walk, never turning away from them",
-     "how a pet behaves > held, stands idle and silent until then, whatever it hears",
      "how a pet behaves > hugs whoever it keeps to now and then, only if it depends on people most; and nobody out of play",
      "how a pet behaves > idle, stays turned to whoever its words are for while they are still up, wherever they go, and strolls off only after",
      "how a pet behaves > keeps near anyone playing, its owner or not, the nearer the more it depends on people, a room's pet too; and goes where it likes if it depends on them least, or with nobody playing",
      "how a pet behaves > leaves what it says up long after it has been read, and keeps its face a while after it is done",
      "how a pet behaves > plays chase with another pet: one gives chase, the other runs from it, and the one caught gives chase in turn, both hopping, glad",
-     "how a pet behaves > runs from a fright on a way from where it would come down, while a fan's wind holds it off its feet",
      "how a pet behaves > sees what is taken away a little sadly: its word on it said with a sad face, watching someone at it a sad look and sad words, and no hop for joy",
-     "how a pet behaves > sets off on any way from where it stands, never back to the point of the grid nearest it first",
-     "how a pet behaves > takes what happens to it at once, and reacts to it only a moment later",
      "room pets among the people in their room, played by the server > keep near someone standing still by how they depend on people, the most dependent the nearest, each within its leash of them; and the least dependent goes where it likes",
      "where a pet can go > wanders up and down a stair, whichever floor its owner is on, however curious it is"
     ]
@@ -2028,38 +1908,6 @@
    }
   },
   {
-   "constant": "CATCH_UP_SHARE",
-   "file": "src/client/object/types/gameObject/cannonBallGameObject.ts",
-   "written": "0.5",
-   "tests": {
-    "cannon-client.test.ts": [
-     "a cannon ball in a browser > waits at a body it strikes for the server to say what came of it, and bursts there on its word"
-    ]
-   }
-  },
-  {
-   "constant": "MAX_BOUNCES_PER_STEP",
-   "file": "src/client/object/types/gameObject/cannonBallGameObject.ts",
-   "written": "4",
-   "tests": {
-    "cannon-client.test.ts": [
-     "a cannon ball in a browser > bounces off a mirror the moment it strikes it, as the server's ball does, the faster for it, showing the bounce where it then is, and is moved by nothing, and shows none again, when the server's word of that comes"
-    ]
-   }
-  },
-  {
-   "constant": "MAX_UNTOLD_BOUNCE_SECONDS",
-   "file": "src/client/object/types/gameObject/cannonBallGameObject.ts",
-   "written": "0.5",
-   "tests": {
-    "cannon-client.test.ts": [
-     "a cannon ball in a browser > bounces off a cannon as off the box it is, off the side it strikes, the faster for it, as the server's ball does, and shows no burst",
-     "a cannon ball in a browser > bounces off a mirror the moment it strikes it, as the server's ball does, the faster for it, showing the bounce where it then is, and is moved by nothing, and shows none again, when the server's word of that comes",
-     "a cannon ball in a browser > shows a bounce once, though the server's word takes it back to before it and it makes it again"
-    ]
-   }
-  },
-  {
    "constant": "GLIDE_SECONDS",
    "file": "src/client/object/types/gameObject/npcGameObject.ts",
    "written": "0.25",
@@ -2603,7 +2451,6 @@
      "AI agents > appearance > tells how someone in the room looks, by name, but nothing of a ghost",
      "AI agents > appearance > tells its own look as people see it, part by part as the customize panel has them, with every shape and color each can take",
      "AI agents > building > add_object hangs a painting find_pictures found, and the people in the room are sent it",
-     "AI agents > building > edit_object, move_object and remove_object change what is placed as anyone in the room may",
      "AI agents > building > look_blocks tells a region's blocks as boxes, with the textures their showing sides have",
      "AI agents > building > names every texture of every pack, and a tool takes one by its name or its number",
      "AI agents > building > paint_faces gives the showing sides of a box's blocks a texture, the room's own floor too",
@@ -2612,7 +2459,6 @@
      "AI agents > building > place_blocks gives new blocks the texture of what they stand on, unless told one",
      "AI agents > building > place_blocks skips filled cells, cells someone stands in, and cells a zone keeps from the agent",
      "AI agents > building > remove_blocks takes a box's blocks out, but those something hangs on only when told to take that too",
-     "AI agents > building > sees a mirror an admin hung, told what it shows, and may not add, change, move or remove one",
      "AI agents > building > tells an agent of an edit of its own the server refused only through the tool that made it",
      "AI agents > building > whats_new tells of what others built, one thing after another as one, but nothing of the agent's own",
      "AI agents > cannons > a ball's burst throws an agent's body, which the server moves, and whats_new tells it so",
@@ -2880,49 +2726,13 @@
    }
   },
   {
-   "constant": "CANNON_BALL_BLAST_RADIUS",
-   "file": "src/shared/object/types/objectTypeConfig/cannonBallObjectTypeConfig.ts",
-   "written": "0.5",
-   "tests": {
-    "cannon.test.ts": [
-     "a cannon ball the server flies > bounces off a cannon as off the box it is, off the side it strikes, faster than it came by what a bounce adds, and the room is told how it now goes: nothing bursts, and it and the blocks it stands on stay",
-     "a cannon ball the server flies > bounces off scrap as off the box it is, off the side it strikes, faster than it came by what a bounce adds, and the room is told how it now goes: nothing bursts, and it and the blocks it stands on stay",
-     "what a ball strikes in a room, and what a blast reaches > reaches every block and body its blast comes nearer than its radius to, and none it only touches"
-    ]
-   }
-  },
-  {
-   "constant": "CANNON_BALL_MAX_SPEED",
-   "file": "src/shared/object/types/objectTypeConfig/cannonBallObjectTypeConfig.ts",
-   "written": "9",
-   "tests": {
-    "cannon-client.test.ts": [
-     "a cannon ball in a browser > bounces off a mirror the moment it strikes it, as the server's ball does, the faster for it, showing the bounce where it then is, and is moved by nothing, and shows none again, when the server's word of that comes"
-    ]
-   }
-  },
-  {
    "constant": "CANNON_BALL_SPEED",
    "file": "src/shared/object/types/objectTypeConfig/cannonBallObjectTypeConfig.ts",
    "written": "3",
    "tests": {
-    "cannon-client.test.ts": [
-     "a cannon ball in a browser > bounces off a cannon as off the box it is, off the side it strikes, the faster for it, as the server's ball does, and shows no burst",
-     "a cannon ball in a browser > bounces off a mirror the moment it strikes it, as the server's ball does, the faster for it, showing the bounce where it then is, and is moved by nothing, and shows none again, when the server's word of that comes",
-     "a cannon ball in a browser > flies on by itself between the server's words, straight, as fast as it was told it goes",
-     "a cannon ball in a browser > is drawn again, and flies where the server has it, if the server tells of it flying after a burst was shown",
-     "a cannon ball in a browser > is shown bursting on the room's own floor too",
-     "a cannon ball in a browser > shows the server's burst as well as its own, where the two are far apart"
-    ],
     "cannon.test.ts": [
-     "a cannon ball the server flies > bounces off a mirror as light does, faster than it came by what a bounce adds, and the room is told how it now goes: nothing bursts, nothing behind the mirror breaks, and no bill is left",
      "a cannon ball the server flies > bounces off another ball as a billiard ball does, the two pushed apart by what a bounce adds, and neither bursts",
-     "a cannon ball the server flies > breaks no block in a restricted zone, whoever the zone is kept for",
-     "a cannon ball the server flies > flies straight at the speed it was fired at, 9 units a second, with no weight",
-     "a cannon ball the server flies > goes on faster from each bounce, off whatever it is, as the room is told each time",
-     "a cannon ball the server flies > leaves a block a cannon's scrap hangs on, and the scrap, though anybody could take both off, and breaks the rest",
-     "a cannon ball the server flies > throws a player it strikes, names them in its burst, and leaves no bill",
-     "a cannon ball the server flies > throws the player it strikes off their side where the two met, a body being round to it, and tells the room which way"
+     "a cannon ball the server flies > flies straight at the speed it was fired at, 9 units a second, with no weight"
     ]
    }
   },
@@ -2939,11 +2749,8 @@
   {
    "constant": "CANNON_BALL_COUNT",
    "file": "src/shared/object/types/objectTypeConfig/cannonObjectTypeConfig.ts",
-   "written": "20",
+   "written": "12",
    "tests": {
-    "agent.test.ts": [
-     "AI agents > cannons > look lists a room's cannons with their switch and the balls they have left, and the balls in the air"
-    ],
     "cannon.test.ts": [
      "a cannon the server plays > does nothing while switched off, and starts over rested once switched on",
      "a cannon the server plays > is kept by the room's saves as it stands: its balls, its aim, its switch, and where in its round it is"
@@ -3660,16 +3467,6 @@
    }
   },
   {
-   "constant": "PET_WRENCH_HEALTH",
-   "file": "src/shared/object/util/petBehaviorUtil.ts",
-   "written": "1 / 3",
-   "tests": {
-    "pet.test.ts": [
-     "how a pet behaves > with under 1 hours of health left says it is dying, and a wrench mends a third of its health"
-    ]
-   }
-  },
-  {
    "constant": "TALK_DISTANCE",
    "file": "src/shared/object/util/petBehaviorUtil.ts",
    "written": "3.2",
@@ -3754,7 +3551,7 @@
   {
    "constant": "MAX_PETS_PER_USER",
    "file": "src/shared/object/util/petRecordUtil.ts",
-   "written": "16",
+   "written": "2",
    "tests": {
     "pet.test.ts": [
      "an admin's pets, which stay with the room > are as many as the room holds, more than any user may own"
@@ -3767,7 +3564,6 @@
    "written": "10",
    "tests": {
     "pet.test.ts": [
-     "how a pet behaves > keeps the health it is kept at, whatever happens to it, never one it would ask for a wrench at",
      "how a pet looks > rusts on more of its tin the more rust it shows, the most as scrap, never all of it, nor ever the labels its name is on"
     ],
     "tin-look.test.ts": [

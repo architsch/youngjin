@@ -1,8 +1,8 @@
 # Integration Test Framework
 
-Integration tests run the real server modules (`ServerRoomManager`, `ServerUserManager`, `ServerObjectManager`, `ServerVoxelManager`, `PhysicsManager`, `ObjectUpdateUtil`, `VoxelUpdateUtil`) against a mocked DB, with no network I/O. The DB suite is one exception; `agent.test.ts` is the other, mounting the MCP endpoint and the camera page on a throwaway Express app on a loopback port, since the SDK's client and the page need real HTTP.
+Integration tests run the real server modules (`ServerRoomManager`, `ServerUserManager`, `ServerObjectManager`, `ServerVoxelManager`, `PhysicsManager`, `ObjectUpdateUtil`, `VoxelUpdateUtil`) against a mocked DB, with no network I/O. The DB suite is one exception. The others serve what they test on a loopback port: `agent.test.ts` the MCP endpoint and the camera page, on a throwaway Express app, since the SDK's client and the page need real HTTP, and `maintenance.test.ts` every route and the sockets, since the game is closed at every way in.
 
-Nothing runs the socket flush, so a suite steps agents' bodies, helpers and dollar bills itself (`AgentBodyUtil.stepAll`, `HelperAgentUtil.stepAll` and `tick`, `DollarBillUtil.stepAll`), and `helper.test.ts` stands in for Claude by stubbing `fetch`.
+Only `maintenance.test.ts` runs the socket flush, so any other suite steps agents' bodies, helpers and dollar bills itself (`AgentBodyUtil.stepAll`, `HelperAgentUtil.stepAll` and `tick`, `DollarBillUtil.stepAll`), and `helper.test.ts` stands in for Claude by stubbing `fetch`.
 
 ```
 Scenario tests → Scenario runner → Action engine / Invariants / Presets → Server harness → Real server modules

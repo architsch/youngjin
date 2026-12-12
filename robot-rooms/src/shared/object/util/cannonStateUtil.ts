@@ -19,6 +19,9 @@ const YAW_CHAR_INDEX = 3;
 const PITCH_CHAR_INDEX = 5;
 const TIME_CHAR_INDEX = 7;
 const SHOTS_CHAR_INDEX = 9;
+// The most balls a cannon is stored with, which is the most a character holds (see
+// StringUtil.convertVisibleASCIIToRawNumber): one bought when they came with more keeps those it has left.
+export const MAX_BALLS_LEFT = 93;
 // What a phase's time left is stored within, in seconds: longer than any phase lasts.
 export const MAX_TIME_LEFT = 16;
 // How a new cannon's barrel is raised, in radians.
@@ -38,8 +41,7 @@ const CannonStateUtil =
         return {
             on: readSwitch(state),
             phase: phases.includes(phase) ? phase : CannonPhaseEnumMap.Resting,
-            ballsLeft: Math.min(CANNON_BALL_COUNT,
-                StringUtil.convertVisibleASCIIToRawNumber(state, BALLS_CHAR_INDEX, CANNON_BALL_COUNT)),
+            ballsLeft: StringUtil.convertVisibleASCIIToRawNumber(state, BALLS_CHAR_INDEX, CANNON_BALL_COUNT),
             aim: {
                 yaw: StringUtil.convertVisibleASCIIPairToNumber(state, YAW_CHAR_INDEX, 0, 2 * Math.PI, 0),
                 pitch: StringUtil.convertVisibleASCIIPairToNumber(state, PITCH_CHAR_INDEX, CANNON_MIN_PITCH,
@@ -56,7 +58,7 @@ const CannonStateUtil =
         chars[SWITCH_CHAR_INDEX] = encodeSwitchChar(state.on);
         chars[PHASE_CHAR_INDEX] = StringUtil.convertRawNumberToVisibleASCII(
             phases.includes(state.phase) ? state.phase : CannonPhaseEnumMap.Resting);
-        chars[BALLS_CHAR_INDEX] = encodeCount(state.ballsLeft, CANNON_BALL_COUNT);
+        chars[BALLS_CHAR_INDEX] = encodeCount(state.ballsLeft, MAX_BALLS_LEFT);
         chars[YAW_CHAR_INDEX] = StringUtil.convertNumberToVisibleASCIIPair(state.aim.yaw, 0, 2 * Math.PI);
         chars[PITCH_CHAR_INDEX] = StringUtil.convertNumberToVisibleASCIIPair(state.aim.pitch, CANNON_MIN_PITCH,
             CANNON_MAX_PITCH);

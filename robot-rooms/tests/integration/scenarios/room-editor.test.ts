@@ -5,7 +5,8 @@
  * away and the server told where the user is; nothing the connection does there waits, reloads or redirects; a
  * room is asked for only over a connection; and the editor is left, for a new room or through a door, only on
  * a Yes. In a multiplayer room every one of those stays as it was. The room the page's address names stays in the
- * address and in reconnections until another room is entered.
+ * address and in reconnections until another room is entered. In either, the page goes by what the server last said of
+ * the game being shut to all but admins.
  */
 import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach, vi } from "vitest";
 import fs from "fs";
@@ -99,7 +100,7 @@ import SocketsClient from "../../../src/client/networking/client/socketsClient";
 import DoorGameObject from "../../../src/client/object/types/gameObject/doorGameObject";
 import RoomEditorUtil from "../../../src/client/singlePlayer/util/roomEditorUtil";
 import { connectionStateObservable, debugPanelOpenObservable, notificationMessageObservable,
-    popupStateObservable } from "../../../src/client/system/clientObservables";
+    popupStateObservable, underMaintenanceObservable } from "../../../src/client/system/clientObservables";
 import { endClientProcess, ongoingClientProcessExists,
     tryStartClientProcess } from "../../../src/client/system/types/clientProcess";
 import DebugPanelUtil from "../../../src/client/system/util/debugPanelUtil";
@@ -539,6 +540,25 @@ describe("the debug panel, which only a line of chat opens", () => {
         expect(DebugPanelUtil.isAvailable(editorRoom())).toBe(true);
         expect(DebugPanelUtil.isAvailable(mode)).toBe(false);
         expect(DebugPanelUtil.isAvailable(undefined)).toBe(false);
+    });
+});
+
+describe("the game being shut to all but admins", () => {
+    it("is known as the server last said it, in the editor and a multiplayer room alike, through a lost connection",
+        async () => {
+        expect(underMaintenanceObservable.peek()).toBe(false);
+        for (const [roomID, sentRoom] of [[EDITOR, editorRoom], ["hub", hubRoom]] as const)
+        {
+            await putIn(roomID);
+            fire("maintenance", true);
+            fire("disconnect", "transport close");
+            expect(underMaintenanceObservable.peek()).toBe(true);
+
+            fire("connect");
+            fire("maintenance", false);
+            expect(underMaintenanceObservable.peek()).toBe(false);
+            await arrive(sentRoom());
+        }
     });
 });
 

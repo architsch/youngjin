@@ -56,13 +56,10 @@ const PlayerLookUtil =
             "one wheel in a fork, like a unicycle", "two wheels in a frame, like a bicycle",
             "three wheels in a row under a deck"],
     } as {[part: string]: string[]},
-    // A helper's head and torso, which are its own whatever its look stores (see NpcCompositionCodec), and what its eyes'
-    // color lights in their place: its face.
+    // A helper's torso, which is its own whatever its look stores (see NpcCompositionCodec).
     HELPER_SHAPE_NAMES: {
-        head: "box with a screen on its front for a face",
         torso: `short box printed "${HELPER_MODEL_NAME}" and a barcode, on a long waist`,
     } as {[part: string]: string},
-    FACE: "face",
     // The look browsers draw a character in (see ObjectCompositionUtil): what it stores, or else its default.
     read: (obj: AddObjectSignal): PlayerCompositionParams =>
     {
@@ -82,7 +79,7 @@ const PlayerLookUtil =
             appearance[part] = (own != undefined) ? {shape_name: own, color}
                 : {shape: params.types[key] + 1, shape_name: PlayerLookUtil.SHAPE_NAMES[part][params.types[key]], color};
             if (part == "head")
-                appearance[helper ? PlayerLookUtil.FACE : PlayerLookUtil.EYES] = {color: ColorUtil.rgbToHex(params.colors.eye)};
+                appearance[PlayerLookUtil.EYES] = {color: ColorUtil.rgbToHex(params.colors.eye)};
         }
         return appearance;
     },
@@ -130,8 +127,7 @@ function toWords(params: PlayerCompositionParams, helper: boolean): string
     return Object.entries(PlayerLookUtil.PARTS).flatMap(([part, key]) => [
         `${part}: ${(helper ? PlayerLookUtil.HELPER_SHAPE_NAMES[part] : undefined)
             ?? PlayerLookUtil.SHAPE_NAMES[part][params.types[key]]} (${nameColor(params.colors[key])})`,
-        ...(part == "head" ? [`${helper ? PlayerLookUtil.FACE : PlayerLookUtil.EYES}: ${nameColor(params.colors.eye)}`]
-            : []),
+        ...(part == "head" ? [`${PlayerLookUtil.EYES}: ${nameColor(params.colors.eye)}`] : []),
     ]).join("; ");
 }
 

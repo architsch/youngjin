@@ -8,4 +8,5 @@ export default interface CannonBallFlight
     vel: Vec3;
     // See CannonBallState.
     bounces: number;
+    explodeOnNextVoxelHit: boolean;
 }

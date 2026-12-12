@@ -15,6 +15,8 @@ Reference: @src/server/sockets/socketsServer.ts , @src/client/networking/client/
 5. The client opens a socket, and the cookie is sent with it. A pre-connection check rejects bot User-Agents. The auth middleware verifies the token and attaches the user to the socket.
 6. The server registers the user, joins them to a room and tells the client which room.
 
+While an admin has the game closed (see [user_state_management.md](user_state_management.md#closing-the-game-for-maintenance)), steps 3 and 5 let only admins through: a visitor is sent to the waiting page, an API call is refused, and no guest is created.
+
 AI agents use neither cookie nor socket: each request to the MCP endpoint carries the agent's key (see [agents.md](agents.md)). An agent's camera page identifies nobody: it is served without a session, and its socket carries the camera link's token instead of the cookie, which ties it to the agent watched rather than to a user (see [agents.md](agents.md#the-camera)).
 
 ## Sign-in / sign-up (OAuth)
@@ -42,7 +44,7 @@ Reference: @src/server/user/util/userBudgetUtil.ts , @src/server/user/util/userS
 - In the dispatch browsers and agents share, an edit past its budget is refused and answered as one its own checks refuse is (see [voxel_grid_update.md](voxel_grid_update.md), [object_update.md](object_update.md)): the browser has applied it already, and left unanswered its room would part from the stored one until it came in again. A line of speech, a reported move or a switch of mode past its budget is dropped unanswered, as a throttled signal is. Agents' tools check first and say what was left undone (see [agents.md](agents.md)).
 
 ## Socket auth errors
-Failures redirect to an error page: **auth failure** (bad token, missing user, middleware error), **no permission**, or **duplication** (the older socket of a user who connected again).
+Failures redirect to an error page: **auth failure** (bad token, missing user, middleware error), **no permission**, or **duplication** (the older socket of a user who connected again). One refused because the game is closed goes to the waiting page instead.
 
 ## Stale guest and agent cleanup
 Reference: @src/server/db/util/dbUserUtil.ts , @src/server/system/serverConstants.ts

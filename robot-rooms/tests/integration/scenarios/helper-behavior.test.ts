@@ -3,9 +3,9 @@
  * grid built for each case, with whoever plays it stood in for: where it wanders to (only where it can walk to, on the
  * floor of home unless it may climb), home after each place or on from place to place, how long it idles between, what
  * it does when kept from where it is going, how it passes other helpers, two helpers chatting in turn, where it goes to
- * look at something, and when, how it stands waiting on someone typing it a line, what an answer of its own sets
+ * look at something, and when, how it stands waiting on someone typing it a line, and what an answer of its own sets
  * it about for a while (going somewhere, leading or following someone, going up to someone, keeping away, hopping,
- * running about), and the face its screen shows for what it says and does.
+ * running about).
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
 import HelperBehaviorUtil, { APPROACH_FROM, ARRIVED_WITHIN, AVOID_DISTANCE, AVOID_KEEP, BLOCKED_GIVE_UP_MS, BUBBLE_CLEARED_AFTER_MS,
@@ -16,8 +16,7 @@ import HelperBehaviorUtil, { APPROACH_FROM, ARRIVED_WITHIN, AVOID_DISTANCE, AVOI
     REPICK_DISTANCE, RUN_RADIUS,
     RUN_SPEED, SAME_FLOOR_HEIGHT, SMALL_TALK_DISTANCE, SMALL_TALK_INTERVAL_MS, STAY_AFTER_TALK_MS, TASK_AFTER_MS,
     TASK_HOPS, TASK_MS, TASK_PLAN_INTERVAL_MS, TASK_QUIET_MS, VIEW_DISTANCE, VIEW_DISTANCE_PER_SIZE, VISIT_REPLIES, WALK_SPEED,
-    WANDER_STAY_MS, FEELING_LINGER_MS } from "../../../src/shared/object/util/helperBehaviorUtil";
-import { FaceExpression, FaceExpressionEnumMap } from "../../../src/shared/object/types/faceExpression";
+    WANDER_STAY_MS } from "../../../src/shared/object/util/helperBehaviorUtil";
 import ChatTask from "../../../src/shared/object/types/chatTask";
 import { ChatTaskKind, ChatTaskKindEnumMap } from "../../../src/shared/object/types/chatTaskKind";
 import ObjectScaleUtil from "../../../src/shared/object/util/objectScaleUtil";
@@ -104,7 +103,7 @@ function around(voxels: Voxel[], peopleFeet: Vec3[] = [], others: HelperBehavior
     const people = () => peopleFeet.map(feet => ({x: feet.x, y: feet.y + 0.5 * PLAYER_HEIGHT, z: feet.z}));
     return {voxels, objectById: Object.fromEntries(objects.map(obj => [obj.objectId, obj])), getPeople: people,
         getPerson: () => undefined, getOtherHelpers: () => others, hasLinesWaiting: () => false, isHeld: () => false,
-        showAt: () => {}, showFacing: () => {}, showSaying: () => {}, showThinking: () => {}, showFace: () => {}};
+        showAt: () => {}, showFacing: () => {}, showSaying: () => {}, showThinking: () => {}};
 }
 
 // A corridor running east and west from x = 10 to x = 22.5, as many voxels wide as given (from row 31 on), walled in
@@ -1930,141 +1929,5 @@ describe("helpers about what an answer of theirs set them on", () => {
             () => helper.saying != REMARK);
         expect(helper.saying).toBe(REMARK);
         expect(across(helper.at, place)).toBeLessThanOrEqual(VOXEL_CELL_SIZE);
-    });
-});
-
-describe("the face on a helper's screen", () => {
-    const E = FaceExpressionEnumMap;
-    const K = ChatTaskKindEnumMap;
-    const HOME: Vec3 = {x: 2, y: 0, z: 16};
-    const ASKER = "alice";
-    // Whoever asked, a few steps north of home, beyond the space it keeps from people.
-    const ASKED_FROM: Vec3 = {x: HOME.x, y: 0, z: HOME.z - (PERSONAL_SPACE + 1)};
-
-    // Where it is played, with whoever asked there, and every face it is shown with, in turn.
-    function sceneOf(helper: HelperBehavior, voxels: Voxel[] = openGrid(), objects: AddObjectSignal[] = []):
-        {surroundings: HelperSurroundings, shown: FaceExpression[]}
-    {
-        const shown: FaceExpression[] = [];
-        const middle = {x: ASKED_FROM.x, y: ASKED_FROM.y + 0.5 * PLAYER_HEIGHT, z: ASKED_FROM.z};
-        const surroundings: HelperSurroundings = {...around(voxels, [ASKED_FROM], [], objects),
-            getPerson: (userID: string) => (userID == ASKER) ? {...middle} : undefined,
-            showFace: () => shown.push(helper.face)};
-        return {surroundings, shown};
-    }
-
-    // A beat at each moment given, kept from wandering off.
-    function beatAt(helper: HelperBehavior, surroundings: HelperSurroundings, ...moments: number[]): void
-    {
-        for (const now of moments)
-            HelperBehaviorUtil.beat(helper, surroundings, now, true);
-    }
-
-    // Its answer to whoever asked, said with a face or none, and what it sets it about, if anything: whether it took
-    // that up.
-    function answerWith(helper: HelperBehavior, surroundings: HelperSurroundings, text: string,
-        face: FaceExpression | undefined, kind: ChatTaskKind | undefined, now: number): boolean
-    {
-        HelperBehaviorUtil.startAnswering(helper, surroundings, ASKER, now);
-        const taken = (kind == undefined) ? false : HelperBehaviorUtil.startTask(helper, surroundings,
-            {kind, targetId: "", at: undefined, remark: ""}, ASKER, now);
-        HelperBehaviorUtil.sayAnswer(helper, text, [ASKER], now, face);
-        HelperBehaviorUtil.stopAnswering(helper, surroundings);
-        return taken;
-    }
-
-    it("shows the face a line of its own is said with from when its bubble is up until a while after it has been read, "
-        + "and none in particular then", () => {
-        const helper = helperAt(HOME, {wanderRadius: 0});
-        const {surroundings, shown} = sceneOf(helper);
-        const now = 100_000;
-        HelperBehaviorUtil.say(helper, "Hi Alice, welcome!", [ASKER], now, E.Happy);
-        expect(helper.face).toBe(E.Neutral);
-        beatAt(helper, surroundings, now);
-        expect(helper.saying).toBe("Hi Alice, welcome!");
-        expect(helper.face).toBe(E.Happy);
-        const readAt = helper.nextBubbleAt;
-        beatAt(helper, surroundings, readAt + FEELING_LINGER_MS - 1);
-        expect(helper.face).toBe(E.Happy);
-        beatAt(helper, surroundings, readAt + FEELING_LINGER_MS);
-        expect(helper.face).toBe(E.Neutral);
-        expect(shown).toEqual([E.Happy, E.Neutral]);
-    });
-
-    it("shows itself thinking of an answer, then the face the answer is said with; and an answer said with none shows "
-        + "none", () => {
-        const helper = helperAt(HOME, {wanderRadius: 0});
-        const {surroundings, shown} = sceneOf(helper);
-        let now = 100_000;
-        answerWith(helper, surroundings, "Oh no, I'm sorry to hear that.", E.Sad, undefined, now);
-        expect(helper.face).toBe(E.Thinking);
-        beatAt(helper, surroundings, now);
-        expect(helper.face).toBe(E.Sad);
-
-        now = helper.nextBubbleAt;
-        HelperBehaviorUtil.startAnswering(helper, surroundings, ASKER, now);
-        expect(helper.face).toBe(E.Thinking);
-        HelperBehaviorUtil.sayAnswer(helper, "The door is over there.", [ASKER], now);
-        HelperBehaviorUtil.stopAnswering(helper, surroundings);
-        beatAt(helper, surroundings, now);
-        expect(helper.saying).toBe("The door is over there.");
-        expect(helper.face).toBe(E.Neutral);
-        expect(shown).toEqual([E.Thinking, E.Sad, E.Thinking, E.Neutral]);
-    });
-
-    it("keeps the face its answer is said with for as long as what that answer set it about, and is glad as it hops "
-        + "with no face given", () => {
-        const helper = helperAt(HOME, {wanderRadius: 10});
-        const {surroundings} = sceneOf(helper);
-        let now = 100_000;
-        expect(answerWith(helper, surroundings, "Fine, I'll keep my distance.", E.Sad, K.Avoid, now)).toBe(true);
-        beatAt(helper, surroundings, now);
-        expect(helper.face).toBe(E.Sad);
-        // Its words long read, while it still keeps away.
-        now = helper.feeling!.until;
-        beatAt(helper, surroundings, now);
-        expect(HelperBehaviorUtil.getTask(helper)?.kind).toBe(K.Avoid);
-        expect(helper.face).toBe(E.Sad);
-        HelperBehaviorUtil.startTask(helper, surroundings, {kind: K.Stop, targetId: "", at: undefined, remark: ""},
-            ASKER, now);
-        beatAt(helper, surroundings, now);
-        expect(helper.face).toBe(E.Neutral);
-
-        now += 1000;
-        expect(answerWith(helper, surroundings, "Hop hop!", undefined, K.Hop, now)).toBe(true);
-        beatAt(helper, surroundings, now);
-        expect(helper.saying).toBe("Hop hop!");
-        expect(helper.face).toBe(E.Happy);
-        HelperBehaviorUtil.startTask(helper, surroundings, {kind: K.Stop, targetId: "", at: undefined, remark: ""},
-            ASKER, now);
-        beatAt(helper, surroundings, now);
-        expect(helper.face).toBe(E.Neutral);
-    });
-
-    it("says its remark on what it goes to look at with the face given, once it is there", () => {
-        const helper = helperAt({x: 16, y: 0, z: 14}, {wanderRadius: 4, anchoredToHome: false});
-        Object.assign(helper, {nextSightAt: 0, nextWanderAt: 0});
-        const {surroundings} = sceneOf(helper, wallGrid(), [canvasAt(16)]);
-        const remark = "What a lovely picture!";
-        let now = 100_000;
-        const [sight] = HelperBehaviorUtil.findSights(helper, surroundings);
-        HelperBehaviorUtil.startSight(helper, surroundings, sight, remark, now, E.Loving);
-        for (let second = 0; second < 30 && helper.saying != remark; ++second)
-        {
-            expect(helper.face).toBe(E.Neutral);
-            now = live(helper, surroundings, now, 1);
-        }
-        expect(helper.saying).toBe(remark);
-        expect(helper.face).toBe(E.Loving);
-    });
-
-    it("shows none in particular once it falls silent, whatever it showed", () => {
-        const helper = helperAt(HOME, {wanderRadius: 0});
-        const {surroundings, shown} = sceneOf(helper);
-        HelperBehaviorUtil.say(helper, "Ha, good one!", [ASKER], 100_000, E.Laughing);
-        beatAt(helper, surroundings, 100_000);
-        HelperBehaviorUtil.fallSilent(helper, surroundings);
-        expect(helper.face).toBe(E.Neutral);
-        expect(shown).toEqual([E.Laughing, E.Neutral]);
     });
 });

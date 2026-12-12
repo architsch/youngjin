@@ -19,7 +19,6 @@ import BehaviorPrefsUtil from "../../../../shared/object/util/behaviorPrefsUtil"
 import HelperBehaviorUtil from "../../../../shared/object/util/helperBehaviorUtil";
 import LabelTextUtil from "../../../../shared/object/util/labelTextUtil";
 import NpcFacingUtil from "../../../../shared/object/util/npcFacingUtil";
-import ObjectCompositionUtil from "../../../../shared/object/util/objectCompositionUtil";
 import { RoomTypeEnumMap } from "../../../../shared/room/types/roomType";
 import SinglePlayerModeConfigMap from "../../../../shared/singlePlayer/maps/singlePlayerModeConfigMap";
 import ObjectPoseUtil from "../../util/objectPoseUtil";
@@ -43,8 +42,8 @@ let wanderRadiusPreview: {objectId: string, radius: number} | undefined = undefi
 // A character an admin stood on a floor (see NpcObjectTypeConfig). Its transform is an attached object's: on the
 // floor, facing up out of it. Its body is built upright about its own middle, so it is posed apart from that transform:
 // stood on the floor, and turned toward the way it faces (see getFacing) over a moment. Its torso is printed as an AI's
-// (see HelperPrint), and its screen shows the face it is given (its Expression). Where it is played (see isPlayed), it
-// is a helper, an AI character, walking, turning and talking (see HelperBehaviorUtil).
+// (see HelperPrint). Where it is played (see isPlayed), it is a helper, an AI character, walking, turning and talking
+// (see HelperBehaviorUtil).
 export default class NpcGameObject extends GameObject
 {
     private body: THREE.Object3D = new THREE.Object3D();
@@ -203,11 +202,6 @@ export default class NpcGameObject extends GameObject
         super.onSetMetadata(key, value);
         if (key === ObjectMetadataKeyEnumMap.Label)
             this.speechBubble.refresh();
-        else if (key === ObjectMetadataKeyEnumMap.Expression)
-        {
-            ObjectCompositionUtil.deriveParts(this.params, this.instancedMeshComposer.getParts());
-            this.instancedMeshComposer.redrawParts();
-        }
     }
 
     private updateGlide(deltaTime: number)

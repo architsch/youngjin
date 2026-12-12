@@ -65,14 +65,14 @@ import StringUtil from "../../math/util/stringUtil";
 // anger, horror and fatigue come and go with what happens to it and what it is like (see PetTraits).
 
 // How long a pet's health lasts from full, and its battery, while it is played.
-export const PET_HEALTH_HOURS = 24;
-export const PET_ENERGY_HOURS = 3;
+export const PET_HEALTH_HOURS = 6;
+export const PET_ENERGY_HOURS = 1.5;
 // Health left for less than this long is failing: it says so.
 export const PET_DYING_HOURS = 1;
 // How many times as fast its health goes while another pet attacks it, and the hours' worth a cannon ball's blast takes:
 // so both take a share of its health that grows as that lasts less.
-export const PET_ATTACK_DAMAGE_RATE = 180;
-export const PET_BLAST_DAMAGE_HOURS = 3;
+export const PET_ATTACK_DAMAGE_RATE = 45;
+export const PET_BLAST_DAMAGE_HOURS = 0.75;
 // The share of its health a wrench mends (see inject); a battery charges it in full.
 export const PET_WRENCH_HEALTH = 1 / 3;
 // How long it stays awake before it is worn out, and how long it sleeps that off, in seconds; the fatigue from which
@@ -101,17 +101,22 @@ const HATED_MARGIN = 0.5;
 // what frightened it for a moment.
 export const PET_PANIC_START = 0.75;
 export const PET_PANIC_STOP = 0.25;
-const FLEE_HORROR = 0.4;
+export const FLEE_HORROR = 0.4;
 // It scowls from this much anger, and sets on a pet it hates from this much.
 export const ANGRY_AT = 0.5;
 const ATTACK_ANGER = 0.7;
 // A fright (see expose): how far it carries to a pet, by how brave the pet is, losing little of its force at first and
-// the most toward its end, and what an attack beginning, a cannon ball bursting and a body thrown by a fan's wind each
-// rouse at its middle, in anger and in horror.
+// the most toward its end; and what an attack beginning, a cannon ball bursting and a body thrown by a fan's wind each
+// rouse at its middle, in anger and in horror, with the share of that distance it reaches.
 export const PET_FRIGHT_RADIUS_BY_BRAVERY = [13, 10, 7];
-export const PET_ATTACK_FRIGHT = {anger: 0.3, horror: 0.5};
-export const PET_BLAST_FRIGHT = {anger: 0.1, horror: 0.7};
-export const PET_GUST_FRIGHT = {anger: 0.05, horror: 0.35};
+export const PET_ATTACK_FRIGHT = {anger: 0.3, horror: 0.5, reach: 1};
+export const PET_BLAST_FRIGHT = {anger: 0.1, horror: 0.7, reach: 1};
+export const PET_GUST_FRIGHT = {anger: 0.05, horror: 0.35, reach: 1};
+// A cannon ball bouncing frightens less than one bursting: by these shares of that one's force and reach.
+export const PET_BOUNCE_FRIGHT_SHARE = {force: 0.6, reach: 0.75};
+export const PET_BOUNCE_FRIGHT = {anger: PET_BOUNCE_FRIGHT_SHARE.force * PET_BLAST_FRIGHT.anger,
+    horror: PET_BOUNCE_FRIGHT_SHARE.force * PET_BLAST_FRIGHT.horror,
+    reach: PET_BOUNCE_FRIGHT_SHARE.reach * PET_BLAST_FRIGHT.reach};
 
 // What it notices, it reacts to only after a moment, in milliseconds: something built, its name, someone speaking to
 // it, what was put into it, another pet asking it to chat, its owner gone off; and what startles it (a blast, a push,
@@ -635,10 +640,11 @@ const PetBehaviorUtil =
     {
         return b.needs.energy <= 0;
     },
-    // Whether its health has not long left (see PET_DYING_HOURS).
-    isDying: (needs: PetNeeds): boolean =>
+    // Whether its health has not long left (see PET_DYING_HOURS); never so for one whose health is kept where it is.
+    isDying: (b: PetBehavior): boolean =>
     {
-        return needs.health <= PET_DYING_HOURS / PET_HEALTH_HOURS;
+        return PetIdentityUtil.getFixedHealth(b.identity) == undefined
+            && b.needs.health <= PET_DYING_HOURS / PET_HEALTH_HOURS;
     },
     // Something someone has just built or changed, where, anywhere in the room: it takes in that they are building there
     // (see PetBehavior.editSites), which may draw it to watch them at it (see findCompanion), and which it keeps out of
@@ -689,23 +695,24 @@ const PetBehaviorUtil =
     },
     // A fright near it (see PET_FRIGHT_RADIUS_BY_BRAVERY): a moment later, it rouses its anger and its horror, the less
     // the farther off it was, each by what the pet is like (see takeFright). fighterIds: the pets fighting there, if any.
-    expose: (b: PetBehavior, s: PetSurroundings, at: Vec3, fright: {anger: number, horror: number},
+    expose: (b: PetBehavior, s: PetSurroundings, at: Vec3, fright: {anger: number, horror: number, reach: number},
         fighterIds: string[] = []): void =>
     {
         const {aggressiveness, bravery} = b.identity.traits;
-        const share = PetBehaviorUtil.getFrightShare(Math.hypot(at.x - b.at.x, at.y - b.at.y, at.z - b.at.z), bravery);
+        const share = PetBehaviorUtil.getFrightShare(Math.hypot(at.x - b.at.x, at.y - b.at.y, at.z - b.at.z),
+            fright.reach * PET_FRIGHT_RADIUS_BY_BRAVERY[bravery]);
         if (b.dead || share <= 0)
             return;
         note(b, {kind: "fright", due: s.now + randomBetween(PET_START_MS), at: {...at},
             anger: fright.anger * ANGER_GAIN_BY_AGGRESSIVENESS[aggressiveness] * share,
             horror: fright.horror * HORROR_GAIN_BY_BRAVERY[bravery] * share, fighterIds});
     },
-    // The share of a fright's force that reaches a pet so brave so far from it: nearly all of it for a good way, then
-    // less and less, none from as far as it carries to that pet.
-    getFrightShare: (distance: number, bravery: number): number =>
+    // The share of a fright's force that reaches so far from it, if it carries as far as the radius: nearly all of it
+    // for a good way, then less and less, none from there on.
+    getFrightShare: (distance: number, radius: number): number =>
     {
-        const reach = Math.min(1, Math.max(0, distance / PET_FRIGHT_RADIUS_BY_BRAVERY[bravery]));
-        return 1 - reach * reach;
+        const way = distance / radius;
+        return (way < 1) ? 1 - way * way : 0;
     },
     // The server's word that someone has put a battery or a wrench into it (see InjectPetSignal): a battery charges it
     // in full, and a wrench mends a share of its health, unless either is kept where it is; a moment later, it says so.
@@ -1417,7 +1424,7 @@ function wander(b: PetBehavior, s: PetSurroundings, companion: PetCompanion | un
 {
     const now = s.now;
     const owner = s.people.find(person => isOwner(b, person.userID));
-    const dying = owner != undefined && PetBehaviorUtil.isDying(b.needs);
+    const dying = owner != undefined && PetBehaviorUtil.isDying(b);
     const anchor = dying ? (s.ownerFocus ?? owner.at) : (companion?.building == false) ? companion.at : undefined;
     const leash = !dying ? PetBehaviorUtil.getLeash(b.identity.traits)
         : (s.ownerFocus != undefined) ? PET_EDIT_VIEW_DISTANCE[1] : PET_DYING_LEASH;
@@ -3191,7 +3198,7 @@ function stepRound(b: PetBehavior, s: PetSurroundings, other: PetSighting): void
 // empty; one after the other, if both. Never while its other words are still being read.
 function sayNeeds(b: PetBehavior, now: number): void
 {
-    const dying = PetBehaviorUtil.isDying(b.needs);
+    const dying = PetBehaviorUtil.isDying(b);
     const powerless = PetBehaviorUtil.isPowerless(b);
     if (!(dying || powerless) || now < b.nextNeedWordsAt || b.action == A.Sleep
         || (now < b.sayingUntil && b.tone == PetSpeechToneEnumMap.Normal && !powerless))

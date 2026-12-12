@@ -41,9 +41,9 @@ const PhysicsSphereUtil =
     {
         return object.colliderState.colliderConfig.bouncesSpheres == true;
     },
-    // The first thing a sphere strikes as its middle goes from one place to another, if anything: a voxel block, the
-    // room's own floor or ceiling, a body, another sphere, an object that stops bodies, unless the sphere sets off
-    // from inside that one, or any other object spheres bounce off, if the sphere is closing on it. The room's sides,
+    // The first thing a sphere strikes as its middle goes from one place to another, if anything: a body, another
+    // sphere, an object that stops bodies, unless the sphere sets off from inside that one, or, if the sphere is closing
+    // on it, a voxel block, the room's own floor or ceiling, or any other object spheres bounce off. The room's sides,
     // beyond its blocks, stop nothing. A radius of zero casts a ray.
     cast: (physicsRoom: PhysicsRoom, from: Vec3, to: Vec3, radius: number,
         ignoredObjectIds: ReadonlySet<string>): PhysicsSphereHit | undefined =>
@@ -58,11 +58,18 @@ const PhysicsSphereUtil =
             if (result.hitNormal != undefined && (struck.length == 0 || result.hitRayScale < struck[0].result.hitRayScale))
                 struck[0] = {result, block, object};
         };
+        // What it is leaving, as it is having bounced off it, lets it go.
+        const way = Vector3DUtil.subtract(to, from);
+        const considerIfClosing = (result: RaycastHitResult3, block?: PhysicsSphereHit["block"], object?: PhysicsObject) => {
+            if (result.hitNormal != undefined && Vector3DUtil.dot(way, result.hitNormal) < 0)
+                consider(result, block, object);
+        };
 
-        forEachBlockIn(physicsRoom, swept, (row, col, collisionLayer) => consider(Geometry3DUtil.castSphereAgainstAABB(
-            from, to, radius, VoxelQueryUtil.getVoxelBlockBox(row, col, collisionLayer)), {row, col, collisionLayer}));
+        forEachBlockIn(physicsRoom, swept, (row, col, collisionLayer) => considerIfClosing(
+            Geometry3DUtil.castSphereAgainstAABB(from, to, radius, VoxelQueryUtil.getVoxelBlockBox(row, col, collisionLayer)),
+            {row, col, collisionLayer}));
         for (const bound of physicsRoom.floorAndCeiling)
-            consider(Geometry3DUtil.castSphereAgainstAABB(from, to, radius, bound.hitbox));
+            considerIfClosing(Geometry3DUtil.castSphereAgainstAABB(from, to, radius, bound.hitbox));
         for (const object of getObjectsIn(physicsRoom, swept, ignoredObjectIds))
         {
             const {hitbox, colliderConfig} = object.colliderState;
@@ -81,12 +88,9 @@ const PhysicsSphereUtil =
             }
             else if (PhysicsSphereUtil.bounces(object))
             {
-                const result = castAgainstShape(object, from, to, radius);
-                const normal = (result.hitNormal == undefined) ? undefined
-                    : getBounceNormal(physicsRoom, object, result.hitNormal);
-                // One it is leaving, as it is having bounced off it, lets it go.
-                if (normal != undefined && Vector3DUtil.dot(Vector3DUtil.subtract(to, from), normal) < 0)
-                    consider({hitRayScale: result.hitRayScale, hitNormal: normal}, undefined, object);
+                const {hitRayScale, hitNormal} = castAgainstShape(object, from, to, radius);
+                considerIfClosing({hitRayScale, hitNormal: (hitNormal == undefined) ? undefined
+                    : getBounceNormal(physicsRoom, object, hitNormal)}, undefined, object);
             }
         }
         if (struck.length == 0)
@@ -94,27 +98,21 @@ const PhysicsSphereUtil =
 
         const {result, block, object} = struck[0];
         const normal = result.hitNormal!;
-        const center = Vector3DUtil.add(from, Vector3DUtil.scale(Vector3DUtil.subtract(to, from), result.hitRayScale));
+        const center = Vector3DUtil.add(from, Vector3DUtil.scale(way, result.hitRayScale));
         return {rayScale: result.hitRayScale, center, normal,
             contact: Vector3DUtil.subtract(center, Vector3DUtil.scale(normal, radius)), block, object};
     },
-    // The voxel blocks and the objects a sphere reaches into, whatever they are.
-    getReached: (physicsRoom: PhysicsRoom, center: Vec3, radius: number, ignoredObjectIds: ReadonlySet<string>)
-        : {blocks: {row: number, col: number, collisionLayer: number}[], objects: PhysicsObject[]} =>
+    // The objects a sphere reaches into, whatever they are.
+    getReachedObjects: (physicsRoom: PhysicsRoom, center: Vec3, radius: number,
+        ignoredObjectIds: ReadonlySet<string>): PhysicsObject[] =>
     {
         const reach = Math.max(0, radius - REACH_TOLERANCE);
         const box: AABB3 = {center, halfSize: {x: reach, y: reach, z: reach}};
-        const blocks: {row: number, col: number, collisionLayer: number}[] = [];
-        forEachBlockIn(physicsRoom, box, (row, col, collisionLayer) => {
-            if (Geometry3DUtil.sphereOverlapsAABB(center, reach, VoxelQueryUtil.getVoxelBlockBox(row, col, collisionLayer)))
-                blocks.push({row, col, collisionLayer});
-        });
-        const objects = getObjectsIn(physicsRoom, box, ignoredObjectIds).filter(object =>
+        return getObjectsIn(physicsRoom, box, ignoredObjectIds).filter(object =>
             PhysicsSphereUtil.isSphere(object.colliderState)
                 ? Vector3DUtil.distSqr(center, object.colliderState.hitbox.center)
                     < (reach + PhysicsSphereUtil.getRadius(object.colliderState)) ** 2
                 : Geometry3DUtil.sphereOverlapsAABB(center, reach, object.colliderState.hitbox));
-        return {blocks, objects};
     },
 }
 

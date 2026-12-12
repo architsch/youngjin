@@ -12,7 +12,6 @@ import AddObjectSignal from "../types/addObjectSignal";
 import BehaviorPrefs from "../types/behaviorPrefs";
 import ChatTask from "../types/chatTask";
 import { ChatTaskKind, ChatTaskKindEnumMap } from "../types/chatTaskKind";
-import { FaceExpression, FaceExpressionEnumMap } from "../types/faceExpression";
 import HelperBehavior from "../types/helperBehavior";
 import HelperRemarkSubject from "../types/helperRemarkSubject";
 import HelperSight from "../types/helperSight";
@@ -42,10 +41,9 @@ import QuarterTurnsUtil from "./quarterTurnsUtil";
 // people, walks round blocks and past other helpers, faces whom it talks with, says one thing at a time, each up long
 // enough to be read, now and then chats with another helper near it, and now and then goes and looks at something
 // placed near it, to say what it thinks of it. An answer of its own may set it about something for a while (see
-// startTask), which may take it farther. Its screen shows a face for what it does and says (see faceOn). Whoever plays
-// it decides whom it greets (and tells the basics), what it answers, with what face, and what that sets it about, whom
-// it stands waiting on as they type it a line, what it says to another helper, and which thing it looks at, and what it
-// says of it.
+// startTask), which may take it farther. Whoever plays it decides whom it greets (and tells the basics), what it
+// answers, and what that sets it about, whom it stands waiting on as they type it a line, what it says to another
+// helper, and which thing it looks at, and what it says of it.
 
 const UP: Vec3 = {x: 0, y: 1, z: 0};
 // Someone this near on its own floor (feet within this height of its own) is in earshot.
@@ -191,8 +189,6 @@ export const FOLLOW_EXCUSES = ["I should get back to my spot now: someone may be
     "That was a nice walk! I have to head back to my spot now."];
 // What it says back to another helper, or to a pet, that has come up to it with a word (see answerVisitor).
 export const VISIT_REPLIES = ["Oh, hello there!", "Hello! Nice of you to come by.", "Good to see you over here!"];
-// The face a bubble is said with lasts this long after the bubble has been read.
-export const FEELING_LINGER_MS = 4000;
 
 const HelperBehaviorUtil =
 {
@@ -208,7 +204,7 @@ const HelperBehaviorUtil =
             walk: "wander", blockedSince: undefined, task: undefined, talkingWith: [], talkingSince: 0, frozenUntil: 0,
             nextWanderAt: now + randomBetween([0, getIdleTime(prefs)]), returnHomeAt: 0, lastTalkAt: -Infinity,
             answering: undefined, waitingFor: undefined, thinking: false, bubbles: [], nextBubbleAt: 0,
-            face: FaceExpressionEnumMap.Neutral, feeling: undefined, smallTalk: undefined, nextSmallTalkAt: now + randomBetween(FIRST_SMALL_TALK_MS), sight: undefined,
+            smallTalk: undefined, nextSmallTalkAt: now + randomBetween(FIRST_SMALL_TALK_MS), sight: undefined,
             nextSightAt: now + randomBetween(FIRST_SIGHT_MS)};
         HelperBehaviorUtil.takeSettings(behavior, obj, now);
         return behavior;
@@ -242,9 +238,9 @@ const HelperBehaviorUtil =
             look(behavior, surroundings, now);
     },
     // A beat's worth, each second, once whoever plays it has had it greet and answer: its next line in a chat with
-    // another helper, or its remark on what it looks at, its next bubble, what an answer set it about, its face, and a
-    // wander, unless it waits on something (someone's lines it is to answer, or the words for a remark, see startSight);
-    // and a look or a chat come due with nobody to see it is skipped (see skipUnseen).
+    // another helper, or its remark on what it looks at, its next bubble, what an answer set it about, and a wander,
+    // unless it waits on something (someone's lines it is to answer, or the words for a remark, see startSight); and a
+    // look or a chat come due with nobody to see it is skipped (see skipUnseen).
     beat: (behavior: HelperBehavior, surroundings: HelperSurroundings, now: number, waiting: boolean): void =>
     {
         skipUnseen(behavior, surroundings, now);
@@ -252,7 +248,6 @@ const HelperBehaviorUtil =
         lookOn(behavior, surroundings, now);
         speakNextBubble(behavior, surroundings, now);
         taskOn(behavior, surroundings, now);
-        faceOn(behavior, surroundings, now);
         if (!waiting)
             wander(behavior, surroundings, now);
     },
@@ -308,7 +303,7 @@ const HelperBehaviorUtil =
             return;
         HelperBehaviorUtil.talkWith(behavior, [], now);
         faceToward(behavior, surroundings, visitorAt);
-        HelperBehaviorUtil.say(behavior, pickLine(VISIT_REPLIES), [], now, FaceExpressionEnumMap.Happy);
+        HelperBehaviorUtil.say(behavior, pickLine(VISIT_REPLIES), [], now);
     },
     // Whether an answer may send it walking at all: one that never wanders keeps to its post.
     walksOff: (behavior: HelperBehavior): boolean =>
@@ -364,7 +359,6 @@ const HelperBehaviorUtil =
         if (chatting || !HelperBehaviorUtil.isSpeaking(behavior, now))
             HelperBehaviorUtil.talkWith(behavior, [userID], now);
         showThinking(behavior, surroundings);
-        faceOn(behavior, surroundings, now);
     },
     // Someone typing it a line, as whoever plays it finds (the one it would be for, see pickListener), or nobody: it
     // stands where it is, turning to them as it would to a line, until they say it or stop, and stays a while after, as
@@ -393,19 +387,18 @@ const HelperBehaviorUtil =
         return distanceAcross(playerPos, behavior.at) <= HEARING_DISTANCE && onFloorOf(behavior, playerPos);
     },
     // Each thing it says is one bubble, a whole greeting or reply (see NPC_MESSAGE_MAX_LENGTH), queued behind whatever it
-    // is still saying, which a chat with another helper, or a look at something, isn't. Said with a face, it shows that
-    // face from when its bubble is up (see faceOn).
-    say: (behavior: HelperBehavior, text: string, to: string[], now: number, face?: FaceExpression): void =>
+    // is still saying, which a chat with another helper, or a look at something, isn't.
+    say: (behavior: HelperBehavior, text: string, to: string[], now: number): void =>
     {
         HelperBehaviorUtil.endSmallTalk(behavior);
         dropSight(behavior);
-        behavior.bubbles.push({text, to, answer: false, face});
+        behavior.bubbles.push({text, to, answer: false});
         behavior.lastTalkAt = now;
     },
-    // Likewise, an answer, which it is shown thinking of until its bubble is up. Said with no face, it shows none.
-    sayAnswer: (behavior: HelperBehavior, text: string, to: string[], now: number, face?: FaceExpression): void =>
+    // Likewise, an answer, which it is shown thinking of until its bubble is up.
+    sayAnswer: (behavior: HelperBehavior, text: string, to: string[], now: number): void =>
     {
-        behavior.bubbles.push({text, to, answer: true, face});
+        behavior.bubbles.push({text, to, answer: true});
         behavior.lastTalkAt = now;
     },
     // It stops to think of an answer to someone, and is shown thinking of it, its last words still up.
@@ -417,7 +410,6 @@ const HelperBehaviorUtil =
         behavior.answering = userID;
         behavior.lastTalkAt = now;
         showThinking(behavior, surroundings);
-        faceOn(behavior, surroundings, now);
     },
     // Done thinking: its answer, if it has one, waits its turn among its bubbles.
     stopAnswering: (behavior: HelperBehavior, surroundings: HelperSurroundings): void =>
@@ -485,13 +477,12 @@ const HelperBehaviorUtil =
         }
         face(behavior, surroundings, HelperBehaviorUtil.getFacingPut(behavior.homeQuarterTurns));
     },
-    // Taken down, whatever it was saying or thinking of, and whatever it felt as it said it.
+    // Taken down, whatever it was saying or thinking of.
     fallSilent: (behavior: HelperBehavior, surroundings: HelperSurroundings): void =>
     {
         HelperBehaviorUtil.endSmallTalk(behavior);
         dropSight(behavior);
         behavior.bubbles = [];
-        behavior.feeling = undefined;
         if (behavior.saying.length > 0)
         {
             behavior.saying = "";
@@ -501,11 +492,6 @@ const HelperBehaviorUtil =
         {
             behavior.thinking = false;
             surroundings.showThinking();
-        }
-        if (behavior.face != FaceExpressionEnumMap.Neutral)
-        {
-            behavior.face = FaceExpressionEnumMap.Neutral;
-            surroundings.showFace();
         }
     },
     // Once nobody holds it, it stands still a moment more before it goes on.
@@ -609,11 +595,11 @@ const HelperBehaviorUtil =
         return sights;
     },
     // It goes to look at one of them, whichever whoever plays it picked, from the best place to see it from, to say the
-    // remark given once there, with the face given; if it is still free to (whoever plays it holds its wander while it finds the words, see
+    // remark given once there; if it is still free to (whoever plays it holds its wander while it finds the words, see
     // beat), and there is a remark. Either way, it goes to look at nothing else for a while, a shorter while if there was
     // nothing to look at.
     startSight: (behavior: HelperBehavior, surroundings: HelperSurroundings, sight: HelperSight | undefined,
-        remark: string, now: number, face?: FaceExpression): void =>
+        remark: string, now: number): void =>
     {
         behavior.nextSightAt = now + ((sight == undefined) ? SIGHT_RETRY_MS : randomBetween(SIGHT_INTERVAL_MS));
         const obj = (sight == undefined) ? undefined : surroundings.objectById[sight.objectId];
@@ -623,7 +609,7 @@ const HelperBehaviorUtil =
         const view = findView(surroundings, places, obj);
         if (view == undefined)
             return;
-        behavior.sight = {objectId: obj.objectId, at: {...obj.transform.pos}, point: view.point, remark, face,
+        behavior.sight = {objectId: obj.objectId, at: {...obj.transform.pos}, point: view.point, remark,
             saysAt: undefined, said: false};
         walkAlong(behavior, (reach == undefined || view.vertex == undefined) ? []
             : VoxelPathUtil.getPathWithin(reach, view.vertex)!, "see");
@@ -660,36 +646,13 @@ function speakNextBubble(behavior: HelperBehavior, surroundings: HelperSurroundi
     }
     if (now < behavior.nextBubbleAt)
         return;
-    const {text, to, answer, face} = behavior.bubbles.shift()!;
+    const {text, to} = behavior.bubbles.shift()!;
     behavior.saying = text;
     surroundings.showSaying();
     showThinking(behavior, surroundings);
     behavior.nextBubbleAt = now + Math.max(MIN_BUBBLE_MS,
         BUBBLE_NOTICE_MS + BUBBLE_MS_PER_CHAR * MessageLinkUtil.getVisibleLength(text));
-    // An answer begins what it sets it about as its bubble is up (see taskOn), so that its face may last as long.
-    if (face != undefined)
-        behavior.feeling = {expression: face, until: behavior.nextBubbleAt + FEELING_LINGER_MS, task: behavior.task};
-    else if (answer)
-        behavior.feeling = undefined;
-    faceOn(behavior, surroundings, now);
     HelperBehaviorUtil.talkWith(behavior, to, now);
-}
-
-// The face it shows: thinking of an answer; else the one its last bubble said with a face was said with, while that
-// lasts; else glad, as it hops or runs about; else none in particular.
-function faceOn(behavior: HelperBehavior, surroundings: HelperSurroundings, now: number): void
-{
-    const feeling = behavior.feeling;
-    if (feeling != undefined && now >= feeling.until && (feeling.task == undefined || feeling.task !== behavior.task))
-        behavior.feeling = undefined;
-    const E = FaceExpressionEnumMap;
-    const kind = behavior.task?.kind;
-    const glad = kind == ChatTaskKindEnumMap.Hop || kind == ChatTaskKindEnumMap.RunAbout;
-    const face = behavior.thinking ? E.Thinking : (behavior.feeling?.expression ?? (glad ? E.Happy : E.Neutral));
-    if (face == behavior.face)
-        return;
-    behavior.face = face;
-    surroundings.showFace();
 }
 
 // Its next line in a chat with another helper, once it is its turn and what was said last has been read. The chat is
@@ -733,7 +696,7 @@ function lookOn(behavior: HelperBehavior, surroundings: HelperSurroundings, now:
     if (!sight.said)
     {
         sight.said = true;
-        behavior.bubbles.push({text: sight.remark, to: [], answer: false, face: sight.face});
+        behavior.bubbles.push({text: sight.remark, to: [], answer: false});
     }
     else if (behavior.bubbles.length == 0 && now >= behavior.nextBubbleAt + SIGHT_AFTER_MS)
     {

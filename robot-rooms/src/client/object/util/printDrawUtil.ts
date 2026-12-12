@@ -22,9 +22,9 @@ const PrintDrawUtil =
         sharedContext.canvas.height = height;
         return sharedContext;
     },
-    // Bars and gaps a few texels wide each, as the seed has them.
+    // Bars and gaps as the seed has them, the thinnest of them barWidth texels wide.
     drawBarcode: (ctx: CanvasRenderingContext2D, seed: string, left: number, top: number, width: number,
-        height: number): void =>
+        height: number, barWidth: number): void =>
     {
         let hash = 2166136261;
         for (let i = 0; i < seed.length; ++i)
@@ -36,9 +36,9 @@ const PrintDrawUtil =
         let x = left;
         while (x < left + width)
         {
-            const bar = Math.min(2 * (1 + next() % 3), left + width - x);
+            const bar = Math.min(barWidth * (1 + next() % 3), left + width - x);
             ctx.fillRect(x, top, bar, height);
-            x += bar + 2 * (1 + next() % 2);
+            x += bar + barWidth * (1 + next() % 2);
         }
     },
 }

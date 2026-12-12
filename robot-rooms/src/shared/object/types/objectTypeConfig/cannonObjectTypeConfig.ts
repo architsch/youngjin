@@ -3,6 +3,7 @@ import InstancedMeshCompositionPart from "../../../graphics/mesh/composition/typ
 import CannonCompositionUtil from "../../../graphics/mesh/composition/util/cannonCompositionUtil";
 import Room from "../../../room/types/room";
 import { RoomTypeEnumMap } from "../../../room/types/roomType";
+import RoomValidationUtil from "../../../room/util/roomValidationUtil";
 import { ATTACHMENT_HITBOX_INSET, CANNON_PRICE_DOLLARS, DIR_VEC_BY_NAME,
     WALL_DIRECTIONS } from "../../../system/sharedConstants";
 import User from "../../../user/types/user";
@@ -18,9 +19,9 @@ import CannonStateUtil from "../../util/cannonStateUtil";
 import QuarterTurnsUtil from "../../util/quarterTurnsUtil";
 import ObjectTypeConfig from "./objectTypeConfig";
 
-// How many balls a cannon comes with: it turns to scrap once it has fired the last. How many it fires in a row once
+// How many balls a new cannon comes with: it turns to scrap once it has fired the last. How many it fires in a row once
 // switched on, after which it switches itself off.
-export const CANNON_BALL_COUNT = 20;
+export const CANNON_BALL_COUNT = 12;
 export const CANNON_SHOTS_IN_A_ROW = 4;
 // How long a cannon rests once installed or switched on, before anything else, in seconds; then how long it waits,
 // as after each shot, before it turns to someone, a while picked at random between the two; and how long it stands
@@ -52,9 +53,10 @@ const SLEEP_EFFECT_HEIGHT = 0.6;
 // after the nearest player and, aimed, fires a ball at where they stand (see CannonBallObjectTypeConfig), a few in a
 // row before it switches itself off, until it has fired its last and turns to scrap; its counters show how many are
 // left (see CannonCompositionUtil). Anyone may add one, for a price, switch it off and on or move it, subject to
-// restricted zones (see ObjectUpdateUtil), and nobody may remove one before it is scrap. All it keeps of itself is its
-// CannonState, of which a user sets the switch alone. Scrap is the same object, played no more: as solid, off which a
-// ball bounces as before, with no switch left to throw, and anyone's to move, turn a quarter at a time or remove.
+// restricted zones (see ObjectUpdateUtil), and only an admin may remove one before it is scrap. All it keeps of itself
+// is its CannonState, of which a user sets the switch alone. Scrap is the same object, played no more: as solid, off
+// which a ball bounces as before, with no switch left to throw, and anyone's to move, turn a quarter at a time or
+// remove.
 const CannonObjectTypeConfig =
 {
     objectType: "Cannon",
@@ -72,7 +74,7 @@ const CannonObjectTypeConfig =
         return obj.sourceUserID == user.id && room.roomType != RoomTypeEnumMap.SinglePlayer;
     },
     canUserRemoveObject: (user: User, room: Room, obj: AddObjectSignal) => {
-        return CannonStateUtil.isScrap(obj);
+        return CannonStateUtil.isScrap(obj) || RoomValidationUtil.userIsAdmin(user);
     },
     canUserSetObjectTransform: (user: User, room: Room, obj: AddObjectSignal, signal: SetObjectTransformSignal) => {
         // A cannon is dragged from face to face by a gizmo, which is a placement rather than a motion.

@@ -44,14 +44,20 @@ export const CHAT_REPLY_MAX_NOTES = 4;
 // What a reply with nothing to remember ends with: a part it must always write is one it weighs each time.
 const NO_NOTE = "NOTE none";
 
-// How a helper or a pet writes the face it says its words with and what it does after them, and what is to be
-// remembered of whoever it answers, and what it is told for both (see ChatMemoryUtil and ChatSceneWordsUtil): told to
-// each after its own rules.
-export const CHAT_PROTOCOL = `What you write has four parts, each on lines of its own. First your words, as above: they alone are shown, in your
-speech bubble. Then, when they show a feeling, one line beginning with FACE, for the face your screen shows as you say
-them. Then, only when it is called for, one line beginning with DO, for something you then do for a while. Last,
+// The form's part on faces (see getProtocol).
+const FACE_FORM = `FACE: whenever your words show a feeling, the one of these words that shows it: ${Object.keys(CHAT_FACE_WORDS).join(", ")}.
+It is your own feeling as you say them, never theirs: comforting someone afraid, you look kind, not scared. None
+when you feel nothing in particular. The face stays while your words are read, and while you do what a DO line
+has you do: you may hop with a happy face, or keep away with a sad one.
+  FACE LOVE
+
+`;
+
+const getProtocol = (hasFace: boolean): string => `What you write has ${hasFace ? "four" : "three"} parts, each on lines of its own. First your words, as above: they alone are shown, in your
+speech bubble. Then, ${hasFace ? `when they show a feeling, one line beginning with FACE, for the face your screen shows as you say
+them. Then, ` : ""}only when it is called for, one line beginning with DO, for something you then do for a while. Last,
 always, what is to be remembered of whoever you answer, on lines beginning with NOTE: the one line ${NO_NOTE} when
-there is nothing new. Nobody sees the FACE, DO and NOTE lines themselves. Your earlier replies are shown to you as you
+there is nothing new. Nobody sees the ${hasFace ? "FACE, " : ""}DO and NOTE lines themselves. Your earlier replies are shown to you as you
 wrote them: the numbers in them were of what was around you, and of what was remembered, then.
 
 Below you are told about whoever you now answer: who they are as the game knows them; what is remembered of them from
@@ -68,13 +74,7 @@ number); where you are, and what is in your room; and what you are doing.
   nearest, in a crowd), and the things near you. Speak of nothing else in it, and go to nothing that has no number.
   Whoever you answer is never among what is listed there.
 
-FACE: whenever your words show a feeling, the one of these words that shows it: ${Object.keys(CHAT_FACE_WORDS).join(", ")}.
-It is your own feeling as you say them, never theirs: comforting someone afraid, you look kind, not scared. None
-when you feel nothing in particular. The face stays while your words are read, and while you do what a DO line
-has you do: you may hop with a happy face, or keep away with a sad one.
-  FACE LOVE
-
-DO: only when whoever you answer asks you to go somewhere, come along, show the way, keep away, hop, run about or
+${hasFace ? FACE_FORM : ""}DO: only when whoever you answer asks you to go somewhere, come along, show the way, keep away, hop, run about or
 stop, and only if you, in your character and as you feel about them, would do that for them now: you may say no in
 your words, and then you write no DO line. A chat, a question, a worry or a goodbye is no reason for one; unasked, at
 most DO HOP, when something delights you. Whenever your words say that you will go, come along, show the way, hop, run
@@ -113,22 +113,29 @@ or the like.
 What is remembered is changed or forgotten by its own mark and number, as listed below. Where much is remembered
 already, do that rather than add to it: once it is full, something new takes the place of the oldest.`;
 
-// The last thing a reply is told, after all it is told of whoever it answers: a model heeds best what it read last.
-export const CHAT_REMINDER = "Now your reply. Your words; then a FACE line, if they show a feeling of your own, never "
-    + "one they told you of; then a DO line, only if they just asked you to do something you will do. Then the NOTE part, written with the same care "
+const getReminder = (hasFace: boolean): string => "Now your reply. Your words; then "
+    + (hasFace ? "a FACE line, if they show a feeling of your own, never one they told you of; then " : "")
+    + "a DO line, only if they just asked you to do something you will do. Then the NOTE part, written with the same care "
     + "whatever your character and your mood: one NOTE line for each of these that is in what they just said and not yet remembered above: what they are like, or "
     + "like, dislike or want (G); something of their life or their day (Y); a gift, praise or other kindness to you, "
     + `an insult or other unkindness to you, an apology (Y). ${NO_NOTE} when none of these is in it: a greeting, a `
     + "question or a request alone holds none, and nor does what you are told above of who they are.";
+
+// How a helper or a pet writes what it does after its words, and what is to be remembered of whoever it answers, and
+// what it is told for both (see ChatMemoryUtil and ChatSceneWordsUtil): told to each after its own rules. A pet, whose
+// screen shows a face, writes the one it says its words with too.
+export const CHAT_PROTOCOL = {helper: getProtocol(false), pet: getProtocol(true)};
+// The last thing a reply is told, after all it is told of whoever it answers: a model heeds best what it read last.
+export const CHAT_REMINDER = {helper: getReminder(false), pet: getReminder(true)};
 
 // What a helper or a pet writes besides its words (see CHAT_PROTOCOL), as the server reads it: whatever is no FACE, DO
 // or NOTE line, nor a tool's call, is its words. A reader that takes anything: a line of any kind that it can't make out
 // is nothing, and never words.
 const ChatReplyUtil =
 {
-    // signed: whether its words open with a sign (a pet's): then, of several lines of words, the first that does is its
-    // words alone, since whatever else a model wrote beside it was not for saying.
-    parse: (written: string, signed: boolean = false): ChatReply =>
+    // isPet: a pet's words open with a sign, and it alone has a face to say them with. Of several lines of its words,
+    // the first that opens so is its words alone, since whatever else a model wrote beside it was not for saying.
+    parse: (written: string, isPet: boolean = false): ChatReply =>
     {
         const speech: string[] = [];
         const edits: ChatMemoryEdit[] = [];
@@ -164,8 +171,8 @@ const ChatReplyUtil =
             else if (bare.length > 0 && !MARKED_LINE.test(bare))
                 speech.push(line.trim());
         }
-        const signedLine = signed ? speech.find(line => SIGNED_LINE.test(line)) : undefined;
-        return {speech: (signedLine ?? speech.join(" ")).replace(/\s+/g, " "), face, action, edits};
+        const signedLine = isPet ? speech.find(line => SIGNED_LINE.test(line)) : undefined;
+        return {speech: (signedLine ?? speech.join(" ")).replace(/\s+/g, " "), face: isPet ? face : undefined, action, edits};
     },
     // The lines of a reply after its words, as they are written: for its speaker to read among its earlier replies,
     // which show it the form.

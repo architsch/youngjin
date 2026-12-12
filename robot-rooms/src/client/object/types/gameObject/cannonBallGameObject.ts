@@ -12,7 +12,7 @@ import { cannonBallBounceObservable, cannonBallBurstObservable,
     cannonBlastObservable } from "../../../system/clientObservables";
 
 // How quickly what is drawn closes on where the ball is, once the server's word has moved that, a share a second.
-const SETTLE_RATE = 12;
+export const SETTLE_RATE = 12;
 // Having struck a body, it is held there for the server to say what came of it, no longer than this, in seconds:
 // then it flies on through that body.
 export const MAX_HELD_SECONDS = 0.3;
@@ -28,19 +28,19 @@ const SAME_BURST_DISTANCE = 1;
 const MAX_STEP_SECONDS = 0.25;
 // How many times in one go it may bounce off something before it rests until the next, as the server's does (see
 // CannonBallUtil).
-const MAX_BOUNCES_PER_STEP = 4;
+export const MAX_BOUNCES_PER_STEP = 4;
 // A bounce it makes ahead of the server's word is taken back after this long without one, in seconds: longer than the
 // server's steps are apart, by more than the way from it may add.
 export const MAX_UNTOLD_BOUNCE_SECONDS = 0.5;
 
 // A cannon's ball, which the server flies and ends (see CannonBallUtil). A browser is told of one only as it is fired,
 // whenever something turns it, and as it bursts; in between it flies the ball itself, as the server does (see
-// CannonBallMotionUtil), through other balls, whose bounces the server tells of. Off a mirror, an NPC or a cannon it
+// CannonBallMotionUtil), through other balls, whose bounces the server tells of. Off anything that stands still it
 // bounces at once, as the server's does: if the server's word of that hasn't come in a moment, its ball never did,
 // and this one goes back to the way it went. Each bounce is shown as it is made here, or, made by the server's ball
-// alone, as its word comes, which counts them. Where it strikes the room itself, or something else that stands still,
-// it is shown bursting at once: the server's word of that, a moment later, brings whatever the blast did. At a body,
-// which may not be where the server has it, it waits for that word instead.
+// alone, as its word comes, which counts them. On the voxel block that ends it, it is shown bursting at once: the
+// server's word of that, a moment later, brings whatever the blast did. At a body, which may not be where the server
+// has it, it waits for that word instead.
 export default class CannonBallGameObject extends GameObject
 {
     // Every ball in the room.
@@ -54,16 +54,19 @@ export default class CannonBallGameObject extends GameObject
     private drawnOffset: Vec3 = {x: 0, y: 0, z: 0};
     private heldSeconds = 0;
     private owedSeconds = 0;
-    // The bodies it was held at for nothing, and what it bounced off for nothing.
+    // The bodies it was held at for nothing, and the objects it bounced off for nothing.
     private passedObjectIds: Set<string> | undefined;
     // How many times it has bounced, as flown here (see CannonBallState), and the last of those that was shown.
     private bounces: number;
     private bouncesShown: number;
-    // The first bounce it made here that the server has yet to tell of: off what, where it was, how it went and how
-    // many times it had bounced as it struck that, and how long it has flown since.
-    private untoldBounce: {objectId: string, at: Vec3, vel: Vec3, bounces: number, seconds: number} | undefined;
-    // Where it was shown bursting, and for how long the server has yet to say so. Once that proves wrong, it bursts
-    // only on the server's word.
+    // See CannonBallState.
+    private explodeOnNextVoxelHit: boolean;
+    // The first bounce it made here that the server has yet to tell of: off what (an object, if not a voxel block),
+    // where and how it was as it struck that, and how long it has flown since.
+    private untoldBounce: {objectId: string | undefined, at: Vec3, vel: Vec3, bounces: number,
+        explodeOnNextVoxelHit: boolean, seconds: number} | undefined;
+    // Where it was shown bursting, and for how long the server has yet to say so. Once that proves wrong, or a bounce
+    // off a voxel block does, it bounces and bursts only as the server says.
     private burstShownAt: Vec3 | undefined;
     private unconfirmedSeconds = 0;
     private burstConfirmed = false;
@@ -78,11 +81,12 @@ export default class CannonBallGameObject extends GameObject
         if (!this.instancedMeshComposer)
             throw new Error("CannonBallGameObject requires InstancedMeshComposer component");
 
-        const {pos, vel, bounces} = CannonBallStateUtil.getObjectState(params);
+        const {pos, vel, bounces, explodeOnNextVoxelHit} = CannonBallStateUtil.getObjectState(params);
         this.at = pos;
         this.vel = vel;
         this.bounces = bounces;
         this.bouncesShown = bounces;
+        this.explodeOnNextVoxelHit = explodeOnNextVoxelHit;
         this.obj.position.set(pos.x, pos.y, pos.z);
     }
 
@@ -129,6 +133,7 @@ export default class CannonBallGameObject extends GameObject
             const turn = Vector3DUtil.subtract(state.vel, this.vel);
             this.showBounce({x, y, z}, (Vector3DUtil.lengthSqr(turn) > 0) ? Vector3DUtil.normalize(turn) : {x: 0, y: 1, z: 0});
         }
+        this.explodeOnNextVoxelHit = state.explodeOnNextVoxelHit;
         this.at = state.pos;
         this.vel = state.vel;
         this.drawnOffset = {x: x - state.pos.x, y: y - state.pos.y, z: z - state.pos.z};
@@ -192,34 +197,35 @@ export default class CannonBallGameObject extends GameObject
                 Object.assign(this.at, Vector3DUtil.add(this.at, Vector3DUtil.scale(this.vel, secondsLeft)));
                 return;
             }
-            if (hit.object != undefined && PhysicsSphereUtil.bounces(hit.object))
+            if (hit.object != undefined && PhysicsSphereUtil.isBody(PhysicsManager.physicsRooms[roomID], hit.object))
             {
-                this.untoldBounce ??= {objectId: hit.object.objectId, at: {...this.at}, vel: {...this.vel},
-                    bounces: this.bounces, seconds: secondsLeft};
-                CannonBallMotionUtil.rebound(this.vel, hit.normal);
-                this.bounces = CannonBallStateUtil.countBounce(this.bounces);
-                // (One made again, the server's word having taken the ball back to before it, was shown already.)
-                if (CannonBallStateUtil.isBounceCountAhead(this.bounces, this.bouncesShown))
-                    this.showBounce(hit.center, hit.normal);
-                continue;
+                this.heldSeconds += secondsLeft;
+                this.owedSeconds = Math.min(MAX_OWED_SECONDS, this.owedSeconds + secondsLeft);
+                if (this.heldSeconds >= MAX_HELD_SECONDS)
+                {
+                    this.passedObjectIds ??= new Set();
+                    this.passedObjectIds.add(hit.object.objectId);
+                    this.heldSeconds = 0;
+                }
+                return;
             }
-            if (hit.object == undefined || !PhysicsSphereUtil.isBody(PhysicsManager.physicsRooms[roomID], hit.object))
+
+            const isVoxelHit = hit.object == undefined || !PhysicsSphereUtil.bounces(hit.object);
+            if (isVoxelHit && this.explodeOnNextVoxelHit)
             {
                 // Where a bounce the server has yet to tell of leads it, its ball may never come: it waits here.
                 if (this.untoldBounce == undefined)
                     this.showBurst(this.at);
                 return;
             }
-
-            this.heldSeconds += secondsLeft;
-            this.owedSeconds = Math.min(MAX_OWED_SECONDS, this.owedSeconds + secondsLeft);
-            if (this.heldSeconds >= MAX_HELD_SECONDS)
-            {
-                this.passedObjectIds ??= new Set();
-                this.passedObjectIds.add(hit.object.objectId);
-                this.heldSeconds = 0;
-            }
-            return;
+            this.untoldBounce ??= {objectId: hit.object?.objectId, at: {...this.at}, vel: {...this.vel},
+                bounces: this.bounces, explodeOnNextVoxelHit: this.explodeOnNextVoxelHit, seconds: secondsLeft};
+            CannonBallMotionUtil.rebound(this.vel, hit.normal);
+            this.bounces = CannonBallStateUtil.countBounce(this.bounces);
+            this.explodeOnNextVoxelHit = isVoxelHit;
+            // (One made again, the server's word having taken the ball back to before it, was shown already.)
+            if (CannonBallStateUtil.isBounceCountAhead(this.bounces, this.bouncesShown))
+                this.showBounce(hit.center, hit.normal);
         }
     }
 
@@ -245,17 +251,24 @@ export default class CannonBallGameObject extends GameObject
     }
 
     // The bounce the server never told of never happened: it is where it would have flown without it, drawn from
-    // where it was, and passes what it bounced off.
+    // where it was, and passes what it bounced off: that object, or, off a voxel block, which has no id to know it by,
+    // all it strikes from then on.
     private takeBackBounce(): void
     {
-        const {objectId, at, vel, bounces, seconds} = this.untoldBounce!;
+        const {objectId, at, vel, bounces, explodeOnNextVoxelHit, seconds} = this.untoldBounce!;
         this.untoldBounce = undefined;
         const {x, y, z} = this.obj.position;
         this.at = Vector3DUtil.add(at, Vector3DUtil.scale(vel, seconds));
         this.vel = vel;
         this.bounces = bounces;
         this.bouncesShown = bounces;
+        this.explodeOnNextVoxelHit = explodeOnNextVoxelHit;
         this.drawnOffset = {x: x - this.at.x, y: y - this.at.y, z: z - this.at.z};
+        if (objectId == undefined)
+        {
+            this.strikesUnseen = true;
+            return;
+        }
         this.passedObjectIds ??= new Set();
         this.passedObjectIds.add(objectId);
     }

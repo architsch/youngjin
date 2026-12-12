@@ -2,10 +2,10 @@ import EJSUtil from "../../../ssg/util/ejsUtil";
 import express from "express";
 import { Request, Response } from "express";
 import UserIdentificationUtil from "../../../user/util/userIdentificationUtil";
-import { AGENT_CAMERA_ROUTE_PATH, GIT_COMMIT } from "../../../system/serverConstants";
+import { AGENT_CAMERA_ROUTE_PATH, GIT_COMMIT, MAINTENANCE_ROUTE_PATH } from "../../../system/serverConstants";
+import MaintenanceUtil from "../../../system/util/maintenanceUtil";
 import AgentCameraUtil from "../../../agent/util/agentCameraUtil";
 import RoomIdUtil from "../../../../shared/room/util/roomIdUtil";
-import { HUB_ROOM_ID_KEYWORD } from "../../../../shared/system/sharedConstants";
 import SignInProviderMap from "../../../user/maps/signInProviderMap";
 
 const PageRouter = express.Router();
@@ -31,6 +31,10 @@ else
 // An agent's camera, which no session goes with (see AgentCameraUtil).
 PageRouter.get(`/${AGENT_CAMERA_ROUTE_PATH}/:token`, AgentCameraUtil.servePage);
 
+// Where everyone but admins waits while the game is shut, whoever they are (see MaintenanceUtil).
+PageRouter.get(`/${MAINTENANCE_ROUTE_PATH}`, MaintenanceUtil.servePage);
+PageRouter.get(`/${MAINTENANCE_ROUTE_PATH}/:roomID`, rejectMalformedRoomID, MaintenanceUtil.servePage);
+
 PageRouter.get("/", UserIdentificationUtil.identifyAnyUserUnlessBot, (req: Request, res: Response): void => {
     EJSUtil.render(req, res, "page/dynamic/mypage", { gitCommit: GIT_COMMIT, targetRoomID: "",
         signInProviders: SignInProviderMap.getOfferedIDs() });
@@ -46,8 +50,7 @@ PageRouter.get("/:roomID", rejectMalformedRoomID, UserIdentificationUtil.identif
 // which would otherwise create a guest and a Firestore write each. Also makes the ID safe to embed in the page URL.
 function rejectMalformedRoomID(req: Request, res: Response, next: () => void): void
 {
-    const roomID = req.params.roomID;
-    if (typeof roomID != "string" || !(RoomIdUtil.isRoomID(roomID) || roomID == HUB_ROOM_ID_KEYWORD))
+    if (!RoomIdUtil.isRoomAddress(req.params.roomID))
     {
         res.status(404).send("Page not found");
         return;

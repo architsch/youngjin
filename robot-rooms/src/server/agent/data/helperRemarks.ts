@@ -129,8 +129,8 @@ export const HELPER_REMARKS: {[personality in Exclude<NpcPersonality, "idle">]: 
                 + "too.", "{Thing}! Every building needs good light. I'd put a lamp on every floor."]},
             fan: {liked: ["{Thing}! Put a fan on the floor and it bounces people up. Best bounce pad there is.",
                 "{Thing}! A fan blows people about. I want to build a whole park of them."]},
-            cannon: {disliked: ["{Thing}... Its balls break blocks! Not in a restricted zone, though. That's where "
-                + "I'd build.", "{Thing}. Star-shaped forts were first built in Italy to stand up to cannons. I'd "
+            cannon: {disliked: ["{Thing}... It's hard to build in peace with balls flying about. I'd start with a good, "
+                + "solid wall.", "{Thing}. Star-shaped forts were first built in Italy to stand up to cannons. I'd "
                 + "build one of those."]},
             door: {liked: ["{Thing}. A frame of blocks around a door makes it look great.",
                 "{Thing}. I'd build steps up to it, with a lamp on each side."]},
@@ -379,8 +379,8 @@ export const HELPER_REMARKS: {[personality in Exclude<NpcPersonality, "idle">]: 
                 "{Thing}. A fan keeps the air moving. A stuffy room is no good to anyone."],
                 disliked: ["{Thing}. Fans blow people all over the room. Hmph.",
                 "{Thing}. Hmph. Anything that blows people about needs watching."]},
-            cannon: {disliked: ["{Thing}. It shoots balls at people, and the balls break blocks. Hmph. More to tidy "
-                + "up.", "{Thing}. Shooting balls at people, in a room I look after. Hmph."]},
+            cannon: {disliked: ["{Thing}. Old iron cannons rust unless somebody keeps them painted. Hmph. More work.",
+                "{Thing}. Shooting balls at people, in a room I look after. Hmph."]},
             lamp: {liked: ["{Thing}. A well-lit room is a safe room. Good.",
                 "{Thing}. In the old days, lamplighters lit the street lamps by hand every evening."]},
             door: {liked: ["{Thing}. Keep the way to a door clear, I always say.",

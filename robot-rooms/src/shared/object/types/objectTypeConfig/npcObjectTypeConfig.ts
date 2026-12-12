@@ -1,7 +1,5 @@
 import { InstancedMeshCompositionCodecTypeEnumMap } from "../../../graphics/mesh/composition/types/instancedMeshCompositionCodecType";
 import { NpcCompositionCodec } from "../../../graphics/mesh/composition/types/compositionCodec/npcCompositionCodec";
-import InstancedMeshCompositionPart from "../../../graphics/mesh/composition/types/instancedMeshCompositionPart";
-import NpcCompositionUtil from "../../../graphics/mesh/composition/util/npcCompositionUtil";
 import StringUtil from "../../../math/util/stringUtil";
 import Room from "../../../room/types/room";
 import RoomValidationUtil from "../../../room/util/roomValidationUtil";
@@ -12,7 +10,6 @@ import { ObjectCategoryEnumMap } from "../objectCategory";
 import { ObjectMetadataKeyEnumMap } from "../objectMetadataKey";
 import SetObjectMetadataSignal from "../setObjectMetadataSignal";
 import SetObjectTransformSignal from "../setObjectTransformSignal";
-import FaceExpressionUtil from "../../util/faceExpressionUtil";
 import LabelTextUtil from "../../util/labelTextUtil";
 import ObjectScaleUtil from "../../util/objectScaleUtil";
 import ObjectTypeConfig from "./objectTypeConfig";
@@ -26,10 +23,10 @@ const editableMetadataKeys = [
     ObjectMetadataKeyEnumMap.BehaviorPrefs,
 ];
 
-// A character nobody plays, built as a player's is but for its head, a box with a screen for a face, and its torso,
-// printed as an AI's (see NpcCompositionCodec). Only an admin lays one, on a floor: its Label is its name, and its
-// QuarterTurns the way it faces (see NpcGameObject). What it says, a room's script sets; in a multiplayer room it is a
-// helper, played as its BehaviorPrefs have it: its personality, and how far and how it wanders.
+// A character nobody plays, built as a player's is but for its torso, printed as an AI's (see NpcCompositionCodec). Only
+// an admin lays one, on a floor: its Label is its name, and its QuarterTurns the way it faces (see NpcGameObject). What
+// it says, a room's script sets; in a multiplayer room it is a helper, played as its BehaviorPrefs have it: its
+// personality, and how far and how it wanders.
 const NpcObjectTypeConfig =
 {
     objectType: "Npc",
@@ -41,13 +38,12 @@ const NpcObjectTypeConfig =
         standsOut: true,
         stepsAside: true,
     },
-    // What a helper says, the way it faces, whether it is thinking and the face it shows are shown to its room as it is
-    // played (see HelperBehaviorUtil), and no one may set them.
+    // What a helper says, the way it faces and whether it is thinking are shown to its room as it is played (see
+    // HelperBehaviorUtil), and no one may set them.
     shownMetadataKeys: [
         ObjectMetadataKeyEnumMap.SentMessage,
         ObjectMetadataKeyEnumMap.Facing,
         ObjectMetadataKeyEnumMap.Activity,
-        ObjectMetadataKeyEnumMap.Expression,
     ],
     canUserAddObject: (user: User, room: Room, obj: AddObjectSignal) => {
         if (!RoomValidationUtil.userIsAdmin(user))
@@ -93,9 +89,6 @@ const NpcObjectTypeConfig =
                     const hashCode = StringUtil.getHashCode(`${obj.roomID}/${obj.objectId}`);
                     return NpcCompositionCodec.getRandomComposition(hashCode,
                         ObjectScaleUtil.getObjectSize(obj.objectTypeIndex, obj.transform.scale));
-                },
-                deriveParts: (obj: AddObjectSignal, parts: InstancedMeshCompositionPart[]) => {
-                    NpcCompositionUtil.showFace(parts, FaceExpressionUtil.getObjectExpression(obj));
                 },
             },
             collider: {

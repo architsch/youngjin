@@ -19,7 +19,8 @@ import PetSurroundings from "../../../shared/object/types/petSurroundings";
 import SetObjectMetadataSignal from "../../../shared/object/types/setObjectMetadataSignal";
 import SetObjectPathSignal from "../../../shared/object/types/setObjectPathSignal";
 import ObjectUpdateUtil from "../../../shared/object/util/objectUpdateUtil";
-import PetBehaviorUtil, { PET_BLAST_FRIGHT, PET_GUST_FRIGHT } from "../../../shared/object/util/petBehaviorUtil";
+import PetBehaviorUtil, { PET_BLAST_FRIGHT, PET_BOUNCE_FRIGHT,
+    PET_GUST_FRIGHT } from "../../../shared/object/util/petBehaviorUtil";
 import PetBodyUtil from "../../../shared/object/util/petBodyUtil";
 import PetEntranceUtil from "../../../shared/object/util/petEntranceUtil";
 import PetFrightUtil from "../../../shared/object/util/petFrightUtil";
@@ -105,10 +106,14 @@ const PetPlayUtil =
         PetBehaviorUtil.takeBlast(play.behavior, PetSurroundingsUtil.observe(room, Date.now()));
         return true;
     },
-    // A cannon ball has burst: a fright to the pets played here that are near it.
+    // A cannon ball has burst, or bounced off something: a fright to the pets played here that are near it.
     noteBurst: (room: Room, at: Vec3): void =>
     {
         forEachPlay(room, (play, surroundings) => PetBehaviorUtil.expose(play.behavior, surroundings, at, PET_BLAST_FRIGHT));
+    },
+    noteBounce: (room: Room, at: Vec3): void =>
+    {
+        forEachPlay(room, (play, surroundings) => PetBehaviorUtil.expose(play.behavior, surroundings, at, PET_BOUNCE_FRIGHT));
     },
     // A battery or a wrench has been put into a pet (see PetServerUtil): one played here is the better for it.
     inject: (room: Room, pet: AddObjectSignal, injection: PetInjection): void =>

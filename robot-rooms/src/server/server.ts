@@ -16,6 +16,7 @@ import DevUserSeedUtil from "./user/util/devUserSeedUtil";
 import DevRuntimeUtil from "./system/util/devRuntimeUtil";
 import HubRoomUtil from "./room/util/hubRoomUtil";
 import ServerLifecycleUtil from "./system/util/serverLifecycleUtil";
+import MaintenanceUtil from "./system/util/maintenanceUtil";
 import EventLoopDelayUtil from "./system/util/eventLoopDelayUtil";
 import HelperAgentUtil from "./agent/util/helperAgentUtil";
 import DollarBillUtil from "./inventory/util/dollarBillUtil";
@@ -73,6 +74,9 @@ ${LatencySimUtil.getConfigSummary()}
         console.error("[Premature Server Termination] :: Secret not found :: GOOGLE_OAUTH_CLIENT_SECRET");
         return;
     }
+
+    // Before anyone can reach the server, so that a game left shut stays so through a restart or a deployment.
+    await MaintenanceUtil.restore();
 
     await HubRoomUtil.setupHubs();
 
@@ -162,6 +166,9 @@ ${LatencySimUtil.getConfigSummary()}
 
         await SocketsServer.saveAndDisconnectAllUsers();
         console.log("All users saved and disconnected.");
+
+        // Requests still held would keep the HTTP server from closing.
+        MaintenanceUtil.releaseWaitingPages();
 
         server.close(() =>
         {

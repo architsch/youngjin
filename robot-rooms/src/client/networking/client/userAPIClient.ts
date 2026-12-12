@@ -24,6 +24,11 @@ const UserAPIClient =
     {
         return await RestAPI.post(getURL("restart_tutorial"));
     },
+    // Admins only. The response's data says whether the server stored it ({stored}), and so won't forget it on a restart.
+    setShutdown: async (on: boolean): Promise<RestAPIResponse> =>
+    {
+        return await RestAPI.post(getURL("shutdown"), { data: { on } });
+    },
 }
 
 function getURL(type: string): string

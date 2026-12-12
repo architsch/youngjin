@@ -1,5 +1,4 @@
 import "./types/compositionBuilder/doorPanel.ts";
-import "./types/compositionBuilder/npcHead.ts";
 import "./types/compositionBuilder/npcTorso.ts";
 import "./types/compositionBuilder/panelBoard.ts";
 import "./types/compositionBuilder/playerArm.ts";

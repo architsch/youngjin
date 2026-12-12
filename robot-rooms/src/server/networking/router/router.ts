@@ -9,7 +9,9 @@ import { USER_API_ROUTE_PATH, ROOM_API_ROUTE_PATH, HELPER_API_ROUTE_PATH,
     HEALTH_ROUTE_PATH } from "../../../shared/system/sharedConstants";
 import RateLimitUtil from "../util/rateLimitUtil";
 import ServerLifecycleUtil from "../../system/util/serverLifecycleUtil";
-import { AGENT_MCP_ROUTE_PATH, AGENT_OAUTH_ROUTE_PATH, GIT_COMMIT, IS_PUBLIC_SITE } from "../../system/serverConstants";
+import MaintenanceUtil from "../../system/util/maintenanceUtil";
+import { AGENT_MCP_ROUTE_PATH, AGENT_OAUTH_ROUTE_PATH, GIT_COMMIT, IS_PUBLIC_SITE,
+    MAINTENANCE_WAIT_ROUTE_PATH } from "../../system/serverConstants";
 import AgentRouter from "./agentRouter";
 
 export default function Router(app: Express): void
@@ -58,6 +60,9 @@ export default function Router(app: Express): void
         res.status(200).set("Cache-Control", "no-store")
             .json({ status: "Server is running", gitCommit: GIT_COMMIT });
     });
+
+    // Outside the limiters, as the health check is: a page waiting out a shutdown asks this for as long as it lasts.
+    app.get(`/${MAINTENANCE_WAIT_ROUTE_PATH}`, MaintenanceUtil.serveWait);
 
     // Only the public site allows crawling (staging would duplicate it). The socket endpoint is never
     // crawlable.

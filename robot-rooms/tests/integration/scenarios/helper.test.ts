@@ -106,7 +106,6 @@ import PhysicsColliderStateUtil from "../../../src/shared/physics/util/physicsCo
 import Geometry3DUtil from "../../../src/shared/math/util/geometry3DUtil";
 import { SpeakerActivityEnumMap } from "../../../src/shared/object/types/speakerActivity";
 import { FaceExpressionEnumMap } from "../../../src/shared/object/types/faceExpression";
-import FaceExpressionUtil from "../../../src/shared/object/util/faceExpressionUtil";
 import QuarterTurnsUtil from "../../../src/shared/object/util/quarterTurnsUtil";
 import NpcFacingUtil from "../../../src/shared/object/util/npcFacingUtil";
 import HoldObjectSignal from "../../../src/shared/object/types/holdObjectSignal";
@@ -114,8 +113,8 @@ import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 import NpcPersonalityMap from "../../../src/shared/object/maps/npcPersonalityMap";
 import { NpcPersonality } from "../../../src/shared/object/types/npcPersonality";
-import HelperBehaviorUtil, { ANSWER_PAUSE_MS, BUBBLE_MS_PER_CHAR, BUBBLE_NOTICE_MS, FEELING_LINGER_MS,
-    FIRST_SMALL_TALK_MS, GLANCE_MS, HEARING_DISTANCE, MAX_SIGHTS, MEETING_DISTANCE, MIN_BUBBLE_MS, PERSONAL_SPACE, STAY_AFTER_TALK_MS, TASK_MS,
+import HelperBehaviorUtil, { ANSWER_PAUSE_MS, BUBBLE_MS_PER_CHAR, BUBBLE_NOTICE_MS, FIRST_SMALL_TALK_MS, GLANCE_MS,
+    HEARING_DISTANCE, MAX_SIGHTS, MEETING_DISTANCE, MIN_BUBBLE_MS, PERSONAL_SPACE, STAY_AFTER_TALK_MS, TASK_MS,
     VIEW_DISTANCE, VIEW_DISTANCE_PER_SIZE, VISIT_REPLIES } from "../../../src/shared/object/util/helperBehaviorUtil";
 import ObjectScaleUtil from "../../../src/shared/object/util/objectScaleUtil";
 import AdminPrefsUtil from "../../../src/shared/object/util/adminPrefsUtil";
@@ -134,7 +133,7 @@ import DBUserUtil from "../../../src/server/db/util/dbUserUtil";
 import { FTUEElementCodeEnumMap } from "../../../src/shared/user/types/ftueElementCode";
 import FTUEElementUtil from "../../../src/shared/user/util/ftueElementUtil";
 import MessageLinkUtil, { CUT_MARK } from "../../../src/shared/object/util/messageLinkUtil";
-import { DOCUMENT_ID_MAX_LENGTH, MAX_ROOM_X, MAX_ROOM_Z, NPC_MESSAGE_MAX_LENGTH, NUM_VOXEL_COLS,
+import { DOCUMENT_ID_MAX_LENGTH, LOGIN_REWARD_DOLLARS, MAX_ROOM_X, MAX_ROOM_Z, NPC_MESSAGE_MAX_LENGTH, NUM_VOXEL_COLS,
     OBJECT_LABEL_MAX_LENGTH, OBJECT_MESSAGE_MAX_LENGTH, OBJECT_NAME_MAX_LENGTH, OBJECT_USER_NAME_MAX_LENGTH,
     PLAYER_MESSAGE_EXPIRATION_MS,
     ROOM_EDITOR_SINGLE_PLAYER_MODE, SANDBOX_SINGLE_PLAYER_MODE, TUTORIAL_SINGLE_PLAYER_MODE,
@@ -318,14 +317,6 @@ function thinkingOf(objectId: string): boolean[]
     return shown.filter(({signalType, signal, userID}) => userID == undefined && signalType == "setObjectMetadataSignal"
         && signal.objectId == objectId && signal.metadataKey == ObjectMetadataKeyEnumMap.Activity)
         .map(({signal}) => signal.metadataValue == SpeakerActivityEnumMap.Typing);
-}
-
-// The faces a helper's screen was shown, in turn, as the room was shown them.
-function facesOf(objectId: string): number[]
-{
-    return shown.filter(({signalType, signal, userID}) => userID == undefined && signalType == "setObjectMetadataSignal"
-        && signal.objectId == objectId && signal.metadataKey == ObjectMetadataKeyEnumMap.Expression)
-        .map(({signal}) => FaceExpressionUtil.decode(signal.metadataValue));
 }
 
 // What a request for a helper's reply tells it, part by part (see HelperChatUtil): who it is, which begins with its
@@ -883,7 +874,7 @@ describe("helpers", () => {
         expect(body.system[0].text).toContain(HELPER_KNOWLEDGE);
         expect(body.system[0].cache_control).toEqual({type: "ephemeral"});
         // How to write what it does and what is remembered comes with the rules, cached as they are.
-        expect(body.system[1]).toEqual({type: "text", text: CHAT_PROTOCOL, cache_control: {type: "ephemeral"}});
+        expect(body.system[1]).toEqual({type: "text", text: CHAT_PROTOCOL.helper, cache_control: {type: "ephemeral"}});
         // A guide, as one an admin has picked no character for is, in one of a guide's moods and with a few of its
         // things on its mind.
         expect(body.system[2].text).toBe(identityIn(body));
@@ -1187,11 +1178,15 @@ describe("helpers", () => {
         }
     });
 
-    it("tells helpers no number the game could change, which they would go on repeating after it did", () => {
+    it("tells helpers no number the game could change, which they would go on repeating after it did, but what coming "
+        + "back each day earns, said once, as its constant has it", () => {
+        const reward = new RegExp(String.raw`\$${LOGIN_REWARD_DOLLARS}\b`);
+        expect(HELPER_GUIDE).toMatch(reward);
         const played = NpcPersonalityMap.getEntries().map(entry => entry.id).filter(NpcPersonalityMap.isPlayed);
-        for (const text of [HELPER_GUIDE, HELPER_KNOWLEDGE, ...Object.values(HELPER_PERSONALITIES).flatMap(
-            ({character, moods}) => [character, ...moods]), ...played.flatMap(personality => [
-            NpcPersonalityMap.getInvitation(personality), NpcPersonalityMap.getBasics(personality)])])
+        for (const text of [HELPER_GUIDE.replace(reward, ""), HELPER_KNOWLEDGE,
+            ...Object.values(HELPER_PERSONALITIES).flatMap(({character, moods}) => [character, ...moods]),
+            ...played.flatMap(personality => [NpcPersonalityMap.getInvitation(personality),
+            NpcPersonalityMap.getBasics(personality)])])
         {
             expect(text.replace(/\s+/g, " "), text).not.toMatch(GAME_NUMBER);
         }
@@ -2765,36 +2760,24 @@ describe("helpers", () => {
             .toEqual([SpeakerActivityEnumMap.Typing]);
     });
 
-    it("shows on its screen a face as it thinks of an answer, then the one its reply's FACE line says, from when the "
-        + "answer is up until a while after it has been read, and tells someone who comes in meanwhile", async () => {
-        const E = FaceExpressionEnumMap;
-        const mira = standNpc(FIRST_HUB_ID, "Mira", undefined, 0, behaviorPrefs({wanderRadius: 0}));
+    it("leaves out a FACE line in its reply, neither saying it nor being shown it among its earlier replies: a helper "
+        + "has no screen for one", async () => {
+        const mira = standNpc(FIRST_HUB_ID, "Mira");
         await live(1);
         const alice = await joinPerson("Alice");
         await liveUntilQuiet(FIRST_HUB_ID, mira);
-        await liveUntil(() => helperIn(FIRST_HUB_ID, mira).expression == undefined, LONG_WAIT_SECONDS);
         shown.length = 0;
 
         const answer = "I love it here!";
-        claude.answers.push(`${answer}\nFACE LOVE\nNOTE none`);
-        await talk(alice, "Mira, do you like it here?");
-        expect(facesOf(mira)).toEqual([E.Thinking]);
-        await liveUntilSaid(mira, answer);
-        expect(facesOf(mira)).toEqual([E.Thinking, E.Loving]);
-        expect(helperIn(FIRST_HUB_ID, mira).expression).toBe(FaceExpressionUtil.getName(E.Loving));
-        await live(Math.floor(bubbleSecondsOf(answer)));
-        expect(facesOf(mira)).toEqual([E.Thinking, E.Loving]);
-        await live(Math.ceil(FEELING_LINGER_MS / 1000) + 2);
-        expect(facesOf(mira)).toEqual([E.Thinking, E.Loving, E.Neutral]);
-
         const joke = "Ha! Good one!";
-        claude.answers.push(`${joke}\nFACE LAUGH\nNOTE none`);
+        claude.answers.push(`${answer}\nFACE LOVE\nNOTE none`, `${joke}\nNOTE none`);
+        await talk(alice, "Mira, do you like it here?");
+        await liveUntilSaid(mira, answer);
+        expect(saidBy(mira)).toEqual([answer]);
+
         await talk(alice, "Mira, why did the robot cross the road?");
         await liveUntilSaid(mira, joke);
-        const bob = await joinPerson("Bob");
-        expect(shown.filter(({signal, userID}) => userID == bob.user.id && signal.objectId == mira
-            && signal.metadataKey == ObjectMetadataKeyEnumMap.Expression).map(({signal}) => signal.metadataValue))
-            .toEqual([FaceExpressionUtil.encode(E.Laughing)]);
+        expect(claude.requests[1].body.messages[1]).toEqual({role: "assistant", content: `${answer}\nNOTE none`});
     });
 
     it.skipIf(LONG_HELLO_CUT)("keeps looking at whom its words are for while they are read, and turns to the next with "
@@ -3217,7 +3200,7 @@ describe("helpers", () => {
             expect(first.startsWith(ChatVisitorUtil.describe(alice.user.id, true))).toBe(true);
             expect(first).toContain("Alice");
             expect(first).not.toMatch(/^[GY]\d+ /m);
-            expect(first.endsWith(CHAT_REMINDER)).toBe(true);
+            expect(first.endsWith(CHAT_REMINDER.helper)).toBe(true);
             expect(saidBy(mira).at(-1)).toBe("Jazz, nice! I'll remember that.");
             const remembered = await rememberedOf(alice.user.id);
             expect(Object.keys(remembered).sort()).toEqual([CHAT_MEMORY_GENERAL_KEY, `${FIRST_HUB_ID}/${mira}`].sort());
@@ -3468,15 +3451,15 @@ describe("helpers", () => {
             await setTyping(person, false);
         }
 
-        // Everything a request to Claude tells whoever is to answer of itself: what comes before how to write what it
-        // does and what is remembered, and what it is told of whoever it answers.
+        // Everything a request to Claude tells a pet of itself: what comes before how to write what it does and what is
+        // remembered, and what it is told of whoever it answers.
         const toldIn = (body: any): string => (body.system as {text: string}[]).map(block => block.text).join("\n")
-            .split(CHAT_PROTOCOL)[0];
+            .split(CHAT_PROTOCOL.pet)[0];
 
         // What a request to Claude tells a pet after that: of whoever it answers, of what is around it and of what it is
         // doing.
         const aboutPetIn = (body: any): string => (body.system as {text: string}[]).map(block => block.text).join("\n")
-            .split(`${CHAT_PROTOCOL}\n\n`)[1] ?? "";
+            .split(`${CHAT_PROTOCOL.pet}\n\n`)[1] ?? "";
 
         // The name whoever a request to Claude is for is told it has, helper or pet.
         const namedIn = (body: any): string => (body.system as {text: string}[]).map(block => block.text).join("\n")
@@ -4019,11 +4002,8 @@ describe("helpers", () => {
             for (const state of [PET_CHARACTER.body[0], PET_CHARACTER.angry, PET_CHARACTER.frightened, PET_CHARACTER.sleepy])
                 expect(worn).toContain(state);
             expect(worn).not.toContain(PET_CHARACTER.fine);
-            for (const state of [PET_CHARACTER.battery[PET_CHARACTER.battery.length - 1], PET_CHARACTER.body[2],
-                PET_CHARACTER.fine])
-            {
+            for (const state of [PET_CHARACTER.body[PET_CHARACTER.body.length - 1], PET_CHARACTER.fine])
                 expect(told).toContain(state);
-            }
             const traitWords = [PET_CHARACTER.dependence, PET_CHARACTER.sociability, PET_CHARACTER.aggressiveness,
                 PET_CHARACTER.bravery, PET_CHARACTER.curiosity];
             for (const words of [...traitWords, PET_CHARACTER.quirks])
@@ -4041,6 +4021,12 @@ describe("helpers", () => {
             expect(PET_CHARACTER.dependence.filter(trait => toldRoomPet.includes(trait))).toHaveLength(0);
             expect(toldRoomPet).toContain(`${ROOM_KEEPER.userName}, an admin of the game, brought you here.`);
             expect(toldRoomPet).not.toMatch(/your human/);
+            // Nothing goes into one the room keeps, so it is told to ask for nothing, where any other says what it needs.
+            const saysItsNeeds = "If you need a battery or a wrench, say so";
+            expect(told).toContain(saysItsNeeds);
+            expect(toldRoomPet).not.toContain(saysItsNeeds);
+            expect(toldRoomPet).toContain("never ask for a battery or a wrench");
+            expect(told).not.toContain("never ask for a battery or a wrench");
             // Every level of every trait, and every charge its battery shows, is told in words of its own kind, the
             // least in the first of them and the most in the last, however many levels there are.
             for (const words of [...traitWords, PET_CHARACTER.roomDependence, PET_CHARACTER.battery])
@@ -4076,17 +4062,24 @@ describe("helpers", () => {
                         : PET_CHARACTER.battery.length - 1]);
                 }
             }
+            // A new one's battery is full.
+            expect(toldOfEach(PET_CHARACTER.battery, told))
+                .toEqual(toldOfEach(PET_CHARACTER.battery, toldAt(0, PET_BATTERY_LEVELS)));
             expect(PET_CHARACTER.fixedBody).toHaveLength(PET_CHARACTER.body.length);
-            // One the room keeps is told of its body by the health it is kept at, the rustier the less, however it is.
-            const keptBodies = PET_FIXED_HEALTHS.map((_, i) => {
+            // One the room keeps is told of its body by the health it is kept at, however it is: as another run down to
+            // that health is, in words of its own kind, the rustier the less.
+            const keptBodies = PET_FIXED_HEALTHS.map((health, i) => {
                 const kept = petSignal(ROOM_KEEPER, "petAAAA2", "Bolt", inFrontOfEntrance(FIRST_HUB_ID, 6),
                     SERVER_PET_TYPE_INDEX);
                 kept.metadata[ObjectMetadataKeyEnumMap.PetIdentity] = new EncodableByteString(PetIdentityUtil.encode(
                     {...PetIdentityUtil.getObjectIdentity(kept), fixedHealthLevel: i + 1}));
                 const toldKept = PetChatUtil.getInstructions(kept, PetNeedsUtil.getFresh());
-                return PET_CHARACTER.fixedBody.findIndex(body => toldKept.includes(body));
+                const toldWorn = PetChatUtil.getInstructions(pet, {...PetNeedsUtil.getFresh(), health});
+                const keptBody = PET_CHARACTER.fixedBody.findIndex(body => toldKept.includes(body));
+                expect(keptBody).toBeGreaterThanOrEqual(0);
+                expect(keptBody).toBe(PET_CHARACTER.body.findIndex(body => toldWorn.includes(body)));
+                return keptBody;
             });
-            expect(keptBodies[0]).toBe(0);
             expect(keptBodies[keptBodies.length - 1]).toBe(PET_CHARACTER.fixedBody.length - 1);
             keptBodies.slice(1).forEach((body, i) => expect(body).toBeGreaterThanOrEqual(keptBodies[i]));
         });
@@ -4116,7 +4109,7 @@ describe("helpers", () => {
             expect(about).toContain(ChatVisitorUtil.describe(zed.user.id, false));
             expect(about).not.toMatch(/^[GY]\d+ /m);
             expect(about).toContain(doingTold());
-            expect(about.endsWith(`${CHAT_REMINDER}\n${PET_REPLY_FORM}`)).toBe(true);
+            expect(about.endsWith(`${CHAT_REMINDER.pet}\n${PET_REPLY_FORM}`)).toBe(true);
             expect(JSON.stringify(body)).not.toMatch(/Zed|zed@example\.com/);
             const answer = shown.filter(({signalType, signal}) => signalType == "petChatSignal"
                 && signal.objectId == "petAAAA1" && !signal.typing).at(-1)!;

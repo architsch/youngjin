@@ -45,14 +45,6 @@ import { NpcCompositionCodec } from "../../../src/shared/graphics/mesh/compositi
 import NpcCompositionConstants
     from "../../../src/shared/graphics/mesh/composition/types/compositionConstants/npcCompositionConstants";
 import NpcCompositionUtil from "../../../src/shared/graphics/mesh/composition/util/npcCompositionUtil";
-import FaceGlyphUtil from "../../../src/shared/graphics/mesh/composition/util/faceGlyphUtil";
-import { FaceExpressionEnumMap } from "../../../src/shared/object/types/faceExpression";
-import FaceExpressionUtil from "../../../src/shared/object/util/faceExpressionUtil";
-import ObjectCompositionUtil from "../../../src/shared/object/util/objectCompositionUtil";
-import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfigMap";
-import AddObjectSignal from "../../../src/shared/object/types/addObjectSignal";
-import ObjectTransform from "../../../src/shared/object/types/objectTransform";
-import EncodableByteString from "../../../src/shared/networking/types/encodableByteString";
 
 const COMPOSITION_KEY = ObjectMetadataKeyEnumMap.InstancedMeshComposition;
 
@@ -492,34 +484,30 @@ describe("player mesh composition", () => {
 });
 
 /**
- * A helper's body: a player's look, stored as a player's is under a codec of its own, drawn with its own head (a box with
- * a screen for a face) and torso (a short box on a long waist), whatever head and torso the look stores.
+ * A helper's body: a player's look, stored as a player's is under a codec of its own, drawn as a player's but for its own
+ * torso (a short box on a long waist), whatever torso the look stores.
  */
 describe("helper mesh composition", () => {
     const composer = NpcObjectTypeConfig.components.spawnedByAny.instancedMeshComposer;
     const prefix = playerCodecPrefix(composer.codecType, composer.codecVersion);
-    const SHAPED_SLOTS = ["ear", "hat", "arm", "bottom"];
+    const SHAPED_SLOTS = ["head", "ear", "hat", "arm", "bottom"];
     const decodeNpc = (str: string) => {
         const params: InstancedMeshCompositionParams = {};
         const parts: InstancedMeshCompositionPart[] = [];
         NpcCompositionCodec.decode(str, UNIT_VEC3, params, parts);
         return {params, parts};
     };
-    // Its own parts, where the codec places them (a test holds these to it): its head, its neck, and its torso on its
-    // waist.
+    // Its own parts, where the codec places them (a test holds these to it): its neck, and its torso on its waist.
     const buildOwn = (params: InstancedMeshCompositionParams) => {
-        const head: InstancedMeshCompositionPart[] = [];
-        InstancedMeshCompositionBuilderMap["NpcHead"](params, head).offset(0, 6, 0).run();
         const torso: InstancedMeshCompositionPart[] = [];
         InstancedMeshCompositionBuilderMap["NpcTorso"](params, torso).run();
-        return {head, neck: buildFixed(params, NECK_Y), torso};
+        return {neck: buildFixed(params, NECK_Y), torso};
     };
     // Its own parts and every shape of the slots it shares with a player, as boxes, by name, its own by theirs.
     const getHelperBoxesByShape = (): {[shape: string]: PartBox[]} => {
         const {params} = NpcCompositionCodec.getRandomComposition(0, UNIT_VEC3);
         const own = buildOwn(params);
-        const byShape: {[shape: string]: PartBox[]} = {"head": own.head.map(toPartBox), "neck": own.neck.map(toPartBox),
-            "torso": own.torso.map(toPartBox)};
+        const byShape: {[shape: string]: PartBox[]} = {"neck": own.neck.map(toPartBox), "torso": own.torso.map(toPartBox)};
         for (const part of SHAPED_SLOTS)
         {
             for (let type = 0; type < PlayerCompositionConstants.numTypes[part]; ++type)
@@ -564,21 +552,20 @@ describe("helper mesh composition", () => {
         }), {numRuns: 100});
     });
 
-    it("reads a player's look as a helper's: the same colors and shapes, but for a head and torso of its own", () => {
+    it("reads a player's look as a helper's: the same colors and shapes, but for a torso of its own", () => {
         fc.assert(fc.property(fc.integer(), (seed) => {
             const {params, parts} = PlayerCompositionCodec.getRandomComposition(seed, UNIT_VEC3);
             const decoded = decodeNpc(prefix + PlayerCompositionCodec.encode(params, parts));
             const types = params.types as {[part: string]: number};
             expect(decoded.params.colors).toEqual(params.colors);
-            expect(decoded.params.types).toEqual({...types, head: 0, torso: 0});
+            expect(decoded.params.types).toEqual({...types, torso: 0});
         }), {numRuns: 100});
     });
 
-    it("decoding an arbitrary string never throws and still yields a full body, with a screen for a face", () => {
+    it("decoding an arbitrary string never throws and still yields a full body", () => {
         fc.assert(fc.property(fc.string(), (garbage) => {
             const decoded = decodeNpc(prefix + garbage);
             expectRenderableBody(decoded.params, decoded.parts);
-            expect(decoded.parts.filter(part => part.glyph?.kind == "face")).toHaveLength(1);
         }), {numRuns: 500});
     });
 
@@ -587,8 +574,8 @@ describe("helper mesh composition", () => {
         {
             const {params, parts} = NpcCompositionCodec.getRandomComposition(seed, UNIT_VEC3);
             const own = buildOwn(params);
-            expect([...own.head, ...buildSlot("ear", params), ...buildSlot("hat", params), ...own.neck, ...own.torso,
-                ...buildSlot("arm", params), ...buildSlot("bottom", params)]).toEqual(parts);
+            expect([...buildSlot("head", params), ...buildSlot("ear", params), ...buildSlot("hat", params), ...own.neck,
+                ...own.torso, ...buildSlot("arm", params), ...buildSlot("bottom", params)]).toEqual(parts);
         }
     });
 
@@ -618,7 +605,7 @@ describe("helper mesh composition", () => {
 
     it("lays none of its own faces flush with another, facing the same way, where they would flicker", () => {
         const byShape = getHelperBoxesByShape();
-        for (const key of ["head", "neck", "torso"])
+        for (const key of ["neck", "torso"])
         {
             const boxes = byShape[key];
             for (let i = 0; i < boxes.length; ++i)
@@ -652,23 +639,6 @@ describe("helper mesh composition", () => {
             expect(offset.y - 0.5 * size.y).toBeGreaterThanOrEqual(torso.min[1] - 1e-9);
             expect(torso.max[1] - (offset.y + 0.5 * size.y)).toBeCloseTo(printTopMargin * unit, 9);
         }
-    });
-
-    it("shows on its screen the face its Expression names, and a neutral one without", () => {
-        const signal = (expression?: number) => new AddObjectSignal("room", "admin", "Admin",
-            ObjectTypeConfigMap.getIndexByType("Npc"), "npc", new ObjectTransform({x: 0, y: 0, z: 0}, {x: 0, y: 1, z: 0},
-                UNIT_VEC3), (expression == undefined) ? {} : {[ObjectMetadataKeyEnumMap.Expression]:
-                new EncodableByteString(FaceExpressionUtil.encode(expression))});
-        const faceOf = (expression?: number) => {
-            const params: InstancedMeshCompositionParams = {};
-            const parts: InstancedMeshCompositionPart[] = [];
-            ObjectCompositionUtil.decode(signal(expression), params, parts);
-            const glyph = parts.find(part => part.glyph?.kind == "face")!.glyph!;
-            return {...glyph, blinks: undefined};
-        };
-        for (const expression of Object.values(FaceExpressionEnumMap))
-            expect(faceOf(expression)).toEqual({...FaceGlyphUtil.getFace(expression), blinks: undefined});
-        expect(faceOf()).toEqual(faceOf(FaceExpressionEnumMap.Neutral));
     });
 });
 

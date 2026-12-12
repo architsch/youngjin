@@ -1,0 +1,56 @@
+<%- include(`${ejsPartialRootPath}/common/header_min.ejs`, {
+    includeFullscreenPanel: false,
+    useTailwindCSS: true,
+    title: "Under maintenance - Robot Rooms",
+    ogDisabled: true,
+}) %>
+<%_ /* Where everyone but admins waits while an admin has the game shut (see MaintenanceUtil). Styled inline, so that it
+      can be read even with the stylesheet missing. */ _%>
+<div id="maintenanceNotice" data-return-path="<%= returnPath %>" style="position: fixed; top: 0; bottom: 0; left: 0; right: 0;
+    display: flex; overflow: auto; color: #d97706;
+    font-family: 'Lucida Console', 'Lucida Sans Typewriter', 'Monaco', Consolas, monospace;">
+    <div style="margin: auto; max-width: 36rem; padding: 2rem; text-align: center;">
+        <h1 style="margin: 0; font-size: 1.75rem; line-height: 1.4;">Under maintenance</h1>
+        <p style="margin: 1.5rem 0 0; line-height: 1.6;">Robot Rooms is undergoing temporary maintenance and will be back
+            soon. Your progress is saved.</p>
+        <p style="margin: 1.5rem 0 0; line-height: 1.6;">Leave this page open, and it will bring you back as soon as the
+            game is ready.</p>
+    </div>
+</div>
+<script>
+(function() {
+    var returnPath = document.getElementById("maintenanceNotice").getAttribute("data-return-path");
+    // A little over how long the server holds the question, past which the connection must have died.
+    var giveUpAfterMs = <%= holdMs %> + 10000;
+    var retryAfterMs = 2000;
+
+    // Asks the server whether the maintenance is over, which it answers the moment it is, or after a while that it isn't.
+    function ask()
+    {
+        var controller = new AbortController();
+        var giveUpTimeout = window.setTimeout(function() { controller.abort(); }, giveUpAfterMs);
+        fetch("/<%= waitPath %>", { method: "GET", cache: "no-store", signal: controller.signal })
+            .then(function(res) {
+                if (!res.ok)
+                    throw new Error("Status " + res.status);
+                return res.json();
+            })
+            .then(function(answer) {
+                window.clearTimeout(giveUpTimeout);
+                if (answer.over)
+                    window.location.replace(returnPath);
+                else
+                    ask();
+            })
+            .catch(function() {
+                window.clearTimeout(giveUpTimeout);
+                window.setTimeout(ask, retryAfterMs);
+            });
+    }
+
+    ask();
+})();
+</script>
+<%- include(`${ejsPartialRootPath}/common/footer_min.ejs`, {
+    includeFullscreenPanel: false
+}) %>

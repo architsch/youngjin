@@ -55,8 +55,8 @@ const SIGHT_POINTS = [{x: 0, z: 0}, {x: 0.15, z: 0}, {x: -0.15, z: 0}, {x: 0, z:
 const MAX_BILLS_PER_ROOM = ObjectCategoryConfigMap.getMaxCountPerRoom(DollarBillObjectTypeConfig.category);
 // How far around a place one is dropped at room is looked for, where it has none there: in rings this far apart, in
 // world units, each asked this many ways round.
-const DROP_SEARCH_STEP = 0.15;
-const DROP_SEARCH_RINGS = 4;
+export const DROP_SEARCH_STEP = 0.15;
+export const DROP_SEARCH_RINGS = 4;
 const DROP_SEARCH_DIRECTIONS = 8;
 
 const BILL_TYPE_INDEX = ObjectTypeConfigMap.getIndexByType(DollarBillObjectTypeConfig.objectType);
@@ -68,7 +68,7 @@ const roomStates = new WeakMap<RoomRuntimeMemory, DollarBillRoomState>();
 
 // $1 bills, which the server spawns in multiplayer rooms while anyone but a ghost is there, until a room holds a few
 // (see DOLLAR_BILL_SPAWN_CAP), at places someone can walk to, since each counts until it is gone; and which a cannon
-// ball that threw nobody leaves where it burst (see drop), up to a room's cap. It flies them along paths (see
+// ball leaves where it bursts on the room itself (see drop), up to a room's cap. It flies them along paths (see
 // DollarBillFlightUtil), which clients play out by themselves: blown about by gusts now and then, and by fans' streams
 // as they meet them, dropping onto whatever is under them. Whoever comes near one, looking its way with nothing
 // between them, collects it at once (see ServerInventoryManager), if all they have done is believable (see

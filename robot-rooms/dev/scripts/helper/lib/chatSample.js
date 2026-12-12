@@ -166,8 +166,8 @@ function printRaw(written)
     console.log((written ?? "(nothing)").split("\n").map(line => `        ~ ${line}`).join("\n"));
 }
 
-// Prints the face a reply has its speaker show, what it has it do and have remembered, as it wrote them, and returns the
-// kind of thing it is then doing, if any (see ChatSceneUtil.toTask), or else what it was doing before.
+// Prints the face a pet's reply has it show, what a reply has its speaker do and have remembered, as it wrote them, and
+// returns the kind of thing it is then doing, if any (see ChatSceneUtil.toTask), or else what it was doing before.
 function printParts(m, reply, entries, doing)
 {
     const kindNames = Object.fromEntries(Object.entries(m.ChatTaskKindEnumMap).map(([name, kind]) => [kind, name]));

@@ -2,6 +2,17 @@
 
 > VPS Hosting Guide: [Basic Setup](basic-setup.md) · [Networking & Security](networking-and-security.md) · [Deployment](deployment.md)
 
+## Closing the game while you work
+Two debug commands close the game to everyone but admins and open it again, on the server they are typed on, live or staging. As an admin in a multiplayer room there, send `:debug` as a chat line, then type in the panel's command field:
+```
+shutdown on
+shutdown off
+```
+- Everyone else is sent to a page saying that the game will be back soon, which takes them back at `shutdown off` (see [user_state_management.md](../../networking/user_state_management.md#closing-the-game-for-maintenance)).
+- **The game stays closed through restarts, reboots and deploys**, so open it once the work is done. Until then, admins see "Shutdown is on" under the top bar.
+- An admin whose browser holds no session signs in at `/api/user/login_google` on that server, since the page offers no way in.
+- While staging is closed, the E2E suite fails after a deploy: its guest is turned away as anyone is.
+
 ## How to upgrade the Node.js version
 `.nvmrc` is the source of truth: CI reads it, and every deploy checks the VPS runtime against it. The VPS is upgraded by hand. **The PM2 daemon launches apps with the `node` it started with**, so installing a new Node.js does nothing until `pm2 update` respawns the daemon.
 
@@ -78,7 +89,7 @@ grub-reboot 'gnulinux-advanced-<uuid>>gnulinux-<new>-generic-advanced-<uuid>'
 grub-editenv list                           # saved_entry = old, next_entry = new
 systemctl reboot
 ```
-- The reboot takes live and staging down together, so it waits for a moment when nobody is connected: `ss -Htn state established "( sport = :3000 )"` (`:3001` for staging) counts browsers, while AI agents hold no socket.
+- The reboot takes live and staging down together, so it waits for a moment when nobody is connected: `ss -Htn state established "( sport = :3000 )"` (`:3001` for staging) counts browsers, while AI agents hold no socket. If none comes, [close the game](#closing-the-game-while-you-work) on both first: the pages left waiting still count there, but lose nothing by the reboot.
 - If the new kernel doesn't come back, 강제종료 and then 시작 in that panel boot the old one.
 
 After the reboot:

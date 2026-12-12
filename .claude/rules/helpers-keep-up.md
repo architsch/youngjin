@@ -32,7 +32,9 @@ that belongs to the conversation.
 - **Anything a player sees for themselves** within a moment of trying the thing.
 - **A number a constant holds** (a price, a reward, a distance, a time, a limit): the constant changes,
   and helpers go on repeating what they heard. Said, if at all, the way a player meets it ("an item you
-  can unlock shows its price"); a test checks.
+  can unlock shows its price"); a test checks. The one exception, at the maker's wish (2026-12-12), is what
+  coming back each day earns: the guide builds it in from `LOGIN_REWARD_DOLLARS`, never typed by hand, so it
+  changes with the constant.
 
 The test for a line: would someone who has never played need it to start doing the thing? If not, it
 stays out, however new or clever the feature. This holds for the fixed words too: a line of small talk or

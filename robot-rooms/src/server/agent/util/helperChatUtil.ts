@@ -194,8 +194,8 @@ const HelperChatUtil =
         return undefined;
     },
     // A helper's answer to a line said to it ("Name: ..."), or undefined if none could be had (see getRefusal, which
-    // callers ask first): its words, and what it wrote to say them with, to do after them and to have remembered. about:
-    // what it is told of whoever it answers and of what is around it, without which it is asked for its words alone.
+    // callers ask first): its words, and what it wrote to do after them and to have remembered. about: what it is told
+    // of whoever it answers and of what is around it, without which it is asked for its words alone.
     // calledName: their name, which its words don't call them by (see ChatReplyUtil.withoutCalling).
     reply: async (helper: HelperIdentity, userID: string, line: string, about: string = "",
         calledName: string = ""): Promise<ChatReply | undefined> =>
@@ -360,9 +360,9 @@ async function request(helper: HelperIdentity, conversation: HelperConversation,
         + (topics.length > 0 ? "\n\nOn your mind today, only for when a visitor leaves the subject to you:\n"
             + topics.map(topic => `- ${topic}`).join("\n") : "");
     return await send([{type: "text", text: RULES, cache_control: {type: "ephemeral"}},
-        ...(about.length > 0 ? [{type: "text", text: CHAT_PROTOCOL, cache_control: {type: "ephemeral"}}] : []),
+        ...(about.length > 0 ? [{type: "text", text: CHAT_PROTOCOL.helper, cache_control: {type: "ephemeral"}}] : []),
         {type: "text", text: identity},
-        ...(about.length > 0 ? [{type: "text", text: `${about}\n\n${CHAT_REMINDER}`}] : []),
+        ...(about.length > 0 ? [{type: "text", text: `${about}\n\n${CHAT_REMINDER.helper}`}] : []),
         ...(note != undefined ? [{type: "text", text: note}] : [])], turns, MAX_OUTPUT_TOKENS);
 }
 

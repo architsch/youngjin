@@ -23,7 +23,8 @@ import SignalTypeConfigMap from "../../../shared/networking/maps/signalTypeConfi
 import EncodableData from "../../../shared/networking/types/encodableData";
 import RequestRoomChangeSignal from "../../../shared/room/types/requestRoomChangeSignal";
 import { RoomTypeEnumMap } from "../../../shared/room/types/roomType";
-import { connectionStateObservable, notificationMessageObservable } from "../../system/clientObservables";
+import { connectionStateObservable, notificationMessageObservable,
+    underMaintenanceObservable } from "../../system/clientObservables";
 import { tryStartClientProcess, endClientProcess, ongoingClientProcessExists } from "../../system/types/clientProcess";
 import BufferState from "../../../shared/networking/types/bufferState";
 import SetVoxelQuadTextureSignal from "../../../shared/voxel/types/update/setVoxelQuadTextureSignal";
@@ -146,6 +147,9 @@ const SocketsClient =
         // The server is overwriting the room with its users still in it (see
         // ServerRoomManager.loadRoomFile), and sends the room again once it is done.
         socket.on("roomReloadStarted", beginReconnectWait);
+
+        // Said with every connection, and at each change.
+        socket.on("maintenance", (on: boolean) => underMaintenanceObservable.set(on));
 
         socket.on("disconnect", (reason) => {
             console.warn(`Socket disconnected (reason: ${reason})`);

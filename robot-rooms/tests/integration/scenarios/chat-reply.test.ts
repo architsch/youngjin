@@ -1,6 +1,6 @@
 /**
- * Integration tests: what a helper or a pet writes besides its words (see ChatReplyUtil): the line for the face it says
- * them with, the line for what it then does and the lines for what is to be remembered, as the server reads them
+ * Integration tests: what a helper or a pet writes besides its words (see ChatReplyUtil): the line for the face a pet
+ * says them with, the line for what it then does and the lines for what is to be remembered, as the server reads them
  * however a model writes them, never said aloud; the same lines as a talk keeps them; and what is taken out of the words
  * themselves (an email address, the name of whoever is spoken to, a tool's call a model writes by mistake).
  */
@@ -20,14 +20,15 @@ const [HAPPY, SAD] = ["HAPPY", "SAD"].map(word => CHAT_FACE_WORDS[word]);
 
 const actionOf = (line: string): ChatReplyAction | undefined => ChatReplyUtil.parse(`Okay!\n${line}`).action;
 const editsOf = (...lines: string[]): ChatMemoryEdit[] => ChatReplyUtil.parse(["Okay!", ...lines].join("\n")).edits;
+// A pet's: a helper has none.
 const faceOf = (...lines: string[]): FaceExpression | undefined =>
-    ChatReplyUtil.parse(["Okay!", ...lines].join("\n")).face;
+    ChatReplyUtil.parse(["Okay!", ...lines].join("\n"), true).face;
 
 describe("what a helper or a pet writes besides its words", () => {
-    it("is read in its four parts: the words, the face it says them with, what it then does, and what is to be "
+    it("is read in its parts: the words, the face a pet says them with, what it then does, and what is to be "
         + "remembered", () => {
         expect(ChatReplyUtil.parse("Sure, come along!\nFACE HAPPY\nDO LEAD 3 | Here we are.\nNOTE G+ Likes old maps\n"
-            + "NOTE Y2 Drives a bus now")).toEqual({
+            + "NOTE Y2 Drives a bus now", true)).toEqual({
             speech: "Sure, come along!",
             face: HAPPY,
             action: {kind: K.Lead, index: 3, remark: "Here we are."},
@@ -61,16 +62,19 @@ describe("what a helper or a pet writes besides its words", () => {
         expect(actionOf("DO HOP\nDO RUN")).toEqual({kind: K.Hop, index: undefined, remark: ""});
     });
 
-    it("reads each face by its word, in either case, the first it can of several, beside what it then does", () => {
+    it("reads each of a pet's faces by its word, in either case, the first it can of several, beside what it then does, "
+        + "and leaves out a helper's", () => {
         for (const [word, face] of Object.entries(CHAT_FACE_WORDS))
         {
             expect(faceOf(`FACE ${word}`), word).toBe(face);
             expect(faceOf(`FACE: ${word.toLowerCase()}`), word).toBe(face);
+            expect(ChatReplyUtil.parse(`Okay!\nFACE ${word}`), word).toEqual(WORDS_ALONE);
+            expect(ChatReplyUtil.parse(`Okay! FACE: ${word}`), word).toEqual(WORDS_ALONE);
         }
         expect(faceOf("FACE HAPPY", "FACE SAD")).toBe(HAPPY);
         expect(faceOf("FACE GRUMPY", "FACE SAD")).toBe(SAD);
         expect(faceOf()).toBeUndefined();
-        const both = ChatReplyUtil.parse("Yay, let's go!\nFACE HAPPY\nDO HOP");
+        const both = ChatReplyUtil.parse("Yay, let's go!\nFACE HAPPY\nDO HOP", true);
         expect([both.face, both.action?.kind]).toEqual([HAPPY, K.Hop]);
     });
 
@@ -103,10 +107,13 @@ describe("what a helper or a pet writes besides its words", () => {
         for (const line of ["DO none", "DO: nothing", "DO DANCE", "DO", "DO GO", NO_MARKS, "NOTE: nothing new", "NOTES",
             "NOTE Likes frogs", "NOTE X+ Likes frogs", "FACE none", "FACE: GRUMPY", "FACE", "FACE :)"])
         {
-            const read = ChatReplyUtil.parse(`Okay!\n${line}`);
-            expect(read.speech, line).toBe("Okay!");
-            expect(read.edits, line).toEqual([]);
-            expect(read.face, line).toBeUndefined();
+            for (const isPet of [false, true])
+            {
+                const read = ChatReplyUtil.parse(`Okay!\n${line}`, isPet);
+                expect(read.speech, line).toBe("Okay!");
+                expect(read.edits, line).toEqual([]);
+                expect(read.face, line).toBeUndefined();
+            }
         }
         // A thing to do that names nothing is still read: whether it needs a number is for what makes a task of it.
         expect(actionOf("DO GO")).toEqual({kind: K.Go, index: undefined, remark: ""});
@@ -120,7 +127,7 @@ describe("what a helper or a pet writes besides its words", () => {
         expect(ChatReplyUtil.parse(`It opened on Aug 8. <invoke name="none"></invoke>\n${NO_MARKS}`)).toEqual({
             speech: "It opened on Aug 8.", action: undefined, edits: []});
         expect(ChatReplyUtil.parse("Sure, come along!\n<function_calls>\n<invoke name=\"follow\">\n"
-            + "<parameter name=\"who\">Sam</parameter>\n</invoke>\n</function_calls>\nFACE HAPPY\nNOTE G+ Likes walks"))
+            + "<parameter name=\"who\">Sam</parameter>\n</invoke>\n</function_calls>\nFACE HAPPY\nNOTE G+ Likes walks", true))
             .toEqual({speech: "Sure, come along!", face: HAPPY, action: undefined,
                 edits: [{scope: "general", line: undefined, text: "Likes walks"}]});
         // A tag of one alone, or left open where the reply was cut short.
@@ -132,7 +139,7 @@ describe("what a helper or a pet writes besides its words", () => {
     });
 
     it("reads a line written after the words on their own line, or dressed as a list or in emphasis", () => {
-        expect(ChatReplyUtil.parse("Sure thing! FACE HAPPY DO FOLLOW NOTE Y+ Asked me along")).toEqual({
+        expect(ChatReplyUtil.parse("Sure thing! FACE HAPPY DO FOLLOW NOTE Y+ Asked me along", true)).toEqual({
             speech: "Sure thing!", face: HAPPY, action: {kind: K.Follow, index: undefined, remark: ""},
             edits: [{scope: "target", line: undefined, text: "Asked me along"}]});
         expect(faceOf("**FACE SAD**")).toBe(SAD);
@@ -151,7 +158,7 @@ describe("what a helper or a pet writes besides its words", () => {
             ({scope: "general", line: undefined, text: `Likes thing ${index}`})));
     });
 
-    it("takes the first line that opens with a sign for the words of one that signs them, and all its lines otherwise",
+    it("takes the first line that opens with a sign for a pet's words, which open with one, and all its lines otherwise",
         () => {
         const written = "Let me think about that.\n+Yes, I like frogs!\n-No, wait.\nNOTE G+ Likes frogs";
         expect(ChatReplyUtil.parse(written, true).speech).toBe("+Yes, I like frogs!");
@@ -177,7 +184,7 @@ describe("what a helper or a pet writes besides its words", () => {
                 for (const noted of edits)
                 {
                     const marks = ChatReplyUtil.writeMarks({face, action, edits: noted});
-                    expect(ChatReplyUtil.parse(`Okay!\n${marks}`), marks).toEqual({speech: "Okay!", face, action,
+                    expect(ChatReplyUtil.parse(`Okay!\n${marks}`, true), marks).toEqual({speech: "Okay!", face, action,
                         edits: noted});
                 }
             }
@@ -189,16 +196,15 @@ describe("what a helper or a pet writes besides its words", () => {
             edits: [{scope: "target", line: undefined, text: "Writes from sam@example.com"}]})).not.toContain("example.com");
     });
 
-    it("is told to whoever writes it with an example of a face, of every thing to do and of every kind of thing to "
-        + "remember, each of which reads as what it shows, and every face's word", () => {
+    it.each(["helper", "pet"] as const)("is told to a %s with an example of every thing to do and of every kind of thing "
+        + "to remember, each of which reads as what it shows", speaker => {
+        const isPet = speaker == "pet";
         // Each example on a line of its own, indented, with what it means after a gap.
-        const examples = CHAT_PROTOCOL.split("\n").filter(line => /^ {2}(?:FACE|DO|NOTE) /.test(line))
+        const examples = CHAT_PROTOCOL[speaker].split("\n").filter(line => /^ {2}(?:FACE|DO|NOTE) /.test(line))
             .map(line => line.trim().split(/\s{2,}/)[0]);
-        const read = examples.map(example => ChatReplyUtil.parse(example));
+        const read = examples.map(example => ChatReplyUtil.parse(example, isPet));
         expect(read.map(reply => reply.speech)).toEqual(examples.map(() => ""));
-        expect(read.some(reply => reply.face != undefined)).toBe(true);
-        for (const word of Object.keys(CHAT_FACE_WORDS))
-            expect(CHAT_PROTOCOL, word).toMatch(new RegExp(`\\b${word}\\b`));
+        expect(read.some(reply => reply.face != undefined)).toBe(isPet);
 
         const shownKinds = read.map(reply => reply.action?.kind).filter(kind => kind != undefined);
         expect([...new Set(shownKinds)].sort()).toEqual(Object.values(K).sort());
@@ -212,7 +218,16 @@ describe("what a helper or a pet writes besides its words", () => {
         expect(noted.some(edit => edit.line != undefined && edit.text.length == 0)).toBe(true);
         // And the line for nothing to remember, as a talk keeps it, which it is reminded of last.
         expect(examples).toContain(NO_MARKS);
-        expect(CHAT_REMINDER).toContain(NO_MARKS);
+        expect(CHAT_REMINDER[speaker]).toContain(NO_MARKS);
+    });
+
+    it("tells a pet of the face it says its words with, by every face's word, and a helper, which has none, nothing of "
+        + "one", () => {
+        for (const word of Object.keys(CHAT_FACE_WORDS))
+            expect(CHAT_PROTOCOL.pet, word).toMatch(new RegExp(`\\b${word}\\b`));
+        expect(CHAT_REMINDER.pet).toContain("FACE");
+        for (const told of [CHAT_PROTOCOL.helper, CHAT_REMINDER.helper])
+            expect(told).not.toMatch(/\bfaces?\b|\bscreen\b/i);
     });
 
     it("takes the name of whoever is spoken to out of the words where they are called by it, and leaves it where it is "

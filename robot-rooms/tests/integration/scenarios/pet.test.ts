@@ -85,11 +85,12 @@ import AdminPrefsUtil from "../../../src/shared/object/util/adminPrefsUtil";
 import CannonAimUtil from "../../../src/shared/object/util/cannonAimUtil";
 import CannonStateUtil from "../../../src/shared/object/util/cannonStateUtil";
 import ObjectUpdateUtil from "../../../src/shared/object/util/objectUpdateUtil";
-import PetBehaviorUtil, { PET_ANSWER_WAIT_MS, PET_APPROACH_DISTANCE, PET_APPROACH_SLACK, PET_ATTACK_DAMAGE_RATE,
-    PET_ATTACK_REACH, PET_BLAST_DAMAGE_HOURS,
-    PET_BLAST_FRIGHT, PET_CHARGE_STOP_DISTANCE, PET_CURIOSITY_PULL, PET_DYING_HOURS, PET_DYING_LEASH, PET_EDIT_KEEP_OFF,
+import PetBehaviorUtil, { FLEE_HORROR, PET_ANSWER_WAIT_MS, PET_APPROACH_DISTANCE, PET_APPROACH_SLACK,
+    PET_ATTACK_DAMAGE_RATE, PET_ATTACK_FRIGHT, PET_ATTACK_REACH, PET_BLAST_DAMAGE_HOURS,
+    PET_BLAST_FRIGHT, PET_BOUNCE_FRIGHT, PET_BOUNCE_FRIGHT_SHARE,
+    PET_CHARGE_STOP_DISTANCE, PET_CURIOSITY_PULL, PET_DYING_HOURS, PET_DYING_LEASH, PET_EDIT_KEEP_OFF,
     PET_EDIT_SITE_LAPSE_MS, PET_EDIT_VIEW_DISTANCE, PET_ENERGY_HOURS, PET_ENTERING_TIMEOUT_MS, PET_FOLLOW_STAGGER_MS,
-    PET_FRIGHT_RADIUS_BY_BRAVERY,
+    PET_FRIGHT_RADIUS_BY_BRAVERY, PET_GUST_FRIGHT,
     PET_HEALTH_HOURS, PET_HUG_INTERVAL_MS, PET_HURRIED_TURN_RATE, PET_JOY_HOP_CHANCE_BY_SOCIABILITY,
     PET_LEASH_BY_DEPENDENCE, PET_LEASH_SLACK, PET_MAX_DEGREES_OFF_WAY, PET_MOOD_LINGER_MS,
     PET_OWNER_PREFERENCE, PET_PANIC_START, PET_PANIC_STOP, PET_PLAY_JOIN_CHANCE_BY_SOCIABILITY, PET_POWERLESS_PACE,
@@ -296,6 +297,27 @@ function surroundings(): PetSurroundings
 {
     return PetSurroundingsUtil.observe(getRoom(), Date.now());
 }
+
+// What a fright so far east of a pet rouses in it once it takes that in (see takeIn): undefined if it doesn't reach it.
+function frighten(b: PetBehavior, distance: number, fright: {anger: number, horror: number, reach: number}):
+    {anger: number, horror: number} | undefined
+{
+    PetBehaviorUtil.expose(b, surroundings(), {...b.at, x: b.at.x + distance}, fright);
+    const felt = b.notices.find(notice => notice.kind == "fright");
+    return (felt?.kind == "fright") ? {anger: felt.anger, horror: felt.horror} : undefined;
+}
+
+// The clock moves on until a pet takes in whatever has startled it, its needs otherwise as they were.
+function takeIn(b: PetBehavior): void
+{
+    vi.setSystemTime(Date.now() + PET_START_MS[1]);
+    PetBehaviorUtil.update(b, surroundings(), 0);
+}
+
+// Horror from which any fright, however slight, makes a pet run but not panic, where there is any such (see CAN_FLEE).
+const CAN_FLEE = FLEE_HORROR < Math.min(1, PET_PANIC_START);
+const FLEEING_HORROR = 0.5 * (FLEE_HORROR + Math.min(1, PET_PANIC_START));
+const SLIGHT_FRIGHT = {anger: 0, horror: 0, reach: 1};
 
 // Time passes for a pet, a beat at a time. What it said meanwhile, each line once, with the tone it said it in.
 function live(b: PetBehavior, seconds: number, beatSeconds: number = 0.2): {text: string, tone: number}[]
@@ -706,19 +728,20 @@ describe("how a pet behaves", () => {
         expect(PetBehaviorUtil.getSpeed(b)).toBe(b.speed);
     });
 
-    it(`with under ${PET_DYING_HOURS} hours of health left says it is dying, and a wrench mends a third of its health`, () => {
-        const failing = PET_DYING_HOURS / PET_HEALTH_HOURS - 0.01;
-        expect(PetBehaviorUtil.isDying({...PetNeedsUtil.getFresh(), health: failing})).toBe(true);
-        expect(PetBehaviorUtil.isDying({...PetNeedsUtil.getFresh(), health: failing + 0.02})).toBe(false);
-        const b = behave(identity(), {health: failing});
+    // Skipped where one in full health would be dying too.
+    it.skipIf(PET_DYING_HOURS >= PET_HEALTH_HOURS)(`with under ${PET_DYING_HOURS} hours of health left says it is dying, `
+        + "and a wrench mends its share of its health, never past whole", () => {
+        const dyingAt = PET_DYING_HOURS / PET_HEALTH_HOURS;
+        const b = behave(identity(), {health: 0.99 * dyingAt});
+        expect(PetBehaviorUtil.isDying(b)).toBe(true);
+        expect(PetBehaviorUtil.isDying(behave(identity(), {health: Math.min(1, 1.01 * dyingAt)}))).toBe(false);
         expect(live(b, 60)).toContainEqual({text: PetLineMap.getDyingLine().text, tone: PetSpeechToneEnumMap.Dying});
 
         const before = b.needs.health;
         PetBehaviorUtil.inject(b, surroundings(), PetInjectionEnumMap.Wrench);
-        expect(b.needs.health).toBeCloseTo(before + PET_WRENCH_HEALTH, 6);
-        // Never past whole.
-        PetBehaviorUtil.inject(b, surroundings(), PetInjectionEnumMap.Wrench);
-        PetBehaviorUtil.inject(b, surroundings(), PetInjectionEnumMap.Wrench);
+        expect(b.needs.health).toBeCloseTo(Math.min(1, before + PET_WRENCH_HEALTH), 6);
+        for (let mended = 0; mended < 1; mended += PET_WRENCH_HEALTH)
+            PetBehaviorUtil.inject(b, surroundings(), PetInjectionEnumMap.Wrench);
         expect(b.needs.health).toBe(1);
     });
 
@@ -731,13 +754,14 @@ describe("how a pet behaves", () => {
         expect(b.needs.health).toBe(0);
     });
 
-    it("keeps the health it is kept at, whatever happens to it, never one it would ask for a wrench at", () => {
+    it("keeps the health it is kept at, whatever happens to it, and never asks for a wrench, however low that is", () => {
         PET_FIXED_HEALTHS.forEach((health, i) => {
             const b = behave(identity("Rex", {}, i + 1));
             expect(b.needs.health).toBe(health);
-            expect(PetBehaviorUtil.isDying(b.needs)).toBe(false);
+            expect(PetBehaviorUtil.isDying(b)).toBe(false);
             // An hour of its life at the least and the most it can be kept at; a beat, which would move it too, between.
-            live(b, (i == 0 || i == PET_FIXED_HEALTHS.length - 1) ? 3600 : 60, 60);
+            const said = live(b, (i == 0 || i == PET_FIXED_HEALTHS.length - 1) ? 3600 : 60, 60);
+            expect(said.filter(line => line.tone == PetSpeechToneEnumMap.Dying)).toEqual([]);
             PetBehaviorUtil.takeBlast(b, surroundings());
             PetBehaviorUtil.inject(b, surroundings(), PetInjectionEnumMap.Wrench);
             expect(b.needs.health).toBe(health);
@@ -973,14 +997,13 @@ describe("how a pet behaves", () => {
         live(blasted, START_SECONDS);
         expect(blasted.expression).toBe(E.Surprised);
 
-        // A fright rouses it after, and then it panics.
-        const scared = behave(identity("Rex", {bravery: 0}));
-        PetBehaviorUtil.expose(scared, surroundings(), {...PET_FLOOR}, {anger: 0, horror: 1});
+        // A fright rouses it after, however near.
+        const scared = behave();
+        frighten(scared, 0, PET_BLAST_FRIGHT);
         PetBehaviorUtil.update(scared, surroundings(), 0.001);
         expect(scared.needs.horror).toBe(0);
-        expect(scared.action).not.toBe(A.Panic);
         live(scared, START_SECONDS);
-        expect(scared.action).toBe(A.Panic);
+        expect(scared.needs.horror).toBeGreaterThan(0);
 
         // A battery charges it at once; its word for it comes after.
         const charged = behave(identity(), {energy: 0.5});
@@ -991,7 +1014,7 @@ describe("how a pet behaves", () => {
         expect(live(charged, REACTION_SECONDS)).toHaveLength(1);
 
         // Something someone builds near it is remarked on after; and whoever it keeps to building, it watches them after.
-        const passing = behave(identity("Rex", {dependence: TOP_LEVEL}), {}, owner.user.id);
+        const passing = behave(identity("Rex"), {}, owner.user.id);
         for (let i = 0; i < 200 && passing.pendingEdit == undefined; ++i)
             PetBehaviorUtil.noticeEdit(passing, surroundings(), "blockAdded", {x: PET_FLOOR.x + 2, y: 0.25, z: PET_FLOOR.z}, "a-stranger");
         expect(passing.pendingEdit).toBeDefined();
@@ -1214,13 +1237,11 @@ describe("how a pet behaves", () => {
         expect(b.pressUntil).toBeGreaterThan(0);
     });
 
-    it("sets off on any way from where it stands, never back to the point of the grid nearest it first", () => {
-        // A little east of a point of the grid, frightened by something west of it, it flees east (the bravest, which
-        // runs rather than panics).
-        const b = behave(identity("Rex", {bravery: TOP_LEVEL}), {}, "an-owner",
-            {x: PET_FLOOR.x + 0.2, y: 0, z: PET_FLOOR.z});
-        PetBehaviorUtil.expose(b, surroundings(), {x: PET_FLOOR.x - 2, y: 0, z: PET_FLOOR.z}, PET_BLAST_FRIGHT);
-        live(b, START_SECONDS);
+    it.skipIf(!CAN_FLEE)("sets off on any way from where it stands, never back to the point of the grid nearest it first", () => {
+        // A little east of a point of the grid, frightened by something west of it, it flees east.
+        const b = behave(identity(), {horror: FLEEING_HORROR}, "an-owner", {x: PET_FLOOR.x + 0.2, y: 0, z: PET_FLOOR.z});
+        frighten(b, -0.1 * PET_FRIGHT_RADIUS_BY_BRAVERY[MIDDLE_LEVEL], SLIGHT_FRIGHT);
+        takeIn(b);
         expect(b.action).toBe(A.Flee);
         expect(b.path[0].x).toBeGreaterThan(b.at.x);
     });
@@ -2466,39 +2487,82 @@ describe("how a pet behaves", () => {
         expect(hops).toBe(0);
     });
 
-    it(`takes fright from ${PET_FRIGHT_RADIUS_BY_BRAVERY.join(", ")} units off by how brave it is, near the whole of it `
-        + "a good way off", () => {
-        const blastAt = (b: PetBehavior, distance: number) => {
-            PetBehaviorUtil.expose(b, surroundings(), {x: PET_FLOOR.x + distance, y: 0, z: PET_FLOOR.z}, PET_BLAST_FRIGHT);
-            live(b, START_SECONDS);
-        };
+    // What frightens pets, each as whoever plays them tells them of it.
+    const FRIGHTS = Object.entries({attack: PET_ATTACK_FRIGHT, burst: PET_BLAST_FRIGHT, bounce: PET_BOUNCE_FRIGHT,
+        gust: PET_GUST_FRIGHT});
+
+    it("takes fright the less the farther off it is, though near the whole of it a good way off, and none from as far as "
+        + "that carries to one so brave", () => {
+        const RADIUS = 10;
+        const shares = [0, 0.25, 0.5, 0.75, 0.99].map(way => PetBehaviorUtil.getFrightShare(way * RADIUS, RADIUS));
+        expect(shares[0]).toBe(1);
+        expect(shares[2]).toBeGreaterThanOrEqual(0.7);
+        shares.slice(1).forEach((share, i) => expect(share).toBeLessThan(shares[i]));
+        expect(shares[4]).toBeGreaterThan(0);
+        for (const [distance, radius] of [[RADIUS, RADIUS], [3 * RADIUS, RADIUS], [RADIUS, 0], [0, 0]])
+            expect(PetBehaviorUtil.getFrightShare(distance, radius)).toBe(0);
+
+        for (const [name, fright] of FRIGHTS)
+        {
+            PET_FRIGHT_RADIUS_BY_BRAVERY.forEach((radius, bravery) => {
+                const feltAt = (distance: number) => frighten(behave(identity("Rex", {bravery})), distance, fright);
+                const reach = fright.reach * radius;
+                const whole = feltAt(0) ?? {anger: 0, horror: 0};
+                for (const distance of [0.5 * reach, 0.999 * reach, 1.001 * reach, 2 * reach])
+                {
+                    const felt = feltAt(distance);
+                    const share = PetBehaviorUtil.getFrightShare(distance, reach);
+                    expect(felt != undefined, `${name} ${distance} units from one of bravery ${bravery}`).toBe(distance < reach);
+                    expect(felt?.anger ?? 0).toBeCloseTo(share * whole.anger, 9);
+                    expect(felt?.horror ?? 0).toBeCloseTo(share * whole.horror, 9);
+                }
+            });
+        }
+    });
+
+    it.skipIf(!(PET_BOUNCE_FRIGHT.reach > 0))("takes fright at a cannon ball's bounce as at its burst, by the share of "
+        + "that one's force and of how far it carries that a bounce has", () => {
         PET_FRIGHT_RADIUS_BY_BRAVERY.forEach((radius, bravery) => {
-            if (bravery > 0)
-                expect(radius).toBeLessThan(PET_FRIGHT_RADIUS_BY_BRAVERY[bravery - 1]);
-            expect(PetBehaviorUtil.getFrightShare(0, bravery)).toBe(1);
-            expect(PetBehaviorUtil.getFrightShare(0.5 * radius, bravery)).toBeGreaterThanOrEqual(0.7);
-            expect(PetBehaviorUtil.getFrightShare(radius, bravery)).toBe(0);
-            const near = behave(identity("Rex", {bravery}));
-            blastAt(near, 0.8 * radius);
-            expect(near.needs.horror).toBeGreaterThan(0.1);
-            const far = behave(identity("Rex", {bravery}));
-            blastAt(far, radius);
-            expect(far.needs.horror).toBe(0);
-        });
-        // A blast near any pet frightens it off: the bravest runs, the rest panic.
-        PET_FRIGHT_RADIUS_BY_BRAVERY.forEach((radius, bravery) => {
-            const b = behave(identity("Rex", {bravery}));
-            b.nextWanderAt = Infinity;
-            blastAt(b, 0.3 * radius);
-            expect(b.action).toBe((bravery == TOP_LEVEL) ? A.Flee : A.Panic);
+            for (const way of [0, 0.3, 0.6, 0.9])
+            {
+                const distance = way * PET_BLAST_FRIGHT.reach * radius;
+                const burst = frighten(behave(identity("Rex", {bravery})), distance, PET_BLAST_FRIGHT)!;
+                const bounce = frighten(behave(identity("Rex", {bravery})), PET_BOUNCE_FRIGHT_SHARE.reach * distance,
+                    PET_BOUNCE_FRIGHT)!;
+                expect(bounce.anger).toBeCloseTo(PET_BOUNCE_FRIGHT_SHARE.force * burst.anger, 9);
+                expect(bounce.horror).toBeCloseTo(PET_BOUNCE_FRIGHT_SHARE.force * burst.horror, 9);
+            }
         });
     });
 
-    it("runs from a fright on a way from where it would come down, while a fan's wind holds it off its feet", () => {
-        const b = behave(identity("Rex", {bravery: TOP_LEVEL}));
+    it("frightened, panics if that leaves it with horror enough, runs from there if with less, and goes on as it was if "
+        + "with less still", () => {
+        for (const [name, fright] of FRIGHTS)
+        {
+            PET_FRIGHT_RADIUS_BY_BRAVERY.forEach((radius, bravery) => {
+                for (const horrorBefore of [0, 0.3, 0.6])
+                {
+                    for (const way of [0.1, 0.5, 0.9])
+                    {
+                        const b = behave(identity("Rex", {bravery}), {horror: horrorBefore});
+                        b.nextWanderAt = Infinity;
+                        const roused = frighten(b, way * fright.reach * radius, fright)?.horror ?? 0;
+                        takeIn(b);
+                        const {horror} = b.needs;
+                        expect(horror).toBeCloseTo(Math.min(1, horrorBefore + roused), 9);
+                        expect(b.action, `${name}, bravery ${bravery}, horror ${horrorBefore} before and ${horror} after`)
+                            .toBe((horror >= PET_PANIC_START) ? A.Panic : (horror >= FLEE_HORROR) ? A.Flee : A.Idle);
+                    }
+                }
+            });
+        }
+    });
+
+    it.skipIf(!CAN_FLEE)("runs from a fright on a way from where it would come down, while a fan's wind holds it off its feet", () => {
+        const b = behave(identity(), {horror: FLEEING_HORROR});
         b.at = {...PET_FLOOR, y: PET_FLOOR.y + 4 * COLLISION_LAYER_HEIGHT};
-        PetBehaviorUtil.expose(b, surroundings(), PET_FLOOR, PET_BLAST_FRIGHT);
-        live(b, START_SECONDS);
+        frighten(b, 0, SLIGHT_FRIGHT);
+        takeIn(b);
         expect(b.action).toBe(A.Flee);
         expect(b.path.length).toBeGreaterThan(0);
         expect(b.path.every(point => point.y == PET_FLOOR.y)).toBe(true);

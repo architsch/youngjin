@@ -52,8 +52,6 @@ import type ObjectSelection from "../../../src/client/graphics/types/gizmo/objec
 import { CannonPhaseEnumMap } from "../../../src/shared/object/types/cannonPhase";
 import CannonStateUtil from "../../../src/shared/object/util/cannonStateUtil";
 import { SpeakerActivityEnumMap } from "../../../src/shared/object/types/speakerActivity";
-import { FaceExpressionEnumMap } from "../../../src/shared/object/types/faceExpression";
-import FaceExpressionUtil from "../../../src/shared/object/util/faceExpressionUtil";
 import { endClientProcess, tryStartClientProcess } from "../../../src/client/system/types/clientProcess";
 import { InventoryItemTypeEnumMap } from "../../../src/shared/inventory/types/inventoryItemType";
 import InventorySignal from "../../../src/shared/inventory/types/inventorySignal";
@@ -233,9 +231,7 @@ describe("someone else's change to an object, in a browser", () => {
         objectEditObservable.addListener("test", ({kind, object, own}) => { changed.push([kind, object.objectId, own]); });
         for (const [key, value] of [[ObjectMetadataKeyEnumMap.Facing, NpcFacingUtil.encode(90)],
             [ObjectMetadataKeyEnumMap.SentMessage, "Hello!"],
-            [ObjectMetadataKeyEnumMap.Activity, SpeakerActivityEnumMap.Typing],
-            [ObjectMetadataKeyEnumMap.Expression, FaceExpressionUtil.encode(FaceExpressionEnumMap.Happy)]] as
-            [number, string][])
+            [ObjectMetadataKeyEnumMap.Activity, SpeakerActivityEnumMap.Typing]] as [number, string][])
         {
             await ClientObjectManager.onSetObjectMetadataSignalReceived(new SetObjectMetadataSignal(ROOM_ID, NPC_ID, key,
                 value));

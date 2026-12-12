@@ -40,8 +40,7 @@ export const MAX_PREFS_LENGTH = BehaviorPrefsUtil.canonicalize("").length;
 // What a helper in the user's single-player room answers what they said to it, as the browser that plays it asks (see
 // HelperAgentUtil.answerAlone): "" for nothing to say. The browser may say who put its NPC there, its look and its
 // BehaviorPrefs, what is around the helper (see ChatSceneUtil), whether it leaves its post at all and what it is doing,
-// and is then told what its answer has it do, if anything, about one of those things by its place among them (from 1),
-// and the face it says it with, if any.
+// and is then told what its answer has it do, if anything, about one of those things by its place among them (from 1).
 HelperRouter.post("/reply", UserIdentificationUtil.identifyAnyUser, async (req: Request, res: Response): Promise<void> => {
     const user = User.fromString((req as any).userString);
     const { objectId, name, personality, placedBy, look, prefs, text, around, walksOff, doing } = req.body ?? {};
@@ -63,10 +62,10 @@ HelperRouter.post("/reply", UserIdentificationUtil.identifyAnyUser, async (req: 
         name: subject.name, tie: subject.tie, ownerName: subject.ownerName, place: subject.place,
         leadsTo: subject.leadsTo, distance: subject.distance, floors: subject.floors,
         outOfReach: subject.outOfReach }));
-    const { reply, task, face } = await HelperAgentUtil.answerAlone(user.id,
+    const { reply, task } = await HelperAgentUtil.answerAlone(user.id,
         { objectId, name, personality, placedBy: placedBy?.trim(), look, prefs }, text.trim(),
         { subjects, walksOff: walksOff === true, doing });
-    res.status(200).json({ reply, task, face });
+    res.status(200).json({ reply, task });
 });
 
 // What two helpers in the user's single-player room say as they chat, as the browser that plays them asks (see
@@ -86,8 +85,8 @@ HelperRouter.post("/smalltalk", UserIdentificationUtil.identifyAnyUser, (req: Re
 });
 
 // Which of the things a helper in the user's single-player room could go and look at it does, and what it says of it,
-// with what face, as the browser that plays it asks (see HelperAgentUtil.remarkAlone): the NPC by its id and
-// personality, and the thing by its place among them, -1 for none.
+// as the browser that plays it asks (see HelperAgentUtil.remarkAlone): the NPC by its id and personality, and the
+// thing by its place among them, -1 for none.
 HelperRouter.post("/remark", UserIdentificationUtil.identifyAnyUser, (req: Request, res: Response): void => {
     const user = User.fromString((req as any).userString);
     const { objectId, personality, things } = req.body ?? {};

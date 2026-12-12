@@ -30,6 +30,9 @@ export const clientFeatureFlagsObservable = new ObservableSet<FeatureFlag>();
 // Socket connection state (see socketsClient.ts).
 export const connectionStateObservable = new Observable<string>();
 
+// Whether the game is shut to all but admins, as the server last said (see MaintenanceUtil).
+export const underMaintenanceObservable = new Observable<boolean>(false);
+
 // Fires when the current room has fully loaded.
 export const roomChangedObservable = new Observable<RoomRuntimeMemory>();
 
@@ -67,8 +70,7 @@ export const cannonBallBounceObservable = new Observable<{position: Vec3, normal
 export const cannonBallBurstObservable = new Observable<{position: Vec3}>();
 
 // The server's word of a ball's burst: where its middle was, the players its blast threw, by their objects' ids, and
-// the one of them the ball itself struck, if it struck one, with the way that throws them (see CannonBallState). What
-// the blast broke comes right after it.
+// the one of them the ball itself struck, if it struck one, with the way that throws them (see CannonBallState).
 export const cannonBlastObservable = new Observable<{position: Vec3, hitObjectIds: string[],
     struck?: {objectId: string, heading: number}}>();
 

@@ -98,6 +98,6 @@ count of what a list in `src/` holds.
   someone) restates nothing, unless the scene only works because of what a constant happens to be.
 - A test of a stored format, a migration or a shipped file compares with recorded bytes, which is a
   definition's business.
-- The agents' manual and the helpers' texts name no number a constant holds (see
-  [`agents-keep-up.md`](agents-keep-up.md) and [`helpers-keep-up.md`](helpers-keep-up.md)), so a test of
-  their wording reads the constant too.
+- The agents' manual and the helpers' texts name no number a constant holds, but for one the helpers' guide
+  builds in from its constant (see [`agents-keep-up.md`](agents-keep-up.md) and
+  [`helpers-keep-up.md`](helpers-keep-up.md)), so a test of their wording reads the constant too.

@@ -5,9 +5,9 @@ import ClientObjectManager from "../clientObjectManager";
 import PetDrive from "../types/petDrive";
 import type PetGameObject from "../types/gameObject/petGameObject";
 import SocketsClient from "../../networking/client/socketsClient";
-import { cameraModeObservable, cannonBlastObservable, chatLineObservable, chatTypingObservable, objectEditObservable,
-    objectPlacedObservable, petInjectedObservable, roomChangedObservable, updateObservable,
-    voxelBlockEditObservable } from "../../system/clientObservables";
+import { cameraModeObservable, cannonBallBounceObservable, cannonBlastObservable, chatLineObservable,
+    chatTypingObservable, objectEditObservable, objectPlacedObservable, petInjectedObservable, roomChangedObservable,
+    updateObservable, voxelBlockEditObservable } from "../../system/clientObservables";
 import Vec3 from "../../../shared/math/types/vec3";
 import EncodableByteString from "../../../shared/networking/types/encodableByteString";
 import ObjectTypeConfigMap from "../../../shared/object/maps/objectTypeConfigMap";
@@ -25,7 +25,7 @@ import RemoveObjectSignal from "../../../shared/object/types/removeObjectSignal"
 import SetObjectMetadataSignal from "../../../shared/object/types/setObjectMetadataSignal";
 import SetObjectPathSignal from "../../../shared/object/types/setObjectPathSignal";
 import { SpeakerActivityEnumMap } from "../../../shared/object/types/speakerActivity";
-import PetBehaviorUtil, { PET_BLAST_FRIGHT, PET_GUST_FRIGHT,
+import PetBehaviorUtil, { PET_BLAST_FRIGHT, PET_BOUNCE_FRIGHT, PET_GUST_FRIGHT,
     PET_TYPING_WAIT_MS } from "../../../shared/object/util/petBehaviorUtil";
 import PetBodyUtil from "../../../shared/object/util/petBodyUtil";
 import PetEntranceUtil from "../../../shared/object/util/petEntranceUtil";
@@ -526,10 +526,20 @@ function onCannonBlast(blast: {position: Vec3, hitObjectIds: string[]}): void
     });
 }
 
+function onCannonBallBounce(bounce: {position: Vec3}): void
+{
+    const room = (drives.size == 0) ? undefined : getPlayedRoom();
+    if (room == undefined)
+        return;
+    forEachDrive(PetSurroundingsUtil.observe(room, performance.now()),
+        (drive, seen) => PetBehaviorUtil.expose(drive.behavior, seen, bounce.position, PET_BOUNCE_FRIGHT));
+}
+
 // Registered on import (see app.ts).
 roomChangedObservable.addListener(LISTENER_KEY, onRoomChanged);
 updateObservable.addListener(LISTENER_KEY, update);
 cannonBlastObservable.addListener(LISTENER_KEY, onCannonBlast);
+cannonBallBounceObservable.addListener(LISTENER_KEY, onCannonBallBounce);
 voxelBlockEditObservable.addListener(LISTENER_KEY, edit => {
     if (edit.kind == "retexture" || !VoxelQueryUtil.isValidVoxelQuadIndex(edit.quadIndex))
         return;

@@ -1,6 +1,5 @@
 // Asks the real model, as a helper would (see HelperChatUtil), for each played personality's answers to a few lines, and
-// prints them with their lengths, the face each is said with, what each has the helper do and remember (see
-// ChatReplyUtil) and what they cost,
+// prints them with their lengths, what each has the helper do and remember (see ChatReplyUtil) and what they cost,
 // after its mood and the things on its mind in that talk: to hear the helpers after changing what they are told (see the
 // gameplay-ai skill). Each is a made-up NPC an admin put there, told of a made-up visitor, of what is remembered of them
 // and of a made-up room around it, as the server tells it (see HelperSelfWordsUtil, ChatMemoryUtil,

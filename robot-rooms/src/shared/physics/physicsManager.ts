@@ -163,11 +163,11 @@ const PhysicsManager =
     {
         return PhysicsSphereUtil.cast(physicsRooms[roomID], from, to, radius, ignoredObjectIds);
     },
-    // See PhysicsSphereUtil.getReached.
-    getReachedBySphere: (roomID: string, center: Vec3, radius: number,
-        ignoredObjectIds: ReadonlySet<string> = NO_OBJECT_IDS) =>
+    // See PhysicsSphereUtil.getReachedObjects.
+    getObjectsReachedBySphere: (roomID: string, center: Vec3, radius: number,
+        ignoredObjectIds: ReadonlySet<string> = NO_OBJECT_IDS): PhysicsObject[] =>
     {
-        return PhysicsSphereUtil.getReached(physicsRooms[roomID], center, radius, ignoredObjectIds);
+        return PhysicsSphereUtil.getReachedObjects(physicsRooms[roomID], center, radius, ignoredObjectIds);
     },
     // Whether a straight line between two points meets no object's collider, but for the one it is seen from: of an object
     // whose type draws something, as the collider stands for what of it hides whatever lies behind it, the way a block

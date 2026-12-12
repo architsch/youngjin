@@ -12,6 +12,7 @@ import ServerUserManager from "../user/serverUserManager";
 import SocketUserContext from "./types/socketUserContext";
 import { SIGNAL_BATCH_SEND_INTERVAL } from "../../shared/system/sharedConstants";
 import LatencySimUtil from "../system/util/latencySimUtil";
+import MaintenanceUtil from "../system/util/maintenanceUtil";
 import ErrorUtil from "../../shared/system/util/errorUtil";
 import BotDetectionUtil from "../networking/util/botDetectionUtil";
 import UserSessionUtil from "../user/util/userSessionUtil";
@@ -19,6 +20,7 @@ import UserSignalDispatchUtil from "../user/util/userSignalDispatchUtil";
 import EditRateLogUtil from "../user/util/editRateLogUtil";
 import PlayerMessageExpiryUtil from "../user/util/playerMessageExpiryUtil";
 import AgentBodyUtil from "../agent/util/agentBodyUtil";
+import AgentPresenceUtil from "../agent/util/agentPresenceUtil";
 import HelperAgentUtil from "../agent/util/helperAgentUtil";
 import PetChatUtil from "../agent/util/petChatUtil";
 import AgentTypingUtil from "../agent/util/agentTypingUtil";
@@ -96,7 +98,8 @@ const SocketsServer =
                 const user = socketUserContext.user;
                 console.log(`(SocketsServer) Client connected :: ${JSON.stringify(user)}`);
 
-                await UserSessionUtil.admit(socketUserContext);
+                if (!await UserSessionUtil.admit(socketUserContext))
+                    return;
                 delete staleSocketFirstDetectedAt[user.id];
 
                 for (const signalType of UserSignalDispatchUtil.signalTypes)
@@ -111,6 +114,7 @@ const SocketsServer =
                     await UserSessionUtil.release(socketUserContext);
                 });
 
+                socket.emit("maintenance", MaintenanceUtil.isOn());
                 await UserSessionUtil.joinFirstRoom(socketUserContext);
             } catch (err) {
                 console.error(`Exception while establishing a socket connection with a client :: Error: ${ErrorUtil.getErrorMessage(err)}`);
@@ -186,6 +190,21 @@ const SocketsServer =
             socketUserContext.disconnect();
         }
     },
+    // As a shutdown begins or ends (see MaintenanceUtil): sends out everyone it admits no longer, each saved as on any
+    // departure, a browser to the page that waits it out, and then tells the pages left (see MaintenanceReminder).
+    applyMaintenance: (): void =>
+    {
+        for (const ctx of Object.values(ServerUserManager.socketUserContexts))
+        {
+            if (MaintenanceUtil.admits(ctx.user))
+                continue;
+            if (ctx instanceof AgentUserContext)
+                void AgentPresenceUtil.leave(ctx);
+            else
+                ctx.disconnect(MaintenanceUtil.getPageURL());
+        }
+        io.emit("maintenance", MaintenanceUtil.isOn());
+    },
 }
 
 function makeAuthMiddleware(passCondition: (user: User) => Boolean): SocketMiddleware
@@ -242,6 +261,11 @@ function makeAuthMiddleware(passCondition: (user: User) => Boolean): SocketMiddl
             if (!passCondition(user))
             {
                 next(new Error(AddressUtil.getErrorPageURL("auth-no-permission")));
+                return;
+            }
+            if (!MaintenanceUtil.admits(user))
+            {
+                next(new Error(MaintenanceUtil.getPageURL(socket.handshake.auth?.targetRoomID)));
                 return;
             }
 

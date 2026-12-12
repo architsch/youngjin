@@ -1,7 +1,7 @@
 export type FaceExpression = number;
 
-// The face a screen shows, a pet's or a helper's (see FaceGlyphUtil), as whoever plays it shows the room. Told to
-// browsers that may hold an older table, so never renumbered.
+// The face a pet's screen shows (see FaceGlyphUtil), as whoever plays it shows the room. Told to browsers that may hold
+// an older table, so never renumbered.
 export const FaceExpressionEnumMap: Record<string, FaceExpression> =
 {
     // Eyes open, mouth level.

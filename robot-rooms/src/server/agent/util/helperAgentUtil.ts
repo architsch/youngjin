@@ -9,8 +9,6 @@ import ObjectMetadataEntryMap from "../../../shared/object/maps/objectMetadataEn
 import NpcPersonalityMap from "../../../shared/object/maps/npcPersonalityMap";
 import { ObjectMetadataKeyEnumMap } from "../../../shared/object/types/objectMetadataKey";
 import { SpeakerActivityEnumMap } from "../../../shared/object/types/speakerActivity";
-import { FaceExpression, FaceExpressionEnumMap } from "../../../shared/object/types/faceExpression";
-import FaceExpressionUtil from "../../../shared/object/util/faceExpressionUtil";
 import HelperSurroundings from "../../../shared/object/types/helperSurroundings";
 import HelperRemarkSubject from "../../../shared/object/types/helperRemarkSubject";
 import QuarterTurnsUtil from "../../../shared/object/util/quarterTurnsUtil";
@@ -272,18 +270,18 @@ const HelperAgentUtil =
     answerAlone: async (userID: string, npc: {objectId: string, name: string, personality: string, placedBy?: string,
         look?: string, prefs?: string}, text: string,
         around: {subjects: ChatSceneSubject[], walksOff: boolean, doing: ChatTaskKind | undefined}):
-        Promise<{reply: string, task: ChatReplyAction | undefined, face: FaceExpression | undefined}> =>
+        Promise<{reply: string, task: ChatReplyAction | undefined}> =>
     {
         const ctx = ServerUserManager.getSocketUserContext(userID);
         const personality = NpcPersonalityMap.read(npc.personality);
         if (ctx == undefined || !SinglePlayerModeConfigMap[ctx.singlePlayerMode]?.playsNpcs
             || !NpcPersonalityMap.isPlayed(personality))
         {
-            return {reply: "", task: undefined, face: undefined};
+            return {reply: "", task: undefined};
         }
         const refusalLine = await getRefusalLine(userID, false);
         if (refusalLine != undefined)
-            return {reply: refusalLine, task: undefined, face: undefined};
+            return {reply: refusalLine, task: undefined};
         const identity: HelperIdentity = {key: `${ctx.singlePlayerMode}/${npc.objectId}`,
             name: LabelTextUtil.isShortName(npc.name) ? LabelTextUtil.toName(npc.name) : "",
             place: ChatSceneWordsUtil.describeRoom("singlePlayer"), self: HelperSelfWordsUtil.describe(npc.placedBy ?? "",
@@ -295,9 +293,9 @@ const HelperAgentUtil =
             memory.text, {room: "singlePlayer", around: around.subjects, keepsPost: !around.walksOff}, around.doing,
             true), ctx.user.userName);
         if (reply == undefined)
-            return {reply: "", task: undefined, face: undefined};
+            return {reply: "", task: undefined};
         ChatMemoryUtil.apply(memory, reply.edits, Date.now());
-        return {reply: reply.speech, task: reply.action, face: reply.face};
+        return {reply: reply.speech, task: reply.action};
     },
     // What two of a single-player room's helpers, which the browser plays, say to each other as they chat (see
     // SinglePlayerHelperUtil), as two in a multiplayer room would: each line by its speaker's place among them, and none
@@ -315,7 +313,7 @@ const HelperAgentUtil =
     // it says of it (see SinglePlayerHelperUtil), as one in a multiplayer room would: by the thing's place among them,
     // and none when nothing of the ask is right (the user isn't in a mode that plays NPCs) or it can say nothing.
     remarkAlone: (userID: string, npc: {objectId: string, personality: string}, things: HelperRemarkSubject[]):
-        {index: number, text: string, face: FaceExpression | undefined} | undefined =>
+        {index: number, text: string} | undefined =>
     {
         const ctx = ServerUserManager.getSocketUserContext(userID);
         if (ctx == undefined || !SinglePlayerModeConfigMap[ctx.singlePlayerMode]?.playsNpcs)
@@ -370,11 +368,11 @@ const HelperAgentUtil =
     },
     // The helpers in a room as they are shown, for what agents see (see AgentToolUtil.look), with the helper each is
     // chatting with, if it is, and the person it stands waiting on as they type it a line, if it is, by name, the
-    // thing it stands looking at, if it is, by id, what an answer of its own has set it about, if anything, in
-    // words, and the face its screen shows, if any, by name.
+    // thing it stands looking at, if it is, by id, and what an answer of its own has set it about, if anything, in
+    // words.
     getHelpers: (roomID: string): {objectId: string, name: string, at: Vec3, saying: string, thinking: boolean,
         chattingWith: string | undefined, waitingFor: string | undefined, lookingAt: string | undefined,
-        doing: string | undefined, expression: string | undefined}[] =>
+        doing: string | undefined}[] =>
     {
         const names = ServerRoomManager.roomRuntimeMemories[roomID]?.participantUserNameByID ?? {};
         return [...helpers.values()].filter(helper => helper.roomID == roomID).map(helper => {
@@ -385,9 +383,7 @@ const HelperAgentUtil =
                 waitingFor: (helper.waitingFor == undefined) ? undefined : names[helper.waitingFor],
                 lookingAt: HelperBehaviorUtil.getLookedAt(helper),
                 doing: (task == undefined) ? undefined
-                    : TASK_WORDS[task.kind]?.replace("{who}", names[task.userID] ?? "someone"),
-                expression: (helper.face == FaceExpressionEnumMap.Neutral) ? undefined
-                    : FaceExpressionUtil.getName(helper.face)};
+                    : TASK_WORDS[task.kind]?.replace("{who}", names[task.userID] ?? "someone")};
         });
     },
 }
@@ -435,7 +431,6 @@ function surroundingsOf(helper: HelperState): HelperSurroundings
         showFacing: () => send(helper, "setObjectMetadataSignal", facingSignal(helper)),
         showSaying: () => send(helper, "setObjectMetadataSignal", speechSignal(helper, helper.saying)),
         showThinking: () => send(helper, "setObjectMetadataSignal", thinkingSignal(helper)),
-        showFace: () => send(helper, "setObjectMetadataSignal", faceSignal(helper)),
     };
 }
 
@@ -594,7 +589,7 @@ function startSights(now: number): void
         const remark = HelperRemarkUtil.pick({objectId: helper.objectId, personality: helper.prefs.personality},
             sights.map(sight => sight.subject));
         HelperBehaviorUtil.startSight(helper, surroundings, (remark == undefined) ? undefined : sights[remark.index],
-            remark?.text ?? "", now, remark?.face);
+            remark?.text ?? "", now);
     }
 }
 
@@ -638,7 +633,7 @@ function followHome(helper: HelperState, room: Room, now: number): void
 }
 
 // The room one is sent keeps the helper at home, so they are told, right after it, where it is, which way it faces, what
-// it is saying, whether it is thinking of an answer and the face it shows.
+// it is saying and whether it is thinking of an answer.
 function catchUpOn(helper: HelperState): {signalType: string, signal: EncodableData}[]
 {
     const signals: {signalType: string, signal: EncodableData}[] = [];
@@ -650,8 +645,6 @@ function catchUpOn(helper: HelperState): {signalType: string, signal: EncodableD
         signals.push({signalType: "setObjectMetadataSignal", signal: speechSignal(helper, helper.saying)});
     if (helper.thinking)
         signals.push({signalType: "setObjectMetadataSignal", signal: thinkingSignal(helper)});
-    if (helper.face != FaceExpressionEnumMap.Neutral)
-        signals.push({signalType: "setObjectMetadataSignal", signal: faceSignal(helper)});
     return signals;
 }
 
@@ -683,7 +676,7 @@ function greet(helper: HelperState, now: number): void
     const due = helper.greetings;
     helper.greetings = [];
     HelperBehaviorUtil.say(helper, HelperBehaviorUtil.getGreeting(helper, due.map(greeting => greeting.name),
-        due.every(greeting => greeting.returning)), due.map(greeting => greeting.userID), now, FaceExpressionEnumMap.Happy);
+        due.every(greeting => greeting.returning)), due.map(greeting => greeting.userID), now);
     const untold = due.map(greeting => ServerUserManager.getSocketUserContext(greeting.userID))
         .filter((ctx): ctx is UserContext => ctx != undefined && needsBasics(ctx));
     if (untold.length == 0)
@@ -765,7 +758,7 @@ async function answer(helper: HelperState, userID: string, pending: HelperPendin
     if (task != undefined)
         HelperBehaviorUtil.startTask(helper, surroundingsOf(helper), task, userID, Date.now());
     HelperBehaviorUtil.meet(helper, surroundingsOf(helper), userID, Date.now());
-    HelperBehaviorUtil.sayAnswer(helper, reply.speech, [userID], Date.now(), reply.face);
+    HelperBehaviorUtil.sayAnswer(helper, reply.speech, [userID], Date.now());
 }
 
 // Whoever a helper has gone up to and had its word with (see ChatTask) says a word back, in fixed words: another helper
@@ -854,12 +847,6 @@ function thinkingSignal(helper: HelperState): SetObjectMetadataSignal
 {
     return new SetObjectMetadataSignal(helper.roomID, helper.objectId, ObjectMetadataKeyEnumMap.Activity,
         helper.thinking ? SpeakerActivityEnumMap.Typing : SpeakerActivityEnumMap.None);
-}
-
-function faceSignal(helper: HelperState): SetObjectMetadataSignal
-{
-    return new SetObjectMetadataSignal(helper.roomID, helper.objectId, ObjectMetadataKeyEnumMap.Expression,
-        FaceExpressionUtil.encode(helper.face));
 }
 
 // Shown to the room (or to one user in it), without changing what the room keeps.

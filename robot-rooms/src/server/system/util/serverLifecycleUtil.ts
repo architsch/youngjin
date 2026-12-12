@@ -1,4 +1,5 @@
-// Graceful-shutdown flag, so /health reports not-ready until the process exits.
+// Graceful-shutdown flag, so /health reports not-ready until the process exits. Not the "shutdown" an admin closes the
+// game with, through which the process runs on (see MaintenanceUtil).
 
 let shuttingDown = false;
 

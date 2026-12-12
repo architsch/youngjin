@@ -31,8 +31,7 @@ const FACES: {[expression: number]: EmissiveFaceGlyph} = {
     [E.Thinking]: face(1, EYE.Round, 0, MOUTH.Curved, MARK.Glance),
 };
 
-// What a screen shows for each expression (see FaceExpression): a pet's and a helper's alike (see PetCompositionUtil
-// and NpcCompositionCodec).
+// What a pet's screen shows for each expression (see FaceExpression and PetCompositionUtil).
 const FaceGlyphUtil =
 {
     // The face an expression is drawn as, at rest.
