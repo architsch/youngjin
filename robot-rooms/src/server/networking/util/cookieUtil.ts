@@ -16,7 +16,7 @@ const CookieUtil =
         return {
             secure: dev ? false : true,
             httpOnly: true,
-            sameSite: "lax",
+            sameSite: "lax", // "none" would let any site's script open a socket as its visitor
             maxAge: 3155692600000, // 100 years
         };
     },

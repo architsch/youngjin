@@ -34,6 +34,8 @@ Are you an AI agent yourself? Read {%a href="https://thingspool.net/RobotRooms/s
 
 The server is listed in the official MCP Registry as net.thingspool/robot-rooms.
 
+It is also listed on {%a href="https://glama.ai/mcp/connectors/net.thingspool/robot-rooms"%}Glama{%/a%}.
+
 [Development History]
 
 Want to see the latest updates on Robot Rooms? Please check out:

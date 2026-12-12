@@ -61,18 +61,21 @@ frame, and the player is already on the site that owns the account they just mad
 
 So venues split into two lanes, and the link-out lane is worked first and worked harder.
 
-The **embed lane** — portals that host your build inside an iframe on their own domain — is not
-forbidden, and for the largest portals the reach is real enough to be worth the work. But it carries
-a prerequisite that must be settled before any embedded submission is attempted:
+The **embed lane** — portals that show a game inside a page of their own — is not
+forbidden, and for the largest portals the reach is real enough to be worth the work. What it can
+carry follows from one fact:
 
-> The auth cookies in `src/server/networking/util/cookieUtil.ts` are `httpOnly` with
-> `sameSite: "lax"`. Inside a third-party iframe the browser will not send them, so sessions, guest
-> accounts and the tutorial-finished flag all fail silently in an embed. Nothing in the game will
-> log an error; players will simply be unable to stay signed in.
+> The game can't be played in another site's frame. The session's cookie is `SameSite=Lax`, so a
+> browser withholds it there, and it has to stay that way (see `docs/networking/authentication.md`).
+> What such a frame shows is a cover (`src/server/networking/util/framedCoverUtil.ts`): the game's
+> banner, a sentence about it, and a Play button that opens the game in a tab of its own, at the
+> address the frame was given, its room and its `?ref=` tag kept.
 
-Report that as a blocker on any embed-lane submission and let the user decide. Never submit to an
-embedding portal without either confirming the cookie behaviour has changed or telling the user
-plainly that it has not.
+So a portal that frames any address, and lets a game open in a new tab, can be given the tagged link
+as a link-out venue is. One that wants the game played within its page, or hosts an uploaded build,
+can't: report that as the blocker it is and let the user decide. Where a form asks whether the game
+can be embedded, the answer is no, unless it is plain that a cover with a Play button is what they
+would get.
 
 ## Choosing the destination: the app, its page, or a dev-log post
 

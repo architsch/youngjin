@@ -1,0 +1,24 @@
+<%- include(`${ejsPartialRootPath}/common/header_min.ejs`, {
+    includeFullscreenPanel: false,
+    useTailwindCSS: true,
+    title: "Robot Rooms",
+    ogDisabled: true,
+    analyticsDisabled: true,
+}) %>
+<%_ /* What another site's frame shows in place of the game (see FramedCoverUtil). A frame can be of any size, so a short
+      one gets it smaller, and a very short one only the banner and the button. */ _%>
+<div class="fixed inset-0 overflow-auto flex font-mono text-center text-gray-100">
+    <div class="m-auto w-full flex flex-col items-center gap-4 pb-4 [@media(max-height:27rem)]:gap-2 [@media(max-height:27rem)]:pb-2">
+        <h1 class="w-full flex justify-center">
+            <img class="w-[min(100%,1400px,180vh)]" src="<%= URL_STATIC %>/RobotRooms/entry.jpg" alt="Robot Rooms">
+        </h1>
+        <p class="max-w-2xl px-4 leading-relaxed [@media(max-height:27rem)]:text-sm [@media(max-height:19rem)]:hidden">A world made
+            of virtual rooms, where you can build, explore, and interact with robot pets.</p>
+        <a href="<%= URL_DYNAMIC %><%= gamePath %>" target="_blank" rel="noopener"
+            class="flex items-center justify-center select-none touch-manipulation h-15 px-12 text-lg font-semibold yj-panel-green [@media(max-height:27rem)]:h-10">Play</a>
+        <p class="px-4 text-xs text-gray-400 [@media(max-height:19rem)]:hidden">Opens <%= new URL(URL_DYNAMIC).host %> in a new tab</p>
+    </div>
+</div>
+<%- include(`${ejsPartialRootPath}/common/footer_min.ejs`, {
+    includeFullscreenPanel: false
+}) %>

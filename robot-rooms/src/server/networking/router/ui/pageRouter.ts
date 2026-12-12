@@ -7,6 +7,7 @@ import MaintenanceUtil from "../../../system/util/maintenanceUtil";
 import AgentCameraUtil from "../../../agent/util/agentCameraUtil";
 import RoomIdUtil from "../../../../shared/room/util/roomIdUtil";
 import SignInProviderMap from "../../../user/maps/signInProviderMap";
+import FramedCoverUtil from "../../util/framedCoverUtil";
 
 const PageRouter = express.Router();
 
@@ -35,13 +36,14 @@ PageRouter.get(`/${AGENT_CAMERA_ROUTE_PATH}/:token`, AgentCameraUtil.servePage);
 PageRouter.get(`/${MAINTENANCE_ROUTE_PATH}`, MaintenanceUtil.servePage);
 PageRouter.get(`/${MAINTENANCE_ROUTE_PATH}/:roomID`, rejectMalformedRoomID, MaintenanceUtil.servePage);
 
-PageRouter.get("/", UserIdentificationUtil.identifyAnyUserUnlessBot, (req: Request, res: Response): void => {
-    EJSUtil.render(req, res, "page/dynamic/mypage", { gitCommit: GIT_COMMIT, targetRoomID: "",
-        signInProviders: SignInProviderMap.getOfferedIDs() });
-});
-
-PageRouter.get("/:roomID", rejectMalformedRoomID, UserIdentificationUtil.identifyAnyUserUnlessBot,
+PageRouter.get("/", FramedCoverUtil.serveIfFramedElsewhere, UserIdentificationUtil.identifyAnyUserUnlessBot,
     (req: Request, res: Response): void => {
+        EJSUtil.render(req, res, "page/dynamic/mypage", { gitCommit: GIT_COMMIT, targetRoomID: "",
+            signInProviders: SignInProviderMap.getOfferedIDs() });
+    });
+
+PageRouter.get("/:roomID", rejectMalformedRoomID, FramedCoverUtil.serveIfFramedElsewhere,
+    UserIdentificationUtil.identifyAnyUserUnlessBot, (req: Request, res: Response): void => {
         EJSUtil.render(req, res, "page/dynamic/mypage", { gitCommit: GIT_COMMIT, targetRoomID: req.params.roomID,
             signInProviders: SignInProviderMap.getOfferedIDs() });
     });

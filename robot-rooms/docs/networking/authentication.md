@@ -1,16 +1,18 @@
 # Authentication Flows
 
-Reference: @src/server/sockets/socketsServer.ts , @src/client/networking/client/socketsClient.ts , @src/server/user/util/userIdentificationUtil.ts , @src/server/user/util/userTokenUtil.ts , @src/server/user/util/userSignInUtil.ts , @src/server/user/maps/signInProviderMap.ts , @src/server/user/util/guestCreationLimitUtil.ts , @src/server/networking/util/rateLimitUtil.ts , @src/server/networking/router/api/userRouter.ts
+Reference: @src/server/sockets/socketsServer.ts , @src/client/networking/client/socketsClient.ts , @src/server/user/util/userIdentificationUtil.ts , @src/server/user/util/userTokenUtil.ts , @src/server/user/util/userSignInUtil.ts , @src/server/user/maps/signInProviderMap.ts , @src/server/user/util/guestCreationLimitUtil.ts , @src/server/networking/util/rateLimitUtil.ts , @src/server/networking/util/framedCoverUtil.ts , @src/server/networking/router/api/userRouter.ts
 
 ## Connecting
 1. The client requests the game page. All page and API routes are rate-limited per IP.
-2. Paths that do not look like a room address get a 404 before any user lookup happens.
+2. Two kinds of request are answered before any user lookup happens:
+   - a path that does not look like a room address gets a 404;
+   - another site's frame (a request for a frame that carries no session) gets a cover, whose button opens the same address in a tab of its own (`FramedCoverUtil`). The game can't run there: the browser withholds the session's cookie from such a frame and drops any it is given, so each load would leave behind a guest that can't connect. Crawlers go on to step 3, and so do the site's own pages shown over the game, whose frame carries the session.
 3. `UserIdentificationUtil` identifies the user:
    - a valid auth-token cookie loads the existing user;
    - a crawler, scanner, link-preview fetcher, scripted client or request with no User-Agent (`BotDetectionUtil`) gets the page without a session and no guest is created (the page shows a plain site description). Headless Chromium is not one of them, since E2E and playtests arrive as it;
    - otherwise a guest account is created (rate-limited) and its token is set as an HTTP-only cookie.
 
-   The cookie is the only copy of a session, so never replace it by accident. **A failed lookup is refused, not treated as a missing account**, and only anonymous-facing routes ever create guests.
+   The cookie is the only copy of a session, so never replace it by accident. **A failed lookup is refused, not treated as a missing account**, and only anonymous-facing routes ever create guests. It stays `SameSite=Lax`: the socket's handshake doesn't check which site it comes from, so with `None` any site's script could connect as its visitor.
 4. The server renders the page with the serialized user and environment injected.
 5. The client opens a socket, and the cookie is sent with it. A pre-connection check rejects bot User-Agents. The auth middleware verifies the token and attaches the user to the socket.
 6. The server registers the user, joins them to a room and tells the client which room.

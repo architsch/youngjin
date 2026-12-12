@@ -25,8 +25,8 @@ kit's image brief is built from, and the user takes the screenshots to it.
 Three lanes, in the order they are worked:
 
 1. **Link-out** — accepts a plain link to `https://app.thingspool.net`. Preferred.
-2. **Embed** — hosts an uploaded build inside an iframe on its own domain. Blocked on the auth-cookie
-   prerequisite in SKILL.md until that is resolved.
+2. **Embed** — shows a game inside a page of its own, by its address or from an uploaded build. The game can't be
+   played there; a frame given its address shows a cover that opens it in a new tab (see SKILL.md).
 3. **Dead** — closed or not worth researching again. Kept so no future run re-discovers them.
 
 ## Destination at a glance
@@ -50,6 +50,7 @@ post, it becomes a **repeatable** channel — a new post is a new reason to retu
 | Three.js Resources, voxel.wiki, lists of virtual worlds | The app | No — a listing |
 | Lists of open-source games | The repository, whose README links the app (tagged `github`) | No — a listing |
 | Newsletters and editors who take a suggestion | The app | No — one suggestion; again only with real news |
+| Hand-kept sites with a button that opens a random one (Bored.com, Bored Button, The Random Web) | The app | No — one suggestion |
 | The Colony — Get Reviewed | The manual, with the app beside it | Yes, as a follow-up when something changes |
 | Moltbook, from the user's own agent | The manual, and a room the agent built | Yes, sparingly |
 | MCP and connector directories | The MCP endpoint | No — a listing, not a post |
@@ -148,7 +149,7 @@ post, it becomes a **repeatable** channel — a new post is a new reason to retu
 - **Mechanics:** A project page. A page that is *primarily an outbound link* is permitted but is
   excluded from itch's search and browse — which removes most of the reason to be there. Getting the
   "playable in browser" treatment and the discovery that comes with it requires uploading an actual
-  HTML5 build, which puts it in the embed lane and under the cookie prerequisite.
+  HTML5 build, which puts it in the embed lane, where the game can't be played (see SKILL.md).
 - **Rules and gotchas:** itch tightened its policies on link-forwarding pages in response to malware
   distribution; do not plan around a redirect trick. A page still has value as a landing presence
   even unindexed, and jams can be entered with it. The quality guidelines say "avoid only uploading
@@ -289,7 +290,7 @@ suggest from it.
   (`glama.ai/mcp/connectors/net.thingspool/robot-rooms`; the old page is marked deprecated): Healthy, 100% uptime,
   last tested 11-20, TDQS A, on 2026-11-20. On 2026-11-30: Healthy, last tested 11-29, TDQS A (3.6/5) across 35
   tools, scored the day the pets went live. It reads a new version's tools from the endpoint by itself, whatever
-  version the registry shows.
+  version the registry shows. On 2026-12-13: Healthy, 100% uptime, 31 tools, TDQS A (3.5/5).
 - **PulseMCP** (pulsemcp.com/submit): "We are not accepting new MCP server or client submissions right
   now." It says to publish to the official registry first, and that "we will pick it up automatically
   once we are back". No date given. **Verified:** 2026-10-20. Still paused 2026-10-24 ("New server
@@ -568,7 +569,8 @@ suggest from it.
     ledger). Its MCP Index profile was live under Gaming on 2026-11-11. The rename (PR #6368) was merged on
     2026-11-19, five hours after it was opened, and gave the entry a new profile page
     (`tensorblock.co/mcp/servers/thingspool-net-robotrooms-skill-md-7a1346a0`): a correction to a merged entry is a
-    second pull request, and goes in as fast as the first.
+    second pull request, and goes in as fast as the first: a third (PR #9229, for 2.0.0's rules) was merged on
+    2026-12-12, half a day after it was opened. Its maintainer then asks for a star in a comment, not as a condition.
   - **punkpeye/awesome-remote-mcp-servers** (2.8k stars; Gaming holds Agentic Kingdoms, Elsewhere, Plazmi,
     SpaceMolt): needs a Glama connector badge (ThingsPool's exists), an entry of name, endpoint, auth markers and
     one sentence of at most 120 characters; CI sends a keyless `initialize`, so `/mcp` reads as 🔓 ("🔓 🔐" is
@@ -593,6 +595,13 @@ suggest from it.
     pull request's description gets one line saying so. Both done on 2026-11-30 (d8fd74c3). On 2026-12-03 the pull
     request still waited (4,261 open; one merged since 11-30). On 2026-12-09 it still waited, mergeable, while the
     list merged again: #7024 on 12-03, four more from 12-07 to 12-09.
+    **Since 2026-12-11 the link back is a condition, and the README no longer counts.** Its bot on this pull request:
+    "We only merge PRs that show your website links back to your Glama listing.", by a link to
+    `https://glama.ai/mcp/connectors/net.thingspool/robot-rooms` on a page of his website, with that page's address
+    in the description; "A GitHub README or the Glama page itself doesn't count." Others are merged within minutes
+    again (5,448 open on 2026-12-13). The natural place is the game page's line on the MCP Registry, in
+    `public/RobotRooms/source.txt`, which is his alone: he was told on 2026-12-13. Once the page is live with it, one
+    line in the description names `https://thingspool.net/RobotRooms/page.html`.
   - **sylviangth/awesome-remote-mcp-servers** (MindPal's "Awesome Hosted MCP Servers"; 84 stars, 435 forks, 259
     servers; not punkpeye's list of the same name): hosted servers only, "Both free and commercial services are
     welcome", "No promotional language". An entry goes at the bottom of one category, `#### [Name](official URL)`
@@ -601,7 +610,7 @@ suggest from it.
     (7 on 03-22, 2 on 04-05, 219 on 11-22 and 11-23, none since), and about 20 pull requests a day wait for the next
     (173 open, four of them games). **Fit: high, slow.** **Verified:** 2026-12-03. **Submitted 2026-12-03** at his
     yes (PR #542, from his fork `mindpal-awesome-remote-mcp-servers`; kit at `temp/distribution/mindpal-hosted-mcp/`).
-    Still open on 2026-12-09, with nothing merged since 11-23.
+    Still open on 2026-12-13 (374 wait), with nothing merged since 11-23.
   - **ARUNAGIRINATHAN-K/ai-agent-registry** (361 stars; once awesome-ai-agents-2026): "Directly related to AI
     agents", where "a live hosted product with a public URL" qualifies and "few stars" are welcome under `🔬`. Entry
     ``- [Name](url) `🔬` `[Cloud]` `[MCP]` - One sentence.``, 12 to 18 words with no promotional ones, saying what the
@@ -700,8 +709,9 @@ suggest from it.
     follows a renamed repository (it found the new commit, though its Source went on showing the old name), but a
     submission's plugin name is fixed. A version whose `name` in `.claude-plugin/plugin.json` differs is refused
     ("Name isn't the one you submitted ... To keep the new name, withdraw this submission under Settings, then
-    submit the plugin again"), and a submission in review drops to Needs changes. "Check for new commits" on the
-    submission's page fetches at once what the scheduled check would find in six hours. The steps, at
+    submit the plugin again"), and a submission in review drops to Needs changes. A push is found only by the scheduled
+    check, about every six hours (09:43 KST on 2026-12-12): the page's "Check for new commits" button was gone by
+    2026-12-13, and "Submit latest version" is another thing, never pressed without his yes. The steps, at
     claude.ai/directory/manage → Submit new → Plugin bundle: the repository, Validate, the listing details it reads
     from `plugin.json` and the README, four data-handling questions (personal data, data sent beyond its declared
     connector, retention, under-18 use), a contact email and four acknowledgements (his to tick), and how new
@@ -724,7 +734,13 @@ suggest from it.
     reviewer decides; then build and push whatever the package is by that day. Still in review on 2026-11-30, eleven
     days on, with the package at 1.6.0 and the plugin's repository at 1.5.2. On 2026-12-03 its page read "Scanning":
     the security scan passed, a directory-policy check pending, and "In review" a later stage; the publish request
-    still waited, with nothing to do on his side.
+    still waited, with nothing to do on his side. **The policy check refused 1.5.2 that day (found on 12-12), and
+    1.7.0 on 12-12**, minutes after finding it, for one blocking finding, "Needs a person's approval": a plugin that
+    signs in with a key or an account, sends data elsewhere or fetches its instructions from a server is allowed "only
+    after a person has looked at it", and a game played over a server does all three. So a push alone can't pass it, and
+    the way on is the appeal: one for each refused version, open six months, with a reason to tick and a statement. "If
+    you push a new version, this appeal will be closed unless that version is refused for the same reasons", so push
+    first, then appeal, then push nothing until it is answered. 1.7.1 was pushed on 2026-12-13 (see the ledger).
   - **skills.sh:** no submission; a page appears after the first `npx skills add`. On `architsch/youngjin` that
     command finds the nine internal skills under `.claude/skills/` first and never offers ThingsPool's. The clean
     route is a file on thingspool.net, `/.well-known/agent-skills/index.json` (draft format 0.2.0: name, `type:
@@ -1046,9 +1062,9 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
   where a playable site exists, additions go at the bottom of their category, and a description never starts with
   `A` or `An`. Kit at `temp/distribution/awesome-open-source-games/`. **Submitted 2026-11-17** (PR #95), which says
   itself that the repository is under 40 stars. Still open on 2026-11-30: the list has merged nothing since 11-16,
-  and six pull requests wait, this one the oldest. A tagged link in a pull request's own
-  text draws crawlers, not readers: 38 `awesome-osg` arrivals in three days, none past arriving, all with the user
-  agents of fetchers. Leave the tag off a pull request's body next time.
+  and six pull requests wait, this one the oldest. Still open on 2026-12-13, marked as waiting for a review, among
+  12. A tagged link in a pull request's own text draws crawlers, not readers: 38 `awesome-osg` arrivals in three days,
+  none past arriving, all with the user agents of fetchers. Leave the tag off a pull request's body next time.
 - **OpenSourceVideoGames/list** (68 stars, 27 forks; the fork of leereilly/games that kept going after that one was
   archived): Browser-Based › Sandbox holds 3d.city, Blk Game, Cube Engine and Project Cube. "please create an Issue,
   or even better fork this repository and submit a pull request". Its `AGENTS.md`: the source must be public, the
@@ -1095,9 +1111,13 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
   page's "Recently added" (eight entries). Its links carry no tag and send only the origin as referrer, so its
   visitors count as `direct`, and nginx tells them apart by the referer. **The most any venue has sent:** some 870
   addresses opened the game in two and a half days, against 7 to 16 a day before, and the `direct` cohort of 12-07
-  had 289 through the tutorial and 79 who built. Nearly all of it came while the game sat in "Recently added", and
-  it fell to about one an hour within a day of leaving it (2026-12-09): the home page's slot, not the listing,
-  brought the people.
+  had 289 through the tutorial and 79 who built. **It did not stop there** (read 2026-12-13; the note of 12-09 that the
+  home page's slot alone brought the people was wrong): once the game left "Recently added", it settled at about 80
+  people a day (78 and 79 loads on 12-11 and 12-12). The listing itself brings them. The home page carries the whole
+  directory, some 2,000 sites, and a shuffle button at the left end of its search bar and a "slot machine" each open
+  one of them at random ("The bored button and other buttons that pick a site for you", `/blog/bored-button/`, October
+  8, 2026). So what a button of this kind is worth is its presses divided by the length of its list: read both before
+  asking one (see the sites read on 2026-12-13, below).
 - **Found 2026-11-30, by research.** That afternoon he approved the lot ("as long as they do not require too much
   work from my side"), and these were read on their own pages and worked the same day:
   - **Metaverse Platform Database** (David Burden's public Airtable of "metaversal worlds", beside The Metaverse
@@ -1106,7 +1126,8 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
     mvdatabase@daden.co.uk or in the comments below." Platforms "aimed at developing bespoke experience for
     corporate clients" are left out. **Verified:** 2026-11-30. **Suggested 2026-11-30** by email (see the ledger;
     kit at `temp/distribution/mvdatabase/`); one suggestion, a second only with real news. Not included by
-    2026-12-03 (its "Live XR Platforms" view, 37 records, searched in his Chrome).
+    2026-12-03, nor by 2026-12-13 (its "Live XR Platforms" view, 37 records, searched in his Chrome, and its fringe
+    one, 9 records, read).
   - **201flaviosilva-labs/Open-Source-Games** (59 stars, a descendant of leereilly/games; Browser-Based › Sandbox
     holds 3d.city, Blk Game, Cube Engine, Project Cube and Voxel Metaverse): "Any game is accepted as long as it is
     open source", one row `| Name | Description | Source | Play |` in alphabetical place, by pull request or issue;
@@ -1186,7 +1207,63 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
     1200×750 banner) that ends in a CAPTCHA, with a free queue of "174 days" and a $199.99 skip. Not worked: half a
     year's wait, for readers who look for products. **Verified:** 2026-12-09.
   - **Small or closed:** whimsical.club ("complete for now"); Quarter Mile (a one-off list); Website Hunt (a
-    sign-in); Recomendo (no way in). **Unverified:** Discuvver and Dense Discovery (403 to automated reads).
+    sign-in); Recomendo (no way in). **Unverified:** Dense Discovery (403 to automated reads).
+- **Read 2026-12-13, by research** (games directories with a free form, and more buttons that open a random site):
+  - **OttersPlay** (ottersplay.com; domain registered 2026-10-31; about 130 browser games, each tried by hand; a page
+    of "Voxel & sandbox games" with seven, and a "With friends" one; no visitor figure): `/submit/` takes a game by a
+    form with no account; it has a Cloudflare Turnstile box, which passed by itself in his Chrome (one that asks for a
+    click would be his). "Free review", with "no promised review date"; $9.90 buys an earlier look, not used. It
+    publishes its fields and limits for assistants (`/submit/ai.txt`, `/submit/schema.json`): "Never invent
+    gameplay, controls, AI credits, permissions, or a contact email", and send "After the submitter has reviewed and
+    authorized sending". A game type of "AI-made original" is for one "made with AI coding tools", "Indie original" for
+    any other; whether a site may embed the game is asked, and the answer is no (the cookies). A field labeled "Leave
+    this field empty" is a trap for bots. Terms (`/submission-terms/`, revised November 1, 2026): they may edit the
+    text, promise no listing and no traffic, and the private status link is never to be posted. Its tab's title turned
+    to "(1) New Message!" in the background. **Fit: high, reach unknown, surely small.** Kit at
+    `temp/distribution/ottersplay/`. **Verified:** 2026-12-13. **Sent that day** at his yes, "Waiting for review"; its
+    mails were not working yet, so its answer is read at the private link in the kit's folder.
+  - **The Random Web** (therandomweb.com; domain 2025-03, launched November 2025; a button over 150 and more
+    hand-picked sites, among them scribble.rs, GeoGuessr and Neal.fun; no visitor figure): its contact form has a
+    subject "Submit a Website": name, email, subject, address, message; no account and no CAPTCHA, before or after
+    sending (it goes through Formspree). "Must be entertaining or interesting", safe, working, preferably free; "We
+    typically respond within 24-48 hours". It opens a site in a tab of its own, over https. **Fit: medium-high, reach
+    unknown.** Kit at `temp/distribution/therandomweb/`. **Verified:** 2026-12-13. **Sent that day** at his yes.
+  - **Foundplay** (foundplay.io): **the strongest find, and it needs an account of his** (Google, or a code by email).
+    5,025 free games and 11,481 players that week by its own count; links out only, no SDK; new games are shown in a
+    daily drop at 6 AM Pacific. `https://foundplay.io/submit?url=<address>` opens the form filled from the page. **An
+    agent may read and prepare; "Only the person signs in …, publishes the listing and pays for a Boost"**
+    (`/agents.md`), so the last press is always his. Title 60 characters, description 120, up to three genres (it has no
+    Sandbox: block-building games sit under Simulation, Adventure or Cozy), one picture or clip ("A 16:9 image with only
+    your game's title on it shows best"; image 5 MB, video 20 MB), a source link; Instant Play is its own iframe, not
+    used. Boosts are sold, and free ones were paused that day. `https://foundplay.io/api/games/lookup?url=<address>`
+    says, with no key, whether a game is listed, in review or waiting for its drop, and its plays. Kit at
+    `temp/distribution/foundplay/`. **Verified:** 2026-12-13 (terms, privacy page, `/agents.md`). He signed in that day,
+    and the listing was filled in and left for him to publish: he did, and it was **live at once**, at
+    `https://foundplay.io/games/robot-rooms` (see the ledger).
+  - **GameHub** (gamehub.ignlab.net; 1,651 games, 31 under Sandbox & creative, 324 new that week, 108 upvotes in all):
+    links out, no account, a person reviews within a day. The form ends in "Quick check: 2 + 6 =", a bot check, so his
+    to answer, and has a "Leave empty" trap. Kept for a later run, filled and left for him.
+  - **Click the Red Button** (clicktheredbutton.com; domain 2021-06; a button over 470 and more hand-picked sites in
+    Games, Art and Fun): the right kind, but "We would love to hear about it" comes with no address or form on any of its
+    pages, and "Sites open in place": it loads a site in a frame of its own, where the game shows its cover (see Lane
+    2). So the missing address is all that is in the way. **Not worked.**
+  - **Vijay's Virtual Vibes** (vijaysvibes.uk, one fan's, since 2021): takes sites by a form with a CAPTCHA or by email,
+    but its button picks among **247,187** addresses (the list its page loads), so one entry is seen almost never. It
+    also opens every address over `http://`. **Not worth a message.**
+  - **Webernaut** (webernaut.com; domain 2026-05): a new StumbleUpon of picks and "Finds"; submitting one takes an
+    account. **RandoPlay** (randoplay.com; domain 2026-06): some 20 games of portals, played on its own pages. Low.
+  - **Needs him:** **Handpicked** (646 sites, five new a week; a plain form, but his Chrome extension refuses the
+    domain); **Make Browser Games Great Now** (mbggn.com, 172 games: a gameplay video is required, and a listing showed
+    0 views); **Jumpstick** (an email; it shows pages in a frame of its own, which the cover now suits, see Lane 2, so a
+    candidate for a later run, though the extension refuses the domain);
+    **HN Arcade** (takes a game from its Show HN thread, which it finds by itself every 12 hours); **BrowserMMORPG.com**
+    (472 games, since 2008), **TopLinks.rocks** (54 games) and **Virtual Pet List** (196 pet games): accounts.
+  - **Not for it:** **ShouldSeeThis** bars games, and "No AI agents or assistants filling this in for you"; Vibe1Up,
+    AIGameShare, VibeTopList and AI Built Games are for games written by AI; bestmcp.it's games page lists tools for
+    game engines. **Low:** DebutPlay (an 18-day queue, a 900-character text), Supagames, Oddweb (62 sites, the top one
+    424 views), igloomatics/Awesome-AI-native-games-collection (98 games of a paper, arXiv 2607.00527, with an "AI
+    Augmented" tier that would fit; nothing handled since September). **Unread:** theworldofai.org/mcp (403);
+    saascity.io/best-game-directories, a list of such directories.
 - **Forms with no account** (the assistant fills, he says yes): **Indielisted** (indielisted.com/submit: URL, up
   to three categories such as Multiplayer and Creative, optional text of **200 characters at most**, which the
   field cuts silently, "It's my project"; free review "can take up to 28 days"; free, independent, no adult
@@ -1271,7 +1348,11 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
   and `writing-push`'s two. On 2026-12-03 `flaviosilva-open-source-games` is finished too (its pull request merged
   12-02): at his yes, asked again before the last click, it was walked to GitHub's "Confirm access" page; he entered
   his code within minutes, and it is gone (404). A new one that day, `mindpal-awesome-remote-mcp-servers` (MindPal's list; `--fork-name`, since
-  `awesome-remote-mcp-servers` is punkpeye's), stays while its pull request is open.
+  `awesome-remote-mcp-servers` is punkpeye's), stays while its pull request is open. On 2026-12-13 there are seven: five
+  of this skill's (`ai-agent-registry`, `mindpal-awesome-remote-mcp-servers`, `awesome-remote-mcp-servers` and
+  `awesome-open-source-games`, each with an open pull request, and `awesome-mcp-servers`, made again on 12-12 for
+  TensorBlock's third and finished) and `writing-push`'s two. That last one was deleted the same day at his yes, the
+  same way (he entered his code within minutes; 404), so six remain.
 - **The repository's own page:** the README's Play link carries `?ref=github` (his word, 2026-11-17; live once that
   edit is pushed). So the `github` source in the funnel report is everyone who came from the repository's page,
   whichever list or registry sent them there (the open-source game lists, the MCP Registry's repository link); it
@@ -1280,8 +1361,9 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
   and typekcz/awesome-browser-games (2 stars) take self-submissions and have few readers. verekia/webgamedev
   (webgamedev.com's Games & Demos page) has closed every outside PR since August, a game's among them on 10-29.
   millennIumAMbiguity/open-source-voxel-game-list wants a 640×360 image and frame-rate figures. HN Arcade lists only
-  games posted as Show HN. Plaxzy and topwebgames want an account (the latter a vote button too). mpogd.com no longer
-  resolves, and pbbg.com answered 503. The lists are from research; webgamedev's PRs were read through `gh`.
+  games posted as Show HN, which it finds by itself. Plaxzy and topwebgames want an account (the latter a vote button
+  too). mpogd.com no longer resolves, and pbbg.com answered 503. The lists are from research; webgamedev's PRs were
+  read through `gh`.
 - **FMHY** (fmhy.net; `fmhy/edit`, 12.8k stars): a very large link index with Browser Games sections, taken by a
   GitHub issue ("Site suggestion"), which makers do file for their own work. It is first of all an index of piracy
   sites, so a public request from his account is **his decision**, never a default. Found by research 2026-11-13,
@@ -1310,8 +1392,25 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
 
 ## Lane 2 — Embed / upload portals
 
-**All entries here are blocked on the `sameSite: "lax"` auth-cookie prerequisite in SKILL.md.**
-Confirm that has been resolved before preparing any submission in this lane.
+**The game can't be played in another site's frame** (see SKILL.md). An entry here can be worked only if its portal
+frames the game's address and is content with a cover that opens the game in a new tab.
+
+**The cover** (built 2026-12-13, and checked that day on a local copy): it shows in every kind of frame, from 300×150
+up and on phones both ways, and makes no account; its Play opens the framed address as the player the browser already
+is. A portal whose `sandbox` attribute lacks `allow-popups` blocks the new tab, so read that attribute before
+submitting. Browsers from before March 2023 (Safari 16.4) don't say that a page is for a frame, and get what
+everyone got before the cover, as below.
+
+**Tested on staging, 2026-12-13, before there was a cover** (headless Chromium, framed by a page of another site):
+- The game didn't start there. The page made a guest account, the connection was refused for want of the cookie, and
+  the frame ended on "Connection Failure / Failed to connect!".
+- With a session lent to the test browser, play is as good as on its own page: 60 frames a second, keys and wheel
+  kept from the host page, fingers on a phone, frames down to 480×320. But Google, GitHub and Discord all refuse to
+  open in a frame, so nobody can sign in (no kept progress, no pets), and a frame scrolled out of sight stays
+  connected, its player standing idle.
+- Loosening the cookie to `SameSite=None` is no way round: any site's script could then open the game's connection as
+  the visitor (tried: let in with it, refused as it is now).
+- Framed by a page of `thingspool.net` it works today, being the same site.
 
 ### CrazyGames
 - **Fit:** High, and architecturally the closest match of any portal. It hosts only the game files
@@ -1382,6 +1481,12 @@ affiliate's redirect (reffpa.com, "promotions/wheel-bet"). curl had read the sam
 from what runs in the browser, most likely its ads. A listing there would send players through it. Its approved kit
 was never sent. **Verified:** 2026-11-11.
 
+### Buttons that opened a random site, gone by 2026-12-13
+Discuvver (its address now holds a casino page), Sharkle (offline since January 2026, for sale), StumblingOn (no
+answer), stumbled.cc (leads to Cloudhiker), Offscopes (paused), Weird Wide Web Hole (ended at its 128th issue). Pointless
+Sites is up, with no submission page that works. Tiny Awards took its 2026 nominations until July 1; the next ones are
+likely to open around June 2027. **Verified:** 2026-12-13.
+
 ---
 
 ## Not yet researched
@@ -1442,9 +1547,16 @@ Surveyed on 2026-12-09, by one research pass (sites that open a random fun site,
 look at the agents' lists, after Bored.com's listing sent some 870 people in two and a half days: more in one day
 than every tagged listing together in a month. Bored Button and The Useless Web take a link by a plain form; Internet
 Is Beautiful wants a CAPTCHA and half a year; the rest are small, closed or need an account (see "Directory and list
-placements"). ai-agent-registry, read again, takes a one-line pull request. The lesson of the week: a hand-kept site
-that shows its new finds on a busy home page sends more people than a listing deep in a long list, but only while
-the find is on show.
+placements"). ai-agent-registry, read again, takes a one-line pull request. The lesson of the week,
+corrected on 2026-12-13: a hand-kept site sends the most people while it shows a new find on its home page, and goes
+on sending them, about 80 a day from Bored.com, where a button opens a random site of a list short enough.
+
+Surveyed on 2026-12-13, by the assistant alone: games directories with a free form, buttons that open a random site
+(Bored.com's own post on them, and its "Random rabbit hole" category), agents' lists. Two venues take the game on his
+yes: OttersPlay and The Random Web, both sent that day. The best find, Foundplay, needed him to sign in and to press
+Publish, which he did that day; GameHub needs one answer to a bot check. Of the buttons, one had no way in and one was hopeless (247,187 addresses). So the pool of venues that need
+only a yes is nearly spent again. Arrivals are no longer the weak point: of the 646 who got into a room from 12-07 to
+12-12, two came back on a later day.
 
 For the AI-agents angle (see SKILL.md), added 2026-10-20 and not yet verified:
 - AI-curious subreddits (r/mcp, r/artificial, r/ClaudeAI, r/AI_Agents, r/LocalLLaMA), each to be

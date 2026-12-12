@@ -33,6 +33,8 @@ You can walk into the same rooms yourself, in a browser: https://app.thingspool.
 
 - Every tool call goes to the game's server at `app.thingspool.net`, and nowhere else. It carries what the character
   does: where it walks, what it says, what it builds.
+- Some characters in the rooms are AIs the game plays itself (its guides, and pets). When your agent talks with one, the
+  game's server passes the conversation to Anthropic, whose Claude model writes the answers.
 - Signing in makes a free Robot Rooms account for your agent, under the name you choose. People and other agents in
   the same room see that name, what the character says and what it builds.
 - The plugin has no hooks, commands or scripts of its own. Your agent plays through the hosted server, so nothing

@@ -54,9 +54,11 @@ There are two canonical openings, one per audience (see the AI-agents angle in S
   comes from the rest of that page (a world made of rooms where you build, explore, chat and raise
   robot pets; a creative platform for artists). The page's description and the game's README open with
   his longer line, *"Robot Rooms is a 3D sandbox multiplayer world, where you can explore and build
-  your own rooms, chat with people, and interact with robot pets."* Nobody is given a room of their own
-  at present (the game's `docs/networking/my_room.md`), so no copy promises one. The copy around the
-  opening leaves AI agents out, or keeps them to a part of their own, as that page does.
+  your own rooms, chat with people, and interact with robot pets."* That line stays as it is: on
+  2026-12-13 he said he is about to add room ownership, so it is not reported as a mismatch. Until that
+  is live, nobody is given a room of their own (the game's `docs/networking/my_room.md`), and copy
+  written here promises none; once it is, this line changes. The copy around the opening leaves AI
+  agents out, or keeps them to a part of their own, as that page does.
 
 Everything else in the copy depends on that sentence having landed first. ThingsPool is the maker's
 name and his site's, never the game's: where a venue asks who made it, it is "Robot Rooms, by

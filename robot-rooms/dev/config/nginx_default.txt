@@ -20,7 +20,7 @@ server {
     listen 80;
     listen [::]:80;
     server_name app.thingspool.net;
-    return 301 https://app.thingspool.net/$request_uri;
+    return 301 https://app.thingspool.net$request_uri;
 }
 server {
     listen 443 ssl default_server;
@@ -29,6 +29,9 @@ server {
     ssl_certificate /etc/letsencrypt/live/app.thingspool.net/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/app.thingspool.net/privkey.pem;
     root /root/actions-runner/_work/youngjin/youngjin/public;
+
+    # Browsers still remember a redirect from http:// that doubled the first slash.
+    if ($request_uri ~ "^//+(.*)$") { return 301 https://app.thingspool.net/$1; }
 
     # Rate limiting — allow short bursts (up to 10 queued) but enforce 5 req/s average per IP.
     # Returns 429 Too Many Requests when exceeded.
@@ -119,13 +122,15 @@ server {
     listen 80;
     listen [::]:80;
     server_name staging.thingspool.net;
-    return 301 https://staging.thingspool.net/$request_uri;
+    return 301 https://staging.thingspool.net$request_uri;
 }
 server {
     listen 443 ssl;
     server_name staging.thingspool.net;
     ssl_certificate /etc/letsencrypt/live/staging.thingspool.net/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/staging.thingspool.net/privkey.pem;
+
+    if ($request_uri ~ "^//+(.*)$") { return 301 https://staging.thingspool.net/$1; }
 
     # Rate limiting — allow short bursts (up to 10 queued) but enforce 5 req/s average per IP.
     # Returns 429 Too Many Requests when exceeded.
