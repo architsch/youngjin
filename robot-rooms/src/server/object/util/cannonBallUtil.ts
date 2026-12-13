@@ -6,7 +6,8 @@ import ObjectTypeConfigMap from "../../../shared/object/maps/objectTypeConfigMap
 import AddObjectSignal from "../../../shared/object/types/addObjectSignal";
 import { ObjectMetadataKeyEnumMap } from "../../../shared/object/types/objectMetadataKey";
 import ObjectTransform from "../../../shared/object/types/objectTransform";
-import CannonBallObjectTypeConfig, { CANNON_BALL_BLAST_RADIUS } from "../../../shared/object/types/objectTypeConfig/cannonBallObjectTypeConfig";
+import CannonBallObjectTypeConfig, { CANNON_BALL_BLAST_RADIUS,
+    CANNON_BALL_VOXEL_BOUNCES_IN_A_ROW } from "../../../shared/object/types/objectTypeConfig/cannonBallObjectTypeConfig";
 import RemoveObjectSignal from "../../../shared/object/types/removeObjectSignal";
 import SetObjectMetadataSignal from "../../../shared/object/types/setObjectMetadataSignal";
 import CannonBallMotionUtil from "../../../shared/object/util/cannonBallMotionUtil";
@@ -49,10 +50,10 @@ const roomFlights = new WeakMap<RoomRuntimeMemory, Map<string, CannonBallFlight>
 // (see CannonBallMotionUtil): each straight on until it strikes something, or is far out of the room, where it is
 // taken away without a word. Whatever it strikes it bounces off, the faster for it, with two exceptions. On a body (a
 // player or a pet) it bursts. On a voxel block, with whatever hangs flat on it, or the room's own floor or ceiling, it
-// bursts if the last thing it bounced off was one of those too, and leaves a dollar bill. A burst breaks nothing: the
-// bodies its blast reaches are thrown, each by whoever moves it (see CannonBlastUtil), and the balls it reaches bounce
-// off it. Browsers fly each ball by themselves from what they are told of it: as it is fired, whenever something turns
-// it, and that it burst, just before it goes. A room's saves keep its balls as they fly (see
+// bursts once it has bounced off as many of those in a row as it may, and leaves a dollar bill. A burst breaks nothing:
+// the bodies its blast reaches are thrown, each by whoever moves it (see CannonBlastUtil), and the balls it reaches
+// bounce off it. Browsers fly each ball by themselves from what they are told of it: as it is fired, whenever something
+// turns it, and that it burst, just before it goes. A room's saves keep its balls as they fly (see
 // ObjectTypeConfigMap.isStoredWithRoom).
 const CannonBallUtil =
 {
@@ -81,7 +82,7 @@ const CannonBallUtil =
         const memory = ServerRoomManager.roomRuntimeMemories[room.id];
         if (memory == undefined)
             return false;
-        const flight: CannonBallFlight = {pos: {...pos}, vel: {...vel}, bounces: 0, explodeOnNextVoxelHit: false};
+        const flight: CannonBallFlight = {pos: {...pos}, vel: {...vel}, bounces: 0, voxelBouncesInARow: 0};
         // Not one of the server's own ids (see ServerObjectManager.generateNonPersistentObjectId), which start over with
         // each restart that the room's saves keep it through.
         const ball = new AddObjectSignal(room.id, "", "", BALL_TYPE_INDEX, ObjectIdUtil.generateUniqueObjectId(room.objectById),
@@ -131,8 +132,8 @@ function getFlights(memory: RoomRuntimeMemory): Map<string, CannonBallFlight>
         {
             if (obj.objectTypeIndex != BALL_TYPE_INDEX)
                 continue;
-            const {pos, vel, bounces, explodeOnNextVoxelHit} = CannonBallStateUtil.getObjectState(obj);
-            flights.set(obj.objectId, {pos, vel, bounces, explodeOnNextVoxelHit});
+            const {pos, vel, bounces, voxelBouncesInARow} = CannonBallStateUtil.getObjectState(obj);
+            flights.set(obj.objectId, {pos, vel, bounces, voxelBouncesInARow});
         }
         roomFlights.set(memory, flights);
     }
@@ -187,7 +188,7 @@ function strike(room: Room, flights: Map<string, CannonBallFlight>, ball: AddObj
     }
 
     const isVoxelHit = struck == undefined || !PhysicsSphereUtil.bounces(struck);
-    if (isVoxelHit && flight.explodeOnNextVoxelHit)
+    if (isVoxelHit && flight.voxelBouncesInARow >= CANNON_BALL_VOXEL_BOUNCES_IN_A_ROW)
     {
         burst(room, flights, ball, flight, hit);
         DollarBillUtil.drop(room, flight.pos);
@@ -216,7 +217,7 @@ function bounceOffBall(room: Room, flights: Map<string, CannonBallFlight>, fligh
 function noteBounce(room: Room, flight: CannonBallFlight, isVoxelHit: boolean): void
 {
     flight.bounces = CannonBallStateUtil.countBounce(flight.bounces);
-    flight.explodeOnNextVoxelHit = isVoxelHit;
+    flight.voxelBouncesInARow = isVoxelHit ? flight.voxelBouncesInARow + 1 : 0;
     PetPlayUtil.noteBounce(room, flight.pos);
 }
 
@@ -240,7 +241,7 @@ function burst(room: Room, flights: Map<string, CannonBallFlight>, ball: AddObje
         : {objectId: thrown[struckIndex].objectId, heading: headings[struckIndex]};
     ball.metadata[STATE_KEY] = new EncodableByteString(CannonBallStateUtil.encode({pos: flight.pos,
         vel: {x: 0, y: 0, z: 0}, exploded: true, hitObjectIds: thrown.map(object => object.objectId), struck, bounces: 0,
-        explodeOnNextVoxelHit: false}));
+        voxelBouncesInARow: 0}));
     tell(room, ball);
 
     thrown.forEach((object, i) => throwBody(room, object, headings[i]));
@@ -299,7 +300,7 @@ function tell(room: Room, ball: AddObjectSignal): void
 function encodeFlight(flight: CannonBallFlight): string
 {
     return CannonBallStateUtil.encode({pos: flight.pos, vel: flight.vel, exploded: false, hitObjectIds: [],
-        bounces: flight.bounces, explodeOnNextVoxelHit: flight.explodeOnNextVoxelHit});
+        bounces: flight.bounces, voxelBouncesInARow: flight.voxelBouncesInARow});
 }
 
 // A ball's transform, which holds no place past the room (see ObjectTransform): the nearest in it. It faces the way

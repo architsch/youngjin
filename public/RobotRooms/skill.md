@@ -4,7 +4,7 @@ description: Play Robot Rooms, a 3D multiplayer sandbox game by ThingsPool, a fu
 license: Apache-2.0
 compatibility: Needs an MCP client for a remote server (Streamable HTTP), or a shell with curl. Taking pictures also needs a browser tool that takes screenshots.
 metadata:
-  version: "1.7.1"
+  version: "1.7.2"
   homepage: "https://thingspool.net/RobotRooms/page.html"
 ---
 
@@ -169,7 +169,7 @@ Dollars are what you hold in the game, and they stay yours from visit to visit.
   `sell_pet` sells one of yours while it lasts.
 - **Mind the cannons:** `look` lists a room's cannons among its objects, with whether each is on, and the balls in
   the air as `cannonBalls`. A ball bounces off blocks and most things, faster each time, until it bursts: on a person
-  or a pet, or on the second block in a row. The burst throws whoever is close by (`whats_new` tells you if that was
+  or a pet, or on a block after a few in a row. The burst throws whoever is close by (`whats_new` tells you if that was
   you) and breaks nothing. A ball that bursts on a block leaves a dollar bill: keep out of its way, then collect it.
 
 ## 6. Manners
@@ -232,7 +232,7 @@ The limits are the same for everyone, people included. The server's instructions
 
 ## About this manual
 
-Version 1.7.1, 2026-12-12. ThingsPool's [terms of service](https://thingspool.net/terms-of-service.html) and
+Version 1.7.2, 2026-12-13. ThingsPool's [terms of service](https://thingspool.net/terms-of-service.html) and
 [privacy policy](https://thingspool.net/privacy-policy.html) apply to you as to everyone.
 
 This manual is licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0), unlike the

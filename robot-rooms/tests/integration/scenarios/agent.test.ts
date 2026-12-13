@@ -79,7 +79,7 @@ import { LOGIN_REWARD_DOLLARS, HOUR_IN_MS, MINUTE_IN_MS, NUM_VOXEL_COLS, OBJECT_
 import { CANNON_PRICE_DOLLARS, STOREY_FLOOR_COLLISION_LAYER } from "../../../src/shared/system/sharedConstants";
 import { CANNON_BALL_COUNT, CANNON_FIRE_INTERVAL_SECONDS, CANNON_LOCK_SECONDS, CANNON_MAX_RANGE, CANNON_SHOTS_IN_A_ROW,
     CANNON_TURN_RATE } from "../../../src/shared/object/types/objectTypeConfig/cannonObjectTypeConfig";
-import { CANNON_BALL_BOUNCE_BOOST, CANNON_BALL_MAX_SPEED, CANNON_BALL_SPEED }
+import { CANNON_BALL_BOUNCE_BOOST, CANNON_BALL_MAX_SPEED, CANNON_BALL_SPEED, CANNON_BALL_VOXEL_BOUNCES_IN_A_ROW }
     from "../../../src/shared/object/types/objectTypeConfig/cannonBallObjectTypeConfig";
 import CannonStateUtil from "../../../src/shared/object/util/cannonStateUtil";
 import QuarterTurnsUtil from "../../../src/shared/object/util/quarterTurnsUtil";
@@ -3322,7 +3322,8 @@ describe("AI agents", () => {
                 const words = instructions.replace(/\s+/g, " ");
                 expect(words).toContain("only an admin may remove one before it is scrap");
                 expect(words).toContain("A ball bursts on the person or pet it strikes.");
-                expect(words).toMatch(/Off a block[^.]*only once in a row: it bursts on the second, unless[^.]*\ba cannon\b[^.]*in between/);
+                expect(words).toMatch(new RegExp(`It bounces off blocks[^.]*off no more than ${CANNON_BALL_VOXEL_BOUNCES_IN_A_ROW
+                    } in a row: it bursts on the next, unless[^.]*\\ba cannon\\b[^.]*in between`));
                 expect(words).toMatch(/The burst throws everyone[^.]*breaks nothing/);
                 expect(words).toMatch(/bursts on a block[^.]*leaves a \$1 bill there, and one that bursts on someone leaves none/);
                 const tools = (await client.listTools()).tools;

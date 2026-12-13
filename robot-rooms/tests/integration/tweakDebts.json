@@ -2747,17 +2747,6 @@
    }
   },
   {
-   "constant": "CANNON_BALL_COUNT",
-   "file": "src/shared/object/types/objectTypeConfig/cannonObjectTypeConfig.ts",
-   "written": "12",
-   "tests": {
-    "cannon.test.ts": [
-     "a cannon the server plays > does nothing while switched off, and starts over rested once switched on",
-     "a cannon the server plays > is kept by the room's saves as it stands: its balls, its aim, its switch, and where in its round it is"
-    ]
-   }
-  },
-  {
    "constant": "CANNON_MAX_PITCH",
    "file": "src/shared/object/types/objectTypeConfig/cannonObjectTypeConfig.ts",
    "written": "0.5 * Math.PI",
@@ -2774,9 +2763,6 @@
    "tests": {
     "cannon.test.ts": [
      "a cannon the server plays > does nothing while switched off, and starts over rested once switched on",
-     "a cannon the server plays > fires at someone behind an NPC all the same, whom nothing a ball bounces off hides from it, and its ball bounces off the NPC",
-     "a cannon the server plays > fires at someone behind another cannon all the same, which a ball bounces off too, and its ball bounces off that, which stays",
-     "a cannon the server plays > fires at someone behind scrap all the same, which a ball bounces off too, and its ball bounces off that, which stays",
      "a cannon the server plays > is kept by the room's saves as it stands: its balls, its aim, its switch, and where in its round it is",
      "a cannon the server plays > tells the room nothing while only its time passes, nor while it stays on someone who keeps still",
      "a cannon the server plays > turning after someone it may not fire at > goes on turning from where its room kept it, if kept as it turned",

@@ -374,12 +374,12 @@ Discord), writing, new images, an account he doesn't have, identity papers, paym
 on a launch day. Record it in the registry, with what it would need, and move on. Never act where a
 venue's rules forbid AI-written text.
 
-A venue where his account's session has lapsed is signed back in, at his standing request (2026-11-11):
-click its sign-in with the provider that account already uses (GitHub, Google…), and carry on if it
-completes by itself through his browser's own session with that provider. Where it asks for more, stop
-there. A new permission grant (an "Authorize" page) waits for his yes in chat, in this run. A password, a
-one-time code, an email sign-in link, a passkey or a CAPTCHA is his to do. An account the venue doesn't
-have yet is his to make.
+A venue where he has an account but is signed out is signed back in without asking him, at his standing
+request (2026-11-11): click its sign-in with the provider that account already uses (GitHub, Google…),
+and carry on if it completes by itself through his browser's own session with that provider. Where it asks
+for more, stop there. A new permission grant (an "Authorize" page) waits for his yes in chat, in this run.
+A password, a one-time code, an email sign-in link, a passkey or a CAPTCHA is his to do. An account the
+venue doesn't have yet is his to make.
 
 A link that only confirms a submission made in this run, in a message from that venue that names it, is
 opened from his Gmail in his Chrome. A sign-in code or link, or a message verifying a new account, is a

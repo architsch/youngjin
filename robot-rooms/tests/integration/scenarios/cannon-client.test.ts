@@ -1,20 +1,20 @@
 /**
- * Scenario tests: cannon balls as a browser shows them (see CannonBallGameObject), flown through a real room's
- * physics with what draws them stood in for — flying by the clock between the server's words, as the server flies
- * them; passing through other balls; bouncing at once off a mirror, an NPC, a cannon or a block (the room's own floor
- * as one), as the server's does, the faster for it, with the server's word of it moving it by nothing, a bounce the
- * server never tells of taken back (off a block, with whatever else it meets from then on passed), and no burst shown
- * meanwhile on what it leads to; each bounce shown once, where the ball then is, as it is made here or as the
- * server's word tells of one made by its ball alone; shown bursting at once on the second block in a row, once, with
- * the server's word of it bringing only what the blast did; waiting at a body for that word, and no longer than a
+ * Scenario tests: cannon balls as a browser shows them (see CannonBallGameObject), flown through a real room's physics
+ * with what draws them stood in for — flying by the clock between the server's words, as the server flies them; passing
+ * through other balls; bouncing at once off a mirror, an NPC, a cannon or a block (the room's own floor as one), as the
+ * server's does, the faster for it, with the server's word of it moving it by nothing, a bounce the server never tells
+ * of taken back (off a block, with whatever else it meets from then on passed), and no burst shown meanwhile on what it
+ * leads to; each bounce shown once, where the ball then is, as it is made here or as the server's word tells of one
+ * made by its ball alone; shown bursting at once on the next block after as many in a row as it may bounce off, once,
+ * with the server's word of it bringing only what the blast did; waiting at a body for that word, and no longer than a
  * moment; taken up again where the server has one that a burst was shown of too soon; and a word that turns one drawn
  * without a jump. And what a blast does to the bodies this browser moves (see CannonBlastThrowUtil), the user's own
  * player among them: thrown as the server throws an agent's, the way the server tells if the ball itself struck them
  * and away from the burst if not, with a shake of the view in play mode alone. And the user's own pets, which this
  * browser plays (see PetDriverUtil), frightened at each bounce it shows and each burst. And a cannon's counters (see
  * CannonGameObject), whose digits dim as the camera goes farther from it, and turn red and blink when few balls are
- * left, and are gone once it is told it is scrap: its parts lie wrecked from then on, on whichever face it is moved
- * to, which is told once.
+ * left, and are gone once it is told it is scrap: its parts lie wrecked from then on, on whichever face it is moved to,
+ * which is told once.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import * as THREE from "three";
@@ -67,8 +67,8 @@ import AddObjectSignal from "../../../src/shared/object/types/addObjectSignal";
 import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
 import ObjectGroup from "../../../src/shared/object/types/objectGroup";
 import ObjectTransform from "../../../src/shared/object/types/objectTransform";
-import { CANNON_BALL_BOUNCE_BOOST, CANNON_BALL_MAX_SPEED, CANNON_BALL_RADIUS, CANNON_BALL_SPEED }
-    from "../../../src/shared/object/types/objectTypeConfig/cannonBallObjectTypeConfig";
+import { CANNON_BALL_BOUNCE_BOOST, CANNON_BALL_MAX_SPEED, CANNON_BALL_RADIUS, CANNON_BALL_SPEED,
+    CANNON_BALL_VOXEL_BOUNCES_IN_A_ROW } from "../../../src/shared/object/types/objectTypeConfig/cannonBallObjectTypeConfig";
 import { PLAYER_HEIGHT, PLAYER_RADIUS_XZ } from "../../../src/shared/object/types/objectTypeConfig/playerObjectTypeConfig";
 import CannonBallStateUtil from "../../../src/shared/object/util/cannonBallStateUtil";
 import CannonBlastUtil from "../../../src/shared/object/util/cannonBlastUtil";
@@ -103,6 +103,9 @@ const BLOCK_X = 16;
 const FACING_WEST: Vec3 = {x: -1, y: 0, z: 0};
 const FACING_UP: Vec3 = {x: 0, y: 1, z: 0};
 const EAST: Vec3 = {x: CANNON_BALL_SPEED, y: 0, z: 0};
+// A ball that has bounced off this many blocks in a row bursts on the next.
+const MOST_IN_A_ROW = CANNON_BALL_VOXEL_BOUNCES_IN_A_ROW;
+const BOUNCES_OFF_BLOCKS = MOST_IN_A_ROW > 0;
 // How finely a ball's place is kept in what the server tells of it.
 const PLACE_STEP = 0.02;
 // How long what is drawn takes to close all but a trace of however far it is from where the ball is.
@@ -115,20 +118,21 @@ let blasts: {position: Vec3, hitObjectIds: string[], struck?: {objectId: string,
 let shakes: number[];
 let numBalls = 0;
 
-// What the server tells of a ball: flying, having bounced so many times, the last of them off a block or not; or burst.
+// What the server tells of a ball: flying, having bounced so many times, the last so many of them off blocks; or burst.
 function stateOf(pos: Vec3, vel: Vec3, burst?: {hitObjectIds: string[], struck?: {objectId: string, heading: number}},
-    bounces: number = 0, explodeOnNextVoxelHit: boolean = false): string
+    bounces: number = 0, voxelBouncesInARow: number = 0): string
 {
     return CannonBallStateUtil.encode({pos, vel, exploded: burst != undefined, hitObjectIds: burst?.hitObjectIds ?? [],
-        struck: burst?.struck, bounces, explodeOnNextVoxelHit});
+        struck: burst?.struck, bounces, voxelBouncesInARow});
 }
 
-// A ball as the room sends one, with what draws it stood in for: as it was fired, or having last bounced off a block.
-async function makeBall(pos: Vec3, vel: Vec3 = EAST, explodeOnNextVoxelHit: boolean = false)
+// A ball as the room sends one, with what draws it stood in for: as it was fired, or having bounced off so many blocks
+// in a row.
+async function makeBall(pos: Vec3, vel: Vec3 = EAST, voxelBouncesInARow: number = 0)
 {
     const params = new AddObjectSignal(ROOM_ID, "", "", BALL_TYPE_INDEX, `ball-${++numBalls}`,
         new ObjectTransform({...pos}, {x: 1, y: 0, z: 0}, {...UNIT_VEC3}),
-        {[STATE_KEY]: new EncodableByteString(stateOf(pos, vel, undefined, 0, explodeOnNextVoxelHit))});
+        {[STATE_KEY]: new EncodableByteString(stateOf(pos, vel, undefined, 0, voxelBouncesInARow))});
     room.objectGroup.addObject(params);
     const ball = new CannonBallGameObject(params);
     const shown = ball.components.instancedMeshComposer as unknown as {hidden: boolean};
@@ -281,12 +285,14 @@ const OBSTACLES: Obstacle[] = [A_WALL, A_MIRROR,
         };
     }},
 ];
+// What one bounces off as it was fired: not a block, where it may bounce off none.
+const turnsFired = ({isBlock}: Obstacle) => !isBlock || BOUNCES_OFF_BLOCKS;
 const asCases = (obstacles: Obstacle[]) => obstacles.map(obstacle => [obstacle.what, obstacle] as const);
 
 // A ball let go a second's flight from an obstacle just put in its way: where it strikes that, the way out of it there,
 // how it goes before and after a bounce off it, and where it then is at any moment since it was let go. (All worked out
 // from what is told of it, its place and its speed being kept in steps.)
-async function letGoAt({way, place}: Obstacle, explodeOnNextVoxelHit: boolean = false)
+async function letGoAt({way, place}: Obstacle, voxelBouncesInARow: number = 0)
 {
     const {touching, strike} = place();
     const speed = Vector3DUtil.scale(Vector3DUtil.normalize(way), CANNON_BALL_SPEED);
@@ -297,7 +303,7 @@ async function letGoAt({way, place}: Obstacle, explodeOnNextVoxelHit: boolean = 
     const whereStraightOn = (seconds: number): Vec3 => Vector3DUtil.add(pos, Vector3DUtil.scale(vel, seconds));
     const whereAfter = (seconds: number): Vec3 => (seconds < untilStruck) ? whereStraightOn(seconds)
         : Vector3DUtil.add(struckAt, Vector3DUtil.scale(after, seconds - untilStruck));
-    return {...await makeBall(pos, vel, explodeOnNextVoxelHit), vel, after, out, struckAt, whereStraightOn, whereAfter};
+    return {...await makeBall(pos, vel, voxelBouncesInARow), vel, after, out, struckAt, whereStraightOn, whereAfter};
 }
 
 // How long the clock has run since a moment, in seconds: how long a ball drawn at every frame since has flown.
@@ -371,10 +377,10 @@ describe("a cannon ball in a browser", () => {
         expect(drawnAt().x - before).toBeGreaterThan(0);
     });
 
-    it.each(asCases(OBSTACLES.filter(({isBlock}) => isBlock)))("is shown bursting the moment it strikes %s, if the last " +
-        "thing it bounced off was a block, once, and hidden; the server's word then brings only the blast",
+    it.each(asCases(OBSTACLES.filter(({isBlock}) => isBlock)))("is shown bursting the moment it strikes %s, if it has " +
+        "bounced off as many blocks in a row as it may, once, and hidden; the server's word then brings only the blast",
         async (_what, obstacle) => {
-        const {ball, tell, shown, vel, struckAt} = await letGoAt(obstacle, true);
+        const {ball, tell, shown, vel, struckAt} = await letGoAt(obstacle, MOST_IN_A_ROW);
         fly(ball, 0.9);
         expect(bursts).toEqual([]);
         fly(ball, 0.2);
@@ -484,9 +490,9 @@ describe("a cannon ball in a browser", () => {
         expect(bursts).toEqual([]);
     });
 
-    it.skipIf(MAX_BOUNCES_PER_STEP < 2).each(asCases(OBSTACLES))("bounces off %s the moment it strikes it, as the server's " +
-        "ball does, the faster for it, showing the bounce where it then is, and is moved by nothing, and shows none " +
-        "again, when the server's word of that comes", async (_what, obstacle) => {
+    it.skipIf(MAX_BOUNCES_PER_STEP < 2).each(asCases(OBSTACLES.filter(turnsFired)))("bounces off %s the moment it strikes " +
+        "it, as the server's ball does, the faster for it, showing the bounce where it then is, and is moved by nothing, " +
+        "and shows none again, when the server's word of that comes", async (_what, obstacle) => {
         const {ball, tell, shown, drawnAt, after, out, struckAt, whereAfter} = await letGoAt(obstacle);
         const start = performance.now();
         fly(ball, 0.9);
@@ -501,7 +507,7 @@ describe("a cannon ball in a browser", () => {
         expect(dist(bounced[0].normal, out)).toBeLessThan(0.001);
 
         // The server's word of how its ball goes since, having bounced once.
-        tell(stateOf(whereAfter(secondsSince(start)), after, undefined, 1, obstacle.isBlock));
+        tell(stateOf(whereAfter(secondsSince(start)), after, undefined, 1, obstacle.isBlock ? 1 : 0));
         fly(ball, 1 / 60);
         expect(dist(drawnAt(), whereAfter(secondsSince(start)))).toBeLessThan(2 * PLACE_STEP);
         // Long past when a bounce the server never told of would have been taken back, it flies the same way.
@@ -511,8 +517,8 @@ describe("a cannon ball in a browser", () => {
         expect(bounced).toHaveLength(1);
     });
 
-    it.each(asCases([A_MIRROR, A_WALL]))("shows a bounce off %s once, though the server's word takes it back to before " +
-        "it and it makes it again", async (_what, {isBlock, place}) => {
+    it.each(asCases([A_MIRROR, A_WALL].filter(turnsFired)))("shows a bounce off %s once, though the server's word takes it " +
+        "back to before it and it makes it again", async (_what, {isBlock, place}) => {
         const {touching} = place();
         const {ball, tell} = await makeBall(Vector3DUtil.subtract(touching, EAST));
         fly(ball, 1.1);
@@ -526,23 +532,50 @@ describe("a cannon ball in a browser", () => {
         expect(ball.obj.position.x).toBeLessThan(touching.x + 0.25 * MAX_UNTOLD_BOUNCE_SECONDS * back.x);
         expect(bursts).toEqual([]);
         expect(bounced).toHaveLength(1);
-        tell(stateOf(Vector3DUtil.add(touching, Vector3DUtil.scale(back, 0.2)), back, undefined, 1, isBlock));
+        tell(stateOf(Vector3DUtil.add(touching, Vector3DUtil.scale(back, 0.2)), back, undefined, 1, isBlock ? 1 : 0));
         fly(ball, 0.5);
         expect(bounced).toHaveLength(1);
     });
 
-    it.each([["bursts on", "a block", true], ["bounces off", "another ball", false]] as const)("%s the next block it " +
-        "strikes, whatever it bounced off itself, once the server's word is of a bounce off %s since",
-        async (_what, _off, explodeOnNextVoxelHit) => {
+    // How many blocks in a row it had bounced off itself, and how many the server says it has.
+    it.skipIf(!BOUNCES_OFF_BLOCKS).each([["bursts on", "the last block in a row it may", MOST_IN_A_ROW - 1, MOST_IN_A_ROW],
+        ["bounces off", "another ball", MOST_IN_A_ROW, 0]] as const)("%s the next block it strikes, whatever it bounced off " +
+        "itself, once the server's word is of a bounce off %s since", async (_what, _off, had, told) => {
+        const isEnded = told == MOST_IN_A_ROW;
         const touching = placeWall();
-        const {ball, tell, shown, drawnAt} = await makeBall({...touching, x: touching.x - 3}, EAST, !explodeOnNextVoxelHit);
+        const {ball, tell, shown, drawnAt} = await makeBall({...touching, x: touching.x - 3}, EAST, had);
         fly(ball, 1.5 / CANNON_BALL_SPEED);
-        tell(stateOf(drawnAt(), EAST, undefined, 1, explodeOnNextVoxelHit));
+        tell(stateOf(drawnAt(), EAST, undefined, 1, told));
         expect(bounced).toHaveLength(1);
         fly(ball, flightTime(1.5));
-        expect(bursts).toHaveLength(explodeOnNextVoxelHit ? 1 : 0);
-        expect(bounced).toHaveLength(explodeOnNextVoxelHit ? 1 : 2);
-        expect(shown.hidden).toBe(explodeOnNextVoxelHit);
+        expect(bursts).toHaveLength(isEnded ? 1 : 0);
+        expect(bounced).toHaveLength(isEnded ? 1 : 2);
+        expect(shown.hidden).toBe(isEnded);
+    });
+
+    it(`is shown bouncing off ${MOST_IN_A_ROW} blocks in a row, each once, and bursting on the next, told of each bounce ` +
+        "by the server as it is", async () => {
+        // To and fro between two walls facing each other.
+        const westWallX = 4;
+        const east = placeWall();
+        const west = {...placeWall(westWallX), x: westWallX + VOXEL_CELL_SIZE + CANNON_BALL_RADIUS};
+        const {ball, tell, shown, drawnAt} = await makeBall({...east, x: east.x - 1});
+        let vel = EAST;
+        for (let bounces = 1; bounces <= MOST_IN_A_ROW; ++bounces)
+        {
+            flyUntil(ball, () => bounced.length == bounces, flightTime(east.x - west.x));
+            vel = boosted({x: -vel.x, y: 0, z: 0});
+            expect(bounced[bounces - 1].position.x).toBeCloseTo((bounces % 2 == 1) ? east.x : west.x, 3);
+            // The word comes while it waits for one still, and well before it is at the other wall.
+            fly(ball, Math.min(0.5 * MAX_UNTOLD_BOUNCE_SECONDS, 0.25 * (east.x - west.x) / Vector3DUtil.length(vel)));
+            tell(stateOf(drawnAt(), vel, undefined, bounces, bounces));
+            expect(bounced).toHaveLength(bounces);
+            expect(bursts).toEqual([]);
+        }
+        flyUntil(ball, () => bursts.length > 0, flightTime(east.x - west.x));
+        expect(bursts[0].x).toBeCloseTo((MOST_IN_A_ROW % 2 == 0) ? east.x : west.x, 3);
+        expect(shown.hidden).toBe(true);
+        expect(bounced).toHaveLength(MOST_IN_A_ROW);
     });
 
     it("shows the next bounce it makes after one it took back, which counts for nothing, and the one after that", async () => {
@@ -604,8 +637,8 @@ describe("a cannon ball in a browser", () => {
         expect(shown.hidden).toBe(false);
     });
 
-    it("takes back a bounce off a block too, and, with no telling that block from any other, flies on through all it " +
-        "then meets with nothing shown, until the server tells of it", async () => {
+    it.skipIf(!BOUNCES_OFF_BLOCKS)("takes back a bounce off a block too, and, with no telling that block from any other, " +
+        "flies on through all it then meets with nothing shown, until the server tells of it", async () => {
         const {ball, tell, shown, vel, struckAt, drawnAt, whereStraightOn} = await letGoAt(A_WALL);
         const start = performance.now();
         // Past the wall, a mirror right in its way, and another wall.
@@ -622,7 +655,7 @@ describe("a cannon ball in a browser", () => {
         expect(shown.hidden).toBe(false);
 
         // The first bounce its ball makes.
-        tell(stateOf({x: BLOCK_X + 6, y: FLIGHT_Y, z: 12}, boosted({x: -CANNON_BALL_SPEED, y: 0, z: 0}), undefined, 1, true));
+        tell(stateOf({x: BLOCK_X + 6, y: FLIGHT_Y, z: 12}, boosted({x: -CANNON_BALL_SPEED, y: 0, z: 0}), undefined, 1, 1));
         expect(bounced).toHaveLength(2);
     });
 
@@ -631,7 +664,7 @@ describe("a cannon ball in a browser", () => {
         // A wall past the NPC, farther on than where taking the bounce back leaves the ball.
         const wallX = VOXEL_CELL_SIZE * Math.ceil((west.x + CANNON_BALL_SPEED * MAX_UNTOLD_BOUNCE_SECONDS + 1) / VOXEL_CELL_SIZE);
         const touching = {...placeWall(wallX, west.z), y: west.y};
-        const {ball, shown} = await makeBall({...west, x: west.x - 2}, EAST, true);
+        const {ball, shown} = await makeBall({...west, x: west.x - 2}, EAST, MOST_IN_A_ROW);
         fly(ball, flightTime(2) + 0.5 * MAX_UNTOLD_BOUNCE_SECONDS);
         expect(bounced).toHaveLength(1);
         flyUntil(ball, () => bursts.length > 0, flightTime(touching.x - west.x));
@@ -684,7 +717,7 @@ describe("a cannon ball in a browser", () => {
 
     // A corner, with a wall or a mirror on its east side, and a ball on its way to that side, off which it goes on to
     // the south one within the while it waits for the server's word: where it touches each, and how it goes in between.
-    async function letGoIntoCorner(east: Obstacle, explodeOnNextVoxelHit: boolean)
+    async function letGoIntoCorner(east: Obstacle, voxelBouncesInARow: number)
     {
         const southWallZ = 18;
         placeBlocks(0, BLOCK_X, southWallZ, southWallZ + VOXEL_CELL_SIZE);
@@ -694,13 +727,15 @@ describe("a cannon ball in a browser", () => {
         const z = southWallZ - CANNON_BALL_RADIUS - after.z * secondsBetween;
         const eastTouchedAt = east.isBlock ? placeWall(BLOCK_X, z) : hangMirror({x: BLOCK_X, y: FLIGHT_Y, z});
         const southTouchedAt = Vector3DUtil.add(eastTouchedAt, Vector3DUtil.scale(after, secondsBetween));
-        const made = await makeBall(Vector3DUtil.subtract(eastTouchedAt, vel), vel, explodeOnNextVoxelHit);
+        const made = await makeBall(Vector3DUtil.subtract(eastTouchedAt, vel), vel, voxelBouncesInARow);
         return {...made, after, eastTouchedAt, southTouchedAt};
     }
 
-    it("shows no burst on what a bounce the server has yet to tell of leads it to: it waits there, and bursts once " +
-        "the server's word of the bounce has come", async () => {
-        const {ball, tell, shown, drawnAt, after, eastTouchedAt, southTouchedAt} = await letGoIntoCorner(A_WALL, false);
+    it.skipIf(!BOUNCES_OFF_BLOCKS)("shows no burst on what a bounce the server has yet to tell of leads it to: it waits " +
+        "there, and bursts once the server's word of the bounce has come", async () => {
+        // The first wall is the last in a row it may bounce off.
+        const {ball, tell, shown, drawnAt, after, eastTouchedAt, southTouchedAt} =
+            await letGoIntoCorner(A_WALL, MOST_IN_A_ROW - 1);
         fly(ball, 1 + 0.7 * MAX_UNTOLD_BOUNCE_SECONDS);
         expect(dist(drawnAt(), southTouchedAt)).toBeLessThan(2 * PLACE_STEP);
         expect(bursts).toEqual([]);
@@ -708,7 +743,7 @@ describe("a cannon ball in a browser", () => {
 
         // The server's word of the bounce, as its ball was a moment after it, short of the second wall still.
         tell(stateOf(Vector3DUtil.add(eastTouchedAt, Vector3DUtil.scale(after, 0.1 * MAX_UNTOLD_BOUNCE_SECONDS)), after,
-            undefined, 1, true));
+            undefined, 1, MOST_IN_A_ROW));
         fly(ball, 0.3 * MAX_UNTOLD_BOUNCE_SECONDS + 0.1);
         expect(bursts).toHaveLength(1);
         expect(dist(bursts[0], southTouchedAt)).toBeLessThan(2 * PLACE_STEP);
@@ -716,9 +751,31 @@ describe("a cannon ball in a browser", () => {
         expect(bounced).toHaveLength(1);
     });
 
-    it("bounces off a block a mirror sends it to, though the last thing it bounced off before the mirror was a block too, " +
-        "and the server has yet to tell of either", async () => {
-        const {ball, shown, drawnAt, eastTouchedAt, southTouchedAt} = await letGoIntoCorner(A_MIRROR, true);
+    it.skipIf(MOST_IN_A_ROW < 2)("bounces off a block another sends it to, while it may, though the server has yet to tell " +
+        "of either, and shows neither again as its words come", async () => {
+        const {ball, tell, shown, after, eastTouchedAt, southTouchedAt} = await letGoIntoCorner(A_WALL, 0);
+        fly(ball, 1 + 0.7 * MAX_UNTOLD_BOUNCE_SECONDS);
+        expect(bounced).toHaveLength(2);
+        expect(dist(bounced[0].position, eastTouchedAt)).toBeLessThan(2 * PLACE_STEP);
+        expect(dist(bounced[1].position, southTouchedAt)).toBeLessThan(2 * PLACE_STEP);
+
+        // The word of the first, as its ball was short of the second wall still, which it then bounces off once more.
+        tell(stateOf(Vector3DUtil.add(eastTouchedAt, Vector3DUtil.scale(after, 0.1 * MAX_UNTOLD_BOUNCE_SECONDS)), after,
+            undefined, 1, 1));
+        fly(ball, 0.5 * MAX_UNTOLD_BOUNCE_SECONDS);
+        // And the word of the second.
+        const back = boosted({...after, z: -after.z});
+        tell(stateOf(Vector3DUtil.add(southTouchedAt, Vector3DUtil.scale(back, 0.2 * MAX_UNTOLD_BOUNCE_SECONDS)), back,
+            undefined, 2, 2));
+        fly(ball, 0.2 * MAX_UNTOLD_BOUNCE_SECONDS);
+        expect(bounced).toHaveLength(2);
+        expect(bursts).toEqual([]);
+        expect(shown.hidden).toBe(false);
+    });
+
+    it.skipIf(!BOUNCES_OFF_BLOCKS)("bounces off a block a mirror sends it to, though it had bounced off as many in a row as " +
+        "it may before the mirror, and the server has yet to tell of either", async () => {
+        const {ball, shown, drawnAt, eastTouchedAt, southTouchedAt} = await letGoIntoCorner(A_MIRROR, MOST_IN_A_ROW);
         fly(ball, 1 + 0.7 * MAX_UNTOLD_BOUNCE_SECONDS);
         expect(bounced).toHaveLength(2);
         expect(dist(bounced[0].position, eastTouchedAt)).toBeLessThan(2 * PLACE_STEP);
@@ -753,20 +810,20 @@ describe("a cannon ball in a browser", () => {
     it("is drawn again, and flies where the server has it, if the server tells of it flying after a burst was shown", async () => {
         const touching = placeWall();
         const from = {...touching, x: touching.x - 1};
-        const {ball, tell, shown, drawnAt} = await makeBall(from, EAST, true);
+        const {ball, tell, shown, drawnAt} = await makeBall(from, EAST, MOST_IN_A_ROW);
         flyUntil(ball, () => bursts.length > 0, flightTime(1));
         expect(shown.hidden).toBe(true);
 
         // The server's ball was turned aside just short of the wall.
         const told = {...touching, x: touching.x - 0.15};
         const turned = {x: 0, y: 0, z: -CANNON_BALL_SPEED};
-        tell(stateOf(told, turned, undefined, 0, true));
+        tell(stateOf(told, turned, undefined, 0, MOST_IN_A_ROW));
         const start = performance.now();
         expect(shown.hidden).toBe(false);
         fly(ball, 1);
         expect(dist(drawnAt(), Vector3DUtil.add(told, Vector3DUtil.scale(turned, secondsSince(start))))).toBeLessThan(0.06);
         // From then on it bursts on the server's word alone, whatever it meets here.
-        tell(stateOf(from, EAST, undefined, 0, true));
+        tell(stateOf(from, EAST, undefined, 0, MOST_IN_A_ROW));
         fly(ball, flightTime(2));
         expect(bursts).toHaveLength(1);
         expect(drawnAt().x).toBeGreaterThan(BLOCK_X);
@@ -774,7 +831,7 @@ describe("a cannon ball in a browser", () => {
 
     it(`takes a burst the server hasn't told of in ${MAX_UNCONFIRMED_SECONDS} seconds for none, and flies on`, async () => {
         const touching = placeWall();
-        const {ball, shown, drawnAt} = await makeBall({...touching, x: touching.x - 1}, EAST, true);
+        const {ball, shown, drawnAt} = await makeBall({...touching, x: touching.x - 1}, EAST, MOST_IN_A_ROW);
         flyUntil(ball, () => bursts.length > 0, flightTime(1));
         fly(ball, 0.8 * MAX_UNCONFIRMED_SECONDS);
         expect(shown.hidden).toBe(true);
@@ -786,7 +843,7 @@ describe("a cannon ball in a browser", () => {
 
     it("shows the server's burst as well as its own, where the two are far apart", async () => {
         const touching = placeWall();
-        const {ball, tell} = await makeBall({...touching, x: touching.x - 1}, EAST, true);
+        const {ball, tell} = await makeBall({...touching, x: touching.x - 1}, EAST, MOST_IN_A_ROW);
         flyUntil(ball, () => bursts.length > 0, flightTime(1));
         const elsewhere = {x: BLOCK_X + 6, y: FLIGHT_Y, z: 14};
         tell(stateOf(elsewhere, EAST, {hitObjectIds: []}));
@@ -929,8 +986,8 @@ describe("the user's pets near a cannon ball", () => {
     // None is played once its room is gone.
     afterEach(() => { roomChangedObservable.set(new RoomRuntimeMemory(room, {})); });
 
-    it("take fright as it is shown to bounce, and again as the server says it burst, each time from where it is; someone " +
-        "else's, which their browser plays, are told nothing here", async () => {
+    it.skipIf(!BOUNCES_OFF_BLOCKS)("take fright as it is shown to bounce, and again as the server says it burst, each time " +
+        "from where it is; someone else's, which their browser plays, are told nothing here", async () => {
         const {ball, tell} = await letGoAt(A_WALL);
         fly(ball, 1.1);
         expect(bounced).toHaveLength(1);

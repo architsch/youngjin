@@ -21,7 +21,7 @@ import ObjectTypeConfig from "./objectTypeConfig";
 
 // How many balls a new cannon comes with: it turns to scrap once it has fired the last. How many it fires in a row once
 // switched on, after which it switches itself off.
-export const CANNON_BALL_COUNT = 12;
+export const CANNON_BALL_COUNT = 20;
 export const CANNON_SHOTS_IN_A_ROW = 4;
 // How long a cannon rests once installed or switched on, before anything else, in seconds; then how long it waits,
 // as after each shot, before it turns to someone, a while picked at random between the two; and how long it stands

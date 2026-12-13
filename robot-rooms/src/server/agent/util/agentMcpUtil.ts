@@ -20,8 +20,8 @@ import { PLAYER_HEIGHT } from "../../../shared/object/types/objectTypeConfig/pla
 import { CANNON_BALL_COUNT, CANNON_FIRE_INTERVAL_SECONDS, CANNON_LOCK_SECONDS, CANNON_MAX_RANGE, CANNON_MIN_RANGE,
     CANNON_REST_SECONDS, CANNON_SHOTS_IN_A_ROW,
     CANNON_TURN_RATE } from "../../../shared/object/types/objectTypeConfig/cannonObjectTypeConfig";
-import { CANNON_BALL_BLAST_RADIUS, CANNON_BALL_BOUNCE_BOOST, CANNON_BALL_MAX_SPEED,
-    CANNON_BALL_SPEED } from "../../../shared/object/types/objectTypeConfig/cannonBallObjectTypeConfig";
+import { CANNON_BALL_BLAST_RADIUS, CANNON_BALL_BOUNCE_BOOST, CANNON_BALL_MAX_SPEED, CANNON_BALL_SPEED,
+    CANNON_BALL_VOXEL_BOUNCES_IN_A_ROW } from "../../../shared/object/types/objectTypeConfig/cannonBallObjectTypeConfig";
 import { HEARING_DISTANCE } from "../../../shared/object/util/helperBehaviorUtil";
 import MessageLinkUtil from "../../../shared/object/util/messageLinkUtil";
 import { DOLLAR_BILL_REACH } from "../../../shared/object/types/objectTypeConfig/dollarBillObjectTypeConfig";
@@ -169,9 +169,9 @@ Cannons fire at whoever is near, people and agents alike.
   aside. look lists the balls in the air under cannonBalls, with where each is and how many cells it goes a second.
   It bounces off all but people and pets, and flies on another way, faster: each bounce adds up to ${CANNON_BALL_BOOST_CELLS_A_SECOND} cells a
   second, to ${CANNON_BALL_MAX_CELLS_A_SECOND} at most. Look again to see where it goes.
-- A ball bursts on the person or pet it strikes. Off a block, the floor or the ceiling (and off a canvas, prop, lamp, fan,
-  label or door, as off the block it hangs on) it bounces only once in a row: it bursts on the second, unless it has
-  bounced off a mirror, a guide, a cannon, scrap or another ball in between.
+- A ball bursts on the person or pet it strikes. It bounces off blocks, the floor and the ceiling (and off a canvas, prop,
+  lamp, fan, label or door, as off the block it hangs on), but off no more than ${CANNON_BALL_VOXEL_BOUNCES_IN_A_ROW} in a row: it bursts on the next,
+  unless it has bounced off a mirror, a guide, a cannon, scrap or another ball in between.
   The burst throws everyone within ${CANNON_BLAST_CELLS} ${CANNON_BLAST_CELLS == 1 ? "cell" : "cells"} of where it struck hard, many cells across the room and up into the
   air (whats_new tells you with cannonBallHit if it threw you: look again to see where you are), and breaks nothing.
 - A ball that bursts on a block, the floor or the ceiling leaves a $1 bill there, and one that bursts on someone leaves
@@ -369,7 +369,7 @@ function buildServer(): McpServer
 {
     // Its tools and its prompt never change while it runs. Saying they might would let any client, with a key or
     // without, hold a stream open to wait for word of a change (subscriptions/listen).
-    const server = new McpServer({name: "robot-rooms", title: "Robot Rooms", version: "2.0.1", // The version server.json lists
+    const server = new McpServer({name: "robot-rooms", title: "Robot Rooms", version: "2.0.2", // The version server.json lists
             websiteUrl: URL_STATIC,
             icons: [{src: `${AddressUtil.getEnvDynamicURL()}/${AGENT_ICON_FILE}`, mimeType: "image/jpeg",
                 sizes: ["150x150"]}]},

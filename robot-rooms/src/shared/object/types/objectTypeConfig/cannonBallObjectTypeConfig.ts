@@ -11,6 +11,8 @@ export const CANNON_BALL_SPEED = 3;
 export const CANNON_BALL_MAX_WIND_SPEED = 6;
 export const CANNON_BALL_BOUNCE_BOOST = 3;
 export const CANNON_BALL_MAX_SPEED = 9;
+// How many voxel blocks a ball may bounce off in a row: it bursts on the next (see CannonBallState.voxelBouncesInARow).
+export const CANNON_BALL_VOXEL_BOUNCES_IN_A_ROW = 2;
 // The share of the push a fan's stream gives a body (see PhysicsForceUtil) that a ball takes, being heavy.
 export const CANNON_BALL_WIND_SHARE = 0.2;
 // How far from where a ball strikes its blast reaches, in world units.
@@ -23,8 +25,8 @@ export const CANNON_BLAST_LIFT_SPEED = 44;
 
 // A cannon's ball, which the server fires and flies (see CannonBallUtil): straight, with no weight, but for what a
 // fan's stream does to it. Nobody may touch it by any signal. It bounces off what it strikes, the faster for each
-// bounce, until it bursts, throwing the bodies its blast reaches and breaking nothing: on a body, or on the second
-// voxel block in a row (see CannonBallState.explodeOnNextVoxelHit).
+// bounce, until it bursts, throwing the bodies its blast reaches and breaking nothing: on a body, or on a voxel block
+// once it has bounced off as many in a row as it may.
 // It is no part of what is built, though the room's saves keep it (see ObjectTypeConfigMap.isStoredWithRoom).
 // Its collider is a sphere. Its place and speed are its CannonState (see CannonBallStateUtil), since it may fly past
 // what a transform holds.

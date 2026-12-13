@@ -20,11 +20,11 @@ An object anyone buys and sets down, which the server then plays: it fires balls
 - **Kept by the room's saves** as it stands, scrap included, so a reload or a restart goes on from there. At shutdown it keeps still.
 
 ## The ball
-- A non-persistent object only the server adds, moves or removes (`CannonBallUtil`), under the same key (`CannonBallStateUtil`): where it is, how it moves, how many times it has bounced and whether the next block bursts it, or that it burst and whom it threw. A room's saves keep it as it flies, like a bill.
+- A non-persistent object only the server adds, moves or removes (`CannonBallUtil`), under the same key (`CannonBallStateUtil`): where it is, how it moves, how many times it has bounced, and off how many blocks in a row, or that it burst and whom it threw. A room's saves keep it as it flies, like a bill.
 - **Flight**: straight and weightless, turned a little by a fan's stream, as a sphere swept through the room (`PhysicsSphereUtil`). The room's sides stop nothing: a ball goes out through a gap, and is taken away silently far outside.
-- **What it strikes** decides what becomes of it, with the one flag it carries (`CannonBallState.explodeOnNextVoxelHit`), unset as it is fired:
-  - **A block**, or the room's own floor or ceiling: with the flag unset it bounces and sets it, and with it set it bursts and leaves a bill (see [inventory.md](inventory.md)). What else hangs on a block (a picture, a lamp, a fan, a label, a door) stops no ball: the block behind it does.
-  - **An object spheres bounce off** (`ColliderConfig.bouncesSpheres`: a mirror, an NPC, a cannon, a cannon's or a pet's scrap) or **another ball**: it bounces and unsets the flag.
+- **What it strikes** decides what becomes of it, with the count it carries of the blocks it has bounced off in a row (`CannonBallState.voxelBouncesInARow`), none as it is fired:
+  - **A block**, or the room's own floor or ceiling: it bounces and counts one more, until the count is at its most (`CANNON_BALL_VOXEL_BOUNCES_IN_A_ROW`): then it bursts and leaves a bill (see [inventory.md](inventory.md)). What else hangs on a block (a picture, a lamp, a fan, a label, a door) stops no ball: the block behind it does.
+  - **An object spheres bounce off** (`ColliderConfig.bouncesSpheres`: a mirror, an NPC, a cannon, a cannon's or a pet's scrap) or **another ball**: it bounces, and the count starts over.
   - **A body** (a player, a pet): it bursts, and leaves no bill.
 - **Bouncing**:
   - Off a block, a cannon or scrap as off a solid box, by the way out of it where the two touch: aslant at an edge or a corner.

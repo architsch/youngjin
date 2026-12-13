@@ -7,15 +7,15 @@ import { ObjectMetadataKeyEnumMap } from "../types/objectMetadataKey";
 import { CANNON_BALL_MAX_SPEED, CANNON_BALL_VANISH_DISTANCE } from "../types/objectTypeConfig/cannonBallObjectTypeConfig";
 
 // Character positions in the stored string (see StringUtil). The first is the key's switch, which a ball has none of
-// (see CannonStateUtil.merge); each coordinate takes two, and after its velocity come its bounces and whether the next
-// voxel hit bursts it (none and no, in a string that ends before them). Never reorder. A burst ball, which no save ever
-// holds, keeps in its velocity's place whom it struck (their place in the list of those it threw, counted from 1, or 0
-// for nobody), the way that throws them, in two characters, and then that list.
+// (see CannonStateUtil.merge); each coordinate takes two, and after its velocity come its bounces and how many of the
+// last were off voxel blocks in a row (none, in a string that ends before them). Never reorder. A burst ball, which no
+// save ever holds, keeps in its velocity's place whom it struck (their place in the list of those it threw, counted
+// from 1, or 0 for nobody), the way that throws them, in two characters, and then that list.
 const BURST_CHAR_INDEX = 1;
 const POS_CHAR_INDEX = 2;
 const VEL_CHAR_INDEX = 8;
 const BOUNCES_CHAR_INDEX = 14;
-const EXPLODE_NEXT_CHAR_INDEX = 15;
+const VOXEL_BOUNCES_CHAR_INDEX = 15;
 const STRUCK_CHAR_INDEX = 8;
 const STRUCK_HEADING_CHAR_INDEX = 9;
 const HIT_IDS_CHAR_INDEX = 11;
@@ -33,9 +33,9 @@ const MAX_STORED_SPEED = CANNON_BALL_MAX_SPEED + 2;
 const AXES: {axis: "x" | "y" | "z", max: number}[] = [{axis: "x", max: MAX_ROOM_X}, {axis: "y", max: MAX_ROOM_Y},
     {axis: "z", max: MAX_ROOM_Z}];
 
-// Encodes and decodes a cannon ball's state: where it is, how it moves, how many times it has bounced and whether the
-// next voxel hit bursts it, or, once it has burst, where it burst, whom its blast threw, and which of them it struck,
-// thrown which way. Decoding is total.
+// Encodes and decodes a cannon ball's state: where it is, how it moves, how many times it has bounced, and off how many
+// voxel blocks in a row, or, once it has burst, where it burst, whom its blast threw, and which of them it struck, thrown
+// which way. Decoding is total.
 const CannonBallStateUtil =
 {
     // A count of bounces after one more, which starts over past what a character holds.
@@ -71,9 +71,9 @@ const CannonBallStateUtil =
         const struck = (struckObjectId == undefined) ? undefined : {objectId: struckObjectId,
             heading: StringUtil.convertVisibleASCIIPairToNumber(state, STRUCK_HEADING_CHAR_INDEX, -Math.PI, Math.PI, 0)};
         const bounces = exploded ? 0 : StringUtil.convertVisibleASCIIToRawNumber(state, BOUNCES_CHAR_INDEX, 0);
-        const explodeOnNextVoxelHit = !exploded
-            && StringUtil.convertVisibleASCIIToRawNumber(state, EXPLODE_NEXT_CHAR_INDEX, 0) != 0;
-        return {pos, vel, exploded, hitObjectIds, struck, bounces, explodeOnNextVoxelHit};
+        const voxelBouncesInARow = exploded ? 0
+            : StringUtil.convertVisibleASCIIToRawNumber(state, VOXEL_BOUNCES_CHAR_INDEX, 0);
+        return {pos, vel, exploded, hitObjectIds, struck, bounces, voxelBouncesInARow};
     },
     encode: (state: CannonBallState): string =>
     {
@@ -94,7 +94,7 @@ const CannonBallStateUtil =
         return head + AXES.map(({axis}) =>
             StringUtil.convertNumberToVisibleASCIIPair(state.vel[axis], -MAX_STORED_SPEED, MAX_STORED_SPEED)).join("")
             + StringUtil.convertRawNumberToVisibleASCII(state.bounces % BOUNCE_COUNT_SPAN)
-            + StringUtil.convertRawNumberToVisibleASCII(state.explodeOnNextVoxelHit ? 1 : 0);
+            + StringUtil.convertRawNumberToVisibleASCII(Math.min(state.voxelBouncesInARow, MAX_RAW));
     },
     getObjectState: (obj: AddObjectSignal): CannonBallState =>
     {

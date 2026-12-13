@@ -589,19 +589,19 @@ suggest from it.
     **Since 2026-11-24 the list puts first the servers that link back to Glama.** A notice it leaves on waiting pull
     requests asks for Glama's score badge on "your website or README", or "A plain link to" the server's Glama
     page, then a mention of it in the pull request's description ("Already linked? Just say so in the
-    description"). It merged eleven pull requests from 11-22 to 11-26, each within days of being opened; 3,841 were
-    open on 2026-11-30, this one among them. The link is a change to the README or the site, so his decision: he
-    chose a plain link in the game's README (2026-11-30; in the working tree, uncommitted). Once it is on GitHub, the
-    pull request's description gets one line saying so. Both done on 2026-11-30 (d8fd74c3). On 2026-12-03 the pull
-    request still waited (4,261 open; one merged since 11-30). On 2026-12-09 it still waited, mergeable, while the
-    list merged again: #7024 on 12-03, four more from 12-07 to 12-09.
+    description"). It goes back to waiting ones in sweeps: on 11-26, two days after the notice, it merged 18 at once,
+    16 of them opened before it (from 10-01 on); eight of those had answered it in their description, six with no
+    comment. (Search by merge date: `gh pr list --state merged` orders by opening date, and hid them from an earlier
+    run.) The link is a change to the README or the site, so his decision: he chose a plain link in the game's README,
+    and the description said so, both on 2026-11-30 (d8fd74c3), after that sweep.
     **Since 2026-12-11 the link back is a condition, and the README no longer counts.** Its bot on this pull request:
     "We only merge PRs that show your website links back to your Glama listing.", by a link to
     `https://glama.ai/mcp/connectors/net.thingspool/robot-rooms` on a page of his website, with that page's address
-    in the description; "A GitHub README or the Glama page itself doesn't count." Others are merged within minutes
-    again (5,448 open on 2026-12-13). The natural place is the game page's line on the MCP Registry, in
-    `public/RobotRooms/source.txt`, which is his alone: he was told on 2026-12-13. Once the page is live with it, one
-    line in the description names `https://thingspool.net/RobotRooms/page.html`.
+    in the description; "A GitHub README or the Glama page itself doesn't count." Both met on 2026-12-13: he put the
+    link into the game page's source himself, and the description names `https://thingspool.net/RobotRooms/page.html`.
+    The bot leaves that notice once on every entry and never looks for the link, so whoever merges does. New pull
+    requests that name a page of their own site go in within about an hour (14 since 12-09; 5,452 open on
+    2026-12-13); a waiting one depends on the next sweep. **Verified:** 2026-12-13.
   - **sylviangth/awesome-remote-mcp-servers** (MindPal's "Awesome Hosted MCP Servers"; 84 stars, 435 forks, 259
     servers; not punkpeye's list of the same name): hosted servers only, "Both free and commercial services are
     welcome", "No promotional language". An entry goes at the bottom of one category, `#### [Name](official URL)`
