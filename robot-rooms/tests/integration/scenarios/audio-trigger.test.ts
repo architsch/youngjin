@@ -456,9 +456,9 @@ describe("a cannon's own sounds", () => {
         const params = makeObject("Cannon");
         params.transform = new ObjectTransform({...AT}, facing, {x: 1, y: 1, z: 1});
         const state = CannonStateUtil.getObjectState(params);
-        // Its barrel and counters are its composer's, which plays no part here.
+        // Its barrel and counters are its composer's, and its sleep its emitter's, which play no part here.
         const cannon = Object.assign(Object.create(CannonGameObject.prototype), {params, components: {},
-            obj: new THREE.Object3D(), instancedMeshComposer: {getParts: () => [], redrawParts() {}},
+            obj: new THREE.Object3D(), instancedMeshComposer: {getParts: () => [], redrawParts() {}}, particleEmitter: {clear() {}},
             state, shownAim: CannonStateUtil.getShownAim(state, facing, 0), turnSoundSecondsLeft: 0}) as CannonGameObject;
         // As the server tells of it: what it now is, under its one key.
         const tell = (change: Partial<CannonState>) => {

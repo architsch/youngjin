@@ -6,11 +6,15 @@ import Geometry3DUtil from "../../../../shared/math/util/geometry3DUtil";
 import ParticleEffectConfig from "./particleEffectConfig";
 import ParticleColorUtil from "../util/particleColorUtil";
 
+let latestId = 0;
+
 // A continuous emitter (see ParticleSystem.createEmitter). Its owner sets its pose and levels when they
 // change; ParticleSystem spawns from it each frame while it is in view. The effect's frame is its
 // forward direction and the in-plane axes a face gives it (see Geometry3DUtil.getFacingBasis).
 export default class ParticleEmitterHandle
 {
+    // Tells its particles from any other's (see ParticleSystem.clearEmitter).
+    readonly id = ++latestId;
     readonly effect: string;
     readonly config: ParticleEffectConfig;
     readonly position = new THREE.Vector3();

@@ -58,6 +58,9 @@ export const objectCollectedObservable = new Observable<AddObjectSignal>();
 // A cannon firing a ball: where its barrel's mouth is, and the way it points.
 export const cannonFiredObservable = new Observable<{position: Vec3, direction: Vec3}>();
 
+// A cannon switched on or off by someone, never by itself: where its middle is, and which it is now.
+export const cannonSwitchedObservable = new Observable<{position: Vec3, on: boolean}>();
+
 // A cannon turning to scrap, its last ball fired: where its middle is.
 export const cannonScrappedObservable = new Observable<{position: Vec3}>();
 

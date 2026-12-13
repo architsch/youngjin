@@ -9,7 +9,7 @@
  * turned and given other values, a block taken down with what hung on it; a single-player room sending
  * nothing; where each step leaves the selection; selections by a click or a movement key undone and
  * redone, in their order among the edits; and an object that costs dollars, whose adding and removal
- * (a working one's, by an admin, too) are no part of the history, though a throw of its switch is.
+ * (a working one's, by an admin, too) are no part of the history.
  * Browser-bound client modules are stubbed; the room, the rules, the managers, the gizmos, the object
  * tools, the click path and the key steps run for real. The face tools' own handlers are private to their
  * components, so their sequences are mirrored here.
@@ -1676,26 +1676,6 @@ describe("an object that costs dollars", () => {
         expect(textureAt(SOUTH_FACE)).toBe(9);
         expect(room.objectById[cannonId]).toBeDefined();
         expect(sentSignals().map(([kind]) => kind)).toEqual(["texture"]);
-    });
-
-    it("has a throw of its switch undone and redone as the switch alone, whatever the server has told of it since", async () => {
-        const cannonId = await standObject(cannonTypeIndex, CANNON_POS, UP, {...UNIT_VEC3}, switched(true));
-        ObjectEditUtil.trySetObjectMetadata(await select(cannonId), STATE_KEY, CannonStateUtil.encodeSwitch(false));
-        expect(stateOf(cannonId).on).toBe(false);
-        expect(sentSignals()).toEqual([["metadata", cannonId, STATE_KEY, CannonStateUtil.encodeSwitch(false)]]);
-        // The server's word since: it had fired by then, and stands turned another way.
-        const told = CannonStateUtil.encode({...CannonStateUtil.decode(""), ballsLeft: 7, aim: {yaw: 2, pitch: 0.1}});
-        expect(ClientObjectManager.setObjectMetadata(cannonId, STATE_KEY, told, false)).toBe(true);
-        expect(stateOf(cannonId)).toMatchObject({on: false, ballsLeft: 7});
-
-        expect(await ClientEventHistoryUtil.undo()).toBe("done");
-        expect(stateOf(cannonId)).toMatchObject({on: true, ballsLeft: 7});
-        expect(stateOf(cannonId).aim.yaw).toBeCloseTo(2, 2);
-        expect(sentSignals()).toEqual([["metadata", cannonId, STATE_KEY, CannonStateUtil.encodeSwitch(true)]]);
-
-        expect(await ClientEventHistoryUtil.redo()).toBe("done");
-        expect(stateOf(cannonId)).toMatchObject({on: false, ballsLeft: 7});
-        expect(sentSignals()).toEqual([["metadata", cannonId, STATE_KEY, CannonStateUtil.encodeSwitch(false)]]);
     });
 
     it("is taken away by its tools for an admin alone while it works, and for anyone once it is scrap", async () => {

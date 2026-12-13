@@ -51,6 +51,13 @@ export default class ParticleEmitter extends GameObjectComponent
         this.refresh();
     }
 
+    // Takes what it has let out so far out of the air (see ParticleSystem.clearEmitter).
+    clear(): void
+    {
+        if (this.handle != undefined)
+            ParticleSystem.clearEmitter(this.handle);
+    }
+
     private refresh(): void
     {
         const descriptor = this.resolveDescriptor();

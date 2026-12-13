@@ -37,7 +37,8 @@ export default class ParticleBatch
     private readonly slotLive: Uint8Array;
     private readonly ring: ParticleRingAllocator;
     private readonly deathTimes: Float32Array; // per ring entry
-    private readonly dirtySlots: number[] = [];
+    private readonly emitterIds: Int32Array; // per ring entry
+    private readonly dirtySlots: number[] = []; // and ring entries ended early, after the slots as in the buffer
     private readonly rangesTemp: {start: number, count: number}[] = [];
     private mesh: THREE.Mesh | undefined;
     private numLiveSlots = 0;
@@ -58,6 +59,7 @@ export default class ParticleBatch
         this.slotLive = new Uint8Array(slotCapacity);
         this.ring = new ParticleRingAllocator(ringCapacity);
         this.deathTimes = new Float32Array(ringCapacity).fill(-Infinity);
+        this.emitterIds = new Int32Array(ringCapacity);
     }
 
     async load(): Promise<void>
@@ -151,6 +153,7 @@ export default class ParticleBatch
             ++this.numOverwrites;
         const deathTime = spawn.spawnTime + spawn.lifetime;
         this.deathTimes[index] = deathTime;
+        this.emitterIds[index] = spawn.emitterId;
         this.latestDeathTime = Math.max(this.latestDeathTime, deathTime);
 
         const d = this.data;
@@ -172,6 +175,19 @@ export default class ParticleBatch
         d[o + 14] = spawn.timeScale;
         d[o + 15] = 0;
         return true;
+    }
+
+    // Ends what one emitter has in flight: given no life, it is drawn no more.
+    endParticlesOf(emitterId: number, time: number): void
+    {
+        for (let i = 0; i < this.ringCapacity; ++i)
+        {
+            if (this.emitterIds[i] != emitterId || this.deathTimes[i] <= time)
+                continue;
+            this.deathTimes[i] = -Infinity;
+            this.data[(this.slotCapacity + i) * FLOATS_PER_INSTANCE + 7] = 0;
+            this.markSlotDirty(this.slotCapacity + i);
+        }
     }
 
     // Stale entries past the high-water mark are never drawn, and new ones overwrite them.

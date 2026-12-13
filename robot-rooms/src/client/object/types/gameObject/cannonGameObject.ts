@@ -1,10 +1,13 @@
 import * as THREE from "three";
 import GameObject from "./gameObject";
+import App from "../../../app";
+import Vec3 from "../../../../shared/math/types/vec3";
 import AddObjectSignal from "../../../../shared/object/types/addObjectSignal";
 import CannonAim from "../../../../shared/object/types/cannonAim";
 import { CannonPhaseEnumMap } from "../../../../shared/object/types/cannonPhase";
 import CannonState from "../../../../shared/object/types/cannonState";
 import { ObjectMetadataKey, ObjectMetadataKeyEnumMap } from "../../../../shared/object/types/objectMetadataKey";
+import SetObjectMetadataSignal from "../../../../shared/object/types/setObjectMetadataSignal";
 import { CANNON_TURN_RATE } from "../../../../shared/object/types/objectTypeConfig/cannonObjectTypeConfig";
 import CannonAimUtil from "../../../../shared/object/util/cannonAimUtil";
 import CannonStateUtil from "../../../../shared/object/util/cannonStateUtil";
@@ -12,10 +15,13 @@ import QuarterTurnsUtil from "../../../../shared/object/util/quarterTurnsUtil";
 import CannonCompositionUtil from "../../../../shared/graphics/mesh/composition/util/cannonCompositionUtil";
 import PhysicsColliderStateUtil from "../../../../shared/physics/util/physicsColliderStateUtil";
 import InstancedMeshComposer from "../../components/instancedMeshComposer";
+import ParticleEmitter from "../../components/particleEmitter";
 import AudioManager from "../../../audio/audioManager";
 import SpatialAudioVoice from "../../../audio/types/spatialAudioVoice";
 import GraphicsManager from "../../../graphics/graphicsManager";
-import { cannonFiredObservable, cannonScrappedObservable } from "../../../system/clientObservables";
+import { cannonFiredObservable, cannonScrappedObservable,
+    cannonSwitchedObservable } from "../../../system/clientObservables";
+import RoomEditUtil from "../../../system/util/roomEditUtil";
 
 // Its gears, heard from its pivot, from farther off than it fires, while it turns to aim at someone, by more than
 // this many radians, and for this long after the last frame it did, in seconds, so that a wait for the server's next
@@ -42,11 +48,13 @@ const cameraPositionTemp = new THREE.Vector3();
 // A cannon, which the server plays (see CannonUtil): all this does is show what its state says. The barrel turns to
 // where the state has it aim, at the rate the server turns it, so that an aim told in steps shows as one turn; the
 // counters show the balls left, red and blinking when few are, dimmer the farther off the camera is; a ball fewer is a
-// shot, told to whatever shows and sounds one. Its sleep, while switched off, is its ParticleEmitter's. Told it is
-// scrap, it lies wrecked from then on, which is told once too, and shows nothing more but the turns it is given.
+// shot, told to whatever shows and sounds one, as is its switch thrown by someone, and not its switching itself off. Its
+// sleep, while switched off, is its ParticleEmitter's. Told it is scrap, it lies wrecked from then on, which is told once
+// too, and shows nothing more but the turns it is given.
 export default class CannonGameObject extends GameObject
 {
     private instancedMeshComposer: InstancedMeshComposer;
+    private particleEmitter: ParticleEmitter;
     private state: CannonState;
     private shownAim: CannonAim;
     private turnSound: SpatialAudioVoice | undefined;
@@ -61,7 +69,8 @@ export default class CannonGameObject extends GameObject
         this.instancedMeshComposer = this.components.instancedMeshComposer as InstancedMeshComposer;
         if (!this.instancedMeshComposer)
             throw new Error("CannonGameObject requires InstancedMeshComposer component");
-        if (!this.components.particleEmitter)
+        this.particleEmitter = this.components.particleEmitter as ParticleEmitter;
+        if (!this.particleEmitter)
             throw new Error("CannonGameObject requires ParticleEmitter component");
 
         this.state = CannonStateUtil.getObjectState(params);
@@ -74,6 +83,18 @@ export default class CannonGameObject extends GameObject
         await super.onDespawn();
     }
 
+    // What a click on it in play mode does (see PlayModeClickCallbackMap), whoever clicks: switches it on if it is off, and
+    // off if it is on. It is played with, not edited, so no undo takes it back. Scrap, which has no switch, refuses it.
+    throwSwitch(): void
+    {
+        const room = App.getCurrentRoom();
+        if (room != undefined)
+        {
+            void RoomEditUtil.make(room, new SetObjectMetadataSignal(room.id, this.params.objectId,
+                ObjectMetadataKeyEnumMap.CannonState, CannonStateUtil.encodeSwitch(!this.state.on)));
+        }
+    }
+
     onSetMetadata(key: ObjectMetadataKey, value: string)
     {
         super.onSetMetadata(key, value);
@@ -82,7 +103,7 @@ export default class CannonGameObject extends GameObject
         if (key !== ObjectMetadataKeyEnumMap.CannonState)
             return;
 
-        const ballsBefore = this.state.ballsLeft;
+        const {on: wasOn, ballsLeft: ballsBefore} = this.state;
         const wasScrap = this.isScrap();
         this.state = CannonStateUtil.getObjectState(this.params);
         if (this.isScrap())
@@ -91,6 +112,11 @@ export default class CannonGameObject extends GameObject
                 this.turnToScrap();
             return;
         }
+        // Awake, it has none of its sleep left in the air, which the word for its switch would show over.
+        if (this.state.on && !wasOn)
+            this.particleEmitter.clear();
+        if (this.state.on != wasOn && CannonStateUtil.isSwitchThrow(value))
+            cannonSwitchedObservable.set({position: this.getMiddle(), on: this.state.on});
         if (this.state.ballsLeft == ballsBefore)
             return;
         // It fires the way the server has it aimed, wherever its barrel had got to here.
@@ -168,9 +194,7 @@ export default class CannonGameObject extends GameObject
         this.setTurnSound(false);
         this.turnSoundSecondsLeft = 0;
         this.pose();
-        const {objectTypeIndex, transform} = this.params;
-        cannonScrappedObservable.set({position:
-            PhysicsColliderStateUtil.getObjectColliderState(objectTypeIndex, transform)?.hitbox.center ?? transform.pos});
+        cannonScrappedObservable.set({position: this.getMiddle()});
     }
 
     private pose(): void
@@ -206,5 +230,12 @@ export default class CannonGameObject extends GameObject
     private getPivot()
     {
         return CannonAimUtil.getPivot(this.params.transform.pos, this.params.transform.dir);
+    }
+
+    // The middle of the box it is solid as.
+    private getMiddle(): Vec3
+    {
+        const {objectTypeIndex, transform} = this.params;
+        return PhysicsColliderStateUtil.getObjectColliderState(objectTypeIndex, transform)?.hitbox.center ?? transform.pos;
     }
 }

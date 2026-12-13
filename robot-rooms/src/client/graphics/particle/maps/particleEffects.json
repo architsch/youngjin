@@ -114,6 +114,68 @@
                 }
             ]
         },
+        "cannonSwitchOn": {
+            "note": "A cannon someone switched on: \"ON\" in green light, popping up over it, rising a little and quickly gone, never wider than the cannon, its glow included (see SWITCH_WORD_LIFT in ParticleTriggerUtil for where, and SWITCH_WORD_RISE for how far it rises). Both layers fly alike, turned upright by their motion. The glow is a deeper green than the letters and covers more than it adds, so that it shows against a light wall too.",
+            "layers": [
+                {
+                    "sprite": "switchOnGlow",
+                    "additiveness": 0.25,
+                    "orientation": "velocity",
+                    "burst": 1,
+                    "speed": [1.2, 1.2],
+                    "lifetime": [0.95, 0.95],
+                    "size": [1, 1],
+                    "drag": 4,
+                    "sizeCurve": [0.5, 1, 0.9, 0.9, 0.9, 0.9],
+                    "alphaCurve": [1, 1, 1, 0.9, 0.4, 0],
+                    "colorCurve": ["#00b83a"]
+                },
+                {
+                    "sprite": "switchOn",
+                    "additiveness": 0.15,
+                    "orientation": "velocity",
+                    "burst": 1,
+                    "speed": [1.2, 1.2],
+                    "lifetime": [0.95, 0.95],
+                    "size": [1, 1],
+                    "drag": 4,
+                    "sizeCurve": [0.5, 1, 0.9, 0.9, 0.9, 0.9],
+                    "alphaCurve": [1, 1, 1, 0.9, 0.4, 0],
+                    "colorCurve": ["#54ff8e"]
+                }
+            ]
+        },
+        "cannonSwitchOff": {
+            "note": "A cannon someone switched off: \"OFF\" in red light, as \"ON\" is in green. One that switches itself off plays nothing.",
+            "layers": [
+                {
+                    "sprite": "switchOffGlow",
+                    "additiveness": 0.25,
+                    "orientation": "velocity",
+                    "burst": 1,
+                    "speed": [1.2, 1.2],
+                    "lifetime": [0.95, 0.95],
+                    "size": [1, 1],
+                    "drag": 4,
+                    "sizeCurve": [0.5, 1, 0.9, 0.9, 0.9, 0.9],
+                    "alphaCurve": [1, 1, 1, 0.9, 0.4, 0],
+                    "colorCurve": ["#c80000"]
+                },
+                {
+                    "sprite": "switchOff",
+                    "additiveness": 0.15,
+                    "orientation": "velocity",
+                    "burst": 1,
+                    "speed": [1.2, 1.2],
+                    "lifetime": [0.95, 0.95],
+                    "size": [1, 1],
+                    "drag": 4,
+                    "sizeCurve": [0.5, 1, 0.9, 0.9, 0.9, 0.9],
+                    "alphaCurve": [1, 1, 1, 0.9, 0.4, 0],
+                    "colorCurve": ["#ff5c4f"]
+                }
+            ]
+        },
         "cannonFire": {
             "note": "A cannon firing: a flash at its barrel's mouth, a burst of fire and a few hot sparks shot out the way it points, and smoke blown after them.",
             "layers": [

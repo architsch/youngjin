@@ -14,10 +14,12 @@ const ATLAS_COLS = 16;
 const ATLAS_ROWS = 8;
 // Every drawing stays this far inside its frame, so mipmaps never blend neighbouring sprites together.
 const GUTTER = 3;
-// "+$1" by the width of its frame, which leaves room at the sides for its glow.
+// Words by the width of their frame, which leaves room at the sides for their glow: "+$1", and "ON" and "OFF", as large
+// as each other.
 const DOLLAR_GAIN_FONT_SIZE = 0.44;
-const DOLLAR_GAIN_GLOW_BLUR = 0.09;
-const DOLLAR_GAIN_GLOW_PASSES = 3;
+const SWITCH_FONT_SIZE = 0.38;
+const WORD_GLOW_BLUR = 0.09;
+const WORD_GLOW_PASSES = 3;
 // A sleeper's "Z" and the dark edge around it, by the width of its frame.
 const SLEEP_Z_FONT_SIZE = 0.8;
 const SLEEP_Z_EDGE_WIDTH = 0.1;
@@ -40,9 +42,13 @@ const SPRITE_ENTRIES: SpriteEntry[] = [
     {id: "streak", frameCols: 1, frameRows: 2, frames: 1, draw: drawStreak},
     {id: "flame", frameCols: 1, frameRows: 2, frames: 4, draw: drawFlame},
     {id: "fanBlades", frameCols: 4, frameRows: 4, frames: 1, draw: drawFanBlades},
-    {id: "dollarGain", frameCols: 4, frameRows: 4, frames: 1, draw: drawDollarGain},
-    {id: "dollarGainGlow", frameCols: 4, frameRows: 4, frames: 1, draw: drawDollarGainGlow},
+    {id: "dollarGain", frameCols: 4, frameRows: 4, frames: 1, draw: wordDrawing("+$1", DOLLAR_GAIN_FONT_SIZE)},
+    {id: "dollarGainGlow", frameCols: 4, frameRows: 4, frames: 1, draw: wordGlowDrawing("+$1", DOLLAR_GAIN_FONT_SIZE)},
     {id: "sleepZ", frameCols: 2, frameRows: 2, frames: 1, draw: drawSleepZ},
+    {id: "switchOn", frameCols: 4, frameRows: 4, frames: 1, draw: wordDrawing("ON", SWITCH_FONT_SIZE)},
+    {id: "switchOnGlow", frameCols: 2, frameRows: 2, frames: 1, draw: wordGlowDrawing("ON", SWITCH_FONT_SIZE)},
+    {id: "switchOff", frameCols: 4, frameRows: 4, frames: 1, draw: wordDrawing("OFF", SWITCH_FONT_SIZE)},
+    {id: "switchOffGlow", frameCols: 2, frameRows: 2, frames: 1, draw: wordGlowDrawing("OFF", SWITCH_FONT_SIZE)},
 ];
 
 const spriteById: {[id: string]: ParticleAtlasSprite} = {};
@@ -164,23 +170,31 @@ function drawRing(ctx: CanvasRenderingContext2D, width: number, height: number)
     ctx.fillRect(0, 0, width, height);
 }
 
-// "+$1" across the middle of its frame, as a square frame has it.
-function drawDollarGain(ctx: CanvasRenderingContext2D, width: number, height: number)
+// A word across the middle of its frame, as a square frame has it.
+function wordDrawing(word: string, fontSize: number): SpriteEntry["draw"]
 {
-    ctx.font = `bold ${Math.round(DOLLAR_GAIN_FONT_SIZE * width)}px Arial, Helvetica, sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = "rgb(255,255,255)";
-    ctx.fillText("+$1", 0.5 * width, 0.5 * height);
+    return (ctx, width, height) =>
+    {
+        ctx.font = `bold ${Math.round(fontSize * width)}px Arial, Helvetica, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "rgb(255,255,255)";
+        ctx.fillText(word, 0.5 * width, 0.5 * height);
+    };
 }
 
-// The same, spread out into the light around it, which the drawing over it stays sharp within.
-function drawDollarGainGlow(ctx: CanvasRenderingContext2D, width: number, height: number)
+// The same, spread out into the light around it, which the drawing over it stays sharp within. Soft enough for a
+// smaller frame than the word's.
+function wordGlowDrawing(word: string, fontSize: number): SpriteEntry["draw"]
 {
-    ctx.shadowColor = "rgb(255,255,255)";
-    ctx.shadowBlur = DOLLAR_GAIN_GLOW_BLUR * width;
-    for (let pass = 0; pass < DOLLAR_GAIN_GLOW_PASSES; ++pass)
-        drawDollarGain(ctx, width, height);
+    const draw = wordDrawing(word, fontSize);
+    return (ctx, width, height, frame) =>
+    {
+        ctx.shadowColor = "rgb(255,255,255)";
+        ctx.shadowBlur = WORD_GLOW_BLUR * width;
+        for (let pass = 0; pass < WORD_GLOW_PASSES; ++pass)
+            draw(ctx, width, height, frame);
+    };
 }
 
 // A "Z" filling its frame, dark at its edge so that it shows against a light wall as against a dark one.

@@ -29,7 +29,7 @@ A restricted zone is a **volume kept for a user**: a box of the room's blocks (s
 Inside a zone, anyone but its user and the superuser may not:
 - add, remove or move voxel blocks;
 - repaint faces, except the faces the zone ends at, on any of its six sides;
-- add, move (into or out of the zone) or remove persistent objects, or change what they show. Objects attached to the faces the zone ends at are outside the zone.
+- add, move (into or out of the zone) or remove persistent objects, or change what they show. Objects attached to the faces the zone ends at are outside the zone. What is played with rather than edited is anyone's even there: a [cannon](cannon.md)'s switch (`ObjectMetadataEntry.allowedInRestrictedZones`).
 
 A zone that reaches the bottom or the top of the room takes in the room's own floor or ceiling there. Volumes are never held by a zone: who may edit one is their own type's rule.
 

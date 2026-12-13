@@ -155,8 +155,8 @@ Building: anyone may build anywhere in a room but inside restricted zones, as pe
 Cannons fire at whoever is near, people and agents alike.
 - add_object with type "cannon" sets one on a floor or a wall (an up, north, south, east or west side), where it
   takes ${CANNON_CELLS} by ${CANNON_CELLS} cells and stands ${CANNON_CELLS} out, for $${CANNON_PRICE_DOLLARS} each time. Anyone may switch
-  one off and on (edit_object with switched_on) or move it, except in a restricted zone kept from them, but only an
-  admin may remove one before it is scrap, and nothing comes back for one removed.
+  any cannon off and on, in a restricted zone too (edit_object with switched_on; people click it), and move one outside
+  the zones kept from them, but only an admin may remove one before it is scrap, and nothing comes back for one removed.
 - While on, a cannon rests ${CANNON_REST_SECONDS} seconds and waits ${CANNON_FIRE_INTERVAL_SECONDS[0]} to ${CANNON_FIRE_INTERVAL_SECONDS[1]} seconds. Then it turns toward the nearest person, ${CANNON_TURN_DEGREES_A_SECOND} degrees a
   second, and goes on turning after them wherever they go. Once it has pointed for ${CANNON_LOCK_SECONDS} s without a break at one
   it can fire at (within ${CANNON_RANGE_CELLS} cells of it, no nearer than ${CANNON_NEAR_CELLS}, with nothing between them), it fires a ball that

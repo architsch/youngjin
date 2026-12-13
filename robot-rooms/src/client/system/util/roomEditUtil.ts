@@ -24,7 +24,6 @@ import { ObjectMetadataKey, ObjectMetadataKeyEnumMap } from "../../../shared/obj
 import ObjectUpdateUtil from "../../../shared/object/util/objectUpdateUtil";
 import ObjectTypeConfigMap from "../../../shared/object/maps/objectTypeConfigMap";
 import LabelTextUtil from "../../../shared/object/util/labelTextUtil";
-import CannonStateUtil from "../../../shared/object/util/cannonStateUtil";
 import AddVoxelBlockSignal from "../../../shared/voxel/types/update/addVoxelBlockSignal";
 import RemoveVoxelBlockSignal from "../../../shared/voxel/types/update/removeVoxelBlockSignal";
 import SetVoxelQuadTextureSignal from "../../../shared/voxel/types/update/setVoxelQuadTextureSignal";
@@ -99,7 +98,7 @@ const RoomEditUtil =
     },
 
     // Makes one edit as the user's own and enters nothing in the history, for an edit no undo is to take back (see
-    // RestrictedZonePlanUtil). Resolves to whether it took.
+    // RestrictedZonePlanUtil, CannonGameObject.throwSwitch). Resolves to whether it took.
     make: (room: Room, signal: EncodableData): Promise<boolean> => make(room, signal),
 }
 
@@ -337,9 +336,6 @@ function getVoxelBlockAddSignal(room: Room, quadIndex: number): AddVoxelBlockSig
 // which for an ink is no palette position that writing nothing would give (see LabelTextUtil.getColorIndex).
 function getRestorableValue(obj: AddObjectSignal, metadataKey: ObjectMetadataKey): string
 {
-    // Of a cannon's state, its switch alone is its user's to set (see CannonStateUtil.merge).
-    if (metadataKey == ObjectMetadataKeyEnumMap.CannonState)
-        return CannonStateUtil.encodeSwitch(CannonStateUtil.getObjectState(obj).on);
     const stored = obj.metadata[metadataKey]?.str;
     if (stored != undefined)
         return stored;

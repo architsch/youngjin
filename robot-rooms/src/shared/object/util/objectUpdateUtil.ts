@@ -222,9 +222,13 @@ const ObjectUpdateUtil =
         if (!userMaySetMetadata(user, room, obj, signal))
             return false;
 
-        // Metadata edits are also zone-restricted (a picture's content is part of that stretch of room).
-        if (RestrictedZoneUtil.blocksObjectEdit(user, room, obj.objectTypeIndex, obj.transform))
+        // Metadata edits are also zone-restricted (a picture's content is part of that stretch of room), but for what
+        // is no edit of the room (see ObjectMetadataEntry.allowedInRestrictedZones).
+        if (!ObjectMetadataEntryMap.allowedInRestrictedZones(signal.metadataKey)
+            && RestrictedZoneUtil.blocksObjectEdit(user, room, obj.objectTypeIndex, obj.transform))
+        {
             return false;
+        }
 
         // A transform sent along is checked as a move would be.
         const transformSignal = getTransformSignal(signal);

@@ -1,3 +1,4 @@
+import * as THREE from "three";
 import Vec3 from "../../../../shared/math/types/vec3";
 import Geometry3DUtil from "../../../../shared/math/util/geometry3DUtil";
 import Vector3DUtil from "../../../../shared/math/util/vector3DUtil";
@@ -13,25 +14,41 @@ import PetOwnerUtil from "../../../../shared/object/util/petOwnerUtil";
 import PetShownStateUtil from "../../../../shared/object/util/petShownStateUtil";
 import App from "../../../app";
 import { cannonBallBounceObservable, cannonBallBurstObservable, cannonFiredObservable, cannonScrappedObservable,
-    objectCollectedObservable, objectEditObservable, petInjectedObservable, petSnoreObservable, petStrikeObservable,
-    voxelBlockEditObservable } from "../../../system/clientObservables";
+    cannonSwitchedObservable, objectCollectedObservable, objectEditObservable, petInjectedObservable,
+    petSnoreObservable, petStrikeObservable, voxelBlockEditObservable } from "../../../system/clientObservables";
+import ClientVoxelQueryUtil from "../../../voxel/util/clientVoxelQueryUtil";
+import GraphicsManager from "../../graphicsManager";
 import ParticleSystem from "../particleSystem";
 
 // An attached object comes apart in small breaks about this far apart across its face, in world units, and never in
 // more of them than this: a larger one's are as much farther apart.
 export const BREAK_SPACING = 0.5;
 export const MAX_BREAKS = 24;
+// The word for a cannon's switch starts this far over the cannon's middle, in world units: just clear of its top, so that
+// the cursor that clicked the cannon doesn't cover it. The top of its letters gets this much higher as it rises, by the
+// speed, drag and size cannonSwitchOn and cannonSwitchOff are given.
+export const SWITCH_WORD_LIFT = 0.65;
+export const SWITCH_WORD_RISE = 0.45;
+// It plays this much nearer the camera than the cannon, so that no part of the cannon hides it, or, where a ceiling would
+// hide it, as much nearer as puts it in front of that, up to this share of the way.
+export const SWITCH_WORD_LEAD = 0.7;
+export const SWITCH_WORD_MAX_NEARNESS = 0.5;
 
 const PLAYER_TYPE_INDEX = ObjectTypeConfigMap.getIndexByType("Player");
+const cameraPositionTemp = new THREE.Vector3();
+const cannonMiddleTemp = new THREE.Vector3();
+const wordStartTemp = new THREE.Vector3();
+const wordTopTemp = new THREE.Vector3();
+const rayTemp = new THREE.Ray();
 
 // Which gameplay event plays which effect: the one place gameplay and particles meet, so gameplay code
 // never calls the particle system. A block's removal plays one, as does someone else collecting a dollar bill, the
 // only thing there is to collect; the user's own collecting is a bill flying to their count, not an effect (see
-// DollarBillGameObject.onCollected). A cannon's shot, its ball's bounce and its ball's burst play one each, and its
-// turning to scrap a puff. A pet plays one as something is put into it, as it rams another, at each breath it draws
-// asleep, and as it goes, and a player as they leave but by a door, which their body walks into instead (see
-// PlayerGameObject). An attached object taken away, by anyone or anything, comes apart all over its face; other object
-// edits are left unbound.
+// DollarBillGameObject.onCollected). A cannon's shot, its ball's bounce and its ball's burst play one each, its turning
+// to scrap a puff, and its switch, thrown by anyone, the word for what it is now. A pet plays one as something is put
+// into it, as it rams another, at each breath it draws asleep, and as it goes, and a player as they leave but by a door,
+// which their body walks into instead (see PlayerGameObject). An attached object taken away, by anyone or anything, comes
+// apart all over its face; other object edits are left unbound.
 const ParticleTriggerUtil =
 {
     onVoxelBlockEdit: (edit: {kind: "add" | "remove" | "move" | "retexture", quadIndex: number}): void =>
@@ -58,6 +75,16 @@ const ParticleTriggerUtil =
     onCannonScrapped: (wreck: {position: Vec3}): void =>
     {
         ParticleSystem.play("cannonPuff", wreck.position);
+    },
+    onCannonSwitched: (cannon: {position: Vec3, on: boolean}): void =>
+    {
+        const camera = GraphicsManager.getCamera().getWorldPosition(cameraPositionTemp);
+        const middle = cannonMiddleTemp.set(cannon.position.x, cannon.position.y, cannon.position.z);
+        const start = wordStartTemp.copy(middle).setY(middle.y + SWITCH_WORD_LIFT);
+        const nearness = getSwitchWordNearness(camera, middle, start);
+        // As much smaller as it is nearer, it looks just as it would over the cannon.
+        ParticleSystem.play(cannon.on ? "cannonSwitchOn" : "cannonSwitchOff", start.lerp(camera, nearness),
+            {scale: 1 - nearness});
     },
     onPetInjected: (given: {injection: number, position: Vec3}): void =>
     {
@@ -116,6 +143,23 @@ function isSeenLeaving(player: AddObjectSignal): boolean
         && player.sourceUserID != App.getWatchedUserID();
 }
 
+// How much of the way to the camera the word for a cannon's switch plays (see SWITCH_WORD_LEAD), from its start over the
+// cannon's middle.
+function getSwitchWordNearness(camera: THREE.Vector3, middle: THREE.Vector3, start: THREE.Vector3): number
+{
+    const lead = SWITCH_WORD_LEAD / start.distanceTo(camera);
+    // Where the cannon itself is out of sight, so is its word: it comes in front of nothing that hides both.
+    if (ClientVoxelQueryUtil.lineSegmentIsBlockedByDrawnVoxelBlock(camera, middle))
+        return Math.min(SWITCH_WORD_MAX_NEARNESS, lead);
+
+    const top = wordTopTemp.copy(start).setY(start.y + SWITCH_WORD_RISE);
+    rayTemp.origin.copy(camera);
+    rayTemp.direction.subVectors(top, camera).normalize();
+    const ceiling = ClientVoxelQueryUtil.getFirstDrawnFaceAlongRay(rayTemp);
+    const clearOfCeiling = (ceiling == undefined) ? 0 : 1 - camera.distanceTo(ceiling.point) / camera.distanceTo(top);
+    return Math.min(SWITCH_WORD_MAX_NEARNESS, Math.max(lead, clearOfCeiling));
+}
+
 // Where an attached object's breaks are: a grid over its footprint, through its middle.
 function getBreakPoints(object: AddObjectSignal, middle: Vec3): Vec3[]
 {
@@ -161,6 +205,7 @@ cannonFiredObservable.addListener("particleTriggerUtil", guarded(ParticleTrigger
 cannonBallBounceObservable.addListener("particleTriggerUtil", guarded(ParticleTriggerUtil.onCannonBallBounce));
 cannonBallBurstObservable.addListener("particleTriggerUtil", guarded(ParticleTriggerUtil.onCannonBallBurst));
 cannonScrappedObservable.addListener("particleTriggerUtil", guarded(ParticleTriggerUtil.onCannonScrapped));
+cannonSwitchedObservable.addListener("particleTriggerUtil", guarded(ParticleTriggerUtil.onCannonSwitched));
 petInjectedObservable.addListener("particleTriggerUtil", guarded(ParticleTriggerUtil.onPetInjected));
 petStrikeObservable.addListener("particleTriggerUtil", guarded(ParticleTriggerUtil.onPetStrike));
 petSnoreObservable.addListener("particleTriggerUtil", guarded(ParticleTriggerUtil.onPetSnore));

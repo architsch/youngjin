@@ -1234,6 +1234,22 @@ describe("AI agents", () => {
             expect(agent.inventory[DOLLAR]).toBe(0);
         });
 
+        it("edit_object switches one in a restricted zone kept from the agent as well, out of which move_object moves nothing",
+            async () => {
+            const agent = await arriveAgent(nameWithin("Gunner"));
+            agent.inventory[DOLLAR] = CANNON_PRICE_DOLLARS;
+            const {id} = (await AgentObjectUtil.addObject(agent, {type: "cannon", on: FLOOR}) as any).added;
+            const room = roomOf(agent);
+            keepZone(room, new RoomVolume(FLOOR.row - 2, FLOOR.row + 2, FLOOR.column - 2, FLOOR.column + 2, 0, 6), "Someone");
+            for (const switchedOn of [false, true])
+            {
+                expect((await AgentObjectUtil.editObject(agent, {id, switchedOn}) as any).edited.switchedOn).toBe(switchedOn);
+                expect(stateOf(room, id).on).toBe(switchedOn);
+            }
+            expect((await AgentObjectUtil.moveObject(agent, id, {...FLOOR, row: FLOOR.row + 10}) as any).error)
+                .toContain("A restricted zone covers it");
+        });
+
         it("look lists a room's cannons with their switch and the balls they have left, and the balls in the air", async () => {
             const agent = await arriveAgent("Watcher");
             const room = roomOf(agent);
@@ -3320,6 +3336,7 @@ describe("AI agents", () => {
                 expect(instructions.replace(/\s+/g, " ")).toContain(`each bounce adds up to ${
                     CANNON_BALL_BOUNCE_BOOST / VOXEL_CELL_SIZE} cells a second, to ${CANNON_BALL_MAX_SPEED / VOXEL_CELL_SIZE} at most`);
                 const words = instructions.replace(/\s+/g, " ");
+                expect(words).toContain("Anyone may switch any cannon off and on, in a restricted zone too");
                 expect(words).toContain("only an admin may remove one before it is scrap");
                 expect(words).toContain("A ball bursts on the person or pet it strikes.");
                 expect(words).toMatch(new RegExp(`It bounces off blocks[^.]*off no more than ${CANNON_BALL_VOXEL_BOUNCES_IN_A_ROW

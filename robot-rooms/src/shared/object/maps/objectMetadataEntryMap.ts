@@ -132,9 +132,11 @@ const entries: {[key: number]: ObjectMetadataEntry} = {
     [ObjectMetadataKeyEnumMap.BehaviorPrefs]: {
         preprocessingMethod: (rawValue: string) => BehaviorPrefsUtil.canonicalize(rawValue),
     },
-    // Set in two parts, of which a user may set the first alone (see CannonStateUtil.merge).
+    // Set in two parts, of which a user may set the first alone (see CannonStateUtil.merge): its switch, which anyone
+    // throws by a click in play mode.
     [ObjectMetadataKeyEnumMap.CannonState]: {
         preprocessingMethod: (rawValue: string, currentValue?: string) => CannonStateUtil.merge(rawValue, currentValue),
+        allowedInRestrictedZones: true,
     },
     // Round-tripped as AdminPrefs is, through PetIdentityUtil, and likewise the two below.
     [ObjectMetadataKeyEnumMap.PetIdentity]: {
@@ -179,6 +181,10 @@ const ObjectMetadataEntryMap =
     appliesToAnyType: (metadataKey: number): boolean =>
     {
         return entries[metadataKey]?.appliesToAnyType === true;
+    },
+    allowedInRestrictedZones: (metadataKey: number): boolean =>
+    {
+        return entries[metadataKey]?.allowedInRestrictedZones === true;
     },
 }
 

@@ -5,12 +5,15 @@
  * catching what a compiler would, and every one an object type names being there), how far an effect's stream
  * carries, the gameplay events that trigger effects (a block's removal, fired by edits only; an attached object's
  * going, broken all over its face; a player's leaving, beamed out, but for one by a door, a ghost's and the one the camera is at; a
- * cannon's shot, its ball's burst, and its turning to scrap in a puff), and the components' baseline +
- * override resolution, an emitter's reach and its particles' pace among it. What the shader draws is checked headlessly instead (see
- * docs/testing/integration/scenarios.md).
+ * cannon's shot, its ball's burst, its turning to scrap in a puff, and the word for its switch as someone throws it, over it
+ * where the eye sees that, in front of a ceiling that would hide it but of no wall that hides the cannon too), the
+ * components' baseline + override resolution, an emitter's reach and its particles' pace among it, and an emitter's particles
+ * taken out of the air at once, with a stream started again letting its first out after a whole interval. What the shader
+ * draws is checked headlessly instead (see docs/testing/integration/scenarios.md).
  */
-import { describe, it, expect, beforeEach, afterEach, vi, Mock, MockInstance } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi, Mock, MockInstance } from "vitest";
 import fc from "fast-check";
+import * as THREE from "three";
 
 vi.mock("../../../src/client/graphics/graphicsManager", async () => {
     const THREE = await import("three");
@@ -50,6 +53,9 @@ vi.mock("../../../src/client/graphics/types/gizmo/generic/worldSpaceOutlineRect"
 }));
 
 import App from "../../../src/client/app";
+import GraphicsManager from "../../../src/client/graphics/graphicsManager";
+import MeshFactory from "../../../src/client/graphics/factories/meshFactory";
+import ParticleAtlasUtil from "../../../src/client/graphics/particle/util/particleAtlasUtil";
 import ParticleRingAllocator from "../../../src/client/graphics/particle/types/particleRingAllocator";
 import ParticleBatch from "../../../src/client/graphics/particle/types/particleBatch";
 import ParticleSpawn from "../../../src/client/graphics/particle/types/particleSpawn";
@@ -74,9 +80,10 @@ import AnimatedSprite from "../../../src/client/object/components/animatedSprite
 import GameObject from "../../../src/client/object/types/gameObject/gameObject";
 import ClientVoxelManager from "../../../src/client/voxel/clientVoxelManager";
 import { cannonBallBounceObservable, cannonBallBurstObservable, cannonFiredObservable, cannonScrappedObservable,
-    objectCollectedObservable, objectEditObservable, roomShapeChangedObservable, voxelBlockEditObservable }
-    from "../../../src/client/system/clientObservables";
-import { BREAK_SPACING, MAX_BREAKS } from "../../../src/client/graphics/particle/util/particleTriggerUtil";
+    cannonSwitchedObservable, objectCollectedObservable, objectEditObservable, roomShapeChangedObservable,
+    voxelBlockEditObservable } from "../../../src/client/system/clientObservables";
+import { BREAK_SPACING, MAX_BREAKS, SWITCH_WORD_LEAD, SWITCH_WORD_LIFT, SWITCH_WORD_MAX_NEARNESS,
+    SWITCH_WORD_RISE } from "../../../src/client/graphics/particle/util/particleTriggerUtil";
 import { CannonPhaseEnumMap } from "../../../src/shared/object/types/cannonPhase";
 import CannonStateUtil from "../../../src/shared/object/util/cannonStateUtil";
 import AdminPrefsUtil from "../../../src/shared/object/util/adminPrefsUtil";
@@ -107,7 +114,7 @@ const FLOATS_PER_INSTANCE = 16;
 
 function makeSpawn(overrides: Partial<ParticleSpawn> = {}): ParticleSpawn
 {
-    return {origin: {x: 1, y: 2, z: 3}, spawnTime: 0, velocity: {x: 0, y: 1, z: 0}, lifetime: 1,
+    return {emitterId: 0, origin: {x: 1, y: 2, z: 3}, spawnTime: 0, velocity: {x: 0, y: 1, z: 0}, lifetime: 1,
         paramRow: 0, seed: 0.5, size: 0.2, timeScale: 1, packedTint: 0xffffff, levelAtBirth: 1, landingY: -1e6, ...overrides};
 }
 
@@ -207,6 +214,10 @@ describe("ParticleRingAllocator", () => {
 // ─── A batch: sprite slots and the ring ───
 
 describe("ParticleBatch", () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
     it("reuses freed sprite slots, lowest first, and never moves a live one", () => {
         const batch = new ParticleBatch("solid", 4, 0);
         const slots = [batch.rentSlot(0, 0), batch.rentSlot(0, 0), batch.rentSlot(0, 0)];
@@ -288,6 +299,69 @@ describe("ParticleBatch", () => {
         expect(data[13]).toBe(0.5);
         expect(data[14]).toBeCloseTo(0.7, 6);
         expect(data[15]).toBe(0);
+    });
+
+    it("ends at once what one emitter has in flight, and touches no other's, nor a sprite", () => {
+        const batch = new ParticleBatch("blended", 1, 4);
+        batch.setSpritePose(batch.rentSlot(3, 0)!, {x: 1, y: 2, z: 3}, 5, 1, 1);
+        for (const emitterId of [7, 8, 7])
+            batch.writeParticle(makeSpawn({emitterId, lifetime: 10}), 0);
+        const expected = [...instanceData(batch)];
+        batch.endParticlesOf(7, 1);
+        expect(batch.getNumLiveParticles(1)).toBe(1);
+        // No life left where the shader reads it, after the one sprite slot, and all else as it was.
+        for (const entry of [0, 2])
+            expected[(1 + entry) * FLOATS_PER_INSTANCE + 7] = 0;
+        expect([...instanceData(batch)]).toEqual(expected);
+
+        // An entry is its latest particle's emitter's, and one it ended counts as free.
+        for (const emitterId of [9, 8])
+            batch.writeParticle(makeSpawn({emitterId, spawnTime: 2, lifetime: 10}), 2);
+        expect(batch.getNumOverwrites()).toBe(0);
+        batch.endParticlesOf(7, 3);
+        expect(batch.getNumLiveParticles(3)).toBe(3);
+        batch.endParticlesOf(8, 3);
+        expect(batch.getNumLiveParticles(3)).toBe(1);
+    });
+
+    it("has every change it makes uploaded by the next frame, particles ended early among them", async () => {
+        vi.spyOn(MeshFactory, "loadParticleBatchMesh").mockImplementation(async () =>
+            new THREE.Mesh(new THREE.InstancedBufferGeometry()));
+        const [NUM_SLOTS, NUM_ENTRIES] = [3, 7];
+        await fc.assert(fc.asyncProperty(fc.array(fc.record({
+            change: fc.constantFrom("write", "end", "rent", "release", "shift", "frame"), which: fc.integer({min: 0, max: 2}),
+        }), {maxLength: 40}), async (steps) => {
+            const batch = new ParticleBatch("blended", NUM_SLOTS, NUM_ENTRIES);
+            await batch.load();
+            const {buffer} = batch as unknown as {buffer: THREE.InstancedInterleavedBuffer};
+            // What the GPU holds, as three.js uploads it: the queued ranges, or all of it where none is.
+            const uploaded = new Float32Array(buffer.array.length);
+            let version = 0, time = 1;
+            for (const {change, which} of [...steps, {change: "frame", which: 0}])
+            {
+                if (change == "write")
+                    batch.writeParticle(makeSpawn({emitterId: which, spawnTime: time, lifetime: 5}), time);
+                else if (change == "end")
+                    batch.endParticlesOf(which, time);
+                else if (change == "rent")
+                    batch.rentSlot(which, time);
+                else if (change == "release")
+                    batch.releaseSlot(which);
+                else if (change == "shift")
+                    batch.shiftTimes(0.5);
+                else
+                {
+                    time += 0.25;
+                    batch.flush(time);
+                    const ranges = (buffer.updateRanges.length > 0) ? buffer.updateRanges : [{start: 0, count: buffer.array.length}];
+                    for (const {start, count} of (buffer.version > version) ? ranges : [])
+                        uploaded.set(buffer.array.subarray(start, start + count), start);
+                    buffer.clearUpdateRanges();
+                    version = buffer.version;
+                    expect([...uploaded]).toEqual([...buffer.array]);
+                }
+            }
+        }));
     });
 
     it("forgets every particle when cleared, so none reappears under a new clock", () => {
@@ -426,8 +500,8 @@ describe("effect definitions", () => {
     });
 
     it("include every effect the gameplay events play, whatever the editor renamed", () => {
-        for (const effect of ["blockRemoved", "dollarCollected", "cannonFire", "cannonBallBurst", "cannonPuff", "objectDestroyed",
-            "playerVanish"])
+        for (const effect of ["blockRemoved", "dollarCollected", "cannonFire", "cannonBallBounce", "cannonBallBurst",
+            "cannonPuff", "cannonSwitchOn", "cannonSwitchOff", "objectDestroyed", "playerVanish"])
             expect(ParticleEffectConfigMap.getConfig(effect), effect).toBeDefined();
     });
 
@@ -440,6 +514,24 @@ describe("effect definitions", () => {
         expect(layer.burst).toBeUndefined();
         // No more than a few in the air at once.
         expect(layer.rate! * layer.lifetime[1]).toBeLessThanOrEqual(4);
+    });
+
+    it("draws the word for a cannon's switch upright, whichever way it is looked at, its glow flying and growing as it does", () => {
+        for (const [effect, word] of [["cannonSwitchOn", "switchOn"], ["cannonSwitchOff", "switchOff"]])
+        {
+            const {layers} = ParticleEffectConfigMap.getConfig(effect)!;
+            expect(layers.map(({sprite}) => sprite).sort()).toEqual([word, `${word}Glow`]);
+            for (const layer of layers)
+            {
+                expect(layer.orientation).toBe("velocity");
+                expect(layer.burst).toBe(1);
+                expect(layer.gravity ?? 0).toBe(0);
+                expect(layer.spin).toBeUndefined();
+                expect(layer.spread ?? 0).toBe(0);
+            }
+            const flights = layers.map(({speed, drag, lifetime, size, sizeCurve}) => ({speed, drag, lifetime, size, sizeCurve}));
+            expect(flights[0]).toEqual(flights[1]);
+        }
     });
 
     it("keeps each of an object's breaks slight: a few small chips, and dust that hides nothing", () => {
@@ -784,6 +876,78 @@ describe("object and cannon events", () => {
         expect(play.mock.calls).toEqual([["cannonFire", AT, {direction}],
             ["cannonBallBounce", {x: 4, y: 5, z: 6}, {direction: normal}], ["cannonBallBurst", {x: 1, y: 2, z: 3}]]);
     });
+
+    describe("the word for a cannon's switch", () => {
+        const ROW = 32, COL = 32;
+        const MIDDLE = {x: (COL + 0.5) * VOXEL_CELL_SIZE, y: 0.5, z: (ROW + 0.5) * VOXEL_CELL_SIZE};
+        const CEILING_Y = STOREY_FLOOR_COLLISION_LAYER * COLLISION_LAYER_HEIGHT;
+
+        // What shows as the switch of a cannon with its middle there is thrown, to an eye: the word, where it starts, how
+        // large it is beside one right over the cannon, and how far that place is from the eye.
+        function throwSwitch(middle: Vec3, eye: Vec3, on: boolean = true)
+        {
+            const eyeAt = new THREE.Vector3(eye.x, eye.y, eye.z);
+            const overCannon = new THREE.Vector3(middle.x, middle.y + SWITCH_WORD_LIFT, middle.z);
+            GraphicsManager.getCamera().position.copy(eyeAt);
+            play.mockClear();
+            let word = "", scale = NaN;
+            const position = new THREE.Vector3();
+            play.mockImplementation((effect, at, options) => {
+                word = effect;
+                position.set(at.x, at.y, at.z);
+                scale = options!.scale!;
+            });
+            cannonSwitchedObservable.set({position: middle, on});
+            expect(play).toHaveBeenCalledOnce();
+            // Wherever it starts, the eye sees it there, over the cannon, and as large as it would be there.
+            expect(position.distanceTo(eyeAt.clone().lerp(overCannon, scale))).toBeCloseTo(0, 9);
+            return {word, scale, nearer: position.distanceTo(overCannon), distance: eyeAt.distanceTo(overCannon)};
+        }
+
+        // How much nearer the eye than right over the cannon it starts, where nothing else has it come nearer.
+        const usualLead = (distance: number) => Math.min(SWITCH_WORD_LEAD, SWITCH_WORD_MAX_NEARNESS * distance);
+
+        it("is ON as someone switches it on and OFF as they switch it off, over it as the eye sees it, a little nearer", () => {
+            (App.getCurrentRoom as Mock).mockReturnValue(undefined);
+            for (const on of [true, false])
+            {
+                for (const away of [0.6, 1.5, 4, 20])
+                {
+                    const {word, nearer, distance} = throwSwitch(MIDDLE, {x: MIDDLE.x - away, y: MIDDLE.y + 1.5, z: MIDDLE.z + 0.5 * away}, on);
+                    expect(word).toBe(on ? "cannonSwitchOn" : "cannonSwitchOff");
+                    expect(nearer).toBeCloseTo(usualLead(distance), 9);
+                }
+            }
+        });
+
+        it("comes in front of a ceiling that would hide it, its letters just under it at their highest, but no nearer " +
+            "than so much of the way", () => {
+            (App.getCurrentRoom as Mock).mockReturnValue(createRoom("switch-room"));
+            // So high that its letters would rise as far into the ceiling as they are over the cannon's middle below it.
+            const middle = {...MIDDLE, y: CEILING_Y - 0.5 * (SWITCH_WORD_LIFT + SWITCH_WORD_RISE)};
+            for (const eyeY of [0.2, 0.4, 0.6, 0.8, 0.95].map(share => share * CEILING_Y))
+            {
+                for (const away of [2, 5, 10])
+                {
+                    const {scale, distance} = throwSwitch(middle, {x: middle.x - away, y: eyeY, z: middle.z});
+                    // How much of the way up from the eye to their highest is under the ceiling.
+                    const clearOfCeiling = (CEILING_Y - eyeY) / (middle.y + SWITCH_WORD_LIFT + SWITCH_WORD_RISE - eyeY);
+                    expect(scale, `from ${eyeY} high, ${away} away`).toBeCloseTo(Math.max(1 - SWITCH_WORD_MAX_NEARNESS,
+                        Math.min(1 - usualLead(distance) / distance, clearOfCeiling)), 6);
+                }
+            }
+        });
+
+        it("comes in front of no wall that hides the cannon too", () => {
+            const room = createRoom("switch-room");
+            (App.getCurrentRoom as Mock).mockReturnValue(room);
+            const eye = {x: MIDDLE.x - 6, y: 2, z: MIDDLE.z};
+            const inTheOpen = throwSwitch(MIDDLE, eye);
+            buildPillar(room, ROW, COL - Math.round(3 / VOXEL_CELL_SIZE));
+            expect(throwSwitch(MIDDLE, eye)).toEqual(inTheOpen);
+            expect(inTheOpen.nearer).toBeCloseTo(usualLead(inTheOpen.distance), 9);
+        });
+    });
 });
 
 // ─── Components ───
@@ -1018,6 +1182,18 @@ describe("ParticleEmitter", () => {
         await tinted.component.onDespawn();
     });
 
+    it("takes what it has let out out of the air as it is cleared, and streams on", async () => {
+        const clearEmitter = vi.spyOn(ParticleSystem, "clearEmitter").mockImplementation(() => {});
+        const {handle, component} = await spawn({effect: "wind"});
+        component.clear();
+        expect(clearEmitter.mock.calls).toEqual([[handle]]);
+        expect(handle.stop).not.toHaveBeenCalled();
+        // With none, once its object has gone.
+        await component.onDespawn();
+        component.clear();
+        expect(clearEmitter).toHaveBeenCalledOnce();
+    });
+
     it("paces its particles by its own time scale, along the same paths over as much longer lives, and nothing else", async () => {
         const plain = await spawn({effect: "wind", faceOffset: FACE_OFFSET, reach: 9});
         expect(plain.handle.setParticleTimeScale).toHaveBeenLastCalledWith(1);
@@ -1049,5 +1225,82 @@ describe("ParticleEmitter", () => {
             expect(slower.lifetime, `stopping at ${stopDistance}`).toBeCloseTo(2 * usual.lifetime, 9);
             expect({...slower, lifetime: usual.lifetime, timeScale: 1}).toEqual(usual);
         }
+    });
+});
+
+// ─── The system ───
+
+// Last in the file, since once it is loaded, whatever plays an effect plays it here.
+describe("ParticleSystem, with what needs a GPU or a canvas stood in for", () => {
+    const FRAME_SECONDS = 1 / 60;
+    const EFFECT = "cannonSleep";
+
+    beforeAll(async () => {
+        vi.stubGlobal("document", {visibilityState: "visible", addEventListener() {}});
+        vi.spyOn(ParticleAtlasUtil, "build").mockReturnValue(new THREE.Texture());
+        vi.spyOn(ParticleAtlasUtil, "getSprite").mockReturnValue({u: 0, v: 0, width: 1, height: 1, frames: 1});
+        vi.spyOn(MeshFactory, "loadParticleBatchMesh").mockImplementation(async () =>
+            new THREE.Mesh(new THREE.InstancedBufferGeometry()));
+        await ParticleSystem.load();
+        const camera = GraphicsManager.getCamera();
+        camera.position.set(0, 0, 5);
+        camera.lookAt(0, 0, 0);
+        camera.updateMatrixWorld(true);
+        return () => { vi.restoreAllMocks(); ParticleSystem.unload(); };
+    });
+
+    const numInAir = () => ParticleSystem.getStats().particles;
+
+    function run(seconds: number): void
+    {
+        for (let frame = 0; frame < Math.round(seconds / FRAME_SECONDS); ++frame)
+            ParticleSystem.update(FRAME_SECONDS);
+    }
+
+    function startStream(): ParticleEmitterHandle
+    {
+        const emitter = ParticleSystem.createEmitter(EFFECT)!;
+        emitter.setPose({x: 0, y: 0, z: 0}, {x: 0, y: 1, z: 0});
+        return emitter;
+    }
+
+    it("takes one emitter's particles out of the air at once, and leaves every other's to finish their lives", () => {
+        const [cleared, other] = [startStream(), startStream()];
+        run(ParticleEffectConfigMap.getConfig(EFFECT)!.layers[0].lifetime[0]);
+        const before = numInAir();
+        ParticleSystem.clearEmitter(cleared);
+        const left = numInAir();
+        expect(left).toBeGreaterThan(0);
+        expect(left).toBeLessThan(before);
+        ParticleSystem.clearEmitter(other);
+        expect(numInAir()).toBe(0);
+        cleared.stop();
+        other.stop();
+        run(FRAME_SECONDS);
+    });
+
+    it("lets the first particle of a stream started again out after a whole interval, however far into one it was stopped", () => {
+        const interval = 1 / ParticleEffectConfigMap.getConfig(EFFECT)!.layers[0].rate!;
+        const emitter = startStream();
+        for (const share of [0.2, 0.5, 0.9])
+        {
+            run((1 + share) * interval);
+            emitter.setScales(0, 1);
+            run(FRAME_SECONDS);
+            ParticleSystem.clearEmitter(emitter);
+            run(2 * interval);
+            expect(numInAir()).toBe(0);
+
+            emitter.setScales(1, 1);
+            let waited = 0;
+            while (numInAir() == 0 && waited < 3 * interval)
+            {
+                run(FRAME_SECONDS);
+                waited += FRAME_SECONDS;
+            }
+            expect(Math.abs(waited - interval)).toBeLessThanOrEqual(1.5 * FRAME_SECONDS);
+        }
+        emitter.stop();
+        run(FRAME_SECONDS);
     });
 });

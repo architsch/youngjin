@@ -45,7 +45,8 @@ const roomPlays = new WeakMap<RoomRuntimeMemory, Map<string, CannonPlay>>();
 //
 // All of it is kept in the cannon's own CannonState, so that a room's saves keep it: written as it changes, and told
 // to the room only where a browser shows it (see CannonStateUtil.getShownPart), the time left and the row's count
-// never. Its switch is its user's, which it throws only to switch itself off, telling the room as of a user's throw.
+// never. Its switch is anyone's to throw, and its own only to switch itself off, which the room is told apart from a
+// throw.
 const CannonUtil =
 {
     // Every room's cannons, as time passes. From SocketsServer's flush, so what they do goes out with it. They keep
@@ -231,12 +232,12 @@ function fire(room: Room, cannon: AddObjectSignal, play: CannonPlay): void
         setPhase(state, CannonPhaseEnumMap.Waiting, CANNON_SPENT_SECONDS);
 }
 
-// As a user would: the room hears of its switch alone (see CannonStateUtil.merge).
+// By itself: the room hears of its switch alone (see CannonStateUtil.merge), as nobody's throw of it.
 function switchOff(room: Room, cannon: AddObjectSignal, play: CannonPlay): void
 {
     startOver(play.state, false);
     ServerRoomManager.socketRoomContexts[room.id].multicastSignal("setObjectMetadataSignal",
-        new SetObjectMetadataSignal(room.id, cannon.objectId, STATE_KEY, CannonStateUtil.encodeSwitch(false)));
+        new SetObjectMetadataSignal(room.id, cannon.objectId, STATE_KEY, CannonStateUtil.encodeSwitchedItselfOff()));
 }
 
 function getNearestPlayer(cannon: AddObjectSignal, players: AddObjectSignal[]): AddObjectSignal | undefined

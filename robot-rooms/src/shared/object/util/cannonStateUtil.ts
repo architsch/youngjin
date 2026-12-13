@@ -19,6 +19,11 @@ const YAW_CHAR_INDEX = 3;
 const PITCH_CHAR_INDEX = 5;
 const TIME_CHAR_INDEX = 7;
 const SHOTS_CHAR_INDEX = 9;
+// What the switch's character says. The last is only ever told, and is stored as any other off (see
+// encodeSwitchedItselfOff).
+const SWITCH_OFF_CODE = 0;
+const SWITCH_ON_CODE = 1;
+const SWITCHED_ITSELF_OFF_CODE = 2;
 // The most balls a cannon is stored with, which is the most a character holds (see
 // StringUtil.convertVisibleASCIIToRawNumber): one bought when they came with more keeps those it has left.
 export const MAX_BALLS_LEFT = 93;
@@ -69,8 +74,7 @@ const CannonStateUtil =
     // What a value set under the key leaves stored, given what the object holds there (nothing, as it is added). One
     // character sets the switch alone; anything longer sets the rest, and keeps the switch the object has. So a user,
     // who may set only one character (see CannonObjectTypeConfig), never touches what the server keeps, nor does what
-    // the server tells of that undo a switch its user has just thrown. The server's own throw, ending a row of shots,
-    // is told as a user's is.
+    // the server tells of that undo a switch its user has just thrown.
     merge: (rawValue: string, currentValue?: string): string =>
     {
         const value = StringUtil.truncateByCodePoints(rawValue, MAX_VALUE_LENGTH);
@@ -84,9 +88,19 @@ const CannonStateUtil =
     {
         return encodeSwitchChar(on);
     },
+    // The same from a cannon that switches itself off, its row fired, which is nobody's throw of the switch.
+    encodeSwitchedItselfOff: (): string =>
+    {
+        return StringUtil.convertRawNumberToVisibleASCII(SWITCHED_ITSELF_OFF_CODE);
+    },
     isSwitch: (value: string): boolean =>
     {
         return value.length <= 1;
+    },
+    // Whether a value sets the switch as somebody's throw of it.
+    isSwitchThrow: (value: string): boolean =>
+    {
+        return CannonStateUtil.isSwitch(value) && getSwitchCode(value) != SWITCHED_ITSELF_OFF_CODE;
     },
     // What of a stored state's server's part shows: all but the time left and the shots in a row, which only the
     // server counts, and tells nobody of.
@@ -128,12 +142,18 @@ const CannonStateUtil =
 // On, unless it says otherwise.
 function readSwitch(state: string): boolean
 {
-    return StringUtil.convertVisibleASCIIToRawNumber(state, SWITCH_CHAR_INDEX, 1) != 0;
+    const code = getSwitchCode(state);
+    return code != SWITCH_OFF_CODE && code != SWITCHED_ITSELF_OFF_CODE;
+}
+
+function getSwitchCode(state: string): number
+{
+    return StringUtil.convertVisibleASCIIToRawNumber(state, SWITCH_CHAR_INDEX, SWITCH_ON_CODE);
 }
 
 function encodeSwitchChar(on: boolean): string
 {
-    return StringUtil.convertRawNumberToVisibleASCII(on ? 1 : 0);
+    return StringUtil.convertRawNumberToVisibleASCII(on ? SWITCH_ON_CODE : SWITCH_OFF_CODE);
 }
 
 function encodeCount(count: number, most: number): string

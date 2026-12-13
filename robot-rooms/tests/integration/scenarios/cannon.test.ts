@@ -481,6 +481,9 @@ describe("a cannon's state", () => {
                 const thrown = CannonStateUtil.merge(CannonStateUtil.encodeSwitch(on), stored);
                 expect(CannonStateUtil.decode(thrown)).toEqual({...CannonStateUtil.decode(stored), on});
             }
+            // Its own word as it switches itself off is kept as a user's throw of it off would be.
+            expect(CannonStateUtil.merge(CannonStateUtil.encodeSwitchedItselfOff(), stored))
+                .toBe(CannonStateUtil.merge(CannonStateUtil.encodeSwitch(false), stored));
             // The server's word leaves the switch as its user has it.
             const kept = CannonStateUtil.merge(CannonStateUtil.encode(told), stored);
             expect(CannonStateUtil.decode(kept)).toEqual({...CannonStateUtil.decode(CannonStateUtil.encode(told)),
@@ -490,6 +493,18 @@ describe("a cannon's state", () => {
         const whole = CannonStateUtil.encode({...NEW, on: false, ballsLeft: 3});
         expect(CannonStateUtil.merge(whole)).toBe(whole);
         expect(CannonStateUtil.merge(CannonStateUtil.encodeSwitch(false))).toBe(CannonStateUtil.encodeSwitch(false));
+    });
+
+    it("tells its own switching off from a user's throw of its switch, which read alike", () => {
+        const own = CannonStateUtil.encodeSwitchedItselfOff();
+        expect(CannonStateUtil.isSwitch(own)).toBe(true);
+        expect(CannonStateUtil.isSwitchThrow(own)).toBe(false);
+        expect(CannonStateUtil.decode(own)).toEqual(CannonStateUtil.decode(CannonStateUtil.encodeSwitch(false)));
+        for (const on of [false, true])
+            expect(CannonStateUtil.isSwitchThrow(CannonStateUtil.encodeSwitch(on))).toBe(true);
+        fc.assert(fc.property(stateArb, state => {
+            expect(CannonStateUtil.isSwitchThrow(CannonStateUtil.encode(state))).toBe(false);
+        }));
     });
 
     it("leaves a switch just thrown as it is, whichever of the two words about it comes last", () => {
@@ -1756,7 +1771,8 @@ describe("a cannon in a room", () => {
             expect(streams({on, phase: CannonPhaseEnumMap.Scrap, ballsLeft: 0})).toBe(0);
     });
 
-    it("is held by a restricted zone against whoever the zone isn't kept for, as any object is", async () => {
+    it("is held by a restricted zone against whoever the zone isn't kept for, as any object is, all but its switch, " +
+        "which is anyone's to throw there too", async () => {
         await harness.loadRoom(HUB_ID);
         const room = getRoom();
         const cannon = placeCannon();
@@ -1767,10 +1783,14 @@ describe("a cannon in a room", () => {
         const off = new SetObjectMetadataSignal(HUB_ID, cannon.objectId, STATE_KEY, CannonStateUtil.encodeSwitch(false));
         const move = new SetObjectTransformSignal(HUB_ID, cannon.objectId,
             new ObjectTransform({x: CANNON_SPOT.x + 1, y: 0, z: CANNON_SPOT.z}, {...FLOOR_FACING}, {...UNIT_VEC3}), true);
-        expect(ObjectUpdateUtil.canSetObjectMetadata(GUEST, room, off)).toBe(false);
-        expect(ObjectUpdateUtil.canSetObjectTransform(GUEST, room, move)).toBe(false);
-        expect(ObjectUpdateUtil.canSetObjectMetadata(MEMBER, room, off)).toBe(true);
-        expect(ObjectUpdateUtil.canSetObjectTransform(MEMBER, room, move)).toBe(true);
+        for (const user of [GUEST, MEMBER, ADMIN])
+        {
+            expect(ObjectUpdateUtil.canSetObjectMetadata(user, room, off)).toBe(true);
+            expect(ObjectUpdateUtil.canSetObjectTransform(user, room, move)).toBe(user != GUEST);
+            // A throw of the switch carries no move in with it.
+            expect(ObjectUpdateUtil.canSetObjectMetadata(user, room, new SetObjectMetadataSignal(HUB_ID, cannon.objectId,
+                STATE_KEY, CannonStateUtil.encodeSwitch(false), move.transform))).toBe(user != GUEST);
+        }
         // Nor may the one it is kept for take a cannon away before it is scrap, as an admin may all the same.
         for (const user of [GUEST, MEMBER, ADMIN])
         {
@@ -1779,6 +1799,13 @@ describe("a cannon in a room", () => {
         }
         expect(ObjectUpdateUtil.canAddObject(GUEST, room, cannonSignal(GUEST, "new", {x: CANNON_SPOT.x, y: 0, z: CANNON_SPOT.z + 1})))
             .toBe(false);
+        // Nor may anyone else turn its scrap, which is no throw of a switch.
+        ObjectUpdateUtil.setObjectMetadata(ADMIN, room, new SetObjectMetadataSignal(HUB_ID, cannon.objectId, STATE_KEY,
+            CannonStateUtil.encode({...NEW, phase: CannonPhaseEnumMap.Scrap, ballsLeft: 0})), false);
+        const turn = new SetObjectMetadataSignal(HUB_ID, cannon.objectId, ObjectMetadataKeyEnumMap.QuarterTurns,
+            QuarterTurnsUtil.encode(1));
+        for (const user of [GUEST, MEMBER, ADMIN])
+            expect(ObjectUpdateUtil.canSetObjectMetadata(user, room, turn)).toBe(user != GUEST);
     });
 
     it(`holds no more than ${ObjectCategoryConfigMap.getMaxCountPerRoom(CannonObjectTypeConfig.category)} of them`, async () => {
@@ -2424,8 +2451,8 @@ describe("a cannon the server plays", () => {
             return before - stateOf(cannon).ballsLeft;
         };
 
-        it("it then stands a moment and switches itself off, the room told of its switch alone, as of a user's throw, " +
-            "and keeps its other balls for whoever switches it on again", async () => {
+        it("it then stands a moment and switches itself off, the room told of its switch alone, as its own doing and " +
+            "nobody's throw, and keeps its other balls for whoever switches it on again", async () => {
             const user = await join("someone");
             const cannon = placeCannon({phase: CannonPhaseEnumMap.Waiting, timeLeft: 0, ballsLeft: ENOUGH_BALLS});
             fire(cannon, CANNON_SHOTS_IN_A_ROW);
@@ -2437,7 +2464,7 @@ describe("a cannon the server plays", () => {
             expect(stateOf(cannon)).toMatchObject({on: false, phase: CannonPhaseEnumMap.Resting, shotsInARow: 0,
                 ballsLeft: ENOUGH_BALLS - CANNON_SHOTS_IN_A_ROW});
             const [thrown, ...after] = statesToldTo(user, cannon.objectId);
-            expect(thrown).toBe(CannonStateUtil.encodeSwitch(false));
+            expect(thrown).toBe(CannonStateUtil.encodeSwitchedItselfOff());
             expect(after.map(value => CannonStateUtil.decode(value).phase)).toEqual([CannonPhaseEnumMap.Resting]);
 
             flushFor(2 * SHOT_SECONDS);
@@ -2628,9 +2655,13 @@ describe("a cannon the server plays", () => {
         const user = await join("someone");
         const other = await join("another", {x: 22, y: STANDING_Y, z: 22});
         const cannon = placeCannon({ballsLeft: 1});
-        expect(ServerObjectManager.onSetObjectMetadataSignalReceived(user.socketUserContext, new SetObjectMetadataSignal(
-            HUB_ID, cannon.objectId, STATE_KEY, CannonStateUtil.encode({...NEW})))).toBe(false);
-        expect(stateOf(cannon).ballsLeft).toBe(1);
+        // Nor may one say the cannon switched itself off, which is the cannon's own to say.
+        for (const word of [CannonStateUtil.encode({...NEW}), CannonStateUtil.encodeSwitchedItselfOff()])
+        {
+            expect(ServerObjectManager.onSetObjectMetadataSignalReceived(user.socketUserContext, new SetObjectMetadataSignal(
+                HUB_ID, cannon.objectId, STATE_KEY, word))).toBe(false);
+        }
+        expect(stateOf(cannon)).toMatchObject({on: true, ballsLeft: 1});
 
         forget(other);
         expect(ServerObjectManager.onSetObjectMetadataSignalReceived(user.socketUserContext, new SetObjectMetadataSignal(

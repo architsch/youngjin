@@ -4,6 +4,7 @@ import Vec3 from "../../../../shared/math/types/vec3";
 // shader works out everything after its birth from this and the clock.
 export default interface ParticleSpawn
 {
+    emitterId: number; // whose it is (see ParticleEmitterHandle.id), which the batch keeps and the shader never sees
     origin: Vec3;
     spawnTime: number;
     velocity: Vec3;

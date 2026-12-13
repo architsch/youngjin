@@ -159,6 +159,13 @@ const ParticleSystem =
         emitters.add(emitter);
         return emitter;
     },
+    // Takes all an emitter has in flight out of the air at once, which would otherwise finish its life. It goes on
+    // emitting as it is set to.
+    clearEmitter: (emitter: ParticleEmitterHandle): void =>
+    {
+        blendedBatch.endParticlesOf(emitter.id, clock);
+        solidBatch.endParticlesOf(emitter.id, clock);
+    },
     // A persistent sprite, drawn until released. Undefined when its batch has no free slot.
     createSprite: (sprite: string): SpriteHandle | undefined =>
     {
@@ -258,7 +265,11 @@ function tickEmitter(emitter: ParticleEmitterHandle, deltaTime: number, density:
         const layer = layers[i];
         const rate = (layer.rate ?? 0) * emitter.rateScale * density;
         if (rate <= 0 || (emitter.oneShot && emitter.elapsed > (layer.duration ?? 0)))
+        {
+            // So that one started again lets its first out after a whole interval, not at any moment within it.
+            emitter.owed[i] = 0;
             continue;
+        }
 
         // Back in view, or new: fill the stream as if it had been running all along.
         if (cameIntoView && !emitter.oneShot)

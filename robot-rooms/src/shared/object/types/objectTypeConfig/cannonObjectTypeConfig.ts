@@ -52,11 +52,11 @@ const SLEEP_EFFECT_HEIGHT = 0.6;
 // Cannons, on floors and walls: a barrel on a pillar, which the server plays (see CannonUtil). Every so often one turns
 // after the nearest player and, aimed, fires a ball at where they stand (see CannonBallObjectTypeConfig), a few in a
 // row before it switches itself off, until it has fired its last and turns to scrap; its counters show how many are
-// left (see CannonCompositionUtil). Anyone may add one, for a price, switch it off and on or move it, subject to
-// restricted zones (see ObjectUpdateUtil), and only an admin may remove one before it is scrap. All it keeps of itself
-// is its CannonState, of which a user sets the switch alone. Scrap is the same object, played no more: as solid, off
-// which a ball bounces as before, with no switch left to throw, and anyone's to move, turn a quarter at a time or
-// remove.
+// left (see CannonCompositionUtil). Anyone may add one, for a price, or move it, subject to restricted zones (see
+// ObjectUpdateUtil), and switch it off and on wherever it is (see CannonGameObject.throwSwitch); only an admin may
+// remove one before it is scrap. All it keeps of itself is its CannonState, of which a user sets the switch alone.
+// Scrap is the same object, played no more: as solid, off which a ball bounces as before, with no switch left to throw,
+// and anyone's to move, turn a quarter at a time or remove.
 const CannonObjectTypeConfig =
 {
     objectType: "Cannon",
@@ -85,8 +85,8 @@ const CannonObjectTypeConfig =
         // has no switch, but turns (see CannonStateUtil.getShownAim).
         if (signal.metadataKey == ObjectMetadataKeyEnumMap.QuarterTurns)
             return CannonStateUtil.isScrap(obj);
-        return signal.metadataKey == ObjectMetadataKeyEnumMap.CannonState && CannonStateUtil.isSwitch(signal.metadataValue)
-            && !CannonStateUtil.isScrap(obj);
+        return signal.metadataKey == ObjectMetadataKeyEnumMap.CannonState
+            && CannonStateUtil.isSwitchThrow(signal.metadataValue) && !CannonStateUtil.isScrap(obj);
     },
     components: {
         spawnedByAny: {

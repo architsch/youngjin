@@ -14,17 +14,19 @@
  * browser plays (see PetDriverUtil), frightened at each bounce it shows and each burst. And a cannon's counters (see
  * CannonGameObject), whose digits dim as the camera goes farther from it, and turn red and blink when few balls are
  * left, and are gone once it is told it is scrap: its parts lie wrecked from then on, on whichever face it is moved to,
- * which is told once.
+ * which is told once. And a cannon's switch: thrown by anyone's click on it in play mode, where it is never selected,
+ * scrap or not, as in edit mode it is; told of as someone throws it, and not as it switches itself off; with its sleep
+ * gone out of the air as it wakes.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import * as THREE from "three";
 
 // The game objects this browser has, by object id: one it moves itself has a Rigidbody.
-const me = vi.hoisted(() => ({userID: "me", playerObjectId: "my-player", position: {x: 0, y: 0, z: 0}, roomID: "cannon-room",
+const me = vi.hoisted(() => ({userID: "me", userType: 0, playerObjectId: "my-player", position: {x: 0, y: 0, z: 0}, roomID: "cannon-room",
     room: undefined as unknown,
     gameObjects: {} as {[objectId: string]: {params: {objectId: string}, position: {x: number, y: number, z: number},
         components: {rigidbody?: object}, isSpawned?: () => boolean}}}));
-vi.mock("../../../src/client/app", () => ({default: {getUser: () => ({id: me.userID}),
+vi.mock("../../../src/client/app", () => ({default: {getUser: () => ({id: me.userID, userType: me.userType}),
     getCurrentRoom: () => me.room, getWatchedUserID: () => ""}}));
 vi.mock("../../../src/client/object/clientObjectManager", () => ({default: {
     getMyPlayer: () => me.gameObjects[me.playerObjectId], getObjectById: (objectId: string) => me.gameObjects[objectId],
@@ -37,13 +39,20 @@ vi.mock("../../../src/client/graphics/graphicsManager", async () => {
 // What draws an object and collides as it.
 vi.mock("../../../src/client/object/factories/objectComponentFactory", () => ({default: {
     createComponent: () => ({hidden: false, setHidden(hidden: boolean) { this.hidden = hidden; }})}}));
-vi.mock("../../../src/client/networking/client/socketsClient", () => ({default: {emitSetObjectPathSignal() {}}}));
+vi.mock("../../../src/client/networking/client/socketsClient", () => ({default: {emitSetObjectPathSignal() {},
+    emitSetObjectMetadataSignal() {}}}));
 // A cannon's gears, which sound nothing here.
 vi.mock("../../../src/client/audio/audioManager", () => ({default: {}}));
 vi.mock("../../../src/client/graphics/types/gizmo/voxelQuadSelection", () => ({default: class {}}));
-vi.mock("../../../src/client/graphics/types/gizmo/objectSelection", () => ({default: class {}}));
+vi.mock("../../../src/client/graphics/types/gizmo/objectSelection", () => ({default: class { static trySelect() { return true; } }}));
 
 import { createTestRoom } from "../helpers/roomContent";
+import App from "../../../src/client/app";
+import SocketsClient from "../../../src/client/networking/client/socketsClient";
+import ClientObjectManager from "../../../src/client/object/clientObjectManager";
+import ClientEventHistoryUtil from "../../../src/client/system/util/clientEventHistoryUtil";
+import ObjectSelection from "../../../src/client/graphics/types/gizmo/objectSelection";
+import "../../../src/client/object/types/objectTypeClientConfig/cannonObjectTypeClientConfig";
 import CannonBallGameObject, { MAX_BOUNCES_PER_STEP, MAX_HELD_SECONDS, MAX_UNCONFIRMED_SECONDS,
     MAX_UNTOLD_BOUNCE_SECONDS, SETTLE_RATE } from "../../../src/client/object/types/gameObject/cannonBallGameObject";
 import CannonGameObject, { COUNTER_BLINK_SECONDS, COUNTER_DIM_END_DISTANCE, COUNTER_DIM_START_DISTANCE,
@@ -57,7 +66,7 @@ import QuarterTurnsUtil from "../../../src/shared/object/util/quarterTurnsUtil";
 import "../../../src/client/object/util/cannonBlastThrowUtil";
 import PetDriverUtil from "../../../src/client/object/util/petDriverUtil";
 import { cameraShakeObservable, cannonBallBounceObservable, cannonBallBurstObservable, cannonBlastObservable,
-    cannonScrappedObservable, gameModeObservable, roomChangedObservable,
+    cannonScrappedObservable, cannonSwitchedObservable, gameModeObservable, playModeSelectionObservable, roomChangedObservable,
     updateObservable } from "../../../src/client/system/clientObservables";
 import { CannonPhaseEnumMap } from "../../../src/shared/object/types/cannonPhase";
 import CannonState from "../../../src/shared/object/types/cannonState";
@@ -67,11 +76,13 @@ import AddObjectSignal from "../../../src/shared/object/types/addObjectSignal";
 import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
 import ObjectGroup from "../../../src/shared/object/types/objectGroup";
 import ObjectTransform from "../../../src/shared/object/types/objectTransform";
+import SetObjectMetadataSignal from "../../../src/shared/object/types/setObjectMetadataSignal";
 import { CANNON_BALL_BOUNCE_BOOST, CANNON_BALL_MAX_SPEED, CANNON_BALL_RADIUS, CANNON_BALL_SPEED,
     CANNON_BALL_VOXEL_BOUNCES_IN_A_ROW } from "../../../src/shared/object/types/objectTypeConfig/cannonBallObjectTypeConfig";
 import { PLAYER_HEIGHT, PLAYER_RADIUS_XZ } from "../../../src/shared/object/types/objectTypeConfig/playerObjectTypeConfig";
 import CannonBallStateUtil from "../../../src/shared/object/util/cannonBallStateUtil";
 import CannonBlastUtil from "../../../src/shared/object/util/cannonBlastUtil";
+import ObjectUpdateUtil from "../../../src/shared/object/util/objectUpdateUtil";
 import PetBehaviorUtil, { PET_BLAST_FRIGHT, PET_BOUNCE_FRIGHT } from "../../../src/shared/object/util/petBehaviorUtil";
 import PetBodyUtil from "../../../src/shared/object/util/petBodyUtil";
 import PetIdentityUtil from "../../../src/shared/object/util/petIdentityUtil";
@@ -83,6 +94,7 @@ import Vector3DUtil from "../../../src/shared/math/util/vector3DUtil";
 import Room from "../../../src/shared/room/types/room";
 import RoomRuntimeMemory from "../../../src/shared/room/types/roomRuntimeMemory";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
+import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 import { COLLISION_LAYER_HEIGHT, MAX_ROOM_X, MAX_ROOM_Z, STOREY_FLOOR_COLLISION_LAYER, UNIT_VEC3, VOXEL_CELL_SIZE }
     from "../../../src/shared/system/sharedConstants";
 import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
@@ -324,6 +336,7 @@ beforeEach(() => {
     room = createTestRoom(ROOM_ID, "", RoomTypeEnumMap.Hub);
     room.objectGroup = new ObjectGroup([]);
     me.room = room;
+    me.userType = UserTypeEnumMap.Guest;
     PhysicsManager.load(new RoomRuntimeMemory(room, {}));
     bursts = [];
     bounced = [];
@@ -1265,5 +1278,124 @@ describe("a cannon's counters in a browser", () => {
         turn(cannon, 1);
         expect(JSON.stringify(drawn.parts)).toBe(shown);
         expect(drawn.redraws).toBe(redraws);
+    });
+});
+
+describe("a cannon's switch in a browser", () => {
+    const CANNON_ID = "a-cannon";
+    let thrown: {position: Vec3, on: boolean}[];
+
+    beforeEach(() => {
+        thrown = [];
+        cannonSwitchedObservable.addListener("test", ({position, on}) => { thrown.push({position: {...position}, on}); });
+        return () => cannonSwitchedObservable.removeListener("test");
+    });
+
+    // A cannon in the room and in this browser, with what draws it and its sleep stood in for: a click on it, a word of it
+    // as this browser takes one in, and what of either goes to the server.
+    function standCannon()
+    {
+        const params = new AddObjectSignal(ROOM_ID, "", "", CANNON_TYPE_INDEX, CANNON_ID,
+            new ObjectTransform({x: 16.5, y: 0, z: 16.5}, {...FACING_UP}, {...UNIT_VEC3}));
+        room.objectGroup.addObject(params);
+        const cannon = new CannonGameObject(params);
+        const parts = CannonCompositionUtil.buildParts();
+        Object.assign(cannon.components.instancedMeshComposer, {getParts: () => parts, redrawParts() {}});
+        const clearSleep = vi.fn();
+        Object.assign(cannon.components.particleEmitter, {clear: clearSleep});
+
+        const tell = (value: string, validate: boolean = false): boolean => {
+            const signal = new SetObjectMetadataSignal(ROOM_ID, CANNON_ID, STATE_KEY, value);
+            if (!ObjectUpdateUtil.setObjectMetadata(App.getUser(), room, signal, validate))
+                return false;
+            cannon.onSetMetadata(STATE_KEY, value);
+            return true;
+        };
+        vi.spyOn(ClientObjectManager, "setObjectMetadata").mockImplementation((_objectId, _key, value, validate) =>
+            tell(value, validate));
+        const sent: string[] = [];
+        vi.spyOn(SocketsClient, "emitSetObjectMetadataSignal").mockImplementation(signal => { sent.push(signal.metadataValue); });
+
+        const getState = () => CannonStateUtil.getObjectState(params);
+        return {cannon, tell, sent, clearSleep, getState, click: () => cannon.onClick(-1, new THREE.Vector3()),
+            middle: PhysicsColliderStateUtil.getObjectColliderState(CANNON_TYPE_INDEX, params.transform)!.hitbox.center};
+    }
+
+    const scrap = () => CannonStateUtil.encode({...CannonStateUtil.decode(""), phase: CannonPhaseEnumMap.Scrap, ballsLeft: 0});
+
+    it("is thrown by anyone's click on it in play mode, off if it is on and on if it is off, which selects nothing and " +
+        "goes to the server as the switch alone", () => {
+        const {click, sent, getState, middle} = standCannon();
+        for (const userType of Object.values(UserTypeEnumMap))
+        {
+            me.userType = userType;
+            for (const on of [false, true])
+            {
+                expect(click()).toBe(true);
+                expect(getState().on, `user type ${userType}`).toBe(on);
+                expect(sent.splice(0)).toEqual([CannonStateUtil.encodeSwitch(on)]);
+                expect(thrown.splice(0)).toEqual([{position: middle, on}]);
+            }
+        }
+        expect(playModeSelectionObservable.peek()).toBeNull();
+    });
+
+    it("is thrown for good, with nothing of it left for an undo in edit mode to take back", async () => {
+        const {click, getState} = standCannon();
+        click();
+        gameModeObservable.set("edit");
+        expect(await ClientEventHistoryUtil.undo()).toBe("none");
+        expect(getState().on).toBe(false);
+    });
+
+    it("is thrown by no click in edit mode, which selects it instead, nor by any once it is scrap, which play mode does " +
+        "nothing with", () => {
+        const select = vi.spyOn(ObjectSelection, "trySelect");
+        const {cannon, click, tell, sent, getState} = standCannon();
+        gameModeObservable.set("edit");
+        expect(click()).toBe(true);
+        expect(select.mock.calls).toEqual([[cannon]]);
+        expect(getState().on).toBe(true);
+
+        tell(scrap());
+        expect(click()).toBe(true);
+        expect(select).toHaveBeenCalledTimes(2);
+        gameModeObservable.set("play");
+        click();
+        expect(select).toHaveBeenCalledTimes(2);
+        expect(playModeSelectionObservable.peek()).toBeNull();
+        expect(getState()).toMatchObject({on: true, phase: CannonPhaseEnumMap.Scrap});
+        expect(sent).toEqual([]);
+        expect(thrown).toEqual([]);
+    });
+
+    it("is told of as anyone else throws it too, but neither as it switches itself off, nor with any other word of it", () => {
+        const {tell, getState, middle} = standCannon();
+        tell(CannonStateUtil.encodeSwitch(false));
+        tell(CannonStateUtil.encodeSwitch(true));
+        expect(thrown.splice(0)).toEqual([{position: middle, on: false}, {position: middle, on: true}]);
+
+        tell(CannonStateUtil.encodeSwitch(true));
+        tell(CannonStateUtil.encode({...getState(), phase: CannonPhaseEnumMap.Aiming, ballsLeft: getState().ballsLeft - 1}));
+        tell(CannonStateUtil.encodeSwitchedItselfOff());
+        expect(getState().on).toBe(false);
+        expect(thrown).toEqual([]);
+
+        // Whoever switches it on again is told of, as ever.
+        tell(CannonStateUtil.encodeSwitch(true));
+        expect(thrown).toEqual([{position: middle, on: true}]);
+    });
+
+    it("has its sleep gone out of the air as it is switched on, and at no other time", () => {
+        const {tell, getState, clearSleep} = standCannon();
+        tell(CannonStateUtil.encodeSwitchedItselfOff());
+        tell(CannonStateUtil.encode({...getState(), aim: {yaw: 1, pitch: 0}}));
+        tell(CannonStateUtil.encodeSwitch(false));
+        expect(clearSleep).not.toHaveBeenCalled();
+        tell(CannonStateUtil.encodeSwitch(true));
+        expect(clearSleep).toHaveBeenCalledOnce();
+        tell(CannonStateUtil.encodeSwitch(true));
+        tell(CannonStateUtil.encodeSwitch(false));
+        expect(clearSleep).toHaveBeenCalledOnce();
     });
 });
