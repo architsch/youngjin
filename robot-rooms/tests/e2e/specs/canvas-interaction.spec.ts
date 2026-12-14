@@ -1,7 +1,8 @@
 import { test, expect } from "../fixtures/auth.fixture";
 import { SELECTORS } from "../helpers/constants";
+import { waitForRoomLoaded } from "../helpers/game";
 
-// The canvas appears only after full game init (bundle, socket, room data, renderer), so allow extra time.
+// The canvas appears once the bundle has made its renderer, while the first room is on its way: allow extra time.
 const GAME_INIT_TIMEOUT = 45_000;
 
 test.describe("Three.js Canvas", () => {
@@ -29,6 +30,7 @@ test.describe("Three.js Canvas", () => {
         await authenticatedPage.waitForSelector(SELECTORS.THREE_CANVAS, {
             timeout: GAME_INIT_TIMEOUT,
         });
+        await waitForRoomLoaded(authenticatedPage);
 
         const errors: string[] = [];
         authenticatedPage.on("console", (msg) => {

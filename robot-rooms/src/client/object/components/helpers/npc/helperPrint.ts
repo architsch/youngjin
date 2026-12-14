@@ -70,9 +70,15 @@ export default class HelperPrint
         this.key = `print:${gameObject.params.objectId}`;
     }
 
+    // Ahead of any helper, too (see FirstRoomPreparationUtil).
+    static async preload(): Promise<void>
+    {
+        await InstancedMeshGraphics.loadInstancedMesh(GEOMETRY_ID, materialParams, 2 * getMaxHelpersPerRoom(), true);
+    }
+
     async load(): Promise<void>
     {
-        await this.graphics.loadInstancedMesh(GEOMETRY_ID, materialParams, 2 * getMaxHelpersPerRoom(), true);
+        await HelperPrint.preload();
         this.loaded = true;
         spawnedPrints.add(this);
         atlas.acquire(this.key, this.holder, 1, 1, this.draw);

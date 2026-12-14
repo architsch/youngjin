@@ -217,6 +217,9 @@ export default class AgentInbox
                 break;
             }
             case "loginRewardSignal":
+                // The rise it was told of just before is this, not a dollar collected (see ServerInventoryManager).
+                if (this.events[this.events.length - 1]?.kind == "dollarCollected")
+                    this.events.pop();
                 this.push({kind: "loginReward", dollars: this.dollars, reward: (signalData as LoginRewardSignal).dollars});
                 break;
         }

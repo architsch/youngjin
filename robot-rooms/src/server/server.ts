@@ -4,6 +4,7 @@ import bodyParser from "body-parser";
 import cookieParser from "cookie-parser";
 import hpp from "hpp";
 import Router from "./networking/router/router";
+import ClientScriptUtil from "./networking/util/clientScriptUtil";
 import SocketsServer from "./sockets/socketsServer";
 import ServerRoomManager from "./room/serverRoomManager";
 import ServerUserManager from "./user/serverUserManager";
@@ -125,6 +126,9 @@ ${LatencySimUtil.getConfigSummary()}
     SocketsServer.init(server);
 
     EventLoopDelayUtil.start();
+
+    if (!dev)
+        void ClientScriptUtil.start();
 
     // The NPCs admins stand in multiplayer rooms, played as AI guides (see HelperAgentUtil).
     HelperAgentUtil.start();

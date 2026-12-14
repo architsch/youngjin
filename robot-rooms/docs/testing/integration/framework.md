@@ -19,6 +19,7 @@ Scenario tests → Scenario runner → Action engine / Invariants / Presets → 
 - **`scenarioPresets.ts`**: reusable room, user, action, permission and composite presets.
 - **`fakeWebAudio.ts`**: stand-ins for the Web Audio API, the media elements streams play through, and the page (its inputs, whether it is shown, whether it has been used); the context's time moves only by `FakeAudioContext.advance`. **`wavFixture.ts`** writes the WAV files the audio bundle builder reads.
 - **`pictureFixture.ts`**: `useFixturePictures()` adds an everyday-object image of each size and a painting to the picture map for a suite, each in the subfolder of the type that shows it, so no test depends on which shipped images are enabled.
+- **`randomDraws.ts`**: stand-ins for `Math.random`: one number held while something is done, the numbers that tell a chance from any other, numbers spread evenly, and a seeded sequence that lasts for one test (see [Tests and luck](#tests-and-luck)).
 
 ## The DB Suite
 `scenarios/db.test.ts` runs the real query runners against the emulator, covering all query types, the read-through cache, the rate monitor, row version migration and migration write-back. `emulatorDB.ts` seeds raw stored state (including outdated versions), reads documents exactly as stored, waits for fire-and-forget writes, and captures DB logs.
@@ -37,6 +38,12 @@ No test fails only because a constant under `src/` took another value (`.claude/
 - **Build the scene from it.** Where a scene only makes sense for some values, the condition goes to `it.skipIf` or `describe.skipIf`, as wide as the scene allows; never an assertion.
 - **Check it**: `npm run test:tweaks -- --tests <file>` on every new or changed test file (see [workflow.md](workflow.md#the-tweak-check)).
 - **Older tests** still laid out around a value are listed in `tests/integration/tweakDebts.json`. `setup.ts` reports one as skipped, not failed, once its constant has changed (`helpers/tweakDebts.ts`). The list only shrinks: rewriting a listed test to follow its constant takes it off.
+
+## Tests and luck
+No test passes in one run and fails in the next with nothing changed (`.claude/rules/tests-and-luck.md`):
+- **Random draws are held, never sampled** (`helpers/randomDraws.ts`): just under a chance and right at it (`drawsAbout`), spread evenly over a weighted pick (`evenDraws`), or seeded in a scene too long for either (`seedRandom`), which then expects only what holds at any seed.
+- **Time is the test's own**: it sets the clock or steps the code, and waits for the thing itself, never for a time.
+- **Check it**: `npm run test:repeat -- --tests <file> -t "<name>"` on every new or changed test (see [workflow.md](workflow.md#the-repeat-check)).
 
 ## Adding tests
 - **Scenario**:

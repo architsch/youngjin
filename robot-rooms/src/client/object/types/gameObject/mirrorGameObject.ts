@@ -32,6 +32,13 @@ export default class MirrorGameObject extends GameObject
 
     private instanceId: number = -1;
 
+    // Ahead of any mirror, too (see FirstRoomPreparationUtil).
+    static async preload(): Promise<void>
+    {
+        await InstancedMeshGraphics.loadInstancedMesh(FRAMED_PANEL_GEOMETRY_ID, glassMaterialParams,
+            ObjectCategoryConfigMap.getMaxCountPerRoom(MirrorObjectTypeConfig.category), true);
+    }
+
     constructor(params: AddObjectSignal)
     {
         super(params);
@@ -50,8 +57,7 @@ export default class MirrorGameObject extends GameObject
         this.instancedMeshComposer.partsRebuiltObservable.addListener("mirrorGameObject", () => this.placeGlass());
         await super.onSpawn();
 
-        await this.instancedMeshGraphics.loadInstancedMesh(FRAMED_PANEL_GEOMETRY_ID, glassMaterialParams,
-            ObjectCategoryConfigMap.getMaxCountPerRoom(this.config.category), true);
+        await MirrorGameObject.preload();
         // An exhausted pool (a mirror still going as another comes) leaves this one's glass undrawn.
         const rentedInstanceId = this.instancedMeshGraphics.rentInstanceFromPool(glassInstancedMeshId);
         if (rentedInstanceId == undefined)

@@ -4,7 +4,6 @@ import DBQuery from "../types/dbQuery";
 import DBQueryResponse from "../types/dbQueryResponse";
 import { DBRow } from "../types/row/dbRow";
 import LogUtil from "../../../shared/system/util/logUtil";
-import DBCacheUtil from "../util/dbCacheUtil";
 import { DB_MAX_WRITES_PER_COMMIT } from "../../system/serverConstants";
 
 export default async function runQueryDelete<T extends DBRow>(
@@ -16,8 +15,7 @@ export default async function runQueryDelete<T extends DBRow>(
     let numDocsAffected = 0;
     if (docRef)
     {
-        if (!dbQuery._skipCacheInvalidation)
-            DBCacheUtil.invalidate(dbQuery.tableId, docRef.id);
+        dbQuery._beginWrite(docRef.id);
 
         await docRef.delete();
         numDocsAffected = 1;
@@ -27,11 +25,8 @@ export default async function runQueryDelete<T extends DBRow>(
         const querySnapshot = await collectionQuery.get();
         numDocsAffected = querySnapshot.docs.length;
 
-        if (!dbQuery._skipCacheInvalidation)
-        {
-            for (const doc of querySnapshot.docs)
-                DBCacheUtil.invalidate(dbQuery.tableId, doc.id);
-        }
+        for (const doc of querySnapshot.docs)
+            dbQuery._beginWrite(doc.id);
 
         if (querySnapshot.docs.length > 1)
         {

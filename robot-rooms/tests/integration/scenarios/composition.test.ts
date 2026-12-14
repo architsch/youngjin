@@ -16,6 +16,7 @@ import {
 } from "../helpers/composition";
 import { PlayerCompositionCodec } from "../../../src/shared/graphics/mesh/composition/types/compositionCodec/playerCompositionCodec";
 import { DoorCompositionCodec } from "../../../src/shared/graphics/mesh/composition/types/compositionCodec/doorCompositionCodec";
+import InstancedPartUtil from "../../../src/client/graphics/util/instancedPartUtil";
 import DoorObjectTypeConfig, { ENTRANCE_DOOR_OBJECT_ID } from "../../../src/shared/object/types/objectTypeConfig/doorObjectTypeConfig";
 
 import ColorUtil from "../../../src/shared/math/util/colorUtil";
@@ -950,6 +951,38 @@ describe("composition part placement", () => {
                 expect(ours.x).toBeCloseTo(theirs.x, 3);
                 expect(ours.y).toBeCloseTo(theirs.y, 3);
                 expect(ours.z).toBeCloseTo(theirs.z, 3);
+            }
+        }
+    });
+
+    it("a part is drawn where three.js has a child of its object, turned to the part's direction", () => {
+        const placements: [THREE.Vector3, THREE.Euler, number][] = [
+            [new THREE.Vector3(0, 0, 0), new THREE.Euler(0, 0, 0), 1],
+            [new THREE.Vector3(12.5, 3, -7), new THREE.Euler(0, Math.PI / 2, 0), 1],
+            [new THREE.Vector3(-4, 0.5, 20), new THREE.Euler(0, 2.1, 0), 0.4],
+            [new THREE.Vector3(31, 6, 8), new THREE.Euler(0.4, -1.3, 0.25), 1.7],
+        ];
+        for (const [position, rotation, scale] of placements)
+        {
+            const object = new THREE.Object3D();
+            object.position.copy(position);
+            object.rotation.copy(rotation);
+            object.scale.setScalar(scale);
+            object.updateMatrixWorld();
+
+            for (const dir of DIR_VEC_BY_CODE)
+            {
+                const child = new THREE.Object3D();
+                object.add(child);
+                child.lookAt(object.localToWorld(new THREE.Vector3(dir.x, dir.y, dir.z)));
+                child.position.set(0.3, -0.7, 1.2);
+                child.scale.set(0.5, 2, 1.5);
+                child.updateMatrixWorld();
+
+                const drawn = InstancedPartUtil.bakePartMatrix(object, 0.3, -0.7, 1.2, dir.x, dir.y, dir.z, 0.5, 2, 1.5,
+                    new THREE.Matrix4());
+                drawn.elements.forEach((element, i) => expect(element).toBeCloseTo(child.matrixWorld.elements[i], 4));
+                object.remove(child);
             }
         }
     });

@@ -39,7 +39,6 @@ import SinglePlayerManager from "./singlePlayer/singlePlayerManager";
 import RoomLoadProgressUtil from "./system/util/roomLoadProgressUtil";
 import WatchedPlayerCameraUtil from "./object/util/watchedPlayerCameraUtil";
 import AudioManager from "./audio/audioManager";
-import PetLineLoadUtil from "./object/util/petLineLoadUtil";
 
 const minFramesPerSecond = 20;
 const maxFramesPerSecond = 60;
@@ -157,13 +156,6 @@ async function changeRoom(roomChangedSignal: RoomChangedSignal)
     const roomToJoin = roomChangedSignal.roomRuntimeMemory.room;
     if (RoomEditorUtil.turnAwayUnasked(roomToJoin))
         return;
-    // Along with the first room, so that its arrival is heard once it is on screen if an input has let the page make
-    // sound by then. A camera page is never heard, and plays no pets, which chat in what is fetched here, unawaited.
-    if (App.getWatchedUserID().length == 0)
-    {
-        AudioManager.load(env.assets_url);
-        void PetLineLoadUtil.load(env.assets_url);
-    }
 
     // Whoever asked for the room has put up the loading screen already; an unasked one puts it up here.
     tryStartClientProcess("roomChange", 1, 0);
@@ -195,7 +187,6 @@ async function changeRoom(roomChangedSignal: RoomChangedSignal)
         return;
     }
 
-    // Disposes the previous room's gizmos so the pre-load below recreates them.
     roomChangedObservable.set(roomChangedSignal.roomRuntimeMemory);
 
     // Precompile shaders and create gizmos behind the loading screen. Failure only loses the
@@ -211,6 +202,10 @@ async function changeRoom(roomChangedSignal: RoomChangedSignal)
         console.error("Failed to pre-load world-space gizmo shaders.", err);
     }
 
+    // Its first callback plays and draws a frame, so the loading screen uncovers the room itself.
+    prevTime = performance.now() * 0.001;
+    deltaTimePending = minSecondsPerFrame;
+    GraphicsManager.startLoop(update);
     endClientProcess("roomChange");
 
     // The joined room decides whether single-player runs (its roomName is the mode id).
@@ -258,8 +253,9 @@ async function loadRoom(roomRuntimeMemory: RoomRuntimeMemory)
 {
     currentRoom = roomRuntimeMemory.room;
 
+    // What every room needs is made here, unless it was before the first one came (see FirstRoomPreparationUtil).
     RoomLoadProgressUtil.enterPhase("loadingGraphics");
-    await GraphicsManager.load(update);
+    GraphicsManager.initialize();
     // Before any object spawns, since objects may own sprites and emitters.
     await ParticleSystem.load();
     // Only a multiplayer room has bills.
@@ -268,13 +264,8 @@ async function loadRoom(roomRuntimeMemory: RoomRuntimeMemory)
     // Before the first frame, so the room isn't lit like the previous one.
     RoomLightingUtil.applyRoomLighting(currentRoom.prefs);
     PhysicsManager.load(roomRuntimeMemory);
-    RoomLoadProgressUtil.enterPhase("loadingVoxels");
-    await ClientVoxelManager.load();
     RoomLoadProgressUtil.enterPhase("loadingObjects");
-    await ClientObjectManager.load(roomRuntimeMemory);
-
-    prevTime = performance.now() * 0.001;
-    deltaTimePending = 0;
+    await Promise.all([ClientVoxelManager.load(), ClientObjectManager.load(roomRuntimeMemory)]);
 }
 
 async function unloadCurrentRoom()
@@ -290,7 +281,7 @@ async function unloadCurrentRoom()
     ParticleSystem.unload();
     AudioManager.unload();
     PhysicsManager.unload(currentRoom.id);
-    await GraphicsManager.unload();
+    GraphicsManager.stopLoop();
 
     currentRoom = undefined;
 }

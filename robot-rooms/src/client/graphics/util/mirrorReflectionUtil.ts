@@ -13,6 +13,10 @@ export const TEXTURE_SIZE = 1024;
 // No reflection is drawn for a camera nearer the glass's plane than this, from which it is seen edge-on.
 const MIN_CAMERA_DISTANCE = 0.01;
 
+// How long a frame may wait for the reflection's programs to be made, or for one of them where that takes longer (see
+// precompile).
+export const PRECOMPILE_SLICE_MS = 4;
+
 // The instance the glass is drawn as (see MirrorGameObject); undefined while the room has no mirror.
 let glass: {mesh: THREE.InstancedMesh, instanceId: number} | undefined;
 let renderTarget: THREE.WebGLRenderTarget | undefined;
@@ -84,7 +88,7 @@ const MirrorReflectionUtil =
         {
             if (!compiling)
             {
-                MirrorReflectionUtil.precompile(renderer, scene, camera).catch(err =>
+                precompile(renderer, scene, glass.mesh, renderTarget).catch(err =>
                     console.error("MirrorReflectionUtil :: Failed to compile the reflection's shaders:", err));
             }
             return;
@@ -125,44 +129,57 @@ const MirrorReflectionUtil =
         MirrorMaterialUtil.setReflection(renderTarget.texture, textureMatrix, uvBounds);
         drawnLastFrame = true;
     },
-    // Compiles what the reflection is drawn with, so that a mirror's first reflection doesn't stall a frame: what the
-    // room holds, and what may appear in it later (see ShaderPrecompileUtil). They differ from what the screen is drawn
-    // with, since a render target takes linear color. Nothing without a glass.
-    precompile: async (renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera) =>
-    {
-        if (glass == undefined || renderTarget == undefined)
-            return;
-        const target = renderTarget;
-        compiling = true;
-        try
-        {
-            const warmupScene = await ShaderPrecompileUtil.getWarmupScene();
-            // Any pose will do: only how it is drawn (the target, the layers it sees) decides the programs.
-            reflectionCamera.matrixWorld.copy(camera.matrixWorld);
-            reflectionCamera.matrixWorldInverse.copy(camera.matrixWorldInverse);
-            reflectionCamera.projectionMatrix.copy(camera.projectionMatrix);
-            reflectionCamera.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
-
-            // The programs are made at once, for the target bound then, and only finish compiling later.
-            const previousTarget = renderer.getRenderTarget();
-            renderer.setRenderTarget(target);
-            const compiled = Promise.all([renderer.compileAsync(scene, reflectionCamera),
-                renderer.compileAsync(warmupScene, reflectionCamera, scene)]);
-            renderer.setRenderTarget(previousTarget);
-            await compiled;
-            if (renderTarget == target)
-                programsReady = true;
-        }
-        finally
-        {
-            compiling = false;
-        }
-    },
     // The camera the reflection was drawn through in the last frame, if one was drawn (see ParticleSystem).
     getLastCamera: (): THREE.PerspectiveCamera | undefined =>
     {
         return drawnLastFrame ? reflectionCamera : undefined;
     },
+}
+
+// Compiles what the reflection is drawn with, so that a mirror's first reflection doesn't stall a frame: what the room
+// holds, and what may appear in it later (see ShaderPrecompileUtil). They differ from what the screen is drawn with,
+// since a render target takes linear color. A few at a time, as the room goes on being drawn.
+async function precompile(renderer: THREE.WebGLRenderer, scene: THREE.Scene, glassMesh: THREE.InstancedMesh,
+    target: THREE.WebGLRenderTarget): Promise<void>
+{
+    compiling = true;
+    try
+    {
+        const meshes = getReflectedMeshes(scene, glassMesh);
+        meshes.push(...(await ShaderPrecompileUtil.getWarmupScene()).children);
+        for (let i = 0; i < meshes.length;)
+        {
+            if (renderTarget != target) // The mirror has gone meanwhile, and its target with it.
+                return;
+            // A program is made for the target bound then, and only finishes compiling later.
+            const sliceEnd = performance.now() + PRECOMPILE_SLICE_MS;
+            const previousTarget = renderer.getRenderTarget();
+            renderer.setRenderTarget(target);
+            do
+                renderer.compile(meshes[i++], reflectionCamera, scene);
+            while (i < meshes.length && performance.now() < sliceEnd);
+            renderer.setRenderTarget(previousTarget);
+            await new Promise(resolve => setTimeout(resolve, 0));
+        }
+        await ShaderPrecompileUtil.whenProgramsReady(renderer);
+        if (renderTarget == target)
+            programsReady = true;
+    }
+    finally
+    {
+        compiling = false;
+    }
+}
+
+// What the reflected camera sees of the scene, wherever it is, but for the glass itself.
+function getReflectedMeshes(scene: THREE.Scene, glassMesh: THREE.InstancedMesh): THREE.Object3D[]
+{
+    const meshes: THREE.Object3D[] = [];
+    scene.traverse(object => {
+        if ((object as THREE.Mesh).isMesh && object != glassMesh && object.layers.test(reflectionCamera.layers))
+            meshes.push(object);
+    });
+    return meshes;
 }
 
 // The room through the reflected camera, the glass left out of its own reflection and lit by the head light from nearer

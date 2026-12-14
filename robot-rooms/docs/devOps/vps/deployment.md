@@ -68,7 +68,7 @@ error_page 502 503 504 /error/deploying.html;
 |---|---|
 | `deploy-staging.yml` | build and deploy to staging on push to `main` |
 | `e2e-tests.yml` | run the E2E suite against staging after each staging deploy |
-| `static.yml` | publish the static site to GitHub Pages on push to `main`, the agents' manual (`skill.md`) with it, ahead of the live endpoint it describes |
+| `static.yml` | publish the static site to GitHub Pages on push to `main`, the agents' manual (`skill.md`) with it, ahead of the live endpoint it describes, and the client's scripts (see [below](#client-scripts-on-the-cdn)) |
 | `promote-live.yml` | promote staging bundles to live |
 | `rollback-live.yml` | restore the previous live backup |
 | `restart-live.yml` / `restart-staging.yml` | restart in place without building |
@@ -92,6 +92,19 @@ Brotli has no module in the Nginx packaged for Ubuntu 22.04, so `.br` is negotia
 internal location serves it with `gzip off`, which is required — left on, Nginx appends its own
 encoding and the browser is told the body is `br, gzip` when it is only brotli. `.gz` needs none of
 this; `gzip_static on` finds it.
+
+### Client scripts on the CDN
+The game page loads the client's scripts from the static site, on a CDN near most players. Any that the
+site lacks, or that fails to load, comes from the server itself.
+- `static.yml` adds them to the site it publishes (`dev/scripts/addClientScriptsToSite.js`), each named by
+  its contents: this build's, and those staging and live are serving, as live stays on an older build until
+  a promotion. They are never committed.
+- Each server looks every few minutes whether the site has its own build's (`ClientScriptUtil`), and its
+  pages name only those it found, with a hash the browser checks them by. The log says which: `Client
+  scripts on the site`.
+- So neither workflow waits for the other. After a push, pages use the server's copies until the site is
+  published. After a rollback to a build no longer on the site, they do until `static.yml` runs again (by
+  hand, or at the next push).
 
 ### Restarting without deploying
 Loaded rooms (`RoomRuntimeMemory`), and hubs in particular, stay in memory, so edits made directly in Firebase are not seen until a restart. The restart workflows keep the same bundle. The app handles the stop signal by reporting unavailable on `/health`, saving dirty rooms and user state, and then exiting. The workflow then polls `/health` until the new process is up.

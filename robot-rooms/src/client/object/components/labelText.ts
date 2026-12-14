@@ -41,8 +41,9 @@ const NUM_ATLAS_CELLS_PER_SIDE = LABEL_ATLAS_SIZE / LABEL_ATLAS_CELL_SIZE;
 
 export default class LabelText extends GameObjectComponent implements TextureAtlasHolder
 {
-    private static materialParams: InstancedTexturePackMaterialParams | undefined;
-    private static instancedMeshId: string;
+    private static readonly materialParams: InstancedTexturePackMaterialParams = createMaterialParams();
+    private static readonly instancedMeshId: string = MeshDataUtil.getInstancedMeshId(LABEL_GEOMETRY_ID,
+        LabelText.materialParams.getMaterialId());
     private static atlas = new TextureAtlas("the label atlas", NUM_ATLAS_CELLS_PER_SIDE,
         NUM_ATLAS_CELLS_PER_SIDE);
 
@@ -61,6 +62,16 @@ export default class LabelText extends GameObjectComponent implements TextureAtl
     private needsDrawing: boolean = false;
     private needsColoring: boolean = false;
 
+    // Ahead of any label, too (see FirstRoomPreparationUtil).
+    static async preload(): Promise<void>
+    {
+        await Promise.all([
+            InstancedMeshGraphics.loadInstancedMesh(LABEL_GEOMETRY_ID, LabelText.materialParams,
+                getMaxLabelsPerRoom(), true),
+            loadFont(),
+        ]);
+    }
+
     constructor(gameObject: GameObject, componentConfig: {[key: string]: any})
     {
         super(gameObject, componentConfig);
@@ -68,30 +79,11 @@ export default class LabelText extends GameObjectComponent implements TextureAtl
         this.instancedMeshGraphics = gameObject.components.instancedMeshGraphics as InstancedMeshGraphics;
         if (!this.instancedMeshGraphics)
             throw new Error("LabelText requires InstancedMeshGraphics component");
-
-        if (LabelText.materialParams == undefined)
-        {
-            // Negative polygon offset: the quad sits flat on a surface.
-            LabelText.materialParams = new InstancedTexturePackMaterialParams("label_text",
-                LABEL_ATLAS_SIZE, LABEL_ATLAS_SIZE,
-                LABEL_ATLAS_CELL_SIZE, LABEL_ATLAS_CELL_SIZE,
-                "dynamicEmpty", -1, -1,
-                true /* see-through around the lettering */,
-                "linear" /* a glyph's edges are its legibility (see TextureFilterType) */);
-            // Every label is one ink, so the atlas holds only the lettering's coverage.
-            LabelText.materialParams.coverageOnly = true;
-            LabelText.instancedMeshId = MeshDataUtil.getInstancedMeshId(
-                LABEL_GEOMETRY_ID, LabelText.materialParams.getMaterialId());
-        }
     }
 
     async onSpawn(): Promise<void>
     {
-        await Promise.all([
-            this.instancedMeshGraphics.loadInstancedMesh(LABEL_GEOMETRY_ID,
-                LabelText.materialParams!, getMaxLabelsPerRoom(), true),
-            loadFont(),
-        ]);
+        await LabelText.preload();
         spawnedLabelTexts.add(this);
         this.spawned = true;
         this.needsAllocation = true;
@@ -341,6 +333,20 @@ export default class LabelText extends GameObjectComponent implements TextureAtl
         }
         return canvas;
     }
+}
+
+function createMaterialParams(): InstancedTexturePackMaterialParams
+{
+    // Negative polygon offset: the quad sits flat on a surface.
+    const params = new InstancedTexturePackMaterialParams("label_text",
+        LABEL_ATLAS_SIZE, LABEL_ATLAS_SIZE,
+        LABEL_ATLAS_CELL_SIZE, LABEL_ATLAS_CELL_SIZE,
+        "dynamicEmpty", -1, -1,
+        true /* see-through around the lettering */,
+        "linear" /* a glyph's edges are its legibility (see TextureFilterType) */);
+    // Every label is one ink, so the atlas holds only the lettering's coverage.
+    params.coverageOnly = true;
+    return params;
 }
 
 // Every object that can carry a label at once: each labeled category's room cap, counted once.

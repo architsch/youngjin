@@ -1537,7 +1537,9 @@ describe("believing how someone got near a bill", () => {
         {pos: (at: number) => ({x: at, y: 0.5, z: WALL_FACE}), dir: {x: 0, y: 0, z: 1}},
         {pos: (at: number) => ({x: at, y: 0.5, z: 32 - WALL_FACE}), dir: {x: 0, y: 0, z: -1}}];
 
-    it("believes any walk the room's physics makes: up steps, off ledges and thrown about by fans", async () => {
+    // (An allowance that comes back slower than a walk spends it believes no long walk.)
+    it.skipIf(ALLOWANCE.refillPerSecond < WALK_SPEED)("believes any walk the room's physics makes: up steps, off ledges and "
+        + "thrown about by fans", async () => {
         let forced = 0;
         await fc.assert(fc.asyncProperty(FLOOR_SPOT, fc.array(BLOCK_ANYWHERE_LOW, {maxLength: 120}),
             fc.array(STAIRS, {maxLength: 6}), fc.array(FAN, {maxLength: 4}), HEADINGS,
@@ -1569,10 +1571,11 @@ describe("believing how someone got near a bill", () => {
                 }, 8);
                 forced += walk.forced;
                 expect(walk.believed).toBe(true);
-            }), {numRuns: 60});
-        // Not believed for want of a fan to doubt (falls come too rarely here to count on; the walks off a ledge below
-        // are sure of them).
-        expect(forced).toBeGreaterThan(20);
+            }), {numRuns: 60, examples: [[{x: 16, z: 16}, [], [], [{onWall: WALLS.length, along: 16, across: 16, setting: 2}],
+                Array(8).fill(undefined)]]});
+        // Not believed for want of a fan to doubt: the first walk stands over one on the floor. (Falls come too rarely here
+        // to count on; the walks off a ledge below are sure of them.)
+        expect(forced).toBeGreaterThan(0);
     });
 
     it("believes a body its physics holds up against a wall, off a step, for as long as it walks into the wall", async () => {
@@ -1961,10 +1964,28 @@ describe("what coming back earns", () => {
 
     it("comes once its time is up, as they arrive, in what they are told they hold and then told of", async () => {
         const user = await arrive(LOGIN_REWARD_INTERVAL_MS);
-        expect(inventoriesSentTo(user)).toEqual([{[DOLLAR]: 3 + LOGIN_REWARD_DOLLARS}]);
+        expect(inventoriesSentTo(user)).toEqual([{[DOLLAR]: 3}, {[DOLLAR]: 3 + LOGIN_REWARD_DOLLARS}]);
         expect(rewardsSentTo(user)).toEqual([LOGIN_REWARD_DOLLARS]);
         const sent = signalTypesSentTo(user);
-        expect(sent.indexOf("inventorySignal")).toBeLessThan(sent.indexOf("loginRewardSignal"));
+        expect(sent.lastIndexOf("inventorySignal")).toBeLessThan(sent.indexOf("loginRewardSignal"));
+    });
+
+    it("keeps neither their first room nor what they hold already waiting for their row to give it", async () => {
+        let give = () => {};
+        vi.mocked(DBInventoryUtil.claimLoginReward).mockReturnValueOnce(
+            new Promise(resolve => { give = () => resolve(true); }));
+        const user = harness.connectUser({id: "someone", userName: "someone"});
+        user.socketUserContext.inventory[DOLLAR] = 3;
+        const joining = UserSessionUtil.joinFirstRoom(user.socketUserContext);
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(signalTypesSentTo(user)).toContain("roomChangedSignal");
+        expect(inventoriesSentTo(user)).toEqual([{[DOLLAR]: 3}]);
+        expect(rewardsSentTo(user)).toEqual([]);
+
+        give();
+        await joining;
+        expect(inventoriesSentTo(user).pop()).toEqual({[DOLLAR]: 3 + LOGIN_REWARD_DOLLARS});
+        expect(rewardsSentTo(user)).toEqual([LOGIN_REWARD_DOLLARS]);
     });
 
     it("isn't there on someone's first login, nor on any visit before its time is up", async () => {

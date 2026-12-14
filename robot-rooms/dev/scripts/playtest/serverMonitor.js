@@ -6,6 +6,7 @@
 //   node dev/scripts/playtest/serverMonitor.js history  [--app staging|live] [--top 20]
 //   node dev/scripts/playtest/serverMonitor.js baseline  [--app staging|live]
 //   node dev/scripts/playtest/serverMonitor.js diff      [--app staging|live]
+//   node dev/scripts/playtest/serverMonitor.js arrivals  [--app staging|live]
 //   node dev/scripts/playtest/serverMonitor.js metrics
 //
 // Every command prints JSON on stdout.
@@ -210,6 +211,42 @@ function diff(app)
     };
 }
 
+// UserTypeEnumMap.Admin in src/shared/user/types/userType.ts (TypeScript, so not requirable).
+const ADMIN_USER_TYPE = 0;
+
+// How long people waited to get into a room, in the out logs still kept (see ArrivalLogUtil for what each wait is): by
+// build and device, how many waits were logged, their median and what nine in ten stayed under. A page left hidden waits
+// for as long as it is, so the longest say little.
+function arrivals(app)
+{
+    const entries = ssh(`zcat -f ${retainedLogGlob(app, "out")} 2>/dev/null | grep -a '^Arrival :: ' || true`)
+        .split("\n").filter(line => line.endsWith("}")) // Rotation may cut one short.
+        .map(line => JSON.parse(line.slice("Arrival :: ".length)))
+        .filter(entry => entry.userType !== ADMIN_USER_TYPE);
+
+    const waits = {};
+    for (const { build, mobile, ...entry } of entries)
+    {
+        const group = ((waits[build] ??= {})[mobile ? "mobile" : "desktop"] ??= {});
+        for (const name of ["pageMs", "joinMs", "stepMs", "leftMs"])
+        {
+            if (entry[name] !== undefined)
+                (group[name] ??= []).push(entry[name]);
+        }
+    }
+
+    const at = (sorted, share) => sorted[Math.floor(share * (sorted.length - 1))];
+    for (const group of Object.values(waits).flatMap(byDevice => Object.values(byDevice)))
+    {
+        for (const [name, values] of Object.entries(group))
+        {
+            values.sort((a, b) => a - b);
+            group[name] = { count: values.length, median: at(values, 0.5), p90: at(values, 0.9) };
+        }
+    }
+    return { app, arrivals: entries.length, waits };
+}
+
 function metrics()
 {
     let pm2 = {};
@@ -263,10 +300,11 @@ function main()
         case "history":  output = history(app, parseInt(flag("top", "20"), 10)); break;
         case "baseline": output = baseline(app); break;
         case "diff":     output = diff(app); break;
+        case "arrivals": output = arrivals(app); break;
         case "metrics":  output = metrics(); break;
         default:
             console.error(`Unknown command: ${command || "(none)"}\n` +
-                `Commands: history | baseline | diff | metrics`);
+                `Commands: history | baseline | diff | arrivals | metrics`);
             process.exit(2);
     }
 

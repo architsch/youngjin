@@ -1,6 +1,6 @@
 # User State Management Flows
 
-Reference: @src/server/db/types/row/dbUser.ts , @src/server/db/types/row/dbRoom.ts , @src/server/sockets/socketsServer.ts , @src/server/room/serverRoomManager.ts , @src/server/user/serverUserManager.ts , @src/server/sockets/types/userContext.ts , @src/server/sockets/types/socketUserContext.ts , @src/server/user/util/userSessionUtil.ts , @src/server/system/util/maintenanceUtil.ts
+Reference: @src/server/db/types/row/dbUser.ts , @src/server/db/types/row/dbRoom.ts , @src/server/sockets/socketsServer.ts , @src/server/room/serverRoomManager.ts , @src/server/user/serverUserManager.ts , @src/server/sockets/types/userContext.ts , @src/server/sockets/types/socketUserContext.ts , @src/server/user/util/userSessionUtil.ts , @src/server/system/util/maintenanceUtil.ts , @src/client/app.ts , @src/client/system/util/firstRoomPreparationUtil.ts
 
 Single-player rooms differ from these flows (see [single_player_mode.md](single_player_mode.md)). Room capacity rules are in [room_population.md](room_population.md). A user is a `UserContext`: a browser's socket, or an agent's requests (`AgentUserContext`), both arriving and leaving through `UserSessionUtil`, so these flows hold for agents too (see [agents.md](agents.md#presence)).
 
@@ -18,13 +18,17 @@ Single-player rooms differ from these flows (see [single_player_mode.md](single_
 ## Changing rooms (no reload)
 1. The client sends a room-change request and blocks further requests until it finishes.
 2. The server loads the target room (cache or DB, deduplicated across concurrent loads) and checks capacity. If the room is full, the user stays where they are.
-3. The server leaves the old room (despawns the player and optionally flushes metadata), spawns the user behind a [door](../geometry/room_entrance.md) with restored metadata, writes the last room to `DBUser` and notifies the client.
+3. The server takes the user out of the old room (despawning the player), spawns them behind a [door](../geometry/room_entrance.md) with restored metadata and notifies the client. None of this waits for what is stored meanwhile: the metadata, if it is flushed, the old room, if they were the last one in it, and the last room in `DBUser`.
+4. The client loads the room behind the loading screen, which goes with the first frame drawn. The room's objects spawn while its texture pack is still on its way, and no frame is drawn until all of it has come and its [shaders are compiled](../graphics/materials_and_shaders.md#precompiling). Everyone else sees the player wait behind the door for as long as that takes.
+
+A page's first room is a while in coming, which the client spends on what any room needs (`FirstRoomPreparationUtil`): the texture pack most rooms use, the renderer with its shared meshes and shaders, the sounds. No load depends on it: a room that comes sooner makes what is missing by itself.
 
 ## Player metadata across sessions
-On join, metadata is resolved from: **(1)** an in-memory recent-disconnect buffer, **(2)** `DBUser`, read past the cache once the user's own writes have landed, **(3)** empty, for a row that is gone.
+On join, metadata is resolved from: **(1)** an in-memory recent-disconnect buffer, **(2)** `DBUser`, once the user's own writes have landed, **(3)** empty, for a row that is gone.
 
 - **A row that couldn't be read is not an empty one**: the player then arrives without its metadata, marked so, and is never saved over the row, which still holds it (their [pets](../gameplay/pet.md) among it).
 - **A user's writes of their row go one at a time**, in the order asked (`DBUserWriteQueueUtil`): the save as they leave, each change of which pets they own, which writes that one key and their dollars in a transaction, leaving the rest alone (`DBPetUtil`), and each change of what helpers and pets remember of them, which writes those texts alone (`DBChatMemoryUtil`). A shutdown waits for them.
+- **A cached row is never from before its last write** (`DBCacheUtil`): what a read overtaken by a write returned isn't kept, and a write drops what was cached while it was under way. So the row a page has just read serves its user's arrival as well.
 
 The buffer is filled synchronously whenever a session ends (disconnect, or eviction by a newer socket), before the asynchronous DB write. It covers:
 - **Close and reopen**: the reconnect reads the buffer if the DB write has not landed yet.

@@ -29,6 +29,13 @@ jobs:
         uses: actions/checkout@v4
       - name: Setup Pages
         uses: actions/configure-pages@v5
+      - name: Add the game's client scripts
+        # The game page loads them from the site's CDN where it has them, and from its own server otherwise (see
+        # ClientScriptUtil), so the site is published with or without them.
+        continue-on-error: true
+        run: >-
+          node robot-rooms/dev/scripts/addClientScriptsToSite.js robot-rooms/dist/client public
+          https://staging.thingspool.net https://app.thingspool.net
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:

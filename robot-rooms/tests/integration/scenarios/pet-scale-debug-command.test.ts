@@ -90,9 +90,16 @@ async function spawn(signal: AddObjectSignal): Promise<GameObject>
 // facing as the pet faces.
 function drawnSize(pet: GameObject): {x: number, y: number, z: number}
 {
-    const matrix = InstancedPartUtil.bakePartMatrix(pet.visualObj, 0, 0, 0, 0, 0, 1, 1, 1, 1, new THREE.Matrix4());
+    const matrix = drawnMatrix(pet);
     const column = (i: number) => new THREE.Vector3().setFromMatrixColumn(matrix, i).length();
     return {x: column(0), y: column(1), z: column(2)};
+}
+
+// What such a part is drawn by (see InstancedMeshBinding.updateInstanceTransform).
+function drawnMatrix(pet: GameObject): THREE.Matrix4
+{
+    pet.obj.updateMatrixWorld();
+    return InstancedPartUtil.bakePartMatrix(pet.visualObj, 0, 0, 0, 0, 0, 1, 1, 1, 1, new THREE.Matrix4());
 }
 
 describe("the debug command that draws the pets of a name narrower or wider", () => {
@@ -163,8 +170,7 @@ describe("the debug command that draws the pets of a name narrower or wider", ()
         expect(drawnSize(pet)).toEqual({x: expect.closeTo(0.6), y: expect.closeTo(1), z: expect.closeTo(1)});
         expect(drawnSize(other)).toEqual(byDefault);
         // Across the way it faces: north to south.
-        const matrix = InstancedPartUtil.bakePartMatrix(pet.visualObj, 0, 0, 0, 0, 0, 1, 1, 1, 1, new THREE.Matrix4());
-        const across = new THREE.Vector3().setFromMatrixColumn(matrix, 0);
+        const across = new THREE.Vector3().setFromMatrixColumn(drawnMatrix(pet), 0);
         expect(Math.abs(across.z)).toBeCloseTo(0.6);
         expect(across.x).toBeCloseTo(0);
 

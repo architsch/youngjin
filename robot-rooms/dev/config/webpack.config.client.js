@@ -35,7 +35,8 @@ module.exports = {
         // upgraded, so they are split off from the app's own code. All four chunks are served with
         // `no-cache` (revalidate, see [nginx_default.txt]); webpack rewrites a chunk only when its
         // contents differ, so a deploy that touched app code alone leaves these three byte-identical
-        // and the browser gets a 304 for each instead of re-downloading them.
+        // and the browser gets a 304 for each instead of re-downloading them. (The copies most
+        // pages load instead are on the site's CDN, see [clientScriptUtil.ts].)
         //
         // They are initial chunks, not lazily loaded ones: the game needs all of them to draw its
         // first frame, so the page loads them in parallel (see the script tags in [mypage.ejs]).

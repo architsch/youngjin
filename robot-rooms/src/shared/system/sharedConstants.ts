@@ -298,6 +298,8 @@ export const NUM_PACK_VOXEL_TEXTURES = 64;
 // A procedural cell tiles inside a margin of its own continuation, which quads leave out: the atlas's lossy color
 // bleeds between cells across their outermost texels, and would show as a line wherever a flat color repeats.
 export const PROCEDURAL_VOXEL_TEXTURE_MARGIN = 8; // in pixels
+// The pack every generated room comes in, which the client downloads before it knows its first room.
+export const DEFAULT_TEXTURE_PACK_PATH = "default";
 
 // Voxel Grid
 

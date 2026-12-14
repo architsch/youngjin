@@ -4,7 +4,6 @@ import DBQueryResponse from "../types/dbQueryResponse";
 import { DBRow } from "../types/row/dbRow";
 import LogUtil from "../../../shared/system/util/logUtil";
 import ErrorUtil from "../../../shared/system/util/errorUtil";
-import DBCacheUtil from "../util/dbCacheUtil";
 import LatencySimUtil from "../../system/util/latencySimUtil";
 import { DB_MAX_WRITES_PER_COMMIT } from "../../system/serverConstants";
 
@@ -24,9 +23,7 @@ export default async function runQueryBatch<T extends DBRow>(
                 if (!query.docId)
                     throw new Error("runQueryBatch :: Each query must target a specific document (where id == ...).");
 
-                // Invalidate cache before the write, so stale data is never served
-                if (!query._skipCacheInvalidation)
-                    DBCacheUtil.invalidate(query.tableId, query.docId);
+                query._beginWrite(query.docId);
 
                 const docRef = db.collection(query.tableId).doc(query.docId);
                 switch (query.type)
@@ -49,5 +46,9 @@ export default async function runQueryBatch<T extends DBRow>(
     catch (err) {
         LogUtil.log("DB Batch Query Error", {errorMessage: ErrorUtil.getErrorMessage(err)}, "high", "error");
         return { success: false, data: [] };
+    }
+    finally {
+        for (const query of queries)
+            query._endWrites();
     }
 }

@@ -4,6 +4,7 @@ import InstancedMeshGraphics from "../../components/instancedMeshGraphics";
 import AddObjectSignal from "../../../../shared/object/types/addObjectSignal";
 import InstancedTexturePackMaterialParams from "../../../../shared/graphics/material/types/instancedTexturePackMaterialParams";
 import ObjectCategoryConfigMap from "../../../../shared/object/maps/objectCategoryConfigMap";
+import { ObjectCategoryEnumMap } from "../../../../shared/object/types/objectCategory";
 import { FRAMED_PANEL_BOARD_RELIEF, FRAMED_PANEL_CONTENT_LIFT,
     FRAMED_PANEL_GEOMETRY_ID } from "../../../../shared/graphics/mesh/composition/types/compositionConstants/framedPanelCompositionConstants";
 import { BACKWARD_DIR, PICTURE_ATLAS_CELL_SIZE, PICTURE_ATLAS_CELL_WORLD_SIZE, PICTURE_ATLAS_MAX_REGION_CELLS,
@@ -42,14 +43,22 @@ const atlas = new TextureAtlas("the picture atlas", NUM_ATLAS_CELLS_PER_SIDE, NU
 export default abstract class PictureGameObject extends GameObject implements TextureAtlasHolder
 {
     instancedMeshGraphics: InstancedMeshGraphics;
-    static materialParams: InstancedTexturePackMaterialParams | undefined; // Caching mechanism to minimize computational burden (by preventing repetitive initialization of params)
-    static instancedMeshId: string; // Caching mechanism to minimize computational burden (by preventing repetitive initialization of the string)
+    static readonly materialParams: InstancedTexturePackMaterialParams = createMaterialParams();
+    static readonly instancedMeshId: string = MeshDataUtil.getInstancedMeshId(FRAMED_PANEL_GEOMETRY_ID,
+        PictureGameObject.materialParams.getMaterialId());
 
     private instanceId: number = -1;
 
     // The atlas key it holds (its image's path, or the placeholder's), and where that is drawn.
     private imageKey: string | undefined;
     private region: TextureAtlasRegion | undefined;
+
+    // Ahead of any picture, too (see FirstRoomPreparationUtil). Canvases and props share the mesh, as they share their cap.
+    static async preload(): Promise<void>
+    {
+        await InstancedMeshGraphics.loadInstancedMesh(FRAMED_PANEL_GEOMETRY_ID, PictureGameObject.materialParams,
+            ObjectCategoryConfigMap.getMaxCountPerRoom(ObjectCategoryEnumMap.Picture), true);
+    }
 
     constructor(params: AddObjectSignal)
     {
@@ -58,31 +67,12 @@ export default abstract class PictureGameObject extends GameObject implements Te
         this.instancedMeshGraphics = this.components.instancedMeshGraphics as InstancedMeshGraphics;
         if (!this.instancedMeshGraphics)
             throw new Error(`${this.config.objectType} requires InstancedMeshGraphics component`);
-
-        if (PictureGameObject.materialParams == undefined)
-        {
-            // Polygon offset beyond a canvas board's (wood draws at -1; see the "InstancedWood" material), on
-            // top of the picture's real gap in front of it (see FRAMED_PANEL_CONTENT_LIFT).
-            PictureGameObject.materialParams = new InstancedTexturePackMaterialParams("picture_texture_pack",
-                PICTURE_ATLAS_SIZE, PICTURE_ATLAS_SIZE, PICTURE_ATLAS_CELL_SIZE, PICTURE_ATLAS_CELL_SIZE,
-                "dynamicEmpty", -2, -2, false, "linear");
-            // An image's own transparent pixels show the board, or the face behind.
-            PictureGameObject.materialParams.alphaCutout = true;
-            PictureGameObject.materialParams.turnable = true;
-            PictureGameObject.instancedMeshId = MeshDataUtil.getInstancedMeshId(
-                FRAMED_PANEL_GEOMETRY_ID, PictureGameObject.materialParams.getMaterialId());
-        }
     }
 
     async onSpawn(): Promise<void>
     {
-        if (PictureGameObject.materialParams == undefined)
-            throw new Error(`Picture material hasn't been defined yet.`);
         await super.onSpawn();
-
-        // Canvases and props share the mesh, as they share their cap.
-        await this.instancedMeshGraphics.loadInstancedMesh(FRAMED_PANEL_GEOMETRY_ID,
-            PictureGameObject.materialParams, ObjectCategoryConfigMap.getMaxCountPerRoom(this.config.category), true);
+        await PictureGameObject.preload();
 
         // An exhausted pool leaves this object's picture unrendered.
         const rentedInstanceId = this.instancedMeshGraphics.rentInstanceFromPool(PictureGameObject.instancedMeshId);
@@ -210,6 +200,19 @@ export default abstract class PictureGameObject extends GameObject implements Te
         const imageMap = ImageMapUtil.getImageMap("PictureImageMap");
         return (path.length > 0 && imageMap.hasImagePath(path)) ? imageMap.getImageMetadataByPath(path) : undefined;
     }
+}
+
+function createMaterialParams(): InstancedTexturePackMaterialParams
+{
+    // Polygon offset beyond a canvas board's (wood draws at -1; see the "InstancedWood" material), on
+    // top of the picture's real gap in front of it (see FRAMED_PANEL_CONTENT_LIFT).
+    const params = new InstancedTexturePackMaterialParams("picture_texture_pack",
+        PICTURE_ATLAS_SIZE, PICTURE_ATLAS_SIZE, PICTURE_ATLAS_CELL_SIZE, PICTURE_ATLAS_CELL_SIZE,
+        "dynamicEmpty", -2, -2, false, "linear");
+    // An image's own transparent pixels show the board, or the face behind.
+    params.alphaCutout = true;
+    params.turnable = true;
+    return params;
 }
 
 // The part of the region an image is drawn over, or all of it for the placeholder.

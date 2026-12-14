@@ -14,6 +14,7 @@ import Vector3DUtil from "../../shared/math/util/vector3DUtil";
 import { ObjectMetadataKeyEnumMap } from "../../shared/object/types/objectMetadataKey";
 import ObjectPriceUtil from "../../shared/object/util/objectPriceUtil";
 import ServerInventoryManager from "../inventory/serverInventoryManager";
+import ArrivalLogUtil from "../user/util/arrivalLogUtil";
 import UserBudgetUtil from "../user/util/userBudgetUtil";
 import PlayerMotionCheckUtil from "../user/util/playerMotionCheckUtil";
 import PetServerUtil from "./util/petServerUtil";
@@ -158,7 +159,10 @@ const ServerObjectManager =
         const from = ownMove ? {...obj.transform.pos} : undefined;
         const result = ObjectUpdateUtil.setObjectTransform(user, room, signal);
         if (from != undefined)
+        {
             PlayerMotionCheckUtil.noteMove(socketUserContext, room, from, obj!.transform.pos);
+            ArrivalLogUtil.noteStep(user.id);
+        }
 
         // On desync, broadcast to everyone including the sender; otherwise to everyone else.
         const socketRoomContext = ServerRoomManager.socketRoomContexts[roomID];

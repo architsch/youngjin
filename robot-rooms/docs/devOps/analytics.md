@@ -17,6 +17,7 @@ Server-side, first-party measurement of **what visitors from each traffic source
 Milestones are defined in `FunnelMilestoneEnumMap`. Each is one letter on the account, counted **once per account** and never reset (unlike the FTUE record): Arrived, TutorialDone, EnteredRoom, Built, Chatted, OwnedRoom, SignedUp, Returned (a later day, using the stale-guest definition of a distinct login), RetainedRepeat.
 
 - Callers record milestones on every occurrence. Already-recorded milestones are cached on the `UserContext`, a browser's or an agent's (not `User`, which is serialized to the browser), so only a session's first occurrence reaches the DB. The cache can only answer "already recorded". A "not yet" is confirmed against the row.
+- An account's milestones are recorded one after another, since each writes back the record it has read.
 - Chat and build arrive on the same metadata signal and are told apart by key.
 
 ## Storage

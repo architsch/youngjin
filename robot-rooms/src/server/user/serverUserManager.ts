@@ -129,10 +129,11 @@ const ServerUserManager =
         PlayerMessageExpiryUtil.noteMessage(userID);
         return roomRuntimeMemory;
     },
+    // The user is out of their room as this returns; the promise is for what they leave behind, once it is stored.
     // exitDoorId: the door the user goes through, which the others see their player walk into if it is one within their
     // reach (see DoorEntranceUtil.findExitDoor).
-    removeUserFromRoom: async (socketUserContext: UserContext, prevRoomShouldExist: boolean,
-        savePlayerMetadata: boolean, exitDoorId: string = "") =>
+    removeUserFromRoom: (socketUserContext: UserContext, prevRoomShouldExist: boolean,
+        savePlayerMetadata: boolean, exitDoorId: string = ""): Promise<void> =>
     {
         const user = socketUserContext.user;
         const roomID = ServerRoomManager.currentRoomIDByUserID[user.id];
@@ -141,13 +142,13 @@ const ServerUserManager =
         {
             if (prevRoomShouldExist) // This may happen when the client disconnects before joining the very first room.
                 console.warn(`ServerUserManager.removeUserFromRoom :: Previous room not found :: userID = ${user.id}`);
-            return;
+            return Promise.resolve();
         }
         const roomRuntimeMemory = ServerRoomManager.roomRuntimeMemories[roomID];
         if (roomRuntimeMemory == undefined)
         {
             console.error(`ServerUserManager.removeUserFromRoom :: RoomRuntimeMemory doesn't exist (roomID = ${roomID})`);
-            return;
+            return Promise.resolve();
         }
 
         // Snapshot metadata before removing the player, for reconnects that arrive before the DB write. How the pets the
@@ -171,7 +172,7 @@ const ServerUserManager =
         if (roomRuntimeMemory.participantUserNameByID[user.id] == undefined)
         {
             console.error(`ServerUserManager.removeUserFromRoom :: User is not registered as the room's participant (userID = ${user.id}, roomID = ${roomID})`);
-            return;
+            return Promise.resolve();
         }
         delete ServerRoomManager.currentRoomIDByUserID[user.id];
         delete roomRuntimeMemory.participantUserNameByID[user.id];
@@ -184,12 +185,7 @@ const ServerUserManager =
         else
             socketRoomContext.removeSocketUserContext(user.id);
 
-        // Persisted after releasing in-memory state; the buffer covers reconnects until the write lands. In turn with the
-        // user's other writes (see DBUserWriteQueueUtil), so that none made earlier lands over it.
-        if (savePlayerMetadata && metadataSnapshot)
-            await DBUserWriteQueueUtil.run(user.id, () => DBUserUtil.savePlayerMetadata(user.id, metadataSnapshot));
-
-        await unloadRoomIfEmpty(roomRuntimeMemory);
+        return storeWhatIsLeftBehind(user.id, metadataSnapshot, roomRuntimeMemory);
     },
     // Current metadata from the live player object (for the shutdown batch save).
     getPlayerMetadata: (userID: string): {[key: string]: string} | undefined =>
@@ -232,6 +228,24 @@ const ServerUserManager =
             delete recentDisconnectMetadata[key];
         userIDsWithUnreadMetadata.clear();
     },
+}
+
+// The metadata of a user who has just left the room, and the room itself if they were the last one in it. The buffer covers
+// reconnects until the metadata lands, in turn with the user's other writes (see DBUserWriteQueueUtil), so that none made
+// earlier lands over it. Never rejects, since whoever goes on to another room doesn't wait for it.
+async function storeWhatIsLeftBehind(userID: string, metadata: {[key: string]: string} | undefined,
+    roomRuntimeMemory: RoomRuntimeMemory): Promise<void>
+{
+    try
+    {
+        if (metadata != undefined)
+            await DBUserWriteQueueUtil.run(userID, () => DBUserUtil.savePlayerMetadata(userID, metadata));
+        await unloadRoomIfEmpty(roomRuntimeMemory);
+    }
+    catch (err)
+    {
+        console.error(`ServerUserManager :: Failed to store what was left behind (userID = ${userID}, roomID = ${roomRuntimeMemory.room.id}): ${err}`);
+    }
 }
 
 // Regular rooms unload when empty.

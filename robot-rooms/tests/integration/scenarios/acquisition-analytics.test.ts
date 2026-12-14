@@ -347,6 +347,18 @@ describe("chatting and building are separate milestones", () => {
         expect(funnel).toContain(FunnelMilestoneEnumMap.Built);
         expect(funnel).toContain(FunnelMilestoneEnumMap.Chatted);
     });
+
+    it("loses neither when both come at the same moment", async () => {
+        // Each writes back the funnel it read, so the two can't overlap.
+        const userID = seedUser({ funnel: "a", acquisitionSource: "reddit", createdAt: Date.UTC(2026, 7, 20) });
+
+        await Promise.all([FunnelMilestoneEnumMap.Built, FunnelMilestoneEnumMap.Chatted].map(
+            milestone => ServerAnalyticsManager.recordMilestone(userID, milestone)));
+
+        const funnel = _docs.get(`${COLLECTION_USERS}/${userID}`).funnel;
+        expect(funnel).toContain(FunnelMilestoneEnumMap.Built);
+        expect(funnel).toContain(FunnelMilestoneEnumMap.Chatted);
+    });
 });
 
 describe("the user migration that adds these fields", () => {

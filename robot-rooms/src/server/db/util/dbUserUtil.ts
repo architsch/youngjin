@@ -56,8 +56,12 @@ const DBUserUtil =
             .run();
 
         if (result.success)
-            await ServerAnalyticsManager.recordArrival(acquisitionSource, createdAt);
-
+        {
+            // The new user's page connects a moment later, and is spared the wait for this row to be read back.
+            const id = result.data[0].id;
+            DBCacheUtil.set(COLLECTION_USERS, id, {...user, id}, performance.now());
+            void ServerAnalyticsManager.recordArrival(acquisitionSource, createdAt);
+        }
         return result;
     },
     // Distinguishes a failed query from an absent user. Callers that act on absence must use this, or a

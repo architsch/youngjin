@@ -1,10 +1,14 @@
+import { TUTORIAL_SINGLE_PLAYER_MODE } from "../../../shared/system/sharedConstants";
 import UserContext from "../../sockets/types/userContext";
+import DBUserUtil from "../../db/util/dbUserUtil";
 import ServerUserManager from "../serverUserManager";
 import ServerRoomManager from "../../room/serverRoomManager";
+import UserRoomChangeResult from "../../room/types/userRoomChangeResult";
 import RoomPickerUtil from "../../room/util/roomPickerUtil";
 import AddressUtil from "../../networking/util/addressUtil";
 import ServerInventoryManager from "../../inventory/serverInventoryManager";
 import MaintenanceUtil from "../../system/util/maintenanceUtil";
+import ArrivalLogUtil from "./arrivalLogUtil";
 import EditRateLogUtil from "./editRateLogUtil";
 
 // How a connected user arrives and leaves, whatever carries them (see UserContext).
@@ -32,13 +36,31 @@ const UserSessionUtil =
         ServerUserManager.addUser(ctx);
         return true;
     },
-    // Joins the best room, falling back to one that isn't full.
+    // Welcomes the user as they join their first room, neither waiting for the other.
     joinFirstRoom: async (ctx: UserContext): Promise<void> =>
     {
-        await ServerInventoryManager.welcomeUser(ctx);
+        await Promise.all([ServerInventoryManager.welcomeUser(ctx), UserSessionUtil.joinBestRoom(ctx)]);
+    },
+    // Falls back to a hub if the best room can't take them.
+    joinBestRoom: async (ctx: UserContext): Promise<UserRoomChangeResult> =>
+    {
+        const {user} = ctx;
+        const {targetRoomID} = ctx.getJoinHints();
+
+        // A room named in the URL skips a pending tutorial altogether, for good.
+        const skipsTutorial = user.singlePlayerMode == TUTORIAL_SINGLE_PLAYER_MODE
+            && typeof targetRoomID == "string" && targetRoomID.length > 0;
+        if (skipsTutorial)
+            user.singlePlayerMode = "";
+
         const roomID = await RoomPickerUtil.pickBestRoomID(ctx, "appStart");
         const roomChangeResult = await ServerRoomManager.changeUserRoom(ctx, roomID, false, false, true);
         ServerRoomManager.notifyRoomChangeRejection(ctx, roomChangeResult);
+
+        // Only now: the join reads the user's row, which is no longer in the cache once it is written to.
+        if (skipsTutorial)
+            void DBUserUtil.setSinglePlayerMode(user.id, "");
+        return roomChangeResult;
     },
     // Takes the user out of their room once their connection has ended. A context already replaced by a newer
     // connection, or cleaned up, is skipped: its metadata was captured then.
@@ -54,6 +76,7 @@ const UserSessionUtil =
         // still sees it.
         ServerUserManager.removeUser(ctx.user.id);
         EditRateLogUtil.flush(ctx.user);
+        ArrivalLogUtil.noteLeaving(ctx.user.id);
         await ServerRoomManager.changeUserRoom(ctx, undefined, false, true, false);
     },
 }

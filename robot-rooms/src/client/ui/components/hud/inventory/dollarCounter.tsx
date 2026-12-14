@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { InventoryItemTypeEnumMap } from "../../../../../shared/inventory/types/inventoryItemType";
 import ClientInventoryManager from "../../../../inventory/clientInventoryManager";
 import { dollarsInFlightObservable, dollarsSpentObservable, inventoryGainObservable, inventoryObservable,
@@ -14,7 +14,8 @@ export default function DollarCounter()
     // Remounts what bounces, which plays the animation from its start.
     const [bounce, setBounce] = useState<{numBounces: number, kind: keyof typeof ANIMATIONS}>({numBounces: 0, kind: "gain"});
 
-    useEffect(() => {
+    // Not a plain effect, which a slow device busy with a new room runs late: a reward shown before it would be missed.
+    useLayoutEffect(() => {
         const show = () => setDollars(ClientInventoryManager.getDollarsShown());
         const playBounce = (kind: keyof typeof ANIMATIONS) => setBounce(prev => ({numBounces: prev.numBounces + 1, kind}));
         inventoryObservable.addListener("ui.dollarCounter", show);

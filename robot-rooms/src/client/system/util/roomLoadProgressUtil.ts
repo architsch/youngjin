@@ -69,12 +69,11 @@ const roomLoadProcessName = "roomChange";
 // Stage shares (summing to 1) and initial expected durations (replaced by measurements).
 const phaseModel: {phase: RoomLoadPhase, share: number, expectedDuration: number}[] =
 [
-    { phase: "awaitingServer",   share: 0.25, expectedDuration: 2.0 },
-    { phase: "unloadingRoom",    share: 0.05, expectedDuration: 0.3 },
-    { phase: "loadingGraphics",  share: 0.05, expectedDuration: 0.3 },
-    { phase: "loadingVoxels",    share: 0.15, expectedDuration: 1.0 },
-    { phase: "loadingObjects",   share: 0.35, expectedDuration: 3.0 },
-    { phase: "compilingShaders", share: 0.15, expectedDuration: 1.5 },
+    { phase: "awaitingServer",   share: 0.60, expectedDuration: 1.0 },
+    { phase: "unloadingRoom",    share: 0.05, expectedDuration: 0.1 },
+    { phase: "loadingGraphics",  share: 0.05, expectedDuration: 0.1 },
+    { phase: "loadingObjects",   share: 0.20, expectedDuration: 0.4 },
+    { phase: "compilingShaders", share: 0.10, expectedDuration: 0.2 },
 ];
 
 // How much of a stage's existing expectation survives a new measurement of it.

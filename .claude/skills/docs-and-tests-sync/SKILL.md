@@ -228,6 +228,15 @@ at a constant's present value stops a later commit that changes nothing but that
 npm run test:tweaks -- --tests <file>
 ```
 
+And every test it added or changed is run through the repeat check, which runs it a thousand times over and
+names it if any run fails. A test that leaves something to chance, the clock or the machine stops a later
+commit that broke nothing, which the rule **no test is left to luck**, in full at
+[`../../rules/tests-and-luck.md`](../../rules/tests-and-luck.md), forbids:
+
+```bash
+npm run test:repeat -- --tests <file> -t "<name>"
+```
+
 Note that Vitest transpiles without type-checking, so a type error in a test file surfaces as a
 runtime failure or not at all. The type gate for `src/` is the build, which is what CI runs; the
 tests, with the dev tools they import, are type-checked by a config of their own, which the

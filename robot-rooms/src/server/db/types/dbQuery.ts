@@ -28,6 +28,7 @@ export default class DBQuery<T extends DBRow>
     limitCommand: number | undefined;
     offsetCommand: number | undefined;
     _skipCacheInvalidation: boolean = false;
+    private writtenDocIds: string[] = [];
 
     select(): DBQuery<T>
     {
@@ -142,6 +143,22 @@ export default class DBQuery<T extends DBRow>
         return this;
     }
 
+    // Called by the runners for each document they are about to write, and _endWrites once the writes are over, landed or
+    // not: a read under way meanwhile may have cached a document as it was before its write.
+    _beginWrite(docId: string): void
+    {
+        if (this._skipCacheInvalidation)
+            return;
+        this.writtenDocIds.push(docId);
+        DBCacheUtil.invalidate(this.tableId, docId);
+    }
+
+    _endWrites(): void
+    {
+        for (const docId of this.writtenDocIds)
+            DBCacheUtil.invalidate(this.tableId, docId);
+    }
+
     async run(): Promise<DBQueryResponse<T>>
     {
         // A cached document costs Firestore nothing, so it isn't counted against the query rate.
@@ -205,6 +222,9 @@ export default class DBQuery<T extends DBRow>
         catch (err) {
             LogUtil.log("DB Query Error", {errorMessage: ErrorUtil.getErrorMessage(err)}, "high", "error");
             return { success: false, data: [] };
+        }
+        finally {
+            this._endWrites();
         }
     }
 

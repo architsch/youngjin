@@ -23,8 +23,19 @@ const WARMED_UP_GEOMETRY_ID = "Square";
 // Cached; later room changes find the programs already compiled.
 let warmupScene: THREE.Scene | undefined;
 
+// How often the programs still compiling are asked after.
+const READY_CHECK_INTERVAL_MS = 10;
+
 const ShaderPrecompileUtil =
 {
+    // Once every program made so far has compiled, so that drawing with it stalls no frame. Not three.js's compileAsync,
+    // which asks after the program each material was last drawn with: a frame drawn meanwhile for the screen hides that
+    // its mirror's is still compiling.
+    whenProgramsReady: async (renderer: THREE.WebGLRenderer): Promise<void> =>
+    {
+        while (!programsAreReady(renderer))
+            await new Promise(resolve => setTimeout(resolve, READY_CHECK_INTERVAL_MS));
+    },
     // One stand-in mesh per material, compiled alongside the real scene but never drawn.
     getWarmupScene: async (): Promise<THREE.Scene> =>
     {
@@ -37,6 +48,22 @@ const ShaderPrecompileUtil =
         warmupScene = scene;
         return scene;
     },
+}
+
+// Those that are get their uniforms looked up now, which three.js leaves to the first frame drawn with them, though each
+// lookup waits on the GPU.
+function programsAreReady(renderer: THREE.WebGLRenderer): boolean
+{
+    let allAreReady = true;
+    for (const program of renderer.info.programs!)
+    {
+        // (three.js's types leave out isReady.)
+        if ((program as unknown as {isReady: () => boolean}).isReady())
+            program.getUniforms();
+        else
+            allAreReady = false;
+    }
+    return allAreReady;
 }
 
 // Must be an instanced mesh with an instance color, since three.js keys programs on how the object

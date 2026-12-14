@@ -4,7 +4,6 @@ import WorldSpaceArrow from "./generic/worldSpaceArrow";
 import WorldSpaceSpriteArrow from "./generic/worldSpaceSpriteArrow";
 import WorldSpaceOutlineRect from "./generic/worldSpaceOutlineRect";
 import VoxelQuadSelection from "./voxelQuadSelection";
-import RoomRuntimeMemory from "../../../../shared/room/types/roomRuntimeMemory";
 import VoxelQueryUtil from "../../../../shared/voxel/util/voxelQueryUtil";
 import CameraUtil from "../../util/cameraUtil";
 import { downwardArrowTargetObservable, navigationArrowTargetObservable, roomChangedObservable, updateObservable, voxelQuadHighlightObservable } from "../../../system/clientObservables";
@@ -149,15 +148,13 @@ updateObservable.addListener("genericWorldSpaceGizmos", (deltaTime: number) => {
     }
 });
 
-roomChangedObservable.addListener("genericWorldSpaceGizmos", (_roomRuntimeMemory: RoomRuntimeMemory) => {
+// Kept for the next room, rather than made and compiled anew.
+roomChangedObservable.addListener("genericWorldSpaceGizmos", () => {
     navTarget = null;
     downTarget = null;
     outlineTarget = null;
-
-    if (navArrow) { navArrow.dispose(); navArrow = null; }
-    if (downArrow) { downArrow.dispose(); downArrow = null; }
-    if (outlineRect) { outlineRect.dispose(); outlineRect = null; }
-    initPromise = null;
+    navArrow?.setVisible(false);
+    refreshMarkVisibility();
 });
 
 // The marks (the quad outline and the downward arrow) point out one face, and they draw on top of

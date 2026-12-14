@@ -16,9 +16,12 @@ Almost nothing is textured. Surfaces such as the moulded timber of doors and can
 Wood grain, tin corrosion, clouds, ground and smoke all read **one value-noise field**, baked once at load into a repeating 3D texture by `ValueNoiseTextureUtil`. Its channels hold independent fields, so one fetch can return a vector. This is much cheaper than computing noise per fragment on mobile. Octaves use non-commensurate ratios, so the tiling does not show.
 
 ## Precompiling
-Shader compilation stalls the first frame that uses a material, so `GraphicsManager` compiles during the loading screen in up to three passes:
+Shader compilation stalls the first frame that uses a material, so `GraphicsManager` compiles behind the loading screen, and draws no frame until it is done:
 1. the loaded scene;
-2. a warm-up scene (`ShaderPrecompileUtil`) with stand-in meshes for every material that could appear later, compiled against the real scene so the programs match;
-3. in a room with a mirror, both again as its reflection draws them, into a render target, which takes programs of its own (see [mirror.md](mirror.md)).
+2. a warm-up scene (`ShaderPrecompileUtil`) with stand-in meshes for every material that could appear later, compiled against the real scene so the programs match.
+
+The first room's are compiled while it is still on its way (see [user_state_management.md](../networking/user_state_management.md#changing-rooms-no-reload)). That holds only while a program's source is the same before and after, so whatever decides it (the lights, the fog, an instanced mesh's colors) is there from the start rather than added at its first use.
+
+What a mirror reflects takes programs of its own, compiled once the room is drawn (see [mirror.md](mirror.md)).
 
 Shaders cannot ship precompiled. WebGL has no program-binary API, and the final source depends on runtime state (light count, fog, instancing). Browsers do cache compiled programs by source text, so the GLSL is assembled deterministically from constants to keep repeat visits fast.

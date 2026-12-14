@@ -1,7 +1,8 @@
 /**
  * Scenario tests: race conditions among concurrent signals — concurrent loads, joining during unload,
  * conflicting voxel edits, transforms during transitions, disconnects under latency, churn, reconnecting
- * during load, simultaneous switches, signals during room-change gaps, and shutdown mid-operation.
+ * during load, simultaneous switches, signals during room-change gaps, shutdown mid-operation, and travel
+ * while the room left is still being stored.
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { runScenario } from "../helpers/scenarioRunner";
@@ -14,6 +15,8 @@ import {
 import { checkStructuralInvariants, checkObjectTransformConsistency, getPendingSignals } from "../helpers/invariants";
 import ServerRoomManager from "../../../src/server/room/serverRoomManager";
 import ServerUserManager from "../../../src/server/user/serverUserManager";
+import DBRoomUtil from "../../../src/server/db/util/dbRoomUtil";
+import DBUserUtil from "../../../src/server/db/util/dbUserUtil";
 import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
 import RoomValidationUtil from "../../../src/shared/room/util/roomValidationUtil";
@@ -740,6 +743,91 @@ describe("race condition scenarios", () => {
                     expect(RoomValidationUtil.userOwnsRoom(users[0].user, room)).toBe(true);
                 },
             });
+        });
+    });
+
+    // ─── RC13: Travel while the room left is still being stored ─────────────
+    // Whoever goes on to another room is in it at once: their player's metadata, and the room if they were the
+    // last one in it, are stored meanwhile. Only whoever goes nowhere else waits for that.
+
+    describe("RC13: travel while the room left is still being stored", () => {
+        let traveller: ConnectedUser;
+
+        beforeEach(async () => {
+            harness.reset();
+            harness.seedRoom("rc13-from", RoomTypeEnumMap.Regular);
+            harness.seedRoom("rc13-to", RoomTypeEnumMap.Regular);
+            traveller = harness.connectUser({id: "rc13-user"});
+            await harness.joinRoom(traveller, "rc13-from");
+        });
+
+        const travelTo = (roomID: string) =>
+            ServerRoomManager.changeUserRoom(traveller.socketUserContext, roomID, true, true, false);
+        const whatIsUnderWayGoesOn = () => new Promise(resolve => setTimeout(resolve, 0));
+
+        // Keeps the next write waiting until what is returned is called.
+        function holdNextMetadataWrite(): () => void
+        {
+            let letGo = () => {};
+            vi.mocked(DBUserUtil.savePlayerMetadata).mockReturnValueOnce(new Promise(resolve => { letGo = resolve; }));
+            return () => letGo();
+        }
+        function holdNextRoomSave(): () => void
+        {
+            let letGo = () => {};
+            vi.mocked(DBRoomUtil.saveRoomContent).mockReturnValueOnce(
+                new Promise(resolve => { letGo = () => resolve(true); }));
+            return () => letGo();
+        }
+
+        it("waits for none of it, and the room left goes once it is saved", async () => {
+            const letMetadataGo = holdNextMetadataWrite();
+            const letSaveGo = holdNextRoomSave();
+
+            expect(await travelTo("rc13-to")).toEqual({type: "success", newRoomID: "rc13-to"});
+            expect(harness.getRoomParticipantCount("rc13-to")).toBe(1);
+            expect(harness.getRoomParticipantCount("rc13-from")).toBe(0);
+
+            letMetadataGo();
+            await whatIsUnderWayGoesOn();
+            expect(harness.isRoomLoaded("rc13-from")).toBe(true);
+            letSaveGo();
+            await whatIsUnderWayGoesOn();
+            expect(harness.isRoomLoaded("rc13-from")).toBe(false);
+        });
+
+        it("leads back into the very room still being saved, which then stays", async () => {
+            const roomLeft = ServerRoomManager.roomRuntimeMemories["rc13-from"];
+            const letSaveGo = holdNextRoomSave();
+
+            await travelTo("rc13-to");
+            await travelTo("rc13-from");
+            letSaveGo();
+            await whatIsUnderWayGoesOn();
+
+            expect(ServerRoomManager.roomRuntimeMemories["rc13-from"]).toBe(roomLeft);
+            expect(harness.getRoomParticipantCount("rc13-from")).toBe(1);
+        });
+
+        it("goes on where storing it fails, the room left then kept", async () => {
+            vi.mocked(DBUserUtil.savePlayerMetadata).mockRejectedValueOnce(new Error("simulated write failure"));
+            vi.mocked(DBRoomUtil.saveRoomContent).mockRejectedValueOnce(new Error("simulated save failure"));
+
+            expect(await travelTo("rc13-to")).toEqual({type: "success", newRoomID: "rc13-to"});
+            await whatIsUnderWayGoesOn();
+            expect(harness.isRoomLoaded("rc13-from")).toBe(true);
+        });
+
+        it("is stored by the time a disconnection is over", async () => {
+            const letMetadataGo = holdNextMetadataWrite();
+            let over = false;
+            const leaving = harness.disconnectUser(traveller).then(() => { over = true; });
+            await whatIsUnderWayGoesOn();
+            expect(over).toBe(false);
+
+            letMetadataGo();
+            await leaving;
+            expect(harness.isRoomLoaded("rc13-from")).toBe(false);
         });
     });
 });

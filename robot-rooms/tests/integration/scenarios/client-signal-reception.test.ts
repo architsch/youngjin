@@ -34,6 +34,7 @@ import fc from "fast-check";
 import App from "../../../src/client/app";
 import GraphicsManager from "../../../src/client/graphics/graphicsManager";
 import MeshFactory from "../../../src/client/graphics/factories/meshFactory";
+import TextureFactory from "../../../src/client/graphics/factories/textureFactory";
 import ClientInventoryManager from "../../../src/client/inventory/clientInventoryManager";
 import LoginRewardUtil, { COACH_MARK_DURATION_MS as REWARD_MARK_DURATION_MS,
     SHOW_DELAY_MS as REWARD_SHOW_DELAY_MS } from "../../../src/client/inventory/util/loginRewardUtil";
@@ -328,6 +329,7 @@ describe("a dollar bill collected, in a browser", () => {
         vi.stubGlobal("document", {getElementById: () => null});
         vi.spyOn(ClientObjectManager, "getPlayerOfUser").mockReturnValue(somebody);
         vi.spyOn(InstancedMeshGraphics, "loadInstancedMesh").mockResolvedValue(undefined as never);
+        vi.spyOn(TextureFactory, "loadStaticImageTexture").mockResolvedValue(new THREE.Texture());
         vi.spyOn(MeshFactory, "stopRaycasting").mockImplementation(() => {});
         vi.spyOn(InstancedMeshGraphics.prototype, "updateInstanceTextureRect").mockImplementation(() => {});
         vi.spyOn(InstancedMeshGraphics.prototype, "rentInstanceFromPool").mockImplementation((meshId: string) => {

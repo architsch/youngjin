@@ -10,6 +10,7 @@
 | `test:integration:ui` | Vitest UI |
 | `test:integration:db` | DB suite only, with an emulator |
 | `test:tweaks` | the tweak check: each test file run with the constants it loads at other values |
+| `test:repeat` | the repeat check: tests run many times over, as they are |
 
 ## The Tweak Check
 No test may fail only because a constant under `src/` took another value (the rule, and how a test is written to keep it: `.claude/rules/tests-and-constants.md`). `dev/scripts/tweakCheck/tweakCheck.js` checks it:
@@ -33,6 +34,20 @@ No test may fail only because a constant under `src/` took another value (the ru
 - `tests/integration/tweakDebts.json` lists the tests still laid out around a constant's value, by constant, with the value recorded for each. The suite's setup (`helpers/tweakDebts.ts`) reports such a test as skipped, not failed, when it fails after its constant has changed on disk, or while the check is tweaking it; so the check passes them, and says how many are owed. It holds two lists: `debts`, the tests that fail at the usual factor and are owed a rewrite, and `wide`, those that fail only at a wider one (`--factor 3`), which are excused alike. `--record-debts` adds what a run found to the list its factor belongs to, which is for a first inventory only: the lists only shrink.
 - Results stay under `temp/tweak-check/`, in a folder named after the test files chosen (`findings.json`, and every run in `results.jsonl`, which `--resume` goes on from), so runs on different files can go side by side.
 - The DB suite needs the emulator: one already up is used, otherwise it starts one of its own on spare ports, so a long run does not take the ports of `npm run dev`.
+
+## The Repeat Check
+No test may pass in one run and fail in the next with nothing changed (the rule, and how a test is written to keep it: `.claude/rules/tests-and-luck.md`). The same script with `--repeat` runs tests many times over and names each that fails in some of the runs, with how often and its messages.
+
+| Command | Purpose |
+|---|---|
+| `npm run test:repeat -- --tests pet -t "leash"` | the tests of those files whose names match: what every new or changed test is run through |
+| `npm run test:repeat -- --tests lamp` | a whole file, where it is quick |
+
+- `--times` (1000 by default) is how many runs, shared among as many processes as run at once, each repeating the test with its hooks around every run. A test that fails 1 run in a third of that many is caught 19 times out of 20, a rarer one less often.
+- It then lists the numbers compared that changed from run to run, the nearest to failing first, by how many standard deviations each is from failing on average: what fails too rarely for the runs to show. One too far off to matter is left out, and so is whatever a fast-check property compares, since its inputs are meant to vary.
+- A seeded test (`seedRandom`) is at another seed in each run.
+- The suite's own time limit holds, so a test that comes near it on a busy machine fails here too.
+- One that fails as often in every process is not left to luck, and the check says so: it meets what it, or a test before it, left behind in the process. `--fresh` gives each run a process of its own (100 runs by default).
 
 ## The DB Suite and the Firestore Emulator
 `db.test.ts` runs against a real Firestore emulator on `FIRESTORE_EMULATOR_HOST` (default `127.0.0.1:8080`). `dev/scripts/runIntegrationTests.js` makes sure one is available:

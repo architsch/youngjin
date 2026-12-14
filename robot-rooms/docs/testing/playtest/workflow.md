@@ -15,12 +15,14 @@ All output is JSON. Internal modules: `lib/dbGuard.js` (the only source of DB ha
 node dev/scripts/playtest/serverMonitor.js history  --app staging [--top 20]
 node dev/scripts/playtest/serverMonitor.js baseline --app staging
 node dev/scripts/playtest/serverMonitor.js diff     --app staging
+node dev/scripts/playtest/serverMonitor.js arrivals --app staging
 node dev/scripts/playtest/serverMonitor.js metrics
 ```
 It reads PM2 logs over SSH. `history` surveys the existing backlog. `baseline` records log offsets, restarts and memory, and `diff` reports only what came after.
 - Benign noise (scanners hitting rate limits) is separated out, not hidden.
 - `needsAttention` comes from stderr (warnings and errors). `activity` comes from stdout and is context only.
 - `restartsDuringWindow` > 0 means a crash or the memory ceiling was hit.
+- `arrivals` sums up how long people waited to get into a room, by build and device: until the page connected (`pageMs`), until the server placed their player (`joinMs`), and from there until its first step (`stepMs`), while the others see it stand behind the door. `leftMs` is for those who left before that step. Read the medians: a tab left in the background waits for as long as it is (see `ArrivalLogUtil`).
 
 ## stagingAdmin.js
 ```

@@ -16,6 +16,6 @@ A mirror is an attached object (see [object_attachment.md](../geometry/object_at
 - Particles spawn where the reflection last looked, as well as where the camera looks (see [particles.md](particles.md)).
 
 ## Traps
-- Drawing into a render target takes other shader programs (linear output), so every material compiles twice: behind the loading screen for a room that has a mirror (see [materials_and_shaders.md](materials_and_shaders.md#precompiling)), or in the background for a mirror added later, its glass a plain color until then.
+- Drawing into a render target takes other shader programs (linear output), so every material compiles twice: for the screen behind the loading screen (see [materials_and_shaders.md](materials_and_shaders.md#precompiling)), and for a mirror from the first frame drawn with it, a few at a time between frames, its glass a plain color until then.
 - Anything a mirror should show must be on the mirrored layer, lights too: a light left off it also changes the programs.
 - The sky reads its camera's projection from a uniform rather than from three.js, so the reflection points it at the reflected camera and back (`AtmosphereMaterialUtil`).

@@ -24,7 +24,7 @@ test.describe("Main Page (/)", () => {
             }
         });
 
-        await expect(authenticatedPage.locator('script[src*="bundle.js"]'))
+        await expect(authenticatedPage.locator('script[src*="/bundle."]'))
             .toBeAttached({ timeout: TIMEOUTS.BUNDLE_LOAD });
 
         // Give the bundle time to execute

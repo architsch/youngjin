@@ -7,3 +7,6 @@ node_modules
 
 # Scratch for work on the site and its writings (the game keeps its own in robot-rooms/temp)
 temp/
+
+# The game's client scripts, which the workflow that publishes the site adds to it (see static.yml)
+/public/app/js/

@@ -18,35 +18,40 @@ import VoxelQuadChange from "../../shared/voxel/types/voxelQuadChange";
 import VoxelGameObject from "../object/types/gameObject/voxelGameObject";
 import VoxelQuadSelection from "../graphics/types/gizmo/voxelQuadSelection";
 import InstancedMeshGraphics from "../object/components/instancedMeshGraphics";
+import TextureFactory from "../graphics/factories/textureFactory";
 import ImageMapUtil from "../../shared/graphics/image/util/imageMapUtil";
 import ClientVoxelQueryUtil from "./util/clientVoxelQueryUtil";
 import GraphicsManager from "../graphics/graphicsManager";
 
 const ClientVoxelManager =
 {
+    // Called before ClientObjectManager.load, which doesn't wait for it: what the room's objects need of it is there at
+    // once, and only its texture pack's image, the one thing here to download, comes later.
     load: async (): Promise<void> =>
     {
-        // Must run before ClientObjectManager.load: sets the texture pack so new voxels use it, or
-        // swaps it in place for rebound ones.
-        await ClientVoxelManager.applyVoxelTexturePack(App.getCurrentRoom()!.texturePackPath);
+        const room = App.getCurrentRoom()!;
         voxelQuadChangeObservable.addListener("clientVoxelManager", onVoxelQuadChange);
 
         // The block map outlives rooms; this also drops the previous room's lamps.
-        GraphicsManager.getLightBlockMap().resetForRoom(App.getCurrentRoom()!.voxelGrid.voxels);
+        GraphicsManager.getLightBlockMap().resetForRoom(room.voxelGrid.voxels);
+
+        await ClientVoxelManager.applyVoxelTexturePack(room.texturePackPath);
     },
+    // Done once the pack's image has come.
     applyVoxelTexturePack: async (texturePackPath: string): Promise<void> =>
     {
         const texturePackURL = ImageMapUtil.getImageMap("VoxelTexturePackImageMap")
             .getImageURLByPath(App.getEnv().assets_url, texturePackPath);
-        if (texturePackURLObservable.peek() === texturePackURL)
-            return;
-
-        // Before any voxel exists, just publish the URL (the first VoxelGameObject reads it);
-        // afterwards swap the texture in place.
-        if (VoxelGameObject.materialParams != undefined)
-            await InstancedMeshGraphics.swapTexturePackTexture(
-                ClientVoxelQueryUtil.getVoxelInstancedMeshId(), texturePackURL);
-        texturePackURLObservable.set(texturePackURL);
+        if (texturePackURLObservable.peek() !== texturePackURL)
+        {
+            // Before any voxel is drawn, just publish the URL (VoxelGameObject.preload reads it);
+            // afterwards swap the texture in place.
+            if (VoxelGameObject.materialParams != undefined)
+                await InstancedMeshGraphics.swapTexturePackTexture(
+                    ClientVoxelQueryUtil.getVoxelInstancedMeshId(), texturePackURL);
+            texturePackURLObservable.set(texturePackURL);
+        }
+        await TextureFactory.loadStaticImageTexture(texturePackURL);
     },
     unload: () =>
     {

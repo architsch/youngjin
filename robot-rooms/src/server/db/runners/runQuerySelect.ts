@@ -16,6 +16,7 @@ export default async function runQuerySelect<T extends DBRow>(
 ): Promise<DBQueryResponse<T>>
 {
     let data: T[] = [];
+    const readAt = performance.now();
 
     // (A cached document never gets here; see DBQuery.run.)
     if (docRef) // Access a single document by its ID
@@ -81,7 +82,7 @@ export default async function runQuerySelect<T extends DBRow>(
     for (const row of data)
     {
         if (row.id && typeof row.id === "string")
-            DBCacheUtil.set(dbQuery.tableId, row.id, row);
+            DBCacheUtil.set(dbQuery.tableId, row.id, row, readAt);
     }
 
     LogUtil.log("DB Query Succeeded", dbQuery.getStateAsObject(), "medium");

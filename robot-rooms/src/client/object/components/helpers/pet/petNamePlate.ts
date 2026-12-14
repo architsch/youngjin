@@ -72,9 +72,15 @@ export default class PetNamePlate
         this.plateKey = getPlateKey(gameObject);
     }
 
+    // Ahead of any pet, too (see FirstRoomPreparationUtil).
+    static async preload(): Promise<void>
+    {
+        await InstancedMeshGraphics.loadInstancedMesh(GEOMETRY_ID, materialParams, getMaxPrintsPerRoom(), true);
+    }
+
     async load(): Promise<void>
     {
-        await this.graphics.loadInstancedMesh(GEOMETRY_ID, materialParams, getMaxPrintsPerRoom(), true);
+        await PetNamePlate.preload();
         this.loaded = true;
         spawnedPlates.add(this);
         atlas.acquire(this.plateKey, this.plateHolder, 1, 1, this.getPlateDraw());

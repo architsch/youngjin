@@ -1,7 +1,7 @@
 import ObjectGroup from "../../object/types/objectGroup";
 import DoorObjectTypeConfig from "../../object/types/objectTypeConfig/doorObjectTypeConfig";
-import { COLLISION_LAYER_MIN, GENERATED_WALL_THICKNESS, INITIAL_MULTI_PLAYER_ENTRANCE_POS,
-    NUM_COLLISION_LAYERS_PER_STOREY, NUM_VOXEL_COLS, NUM_VOXEL_ROWS,
+import { COLLISION_LAYER_MIN, DEFAULT_TEXTURE_PACK_PATH, GENERATED_WALL_THICKNESS,
+    INITIAL_MULTI_PLAYER_ENTRANCE_POS, NUM_COLLISION_LAYERS_PER_STOREY, NUM_VOXEL_COLS, NUM_VOXEL_ROWS,
     STOREY_FLOOR_COLLISION_LAYER } from "../../system/sharedConstants";
 import VoxelGrid from "../../voxel/types/voxelGrid";
 import VoxelQuadsRuntimeMemory from "../../voxel/types/voxelQuadsRuntimeMemory";
@@ -13,7 +13,6 @@ import RoomPrefsUtil from "./roomPrefsUtil";
 import RoomVolumeUtil from "./roomVolumeUtil";
 
 // What a generated room is finished in: one texture of the plainest pack, everywhere.
-const TEXTURE_PACK_PATH = "default";
 const PALETTE = new RoomPalette(0, 0, 0, 0);
 
 // Every room a server makes is born here, empty, for whoever uses it to build in (see
@@ -24,7 +23,7 @@ const RoomGenerationUtil =
     // storeys inside its boundary wall, with the slab between them, and the door that is its way in.
     generateRoomContent: (room: Room): void =>
     {
-        room.texturePackPath = TEXTURE_PACK_PATH;
+        room.texturePackPath = DEFAULT_TEXTURE_PACK_PATH;
         room.voxelGrid = VoxelGrid.createBaseGrid();
         for (const storey of getStoreys())
             RoomVolumeUtil.carveOutVolume(room.voxelGrid.voxels, storey, PALETTE);

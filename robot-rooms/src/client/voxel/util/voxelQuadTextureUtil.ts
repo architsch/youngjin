@@ -1,9 +1,13 @@
+import DirUtil from "../../../shared/math/util/dirUtil";
 import Geometry3DUtil from "../../../shared/math/util/geometry3DUtil";
-import { NUM_PACK_VOXEL_TEXTURES, NUM_VOXEL_TEXTURE_COLS, PROCEDURAL_VOXEL_TEXTURE_MARGIN,
+import { DIR_VEC_BY_CODE, NUM_PACK_VOXEL_TEXTURES, NUM_VOXEL_TEXTURE_COLS, PROCEDURAL_VOXEL_TEXTURE_MARGIN,
     VOXEL_TEXTURE_CELL_SIZE } from "../../../shared/system/sharedConstants";
 import VoxelQuadTransformDimensions from "../../../shared/voxel/types/voxelQuadTransformDimensions";
 import VoxelQueryUtil from "../../../shared/voxel/util/voxelQueryUtil";
 import TexelRect from "../../graphics/types/texture/texelRect";
+
+// Each facing's frame, by direction code (see DIR_VEC_BY_CODE), worked out once: a room's load maps thousands of quads.
+const FACING_BASES = DIR_VEC_BY_CODE.map(dir => Geometry3DUtil.getAxisFacingBasis(dir));
 
 // What a voxel quad shows of its room's texture pack, whatever draws it.
 const VoxelQuadTextureUtil =
@@ -24,7 +28,7 @@ const VoxelQuadTextureUtil =
         // by side make up one tile between them: across, from where it starts along its own right. Up a
         // wall, a layer shows half a tile, the halves alternating so two layers show the whole; a floor or
         // ceiling goes by where it starts along its own up.
-        const {right, up} = Geometry3DUtil.getAxisFacingBasis({x: dims.dirX, y: dims.dirY, z: dims.dirZ});
+        const {right, up} = FACING_BASES[DirUtil.dirVecToCode({x: dims.dirX, y: dims.dirY, z: dims.dirZ})];
         const sampleOffsetX = getFractionOfTile(worldX * right.x + worldZ * right.z - 0.5 * scaleX); // [0,1)
         const sampleOffsetY = (VoxelQueryUtil.getVoxelQuadFacingAxisFromQuadIndex(quadIndex) == "y")
             ? getFractionOfTile(worldX * up.x + worldZ * up.z - 0.5 * scaleY)

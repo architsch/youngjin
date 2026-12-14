@@ -411,8 +411,7 @@
    "tests": {
     "inventory.test.ts": [
      "believing how someone got near a bill > believes a body climbing two steps in one go and off their far side, in a fan's stream or out of one",
-     "believing how someone got near a bill > believes a walk whose moves arrive together after a stall the allowance can take at once",
-     "believing how someone got near a bill > believes any walk the room's physics makes: up steps, off ledges and thrown about by fans"
+     "believing how someone got near a bill > believes a walk whose moves arrive together after a stall the allowance can take at once"
     ]
    }
   },
@@ -899,17 +898,6 @@
    "tests": {
     "pet.test.ts": [
      "how a pet behaves > comes up to someone no nearer than lets the upper half of its screen show in their first-person view, looking level, over the chat bar along the bottom of a desktop window"
-    ]
-   }
-  },
-  {
-   "constant": "PET_OWNER_PREFERENCE",
-   "file": "src/shared/object/util/petBehaviorUtil.ts",
-   "written": "0.75",
-   "tests": {
-    "pet.test.ts": [
-     "how a pet behaves > goes to watch its owner build 112.5% of the time where someone else builds too",
-     "how a pet behaves > keeps to its owner 112.5% of the time where others play too, and else to anyone, never to a ghost, nor to anyone editing, reading or away"
     ]
    }
   },
@@ -3368,16 +3356,6 @@
    }
   },
   {
-   "constant": "FOLLOW_SPEED",
-   "file": "src/shared/object/util/petBehaviorUtil.ts",
-   "written": "2.4",
-   "tests": {
-    "pet.test.ts": [
-     "room pets among the people in their room, played by the server > come to someone who comes in, but for the least dependent, however far off they were, behind a wall or upstairs, each setting off in its own time, but soon"
-    ]
-   }
-  },
-  {
    "constant": "HEAD_HEIGHT",
    "file": "src/shared/object/util/petBehaviorUtil.ts",
    "written": "0.8 * PET_BODY_HEIGHT",
@@ -3439,16 +3417,6 @@
    "tests": {
     "pet.test.ts": [
      "room pets among the people in their room, played by the server > react to what someone builds no more than 9 at once, however many would"
-    ]
-   }
-  },
-  {
-   "constant": "PET_TURN_RATE",
-   "file": "src/shared/object/util/petBehaviorUtil.ts",
-   "written": "100",
-   "tests": {
-    "pet.test.ts": [
-     "room pets among the people in their room, played by the server > come to someone who comes in, but for the least dependent, however far off they were, behind a wall or upstairs, each setting off in its own time, but soon"
     ]
    }
   },
@@ -3531,16 +3499,6 @@
     ],
     "helper.test.ts": [
      "helpers > with pets in the room, which answer through Claude too > has one listener answer a line, helper or pet: the one it names, or else the one the speaker faces"
-    ]
-   }
-  },
-  {
-   "constant": "MAX_PETS_PER_USER",
-   "file": "src/shared/object/util/petRecordUtil.ts",
-   "written": "2",
-   "tests": {
-    "pet.test.ts": [
-     "an admin's pets, which stay with the room > are as many as the room holds, more than any user may own"
     ]
    }
   },
@@ -3768,8 +3726,7 @@
      "believing how someone got near a bill > lets someone who walked up to a bill collect it as they come within reach"
     ],
     "pet.test.ts": [
-     "an admin's pets, which stay with the room > are pushed at once by a person who walks into them, which the room is told as soon",
-     "room pets among the people in their room, played by the server > come to someone who comes in, but for the least dependent, however far off they were, behind a wall or upstairs, each setting off in its own time, but soon"
+     "an admin's pets, which stay with the room > are pushed at once by a person who walks into them, which the room is told as soon"
     ]
    }
   }

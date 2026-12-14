@@ -104,6 +104,8 @@ const SocketsClient =
         if (!tryStartClientProcess("roomChange", 1, 0))
             throw new Error("'roomChange' process is already ongoing.");
 
+        let hasConnectedBefore = false;
+
         const connectionURL = env.socket_server_url;
         console.log(`Attempting to establish a socket connection with: [${connectionURL}]`);
         socket = io(connectionURL, {
@@ -115,15 +117,15 @@ const SocketsClient =
             // AwayDisconnectUtil makes the first connection, as a page opened in the background waits to be shown.
             autoConnect: false,
             // Said anew with every connection: one that comes back to a client in the room editor is to leave it
-            // there (see RoomPickerUtil). A camera page has its link's token instead of a session.
+            // there (see RoomPickerUtil), and only a page's first tells how long ago it was opened (see ArrivalLogUtil).
+            // A camera page has its link's token instead of a session.
             auth: (cb) => cb((env.cameraToken.length > 0) ? { cameraToken: env.cameraToken }
-                : { targetRoomID: env.targetRoomID, roomEditorOpen: RoomEditorUtil.isEditing() }),
+                : { targetRoomID: env.targetRoomID, roomEditorOpen: RoomEditorUtil.isEditing(),
+                    pageMs: hasConnectedBefore ? undefined : performance.now() }),
         });
 
         // Expose for E2E test teardown (explicit disconnect prevents stale players)
         (window as any).__socket_io_instance = socket;
-
-        let hasConnectedBefore = false;
 
         socket.on("connect", () => {
             console.log(`Successfully connected to socket server (transport: ${socket.io.engine.transport.name})`);

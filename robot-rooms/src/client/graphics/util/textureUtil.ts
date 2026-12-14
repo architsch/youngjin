@@ -9,6 +9,16 @@ const texelsTemp = new Uint8Array(2 * 2 * 4);
 // shared quad pass, and reads their opacity back. Regions are in texture coordinates (V up).
 const TextureUtil =
 {
+    // Compiles what both kinds of draw are drawn with ahead of the first (see FirstRoomPreparationUtil), which would
+    // otherwise wait for every shader still compiling by then, small as these are.
+    precompile: (): void =>
+    {
+        for (const material of [colorCopyMaterial, coverageCopyMaterial])
+        {
+            mesh.material = material;
+            GraphicsManager.getGameRenderer().compile(mesh, camera);
+        }
+    },
     // Draws an image stretched over a region (its caller shaped the region; see TextureAtlasLayoutUtil); an
     // empty URL paints the placeholder color. The image is loaded for the draw and let go after it. Skipped
     // if shouldDraw says no once it has loaded (e.g. the region has changed hands meanwhile).

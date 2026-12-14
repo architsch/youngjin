@@ -70,14 +70,28 @@
             sign_in_providers: locals.signInProviders ?? [],
         }).replace(/</g, "\\u003c") %>;
     </script>
-    <%_ /* The dependency chunks carry no side effects of their own — each one only registers its
-          modules with the webpack runtime, which lives in `bundle.js` and runs the app once it
-          has them. So `bundle.js` must come last, and the rest may arrive in any order (see the
-          `splitChunks` groups in [webpack.config.client.js]). */ _%>
-    <script type="text/javascript" src="<%= URL_DYNAMIC %>/app/vendor.three.js"></script>
-    <script type="text/javascript" src="<%= URL_DYNAMIC %>/app/vendor.react.js"></script>
-    <script type="text/javascript" src="<%= URL_DYNAMIC %>/app/vendor.misc.js"></script>
-    <script type="text/javascript" src="<%= URL_DYNAMIC %>/app/bundle.js"></script>
+    <%_ /* Each script comes from the site's CDN where that has this build's (see ClientScriptUtil),
+          and from this server otherwise, or when that copy fails to arrive or isn't the file this
+          build made (`integrity`). A late one only delays the start: the webpack runtime, in
+          `bundle.js`, runs the app once all four are there, in whatever order they came (see the
+          `splitChunks` groups in [webpack.config.client.js]).
+
+          `locals.siteScripts`, since live renders this template with the build last promoted to it,
+          which may be one that doesn't pass it. */ _%>
+    <script type="text/javascript">
+        function loadOwnScript(url) {
+            document.body.appendChild(document.createElement("script")).src = url;
+        }
+    </script>
+    <%_ for (const name of ["vendor.three", "vendor.react", "vendor.misc", "bundle"]) {
+        const ownURL = `${URL_DYNAMIC}/app/${name}.js`;
+        const siteCopy = locals.siteScripts?.[name];
+        if (siteCopy) { _%>
+    <script type="text/javascript" src="<%= siteCopy.url %>" integrity="<%= siteCopy.integrity %>"
+        crossorigin="anonymous" onerror="loadOwnScript('<%= ownURL %>')"></script>
+    <%_ } else { _%>
+    <script type="text/javascript" src="<%= ownURL %>"></script>
+    <%_ } } _%>
 <%_ } else { _%>
     <%_ /* Reached when the request was deliberately not given an account of its own, which in
           practice means a crawler or a link-preview fetcher (see UserIdentificationUtil). The game

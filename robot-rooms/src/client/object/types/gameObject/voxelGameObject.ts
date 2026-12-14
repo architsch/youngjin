@@ -43,18 +43,13 @@ export default class VoxelGameObject extends GameObject
     private rowStart: number = 0;
     private colStart: number = 0;
 
-    constructor(params: AddObjectSignal)
+    // Once there is a texture pack to draw with (see ClientVoxelManager.applyVoxelTexturePack); ahead of any room, too (see
+    // FirstRoomPreparationUtil).
+    static async preload(): Promise<void>
     {
-        super(params);
-
-        this.instancedMeshGraphics = this.components.instancedMeshGraphics as InstancedMeshGraphics;
-        if (!this.instancedMeshGraphics)
-            throw new Error("VoxelGameObject requires InstancedMeshGraphics component");
-
-        const currentTexturePackURL = texturePackURLObservable.peek();
-        if (VoxelGameObject.materialParams?.texturePath !== currentTexturePackURL)
+        if (VoxelGameObject.materialParams == undefined)
         {
-            VoxelGameObject.materialParams = new InstancedTexturePackMaterialParams(currentTexturePackURL,
+            VoxelGameObject.materialParams = new InstancedTexturePackMaterialParams(texturePackURLObservable.peek(),
                 NUM_VOXEL_TEXTURE_COLS * VOXEL_TEXTURE_CELL_SIZE, NUM_VOXEL_TEXTURE_ROWS * VOXEL_TEXTURE_CELL_SIZE,
                 VOXEL_TEXTURE_CELL_SIZE, VOXEL_TEXTURE_CELL_SIZE, "staticImageFromPath");
             // Restricted zone outlines are drawn by the voxel material (see RestrictedZoneOutlineUtil).
@@ -62,20 +57,26 @@ export default class VoxelGameObject extends GameObject
             // A fixed material id lets texture packs swap in place (see InstancedMeshBinding).
             VoxelGameObject.materialParams.customMaterialId = VOXEL_TEXTURE_PACK_MATERIAL_ID;
         }
+        // Sized for visible quads, not every addressable quad; instances are lent (see VoxelQuadInstanceUtil).
+        await InstancedMeshGraphics.loadInstancedMesh(VOXEL_QUAD_GEOMETRY_ID,
+            VoxelGameObject.materialParams, MAX_VISIBLE_VOXEL_QUADS_PER_ROOM, true);
+    }
+
+    constructor(params: AddObjectSignal)
+    {
+        super(params);
+
+        this.instancedMeshGraphics = this.components.instancedMeshGraphics as InstancedMeshGraphics;
+        if (!this.instancedMeshGraphics)
+            throw new Error("VoxelGameObject requires InstancedMeshGraphics component");
     }
 
     async onSpawn(): Promise<void>
     {
         if (this.voxels == undefined)
             throw new Error(`Voxels haven't been defined yet.`);
-        if (VoxelGameObject.materialParams == undefined)
-            throw new Error(`Voxel material hasn't been defined yet.`);
         await super.onSpawn();
-
-        // Sized for visible quads, not every addressable quad; instances are lent (see VoxelQuadInstanceUtil).
-        await this.instancedMeshGraphics.loadInstancedMesh(VOXEL_QUAD_GEOMETRY_ID,
-            VoxelGameObject.materialParams, MAX_VISIBLE_VOXEL_QUADS_PER_ROOM, true);
-
+        await VoxelGameObject.preload();
         this.refreshAllQuads();
     }
 

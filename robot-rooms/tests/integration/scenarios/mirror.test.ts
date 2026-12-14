@@ -4,9 +4,10 @@
  * frameless first); the geometry of the reflection it shows (see MirrorProjectionUtil): through the camera reflected in
  * its glass, each point of the glass where the camera sees it but across the view, the view narrowed to the glass,
  * nothing behind the glass drawn, and each point of the room read back by the glass where it was drawn; the texels it is
- * drawn in, as many to a pixel of the glass as asked; the head light it is drawn in, nearer the glass for it alone (see
- * MirrorReflectionUtil); and what a reflection shows that the camera
- * doesn't (see InstancedMeshComposer.setHiddenFromCamera), the body the camera trails where the view has it.
+ * drawn in, as many to a pixel of the glass as asked; the head light it is drawn in, nearer the glass for it alone; its
+ * wait for what it is drawn with to compile, a few meshes a frame (see MirrorReflectionUtil); and what a reflection shows
+ * that the camera doesn't (see InstancedMeshComposer.setHiddenFromCamera), the body the camera trails where the view has
+ * it.
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
@@ -14,10 +15,11 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("../../../src/client/graphics/graphicsManager", () => ({ default: {} }));
 vi.mock("../../../src/client/app", () => ({ default: { getCurrentRoom: vi.fn(), getUser: vi.fn() } }));
 vi.mock("../../../src/client/object/clientObjectManager", () => ({ default: {} }));
-// What a reflection is compiled against: the room alone will do.
+// What a reflection is compiled against: the room alone will do, compiled at once unless a test holds it up.
+const compiled = vi.hoisted(() => ({whenReady: async () => {}}));
 vi.mock("../../../src/client/graphics/util/shaderPrecompileUtil", async () => {
     const THREE = await import("three");
-    return { default: { getWarmupScene: async () => new THREE.Scene() } };
+    return { default: { getWarmupScene: async () => new THREE.Scene(), whenProgramsReady: () => compiled.whenReady() } };
 });
 
 import * as THREE from "three";
@@ -59,8 +61,9 @@ import { INITIAL_MULTI_PLAYER_ENTRANCE_POS, MAX_ROOM_X, MAX_ROOM_Y,
     MAX_ROOM_Z } from "../../../src/shared/system/sharedConstants";
 import MirrorProjectionUtil, { HEAD_LIGHT_GLASS_CLEARANCE,
     HEAD_LIGHT_SHIFT } from "../../../src/client/graphics/util/mirrorProjectionUtil";
-import MirrorReflectionUtil, { TEXTURE_SIZE } from "../../../src/client/graphics/util/mirrorReflectionUtil";
+import MirrorReflectionUtil, { PRECOMPILE_SLICE_MS, TEXTURE_SIZE } from "../../../src/client/graphics/util/mirrorReflectionUtil";
 import InstancedMeshComposer from "../../../src/client/object/components/instancedMeshComposer";
+import { MIRRORED_LAYER } from "../../../src/client/system/clientConstants";
 import { reflectionDrawingObservable } from "../../../src/client/system/clientObservables";
 // A mirror's frame is decoded from its pre-encoded entry, which needs the part builders registered.
 import "../../../src/shared/graphics/mesh/composition/instancedMeshCompositionBuilderMapDependencies";
@@ -692,7 +695,7 @@ describe("the reflection a mirror shows", () => {
             shadowMap: {autoUpdate: true},
             getRenderTarget: () => null,
             setRenderTarget: () => {},
-            compileAsync: async () => {},
+            compile: () => {},
             getDrawingBufferSize: (out: THREE.Vector2) => out.set(1200, 800),
             render: (drawn: THREE.Scene) => {
                 drawn.updateMatrixWorld();
@@ -720,6 +723,85 @@ describe("the reflection a mirror shows", () => {
         }
     });
 
+    it("is drawn only once what it is drawn with has compiled, for its own target and none of it for the glass, the room "
+        + "being drawn on the screen meanwhile", async () => {
+        const {matrix} = makeGlass();
+        const glassMesh = new THREE.InstancedMesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial(), 1);
+        glassMesh.setMatrixAt(0, matrix);
+        const scene = new THREE.Scene();
+        const viewer = makeCamera({x: 5, y: 2, z: 6}, {x: 5, y: 2, z: 3});
+        const headLight = new THREE.PointLight();
+        viewer.add(headLight);
+        // What the mirror shows, however much of it there is, and what only the camera sees.
+        const shown = Array.from({length: 5}, () => new THREE.Mesh());
+        const unshown = new THREE.Mesh();
+        for (const mesh of [glassMesh, ...shown])
+            mesh.layers.enable(MIRRORED_LAYER);
+        scene.add(viewer, glassMesh, unshown, ...shown);
+
+        let target: THREE.WebGLRenderTarget | null = null;
+        let turn = 0; // Counts the stretches of work done without a pause.
+        let onCompile = () => {};
+        let numDrawn = 0;
+        const compiles: {mesh: THREE.Object3D, targetSize: number | undefined, turn: number}[] = [];
+        const renderer = {
+            shadowMap: {autoUpdate: true},
+            getRenderTarget: () => target,
+            setRenderTarget: (next: THREE.WebGLRenderTarget | null) => { target = next; },
+            // For as long as a frame may wait, so that the next mesh is left to another.
+            compile: (mesh: THREE.Object3D) => {
+                compiles.push({mesh, targetSize: target?.width, turn});
+                queueMicrotask(() => { ++turn; });
+                for (const end = performance.now() + PRECOMPILE_SLICE_MS; performance.now() < end;);
+                onCompile();
+            },
+            getDrawingBufferSize: (out: THREE.Vector2) => out.set(1200, 800),
+            render: () => { ++numDrawn; },
+        } as unknown as THREE.WebGLRenderer;
+        const drawFrame = () => MirrorReflectionUtil.render(renderer, scene, viewer, headLight, 1);
+        const nextTurn = () => new Promise(resolve => setTimeout(resolve, 0));
+
+        let finishCompiling = () => {};
+        compiled.whenReady = () => new Promise(resolve => { finishCompiling = resolve; });
+        try
+        {
+            // For a mirror gone meanwhile, nothing more is compiled.
+            onCompile = () => MirrorReflectionUtil.setGlass(undefined);
+            MirrorReflectionUtil.setGlass(glassMesh, 0);
+            drawFrame();
+            await vi.waitFor(() => expect(compiles.length).toBe(1));
+            await nextTurn();
+            await nextTurn();
+            expect(compiles.length).toBe(1);
+
+            onCompile = () => {};
+            compiles.length = 0;
+            MirrorReflectionUtil.setGlass(glassMesh, 0);
+            drawFrame();
+            await vi.waitFor(() => expect(compiles.length).toBe(shown.length));
+            expect(compiles.map(({mesh}) => mesh)).toEqual(shown);
+            expect(new Set(compiles.map(({targetSize}) => targetSize))).toEqual(new Set([TEXTURE_SIZE]));
+            expect(new Set(compiles.map(compile => compile.turn)).size).toBe(shown.length);
+            expect(target).toBeNull();
+
+            await nextTurn();
+            drawFrame();
+            await nextTurn();
+            expect(numDrawn).toBe(0);
+            expect(compiles.length).toBe(shown.length);
+
+            finishCompiling();
+            await nextTurn();
+            drawFrame();
+            expect(numDrawn).toBe(1);
+        }
+        finally
+        {
+            compiled.whenReady = async () => {};
+            MirrorReflectionUtil.setGlass(undefined);
+        }
+    });
+
     it("is drawn as many texels each way to a pixel of the glass as asked, as far as its target holds, and read back "
         + "from just the part drawn", async () => {
         const {matrix, corners} = makeGlass();
@@ -739,7 +821,7 @@ describe("the reflection a mirror shows", () => {
             shadowMap: {autoUpdate: true},
             getRenderTarget: () => target,
             setRenderTarget: (next: THREE.WebGLRenderTarget | null) => { target = next; },
-            compileAsync: async () => {},
+            compile: () => {},
             getDrawingBufferSize: (out: THREE.Vector2) => out.copy(bufferSize),
             render: () => { filled.push({viewport: target!.viewport.toArray(), targetSize: target!.width}); },
         } as unknown as THREE.WebGLRenderer;

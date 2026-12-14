@@ -18,17 +18,13 @@ import { ItemPurchaseOutcome } from "./types/itemPurchaseOutcome";
 // reaches the row at once, as an increment, since a crash must lose nobody what they have earned.
 const ServerInventoryManager =
 {
-    // Tells the user all they hold, as they arrive, with the day's reward for coming back if it is due (see
-    // DBUser.lastLoginRewardAt), which by then is what they were read as holding, plus this.
+    // Tells the user all they hold, as they arrive, and then gives the day's reward for coming back if it is due (see
+    // DBUser.lastLoginRewardAt).
     welcomeUser: async (ctx: UserContext): Promise<void> =>
     {
-        const dollar = InventoryItemTypeEnumMap.Dollar;
-        const rewarded = await DBInventoryUtil.claimLoginReward(ctx.user.id, dollar, LOGIN_REWARD_DOLLARS);
-        if (rewarded)
-            ctx.inventory[dollar] = (ctx.inventory[dollar] ?? 0) + LOGIN_REWARD_DOLLARS;
         ServerInventoryManager.tellUser(ctx);
-        if (rewarded)
-            ctx.addPendingSignalToUser("loginRewardSignal", new LoginRewardSignal(LOGIN_REWARD_DOLLARS, false));
+        if (await DBInventoryUtil.claimLoginReward(ctx.user.id, InventoryItemTypeEnumMap.Dollar, LOGIN_REWARD_DOLLARS))
+            tellOfReward(ctx, LOGIN_REWARD_DOLLARS, false);
     },
     // Gives a new guest their welcome as they enter a multiplayer room, the tutorial behind them, if their row still has
     // it to come (see DBUser.welcomeRewardDue). Tried once a connection: one that fails comes again at the next.
@@ -37,12 +33,8 @@ const ServerInventoryManager =
         if (!ctx.welcomeRewardDue || ctx.user.userType != UserTypeEnumMap.Guest)
             return;
         ctx.welcomeRewardDue = false;
-        const dollar = InventoryItemTypeEnumMap.Dollar;
-        if (!await DBInventoryUtil.claimWelcomeReward(ctx.user.id, dollar, WELCOME_REWARD_DOLLARS))
-            return;
-        ctx.inventory[dollar] = (ctx.inventory[dollar] ?? 0) + WELCOME_REWARD_DOLLARS;
-        ServerInventoryManager.tellUser(ctx);
-        ctx.addPendingSignalToUser("loginRewardSignal", new LoginRewardSignal(WELCOME_REWARD_DOLLARS, true));
+        if (await DBInventoryUtil.claimWelcomeReward(ctx.user.id, InventoryItemTypeEnumMap.Dollar, WELCOME_REWARD_DOLLARS))
+            tellOfReward(ctx, WELCOME_REWARD_DOLLARS, true);
     },
     // Tells the user all they hold.
     tellUser: (ctx: UserContext): void =>
@@ -99,6 +91,15 @@ const ServerInventoryManager =
         return (Object.keys(wanted.types) as (keyof PlayerCompositionParams["types"])[]).every(part =>
             wanted.types[part] == worn.types[part] || !PlayerShapeItemUtil.isLocked(ctx.inventory, part, wanted.types[part]));
     },
+}
+
+// Counts a reward their row has given the user, and tells them what they hold with it, then of the reward itself.
+function tellOfReward(ctx: UserContext, dollars: number, welcome: boolean): void
+{
+    const dollar = InventoryItemTypeEnumMap.Dollar;
+    ctx.inventory[dollar] = (ctx.inventory[dollar] ?? 0) + dollars;
+    ServerInventoryManager.tellUser(ctx);
+    ctx.addPendingSignalToUser("loginRewardSignal", new LoginRewardSignal(dollars, welcome));
 }
 
 function readLook(player: AddObjectSignal): PlayerCompositionParams

@@ -34,7 +34,7 @@ export const MaterialConstructorMap: { [materialType: string]:
 {
     "InstancedTexturePack": async (params: MaterialParams) =>
     {
-        const material = await createInstancedTexturePackMaterial(params as InstancedTexturePackMaterialParams);
+        const material = createInstancedTexturePackMaterial(params as InstancedTexturePackMaterialParams);
         return (params as InstancedTexturePackMaterialParams).overRoom ? material
             : AtmosphereMaterialUtil.addFogNoise(LightBlockMapMaterialUtil.addSampling(material));
     },
@@ -100,13 +100,13 @@ export const MaterialConstructorMap: { [materialType: string]:
     },
 }
 
-async function createInstancedTexturePackMaterial(p: InstancedTexturePackMaterialParams): Promise<THREE.Material>
+function createInstancedTexturePackMaterial(p: InstancedTexturePackMaterialParams): THREE.Material
 {
     let texture: THREE.Texture;
     switch (p.textureLoadType)
     {
         case "staticImageFromPath":
-            texture = await TextureFactory.loadStaticImageTexture(p.texturePath);
+            texture = TextureFactory.getStaticImageTexture(p.texturePath);
             if (p.photographic)
                 texture.colorSpace = THREE.SRGBColorSpace;
             break;

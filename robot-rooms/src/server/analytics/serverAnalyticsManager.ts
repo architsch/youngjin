@@ -5,6 +5,7 @@ import LogUtil from "../../shared/system/util/logUtil";
 import AcquisitionSourceUtil from "./util/acquisitionSourceUtil";
 import UserContext from "../sockets/types/userContext";
 import { FunnelMilestone, FunnelMilestoneEnumMap } from "./types/funnelMilestone";
+import UserTaskQueue from "../db/types/userTaskQueue";
 import { COLLECTION_ACQUISITION, COLLECTION_USERS } from "../system/serverConstants";
 
 // Acquisition funnel recording (see @docs/devOps/analytics.md). Accounts hold their source and
@@ -12,6 +13,9 @@ import { COLLECTION_ACQUISITION, COLLECTION_USERS } from "../system/serverConsta
 // guests get deleted. Writes Firestore directly (not DBQuery): counters are atomic-increment
 // accumulators with no migration or cache. The user-row write still invalidates that row's cache.
 // Every entry point swallows errors so gameplay is never interrupted.
+
+// One user's milestones are recorded in turn: each writes back the funnel it read, so of two at once one would be lost.
+const recordings = new UserTaskQueue();
 
 const ServerAnalyticsManager =
 {
@@ -67,47 +71,52 @@ const ServerAnalyticsManager =
             session.funnel += milestone;
         }
 
-        try
-        {
-            const db = await FirebaseUtil.getDB();
-            const docRef = db.collection(COLLECTION_USERS).doc(userID);
+        await recordings.run(userID, () => writeMilestone(userID, milestone, session));
+    },
+}
 
-            // The row decides, not the session copy (which can only say "already done"). Read
-            // directly, bypassing DBCacheUtil, since a stale cache could double-count.
-            const doc = await docRef.get();
-            if (!doc.exists)
-            {
-                releaseClaim(session, milestone);
-                return;
-            }
+async function writeMilestone(userID: string, milestone: FunnelMilestone, session?: UserContext): Promise<void>
+{
+    try
+    {
+        const db = await FirebaseUtil.getDB();
+        const docRef = db.collection(COLLECTION_USERS).doc(userID);
 
-            const data = doc.data() ?? {};
-            const funnel: string = typeof data.funnel == "string" ? data.funnel : "";
-            if (funnel.includes(milestone))
-                return; // Recorded elsewhere. The session's claim is correct as it stands.
-
-            const source: string = typeof data.acquisitionSource == "string" && data.acquisitionSource.length > 0
-                ? data.acquisitionSource
-                : AcquisitionSourceUtil.normalize(undefined);
-            const createdAt: number = typeof data.createdAt == "number" ? data.createdAt : Date.now();
-
-            // Stamp the row before incrementing: a crash in between undercounts rather than double-counts.
-            const updatedFunnel = `${funnel}${milestone}`;
-            await docRef.update({ funnel: updatedFunnel });
-            DBCacheUtil.invalidate(COLLECTION_USERS, userID);
-
-            // Sync the session with the row (including other paths' writes).
-            if (session)
-                session.funnel = updatedFunnel;
-
-            await increment(source, AcquisitionSourceUtil.cohortDay(createdAt), milestone);
-        }
-        catch (err)
+        // The row decides, not the session copy (which can only say "already done"). Read
+        // directly, bypassing DBCacheUtil, since a stale cache could double-count.
+        const doc = await docRef.get();
+        if (!doc.exists)
         {
             releaseClaim(session, milestone);
-            LogUtil.log("ServerAnalyticsManager.recordMilestone failed", { userID, milestone, err }, "low", "error");
+            return;
         }
-    },
+
+        const data = doc.data() ?? {};
+        const funnel: string = typeof data.funnel == "string" ? data.funnel : "";
+        if (funnel.includes(milestone))
+            return; // Recorded elsewhere. The session's claim is correct as it stands.
+
+        const source: string = typeof data.acquisitionSource == "string" && data.acquisitionSource.length > 0
+            ? data.acquisitionSource
+            : AcquisitionSourceUtil.normalize(undefined);
+        const createdAt: number = typeof data.createdAt == "number" ? data.createdAt : Date.now();
+
+        // Stamp the row before incrementing: a crash in between undercounts rather than double-counts.
+        const updatedFunnel = `${funnel}${milestone}`;
+        await docRef.update({ funnel: updatedFunnel });
+        DBCacheUtil.invalidate(COLLECTION_USERS, userID);
+
+        // Sync the session with the row (including other paths' writes).
+        if (session)
+            session.funnel = updatedFunnel;
+
+        await increment(source, AcquisitionSourceUtil.cohortDay(createdAt), milestone);
+    }
+    catch (err)
+    {
+        releaseClaim(session, milestone);
+        LogUtil.log("ServerAnalyticsManager.recordMilestone failed", { userID, milestone, err }, "low", "error");
+    }
 }
 
 // Releases an uncompleted claim so the next call retries.

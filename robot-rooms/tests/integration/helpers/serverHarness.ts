@@ -358,6 +358,7 @@ import ServerObjectManager from "../../../src/server/object/serverObjectManager"
 import RoomPickerUtil from "../../../src/server/room/util/roomPickerUtil";
 import HubRoomUtil from "../../../src/server/room/util/hubRoomUtil";
 import UserBudgetUtil from "../../../src/server/user/util/userBudgetUtil";
+import UserSessionUtil from "../../../src/server/user/util/userSessionUtil";
 import PlayerMessageExpiryUtil from "../../../src/server/user/util/playerMessageExpiryUtil";
 import UserRoomChangeResult from "../../../src/server/room/types/userRoomChangeResult";
 import SocketUserContext from "../../../src/server/sockets/types/socketUserContext";
@@ -561,8 +562,8 @@ export const harness = {
     },
 
     /**
-     * Mirrors SocketsServer on connect: RoomPickerUtil picks the destination, joins with fallback, and
-     * reports refusals. Use instead of joinRoom when the destination itself is under test.
+     * Joins the room a new connection is taken to (see UserSessionUtil). Use instead of joinRoom when the destination
+     * itself is under test.
      */
     async appStartJoin(ctx: ConnectedUser): Promise<UserRoomChangeResult>
     {
@@ -570,11 +571,7 @@ export const harness = {
         if (pending && _userStore[ctx.user.id])
             _userStore[ctx.user.id].playerMetadata = pending;
 
-        const roomID = await RoomPickerUtil.pickBestRoomID(ctx.socketUserContext, "appStart");
-        const result = await ServerRoomManager.changeUserRoom(ctx.socketUserContext, roomID,
-            false, false, /*allowFallback*/ true);
-        ServerRoomManager.notifyRoomChangeRejection(ctx.socketUserContext, result);
-        return result;
+        return await UserSessionUtil.joinBestRoom(ctx.socketUserContext);
     },
 
     /** Disconnects a user (room removal + ServerUserManager). */

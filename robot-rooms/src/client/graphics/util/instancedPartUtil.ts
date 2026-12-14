@@ -4,8 +4,12 @@ import { EMISSIVE_ANIMATION_BLINK, EMISSIVE_ANIMATION_DROOP, EMISSIVE_ANIMATION_
     EMISSIVE_FLAG_DIMS, EMISSIVE_FLAG_GLARE_OUTLINE, EMISSIVE_KIND_BATTERY, EMISSIVE_KIND_FACE }
     from "../shaders/instancedEmissiveShader";
 
-const tempObj = new THREE.Object3D();
-const vec3Temp = new THREE.Vector3();
+const targetTemp = new THREE.Vector3();
+const positionTemp = new THREE.Vector3();
+const scaleTemp = new THREE.Vector3();
+const quaternionTemp = new THREE.Quaternion();
+const parentQuaternionTemp = new THREE.Quaternion();
+const rotationTemp = new THREE.Matrix4();
 const colorTemp = new THREE.Color();
 
 // How a composed part becomes instance data. Shared by InstancedMeshBinding and the thumbnail renderer
@@ -20,21 +24,16 @@ const InstancedPartUtil =
         xScale: number, yScale: number, zScale: number,
         out: THREE.Matrix4): THREE.Matrix4 =>
     {
-        parent.add(tempObj);
+        // As Object3D.lookAt turns a child of the parent, but with no child made: a room's load bakes thousands.
+        targetTemp.set(dirX, dirY, dirZ).applyMatrix4(parent.matrixWorld);
+        positionTemp.setFromMatrixPosition(parent.matrixWorld);
+        quaternionTemp.setFromRotationMatrix(
+            rotationTemp.lookAt(targetTemp, positionTemp, THREE.Object3D.DEFAULT_UP));
+        parentQuaternionTemp.setFromRotationMatrix(rotationTemp.extractRotation(parent.matrixWorld));
+        quaternionTemp.premultiply(parentQuaternionTemp.invert());
 
-        tempObj.scale.set(xScale, yScale, zScale);
-
-        tempObj.position.set(0, 0, 0);
-        vec3Temp.set(dirX, dirY, dirZ);
-        parent.localToWorld(vec3Temp);
-        tempObj.lookAt(vec3Temp);
-
-        tempObj.position.set(offsetX, offsetY, offsetZ);
-        tempObj.updateMatrixWorld();
-        out.copy(tempObj.matrixWorld);
-
-        tempObj.removeFromParent();
-        return out;
+        return out.compose(positionTemp.set(offsetX, offsetY, offsetZ), quaternionTemp,
+            scaleTemp.set(xScale, yScale, zScale)).premultiply(parent.matrixWorld);
     },
 
     // Colors are sRGB [0,255]; converted to the working color space, as three.js does for material colors.

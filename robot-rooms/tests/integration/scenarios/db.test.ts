@@ -4,6 +4,7 @@
  * with atomic increments. Skips without an emulator; see `test:integration:db`.
  */
 import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach, vi } from "vitest";
+import fc from "fast-check";
 import { FieldValue } from "firebase-admin/firestore";
 import EmulatorDB, { EMULATOR_HOST } from "../helpers/emulatorDB";
 import DBQuery from "../../../src/server/db/types/dbQuery";
@@ -34,7 +35,9 @@ import DBHelperSpendingUtil from "../../../src/server/db/util/dbHelperSpendingUt
 import DBInventoryUtil from "../../../src/server/db/util/dbInventoryUtil";
 import DBPetUtil from "../../../src/server/db/util/dbPetUtil";
 import DBServerStateUtil from "../../../src/server/db/util/dbServerStateUtil";
+import DBUserWriteQueueUtil from "../../../src/server/db/util/dbUserWriteQueueUtil";
 import FirebaseUtil from "../../../src/server/networking/util/firebaseUtil";
+import { InventoryItemTypeEnumMap } from "../../../src/shared/inventory/types/inventoryItemType";
 import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
 import { NUM_FREE_PLAYER_PART_TYPES } from "../../../src/shared/graphics/mesh/composition/types/compositionConstants/playerCompositionConstants";
 
@@ -134,6 +137,39 @@ async function delayDocumentWrites(delayMs: number): Promise<() => void>
         return new Promise(resolve => setTimeout(resolve, delayMs)).then(() => originalSet.apply(this, args));
     };
     return () => { docRefPrototype.set = originalSet; };
+}
+
+// A promise, and what keeps it.
+function defer(): {promise: Promise<void>, resolve: () => void}
+{
+    let resolve = () => {};
+    const promise = new Promise<void>(settle => { resolve = settle; });
+    return { promise, resolve };
+}
+
+// Has something else happen while Firestore is at work: onAnswer holds up the answer of a document's read, the document
+// having been read, and onCommit carries out a commit (a transaction's included) when it likes. Returns the undo.
+async function interceptFirestore({onAnswer, onCommit}: {onAnswer?: () => Promise<void>,
+    onCommit?: (commit: () => Promise<unknown>) => Promise<unknown>}): Promise<() => void>
+{
+    const db = await EmulatorDB.getDB();
+    const docRefPrototype = Object.getPrototypeOf(db.collection(COLLECTION_ROOMS).doc("any"));
+    const batchPrototype = Object.getPrototypeOf(db.batch());
+    const { get } = docRefPrototype;
+    const { _commit } = batchPrototype;
+    docRefPrototype.get = async function (...args: any[]) {
+        const answer = await get.apply(this, args);
+        await onAnswer?.();
+        return answer;
+    };
+    batchPrototype._commit = function (...args: any[]) {
+        const commit = () => _commit.apply(this, args);
+        return onCommit ? onCommit(commit) : commit();
+    };
+    return () => {
+        docRefPrototype.get = get;
+        batchPrototype._commit = _commit;
+    };
 }
 
 // Counts commits directly: the emulator accepts oversized commits that real Firestore rejects.
@@ -1127,6 +1163,133 @@ describe.skipIf(!emulatorAvailable)("DB query layer (Firestore emulator)", () =>
 
             expect(DBCacheUtil.get(COLLECTION_ROOMS, "a")?.roomName).toBe("a");
             expect(DBCacheUtil.get(COLLECTION_ROOMS, "b")?.roomName).toBe("b");
+        });
+
+        it("keeps nothing of a read that a write overtakes, which found the row as it was before the write", async () => {
+            await EmulatorDB.seed(COLLECTION_ROOMS, { r1: currentRoom({ roomName: "first" }) });
+            const found = defer();
+            const written = defer();
+            let numReads = 0;
+            const undo = await interceptFirestore({ onAnswer: async () => {
+                if (++numReads > 1)
+                    return;
+                found.resolve();
+                await written.promise;
+            } });
+            try {
+                const read = selectRooms().where("id", "==", "r1").run();
+                await found.promise;
+                await new DBQuery<DBRow>().update(COLLECTION_ROOMS).set({ roomName: "updated" })
+                    .where("id", "==", "r1").run();
+                written.resolve();
+
+                expect((await read).data[0].roomName).toBe("first");
+                expect(DBCacheUtil.get(COLLECTION_ROOMS, "r1")).toBeNull();
+                expect((await selectRooms().where("id", "==", "r1").run()).data[0].roomName).toBe("updated");
+            }
+            finally { undo(); }
+        });
+
+        const updateRooms = () => new DBQuery<DBRow>().update(COLLECTION_ROOMS).set({ roomName: "updated" });
+        const deleteRooms = () => new DBQuery<DBRow>().delete().from(COLLECTION_ROOMS);
+        const writes: [string, string | undefined, () => Promise<DBQueryResponse<DBRow>>][] = [
+            ["an update by id", "updated", () => updateRooms().where("id", "==", "r1").run()],
+            ["an update of the one row a query matches", "updated", () => updateRooms().where("roomName", "==", "first").run()],
+            ["an update of all the rows a query matches", "updated",
+                () => updateRooms().where("roomType", "==", RoomTypeEnumMap.Regular).run()],
+            ["a delete by id", undefined, () => deleteRooms().where("id", "==", "r1").run()],
+            ["a delete of all the rows a query matches", undefined,
+                () => deleteRooms().where("roomType", "==", RoomTypeEnumMap.Regular).run()],
+            ["a batch", "updated", () => DBQuery.runAll([updateRooms().where("id", "==", "r1")])],
+        ];
+        for (const isAnswerLost of [false, true])
+        {
+            it.each(writes)(`drops what a read during %s cached, once it has landed${isAnswerLost ? ", its answer lost" : ""}`,
+                async (_, expected, write) => {
+                await EmulatorDB.seed(COLLECTION_ROOMS, { r1: currentRoom({ roomName: "first" }),
+                    r2: currentRoom({ roomName: "second" }) });
+                const started = defer();
+                const read = defer();
+                const logs = EmulatorDB.captureLogs();
+                const undo = await interceptFirestore({ onCommit: async commit => {
+                    started.resolve();
+                    await read.promise;
+                    const result = await commit();
+                    if (isAnswerLost)
+                        throw new Error("The answer was lost");
+                    return result;
+                } });
+                try {
+                    const writing = write();
+                    await started.promise;
+                    expect((await selectRooms().where("id", "==", "r1").run()).data[0].roomName).toBe("first");
+                    read.resolve();
+
+                    expect((await writing).success).toBe(!isAnswerLost);
+                    expect((await selectRooms().where("id", "==", "r1").run()).data[0]?.roomName).toBe(expected);
+                }
+                finally { undo(); logs.restore(); }
+            });
+        }
+
+        // What an arrival does (see ServerRoomManager.readPlayerMetadata), without which a player would come back with, and
+        // then be saved with, less than they left with.
+        it("hands whoever comes back what they last left with, however reads and writes of their row overlapped", async () => {
+            const step = fc.constantFrom("load the page", "leave", "buy a pet", "log in", "pick up a bill", "come back");
+            let numRuns = 0;
+            await fc.assert(fc.asyncProperty(fc.array(step, { minLength: 2, maxLength: 10 }),
+                fc.array(fc.integer({ min: 0, max: 12 }), { minLength: 5, maxLength: 20 }), async (steps, delays) => {
+                DBQueryRateMonitorUtil.resetWindow();
+                const userID = `comer${++numRuns}`;
+                await EmulatorDB.seed(COLLECTION_USERS, { [userID]: currentUser({ playerMetadata: { look: "0" } }) });
+
+                let numDelays = 0;
+                const wait = () => new Promise<void>(resolve => setTimeout(resolve, delays[numDelays++ % delays.length]));
+                const undo = await interceptFirestore({ onAnswer: wait,
+                    onCommit: async commit => { await wait(); const result = await commit(); await wait(); return result; } });
+                const underWay: Promise<unknown>[] = [];
+                let kept: {[key: string]: string} = { look: "0" };
+                const comeBack = async () => {
+                    await DBUserWriteQueueUtil.settle(userID);
+                    expect((await DBUserUtil.lookUpUserById(userID)).data[0].playerMetadata).toEqual(kept);
+                };
+                try {
+                    for (const [i, name] of steps.entries())
+                    {
+                        if (name == "load the page")
+                            underWay.push(DBUserUtil.lookUpUserById(userID));
+                        else if (name == "leave")
+                        {
+                            const metadata = kept = { ...kept, look: String(i) };
+                            underWay.push(DBUserWriteQueueUtil.run(userID, () => DBUserUtil.savePlayerMetadata(userID, metadata)));
+                        }
+                        else if (name == "buy a pet")
+                        {
+                            kept = { ...kept, [ObjectMetadataKeyEnumMap.Pets]: String(i) };
+                            underWay.push(DBUserWriteQueueUtil.run(userID, () => DBPetUtil.savePets(userID, String(i), 0)));
+                        }
+                        else if (name == "log in")
+                            underWay.push(DBUserUtil.updateLastLogin(userID, Date.now()));
+                        else if (name == "pick up a bill")
+                            underWay.push(DBInventoryUtil.addItem(userID, InventoryItemTypeEnumMap.Dollar, 1));
+                        else
+                            await comeBack();
+                        await wait();
+                    }
+                    await comeBack();
+                }
+                finally { await Promise.all(underWay); undo(); }
+            }), { numRuns: 60 });
+        }, 60_000);
+
+        it("has a new user's row from the moment it is made, just as a read gives it", async () => {
+            const created = await DBUserUtil.createUser("Newcomer", UserTypeEnumMap.Guest, "");
+            const userID = created.data[0].id;
+            const kept = DBCacheUtil.get(COLLECTION_USERS, userID);
+
+            DBCacheUtil.invalidate(COLLECTION_USERS, userID);
+            const read = await selectUsers().where("id", "==", userID).run();
+            expect(kept).toEqual(read.data[0]);
         });
     });
 

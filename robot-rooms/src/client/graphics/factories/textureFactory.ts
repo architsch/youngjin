@@ -3,8 +3,10 @@ import TextureFilterType from "../../../shared/graphics/material/types/textureFi
 
 const textureLoader = new THREE.TextureLoader();
 textureLoader.setCrossOrigin("anonymous");
+const staticImageLoader = new THREE.ImageLoader().setCrossOrigin("anonymous");
 const loadedTextures: { [textureId: string]: THREE.Texture } = {};
 const loadedRenderTargets: { [renderTargetId: string]: THREE.WebGLRenderTarget } = {};
+const staticImageLoads: { [texturePath: string]: Promise<THREE.Texture> } = {};
 
 // ImageBitmaps decode off the main thread; <img> decoding would stall frames during play. Reliability
 // cutoffs follow three.js's GLTFLoader (Safari >= 17, Firefox >= 98).
@@ -14,21 +16,26 @@ const sourceImageLoader: THREE.ImageBitmapLoader | THREE.ImageLoader = imageBitm
 
 const TextureFactory =
 {
-    // A fixed texture that is based on an image asset (cannot be modified during runtime).
-    loadStaticImageTexture: async (texturePath: string): Promise<THREE.Texture> =>
+    // A fixed texture that is based on an image asset (cannot be modified during runtime), at once: it draws black until
+    // its image has come, which loadStaticImageTexture waits for.
+    getStaticImageTexture: (texturePath: string): THREE.Texture =>
     {
-        const loadedTexture = loadedTextures[texturePath];
-        if (loadedTexture != undefined)
-            return loadedTexture;
-
-        const newTexture = await textureLoader.loadAsync(texturePath);
-        loadedTextures[texturePath] = newTexture;
-        return newTexture;
+        // A failure is reported where the image is waited for.
+        TextureFactory.loadStaticImageTexture(texturePath).catch(() => {});
+        return loadedTextures[texturePath];
+    },
+    // The same texture once its image has come. An image that failed to is asked for again.
+    loadStaticImageTexture: (texturePath: string): Promise<THREE.Texture> =>
+    {
+        loadedTextures[texturePath] ??= new THREE.Texture();
+        staticImageLoads[texturePath] ??= loadStaticImage(texturePath, loadedTextures[texturePath]);
+        return staticImageLoads[texturePath];
     },
     // The texture loaded under an id or a path, if there is one. It stays its loader's, to unload at any time.
     getLoadedTexture: (textureId: string): THREE.Texture | undefined =>
     {
-        return loadedTextures[textureId];
+        const texture = loadedTextures[textureId];
+        return (texture?.image != undefined) ? texture : undefined;
     },
     // An image's texture for a scene other than the game's (see RoomPreviewUtil), set up as a static one is. Not
     // cached, whatever else shows the image; the caller owns and disposes it.
@@ -132,6 +139,7 @@ const TextureFactory =
         if (typeof ImageBitmap !== "undefined" && texture.image instanceof ImageBitmap)
             texture.image.close();
         delete loadedTextures[textureId];
+        delete staticImageLoads[textureId];
 
         const rt = loadedRenderTargets[textureId];
         if (rt != undefined)
@@ -140,6 +148,23 @@ const TextureFactory =
             delete loadedRenderTargets[textureId];
         }
     },
+}
+
+async function loadStaticImage(texturePath: string, texture: THREE.Texture): Promise<THREE.Texture>
+{
+    try
+    {
+        texture.image = await staticImageLoader.loadAsync(texturePath);
+    }
+    catch (err)
+    {
+        // Unless the texture was unloaded meanwhile, and the path asked for anew.
+        if (loadedTextures[texturePath] == texture)
+            delete staticImageLoads[texturePath];
+        throw err;
+    }
+    texture.needsUpdate = true;
+    return texture;
 }
 
 // No flipY (costly for <img>/canvas, impossible for ImageBitmap; the drawing quad mirrors its UVs

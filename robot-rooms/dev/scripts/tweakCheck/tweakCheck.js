@@ -20,6 +20,14 @@
 //   --resume         goes on from the results of a run that was cut short
 //   --concurrency N  vitest runs at once
 //
+// And the repeat check, which tweaks nothing: the tests as they are, many times over, to name each that fails in some
+// of the runs, and to list the numbers compared that changed from run to run and came near failing (see
+// .claude/rules/tests-and-luck.md).
+//
+//   npm run test:repeat -- --tests pet -t "leash"    a new or changed test, by its name, or a whole file that is quick
+//   --times 1000     how many runs, shared among as many processes as run at once
+//   --fresh          a process for each run (100, unless --times says), for a test that can't be run twice in one
+//
 // What is never tweaked, and why, is in exempt.json beside this file. Results are kept under temp/tweak-check/, in
 // a folder named after the test files chosen.
 const crypto = require("crypto");
@@ -44,6 +52,10 @@ const MAX_LITERALS_TRIED_ALONE = 24;
 const MAX_TESTS_NAMED = 300;
 const MAX_NAME_PATTERN_LENGTH = 60_000;
 const MAX_TESTS_PRINTED = 6;
+const MAX_NUMBERS_PRINTED = 20;
+// This far from failing, in standard deviations, even a wait that may end at any moment outlasts its limit less than
+// once in a million.
+const SAFE_DEVIATIONS = 13;
 // Spare ports for an emulator of its own, so that a run can last beside `npm run dev`, which takes the usual ones.
 const OWN_EMULATOR_PORTS = {firestore: 8086, websocket: 9156, hub: 4406, logging: 4506};
 
@@ -80,6 +92,9 @@ const DEBTS_ABOUT = "Tests still laid out around a constant's value, by constant
     + " off. \"wide\" hold at that change and fail only at a threefold one: excused alike, and owed nothing yet. The lists"
     + " only shrink, and no new test goes on either.";
 const RESUME = argv.includes("--resume");
+const REPEAT = argv.includes("--repeat");
+const FRESH = argv.includes("--fresh");
+const TIMES = parseInt(option("--times", FRESH ? "100" : "1000"));
 const CONCURRENCY = parseInt(option("--concurrency", String(Math.max(1, os.cpus().length - 2))));
 
 function listTestFiles(dir = TESTS_DIR)
@@ -173,12 +188,27 @@ function giveMachineSlot(file)
     fs.rmSync(file, {force: true});
 }
 
+// Ends a run with its workers, which a vitest killed alone leaves running.
+function killRun(child)
+{
+    const workers = spawnSync("pgrep", ["-P", String(child.pid)], {encoding: "utf8"}).stdout ?? "";
+    child.kill("SIGKILL");
+    for (const pid of workers.split("\n").filter(Boolean))
+    {
+        try
+        {
+            process.kill(parseInt(pid), "SIGKILL");
+        }
+        catch {}
+    }
+}
+
 // spec: {"<absolute src path>": [{start, end, from, to}]}. Gives {numTests, failed: [{file, name, pattern, message}],
 // imports, crashed, ms}, with the tests that fail untweaked left out. A run already in RESULTS_FILE is not made again.
 async function runVitest(spec, tests,
-    {namePattern = GREP, workers = 1, wantImports = false, label = "", attempt = 1, excusing = true} = {})
+    {namePattern = GREP, workers = 1, wantImports = false, label = "", attempt = 1, excusing = true, repeats = 0} = {})
 {
-    const key = crypto.createHash("sha1").update(JSON.stringify([tests, namePattern, spec, attempt, excusing])).digest("hex");
+    const key = crypto.createHash("sha1").update(JSON.stringify([tests, namePattern, spec, attempt, excusing, repeats])).digest("hex");
     if (earlierRuns.has(key))
         return earlierRuns.get(key);
 
@@ -190,12 +220,14 @@ async function runVitest(spec, tests,
     fs.writeFileSync(specFile, JSON.stringify(spec));
     const started = Date.now();
     const stderr = [];
+    let timedOut = false;
     await new Promise(resolve => {
         const child = spawn(process.execPath, [VITEST, "run", "--config", CONFIG, "--reporter", REPORTER,
             `--maxWorkers=${Math.max(1, Math.min(workers, tests.length))}`, ...(namePattern ? ["-t", namePattern] : []), ...tests], {
             cwd: ROOT,
             env: {...process.env, TWEAK_SPEC: specFile, TWEAK_REPORT: reportFile, TWEAK_IMPORTS: wantImports ? "1" : "",
-                TWEAK_DB_PREFIX: `dbtweak${slot}_`, TWEAK_DEBTS_OFF: excusing ? "" : "1", FORCE_COLOR: "0"},
+                TWEAK_DB_PREFIX: `dbtweak${slot}_`, TWEAK_DEBTS_OFF: excusing ? "" : "1",
+                TWEAK_REPEATS: repeats > 0 ? String(repeats) : "", FORCE_COLOR: "0"},
             stdio: ["ignore", "ignore", "pipe"],
         });
         children.add(child);
@@ -204,7 +236,10 @@ async function runVitest(spec, tests,
             if (stderr.length > 100)
                 stderr.shift();
         });
-        const timer = setTimeout(() => child.kill("SIGKILL"), RUN_TIMEOUT_MS);
+        const timer = setTimeout(() => {
+            timedOut = true;
+            killRun(child);
+        }, RUN_TIMEOUT_MS);
         child.on("close", () => {
             clearTimeout(timer);
             children.delete(child);
@@ -214,7 +249,8 @@ async function runVitest(spec, tests,
     giveMachineSlot(machineSlot);
     giveSlot(slot);
 
-    const result = {key, label, numTests: 0, failed: [], imports: undefined, crashed: undefined, ms: Date.now() - started};
+    const result = {key, label, numTests: 0, failed: [], comparisons: [], imports: undefined, crashed: undefined,
+        ms: Date.now() - started};
     // A run killed for taking too long may leave no report, or half of one.
     let report = undefined;
     try
@@ -229,6 +265,7 @@ async function runVitest(spec, tests,
         for (const file of report.files)
         {
             result.numTests += file.numTests;
+            result.comparisons.push(...file.comparisons);
             if (wantImports)
                 result.imports[file.file] = file.imports ?? [];
             for (const failure of file.failed)
@@ -240,7 +277,8 @@ async function runVitest(spec, tests,
                 result.failed.push({file: "(run)", name: "(unhandled error)", message});
     }
     else
-        result.crashed = stderr.join("").replace(/\x1b\[[0-9;]*m/g, "").trim().slice(-600) || "vitest wrote no report";
+        result.crashed = timedOut ? `stopped after ${RUN_TIMEOUT_MS / 60_000} minutes: too many tests at once, or too many --times`
+            : stderr.join("").replace(/\x1b\[[0-9;]*m/g, "").trim().slice(-600) || "vitest wrote no report";
     fs.rmSync(specFile, {force: true});
     fs.rmSync(reportFile, {force: true});
     if (!wantImports)
@@ -559,6 +597,9 @@ async function main()
         console.warn(`⚠️  No Firestore emulator is up and the Firebase CLI is missing: ${DB_TEST} will skip itself.`);
     }
 
+    if (REPEAT)
+        return repeatTests(tests);
+
     // The tests as they are, untweaked: which fail anyway, and which src files each loads.
     let baseline;
     if (RESUME && fs.existsSync(BASELINE_FILE))
@@ -712,6 +753,9 @@ async function settleDebts(tests)
             ? readConstantsNow(debt.file).find(other => other.name == debt.constant) : undefined;
         const tweaked = !!constant && !isDefinition(constant);
         const changed = tweaked && constant.written != debt.written;
+        // (With some of its tests left out by --tests, whether they all hold at the new value can't be told.)
+        if (changed && Object.keys(debt.tests).some(baseName => !byBaseName[baseName]))
+            return;
         let holdsAsItIs = true;
         for (const [baseName, names] of Object.entries(debt.tests))
         {
@@ -756,6 +800,84 @@ async function settleDebts(tests)
     process.exit(0);
 }
 
+// The tests as they are, many times over: one that fails in some of the runs is left to luck, the clock or the machine.
+async function repeatTests(tests)
+{
+    const processes = FRESH ? TIMES : Math.min(CONCURRENCY, TIMES);
+    const repeats = Math.ceil(TIMES / processes);
+    const times = processes * repeats;
+    console.log(`${tests.length} test file${tests.length == 1 ? "" : "s"}, each test ${times} times over, in ${processes} processes:`);
+    const failures = new Map();
+    const comparisons = new Map();
+    let numRan = 0;
+    await Promise.all(tests.flatMap(test => Array.from({length: processes}, async (_, i) => {
+        const result = await runVitest({}, [test], {attempt: i + 1, repeats, label: `repeat ${i + 1}`});
+        numRan += result.numTests;
+        for (const seen of result.comparisons)
+        {
+            const title = `${seen.name} ${seen.place}`;
+            const known = comparisons.get(title);
+            comparisons.set(title, !known ? seen : {...known, times: known.times + seen.times, sum: known.sum + seen.sum,
+                squares: known.squares + seen.squares, least: seen.least.margin < known.least.margin ? seen.least : known.least,
+                most: seen.most.margin > known.most.margin ? seen.most : known.most});
+        }
+        const failed = result.crashed ? [{name: "(the whole run)", message: result.crashed, times: repeats}] : result.failed;
+        for (const failure of failed)
+        {
+            const title = `${path.basename(test)} > ${failure.name}`;
+            const known = failures.get(title) ?? {counts: [], messages: new Set(), crashed: !!result.crashed};
+            known.counts.push(Math.min(failure.times ?? 1, repeats));
+            known.messages.add(failure.message);
+            failures.set(title, known);
+        }
+    })));
+    if (numRan == 0 && failures.size == 0)
+    {
+        console.error(`❌ No test ran${GREP ? `: none is named like -t "${GREP}"` : ""}.`);
+        process.exit(1);
+    }
+    const total = counts => counts.reduce((sum, count) => sum + count, 0);
+    for (const [title, {counts, messages, crashed}] of [...failures].sort((a, b) => total(a[1].counts) - total(b[1].counts)))
+    {
+        console.log(`\n✗ in ${total(counts)} of ${times} runs: ${title}\n    ${[...messages].slice(0, 3).join("\n    ")}`);
+        // (Luck would hardly fail it as often in every process.)
+        if (!crashed && repeats > 1 && processes > 2 && counts.length == processes && counts.every(count => count == counts[0]))
+            console.log(counts[0] == repeats
+                ? "    (In every run: it is broken, or meets what a test before it left behind.)"
+                : `    (${counts[0]} of ${repeats} in every process, so not by luck: it meets what it, or a test before it, left behind in`
+                    + " the process. With --fresh, each run has a process of its own.)");
+    }
+    printNearComparisons([...comparisons.values()]);
+    // (1 - 3 / n) to the n-th is about 1 in 20.
+    console.log(failures.size == 0
+        ? `\n✅ No test failed in ${times} runs. A test that fails 1 run in ${Math.max(1, Math.round(times / 3))} is caught so 19 times out of 20, and a`
+            + " rarer one less often: read the test too, for what it leaves to luck (see .claude/rules/tests-and-luck.md)."
+        : `\n❌ ${failures.size} test${failures.size == 1 ? "" : "s"} failed. One that fails in some runs only is left to luck, the clock or`
+            + " the machine (see .claude/rules/tests-and-luck.md).");
+    process.exit(failures.size == 0 ? 0 : 1);
+}
+
+// The comparisons whose numbers changed from run to run and came near enough to failing that luck might take them there:
+// what fails too rarely for the runs to show. (Whether the code itself keeps one from failing is the reader's to tell.)
+function printNearComparisons(comparisons)
+{
+    const near = comparisons.map(seen => {
+        const mean = seen.sum / seen.times;
+        return {...seen, deviations: mean / Math.sqrt(Math.max(0, seen.squares / seen.times - mean * mean))};
+    }).filter(({least, most, deviations}) => deviations < SAFE_DEVIATIONS
+        && most.margin - least.margin > 1e-6 * Math.max(1, Math.abs(most.margin))).sort((a, b) => a.deviations - b.deviations);
+    if (near.length == 0)
+        return;
+    const show = number => String(parseFloat(number.toPrecision(5)));
+    console.log("\nNumbers compared that changed from run to run, the nearest to failing first. For each, either the code itself"
+        + " keeps it from failing, or its odds are worked out (see .claude/rules/tests-and-luck.md):");
+    for (const {place, least, most, deviations} of near.slice(0, MAX_NUMBERS_PRINTED))
+        console.log(`    ${place}(${show(least.bound)}): ${show(least.value)} at the nearest, ${show(most.value)} at the farthest;`
+            + ` ${deviations.toFixed(1)} standard deviations from failing`);
+    if (near.length > MAX_NUMBERS_PRINTED)
+        console.log(`    ...and ${near.length - MAX_NUMBERS_PRINTED} more: -t "<name>" shows one test's.`);
+}
+
 // Each limit again, alone, against every test file that loads it: one that fails nothing any more is no limit.
 async function checkLimits(tests, constantsByTest)
 {
@@ -792,10 +914,12 @@ process.on("exit", () => {
         fs.rmSync(file, {force: true});
 });
 
-process.on("SIGINT", () => {
-    for (const child of children)
-        child.kill("SIGKILL");
-    process.exit(130);
-});
+for (const signal of ["SIGINT", "SIGTERM"])
+{
+    process.on(signal, () => {
+        children.forEach(killRun);
+        process.exit(128 + os.constants.signals[signal]);
+    });
+}
 
 main();

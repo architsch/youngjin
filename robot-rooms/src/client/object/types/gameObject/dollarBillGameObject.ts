@@ -2,6 +2,7 @@ import * as THREE from "three";
 import GameObject from "./gameObject";
 import InstancedMeshGraphics from "../../components/instancedMeshGraphics";
 import MeshFactory from "../../../graphics/factories/meshFactory";
+import TextureFactory from "../../../graphics/factories/textureFactory";
 import GraphicsManager from "../../../graphics/graphicsManager";
 import PointerCoordUtil from "../../../graphics/util/pointerCoordUtil";
 import ClientInventoryManager from "../../../inventory/clientInventoryManager";
@@ -151,6 +152,7 @@ export default class DollarBillGameObject extends GameObject
         MeshFactory.stopRaycasting(INSTANCED_MESH_ID);
         await InstancedMeshGraphics.loadInstancedMesh(GEOMETRY_ID, overRoomMaterialParams, MAX_INSTANCES, true);
         MeshFactory.stopRaycasting(OVER_ROOM_MESH_ID);
+        await TextureFactory.loadStaticImageTexture(dollarBillImageDataUrl);
     }
 
     // Once the camera has moved this frame, since what flies keeps to the screen.

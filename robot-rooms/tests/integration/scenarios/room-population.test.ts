@@ -506,6 +506,21 @@ describe("room population scenarios", () => {
         expect(await RoomPickerUtil.pickBestRoomID(ctx.socketUserContext, "appStart")).not.toBe(TUTORIAL_SINGLE_PLAYER_MODE);
     });
 
+    // A write drops the user's row from the cache, where the join finds it (see DBCacheUtil).
+    it("stores the tutorial's end only once they are in the room named, and has them wait for none of it", async () => {
+        harness.seedRoom("from-url", RoomTypeEnumMap.Regular);
+        const ctx = harness.connectUser({singlePlayerMode: TUTORIAL_SINGLE_PLAYER_MODE});
+        ctx.socket.handshake.auth.targetRoomID = "from-url";
+        const roomsWhenStored: (string | undefined)[] = [];
+        vi.mocked(DBUserUtil.setSinglePlayerMode).mockImplementationOnce(userID => {
+            roomsWhenStored.push(ServerRoomManager.currentRoomIDByUserID[userID]);
+            return new Promise<never>(() => {});
+        });
+
+        expect(await harness.appStartJoin(ctx)).toEqual({type: "success", newRoomID: "from-url"});
+        expect(roomsWhenStored).toEqual(["from-url"]);
+    });
+
     it("takes a newcomer whose address names the hub keyword to the hub the balancer picks, the tutorial skipped", async () => {
         await setUpHubs({
             "hub-a": ROOM_UNDER_POPULATION_THRESHOLD + 1,

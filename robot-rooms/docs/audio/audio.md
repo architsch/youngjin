@@ -31,7 +31,7 @@ Reference: @src/client/audio/audioManager.ts , @src/client/audio/util/audioTrigg
 - Browsers keep a page silent until the user does something on it, so the AudioContext is made at once only on a page already used, and else at the first input (`AudioContextUtil`).
 - A clip played once is heard now or never: asked for before the page can make sound, or while it is hidden, it is dropped rather than saved up. A loop waits, and starts as soon as it can: a stream once there is a context, a clip of the bundle once it is decoded too.
 - While the page is hidden the context is suspended and streams pause, since no frame runs there to keep positions in step with the room. They go on where they were once the page is shown. A stream the browser refuses to start waits for the next input.
-- The bundle downloads along with the first room, so that coming into it is heard if an input has let the page make sound by then. An agent's camera page loads no sound.
+- The bundle downloads while the first room is on its way, so that coming into it is heard if an input has let the page make sound by then. An agent's camera page loads no sound.
 
 ## The clips
 - SSG's `AudioBundleBuilder` makes them, and writes where each is to `AudioBundleMap`.

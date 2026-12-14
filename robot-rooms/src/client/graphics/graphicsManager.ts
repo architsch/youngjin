@@ -220,98 +220,113 @@ const GraphicsManager =
         gameRenderer.render(scene, camera);
         overlayRenderer.render(scene, camera);
     },
-    // Compiles shaders during the loading screen instead of stalling the first frame that needs them.
-    // Pass 1: the loaded scene. Pass 2: stand-ins for materials that may appear later (see
-    // ShaderPrecompileUtil), compiled against the real scene so the programs match. Pass 3: both again as a
-    // mirror's reflection draws them, if the room has a mirror.
+    // Compiles shaders ahead of the first frame that needs them, which would stall on them: what is in the scene, and
+    // stand-ins for materials that may appear later (see ShaderPrecompileUtil), against the real scene so the programs
+    // match. What a mirror shows is compiled once the room is drawn (see MirrorReflectionUtil).
     precompileSceneShaders: async () =>
     {
-        await gameRenderer.compileAsync(scene, camera);
-        await gameRenderer.compileAsync(await ShaderPrecompileUtil.getWarmupScene(), camera, scene);
-        await MirrorReflectionUtil.precompile(gameRenderer, scene, camera);
+        const warmupScene = await ShaderPrecompileUtil.getWarmupScene();
+        gameRenderer.compile(scene, camera);
+        gameRenderer.compile(warmupScene, camera, scene);
+        await ShaderPrecompileUtil.whenProgramsReady(gameRenderer);
     },
-    load: async (updateCallback: XRFrameRequestCallback | null) =>
+    // Makes what every room is drawn with (see graphicsInitialized), ahead of the first one if there is time (see
+    // FirstRoomPreparationUtil).
+    initialize: () =>
     {
-        if (!graphicsInitialized)
-        {
-            gameCanvasRoot = document.getElementById("gameCanvasRoot") as HTMLElement;
-            overlayCanvasRoot = document.getElementById("overlayCanvasRoot") as HTMLElement;
+        if (graphicsInitialized)
+            return;
 
-            scene = new THREE.Scene();
-            scene.fog = sceneFog;
+        gameCanvasRoot = document.getElementById("gameCanvasRoot") as HTMLElement;
+        overlayCanvasRoot = document.getElementById("overlayCanvasRoot") as HTMLElement;
 
-            scene.add(AtmosphereMaterialUtil.createSkyMesh());
+        scene = new THREE.Scene();
+        scene.fog = sceneFog;
 
-            // Both lights light what a mirror shows as well (see MirrorReflectionUtil): the head light from nearer
-            // the glass, so that the viewer's side the glass shows isn't dark.
-            ambLight = new THREE.AmbientLight(0xffffff,
-                RoomPrefsUtil.getAmbientIntensity(currRoomPrefs));
-            ambLight.layers.enable(MIRRORED_LAYER);
-            scene.add(ambLight);
+        scene.add(AtmosphereMaterialUtil.createSkyMesh());
 
-            camera = new THREE.PerspectiveCamera(CAMERA_FOV_DEGREES, 1, 0.1, cameraFar);
+        // Both lights light what a mirror shows as well (see MirrorReflectionUtil): the head light from nearer
+        // the glass, so that the viewer's side the glass shows isn't dark.
+        ambLight = new THREE.AmbientLight(0xffffff,
+            RoomPrefsUtil.getAmbientIntensity(currRoomPrefs));
+        ambLight.layers.enable(MIRRORED_LAYER);
+        scene.add(ambLight);
 
-            // Parented to the camera so it follows the view.
-            pointLight = new THREE.PointLight(0xffffff, basePointLightIntensity,
-                basePointLightDistance, pointLightDecay);
-            pointLight.position.set(0, 1, 0);
-            pointLight.layers.enable(MIRRORED_LAYER);
-            camera.add(pointLight);
+        camera = new THREE.PerspectiveCamera(CAMERA_FOV_DEGREES, 1, 0.1, cameraFar);
 
-            gameRenderer = new THREE.WebGLRenderer({ antialias: true });
-            gameRenderer.shadowMap.enabled = true;
-            gameRenderer.setClearColor("#000000");
-            gameRenderer.domElement.style.position = "absolute";
-            gameRenderer.domElement.style.margin = "auto auto";
-            gameRenderer.domElement.style.top = "0";
-            gameRenderer.domElement.style.bottom = "0";
-            gameRenderer.domElement.style.left = "0";
-            gameRenderer.domElement.style.right = "0";
-            gameRenderer.domElement.style.touchAction = "none";
-            gameCanvasRoot.appendChild(gameRenderer.domElement);
+        // Parented to the camera so it follows the view.
+        pointLight = new THREE.PointLight(0xffffff, basePointLightIntensity,
+            basePointLightDistance, pointLightDecay);
+        pointLight.position.set(0, 1, 0);
+        pointLight.layers.enable(MIRRORED_LAYER);
+        camera.add(pointLight);
+        restCamera();
 
-            overlayRenderer = new CSS2DRenderer();
-            overlayRenderer.domElement.style.position = "absolute";
-            overlayRenderer.domElement.style.margin = "auto auto";
-            overlayRenderer.domElement.style.top = "0";
-            overlayRenderer.domElement.style.bottom = "0";
-            overlayRenderer.domElement.style.left = "0";
-            overlayRenderer.domElement.style.right = "0";
-            overlayRenderer.domElement.style.touchAction = "none";
-            overlayCanvasRoot.appendChild(overlayRenderer.domElement);
+        gameRenderer = new THREE.WebGLRenderer({ antialias: true });
+        gameRenderer.shadowMap.enabled = true;
+        gameRenderer.setClearColor("#000000");
+        gameRenderer.domElement.style.position = "absolute";
+        gameRenderer.domElement.style.margin = "auto auto";
+        gameRenderer.domElement.style.top = "0";
+        gameRenderer.domElement.style.bottom = "0";
+        gameRenderer.domElement.style.left = "0";
+        gameRenderer.domElement.style.right = "0";
+        gameRenderer.domElement.style.touchAction = "none";
+        gameCanvasRoot.appendChild(gameRenderer.domElement);
 
-            gameRenderer.domElement.addEventListener("webglcontextlost", onContextLost);
-            gameRenderer.domElement.addEventListener("webglcontextrestored", onContextRestore);
-            // A context lost in the background is only waited on once the page is visible again.
-            document.addEventListener("visibilitychange", () => {
-                if (document.visibilityState === "visible")
-                    scheduleContextRestoreCheck();
-            });
+        overlayRenderer = new CSS2DRenderer();
+        overlayRenderer.domElement.style.position = "absolute";
+        overlayRenderer.domElement.style.margin = "auto auto";
+        overlayRenderer.domElement.style.top = "0";
+        overlayRenderer.domElement.style.bottom = "0";
+        overlayRenderer.domElement.style.left = "0";
+        overlayRenderer.domElement.style.right = "0";
+        overlayRenderer.domElement.style.touchAction = "none";
+        overlayCanvasRoot.appendChild(overlayRenderer.domElement);
 
-            logPageLifecycleEvents();
+        gameRenderer.domElement.addEventListener("webglcontextlost", onContextLost);
+        gameRenderer.domElement.addEventListener("webglcontextrestored", onContextRestore);
+        // A context lost in the background is only waited on once the page is visible again.
+        document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === "visible")
+                scheduleContextRestoreCheck();
+        });
 
-            graphicsInitialized = true;
-        }
+        logPageLifecycleEvents();
 
+        updateRenderSizes();
+        graphicsInitialized = true;
+    },
+    // Runs the callback every frame from here on, which plays the room and draws it (see update). Only once the room is
+    // loaded and its shaders are compiled: a frame drawn sooner would stall on them.
+    startLoop: (updateCallback: XRFrameRequestCallback) =>
+    {
         window.addEventListener("resize", onResize);
         updateRenderSizes();
 
-        // The arrival frame carries the whole load, so start the resolution controller with no
+        // The arrival frame carries the first use of everything, so start the resolution controller with no
         // history. The resolution itself is kept from the previous room.
         lastFrameTime = 0;
         smoothedFrameTime = frameTimeLowWater;
         timeSincePixelRatioChange = 0;
 
-        // Update Loop
-
         gameRenderer.setAnimationLoop(updateCallback);
     },
-    unload: async () =>
+    // As a room is left. Only per-room hooks are torn down; the scene and assets persist (see graphicsInitialized), and the
+    // last frame stays on the screen until the next room's first.
+    stopLoop: () =>
     {
-        // Only per-room hooks are torn down; the scene and assets persist (see graphicsInitialized).
         window.removeEventListener("resize", onResize);
         gameRenderer.setAnimationLoop(null);
+        restCamera();
     },
+}
+
+// In the scene itself while no player has it: every lit shader is compiled for the lights there are in the scene, and the
+// head light is there only with the camera.
+function restCamera()
+{
+    scene.add(camera);
 }
 
 // Adaptive resolution. Timed here rather than from the app loop's delta, because the loop may tick

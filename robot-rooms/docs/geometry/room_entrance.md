@@ -25,7 +25,7 @@ The player starts a fixed distance behind the door's face, facing the room, and 
 
 Where blocks or a solid object (a cannon) fill the place that walk would end, it would never get there, since nobody steps up out of a wall. `DoorEntranceUtil` puts the player down instead on the nearest spot in front of the door where a body stands clear, on another storey if that is nearer; failing any, anywhere in the room. Only a player put down where a door puts its arrivals walks out of one, so the browser and the server tell the two apart by where the player stands.
 
-Only the arriving page can walk its player out, and a hidden page runs no frames. So a page out of sight joins no room until it is shown (see [user_state_management.md](../networking/user_state_management.md#server-upkeep)), one hidden on its way in makes the walk in one step, and one that fails to load the room leaves it for an error page.
+Only the arriving page can walk its player out, which it does once it has loaded the room, and a hidden page runs no frames. So a page out of sight joins no room until it is shown (see [user_state_management.md](../networking/user_state_management.md#server-upkeep)), one hidden on its way in makes the walk in one step, and one that fails to load the room leaves it for an error page.
 
 ## Door behavior
 - **Collider**: a thin pass-through collider, since the wall behind it already blocks movement.

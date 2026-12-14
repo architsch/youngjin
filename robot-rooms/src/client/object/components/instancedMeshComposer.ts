@@ -63,6 +63,8 @@ export default class InstancedMeshComposer extends GameObjectComponent
     async onSpawn(): Promise<void>
     {
         this.reloadComposition();
+        // Rather than at the first update, so that the object is in the first frame drawn of a room.
+        await this.loadInstancedMeshes();
     }
 
     async onDespawn(): Promise<void>

@@ -7,11 +7,10 @@ import { RoomChangeRejectionReason, RoomChangeRejectionReasonEnumMap } from "../
 import UserContext from "../sockets/types/userContext";
 import SocketRoomContext from "../sockets/types/socketRoomContext";
 import ServerUserManager from "../user/serverUserManager";
+import ArrivalLogUtil from "../user/util/arrivalLogUtil";
 import DBRoomUtil from "../db/util/dbRoomUtil";
-import DBCacheUtil from "../db/util/dbCacheUtil";
 import DBUserUtil from "../db/util/dbUserUtil";
 import DBUserWriteQueueUtil from "../db/util/dbUserWriteQueueUtil";
-import { COLLECTION_USERS } from "../system/serverConstants";
 import { HUB_ROOM_ID_KEYWORD, ROOM_AUTO_SAVE_INTERVAL } from "../../shared/system/sharedConstants";
 import SpawnHotspotUtil from "./util/spawnHotspotUtil";
 import RequestRoomChangeSignal from "../../shared/room/types/requestRoomChangeSignal";
@@ -172,11 +171,12 @@ const ServerRoomManager =
             if (singlePlayerModeConfig.adminOnly && !RoomValidationUtil.userIsAdmin(user))
                 return {type: "rejected", reason: RoomChangeRejectionReasonEnumMap.RoomUnavailable};
 
-            await leavePreviousRoom(socketUserContext, prevRoomShouldExist, savePlayerMetadata, exitDoorId);
+            void leavePreviousRoom(socketUserContext, prevRoomShouldExist, savePlayerMetadata, exitDoorId);
             socketUserContext.singlePlayerMode = roomID;
             const mem = buildSinglePlayerRoomRuntimeMemory(roomID);
             socketUserContext.addPendingSignalToUser("roomChangedSignal",
                 new RoomChangedSignal(mem));
+            ArrivalLogUtil.noteRoom(user.id, true);
             return {type: "success", newRoomID: roomID};
         }
 
@@ -211,7 +211,7 @@ const ServerRoomManager =
         }
 
         // The destination has been vetted, so the user can now give up their current room.
-        await leavePreviousRoom(socketUserContext, prevRoomShouldExist, savePlayerMetadata, exitDoorId);
+        void leavePreviousRoom(socketUserContext, prevRoomShouldExist, savePlayerMetadata, exitDoorId);
 
         // Metadata resolution: (1) the recent-disconnect buffer (bridges an unfinished DB write),
         // (2) DBUser.playerMetadata, or nothing known if the row can't be read (see readPlayerMetadata).
@@ -239,6 +239,7 @@ const ServerRoomManager =
         // the room context.
         const roomChangedSignal = new RoomChangedSignal(joinedRoomRuntimeMemory);
         socketUserContext.addPendingSignalToUser("roomChangedSignal", roomChangedSignal);
+        ArrivalLogUtil.noteRoom(user.id, false);
         HelperAgentUtil.tellNewcomer(roomID, user.id);
         DollarBillUtil.tellNewcomer(roomID, user.id);
         PetPathServerUtil.tellNewcomer(roomID, user.id);
@@ -430,16 +431,15 @@ async function fallBackToHub(socketUserContext: UserContext, prevRoomShouldExist
         prevRoomShouldExist, savePlayerMetadata, false, "", exitDoorId);
 }
 
-// What a user's row keeps of their player, read once the user's own writes of it have landed. undefined if the row
-// couldn't be read, which is not an empty one: a player that arrived on it would be saved over everything the row still
-// keeps as they left (see ServerUserManager.addUserToRoom). A row that is gone keeps nothing.
+// What a user's row keeps of their player, read once the user's own writes of it have landed (a copy still cached then is
+// from after them; see DBCacheUtil). undefined if the row couldn't be read, which is not an empty one: a player that
+// arrived on it would be saved over everything the row still keeps as they left (see ServerUserManager.addUserToRoom). A
+// row that is gone keeps nothing.
 async function readPlayerMetadata(userID: string): Promise<{[key: string]: string} | undefined>
 {
     await DBUserWriteQueueUtil.settle(userID);
     for (let attempt = 0; attempt < PLAYER_METADATA_READ_ATTEMPTS; ++attempt)
     {
-        // From the row itself: a cached copy may be one a read begun before the last write put there after it.
-        DBCacheUtil.invalidate(COLLECTION_USERS, userID);
         const result = await DBUserUtil.lookUpUserById(userID);
         if (result.success)
             return result.data[0]?.playerMetadata ?? {};
@@ -457,13 +457,15 @@ function leadsToWebPage(socketUserContext: UserContext, doorId: string): boolean
         && DoorObjectTypeConfig.util.getDestinationUrl(door).length > 0;
 }
 
-// Removes the user from their current room (never from single-player rooms, which they were never added to).
-async function leavePreviousRoom(socketUserContext: UserContext,
+// Removes the user from their current room (never from single-player rooms, which they were never added to). They are out as
+// this returns: only whoever goes nowhere else waits for what they leave behind to be stored (see
+// ServerUserManager.removeUserFromRoom).
+function leavePreviousRoom(socketUserContext: UserContext,
     prevRoomShouldExist: boolean, savePlayerMetadata: boolean, exitDoorId: string): Promise<void>
 {
     if (socketUserContext.isInSinglePlayerRoom)
-        return;
-    await ServerUserManager.removeUserFromRoom(socketUserContext, prevRoomShouldExist, savePlayerMetadata, exitDoorId);
+        return Promise.resolve();
+    return ServerUserManager.removeUserFromRoom(socketUserContext, prevRoomShouldExist, savePlayerMetadata, exitDoorId);
 }
 
 // A transient, content-less RoomRuntimeMemory for a single-player room: not stored, no physics world;

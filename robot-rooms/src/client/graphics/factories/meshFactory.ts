@@ -4,6 +4,7 @@ import MaterialFactory from "./materialFactory";
 import Pool from "../../../shared/system/types/pool";
 import MaterialParams from "../../../shared/graphics/material/types/materialParams";
 import InstancedTexturePackMaterialParams from "../../../shared/graphics/material/types/instancedTexturePackMaterialParams";
+import { INSTANCE_COLORED_MATERIAL_IDS } from "../../../shared/system/sharedConstants";
 import GraphicsManager from "../graphicsManager";
 import { MIRRORED_LAYER } from "../../system/clientConstants";
 
@@ -299,7 +300,8 @@ async function buildInstancedMesh(geometryId: string, materialParams: MaterialPa
 
     const newMesh = new THREE.InstancedMesh(geometryClone, material, maxNumInstances);
     // Before any instance is colored, so a precompiled program already reads the instance color.
-    if ((materialParams as InstancedTexturePackMaterialParams).coverageOnly)
+    if ((materialParams as InstancedTexturePackMaterialParams).coverageOnly
+        || INSTANCE_COLORED_MATERIAL_IDS.includes(materialParams.getMaterialId()))
     {
         newMesh.instanceColor = new THREE.InstancedBufferAttribute(
             new Float32Array(maxNumInstances * 3), 3);

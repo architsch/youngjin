@@ -125,24 +125,8 @@ const ClientObjectManager =
         }
         else
             resyncVoxelsToCurrentGrid(room);
-        let playerPos: Vec3 = {x: 0, y: 0, z: 0};
-
-        // Find the player's initial position for distance-based loading order
-        if (room.roomType != RoomTypeEnumMap.SinglePlayer)
-        {
-            for (const obj of Object.values(room.objectById))
-            {
-                if (obj.objectTypeIndex === playerTypeIndex)
-                {
-                    playerPos = obj.transform.pos;
-                    break;
-                }
-            }
-        }
-        else
-            playerPos = ClientObjectUtil.getSingleModePlayerPosition(room);
-
         // Nearest-first, so pictures near the player load first.
+        const playerPos = getPlayerStartPos(room);
         const objects = Object.values(room.objectById);
         objects.sort((a, b) =>
         {
@@ -415,6 +399,19 @@ const ClientObjectManager =
         ClientObjectManager.getObjectById(signal.objectId)?.onCollected(
             ClientObjectManager.getPlayerOfUser(signal.collectorUserID), signal.collectorUserID == App.getUser().id);
     },
+}
+
+// Where the user comes into a room: in a multiplayer one their player is there already, and a camera page's user is the
+// one it watches.
+function getPlayerStartPos(room: Room): Vec3
+{
+    if (room.roomType == RoomTypeEnumMap.SinglePlayer)
+        return ClientObjectUtil.getSingleModePlayerPosition(room);
+
+    const userID = App.getWatchedUserID() || App.getUser().id;
+    const player = Object.values(room.objectById).find(
+        obj => obj.objectTypeIndex === playerTypeIndex && obj.sourceUserID == userID);
+    return player?.transform.pos ?? {x: 0, y: 0, z: 0};
 }
 
 // Someone else's placement, of one of the room's own objects: anything else moved outside physics is no edit.

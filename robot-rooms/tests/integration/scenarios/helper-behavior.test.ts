@@ -7,7 +7,8 @@
  * it about for a while (going somewhere, leading or following someone, going up to someone, keeping away, hopping,
  * running about).
  */
-import { describe, it, expect, afterEach, vi } from "vitest";
+import { describe, it, expect } from "vitest";
+import { evenDraws, holdDraw, seedRandom } from "../helpers/randomDraws";
 import HelperBehaviorUtil, { APPROACH_FROM, ARRIVED_WITHIN, AVOID_DISTANCE, AVOID_KEEP, BLOCKED_GIVE_UP_MS, BUBBLE_CLEARED_AFTER_MS,
     BUBBLE_MS_PER_CHAR, BUBBLE_NOTICE_MS, FACE_GAP, FIRST_SMALL_TALK_MS, FOLLOW_EXCUSES, FOLLOW_SLACK, FOLLOW_SPEED,
     HELPER_SPACE, HOP_HEIGHT, HOP_MS, JOIN_DISTANCE, KEPT_FROM_HELPER, KEPT_FROM_PERSON, LEAD_ARRIVALS,
@@ -188,16 +189,6 @@ function stepUntilBlocked(helper: HelperBehavior, surroundings: HelperSurroundin
     return now;
 }
 
-// A random sequence the same every run.
-function seedRandom(seed: number): void
-{
-    let state = seed;
-    vi.spyOn(Math, "random").mockImplementation(() => {
-        state = (state * 1103515245 + 12345) % 2147483648;
-        return state / 2147483648;
-    });
-}
-
 function across(a: Vec3, b: Vec3): number
 {
     return Math.hypot(a.x - b.x, a.z - b.z);
@@ -210,10 +201,6 @@ function isStandable(voxels: Voxel[], feet: Vec3): boolean
 }
 
 describe("how a helper wanders", () => {
-    afterEach(() => {
-        vi.restoreAllMocks();
-    });
-
     it.skipIf(!PLATFORM_OFF_HOME_FLOOR)("wanders only to where it can walk, never into mid-air, on the floor of home "
         + "unless it may climb", () => {
         seedRandom(7);
@@ -392,20 +379,26 @@ describe("how a helper wanders", () => {
         expect(helper.path[helper.path.length - 1]).toEqual(goal);
         expect(helper.at).toEqual(blockedAt);
 
+        // Wherever it then picks at random is far from there.
         now += 200;
+        for (const draw of evenDraws(20))
+        {
+            const picking = structuredClone(helper);
+            holdDraw(draw, () => HelperBehaviorUtil.act(picking, inTheWay, 0.2, now));
+            const newGoal = picking.path[picking.path.length - 1];
+            expect(across(newGoal, goal), `draw ${draw}`).toBeGreaterThanOrEqual(REPICK_DISTANCE);
+            expect(across(newGoal, home), `draw ${draw}`).toBeLessThanOrEqual(15);
+        }
         HelperBehaviorUtil.act(helper, inTheWay, 0.2, now);
-        const newGoal = helper.path[helper.path.length - 1];
-        expect(newGoal).toBeDefined();
-        expect(across(newGoal, goal)).toBeGreaterThanOrEqual(REPICK_DISTANCE);
-        expect(across(newGoal, home)).toBeLessThanOrEqual(15);
-        // And off it goes, never up close to whoever stood in its way.
+        // And off it goes, never up close to whoever stood in its way (its new way begins at the middle of the cell it
+        // stopped in, which may be a little nearer them).
         const stoppedAt = {...helper.at};
         const seen: Vec3[] = [];
         live(helper, inTheWay, now, 10, seen);
         expect(seen.some(at => across(at, stoppedAt) > 1)).toBe(true);
         const them = inTheWay.getPeople()[0];
-        expect(seen.every(at => across(at, them) >= PERSONAL_SPACE || across(at, them) >= across(stoppedAt, them)))
-            .toBe(true);
+        const nearest = Math.min(PERSONAL_SPACE, across(stoppedAt, them)) - VOXEL_CELL_SIZE * Math.SQRT1_2;
+        expect(seen.every(at => across(at, them) >= nearest)).toBe(true);
     });
 
     it.skipIf(MAX_ASIDE_LANES * VOXEL_CELL_SIZE < HELPER_SPACE)(
@@ -665,10 +658,6 @@ describe("how a helper wanders", () => {
 });
 
 describe("helpers chatting", () => {
-    afterEach(() => {
-        vi.restoreAllMocks();
-    });
-
     const LINES = [{by: 0, text: "Hey Bo! Why did the block go to school?"}, {by: 1, text: "To build is to think."},
         {by: 0, text: "Ha! I'll steal that one."}];
     // Someone far off, so that someone is about to see them.
@@ -855,10 +844,6 @@ function faces(helper: HelperBehavior, feet: Vec3): boolean
 }
 
 describe("helpers looking at things", () => {
-    afterEach(() => {
-        vi.restoreAllMocks();
-    });
-
     // Someone far off, so that someone is about to see it.
     const SOMEONE: Vec3[] = [{x: 4, y: 0, z: 4}];
     const REMARK = "What a lovely picture!";
@@ -1048,10 +1033,6 @@ describe("helpers looking at things", () => {
 });
 
 describe("helpers waiting on someone typing them a line", () => {
-    afterEach(() => {
-        vi.restoreAllMocks();
-    });
-
     const HOME: Vec3 = {x: 16, y: 0, z: 16};
     // A few steps from home, just outside the space kept from people: in earshot of anywhere a few steps from it.
     const ALICE: Vec3 = {x: 16, y: 0, z: HOME.z + PERSONAL_SPACE + 1};
@@ -1173,10 +1154,6 @@ describe("helpers waiting on someone typing them a line", () => {
 });
 
 describe("helpers about what an answer of theirs set them on", () => {
-    afterEach(() => {
-        vi.restoreAllMocks();
-    });
-
     const K = ChatTaskKindEnumMap;
     const ASKER = "alice";
     const HOME: Vec3 = {x: 2, y: 0, z: 16};

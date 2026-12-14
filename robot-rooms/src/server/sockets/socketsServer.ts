@@ -17,6 +17,7 @@ import ErrorUtil from "../../shared/system/util/errorUtil";
 import BotDetectionUtil from "../networking/util/botDetectionUtil";
 import UserSessionUtil from "../user/util/userSessionUtil";
 import UserSignalDispatchUtil from "../user/util/userSignalDispatchUtil";
+import ArrivalLogUtil from "../user/util/arrivalLogUtil";
 import EditRateLogUtil from "../user/util/editRateLogUtil";
 import PlayerMessageExpiryUtil from "../user/util/playerMessageExpiryUtil";
 import AgentBodyUtil from "../agent/util/agentBodyUtil";
@@ -101,6 +102,7 @@ const SocketsServer =
                 if (!await UserSessionUtil.admit(socketUserContext))
                     return;
                 delete staleSocketFirstDetectedAt[user.id];
+                ArrivalLogUtil.noteConnection(socketUserContext);
 
                 for (const signalType of UserSignalDispatchUtil.signalTypes)
                 {

@@ -70,6 +70,9 @@ export const MAINTENANCE_HOLD_MS = 25000;
 // little by it.
 export const SIGNAL_BATCH_DEFLATE_MIN_BYTES = 1024;
 
+// How often the server looks whether the site has its build's client scripts (see ClientScriptUtil).
+export const CLIENT_SCRIPT_CHECK_INTERVAL_MS = 5 * MINUTE_IN_MS;
+
 // AI Agents (see @docs/networking/agents.md)
 
 export const AGENT_MCP_ROUTE_PATH = "mcp";

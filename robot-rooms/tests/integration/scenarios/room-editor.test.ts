@@ -52,7 +52,7 @@ vi.mock("socket.io-client", () => ({
 // ─── What draws and simulates a room, which is no part of this ──────────────
 
 vi.mock("../../../src/client/graphics/graphicsManager", () => ({
-    default: { load: async () => {}, unload: async () => {}, update() {}, precompileSceneShaders: async () => {} },
+    default: { initialize() {}, startLoop() {}, stopLoop() {}, update() {}, precompileSceneShaders: async () => {} },
 }));
 
 vi.mock("../../../src/client/object/clientObjectManager", () => ({

@@ -8,6 +8,7 @@ import AutomationSetupUtil from "./system/util/automationSetupUtil";
 import UIManager from "./ui/uiManager";
 import VersionSyncUtil from "./system/util/versionSyncUtil";
 import AwayDisconnectUtil from "./system/util/awayDisconnectUtil";
+import FirstRoomPreparationUtil from "./system/util/firstRoomPreparationUtil";
 import PlayerActivityUtil from "./object/util/playerActivityUtil";
 import ScreenInputBlockUtil from "./ui/util/screenInputBlockUtil";
 import { ongoingClientProcessExists } from "./system/types/clientProcess";
@@ -45,6 +46,7 @@ function start(): void
     AwayDisconnectUtil.install();
     PlayerActivityUtil.install();
     UIManager.load(env, App.getUser()); // Initialize the UI system.
+    FirstRoomPreparationUtil.start();
 
     // A backgrounded page may have missed a deployment; check the build on return (also checked on
     // socket reconnect, see SocketsClient).

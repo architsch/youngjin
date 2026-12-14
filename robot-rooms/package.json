@@ -59,6 +59,7 @@
 		"test:integration:ui": "npx vitest --ui",
 		"test:integration:db": "firebase emulators:exec --only firestore \"npx vitest run tests/integration/scenarios/db.test.ts\"",
 		"test:tweaks": "node ./dev/scripts/tweakCheck/tweakCheck.js",
+		"test:repeat": "node ./dev/scripts/tweakCheck/tweakCheck.js --repeat",
 		"test:types": "tsc -p tests/tsconfig.json"
 	},
 	"dependencies": {

@@ -2,6 +2,7 @@ import FileUtil from "./fileUtil";
 import ejs from "ejs";
 import { Request, Response } from "express";
 import AddressUtil from "../../networking/util/addressUtil";
+import ClientScriptUtil from "../../networking/util/clientScriptUtil";
 import { IS_PUBLIC_SITE, URL_DYNAMIC, URL_STATIC, VIEWS_ROOT_DIR } from "../../system/serverConstants";
 import { HEALTH_ROUTE_PATH } from "../../../shared/system/sharedConstants";
 import LogUtil from "../../../shared/system/util/logUtil";
@@ -74,7 +75,9 @@ const EJSUtil =
         if (mergedEJSParams.globalDictionary)
             LogUtil.log("'globalDictionary' shouldn't be defined manually in EJS params.", {mergedEJSParams}, "high", "error");
         mergedEJSParams.globalDictionary = {};
-        
+
+        mergedEJSParams.siteScripts = ClientScriptUtil.getSiteCopies();
+
         return mergedEJSParams;
     },
     makeEJSParamsStatic: (customEJSParams: {[key: string]: any}): {[key: string]: any} =>

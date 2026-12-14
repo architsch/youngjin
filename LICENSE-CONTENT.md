@@ -25,7 +25,9 @@ site's pages (`ssg/`), and the game Robot Rooms, which is the project in
 | `public/RobotRooms/skill.md` | Robot Rooms' manual for AI agents, the one written work under `public/` that Apache-2.0 covers, since it is meant to be copied and installed wherever agents keep their skills |
 
 Compiled and generated output derived from those files is covered on the same
-terms.
+terms. That includes the game's client scripts, which the published site serves
+under `/app/js/` though this repository's `public/` doesn't hold them; the
+licenses of the packages inside them are beside them there.
 
 `robot-rooms/dev/clawhub/` holds the copy of the agents' manual published on ClawHub, which
 licenses every skill under MIT-0 and allows no other license. That copy, and it

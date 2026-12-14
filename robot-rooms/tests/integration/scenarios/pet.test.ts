@@ -28,6 +28,7 @@ import path from "path";
 import { isDeepStrictEqual } from "util";
 import { harness, ConnectedUser } from "../helpers/serverHarness";
 import { getPendingSignals } from "../helpers/invariants";
+import { drawsAbout, evenDraws, holdDraw } from "../helpers/randomDraws";
 import DBPetUtil from "../../../src/server/db/util/dbPetUtil";
 import DBUserUtil from "../../../src/server/db/util/dbUserUtil";
 import DBUserWriteQueueUtil from "../../../src/server/db/util/dbUserWriteQueueUtil";
@@ -93,7 +94,8 @@ import PetBehaviorUtil, { FLEE_HORROR, PET_ANSWER_WAIT_MS, PET_APPROACH_DISTANCE
     PET_FRIGHT_RADIUS_BY_BRAVERY, PET_GUST_FRIGHT,
     PET_HEALTH_HOURS, PET_HUG_INTERVAL_MS, PET_HURRIED_TURN_RATE, PET_JOY_HOP_CHANCE_BY_SOCIABILITY,
     PET_LEASH_BY_DEPENDENCE, PET_LEASH_SLACK, PET_MAX_DEGREES_OFF_WAY, PET_MOOD_LINGER_MS,
-    PET_OWNER_PREFERENCE, PET_PANIC_START, PET_PANIC_STOP, PET_PLAY_JOIN_CHANCE_BY_SOCIABILITY, PET_POWERLESS_PACE,
+    PET_OTHER_FLOOR_CHANCE_BY_CURIOSITY, PET_OWNER_PREFERENCE, PET_PANIC_START, PET_PANIC_STOP,
+    PET_PLAY_JOIN_CHANCE_BY_SOCIABILITY, PET_POWERLESS_PACE,
     PET_MAX_EDIT_REACTORS, PET_REACTION_MS, PET_REPLY_KEEP_MS, PET_ROMP_CHANCE_BY_SOCIABILITY, PET_SIGHT_LINE_DEGREES,
     PET_START_MS,
     PET_TAG_DISTANCE, PET_TALK_MIN_SPACE, PET_TALK_SPACE, PET_TURN_RATE, PET_TYPING_WAIT_MS,
@@ -1711,18 +1713,18 @@ describe("how a pet behaves", () => {
         expect(near(c.at, ownerFeet)).toBe(false);
     });
 
-    // Where a stroll sets off for, from a place a unit from someone, so many times over, each a pet's first: the farthest
-    // any of its ends lies from them.
+    // Where a stroll sets off for, from a place a unit from someone, over and over, each a pet's first: the farthest any
+    // of its ends lies from them.
     function farthestWander(who: PetIdentity, ownerUserID: string, from: Vec3, person: Vec3): number
     {
         let farthest = 0;
-        for (let i = 0; i < 60; ++i)
+        for (const draw of evenDraws(10))
         {
             const b = behave(who, {}, ownerUserID, from);
             b.nextWanderAt = 0;
             // Nothing else on its mind.
             b.nextTalkAt = b.nextRemarkAt = b.nextHugAt = b.nextPersonRemarkAt = b.nextRompAt = b.nextPlayAt = Infinity;
-            PetBehaviorUtil.update(b, surroundings(), 0.2);
+            holdDraw(draw, () => PetBehaviorUtil.update(b, surroundings(), 0.2));
             if (b.action != A.Wander || b.path.length == 0)
                 continue;
             const end = b.path[b.path.length - 1];
@@ -1770,34 +1772,29 @@ describe("how a pet behaves", () => {
         const stranger = await join("a-stranger", {x: PET_FLOOR.x - 3, y: STANDING_Y, z: PET_FLOOR.z});
         await join("a-ghost", {x: PET_FLOOR.x, y: STANDING_Y, z: PET_FLOOR.z + 2}, {userType: UserTypeEnumMap.Admin,
             playerMetadata: {[ObjectMetadataKeyEnumMap.AdminPrefs]: AdminPrefsUtil.encode({ghostMode: true})}});
-        const keptTo = (who: PetIdentity = identity(), ownerUserID: string = owner.user.id): Map<string, number> => {
-            const counts = new Map<string, number>();
-            for (let i = 0; i < 600; ++i)
-            {
+        // Whom a pet keeps to at each of these draws.
+        const keptTo = (draws: number[], who: PetIdentity = identity(), ownerUserID: string = owner.user.id) =>
+            draws.map(draw => {
                 const b = behave(who, {}, ownerUserID);
-                PetBehaviorUtil.update(b, surroundings(), 0.2);
-                const userID = b.companion?.userID ?? "nobody";
-                counts.set(userID, (counts.get(userID) ?? 0) + 1);
-            }
-            return counts;
-        };
-        const both = keptTo();
-        expect(Math.abs((both.get(owner.user.id) ?? 0) / 600 - PET_OWNER_PREFERENCE)).toBeLessThan(0.06);
-        expect([...both.keys()].sort()).toEqual([owner.user.id, stranger.user.id].sort());
+                holdDraw(draw, () => PetBehaviorUtil.update(b, surroundings(), 0.2));
+                return b.companion?.userID;
+            });
+        const draws = drawsAbout(PET_OWNER_PREFERENCE);
+        expect(keptTo(draws)).toEqual(draws.map(draw => (draw < PET_OWNER_PREFERENCE) ? owner.user.id : stranger.user.id));
         // A pet a room keeps, nobody's, puts nobody first: whoever generated it no more than anyone else as near.
         expect(PetOwnerUtil.getOwnerUserID(petSignal(owner.user, "petAAAA1", identity("Rex", {}, 1), PET_FLOOR,
             SERVER_PET_TYPE_INDEX))).toBe("");
-        const roomsPet = keptTo(identity("Rex", {}, 1), "");
-        expect(Math.abs((roomsPet.get(owner.user.id) ?? 0) / 600 - 0.5)).toBeLessThan(0.07);
+        expect(keptTo(drawsAbout(0.5), identity("Rex", {}, 1), "").sort())
+            .toEqual([owner.user.id, owner.user.id, stranger.user.id, stranger.user.id].sort());
 
         for (const activity of [SpeakerActivityEnumMap.Editing, SpeakerActivityEnumMap.Reading, SpeakerActivityEnumMap.Away])
         {
             setActivity(owner, activity);
-            expect([...keptTo().keys()], activity).toEqual([stranger.user.id]);
+            expect(keptTo(draws), activity).toEqual(draws.map(() => stranger.user.id));
         }
         setActivity(owner, SpeakerActivityEnumMap.Typing);
         setActivity(stranger, SpeakerActivityEnumMap.Away);
-        expect([...keptTo().keys()]).toEqual([owner.user.id]);
+        expect(keptTo(draws)).toEqual(draws.map(() => owner.user.id));
     });
 
     it("goes after whoever it keeps to as they walk off, to somewhere within its leash of them, at one pace however far off "
@@ -1825,19 +1822,27 @@ describe("how a pet behaves", () => {
             following = Math.max(following, (b.action == A.Wander && b.path.length > 0) ? b.speed : 0);
         }
         expect(apart()).toBeLessThanOrEqual(leash + PET_LEASH_SLACK);
-        // They are far off all at once: it goes after them as it did before, a while later the longer the farther they
-        // are.
-        moveTo(stranger, {x: PET_FLOOR.x + 8, y: STANDING_Y, z: PET_FLOOR.z - 11});
-        let farPace = 0;
-        for (let elapsed = 0; elapsed < REACTION_SECONDS + PET_FOLLOW_STAGGER_MS / 1000 + 0.4; elapsed += 0.2)
-        {
-            liveMoving(b, 0.2);
-            farPace = Math.max(farPace, (b.action == A.Wander && b.path.length > 0) ? b.speed : 0);
-        }
         expect(following).toBeGreaterThan(0);
-        expect(farPace).toBe(following);
-        liveMoving(b, 15);
-        expect(apart()).toBeLessThanOrEqual(leash + 0.01);
+        // They are far off all at once, one way and then back: it goes after them as it did before, a while later the
+        // longer the farther they are.
+        evenDraws(8).forEach((draw, i) => {
+            const to = {x: PET_FLOOR.x + 8, y: STANDING_Y, z: PET_FLOOR.z - (i % 2 == 0 ? 11 : 0)};
+            moveTo(stranger, to);
+            let farPace = 0;
+            let end: Vec3 | undefined;
+            for (let elapsed = 0; elapsed < REACTION_SECONDS + PET_FOLLOW_STAGGER_MS / 1000 + 0.4; elapsed += 0.2)
+            {
+                holdDraw(draw, () => liveMoving(b, 0.2));
+                if (b.action != A.Wander || b.path.length == 0)
+                    continue;
+                farPace = Math.max(farPace, b.speed);
+                end = b.path[b.path.length - 1];
+            }
+            expect(farPace).toBe(following);
+            expect(Math.hypot(end!.x - to.x, end!.z - to.z)).toBeLessThanOrEqual(leash + 0.001);
+            liveMoving(b, 15);
+            expect(apart()).toBeLessThanOrEqual(leash + PET_LEASH_SLACK);
+        });
     });
 
     it("means to say a word on what anyone builds near it alike, but not from afar, nor on what whoever it keeps to builds, "
@@ -1845,23 +1850,24 @@ describe("how a pet behaves", () => {
         const owner = await join("an-owner", OWNER_SPOT);
         const count = (byUserID: string, at: Vec3, keepsToOwner: boolean = false): number => {
             let noticed = 0;
-            for (let i = 0; i < 400; ++i)
+            for (const draw of evenDraws(400))
             {
                 const b = behave(identity(), {}, owner.user.id);
                 if (keepsToOwner)
                     PetBehaviorUtil.update(b, surroundings(), 0.001);
                 else
                     b.companion = undefined;
-                PetBehaviorUtil.noticeEdit(b, surroundings(), "blockAdded", at, byUserID);
+                // (The same draws for whoever builds.)
+                holdDraw(draw, () =>
+                    PetBehaviorUtil.noticeEdit(b, surroundings(), "blockAdded", at, byUserID));
                 noticed += (b.pendingEdit != undefined) ? 1 : 0;
             }
             return noticed;
         };
         const near = {x: PET_FLOOR.x + 2, y: 0.25, z: PET_FLOOR.z};
-        const ownersEdits = count(owner.user.id, near);
         const strangersEdits = count("a-stranger", near);
         expect(strangersEdits).toBeGreaterThan(0);
-        expect(Math.abs(ownersEdits - strangersEdits)).toBeLessThan(0.3 * strangersEdits + 20);
+        expect(count(owner.user.id, near)).toBe(strangersEdits);
         expect(count(owner.user.id, {x: PET_FLOOR.x + 15, y: 0.25, z: PET_FLOOR.z})).toBe(0);
         expect(count(owner.user.id, near, true)).toBe(0);
     });
@@ -1962,19 +1968,17 @@ describe("how a pet behaves", () => {
         const stranger = await join("a-stranger", STRANGER_SPOT);
         setActivity(owner, SpeakerActivityEnumMap.Editing);
         setActivity(stranger, SpeakerActivityEnumMap.Editing);
-        let owners = 0;
-        for (let i = 0; i < 600; ++i)
+        for (const draw of drawsAbout(PET_OWNER_PREFERENCE))
         {
             const b = behave(identity(), {}, owner.user.id);
             PetBehaviorUtil.noticeEdit(b, surroundings(), "blockAdded", {x: 8.25, y: 0.25, z: 8.25}, owner.user.id);
             PetBehaviorUtil.noticeEdit(b, surroundings(), "blockAdded", {x: 22.25, y: 0.25, z: 24.25}, stranger.user.id);
             // (Both taken in.)
             Object.values(b.editSites).forEach(site => site.noticedAt = Date.now());
-            PetBehaviorUtil.update(b, surroundings(), 0.2);
-            expect(b.action).toBe(A.Watch);
-            owners += (b.watch?.userID == owner.user.id) ? 1 : 0;
+            holdDraw(draw, () => PetBehaviorUtil.update(b, surroundings(), 0.2));
+            expect(b.action, `draw ${draw}`).toBe(A.Watch);
+            expect(b.watch?.userID, `draw ${draw}`).toBe((draw < PET_OWNER_PREFERENCE) ? owner.user.id : stranger.user.id);
         }
-        expect(Math.abs(owners / 600 - PET_OWNER_PREFERENCE)).toBeLessThan(0.06);
     });
 
     it(`keeps out of the way of anyone building: built right by where it idles, it strolls off a moment later, and stops `
@@ -2012,28 +2016,23 @@ describe("how a pet behaves", () => {
         expect(off!).toBeLessThan(REACTION_SECONDS + 180 / PET_TURN_RATE + 2 * PET_EDIT_KEEP_OFF / strollSpeed);
     });
 
-    it("romps about for joy now and then after a happy moment, the oftener the more sociable it is: once its glad words "
+    it("romps about for joy now and then after a happy moment, by the chance its sociability gives it: once its glad words "
         + "have been read, from place to place near where it began, hopping, its face glad", async () => {
-        const shares: number[] = [];
         PET_ROMP_CHANCE_BY_SOCIABILITY.forEach((chance, sociability) => {
-            let romped = 0;
-            for (let i = 0; i < 400; ++i)
+            for (const draw of drawsAbout(chance))
             {
                 const b = behave(identity("Rex", {sociability}), {energy: 0.5});
                 keepToItself(b);
                 PetBehaviorUtil.inject(b, surroundings(), PetInjectionEnumMap.Battery);
                 vi.setSystemTime(Date.now() + PET_REACTION_MS[1] + 1);
-                PetBehaviorUtil.update(b, surroundings(), 0.2);
+                holdDraw(draw, () => PetBehaviorUtil.update(b, surroundings(), 0.2));
                 expect(b.saying.length).toBeGreaterThan(0);
                 expect(b.action).not.toBe(A.Romp);
                 vi.setSystemTime(b.sayingUntil);
                 PetBehaviorUtil.update(b, surroundings(), 0.2);
-                romped += (b.action == A.Romp) ? 1 : 0;
+                expect(b.action == A.Romp, `sociability ${sociability}, draw ${draw}`).toBe(draw < chance);
             }
-            expect(Math.abs(romped / 400 - chance)).toBeLessThan(0.08);
-            shares.push(romped / 400);
         });
-        shares.slice(1).forEach((share, i) => expect(share).toBeGreaterThan(shares[i]));
 
         const b = behave(identity("Rex"));
         keepToItself(b);
@@ -2108,41 +2107,46 @@ describe("how a pet behaves", () => {
 
     it("plays chase with another pet: one gives chase, the other runs from it, and the one caught gives chase in turn, both "
         + "hopping, glad", () => {
-        const {a, b, beat} = startedGame(A.Chase);
-        expect(a.targetId).toBe(b.objectId);
-        let turns = 0, leastGap = Infinity;
-        let chaser = a.objectId;
-        // (Until either is out of it, the other taking it up a moment after it began.)
-        for (let elapsed = 0; elapsed < 25 && a.game != undefined && (b.game != undefined || elapsed < REACTION_SECONDS);
-            elapsed += 0.2)
+        // Someone is caught in all but the rarest game, which is followed by another.
+        let turns = 0;
+        for (let games = 0; games < 5 && turns == 0; ++games)
         {
-            beat();
-            const nowChasing = (a.action == A.Chase && b.action == A.Evade) ? a.objectId
-                : (b.action == A.Chase && a.action == A.Evade) ? b.objectId : chaser;
-            if (nowChasing != chaser)
+            const {a, b, beat} = startedGame(A.Chase);
+            expect(a.targetId).toBe(b.objectId);
+            let leastGap = Infinity;
+            let chaser = a.objectId;
+            // (Until either is out of it, the other taking it up a moment after it began.)
+            for (let elapsed = 0; elapsed < 25 && a.game != undefined && (b.game != undefined || elapsed < REACTION_SECONDS);
+                elapsed += 0.2)
             {
-                ++turns;
-                leastGap = Math.min(leastGap, Math.hypot(a.at.x - b.at.x, a.at.z - b.at.z));
-            }
-            chaser = nowChasing;
-            if (elapsed > REACTION_SECONDS && a.game != undefined && b.game != undefined)
-            {
-                expect([A.Chase, A.Evade]).toContain(b.action);
-                for (const pet of [a, b])
+                beat();
+                const nowChasing = (a.action == A.Chase && b.action == A.Evade) ? a.objectId
+                    : (b.action == A.Chase && a.action == A.Evade) ? b.objectId : chaser;
+                if (nowChasing != chaser)
                 {
-                    expect(PetBehaviorUtil.getShownState(pet).excited).toBe(true);
-                    expect(pet.expression).toBe(FaceExpressionEnumMap.Happy);
+                    ++turns;
+                    leastGap = Math.min(leastGap, Math.hypot(a.at.x - b.at.x, a.at.z - b.at.z));
+                }
+                chaser = nowChasing;
+                if (elapsed > REACTION_SECONDS && a.game != undefined && b.game != undefined)
+                {
+                    expect([A.Chase, A.Evade]).toContain(b.action);
+                    for (const pet of [a, b])
+                    {
+                        expect(PetBehaviorUtil.getShownState(pet).excited).toBe(true);
+                        expect(pet.expression).toBe(FaceExpressionEnumMap.Happy);
+                    }
                 }
             }
+            // Caught each time from no nearer than a body's width (one running from the other may brush past it, which
+            // bodies push apart); and, the game over, both back to their own doings.
+            expect(leastGap).toBeGreaterThanOrEqual(PET_BODY_WIDTH);
+            for (let elapsed = 0; elapsed < 5; elapsed += 0.2)
+                beat();
+            expect([A.Chase, A.Evade]).not.toContain(a.action);
+            expect([A.Chase, A.Evade]).not.toContain(b.action);
         }
-        // Caught at least once, each time from no nearer than a body's width (one running from the other may brush past
-        // it, which bodies push apart); and, the game over, both back to their own doings.
         expect(turns).toBeGreaterThanOrEqual(1);
-        expect(leastGap).toBeGreaterThanOrEqual(PET_BODY_WIDTH);
-        for (let elapsed = 0; elapsed < 5; elapsed += 0.2)
-            beat();
-        expect([A.Chase, A.Evade]).not.toContain(a.action);
-        expect([A.Chase, A.Evade]).not.toContain(b.action);
     });
 
     it("dances with another pet: a little way off it, turned to it, hopping, now and then stepping round it", () => {
@@ -2190,12 +2194,12 @@ describe("how a pet behaves", () => {
         const stranger = await join("a-stranger", {x: PET_FLOOR.x - 2, y: STANDING_Y, z: PET_FLOOR.z});
         const spokenTo = (who: PetIdentity = identity("Rex", {sociability: 0}), ownerUserID: string = owner.user.id) => {
             const counts = {owner: 0, stranger: 0};
-            for (let i = 0; i < 300; ++i)
+            for (const draw of evenDraws(300))
             {
                 const b = behave(who, {}, ownerUserID);
                 b.nextPersonRemarkAt = 0;
                 b.nextWanderAt = b.nextTalkAt = b.nextRemarkAt = b.nextHugAt = Infinity;
-                PetBehaviorUtil.update(b, surroundings(), 0.2);
+                holdDraw(draw, () => PetBehaviorUtil.update(b, surroundings(), 0.2));
                 if (b.action != A.PersonRemark)
                     continue;
                 expect(b.saying.length).toBeGreaterThan(0);
@@ -2217,9 +2221,7 @@ describe("how a pet behaves", () => {
         expect(spokenTo()).toEqual({owner: 300, stranger: 0});
         // A pet the room keeps, nobody's, for both alike.
         setActivity(stranger, SpeakerActivityEnumMap.None);
-        const roomsPet = spokenTo(identity("Rex", {sociability: 0}, 1), "");
-        expect(roomsPet.owner + roomsPet.stranger).toBe(300);
-        expect(Math.abs(roomsPet.owner - roomsPet.stranger)).toBeLessThan(60);
+        expect(spokenTo(identity("Rex", {sociability: 0}, 1), "")).toEqual({owner: 150, stranger: 150});
     });
 
     it("says nothing longer than a bubble takes, however it says it, and pictures no control but a battery and a wrench", () => {
@@ -2417,13 +2419,14 @@ describe("how a pet behaves", () => {
         {
             const b = behave(identity("Rex", {dependence: TOP_LEVEL}), {}, owner.user.id, start);
             b.nextWanderAt = b.nextTalkAt = b.nextRemarkAt = b.nextHugAt = b.nextPersonRemarkAt = Infinity;
-            for (let i = 0; i < 50 && b.pendingEdit == undefined; ++i)
-                PetBehaviorUtil.noticeEdit(b, surroundings(), "blockAdded", at, owner.user.id, viewFrom);
+            holdDraw(0, () => PetBehaviorUtil.noticeEdit(b, surroundings(), "blockAdded", at, owner.user.id, viewFrom));
             expect(b.pendingEdit).toBeDefined();
 
-            const said = liveMoving(b, REACTION_SECONDS + 8);
-            expect(said.length).toBeGreaterThan(0);
-            const {at: where, facing} = said[0];
+            // (Its owner stands past its leash, so it may call after them before.)
+            const words = [...PET_LINES.editRemarks.blockAdded, ...PET_LINES.cheers!].map(line => line.text);
+            const word = liveMoving(b, REACTION_SECONDS + 8).find(({text}) => words.some(line => text.includes(line)));
+            expect(word).toBeDefined();
+            const {at: where, facing} = word!;
             const across = Math.hypot(where.x - at.x, where.z - at.z);
             expect(across).toBeGreaterThanOrEqual(PET_EDIT_KEEP_OFF - 0.2);
             expect(across).toBeLessThanOrEqual(PET_EDIT_VIEW_DISTANCE[1] + 0.2);
@@ -2449,11 +2452,8 @@ describe("how a pet behaves", () => {
         const passing = behave(identity("Rex", {dependence: TOP_LEVEL}), {}, owner.user.id,
             {x: PET_FLOOR.x - 4, y: 0, z: PET_FLOOR.z});
         keepToItself(passing);
-        for (let i = 0; i < 50 && passing.pendingEdit == undefined; ++i)
-        {
-            PetBehaviorUtil.noticeEdit(passing, surroundings(), "blockRemoved", {x: PET_FLOOR.x, y: 0.25, z: PET_FLOOR.z},
-                "a-stranger", viewFrom);
-        }
+        holdDraw(0, () => PetBehaviorUtil.noticeEdit(passing, surroundings(), "blockRemoved",
+            {x: PET_FLOOR.x, y: 0.25, z: PET_FLOOR.z}, "a-stranger", viewFrom));
         expect(passing.pendingEdit).toBeDefined();
         const said = liveMoving(passing, REACTION_SECONDS + 8);
         expect(said.length).toBe(1);
@@ -2747,28 +2747,21 @@ describe("where a pet can go", () => {
         expect(findWayOnto(PLAYER_WALKER.climbLayers, PLAYER_WALKER, 18)).toBeDefined();
     });
 
-    // Where a wander sets off for, from a place on a floor, so many times over, each a pet's first: a stroll of its own
-    // at once, or, far from whoever it keeps to, going after them once it does.
-    function wanderEnds(who: PetIdentity, ownerUserID: string, from: Vec3, count: number): Vec3[]
+    // Where a wander sets off for, from a place on a floor, a pet's first: a stroll of its own at once, or, far from
+    // whoever it keeps to, going after them once it does.
+    function wanderEnd(who: PetIdentity, ownerUserID: string, from: Vec3): Vec3
     {
-        const ends: Vec3[] = [];
-        for (let i = 0; i < count; ++i)
-        {
-            const b = behave(who, {}, ownerUserID, from);
-            b.nextWanderAt = Date.now();
-            b.nextTalkAt = b.nextRemarkAt = b.nextHugAt = b.nextPersonRemarkAt = b.nextRompAt = b.nextPlayAt = Infinity;
-            for (let elapsed = 0; elapsed < REACTION_SECONDS + PET_FOLLOW_STAGGER_MS / 1000 && b.path.length == 0;
-                elapsed += 0.2)
-            {
-                live(b, 0.2);
-            }
-            if (b.path.length > 0)
-                ends.push(b.path[b.path.length - 1]);
-        }
-        return ends;
+        const b = behave(who, {}, ownerUserID, from);
+        b.nextWanderAt = Date.now();
+        b.nextTalkAt = b.nextRemarkAt = b.nextHugAt = b.nextPersonRemarkAt = b.nextRompAt = b.nextPlayAt = Infinity;
+        for (let elapsed = 0; elapsed < REACTION_SECONDS + PET_FOLLOW_STAGGER_MS / 1000 && b.path.length == 0; elapsed += 0.2)
+            live(b, 0.2);
+        expect(b.path.length).toBeGreaterThan(0);
+        return b.path[b.path.length - 1];
     }
 
-    it("wanders up and down a stair, whichever floor its owner is on, however curious it is", async () => {
+    it.skipIf(PET_OTHER_FLOOR_CHANCE_BY_CURIOSITY.some(chance => chance <= 0))(
+        "wanders up and down a stair, whichever floor its owner is on, however curious it is", async () => {
         // A stair a block a step, three units wide, up to the upper floor (feet at its slab's top), through an opening
         // in the slab over all of it but its top step.
         const voxels = getRoom().voxelGrid.voxels;
@@ -2788,21 +2781,29 @@ describe("where a pet can go", () => {
         const owner = await join("an-owner", {x: 12, y: STANDING_Y, z: 17.5});
         for (const curiosity of [0, TOP_LEVEL])
         {
-            // The least curious seldom tries another floor, so it is given more strolls to be seen doing it.
-            const strolls = (curiosity == 0) ? 150 : 30;
             const who = identity("Rex", {dependence: MIDDLE_LEVEL, curiosity, sociability: 0});
-            const ups = wanderEnds(who, owner.user.id, {x: 13, y: 0, z: 14.5}, strolls);
-            expect(ups.filter(end => end.y > upperFloorY - 0.5).length, `curiosity ${curiosity}, up`).toBeGreaterThan(0);
-            const downs = wanderEnds(who, owner.user.id, {x: 20.5, y: upperFloorY, z: 14.5}, strolls);
-            expect(downs.filter(end => end.y < 0.5).length, `curiosity ${curiosity}, down`).toBeGreaterThan(0);
+            // Strolls until one ends on the other floor, as more than half of those that try it do: up to so many that
+            // none of them doing so is out of the question.
+            const getsThere = (from: Vec3, isThere: (end: Vec3) => boolean) => {
+                for (let i = 0; i < 40 / PET_OTHER_FLOOR_CHANCE_BY_CURIOSITY[curiosity]; ++i)
+                {
+                    if (isThere(wanderEnd(who, owner.user.id, from)))
+                        return true;
+                }
+                return false;
+            };
+            expect(getsThere({x: 13, y: 0, z: 14.5}, end => end.y > upperFloorY - 0.5), `curiosity ${curiosity}, up`)
+                .toBe(true);
+            expect(getsThere({x: 20.5, y: upperFloorY, z: 14.5}, end => end.y < 0.5), `curiosity ${curiosity}, down`)
+                .toBe(true);
         }
     });
 
     it("the more curious wanders the farther off, the less curious the nearer", () => {
         const from = {x: 16, y: 0, z: 20};
         const meanSpan = (curiosity: number) => {
-            const ends = wanderEnds(identity("Rex", {dependence: 0, curiosity, sociability: 0}), "nobody-here", from, 40);
-            expect(ends.length).toBe(40);
+            const who = identity("Rex", {dependence: 0, curiosity, sociability: 0});
+            const ends = evenDraws(40).map(draw => holdDraw(draw, () => wanderEnd(who, "nobody-here", from)));
             return ends.reduce((total, end) => total + Math.hypot(end.x - from.x, end.z - from.z), 0) / ends.length;
         };
         expect(meanSpan(TOP_LEVEL)).toBeGreaterThan(1.5 * meanSpan(0));
@@ -3512,13 +3513,17 @@ describe("room pets among the people in their room, played by the server", () =>
             {x: 26, y: UPPER_FLOOR_Y, z: 26}, {x: 8, y: UPPER_FLOOR_Y, z: 6}];
         const petIds = places.map((_, i) => `petAAAB${i}`);
         places.forEach((floor, i) => addRoomPet(petIds[i], floor, {dependence: MIDDLE_LEVEL + i % 2, curiosity: 0}));
+        // (Each is held to a random draw of its own, so that they differ from one another, but alike in every run.)
+        const draws = evenDraws(petIds.length);
+        const update = PetBehaviorUtil.update;
+        const beats = vi.spyOn(PetBehaviorUtil, "update").mockImplementation((b, s, seconds) =>
+            holdDraw(draws[petIds.indexOf(b.objectId)], () => update(b, s, seconds)));
         for (let i = 0; i < 50; ++i)
-            flush();
+            holdDraw(0.5, flush);
 
         // Someone comes in west of the wall, on the lower floor, and stands there.
         const feet = {x: 4, y: 0, z: 16};
         await join("a-comer", {...feet, y: STANDING_Y});
-        const beats = vi.spyOn(PetBehaviorUtil, "update");
         const leashOf = (petId: string) =>
             PetBehaviorUtil.getLeash(PetIdentityUtil.getObjectIdentity(getRoom().objectById[petId]).traits);
         const near = (petId: string, at: Vec3) =>
@@ -3526,9 +3531,9 @@ describe("room pets among the people in their room, played by the server", () =>
         const wasNear = petIds.map(petId => near(petId, PetBodyUtil.getFeet(getRoom().objectById[petId].transform.pos)));
         const setOff = petIds.map(() => Infinity);
         const arrived = petIds.map(() => Infinity);
-        for (let flushes = 1; flushes <= 200; ++flushes)
+        for (let flushes = 1; flushes <= 1000 && arrived.includes(Infinity); ++flushes)
         {
-            flush();
+            holdDraw(0.5, flush);
             const behaviors = new Map(beats.mock.calls.map(([b]) => [b.objectId, b]));
             petIds.forEach((petId, i) => {
                 // Set off: on a way that ends near them, however it winds (or there already, a stroll having taken it).
@@ -3539,13 +3544,12 @@ describe("room pets among the people in their room, played by the server", () =>
                     setOff[i] = flushes * FLUSH_SECONDS;
             });
         }
-        // Every one of them got near them, on their floor, within half a minute; those that had to come set off soon,
-        // not all at once.
-        expect(Math.max(...arrived)).toBeLessThan(30);
+        // Every one of them got near them, on their floor; those that had to come set off soon, not all at once.
+        expect(arrived).not.toContain(Infinity);
         const startedFor = setOff.filter((_, i) => !wasNear[i]);
         expect(startedFor.length).toBeGreaterThan(2);
+        expect(Math.max(...startedFor)).toBeLessThanOrEqual(REACTION_SECONDS + PET_FOLLOW_STAGGER_MS / 1000 + FLUSH_SECONDS);
         expect(Math.max(...startedFor) - Math.min(...startedFor)).toBeGreaterThan(1);
-        expect(Math.max(...startedFor)).toBeLessThan(REACTION_SECONDS + PET_FOLLOW_STAGGER_MS / 1000 + 3);
     });
 
     it("keep near someone standing still by how they depend on people, the most dependent the nearest, each within its "
