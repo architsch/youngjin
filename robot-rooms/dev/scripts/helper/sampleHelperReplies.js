@@ -8,22 +8,24 @@
 // Manager, as the dev server gets it (see docs/devOps/local_dev.md):
 //
 //   node dev/scripts/helper/sampleHelperReplies.js [--personality=jester] [--line="how do I build?"]... [--untold]
-//       [--do] [--memory] [--guest] [--post] [--in=hub] [--hubDoor=far] [--general="Likes trains"]...
-//       [--own="Was rude to me"]... [--told] [--raw]
+//       [--do] [--memory] [--guest] [--post] [--in=hub] [--desc="A maze"] [--hubDoor=far] [--mazeDesc="A maze"]
+//       [--secondFloor] [--general="Likes trains"]... [--own="Was rude to me"]... [--told] [--raw]
 //
 // Each --line replaces the default lines; each personality hears them in turn, as one conversation. --untold speaks as
 // someone never told how to walk and build (see FTUEElementCodeEnumMap.Basics), as helpers are told of them. --do asks
 // it to go places and keep to people instead, and --memory tells it things on one day and asks after them on the next,
 // in a talk begun anew. --guest speaks as a guest, whom the game has named; --post asks a helper that keeps to its
-// post. --in names the kind of room it stands in (see ChatRoomKind; the Main Hub by default), and --hubDoor where the
-// room's door to the Main Hub is: near (within its reach; by default, but in the Main Hub), far or none. Each --general
-// and --own is a line remembered of the visitor beforehand, by every helper or by this one. --told prints what each
-// talk's first reply was told of itself, the visitor and the room, and --raw what the model wrote for each reply, before
-// it was read into its parts.
+// post. --in names the kind of room it stands in (see ChatRoomKind; the Main Hub by default), --desc how an admin
+// describes it (see RoomDescUtil; by default, by the words that mark it as that kind alone), and --hubDoor where the
+// room's door to the Main Hub is: near (within its reach; by default, but in the Main Hub), far or none. The Main Hub
+// has a door to a maze, which nobody has described unless --mazeDesc does, and one to a guest room on the second floor,
+// where --secondFloor has the talk take place. Each --general and --own is a line remembered of the visitor beforehand,
+// by every helper or by this one. --told prints what each talk's first reply was told of itself, the visitor and the
+// room, and --raw what the model wrote for each reply, before it was read into its parts.
 
 const { loadSecrets } = require("../lib/secrets");
-const { load, standIn, makeScene, roomKindOf, hubDoorOf, watchModel, printTold, printRaw, printParts,
-    printRemembered } = require("./lib/chatSample");
+const { load, standIn, makeScene, roomKindOf, roomDescOf, mazeDescOf, hubDoorOf, watchModel, printTold, printRaw,
+    printParts, printRemembered } = require("./lib/chatSample");
 
 const DEFAULT_LINES = [
     "hi, what's up?",
@@ -84,7 +86,10 @@ export { default as NpcObjectTypeConfig } from "./src/shared/object/types/object
         userType: isGuest ? m.UserTypeEnumMap.Guest : m.UserTypeEnumMap.Member}});
     const room = roomKindOf(m, args);
     const keepsPost = args.includes("--post");
-    const entries = makeScene(m, {hubDoor: hubDoorOf(args, room), stays: keepsPost});
+    const roomDesc = roomDescOf(m, args, room);
+    const onSecondFloor = args.includes("--secondFloor");
+    const entries = makeScene(m, {room, hubDoor: hubDoorOf(args, room), stays: keepsPost, mazeDesc: mazeDescOf(args),
+        onSecondFloor});
     // A made-up NPC an admin put there, as its metadata would have it.
     const composer = m.NpcObjectTypeConfig.components.spawnedByAny.instancedMeshComposer;
     const look = m.CompositionMetadataUtil.encode(composer.codecType, composer.codecVersion,
@@ -113,8 +118,8 @@ export { default as NpcObjectTypeConfig } from "./src/shared/object/types/object
             for (const [i, line] of lines.entries())
             {
                 const memory = await m.ChatMemoryUtil.open(VISITOR_ID, helper.key, now, true);
-                const about = m.ChatSceneWordsUtil.compose(memory.text,
-                    {room, around: entries.map(entry => entry.subject), keepsPost}, doing, true);
+                const about = m.ChatSceneWordsUtil.compose(memory.text, {room, roomDesc, onSecondFloor,
+                    around: entries.map(entry => entry.subject), keepsPost}, doing, true);
                 const reply = await m.HelperChatUtil.reply(helper, `${VISITOR_ID}-${personality}-${day}`,
                     `${speaker} ${line}`, about, (isGuest ? GUEST : MEMBER).userName);
                 if (i == 0)

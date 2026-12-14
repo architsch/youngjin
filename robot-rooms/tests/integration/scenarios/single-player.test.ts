@@ -282,7 +282,7 @@ describe("single-player room wire format", () => {
     }
 
     it("omits content for a single-player room and reconstructs it empty", () => {
-        const spRoom = new Room("tutorial", "tutorial", RoomTypeEnumMap.SinglePlayer, "", "", "default", "",
+        const spRoom = new Room("tutorial", "tutorial", RoomTypeEnumMap.SinglePlayer, "", "", "default", "", "",
             new VoxelGrid([], new VoxelQuadsRuntimeMemory()), new ObjectGroup([]));
         const decoded = roundTrip(new RoomRuntimeMemory(spRoom, {})).room;
 
@@ -294,10 +294,12 @@ describe("single-player room wire format", () => {
 
     it("still round-trips full content for a multiplayer room", () => {
         const { voxelGrid, objectGroup } = RoomGenerationUtil.generateRoom("", RoomTypeEnumMap.Hub);
-        const hubRoom = new Room("hub", "", RoomTypeEnumMap.Hub, "", "", "default", "", voxelGrid, objectGroup);
+        const hubRoom = new Room("hub", "", RoomTypeEnumMap.Hub, "", "", "default", "", "The main hub: où tout commence",
+            voxelGrid, objectGroup);
         const decoded = roundTrip(new RoomRuntimeMemory(hubRoom, {})).room;
 
         expect(decoded.roomType).toBe(RoomTypeEnumMap.Hub);
+        expect(decoded.roomDesc).toBe(hubRoom.roomDesc);
         expect(decoded.voxelGrid.voxels.length).toBeGreaterThan(0);
         expect(decoded.voxelGrid.voxels.length).toBe(voxelGrid.voxels.length);
     });

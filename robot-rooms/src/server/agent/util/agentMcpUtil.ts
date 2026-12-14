@@ -17,14 +17,15 @@ import { MAX_PETS_PER_USER } from "../../../shared/object/util/petRecordUtil";
 import { PET_BATTERY_LEVELS } from "../../../shared/object/util/petShownStateUtil";
 import { NUM_FREE_PLAYER_PART_TYPES } from "../../../shared/graphics/mesh/composition/types/compositionConstants/playerCompositionConstants";
 import { PLAYER_HEIGHT } from "../../../shared/object/types/objectTypeConfig/playerObjectTypeConfig";
-import { CANNON_BALL_COUNT, CANNON_FIRE_INTERVAL_SECONDS, CANNON_LOCK_SECONDS, CANNON_MAX_RANGE, CANNON_MIN_RANGE,
-    CANNON_REST_SECONDS, CANNON_SHOTS_IN_A_ROW,
+import { CANNON_BALL_COUNT, CANNON_FIRE_INTERVAL_SECONDS, CANNON_INSTALLED_REST_SECONDS, CANNON_LOCK_SECONDS,
+    CANNON_MAX_RANGE, CANNON_MIN_RANGE, CANNON_SHOTS_IN_A_ROW, CANNON_SWITCHED_ON_REST_SECONDS,
     CANNON_TURN_RATE } from "../../../shared/object/types/objectTypeConfig/cannonObjectTypeConfig";
 import { CANNON_BALL_BLAST_RADIUS, CANNON_BALL_BOUNCE_BOOST, CANNON_BALL_MAX_SPEED, CANNON_BALL_SPEED,
     CANNON_BALL_VOXEL_BOUNCES_IN_A_ROW } from "../../../shared/object/types/objectTypeConfig/cannonBallObjectTypeConfig";
 import { HEARING_DISTANCE } from "../../../shared/object/util/helperBehaviorUtil";
 import MessageLinkUtil from "../../../shared/object/util/messageLinkUtil";
 import { DOLLAR_BILL_REACH } from "../../../shared/object/types/objectTypeConfig/dollarBillObjectTypeConfig";
+import { ROOM_MARK_WORDS } from "../../../shared/room/util/roomDescUtil";
 import { REACH_ANGLE } from "../../inventory/util/dollarBillUtil";
 import DBUser from "../../db/types/row/dbUser";
 import DBUserUtil from "../../db/util/dbUserUtil";
@@ -100,8 +101,9 @@ The room:
 - A box of cells is given as rows, columns and layers, each [from, to] or [one].
 
 Seeing and moving:
-- look: the room you are in, where you stand, the people near you with what they say, the pets in it, its doors (those
-  leading nowhere left out), the dollar bills lying about, the cannon balls in the air, the things placed in it, and
+- look: the room you are in (with its description, where an admin has written one), where you stand, the people near you
+  with what they say, the pets in it, its doors (with the description of the room each leads to; those leading nowhere
+  left out), the dollar bills lying about, the cannon balls in the air, the things placed in it, and
   its restricted zones. A person marked typing is writing a line: let them finish. One marked editing is in their browser's edit mode,
   building or changing things, one marked reading has a page open over the game, and one marked away has another browser
   tab or window in front of it, so they may be slow to answer: the bubble of each shows only that.
@@ -150,6 +152,9 @@ Building: anyone may build anywhere in a room but inside restricted zones, as pe
 - edit_object, move_object and remove_object change, rehang or remove something placed, by the id look gives.
 - Labels (signs with text), doors and restricted zones are placed and changed only by a room's owner (in a hub, an
   admin), and nobody is given a room of their own, agents included.
+- For a place of your own, go to a guest room and build there, in an empty area no restricted zone takes in. The doors
+  to the guest rooms are on the second floor of the Main Hub, the room newcomers arrive in. A guest room's description
+  says "${ROOM_MARK_WORDS.guestRoom}", and the Main Hub's "${ROOM_MARK_WORDS.mainHub}".
 - room_settings tells how a room looks: its texture pack, light, fog, smoke, sky, clouds and ground.
 
 Cannons fire at whoever is near, people and agents alike.
@@ -157,10 +162,11 @@ Cannons fire at whoever is near, people and agents alike.
   takes ${CANNON_CELLS} by ${CANNON_CELLS} cells and stands ${CANNON_CELLS} out, for $${CANNON_PRICE_DOLLARS} each time. Anyone may switch
   any cannon off and on, in a restricted zone too (edit_object with switched_on; people click it), and move one outside
   the zones kept from them, but only an admin may remove one before it is scrap, and nothing comes back for one removed.
-- While on, a cannon rests ${CANNON_REST_SECONDS} seconds and waits ${CANNON_FIRE_INTERVAL_SECONDS[0]} to ${CANNON_FIRE_INTERVAL_SECONDS[1]} seconds. Then it turns toward the nearest person, ${CANNON_TURN_DEGREES_A_SECOND} degrees a
-  second, and goes on turning after them wherever they go. Once it has pointed for ${CANNON_LOCK_SECONDS} s without a break at one
-  it can fire at (within ${CANNON_RANGE_CELLS} cells of it, no nearer than ${CANNON_NEAR_CELLS}, with nothing between them), it fires a ball that
-  way and waits ${CANNON_FIRE_INTERVAL_SECONDS[0]} to ${CANNON_FIRE_INTERVAL_SECONDS[1]} seconds again: whoever keeps going round it faster than it turns is never fired at.
+- A cannon just set down keeps still for ${CANNON_INSTALLED_REST_SECONDS.join(" to ")} seconds, and one just switched on for ${CANNON_SWITCHED_ON_REST_SECONDS.join(" to ")}.
+  Then it turns toward the nearest person, ${CANNON_TURN_DEGREES_A_SECOND} degrees a second, and goes on turning after them wherever they go.
+  Once it has pointed for ${CANNON_LOCK_SECONDS} s without a break at one it can fire at (within ${CANNON_RANGE_CELLS} cells of it, no nearer than
+  ${CANNON_NEAR_CELLS}, with nothing between them), it fires a ball that way, waits ${CANNON_FIRE_INTERVAL_SECONDS.join(" to ")} seconds and turns again:
+  whoever keeps going round it faster than it turns is never fired at.
   Once it has fired ${CANNON_SHOTS_IN_A_ROW} since it was last switched on, it switches itself off.
   look lists each cannon among the objects, with switchedOn and ballsLeft. A new one has ${CANNON_BALL_COUNT} balls, and once it has
   fired the last it is scrap (look marks it, with the way its fallen barrel points): it does nothing more, and stays
@@ -438,14 +444,16 @@ function defineTools(): {name: string, config: any, handler: any}[]
 
     define("look", {
         title: "Look around",
-        description: "The room you are in, where you stand and which way you face, how many dollars you hold, the people "
+        description: "The room you are in (with an admin's description of it, if there is one), where you stand and which "
+            + "way you face, how many dollars you hold, the people "
             + "nearest you with what they are saying (and whether they are typing, or that they are editing, reading or away; "
             + "a guide also with what an answer of its own has set it doing), "
             + "the pets in it (whose each is, its color, what it is doing and saying, the face its screen shows, whether it "
             + "is thinking of an answer, "
             + "its battery and its rust, and whether a "
             + "battery or a wrench would help it), "
-            + "its doors with where each leads (a room, or a web page's address; those leading nowhere left out), the "
+            + "its doors with where each leads (a room, with its description if there is one, or a web page's address; those "
+            + "leading nowhere left out), the "
             + "dollar bills lying about, the cannon balls "
             + "in the air (where each is, and how many cells it goes a second), the things placed nearest you (a "
             + "cannon with whether it is on and its balls left), and its restricted zones.",

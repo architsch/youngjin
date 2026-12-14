@@ -20,6 +20,7 @@ export default class Room extends EncodableData
     ownerUserName: string;
     texturePackPath: string;
     prefs: string; // The room's atmosphere, as a handful of characters (see RoomPrefsUtil).
+    roomDesc: string; // What the room is, in an admin's words (see RoomDescUtil).
     voxelGrid: VoxelGrid;
     objectGroup: ObjectGroup;
     dirty: boolean;
@@ -29,6 +30,7 @@ export default class Room extends EncodableData
         ownerUserName: string,
         texturePackPath: string,
         prefs: string,
+        roomDesc: string,
         voxelGrid: VoxelGrid,
         objectGroup: ObjectGroup)
     {
@@ -40,6 +42,7 @@ export default class Room extends EncodableData
         this.ownerUserName = ownerUserName;
         this.texturePackPath = texturePackPath;
         this.prefs = prefs;
+        this.roomDesc = roomDesc;
         this.voxelGrid = voxelGrid;
         this.objectGroup = objectGroup;
         this.dirty = false;
@@ -71,6 +74,7 @@ export default class Room extends EncodableData
         new EncodableByteString(this.texturePackPath).encode(bufferState);
         // Encoded before the branch: single-player rooms have prefs too.
         new EncodableByteString(this.prefs).encode(bufferState);
+        new EncodableByteString(this.roomDesc).encode(bufferState);
 
         // Single-player rooms carry no content (the client fetches it; see SinglePlayerModeConfig.roomPath);
         // roomType tells the decoder to skip it.
@@ -92,6 +96,7 @@ export default class Room extends EncodableData
         const ownerUserName = (EncodableByteString.decode(bufferState) as EncodableByteString).str;
         const texturePackPath = (EncodableByteString.decode(bufferState) as EncodableByteString).str;
         const prefs = (EncodableByteString.decode(bufferState) as EncodableByteString).str;
+        const roomDesc = (EncodableByteString.decode(bufferState) as EncodableByteString).str;
 
         // Single-player: empty placeholders; the client fetches the content.
         let voxelGrid: VoxelGrid;
@@ -108,7 +113,7 @@ export default class Room extends EncodableData
             objectGroup = new ObjectGroup([]);
         }
 
-        return new Room(id, roomName, roomType, ownerUserID, ownerUserName, texturePackPath, prefs,
+        return new Room(id, roomName, roomType, ownerUserID, ownerUserName, texturePackPath, prefs, roomDesc,
             voxelGrid, objectGroup);
     }
 }

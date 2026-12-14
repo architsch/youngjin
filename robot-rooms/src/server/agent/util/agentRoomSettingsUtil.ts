@@ -10,8 +10,8 @@ import AgentRoomUtil from "./agentRoomUtil";
 // A setting: a color from a palette, or a level (a step of the room's prefs, told as 0 to 100).
 type Setting = {pref: keyof RoomPrefs, palette?: string};
 
-// The customize-room panel's sections and their settings, by the names it shows them under (the hub order is an
-// admin's, and left out).
+// The customize-room panel's sections and their settings, by the names it shows them under (the hub order and the
+// description are an admin's, and left out: look gives the description).
 const SETTINGS: {[group: string]: {[setting: string]: Setting}} = {
     ambient_light: {
         color: {pref: "ambientColorIndex", palette: LIGHT_COLOR_PALETTE_NAME},

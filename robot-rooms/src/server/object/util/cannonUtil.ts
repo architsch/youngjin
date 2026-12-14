@@ -6,9 +6,10 @@ import { CannonPhaseEnumMap } from "../../../shared/object/types/cannonPhase";
 import CannonState from "../../../shared/object/types/cannonState";
 import { ObjectMetadataKeyEnumMap } from "../../../shared/object/types/objectMetadataKey";
 import { CANNON_BALL_SPEED } from "../../../shared/object/types/objectTypeConfig/cannonBallObjectTypeConfig";
-import CannonObjectTypeConfig, { CANNON_AIM_TOLERANCE, CANNON_FIRE_INTERVAL_SECONDS, CANNON_LOCK_SECONDS,
-    CANNON_MAX_RANGE, CANNON_MIN_RANGE, CANNON_READY_SECONDS, CANNON_REST_SECONDS, CANNON_SHOTS_IN_A_ROW,
-    CANNON_SPENT_SECONDS, CANNON_TURN_RATE } from "../../../shared/object/types/objectTypeConfig/cannonObjectTypeConfig";
+import CannonObjectTypeConfig, { CANNON_AIM_TOLERANCE, CANNON_FIRE_INTERVAL_SECONDS, CANNON_INSTALLED_REST_SECONDS,
+    CANNON_LOCK_SECONDS, CANNON_MAX_RANGE, CANNON_MIN_RANGE, CANNON_READY_SECONDS, CANNON_SHOTS_IN_A_ROW,
+    CANNON_SPENT_SECONDS, CANNON_SWITCHED_ON_REST_SECONDS,
+    CANNON_TURN_RATE } from "../../../shared/object/types/objectTypeConfig/cannonObjectTypeConfig";
 import SetObjectMetadataSignal from "../../../shared/object/types/setObjectMetadataSignal";
 import AdminPrefsUtil from "../../../shared/object/util/adminPrefsUtil";
 import CannonAimUtil from "../../../shared/object/util/cannonAimUtil";
@@ -32,16 +33,16 @@ const STATE_KEY = ObjectMetadataKeyEnumMap.CannonState;
 // id.
 const roomPlays = new WeakMap<RoomRuntimeMemory, Map<string, CannonPlay>>();
 
-// Cannons, which the server plays in multiplayer rooms while anyone is there. One just installed, or switched on,
-// rests a moment. Then, each time a wait of some seconds runs out, it turns toward the player nearest its pivot,
+// Cannons, which the server plays in multiplayer rooms while anyone is there. One just installed rests some seconds
+// picked at random, and one just switched on some of its own. Then it turns toward the player nearest its pivot,
 // slowly, and goes on turning after them wherever they go, for as long as it takes to have them in its sights a
 // while without a break: pointing at them, from where it may fire at them (in range, not too near, where its barrel
 // tilts to, with nothing between). So whoever keeps going round it faster than it turns is never fired at. Aimed, it
-// stands a moment and fires that way, wherever they have gone by then (see CannonBallUtil), and waits again. Its last
-// ball fired, it stands a moment more and turns to scrap, which is played no more and stays until someone removes it;
-// the last of a row since it was switched on (CANNON_SHOTS_IN_A_ROW), and it switches itself off instead. Switched
-// off, it does nothing, and starts over rested, with a row of its own, when switched on. A ghost is nobody to it (see
-// AdminPrefsUtil.isGhost).
+// stands a moment and fires that way, wherever they have gone by then (see CannonBallUtil), and waits some seconds
+// before it turns again. Its last ball fired, it stands a moment more and turns to scrap, which is played no more and
+// stays until someone removes it; the last of a row since it was switched on (CANNON_SHOTS_IN_A_ROW), and it switches
+// itself off instead. Switched off, it does nothing, and starts over from its rest, with a row of its own, when
+// switched on. A ghost is nobody to it (see AdminPrefsUtil.isGhost).
 //
 // All of it is kept in the cannon's own CannonState, so that a room's saves keep it: written as it changes, and told
 // to the room only where a browser shows it (see CannonStateUtil.getShownPart), the time left and the row's count
@@ -130,10 +131,12 @@ function stepCannon(room: Room, plays: Map<string, CannonPlay>, cannon: AddObjec
         return;
     }
     let play = plays.get(cannon.objectId);
-    // Taken up as its room keeps it: as it was stored, or as its user just added it.
+    // Taken up as its room keeps it: as it was stored, or, with its switch alone, as its user just added it.
     if (play == undefined)
     {
         const stored = CannonStateUtil.getObjectState(cannon);
+        if (CannonStateUtil.isSwitch(cannon.metadata[STATE_KEY]?.str ?? ""))
+            setPhase(stored, CannonPhaseEnumMap.Resting, randomBetween(CANNON_INSTALLED_REST_SECONDS));
         play = {state: stored, targetObjectId: undefined, inSightsSeconds: undefined,
             told: CannonStateUtil.getShownPart(CannonStateUtil.encode(stored)), kept: cannon.metadata[STATE_KEY]};
         plays.set(cannon.objectId, play);
@@ -164,9 +167,8 @@ function advance(room: Room, cannon: AddObjectSignal, play: CannonPlay): void
     const state = play.state;
     switch (state.phase)
     {
+        // (Switched off and on again just after its last ball, it rests with none left.)
         case CannonPhaseEnumMap.Resting:
-            wait(state);
-            break;
         case CannonPhaseEnumMap.Waiting:
             if (state.ballsLeft <= 0)
                 setPhase(state, CannonPhaseEnumMap.Scrap, 0);
@@ -227,7 +229,7 @@ function fire(room: Room, cannon: AddObjectSignal, play: CannonPlay): void
         ++state.shotsInARow;
     }
     if (state.ballsLeft > 0 && state.shotsInARow < CANNON_SHOTS_IN_A_ROW)
-        wait(state);
+        setPhase(state, CannonPhaseEnumMap.Waiting, randomBetween(CANNON_FIRE_INTERVAL_SECONDS));
     else
         setPhase(state, CannonPhaseEnumMap.Waiting, CANNON_SPENT_SECONDS);
 }
@@ -287,19 +289,17 @@ function mayFireAt(room: Room, cannon: AddObjectSignal, player: AddObjectSignal)
     }
 }
 
-// Until it next turns to someone.
-function wait(state: CannonState): void
-{
-    const [shortest, longest] = CANNON_FIRE_INTERVAL_SECONDS;
-    setPhase(state, CannonPhaseEnumMap.Waiting, shortest + Math.random() * (longest - shortest));
-}
-
-// As its switch is thrown, either way: rested, with none of its row fired.
+// As its switch is thrown, either way: at the start of its rest, with none of its row fired.
 function startOver(state: CannonState, on: boolean): void
 {
     state.on = on;
     state.shotsInARow = 0;
-    setPhase(state, CannonPhaseEnumMap.Resting, CANNON_REST_SECONDS);
+    setPhase(state, CannonPhaseEnumMap.Resting, randomBetween(CANNON_SWITCHED_ON_REST_SECONDS));
+}
+
+function randomBetween([min, max]: number[]): number
+{
+    return min + Math.random() * (max - min);
 }
 
 function setPhase(state: CannonState, phase: number, seconds: number): void

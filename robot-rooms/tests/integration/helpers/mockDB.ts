@@ -16,6 +16,7 @@ interface StoredRoom
     ownerUserName: string;
     texturePackPath: string;
     prefs: string;
+    roomDesc: string;
     room: Room; // Full Room object with voxelGrid
 }
 
@@ -79,6 +80,7 @@ export function seedRoom(
         ownerUserName: "",
         texturePackPath: room.texturePackPath,
         prefs: room.prefs,
+        roomDesc: room.roomDesc,
         room,
     };
     return room;
@@ -106,6 +108,7 @@ export const mockDBRoomUtil = {
             ownerUserName: stored.ownerUserName,
             texturePackPath: stored.texturePackPath,
             prefs: stored.prefs,
+            roomDesc: stored.roomDesc,
         };
     }),
     saveRoomContent: vi.fn(async (_room: Room): Promise<boolean> =>
@@ -141,13 +144,22 @@ export const mockDBRoomUtil = {
             stored.prefs = newPrefs;
         return true;
     }),
-    changeRoomSettings: vi.fn(async (room: Room, newTexturePackPath: string, newPrefs: string): Promise<boolean> =>
+    changeRoomDesc: vi.fn(async (room: Room, newRoomDesc: string): Promise<boolean> =>
+    {
+        const stored = roomStore[room.id];
+        if (stored)
+            stored.roomDesc = newRoomDesc;
+        return true;
+    }),
+    changeRoomSettings: vi.fn(async (room: Room, newTexturePackPath: string, newPrefs: string,
+        newRoomDesc: string): Promise<boolean> =>
     {
         const stored = roomStore[room.id];
         if (stored)
         {
             stored.texturePackPath = newTexturePackPath;
             stored.prefs = newPrefs;
+            stored.roomDesc = newRoomDesc;
         }
         return true;
     }),

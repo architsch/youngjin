@@ -45,7 +45,9 @@ words, then, a pet's alone, at most one `FACE` line for the face its screen show
 one `DO` line for what it then does a while (go somewhere, show the way, come along, keep away, hop, run
 about, stop), then `NOTE` lines for what to remember of whoever it answers; `CHAT_REMINDER` closes each
 request. The other the server composes anew each time: who it answers as the game knows them, what is
-remembered of them, what is around it, by number, and what it is doing. The form changes only when what a
+remembered of them, where it is (the Main Hub, a guest room or another, as an admin's description of the room
+marks it: see `docs/networking/my_room.md`) and what it answers there to whoever wants a place of their own,
+what is around it, by number, and what it is doing. The form changes only when what a
 reply can do or remember does (the helpers-keep-up rule, items 8 and 9), and is heard after any change
 (step 3: `--do`, `--memory`).
 
@@ -307,6 +309,14 @@ own instead. When what a pet is told changes, hear it (step 3).
   An idea from a writing is a whole entry, as in the knowledge (title, kind, the link, the idea), retold as
   the writing has it. No entry appears twice across the lists (a test checks). A writing may be in the
   knowledge and a topic too: the topic puts one more idea of it on a helper's mind for a talk.
+- **Answers that go by where it stands** (`ChatSceneWordsUtil`: where to have a place of one's own, the way to
+  the Main Hub) are said nearly as they are written, and by a pet the first sentence alone. So that sentence is
+  short and whole by itself. It is an order to the visitor ("visit a guest room on the second floor, and build
+  there"): told what "they" can do, both said "they" to the visitor's face. A place is one phrase ("the Main
+  Hub's second floor"), or half of it gets lost ("a guest room upstairs", said in another room). On the second
+  floor itself only "this floor" kept "upstairs" away; neither forbidding the word nor giving the reason did. And
+  the question is put every way people ask it ("where they can build, whether they can build here, or how to
+  have ..."), or a wider line of the guide is said instead ("you can build in any room you visit").
 - **Simple, natural words** throughout, as a friendly person says them out loud, with the visitor doing
   what they can do ("You can spend dollars to unlock new items", never "Dollars unlock items"). Many visitors read
   English as a second language, and the helpers borrow the wording they are given, so the guide is written
@@ -358,10 +368,14 @@ and what is remembered lasts the run alone:
   remembers lightly, never recite it, never put a name in every reply, never say an email address.
 - `--in=<kind>` puts it in another kind of room (a `ChatRoomKind`; the Main Hub by default), and
   `--hubDoor=near|far|none` sets where that room's door to the Main Hub is (within its reach by default).
-  Ask in each how to get a room of one's own and where the Main Hub is: it should point to an empty area of
-  a guest room, off the Main Hub's second floor (in the Main Hub, "the second floor"; in a guest room, that
-  one), and lead the way to
-  a door within reach, say where one out of reach is, or say to find the door that says "Main Hub".
+  Ask in each where the Main Hub is: it should lead the way to a door within reach, say where one out of reach
+  is, or say to find the door that says "Main Hub". And ask in each, in several ways, for a place to build
+  ("How to get my own room?", "Can I build a house here?", "Where can I build?"): in a guest room it should
+  point to an empty area of this one, anywhere else never to this room, but to a guest room off the Main Hub's
+  second floor; in the Main Hub itself, "the second floor", and with `--secondFloor` this floor, never "upstairs".
+- `--desc="..."` is an admin's description of the room it is in, and `--mazeDesc="..."` of the maze the Main Hub
+  has a door to, which nobody has described by default. Asked why there is a maze, it should say what the
+  description does, and without one that it doesn't know: never that the maze is a guest room, or leads to one.
 - Ask it who put it there, how it looks and how it gets about: each answer should be what `--told` shows it
   was told.
 - `--general="..."` and `--own="..."` give it lines remembered beforehand; `--guest` speaks as a guest,
@@ -431,7 +445,8 @@ Then hear the pets, when what they are told changed:
 
 ```bash
 node dev/scripts/helper/samplePetReplies.js [--pet=grumpy] [--line="do you like me?"]... [--stranger] [--room]
-    [--do] [--memory] [--in=hub] [--hubDoor=far] [--general="..."]... [--own="..."]... [--told] [--raw]
+    [--do] [--memory] [--in=hub] [--then=mainHub]... [--hubDoor=far] [--general="..."]... [--own="..."]... [--told]
+    [--raw]
 ```
 
 It asks for four pets of different natures and states (with `--room`, pets the room keeps, which are
@@ -441,7 +456,10 @@ above). Asked whose it is or what color it is, each should say what it was told:
 who brought it, by name, and never call anyone by that name after a talk's first answer. One the room keeps
 asks for no battery or wrench, however rusty, and turns one down. Each should be one short line in its
 pet's voice, true to its nature and how it is, on what was said, plain text with no robot's sound spelled
-out, and honest when asked whether it is real. And read their fixed words, the writings' lines above all:
+out, and honest when asked whether it is real. A pet goes along with its human, and their talk with it, so whatever
+goes by where it is (where one can build, which floor, what is around) is also asked in one room and then, by
+`--then`, in another: each `--then=<kind>` has the talk go on there with the same lines, and the answer should be
+that room's own. It once said in the Main Hub what had been true in the guest room before it. And read their fixed words, the writings' lines above all:
 each true to its writing, under a bubble's length (the pet test checks), and its link opening the page it
 names.
 

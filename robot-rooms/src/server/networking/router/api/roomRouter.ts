@@ -112,6 +112,31 @@ RoomRouter.post("/change_room_prefs", UserIdentificationUtil.identifyRegisteredU
     res.status(200).send("Room lighting updated.");
 });
 
+// Changes what the room is said to be (see RoomDescUtil): an admin's alone, in a room they may decorate.
+RoomRouter.post("/change_room_desc", UserIdentificationUtil.identifyAdmin, async (req: Request, res: Response): Promise<void> => {
+    const user = User.fromString((req as any).userString);
+
+    const { roomDesc, roomID } = req.body;
+    if (typeof roomDesc !== "string")
+    {
+        res.status(400).send("Missing or invalid roomDesc.");
+        return;
+    }
+
+    const room = await resolveConfigurableRoom(user, roomID, res);
+    if (!room)
+        return;
+
+    const success = await ServerRoomManager.changeRoomDesc(room, roomDesc);
+    if (!success)
+    {
+        res.status(500).send("Failed to change room description.");
+        return;
+    }
+
+    res.status(200).send("Room description updated.");
+});
+
 // Overwrites the room the caller stands in with a room file, sent as the request's body (see RoomFile).
 // An admin's alone, and only in a room that admin is the superuser of.
 RoomRouter.post("/load_room_file", UserIdentificationUtil.identifyAdmin,

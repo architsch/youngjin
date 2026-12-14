@@ -290,8 +290,8 @@ const HelperAgentUtil =
         const tag = needsBasics(ctx) ? UNTOLD_TAG : TOLD_TAG;
         const memory = await ChatMemoryUtil.open(userID, identity.key, Date.now(), true);
         const reply = await HelperChatUtil.reply(identity, userID, `(${tag}) ${text}`, ChatSceneWordsUtil.compose(
-            memory.text, {room: "singlePlayer", around: around.subjects, keepsPost: !around.walksOff}, around.doing,
-            true), ctx.user.userName);
+            memory.text, {room: "singlePlayer", roomDesc: "", onSecondFloor: false, around: around.subjects,
+                keepsPost: !around.walksOff}, around.doing, true), ctx.user.userName);
         if (reply == undefined)
             return {reply: "", task: undefined};
         ChatMemoryUtil.apply(memory, reply.edits, Date.now());
@@ -741,13 +741,15 @@ async function answer(helper: HelperState, userID: string, pending: HelperPendin
     const ctx = ServerUserManager.getSocketUserContext(userID);
     const tag = pending.isAgent ? "an AI agent" : (ctx != undefined && needsBasics(ctx)) ? UNTOLD_TAG : TOLD_TAG;
     const line = `(${tag}) ${pending.lines.join(" ")}`;
-    const roomKind = ChatSceneWordsUtil.getRoomKind(ServerRoomManager.roomRuntimeMemories[helper.roomID]?.room);
+    const room = ServerRoomManager.roomRuntimeMemories[helper.roomID]?.room;
+    const roomKind = ChatSceneWordsUtil.getRoomKind(room);
     const identity = identityOf(helper, roomKind);
     const memory = await ChatMemoryUtil.open(userID, identity.key, Date.now(), true);
     const scene = observe(helper, userID);
     const doing = HelperBehaviorUtil.getTask(helper);
     const reply = await HelperChatUtil.reply(identity, userID, line, ChatSceneWordsUtil.compose(memory.text,
-        {room: roomKind, around: scene.map(entry => entry.subject), keepsPost: !HelperBehaviorUtil.walksOff(helper)},
+        {room: roomKind, roomDesc: room?.roomDesc ?? "", onSecondFloor: ChatSceneUtil.isOnSecondFloor(helper.at),
+            around: scene.map(entry => entry.subject), keepsPost: !HelperBehaviorUtil.walksOff(helper)},
         doing?.kind, doing?.userID == userID), ctx?.user.userName);
     if (reply == undefined || !helpers.has(`${helper.roomID}/${helper.objectId}`))
         return;

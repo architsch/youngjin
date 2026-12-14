@@ -11,7 +11,7 @@ import Room from "./room";
 let temp_roomID = "";
 
 // Also dates the settings, which carry no version of their own (see RoomFileVersionMigration).
-const latestVersion = 1;
+const latestVersion = 2;
 
 // What every room file starts with, so a file of another kind is refused before it is read as a room.
 const SIGNATURE = "ThingsPoolRoom";
@@ -37,14 +37,17 @@ export default class RoomFile extends EncodableData
     objectGroup: ObjectGroup;
     texturePackPath: string;
     prefs: string;
+    roomDesc: string;
 
-    constructor(voxelGrid: VoxelGrid, objectGroup: ObjectGroup, texturePackPath: string, prefs: string)
+    constructor(voxelGrid: VoxelGrid, objectGroup: ObjectGroup, texturePackPath: string, prefs: string,
+        roomDesc: string)
     {
         super();
         this.voxelGrid = voxelGrid;
         this.objectGroup = objectGroup;
         this.texturePackPath = texturePackPath;
         this.prefs = prefs;
+        this.roomDesc = roomDesc;
     }
 
     // Only the objects that persist are the room's to save, so its players are left out.
@@ -53,7 +56,7 @@ export default class RoomFile extends EncodableData
         const persistentObjects = Object.values(room.objectById)
             .filter(obj => ObjectTypeConfigMap.getConfigByIndex(obj.objectTypeIndex).persistent);
         return new RoomFile(room.voxelGrid, new ObjectGroup(persistentObjects),
-            room.texturePackPath, room.prefs);
+            room.texturePackPath, room.prefs, room.roomDesc);
     }
 
     encode(bufferState: BufferState)
@@ -66,6 +69,7 @@ export default class RoomFile extends EncodableData
         this.objectGroup.encode(bufferState);
         new EncodableByteString(this.texturePackPath).encode(bufferState);
         new EncodableByteString(this.prefs).encode(bufferState);
+        new EncodableByteString(this.roomDesc).encode(bufferState);
     }
 
     // roomID: the room the objects are read into.
@@ -99,10 +103,12 @@ export default class RoomFile extends EncodableData
         const texturePackPath = (EncodableByteString.decode(bufferState) as EncodableByteString).str;
         const prefs = RoomFileVersionMigration.convertPrefs(
             (EncodableByteString.decode(bufferState) as EncodableByteString).str, versionFound);
+        const roomDesc = RoomFileVersionMigration.hasRoomDesc(versionFound)
+            ? (EncodableByteString.decode(bufferState) as EncodableByteString).str : "";
 
         if (bufferState.byteIndex != bufferState.view.length)
             throw new Error(`RoomFile :: Length doesn't match the content (read = ${bufferState.byteIndex}, length = ${bufferState.view.length})`);
 
-        return new RoomFile(voxelGrid, objectGroup, texturePackPath, prefs);
+        return new RoomFile(voxelGrid, objectGroup, texturePackPath, prefs, roomDesc);
     }
 }

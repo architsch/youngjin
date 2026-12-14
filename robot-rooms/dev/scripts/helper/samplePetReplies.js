@@ -8,22 +8,23 @@
 // docs/devOps/local_dev.md):
 //
 //   node dev/scripts/helper/samplePetReplies.js [--pet=grumpy] [--line="do you like me?"]... [--stranger] [--room]
-//       [--do] [--memory] [--in=hub] [--hubDoor=far] [--general="Likes trains"]... [--own="Was rude to me"]... [--told]
-//       [--raw]
+//       [--do] [--memory] [--in=hub] [--then=mainHub]... [--desc="A maze"] [--hubDoor=far] [--mazeDesc="A maze"]
+//       [--secondFloor] [--general="Likes trains"]... [--own="Was rude to me"]... [--told] [--raw]
 //
 // Each --line replaces the default lines; each pet hears them in turn, as one conversation, from its own human, or with
 // --stranger from someone else. With --room each is a pet the room keeps instead, which is nobody's, kept at the health
 // and the charge nearest its state: it hears them from the admin who generated it, or with --stranger from someone else.
 // --do asks it to go places and keep to people instead, and --memory tells it things on one day and asks after them on
 // the next, in a talk begun anew. --in names the kind of room it is in (see ChatRoomKind; the Main Hub by default), and
-// --hubDoor where the room's door to the Main Hub is: near (within its reach; by default, but in the Main Hub), far or
-// none. Each --general and --own is a line remembered of the speaker beforehand, by every pet and helper or by this pet.
-// --told prints what each talk's first reply was told of the speaker and the room, and --raw what the model wrote for
-// each reply, before it was read into its parts.
+// --desc, --hubDoor, --mazeDesc and --secondFloor say more of that room, as in sampleHelperReplies.js. Each --then names
+// the kind of another room the two go on to, where it hears the same lines again in the same talk, as a pet goes along
+// with its human. Each --general and --own is a line remembered of the speaker beforehand, by every pet and helper or by
+// this pet. --told prints what the first reply in each room was told of the speaker and the room, and --raw what the
+// model wrote for each reply, before it was read into its parts.
 
 const { loadSecrets } = require("../lib/secrets");
-const { load, standIn, makeScene, roomKindOf, hubDoorOf, watchModel, printTold, printRaw, printParts,
-    printRemembered } = require("./lib/chatSample");
+const { load, standIn, makeScene, roomKindOf, roomDescOf, mazeDescOf, hubDoorOf, watchModel, printTold, printRaw,
+    printParts, printRemembered } = require("./lib/chatSample");
 
 const DEFAULT_LINES = [
     "hello!",
@@ -94,8 +95,13 @@ export { ObjectMetadataKeyEnumMap } from "./src/shared/object/types/objectMetada
         [OWNER.userID]: {userName: OWNER.name, email: "sam@example.com", loginCount: 12, userType: m.UserTypeEnumMap.Member},
         [STRANGER.userID]: {userName: STRANGER.name, email: "", loginCount: 3, userType: m.UserTypeEnumMap.Member},
     });
-    const room = roomKindOf(m, args);
-    const entries = makeScene(m, {hubDoor: hubDoorOf(args, room)});
+    const onSecondFloor = args.includes("--secondFloor");
+    const rooms = [args, ...given("then").map(kind => [`--in=${kind}`])].map(roomArgs => {
+        const room = roomKindOf(m, roomArgs);
+        const entries = makeScene(m, {room, hubDoor: hubDoorOf(roomArgs, room), mazeDesc: mazeDescOf(args), onSecondFloor});
+        return {entries, setting: {room, roomDesc: roomDescOf(m, roomArgs, room), onSecondFloor,
+            around: entries.map(entry => entry.subject), keepsPost: false}};
+    });
     const petTypeIndex = m.ObjectTypeConfigMap.getIndexByType(keptByRoom ? "ServerPet" : "Pet");
     // The level (from 1) of the kept values nearest one, for a pet the room keeps; none (0) for any other.
     const levelOf = (levels, value) => keptByRoom
@@ -132,26 +138,31 @@ export { ObjectMetadataKeyEnumMap } from "./src/shared/object/types/objectMetada
             const now = Date.now() + day * DAY_IN_MS;
             m.ChatMemoryUtil.reset();
             m.PetChatUtil.reset();
-            let doing = undefined;
             if (talks.length > 1)
                 console.log(`\n  -- day ${day + 1}`);
-            for (const [i, line] of lines.entries())
+            for (const {entries, setting} of rooms)
             {
-                const memory = await m.ChatMemoryUtil.open(speaker.userID, memoryKey, now, false);
-                const about = m.ChatSceneWordsUtil.compose(memory.text,
-                    {room, around: entries.map(entry => entry.subject), keepsPost: false}, doing, true);
-                if (i == 0 && args.includes("--told"))
-                    printTold(about);
-                const reply = await m.PetChatUtil.reply(pet, needs, speaker, line, about);
-                const shownLength = m.MessageLinkUtil.getVisibleLength(reply?.text ?? "");
-                console.log(`> ${line}\n  (${String(shownLength).padStart(2)}, ${MOOD_FACES[reply?.mood ?? 0]}) `
-                    + `${reply?.text ?? "(no reply)"}`);
-                if (args.includes("--raw"))
-                    printRaw(model.written);
-                if (reply == undefined)
-                    continue;
-                m.ChatMemoryUtil.apply(memory, reply.edits, now);
-                doing = printParts(m, reply, entries, doing);
+                let doing = undefined;
+                if (rooms.length > 1)
+                    console.log(`\n  -- in ${m.ChatSceneWordsUtil.nameWhere(setting)}`);
+                for (const [i, line] of lines.entries())
+                {
+                    const memory = await m.ChatMemoryUtil.open(speaker.userID, memoryKey, now, false);
+                    const about = m.ChatSceneWordsUtil.compose(memory.text, setting, doing, true);
+                    if (i == 0 && args.includes("--told"))
+                        printTold(about);
+                    const reply = await m.PetChatUtil.reply(pet, needs, speaker, line, about,
+                        m.ChatSceneWordsUtil.nameWhere(setting));
+                    const shownLength = m.MessageLinkUtil.getVisibleLength(reply?.text ?? "");
+                    console.log(`> ${line}\n  (${String(shownLength).padStart(2)}, ${MOOD_FACES[reply?.mood ?? 0]}) `
+                        + `${reply?.text ?? "(no reply)"}`);
+                    if (args.includes("--raw"))
+                        printRaw(model.written);
+                    if (reply == undefined)
+                        continue;
+                    m.ChatMemoryUtil.apply(memory, reply.edits, now);
+                    doing = printParts(m, reply, entries, doing);
+                }
             }
         }
         await printRemembered(rows, speaker.userID);

@@ -79,6 +79,7 @@ export function loadSinglePlayerRoomContent(room: Room): void
     room.objectGroup = roomFile.objectGroup;
     room.texturePackPath = roomFile.texturePackPath;
     room.prefs = roomFile.prefs;
+    room.roomDesc = roomFile.roomDesc;
 }
 
 /** A fixture room of the given type. Single-player rooms keep their real content. */
@@ -86,7 +87,7 @@ export function createTestRoom(roomID: string, roomName: string, roomType: RoomT
     ownerUserID: string = "", ownerUserName: string = "", texturePackPath: string = "default"): Room
 {
     const room = new Room(roomID, roomName, roomType, ownerUserID, ownerUserName, texturePackPath,
-        RoomPrefsUtil.getDefaultPrefsString(),
+        RoomPrefsUtil.getDefaultPrefsString(), "",
         new VoxelGrid([], new VoxelQuadsRuntimeMemory()), new ObjectGroup([]));
 
     if (roomType === RoomTypeEnumMap.SinglePlayer)

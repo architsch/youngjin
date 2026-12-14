@@ -12,14 +12,14 @@ import ChatSceneUtil, { CHAT_DOOR_TO_WEB_PAGE, CHAT_SCENE_CORNER_WALLS, CHAT_SCE
     CHAT_SCENE_FLOOR_HEIGHT, CHAT_SCENE_HUNG_HEIGHT, CHAT_SCENE_MAX_DOORS, CHAT_SCENE_MAX_MOVERS,
     CHAT_SCENE_MAX_MOVERS_ELSEWHERE, CHAT_SCENE_MAX_THINGS, CHAT_SCENE_MIN_PLACE_DISTANCE, CHAT_SCENE_NOOK_WALLS,
     CHAT_SCENE_WALL_REACH } from "../../../src/shared/object/util/chatSceneUtil";
-import ChatSceneWordsUtil, { CHAT_SCENE_FAR, CHAT_SCENE_NEARNESS, KEEPS_POST_NOTE,
-    MAIN_HUB_PLATE_WORDS } from "../../../src/server/agent/util/chatSceneWordsUtil";
+import ChatSceneWordsUtil, { CHAT_SCENE_FAR, CHAT_SCENE_NEARNESS,
+    KEEPS_POST_NOTE } from "../../../src/server/agent/util/chatSceneWordsUtil";
 import { CHAT_ROOM_KINDS, ChatRoomKind } from "../../../src/server/agent/types/chatRoomKind";
 import HelperRemarkUtil from "../../../src/server/agent/util/helperRemarkUtil";
 import HubRoomUtil from "../../../src/server/room/util/hubRoomUtil";
-import { MAIN_HUB_ROOM_ID } from "../../../src/server/system/serverConstants";
 import Room from "../../../src/shared/room/types/room";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
+import { ROOM_MARK_WORDS } from "../../../src/shared/room/util/roomDescUtil";
 import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfigMap";
 import AddObjectSignal from "../../../src/shared/object/types/addObjectSignal";
 import { CHAT_PLACE_KINDS, ChatPlaceKind } from "../../../src/shared/object/types/chatPlaceKind";
@@ -40,7 +40,8 @@ import PetShownStateUtil from "../../../src/shared/object/util/petShownStateUtil
 import EncodableByteString from "../../../src/shared/networking/types/encodableByteString";
 import Vec3 from "../../../src/shared/math/types/vec3";
 import { COLLISION_LAYER_HEIGHT, HUB_ROOM_ID_KEYWORD, MAX_ROOM_X, NUM_COLLISION_LAYERS, NUM_VOXEL_COLS,
-    TUTORIAL_SINGLE_PLAYER_MODE, VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
+    STOREY_FLOOR_COLLISION_LAYER, TUTORIAL_SINGLE_PLAYER_MODE,
+    VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
 import Voxel from "../../../src/shared/voxel/types/voxel";
 import VoxelGrid from "../../../src/shared/voxel/types/voxelGrid";
 import VoxelWalker from "../../../src/shared/voxel/types/voxelWalker";
@@ -513,6 +514,17 @@ describe("what a helper or a pet is told is around it", () => {
     });
 });
 
+describe("which of the room's two floors someone stands on", () => {
+    it("is the second from the top of the slab between them up, and the first on every step below that", () => {
+        const slabTop = (STOREY_FLOOR_COLLISION_LAYER + 1) * COLLISION_LAYER_HEIGHT;
+        const isOnSecondFloorAt = (y: number) => ChatSceneUtil.isOnSecondFloor({...FROM, y});
+        for (const y of [0, slabTop - COLLISION_LAYER_HEIGHT])
+            expect(isOnSecondFloorAt(y)).toBe(false);
+        for (const y of [slabTop, slabTop + COLLISION_LAYER_HEIGHT])
+            expect(isOnSecondFloorAt(y)).toBe(true);
+    });
+});
+
 describe("what an answer about something around it has its speaker do", () => {
     const THING: ChatSceneEntry = {subject: {objectType: "Fan", distance: 2, floors: 0}, objectId: "fan",
         at: {x: 18, y: 0, z: 16}, moves: false};
@@ -567,20 +579,27 @@ describe("what an answer about something around it has its speaker do", () => {
     });
 });
 
-// The Main Hub and another hub, registered as the server registers hubs as it starts, for as long as a test runs.
+// Hubs an admin has described, the last of them with nothing, known as the server knows them once it has started, for
+// as long as a test runs.
+const MAIN_HUB_ID = "mainHubAAAAAAAAAAAAA";
 const GUEST_HUB_ID = "guestHubAAAAAAAAAAAA";
+const MAZE_HUB_ID = "mazeHubAAAAAAAAAAAAA";
+const OTHER_HUB_ID = "otherHubAAAAAAAAAAAA";
+const MAZE_DESC = "A maze with a prize at its end";
+const HUB_DESCS = {[MAIN_HUB_ID]: ROOM_MARK_WORDS.mainHub, [GUEST_HUB_ID]: ROOM_MARK_WORDS.guestRoom,
+    [MAZE_HUB_ID]: MAZE_DESC, [OTHER_HUB_ID]: ""};
 function withHubs(run: () => void): void
 {
-    for (const hubID of [MAIN_HUB_ROOM_ID, GUEST_HUB_ID])
-        HubRoomUtil.registerHub(hubID, "");
+    for (const [hubID, roomDesc] of Object.entries(HUB_DESCS))
+        HubRoomUtil.describeHub(hubID, roomDesc);
     try
     {
         run();
     }
     finally
     {
-        for (const hubID of [MAIN_HUB_ROOM_ID, GUEST_HUB_ID])
-            delete HubRoomUtil.initialJoinPriorityByHubRoomID[hubID];
+        for (const hubID of Object.keys(HUB_DESCS))
+            delete HubRoomUtil.roomDescByHubRoomID[hubID];
     }
 }
 
@@ -591,10 +610,11 @@ describe("the words a reply is told where it is and what is around it in", () =>
     }
 
     // All a reply is told of the moment, in a room a player made unless another kind is given.
-    function tell(around: ChatSceneSubject[], options: {room?: ChatRoomKind, keepsPost?: boolean, remembered?: string,
-        doing?: ChatTaskKind, forThem?: boolean} = {}): string
+    function tell(around: ChatSceneSubject[], options: {room?: ChatRoomKind, roomDesc?: string, onSecondFloor?: boolean,
+        keepsPost?: boolean, remembered?: string, doing?: ChatTaskKind, forThem?: boolean} = {}): string
     {
-        return ChatSceneWordsUtil.compose(options.remembered ?? "", {room: options.room ?? "players", around,
+        return ChatSceneWordsUtil.compose(options.remembered ?? "", {room: options.room ?? "players",
+            roomDesc: options.roomDesc ?? "", onSecondFloor: options.onSecondFloor ?? false, around,
             keepsPost: options.keepsPost ?? false}, options.doing, options.forThem ?? false);
     }
 
@@ -740,22 +760,29 @@ describe("the words a reply is told where it is and what is around it in", () =>
         expect(human).not.toBe(lineOf({objectType: "Player", name: ""}));
     });
 
-    it("says where each door leads", () => withHubs(() => {
-        const leadingTo = (leadsTo: string, room: ChatRoomKind = "players") =>
-            numberedLines(tell([subject({objectType: "Door", text: "Go", leadsTo})], {room}))[0];
-        const lines = [leadingTo(CHAT_DOOR_TO_WEB_PAGE), leadingTo(""), leadingTo(HUB_ROOM_ID_KEYWORD),
-            leadingTo(MAIN_HUB_ROOM_ID), leadingTo(GUEST_HUB_ID, "mainHub"), leadingTo(GUEST_HUB_ID, "hub"),
-            leadingTo(TUTORIAL_SINGLE_PLAYER_MODE), leadingTo("someRoomAAAAAAAAAAAA")];
-        expect(new Set(lines).size).toBe(lines.length);
-        expect(leadingTo(MAIN_HUB_ROOM_ID)).toContain("Main Hub");
+    it("says where each door leads: to a hub, what its description marks it as, and what else it says", () => withHubs(() => {
+        for (const room of CHAT_ROOM_KINDS)
+        {
+            const leadingTo = (leadsTo: string) =>
+                numberedLines(tell([subject({objectType: "Door", text: "Go", leadsTo})], {room}))[0];
+            const lines = [leadingTo(CHAT_DOOR_TO_WEB_PAGE), leadingTo(""), leadingTo(HUB_ROOM_ID_KEYWORD),
+                leadingTo(MAIN_HUB_ID), leadingTo(GUEST_HUB_ID), leadingTo(MAZE_HUB_ID), leadingTo(OTHER_HUB_ID),
+                leadingTo(TUTORIAL_SINGLE_PLAYER_MODE), leadingTo("someRoomAAAAAAAAAAAA")];
+            expect(new Set(lines).size).toBe(lines.length);
+            expect(leadingTo(MAIN_HUB_ID)).toContain("to the Main Hub");
+            expect(leadingTo(MAZE_HUB_ID)).toContain(MAZE_DESC);
+            // From any room, the Main Hub too: a hub is a guest room only where an admin says so.
+            expect(lines.filter(line => line.includes("guest room"))).toEqual([leadingTo(GUEST_HUB_ID)]);
+        }
     }));
 
     describe("where it is", () => {
-        const OWN_PLACE = "- Asked how to have a room or a place of their own:";
+        const OWN_PLACE = "- Asked where they can build, whether they can build here, or how to have a room or a house of their own:";
         const WAY_TO_MAIN_HUB = "- Asked where the Main Hub is:";
         const lineAfter = (text: string, heading: string) => text.split("\n").find(line => line.startsWith(heading))
             ?.slice(heading.length).trim() ?? "";
-        const ownPlace = (room: ChatRoomKind) => lineAfter(tell([], {room}), OWN_PLACE);
+        const ownPlace = (room: ChatRoomKind, onSecondFloor: boolean = false) =>
+            lineAfter(tell([], {room, onSecondFloor}), OWN_PLACE);
         const wayToMainHub = (around: ChatSceneSubject[], options: {room?: ChatRoomKind, keepsPost?: boolean} = {}) =>
             lineAfter(tell(around, options), WAY_TO_MAIN_HUB);
         const mainHubDoor = (told: Partial<ChatSceneSubject> = {}) =>
@@ -767,15 +794,56 @@ describe("the words a reply is told where it is and what is around it in", () =>
             expect(new Set(CHAT_ROOM_KINDS.map(ChatSceneWordsUtil.describeRoom)).size).toBe(CHAT_ROOM_KINDS.length);
         });
 
-        it("tells someone who asks for a place of their own to claim an empty area of a guest room: on the Main Hub's "
-            + "second floor, or in the Main Hub, on the second floor, or in a guest room, that one", () => {
-            expect(ownPlace("mainHub")).toContain("second floor");
-            expect(ownPlace("mainHub")).not.toContain("Main Hub");
-            expect(ownPlace("guestRoom")).toContain("this guest room");
-            for (const room of CHAT_ROOM_KINDS.filter(room => room != "mainHub" && room != "guestRoom"))
-                expect(ownPlace(room)).toContain("Main Hub's second floor");
+        it("tells what an admin says of the room, but for a description that only marks it as its kind", () => {
+            const whereTold = (room: ChatRoomKind, roomDesc: string) => tell([], {room, roomDesc}).split("\n\n")[0];
             for (const room of CHAT_ROOM_KINDS)
-                expect(ownPlace(room)).toMatch(/empty area/);
+            {
+                expect(whereTold(room, MAZE_DESC)).toContain(`"${MAZE_DESC}"`);
+                for (const words of Object.values(ROOM_MARK_WORDS))
+                    expect(whereTold(room, ` ${words.toUpperCase()} `)).toBe(whereTold(room, ""));
+            }
+            const described = `A ${ROOM_MARK_WORDS.guestRoom} by the sea`;
+            expect(whereTold("guestRoom", described)).toContain(`"${described}"`);
+        });
+
+        it("has someone who wants a place of their own build in an empty area of a guest room: of this one in a guest "
+            + "room alone, else by way of the Main Hub's second floor", () => {
+            for (const room of CHAT_ROOM_KINDS)
+                expect(ownPlace(room)).toMatch(/empty area .*nobody has reserved/);
+            expect(ownPlace("guestRoom")).toContain("area of this guest room");
+            expect(ownPlace("guestRoom")).not.toMatch(/never/i);
+
+            for (const room of CHAT_ROOM_KINDS.filter(room => room != "guestRoom"))
+            {
+                expect(ownPlace(room)).toContain("visit a guest room");
+                expect(ownPlace(room)).toContain("Never in an empty area of this room, which is no guest room");
+            }
+            for (const room of CHAT_ROOM_KINDS.filter(room => room != "mainHub" && room != "guestRoom"))
+                expect(ownPlace(room)).toContain("go to the Main Hub's second floor");
+        });
+
+        it("in the Main Hub, says the floor the guest rooms' doors are on, by the one it is on itself, and never that "
+            + "they are up", () => {
+            expect(ownPlace("mainHub")).toContain("on the second floor");
+            expect(ownPlace("mainHub")).not.toContain("Main Hub");
+            expect(ownPlace("mainHub", true)).toContain("on this floor");
+            expect(ownPlace("mainHub", true)).not.toContain("second floor");
+            for (const onSecondFloor of [false, true])
+                expect(ownPlace("mainHub", onSecondFloor)).not.toMatch(/\bup(stairs)?\b/i);
+            // The other rooms have second floors too, with no such doors on them.
+            for (const room of CHAT_ROOM_KINDS.filter(room => room != "mainHub"))
+                expect(ownPlace(room, true)).toBe(ownPlace(room));
+        });
+
+        it("names where it is in a few words, the same for every room of a kind, and of the Main Hub the floor too", () => {
+            const nameWhere = (room: ChatRoomKind, onSecondFloor: boolean) =>
+                ChatSceneWordsUtil.nameWhere({room, roomDesc: MAZE_DESC, onSecondFloor, around: [], keepsPost: false});
+            expect(new Set(CHAT_ROOM_KINDS.map(room => nameWhere(room, false))).size).toBe(CHAT_ROOM_KINDS.length);
+            for (const room of CHAT_ROOM_KINDS)
+            {
+                expect(nameWhere(room, false)).not.toContain(MAZE_DESC);
+                expect(nameWhere(room, true) == nameWhere(room, false)).toBe(room != "mainHub");
+            }
         });
 
         it("tells someone in the Main Hub who asks for it that they are in it, whatever doors it has", () => {
@@ -787,8 +855,8 @@ describe("the words a reply is told where it is and what is around it in", () =>
         it("leads them by its number to the nearest door within its reach whose plate says Main Hub, in any case and "
             + "across lines", () => {
             const around = [subject({objectType: "Fan"}),
-                mainHubDoor({text: MAIN_HUB_PLATE_WORDS.toUpperCase(), distance: 6}),
-                mainHubDoor({text: `Back to the\n${MAIN_HUB_PLATE_WORDS.split(" ").join("\n")}`, distance: 2}),
+                mainHubDoor({text: ROOM_MARK_WORDS.mainHub.toUpperCase(), distance: 6}),
+                mainHubDoor({text: `Back to the\n${ROOM_MARK_WORDS.mainHub.split(" ").join("\n")}`, distance: 2}),
                 mainHubDoor({distance: 1, outOfReach: true})];
             expect(wayToMainHub(around)).toContain("DO LEAD 3");
             for (const room of CHAT_ROOM_KINDS.filter(room => room != "mainHub"))
@@ -813,24 +881,29 @@ describe("the words a reply is told where it is and what is around it in", () =>
 
         it("finds the door to the Main Hub by where it leads, where no plate says so", () => withHubs(() => {
             const around = [subject({objectType: "Door", text: "Lobby", leadsTo: GUEST_HUB_ID}),
-                subject({objectType: "Door", text: "Out", leadsTo: MAIN_HUB_ROOM_ID, distance: 4})];
+                subject({objectType: "Door", text: "Out", leadsTo: MAIN_HUB_ID, distance: 4})];
             expect(wayToMainHub(around)).toContain("DO LEAD 2");
         }));
 
-        it("knows the Main Hub, a guest room by its door to it, another hub, and any other room", () => withHubs(() => {
-            const roomOf = (id: string, roomType: number, objects: AddObjectSignal[] = []) => ({id, roomType,
-                objectById: Object.fromEntries(objects.map(obj => [obj.objectId, obj]))}) as unknown as Room;
-            const {getRoomKind} = ChatSceneWordsUtil;
-            expect(getRoomKind(roomOf(MAIN_HUB_ROOM_ID, RoomTypeEnumMap.Hub))).toBe("mainHub");
-            expect(getRoomKind(roomOf(GUEST_HUB_ID, RoomTypeEnumMap.Hub,
-                [door("back", FROM, "Lobby", {roomID: MAIN_HUB_ROOM_ID})]))).toBe("guestRoom");
-            expect(getRoomKind(roomOf(GUEST_HUB_ID, RoomTypeEnumMap.Hub,
-                [door("out", FROM, "Hubs", {roomID: HUB_ROOM_ID_KEYWORD})]))).toBe("hub");
-            expect(getRoomKind(roomOf("someRoomAAAAAAAAAAAA", RoomTypeEnumMap.Regular,
-                [door("back", FROM, "Lobby", {roomID: MAIN_HUB_ROOM_ID})]))).toBe("players");
-            expect(getRoomKind(roomOf("tutorial", RoomTypeEnumMap.SinglePlayer))).toBe("singlePlayer");
-            expect(getRoomKind(undefined)).toBe("players");
-        }));
+        it("knows the Main Hub and a guest room by the room's description, whatever the room, and any other by its type", () => {
+            const kindOf = (roomType: number, roomDesc: string, objects: AddObjectSignal[] = []) =>
+                ChatSceneWordsUtil.getRoomKind({id: OTHER_HUB_ID, roomType, roomDesc,
+                    objectById: Object.fromEntries(objects.map(obj => [obj.objectId, obj]))} as unknown as Room);
+            for (const roomType of [RoomTypeEnumMap.Hub, RoomTypeEnumMap.Regular])
+            {
+                expect(kindOf(roomType, `The ${ROOM_MARK_WORDS.mainHub}`)).toBe("mainHub");
+                expect(kindOf(roomType, `A ${ROOM_MARK_WORDS.guestRoom} by the sea`)).toBe("guestRoom");
+            }
+            for (const roomDesc of ["", MAZE_DESC])
+            {
+                // A door to the Main Hub makes no guest room of it.
+                expect(kindOf(RoomTypeEnumMap.Hub, roomDesc, [door("back", FROM, "Main Hub", {roomID: MAIN_HUB_ID})]))
+                    .toBe("hub");
+                expect(kindOf(RoomTypeEnumMap.Regular, roomDesc)).toBe("players");
+            }
+            expect(kindOf(RoomTypeEnumMap.SinglePlayer, ROOM_MARK_WORDS.guestRoom)).toBe("singlePlayer");
+            expect(ChatSceneWordsUtil.getRoomKind(undefined)).toBe("players");
+        });
     });
 
     it("says what an answer of its own has it doing, and for whom where it is about them", () => {

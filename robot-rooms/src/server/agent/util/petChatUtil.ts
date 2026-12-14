@@ -27,6 +27,7 @@ import UserContext from "../../sockets/types/userContext";
 import ServerUserManager from "../../user/serverUserManager";
 import { PET_CHARACTER } from "../data/petCharacter";
 import AgentUserContext from "../types/agentUserContext";
+import ChatSceneSetting from "../types/chatSceneSetting";
 import PetConversation from "../types/petConversation";
 import PetPendingLines from "../types/petPendingLines";
 import PetReply from "../types/petReply";
@@ -96,16 +97,19 @@ const OWNED_PET = {
     near: "your human",
     needs: "If you need a battery or a wrench, say so when it fits.",
     speakers: `Each line said to you begins with who says it, in brackets: your human (who owns you) or someone else, an AI agent
-marked as one. That mark is for you alone: never repeat it. Your human's name is for greeting them as a talk opens,
-and for telling whoever asks whose you are: never call anyone by it after that.`,
+marked as one, and then the room you were both in. That mark is for you alone: never repeat it. You go from room to
+room, and what you said in one may be untrue of another: asked the same again in another, answer anew, for the room
+you are in now. Your human's name is for greeting them as a talk opens, and for telling whoever asks whose you are:
+never call anyone by it after that.`,
 };
 const ROOMS_PET = {
     near: "this room, your home",
     needs: `You always stay as you are, however rusty or low on battery,
   and like it so: never ask for a battery or a wrench, and offered one, or a repair, turn it down in your own way.`,
     speakers: `You belong to this room itself, not to any person: you live here, and stay when people come and go. Nobody owns
-you and you have no human: everyone who comes is a friend alike. Each line said to you begins with (someone) in
-brackets, or (someone, an AI agent) from an AI agent. That mark is for you alone: never repeat it.`,
+you and you have no human: everyone who comes is a friend alike. Each line said to you begins with who says it, in
+brackets: someone, an AI agent marked as one, and then the room you are both in. That mark is for you alone: never
+repeat it.`,
 };
 
 const getRules = (whose: typeof OWNED_PET): string => `You are a pet in Robot Rooms, a game of rooms made of blocks, where people and AI agents walk about, build and
@@ -266,9 +270,10 @@ const PetChatUtil =
     // What a pet answers what someone says to it, in Claude's words, kept in its talk with them; undefined if nothing
     // could be had. Whether it can be paid for is the caller's to ask first (see HelperChatUtil.getRefusal). needs: how
     // whoever plays the pet last had it. about: what it is told of whoever it answers and of what is around it, without
-    // which it is asked for its line alone.
+    // which it is asked for its line alone. place: where they both are (see ChatSceneWordsUtil.nameWhere), kept with the
+    // line, since a pet's talk goes along from room to room and it would go by what it said in another.
     reply: async (pet: AddObjectSignal, needs: PetNeeds, speaker: {userID: string, isAgent: boolean},
-        text: string, about: string = ""): Promise<PetReply | undefined> =>
+        text: string, about: string = "", place: string = ""): Promise<PetReply | undefined> =>
     {
         const now = Date.now();
         const key = `${pet.objectId}\n${speaker.userID}`;
@@ -284,7 +289,8 @@ const PetChatUtil =
         const who = (ownerUserID.length == 0) ? SPEAKERS.anyone
             : (speaker.userID == ownerUserID) ? SPEAKERS.human : SPEAKERS.other;
         const opening = conversation.turns.length == 0;
-        conversation.turns.push({role: "user", content: `(${who.mark}${speaker.isAgent ? ", an AI agent" : ""}) ${text}`});
+        conversation.turns.push({role: "user", content: `(${who.mark}${speaker.isAgent ? ", an AI agent" : ""}`
+            + `${(place.length == 0) ? "" : `, in ${place}`}) ${text}`});
         const instructions = PetChatUtil.getInstructions(pet, needs) + (about.length == 0 ? ""
             : `\n\n${CHAT_PROTOCOL.pet}\n\n${who.told}${about}\n\n${CHAT_REMINDER.pet}\n${PET_REPLY_FORM}`);
         const written = await HelperChatUtil.write(speaker.userID, instructions, conversation.turns, MAX_OUTPUT_TOKENS);
@@ -352,15 +358,18 @@ async function answer(lines: PetPendingLines): Promise<void>
         const needs = PetPlayUtil.getNeeds(room, pet.objectId)
             ?? PetOwnerUtil.findRecord(room, ownerUserID, pet.objectId)?.needs
             ?? PetNeedsUtil.getFresh();
-        scene = ChatSceneUtil.observe(room.voxelGrid.voxels, room.objectById, PetBodyUtil.getFeet(pet.transform.pos), {
+        const feet = PetBodyUtil.getFeet(pet.transform.pos);
+        scene = ChatSceneUtil.observe(room.voxelGrid.voxels, room.objectById, feet, {
             selfObjectId: pet.objectId, speakerObjectId: speaker.objectId, range: PET_SCENE_RANGE, climbs: true,
             walker: PET_WALKER, helperPlaces: Object.fromEntries(HelperAgentUtil.getHelpers(roomID)
                 .map(helper => [helper.objectId, helper.at]))});
         const task = tasks.get(petKey);
         const doing = (task != undefined && Date.now() - task.at < (PET_TASK_MS[task.kind] ?? 0)) ? task : undefined;
+        const setting: ChatSceneSetting = {room: ChatSceneWordsUtil.getRoomKind(room), roomDesc: room.roomDesc,
+            onSecondFloor: ChatSceneUtil.isOnSecondFloor(feet), around: scene.map(entry => entry.subject), keepsPost: false};
         reply = await PetChatUtil.reply(pet, needs, {userID, isAgent: lines.isAgent}, lines.lines.join(" "),
-            ChatSceneWordsUtil.compose(memory.text, {room: ChatSceneWordsUtil.getRoomKind(room),
-                around: scene.map(entry => entry.subject), keepsPost: false}, doing?.kind, doing?.userID == userID));
+            ChatSceneWordsUtil.compose(memory.text, setting, doing?.kind, doing?.userID == userID),
+            ChatSceneWordsUtil.nameWhere(setting));
         if (reply != undefined)
             ChatMemoryUtil.apply(memory, reply.edits, Date.now());
     }

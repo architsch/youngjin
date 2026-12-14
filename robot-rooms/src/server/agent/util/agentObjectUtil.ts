@@ -16,8 +16,9 @@ import ObjectTransform from "../../../shared/object/types/objectTransform";
 import CanvasObjectTypeConfig, {
     CANVAS_IMAGE_SUBFOLDER } from "../../../shared/object/types/objectTypeConfig/canvasObjectTypeConfig";
 import FanObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/fanObjectTypeConfig";
-import { CANNON_FIRE_INTERVAL_SECONDS, CANNON_MAX_RANGE, CANNON_MIN_RANGE,
-    CANNON_SHOTS_IN_A_ROW } from "../../../shared/object/types/objectTypeConfig/cannonObjectTypeConfig";
+import { CANNON_FIRE_INTERVAL_SECONDS, CANNON_INSTALLED_REST_SECONDS, CANNON_MAX_RANGE, CANNON_MIN_RANGE,
+    CANNON_SHOTS_IN_A_ROW,
+    CANNON_SWITCHED_ON_REST_SECONDS } from "../../../shared/object/types/objectTypeConfig/cannonObjectTypeConfig";
 import CannonAimUtil from "../../../shared/object/util/cannonAimUtil";
 import CannonStateUtil from "../../../shared/object/util/cannonStateUtil";
 import { InventoryItemTypeEnumMap } from "../../../shared/inventory/types/inventoryItemType";
@@ -85,12 +86,13 @@ const PET_SCRAP_NOTE = "What is left of a pet that ran out of health, under the 
     + "is still in the way, and a cannon ball bounces off it. Anyone may move it (move_object); only the pet's owner (by) "
     + "or an admin removes it (remove_object).";
 
-const CANNON_NOTE = `A cannon: while on, it waits ${CANNON_FIRE_INTERVAL_SECONDS[0]} to ${CANNON_FIRE_INTERVAL_SECONDS[1]} `
-    + "seconds, then turns after the nearest person until it has pointed a while at one it can fire at (within "
-    + `${CANNON_MAX_RANGE / VOXEL_CELL_SIZE} cells of it, no nearer than ${CANNON_MIN_RANGE / VOXEL_CELL_SIZE}, with `
-    + `nothing between), and fires a ball that way. Once it has fired ${CANNON_SHOTS_IN_A_ROW} since it was switched on, `
-    + "it switches itself off; its last ball fired, it turns to scrap. Anyone may switch it off or on (edit_object "
-    + "with switched_on) or move it, but only an admin may remove it before it is scrap.";
+const CANNON_NOTE = "A cannon: while on, it turns after the nearest person until it has pointed a while at one it can "
+    + `fire at (within ${CANNON_MAX_RANGE / VOXEL_CELL_SIZE} cells of it, no nearer than ${CANNON_MIN_RANGE / VOXEL_CELL_SIZE}, `
+    + `with nothing between), fires a ball that way, and waits ${CANNON_FIRE_INTERVAL_SECONDS.join(" to ")} seconds before it `
+    + `turns again. It first turns ${CANNON_INSTALLED_REST_SECONDS.join(" to ")} seconds after it is set down, and `
+    + `${CANNON_SWITCHED_ON_REST_SECONDS.join(" to ")} after it is switched on. Once it has fired ${CANNON_SHOTS_IN_A_ROW} `
+    + "since it was switched on, it switches itself off; its last ball fired, it turns to scrap. Anyone may switch it off "
+    + "or on (edit_object with switched_on) or move it, but only an admin may remove it before it is scrap.";
 const SCRAP_NOTE = "Scrap: a cannon that has fired its last ball. It does nothing more, but is still in the way, and a "
     + "ball still bounces off it. pointing is the way its fallen barrel lies. Anyone may turn it (edit_object with turn) "
     + "or remove it (remove_object).";

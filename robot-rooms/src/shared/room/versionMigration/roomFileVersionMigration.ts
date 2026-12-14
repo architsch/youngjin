@@ -6,6 +6,9 @@ const prefsConverters: ((prefs: string) => string)[] = [
     RoomPrefsVersionMigration.convertToAtmospherePalette, // version 0 -> 1
 ];
 
+// The first version whose files end with the room's description.
+const FIRST_VERSION_WITH_ROOM_DESC = 2;
+
 const RoomFileVersionMigration =
 {
     // The settings a file of the given version holds, as the latest version reads them.
@@ -15,6 +18,10 @@ const RoomFileVersionMigration =
         for (let version = versionFound; version < prefsConverters.length; ++version)
             converted = prefsConverters[version](converted);
         return converted;
+    },
+    hasRoomDesc: (versionFound: number): boolean =>
+    {
+        return versionFound >= FIRST_VERSION_WITH_ROOM_DESC;
     },
 }
 

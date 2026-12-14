@@ -53,7 +53,7 @@ function backupRoot() { return `${PREFIX}playtest_backup`; }
 // here detects drift — `inspect` and `verify-migration` both measure against these numbers, so a stale
 // one reports migrated rows as outdated and hides real staleness. Bump alongside
 // src/server/db/types/versionMigration/.
-const CURRENT_VERSION = { users: 10, rooms: 9 };
+const CURRENT_VERSION = { users: 10, rooms: 10 };
 
 const ROOM_TYPE_REGULAR = 1;
 
@@ -126,6 +126,7 @@ function buildRoom(version, runID, index, ownerUserID)
     if (version >= 3) row.roomName = "";
     // A soft green ambient and a strong blue head light: colors v6 -> v7 moves to the nearest ones left.
     if (version >= 6) row.prefs = "Pl";
+    if (version >= 10) row.roomDesc = "";
 
     return addLegacyStoredID(row, version, CURRENT_VERSION.rooms, runID);
 }

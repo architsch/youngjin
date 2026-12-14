@@ -21,6 +21,11 @@ const RoomAPIClient =
     {
         return await RestAPI.post(getURL("change_room_prefs"), { data: { prefs, roomID } });
     },
+    // Says what the named room is (see RoomDescUtil): an admin's to do, on the same terms.
+    changeRoomDesc: async (roomDesc: string, roomID: string): Promise<RestAPIResponse> =>
+    {
+        return await RestAPI.post(getURL("change_room_desc"), { data: { roomDesc, roomID } });
+    },
     // Overwrites the named room with a room file (see RoomFile), which only an admin standing in the
     // room may do.
     loadRoomFile: async (file: Blob, roomID: string): Promise<RestAPIResponse> =>

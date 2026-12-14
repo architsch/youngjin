@@ -24,6 +24,7 @@ Block everything else. The Actions runner connects **outbound**, so restricting 
 ## Nginx setup for the VPS
 From the project root, run `npm run nginx:update`. It copies the Nginx configs in `dev/config/` to the VPS, then tests and reloads Nginx (a reload, not a restart, so live connections survive). **No deployment workflow does this**, so a config change reaches the server only when someone runs it.
 - Requests to `/mcp/<key>` stay out of the access log (the `$loggable` map in `nginx_conf.txt`), since an agent's key may be the address's last part: any `access_log` added needs `if=$loggable`.
+- Requests to `/socket.io/` that aren't WebSocket handshakes are refused by Nginx (the `$is_refused_by_sockets` map in `nginx_default.txt`): a build without the fix in `SocketsServer`, a rollback's included, crashes on refusing one itself. While it stands, browsers can't fall back to Socket.IO's polling.
 - Nginx's per-IP `limit_req` covers `/mcp` too, so raising the app's own agent limit (`RateLimitUtil`) alone gains nothing.
 
 ## DNS/SSL setup for the VPS

@@ -1,5 +1,6 @@
 import Vec3 from "../../math/types/vec3";
-import { MAX_ROOM_X, MAX_ROOM_Z, VOXEL_CELL_SIZE } from "../../system/sharedConstants";
+import { COLLISION_LAYER_HEIGHT, MAX_ROOM_X, MAX_ROOM_Z, STOREY_FLOOR_COLLISION_LAYER,
+    VOXEL_CELL_SIZE } from "../../system/sharedConstants";
 import Voxel from "../../voxel/types/voxel";
 import VoxelVertex from "../../voxel/types/voxelVertex";
 import VoxelWalker from "../../voxel/types/voxelWalker";
@@ -122,6 +123,11 @@ const ChatSceneUtil =
             return CHAT_DOOR_TO_WEB_PAGE;
         const roomID = DoorObjectTypeConfig.util.getDestinationRoomId(door);
         return (roomID == door.roomID) ? "" : roomID;
+    },
+    // Whether feet stand on the second of a room's two floors: over the middle of the slab between them.
+    isOnSecondFloor: (feet: Vec3): boolean =>
+    {
+        return feet.y > (STOREY_FLOOR_COLLISION_LAYER + 0.5) * COLLISION_LAYER_HEIGHT;
     },
     // What an answer has its speaker do, about the entry of that number in the scene it was asked with (from 1), if it
     // is about one within its reach; undefined where it needs one and names none. Going to someone who may move is

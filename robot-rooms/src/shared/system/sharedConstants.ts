@@ -88,6 +88,9 @@ export const ATMOSPHERE_COLOR_PALETTE_NAME = "Atmosphere";
 // Firestore's document id limit (bounds a door's destination id).
 export const DOCUMENT_ID_MAX_LENGTH = 1500;
 
+// In code points: what an admin says a room is (see RoomDescUtil).
+export const ROOM_DESC_MAX_LENGTH = 200;
+
 // Reserved room id meaning "a hub, chosen by the balancer" (see RoomPickerUtil), usable in URLs and
 // door destinations. No real room id matches it.
 export const HUB_ROOM_ID_KEYWORD = "hub";

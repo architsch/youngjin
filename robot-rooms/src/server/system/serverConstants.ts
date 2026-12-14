@@ -154,11 +154,6 @@ export const USER_BUDGETS: {[kind in UserBudgetKind]: {capacity: number, refillP
     agentActions: {capacity: 15, refillPerSecond: 0.5},
 };
 
-// Rooms
-
-// The live server's Main Hub, whose second floor has the doors to the guest rooms (see RoomPickerUtil.getMainHubRoomID).
-export const MAIN_HUB_ROOM_ID = "GxgXHxppWFCcVAIZ6DBQ";
-
 // SSG (the generator of the game's static content: its error pages and the assets it loads from the site)
 
 // Relative to the working directory, as the two below are: the site's folder lies beside this project, not inside it.

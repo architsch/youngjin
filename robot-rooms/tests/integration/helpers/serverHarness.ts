@@ -15,7 +15,7 @@ import { RoomType, RoomTypeEnumMap } from "../../../src/shared/room/types/roomTy
 // vi.mock factories are hoisted and can't close over module scope, hence vi.hoisted.
 
 const _roomStore = vi.hoisted(() => {
-    const store: { [roomID: string]: { room: any; ownerUserID: string; ownerUserName: string; roomType: number; texturePackPath: string; prefs: string } } = {};
+    const store: { [roomID: string]: { room: any; ownerUserID: string; ownerUserName: string; roomType: number; texturePackPath: string; prefs: string; roomDesc: string } } = {};
     return store;
 });
 
@@ -72,6 +72,7 @@ vi.mock("../../../src/server/db/util/dbRoomUtil", () => ({
                 ownerUserName: entry.ownerUserName,
                 texturePackPath: entry.texturePackPath,
                 prefs: entry.prefs,
+                roomDesc: entry.roomDesc,
             };
         }),
         saveRoomContent: vi.fn(async () => {
@@ -91,7 +92,7 @@ vi.mock("../../../src/server/db/util/dbRoomUtil", () => ({
             room.ownerUserID = ownerUserID;
             room.ownerUserName = ownerUserName;
             _roomStore[roomID] = { room, ownerUserID, ownerUserName, roomType,
-                texturePackPath: room.texturePackPath, prefs: room.prefs };
+                texturePackPath: room.texturePackPath, prefs: room.prefs, roomDesc: room.roomDesc };
             return { success: true, data: [{ id: roomID }] };
         }),
         deleteRoom: vi.fn(async () => true),
@@ -105,13 +106,23 @@ vi.mock("../../../src/server/db/util/dbRoomUtil", () => ({
             }
             return true;
         }),
-        changeRoomSettings: vi.fn(async (room: any, newTexturePackPath: string, newPrefs: string) => {
+        changeRoomDesc: vi.fn(async (room: any, newRoomDesc: string) => {
+            const entry = _roomStore[room.id];
+            if (entry)
+            {
+                entry.roomDesc = newRoomDesc;
+                entry.room.roomDesc = newRoomDesc;
+            }
+            return true;
+        }),
+        changeRoomSettings: vi.fn(async (room: any, newTexturePackPath: string, newPrefs: string, newRoomDesc: string) => {
             if (_latencyConfig.enabled) await _randomDelay();
             const entry = _roomStore[room.id];
             if (entry)
             {
                 entry.texturePackPath = newTexturePackPath;
                 entry.prefs = newPrefs;
+                entry.roomDesc = newRoomDesc;
             }
             return true;
         }),
@@ -127,7 +138,7 @@ vi.mock("../../../src/server/db/util/dbSearchUtil", () => ({
                 data: Object.entries(_roomStore)
                     .filter(([, entry]) => entry.roomType === roomType)
                     .map(([roomID, entry]) => ({ id: roomID, roomType: entry.roomType,
-                        prefs: entry.prefs })),
+                        prefs: entry.prefs, roomDesc: entry.roomDesc })),
             })),
             withRoomNameAndType: vi.fn(async (roomName: string, roomType: number) => ({
                 success: true,
@@ -396,6 +407,7 @@ function syncRoomStore(): void
             roomType: v.roomType,
             texturePackPath: v.texturePackPath,
             prefs: v.prefs,
+            roomDesc: v.roomDesc,
         };
     }
 }
@@ -450,6 +462,8 @@ export const harness = {
 
         for (const hubID in HubRoomUtil.initialJoinPriorityByHubRoomID)
             delete HubRoomUtil.initialJoinPriorityByHubRoomID[hubID];
+        for (const hubID in HubRoomUtil.roomDescByHubRoomID)
+            delete HubRoomUtil.roomDescByHubRoomID[hubID];
         // Users' ids come round again from test to test.
         UserBudgetUtil.budgetsByUserID.clear();
         PlayerMessageExpiryUtil.expiresAtByUserID.clear();
@@ -498,6 +512,7 @@ export const harness = {
             syncRoomStore();
         }
         HubRoomUtil.registerHub(hubID, room.prefs);
+        HubRoomUtil.describeHub(hubID, room.roomDesc);
         return room;
     },
 
@@ -508,6 +523,12 @@ export const harness = {
         const prefs = RoomPrefsUtil.decode(room.prefs);
         prefs.initialJoinPriority = initialJoinPriority;
         return await ServerRoomManager.changeRoomPrefs(room, RoomPrefsUtil.encode(prefs));
+    },
+
+    /** An admin describing a room, along the path the room API takes. */
+    async describeRoom(roomID: string, roomDesc: string): Promise<boolean>
+    {
+        return await ServerRoomManager.changeRoomDesc(roomStore[roomID].room, roomDesc);
     },
 
     /** Simulates a socket connection; returns the user's context. */

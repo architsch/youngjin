@@ -11,4 +11,5 @@ export default interface DBRoom extends DBRow
     ownerUserName: string;
     texturePackPath: string;
     prefs: string; // The room's atmosphere, as a handful of characters (see RoomPrefsUtil).
+    roomDesc: string; // What the room is, in an admin's words (see RoomDescUtil).
 }

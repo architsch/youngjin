@@ -26,9 +26,11 @@ export { CANVAS_IMAGE_SUBFOLDER } from "./src/shared/object/types/objectTypeConf
 export { UserTypeEnumMap } from "./src/shared/user/types/userType";
 export { CHAT_ROOM_KINDS } from "./src/server/agent/types/chatRoomKind";
 export { default as HubRoomUtil } from "./src/server/room/util/hubRoomUtil";
-export { MAIN_HUB_ROOM_ID } from "./src/server/system/serverConstants";`;
-// A hub the Main Hub's doors lead to, and a room a player made, as a door may lead to either.
+export { ROOM_MARK_WORDS } from "./src/shared/room/util/roomDescUtil";`;
+// The Main Hub, the hubs its doors lead to (a guest room and a maze), and a room a player made, as a door may lead to any.
+const MAIN_HUB_ID = "sampleMainHubAAAAAAA";
 const GUEST_HUB_ID = "sampleGuestHubAAAAAA";
+const MAZE_HUB_ID = "sampleMazeHubAAAAAAA";
 const PLAYERS_ROOM_ID = "samplePlayersRoomAAA";
 
 // The source a sampler asks for (as the lines of a module that exports it), with what they all need, as one module.
@@ -75,33 +77,45 @@ function standIn(m, visitors)
     return rows;
 }
 
-// The hubs, as the server registers them as it starts: the Main Hub, and a guest room its doors lead to.
-function registerHubs(m)
+// The hubs, as the server registers them as it starts, each described as an admin would: the Main Hub and the guest room
+// by the words that mark them alone, and the maze as mazeDesc says ("" for a room nobody has described).
+function registerHubs(m, mazeDesc)
 {
-    for (const hubID of [m.MAIN_HUB_ROOM_ID, GUEST_HUB_ID])
+    const descs = {[MAIN_HUB_ID]: m.ROOM_MARK_WORDS.mainHub, [GUEST_HUB_ID]: m.ROOM_MARK_WORDS.guestRoom,
+        [MAZE_HUB_ID]: mazeDesc};
+    for (const [hubID, roomDesc] of Object.entries(descs))
+    {
         m.HubRoomUtil.registerHub(hubID, "");
+        m.HubRoomUtil.describeHub(hubID, roomDesc);
+    }
 }
 
 // A made-up room around whoever answers, as whoever plays it would describe it (see ChatSceneUtil), in the order it
 // would: within its reach, a painting and a purple lamp, as the picture map and the light palette have them, a door to a
-// room a player made, someone's pet, a helper, a person and a few places; and beyond it, someone upstairs. hubDoor: a
-// door to the Main Hub within its reach ("near"), beyond it ("far"), or none ("none"). stays: for one that keeps to its
-// post, all of it beyond its reach, and no place. Each with a stand-in for where it is, for what an answer does about
-// it to be worked out (see ChatSceneUtil.toTask).
-function makeScene(m, {hubDoor = "near", stays = false} = {})
+// room a player made, someone's pet, a helper, a person and a few places; and beyond it, someone on another floor. room: the
+// kind of room it is (see ChatRoomKind); the Main Hub also has its doors to a maze and, on the second floor, to a guest
+// room. hubDoor: a door to the Main Hub within its reach ("near"), beyond it ("far"), or none ("none"). stays: for one
+// that keeps to its post, all of it beyond its reach, and no place. mazeDesc: how the maze is described. onSecondFloor:
+// where it stands, and all that is not told as on another floor, as anyone may in the Main Hub. Each with a stand-in for
+// where it is, for what an answer does about it to be worked out (see ChatSceneUtil.toTask).
+function makeScene(m, {room = "mainHub", hubDoor = "near", stays = false, mazeDesc = "", onSecondFloor = false} = {})
 {
-    registerHubs(m);
+    registerHubs(m, mazeDesc);
     const painting = pictureManifest.images.find(picture => !picture.disabled
         && picture.path.startsWith(`${m.CANVAS_IMAGE_SUBFOLDER}/`)
         && m.HelperRemarkUtil.describe({objectType: "Canvas", picture: picture.path})?.kind == "art");
     const purple = [...Array(64).keys()].find(color =>
         m.HelperRemarkUtil.describe({objectType: "Lamp", color})?.name == "the purple lamp");
-    const mainHubDoor = {objectType: "Door", text: "Main Hub", leadsTo: m.MAIN_HUB_ROOM_ID,
+    const mainHubDoor = {objectType: "Door", text: "Main Hub", leadsTo: MAIN_HUB_ID,
         distance: (hubDoor == "near") ? 8 : 26, floors: 0};
     const withinReach = [
         ...(painting == undefined ? [] : [{objectType: "Canvas", picture: painting.path, distance: 9, floors: 0}]),
         ...(purple == undefined ? [] : [{objectType: "Lamp", color: purple, distance: 14, floors: 0}]),
         {objectType: "Door", text: "Library", leadsTo: PLAYERS_ROOM_ID, distance: 6, floors: 0},
+        ...(room == "mainHub" ? [
+            {objectType: "Door", text: "Maze", leadsTo: MAZE_HUB_ID, distance: 10, floors: onSecondFloor ? -1 : 0},
+            {objectType: "Door", text: "Guest Room 1", leadsTo: GUEST_HUB_ID, distance: 13, floors: onSecondFloor ? 0 : 1},
+        ] : []),
         ...(hubDoor == "near" ? [mainHubDoor] : []),
         {objectType: "Pet", name: "Husky", tie: "othersPet", ownerName: "Bob", distance: 5, floors: 0},
         {objectType: "Npc", name: "Mira", distance: 12, floors: 0},
@@ -110,14 +124,27 @@ function makeScene(m, {hubDoor = "near", stays = false} = {})
     const places = [
         {objectType: "Place", place: "nook", distance: 11, floors: 0},
         {objectType: "Place", place: "open", distance: 4, floors: 0},
-        {objectType: "Place", place: "floor", distance: 15, floors: 1},
+        {objectType: "Place", place: "floor", distance: 15, floors: onSecondFloor ? -1 : 1},
     ];
     const beyondReach = [...(hubDoor == "far" ? [mainHubDoor] : []),
-        {objectType: "Player", name: "Ann", distance: 20, floors: 1}];
+        {objectType: "Player", name: "Ann", distance: 20, floors: onSecondFloor ? -1 : 1}];
     const subjects = stays ? [...withinReach, ...beyondReach].map(subject => ({...subject, outOfReach: true}))
         : [...withinReach, ...places, ...beyondReach.map(subject => ({...subject, outOfReach: true}))];
     return subjects.map((subject, index) => ({subject, objectId: `sample-${index}`, at: {x: 0, y: 0, z: 0},
         moves: MOVERS.includes(subject.objectType)}));
+}
+
+// How an admin describes the room whoever answers is in, as a sampler's --desc gives it: by default, by the words that
+// mark it as what --in names, if any do (see RoomDescUtil).
+function roomDescOf(m, args, room)
+{
+    return args.find(arg => arg.startsWith("--desc="))?.slice("--desc=".length) ?? m.ROOM_MARK_WORDS[room] ?? "";
+}
+
+// How the maze the Main Hub has a door to is described, as a sampler's --mazeDesc gives it: not at all by default.
+function mazeDescOf(args)
+{
+    return args.find(arg => arg.startsWith("--mazeDesc="))?.slice("--mazeDesc=".length) ?? "";
 }
 
 // The kind of room a sampler's --in names (see ChatRoomKind), the Main Hub by default.
@@ -199,5 +226,5 @@ async function printRemembered(rows, userID)
         `  [${key}]\n${text.split("\n").map(kept => `    ${kept}`).join("\n")}`).join("\n") || "  (nothing)"}`);
 }
 
-module.exports = { load, standIn, makeScene, roomKindOf, hubDoorOf, watchModel, printTold, printRaw, printParts,
-    printRemembered };
+module.exports = { load, standIn, makeScene, roomKindOf, roomDescOf, mazeDescOf, hubDoorOf, watchModel, printTold,
+    printRaw, printParts, printRemembered };

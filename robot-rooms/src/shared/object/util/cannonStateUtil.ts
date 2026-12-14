@@ -6,7 +6,7 @@ import CannonAim from "../types/cannonAim";
 import CannonState from "../types/cannonState";
 import { CannonPhaseEnumMap } from "../types/cannonPhase";
 import { ObjectMetadataKeyEnumMap } from "../types/objectMetadataKey";
-import { CANNON_BALL_COUNT, CANNON_MAX_PITCH, CANNON_MIN_PITCH, CANNON_REST_SECONDS,
+import { CANNON_BALL_COUNT, CANNON_INSTALLED_REST_SECONDS, CANNON_MAX_PITCH, CANNON_MIN_PITCH,
     CANNON_SHOTS_IN_A_ROW } from "../types/objectTypeConfig/cannonObjectTypeConfig";
 import CannonAimUtil from "./cannonAimUtil";
 
@@ -36,8 +36,9 @@ export const MAX_VALUE_LENGTH = 128;
 const phases = Object.values(CannonPhaseEnumMap);
 
 // Encodes and decodes a cannon's state. Decoding is total, so any string (including "") is a valid value: by default
-// a cannon just installed, switched on, with all its balls. The key's first character is its user's to set, and the
-// rest the server's (see merge), which a cannon ball's state shares the key under (see CannonBallStateUtil).
+// a cannon just installed, switched on, with all its balls, and the shortest rest the server may pick for one (see
+// CannonUtil). The key's first character is its user's to set, and the rest the server's (see merge), which a cannon
+// ball's state shares the key under (see CannonBallStateUtil).
 const CannonStateUtil =
 {
     decode: (state: string): CannonState =>
@@ -53,7 +54,7 @@ const CannonStateUtil =
                     CANNON_MAX_PITCH, DEFAULT_PITCH),
             },
             timeLeft: StringUtil.convertVisibleASCIIPairToNumber(state, TIME_CHAR_INDEX, 0, MAX_TIME_LEFT,
-                CANNON_REST_SECONDS),
+                CANNON_INSTALLED_REST_SECONDS[0]),
             shotsInARow: Math.min(CANNON_SHOTS_IN_A_ROW, StringUtil.convertVisibleASCIIToRawNumber(state, SHOTS_CHAR_INDEX, 0)),
         };
     },

@@ -37,9 +37,10 @@ const RoomGenerationUtil =
         ownerUserID: string = "", ownerUserName: string = ""): Room =>
     {
         // Atmosphere is written explicitly (the documented defaults) rather than left empty, including
-        // tuned cloud values at zero opacity (see @docs/graphics/lighting.md).
+        // tuned cloud values at zero opacity (see @docs/graphics/lighting.md). What the room is, is an admin's to say
+        // (see RoomDescUtil).
         const room = new Room(undefined, roomName, roomType, ownerUserID, ownerUserName,
-            "", RoomPrefsUtil.getDefaultPrefsString(),
+            "", RoomPrefsUtil.getDefaultPrefsString(), "" /*roomDesc*/,
             new VoxelGrid([], new VoxelQuadsRuntimeMemory()), new ObjectGroup([]));
         RoomGenerationUtil.generateRoomContent(room);
         return room;

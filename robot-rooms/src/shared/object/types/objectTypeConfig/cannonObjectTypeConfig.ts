@@ -23,10 +23,10 @@ import ObjectTypeConfig from "./objectTypeConfig";
 // switched on, after which it switches itself off.
 export const CANNON_BALL_COUNT = 20;
 export const CANNON_SHOTS_IN_A_ROW = 4;
-// How long a cannon rests once installed or switched on, before anything else, in seconds; then how long it waits,
-// as after each shot, before it turns to someone, a while picked at random between the two; and how long it stands
-// aimed before it fires.
-export const CANNON_REST_SECONDS = 2;
+// How long a cannon keeps still before it turns to someone, in seconds, a while picked at random between the two: once
+// installed, once switched on, and after each shot. Then how long it stands aimed before it fires.
+export const CANNON_INSTALLED_REST_SECONDS = [4, 5];
+export const CANNON_SWITCHED_ON_REST_SECONDS = [1, 2];
 export const CANNON_FIRE_INTERVAL_SECONDS = [6, 10];
 export const CANNON_READY_SECONDS = 0.5;
 // Whom it fires at: the nearest player, if no farther from its pivot than this nor nearer than this, in world units.

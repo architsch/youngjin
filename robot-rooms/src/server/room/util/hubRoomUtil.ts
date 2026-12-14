@@ -6,13 +6,15 @@ import ServerRoomManager from "../serverRoomManager";
 
 let pendingHubCreation: Promise<string> | undefined = undefined;
 
-// Every hub's join priority, by room ID: all that balancing needs of a hub that isn't loaded (see
-// RoomPickerUtil).
+// Every hub's join priority and description, by room ID: all that balancing (see RoomPickerUtil), and telling where a door
+// leads (see ChatSceneWordsUtil), need of a hub that isn't loaded.
 const initialJoinPriorityByHubRoomID: {[hubRoomID: string]: number} = {};
+const roomDescByHubRoomID: {[hubRoomID: string]: string} = {};
 
 const HubRoomUtil =
 {
     initialJoinPriorityByHubRoomID,
+    roomDescByHubRoomID,
     setupHubs: async () =>
     {
         // Look up the hubs in the DB.
@@ -28,7 +30,10 @@ const HubRoomUtil =
             if (!dataEntry.id)
                 console.error(`HubRoomUtil :: Hub ID is undefined.`);
             else
+            {
                 HubRoomUtil.registerHub(dataEntry.id, dataEntry.prefs);
+                HubRoomUtil.describeHub(dataEntry.id, dataEntry.roomDesc);
+            }
         }
 
         // Ensure at least one hub exists, so balancing always has somewhere to send an arrival.
@@ -39,6 +44,10 @@ const HubRoomUtil =
     registerHub: (hubRoomID: string, prefs: string) =>
     {
         initialJoinPriorityByHubRoomID[hubRoomID] = RoomPrefsUtil.decode(prefs).initialJoinPriority;
+    },
+    describeHub: (hubRoomID: string, roomDesc: string) =>
+    {
+        roomDescByHubRoomID[hubRoomID] = roomDesc;
     },
     // Creates and preloads a hub; returns its ID or "". Concurrent callers share one creation.
     createHub: async (): Promise<string> =>
@@ -77,6 +86,7 @@ async function _createHub(): Promise<string>
 
     // Registered from the loaded room, so the priority is the one generation chose for it.
     HubRoomUtil.registerHub(roomID, roomRuntimeMemory.room.prefs);
+    HubRoomUtil.describeHub(roomID, roomRuntimeMemory.room.roomDesc);
     return roomID;
 }
 

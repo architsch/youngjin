@@ -18,7 +18,7 @@ Capacity checks and registration are separated by async work, so a burst of join
 `RoomPickerUtil` decides where the user goes, and `ServerRoomManager` decides whether they may enter. When the user names no room, the picker takes the URL room, then the last room, then the hub balancer. The `hub` keyword (in a URL or on a door) goes straight to the balancer. Where the user lands inside the room is decided by its doors ([room_entrance.md](../geometry/room_entrance.md)).
 
 ## Picking a hub
-`HubRoomUtil` keeps every hub's id and join priority, so balancing needs neither a DB query nor the hubs themselves. Almost-full hubs are excluded, then:
+`HubRoomUtil` keeps every hub's id and join priority, so balancing needs neither a DB query nor the hubs themselves (and its description, which tells where a door leads: see [ai_chat.md](../gameplay/ai_chat.md#what-is-around-it)). Almost-full hubs are excluded, then:
 - **All over-populated** (or no hubs at all): a new hub is created. Concurrent callers share a single creation. If creation fails, the user goes to the emptiest hub that still accepts players.
 
   ![Over-Populated Hub Logic](figures/over_populated_room_logic.jpg)

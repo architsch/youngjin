@@ -136,7 +136,7 @@ describe("door permissions", () => {
     it("lets anyone manage doors in the sandbox, but nobody in any other single-player room", () => {
         // The sandbox's player is its superuser, so door tools can be tried without a hub.
         const singlePlayerRoom = (name: string) => new Room(name, name, RoomTypeEnumMap.SinglePlayer, "", "",
-            "default", "", new VoxelGrid([], new VoxelQuadsRuntimeMemory()), new ObjectGroup([]));
+            "default", "", "", new VoxelGrid([], new VoxelQuadsRuntimeMemory()), new ObjectGroup([]));
         const sandbox = singlePlayerRoom(SANDBOX_SINGLE_PLAYER_MODE);
         const tutorial = singlePlayerRoom(TUTORIAL_SINGLE_PLAYER_MODE);
         const canRemoveDoor = (user: User, room: Room) =>

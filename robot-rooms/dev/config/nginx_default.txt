@@ -15,6 +15,18 @@ map $http_accept_encoding $br_ok {
     "~*\bbr\b"  1;
 }
 
+# The game comes to the sockets' address by WebSocket alone. Anything else there (a handshake whose Upgrade header some
+# web filter took out, a scanner, a bot) is refused here, as a build without the fix in SocketsServer (a rollback's, say)
+# crashes on it. To let browsers fall back to polling, take this out.
+map $request_uri $is_socket_address {
+    default             0;
+    "~^/socket\.io/"    1;
+}
+map $http_upgrade $is_refused_by_sockets {
+    default             $is_socket_address;
+    "~*^websocket$"     0;
+}
+
 # Live server
 server {
     listen 80;
@@ -32,6 +44,7 @@ server {
 
     # Browsers still remember a redirect from http:// that doubled the first slash.
     if ($request_uri ~ "^//+(.*)$") { return 301 https://app.thingspool.net/$1; }
+    if ($is_refused_by_sockets) { return 400; }
 
     # Rate limiting — allow short bursts (up to 10 queued) but enforce 5 req/s average per IP.
     # Returns 429 Too Many Requests when exceeded.
@@ -131,6 +144,7 @@ server {
     ssl_certificate_key /etc/letsencrypt/live/staging.thingspool.net/privkey.pem;
 
     if ($request_uri ~ "^//+(.*)$") { return 301 https://staging.thingspool.net/$1; }
+    if ($is_refused_by_sockets) { return 400; }
 
     # Rate limiting — allow short bursts (up to 10 queued) but enforce 5 req/s average per IP.
     # Returns 429 Too Many Requests when exceeded.

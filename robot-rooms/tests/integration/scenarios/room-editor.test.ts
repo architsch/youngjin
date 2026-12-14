@@ -210,7 +210,7 @@ const hubRoom = () => createTestRoom("hub", "Hub", RoomTypeEnumMap.Hub);
 
 // A single-player room as the server sends one: who it is, with nothing in it (see ServerRoomManager).
 const editorRoom = () => new Room(EDITOR, EDITOR, RoomTypeEnumMap.SinglePlayer, "", "", "",
-    RoomPrefsUtil.getDefaultPrefsString(), new VoxelGrid([], new VoxelQuadsRuntimeMemory()), new ObjectGroup([]));
+    RoomPrefsUtil.getDefaultPrefsString(), "", new VoxelGrid([], new VoxelQuadsRuntimeMemory()), new ObjectGroup([]));
 
 /** Has the server send the room, and the client do what it will with it. */
 async function arrive(room: Room): Promise<void>
@@ -536,7 +536,7 @@ describe("the debug panel, which only a line of chat opens", () => {
 
     it("is had in the room editor, which needs its commands, and in no other single-player room", () => {
         const mode = new Room("a-mode", "A Mode", RoomTypeEnumMap.SinglePlayer, "", "", "default",
-            RoomPrefsUtil.getDefaultPrefsString(), new VoxelGrid([], new VoxelQuadsRuntimeMemory()), new ObjectGroup([]));
+            RoomPrefsUtil.getDefaultPrefsString(), "", new VoxelGrid([], new VoxelQuadsRuntimeMemory()), new ObjectGroup([]));
         expect(DebugPanelUtil.isAvailable(editorRoom())).toBe(true);
         expect(DebugPanelUtil.isAvailable(mode)).toBe(false);
         expect(DebugPanelUtil.isAvailable(undefined)).toBe(false);

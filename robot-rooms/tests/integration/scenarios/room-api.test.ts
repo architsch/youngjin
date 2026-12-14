@@ -1,6 +1,6 @@
 /**
  * Integration tests: room API routes (/create_room, /change_room_texture, /change_room_prefs,
- * /load_room_file), called directly with mock Express objects and a mocked DB.
+ * /change_room_desc, /load_room_file), called directly with mock Express objects and a mocked DB.
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
@@ -18,6 +18,7 @@ const mockGetRoomContent = vi.fn();
 const mockGetDBRoom = vi.fn();
 const mockChangeRoomTexturePackPath = vi.fn();
 const mockChangeRoomPrefs = vi.fn();
+const mockChangeRoomDesc = vi.fn();
 const mockLoadRoomFile = vi.fn();
 const mockSearchUsersWithUserName = vi.fn();
 
@@ -84,6 +85,7 @@ vi.mock("../../../src/server/room/serverRoomManager", () => ({
             mockChangeRoomPrefs(_room, _prefs);
             return true;
         }),
+        changeRoomDesc: (...args: any[]) => mockChangeRoomDesc(...args),
         currentRoomIDByUserID: mockRoomManagerState.currentRoomIDByUserID,
         roomRuntimeMemories: mockRoomManagerState.roomRuntimeMemories,
         loadRoomFile: (...args: any[]) => mockLoadRoomFile(...args),
@@ -477,6 +479,91 @@ describe("room API: change room lighting (Scenario 10)", () => {
 
         expect(res.statusCode).toBe(403);
         expect(mockChangeRoomPrefs).not.toHaveBeenCalled();
+    });
+});
+
+describe("room API: describe a room", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        vi.spyOn(console, "log").mockImplementation(() => {});
+        mockChangeRoomDesc.mockResolvedValue(true);
+    });
+
+    const HUB = { id: "some-hub", roomType: RoomTypeEnumMap.Hub, ownerUserID: "" };
+
+    // Somebody's request to describe a room, who owns "my-room".
+    async function describeRoom(userType: number, dbRoom: {id: string, roomType: number, ownerUserID: string}, body: any)
+    {
+        const user = new User("user-1", "Someone", userType, "s@test.com", "", "", "my-room");
+        mockFindUserById.mockResolvedValue({
+            id: user.id, userName: user.userName, userType, email: user.email,
+            singlePlayerMode: "", lastRoomID: "", ownedRoomID: user.ownedRoomID,
+        });
+        mockGetDBRoom.mockResolvedValue(dbRoom);
+        mockGetRoomContent.mockResolvedValue({ id: dbRoom.id, roomDesc: "As it was." });
+        return await callRoute("post", "/change_room_desc", user, body);
+    }
+
+    it("an admin can describe a hub, in whatever words, for the manager to make fit, and take its description away", async () => {
+        for (const roomDesc of ["  A guest room,\n\nopen to all. ", ""])
+        {
+            mockChangeRoomDesc.mockClear();
+            const res = await describeRoom(UserTypeEnumMap.Admin, HUB, { roomDesc, roomID: HUB.id });
+
+            expect(res.statusCode).toBe(200);
+            expect(mockChangeRoomDesc).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: HUB.id }), roomDesc);
+        }
+    });
+
+    it("an admin can describe his own room, and nobody else's private one", async () => {
+        const body = { roomDesc: "Mine.", roomID: "my-room" };
+
+        const own = await describeRoom(UserTypeEnumMap.Admin,
+            { id: "my-room", roomType: RoomTypeEnumMap.Regular, ownerUserID: "user-1" }, body);
+        expect(own.statusCode).toBe(200);
+        expect(mockChangeRoomDesc).toHaveBeenCalledOnce();
+
+        const theirs = await describeRoom(UserTypeEnumMap.Admin,
+            { id: "their-room", roomType: RoomTypeEnumMap.Regular, ownerUserID: "user-2" }, {...body, roomID: "their-room"});
+        expect(theirs.statusCode).toBe(403);
+        expect(mockChangeRoomDesc).toHaveBeenCalledOnce();
+    });
+
+    it("nobody else can describe a room, be it their own", async () => {
+        const ownRoom = { id: "my-room", roomType: RoomTypeEnumMap.Regular, ownerUserID: "user-1" };
+        for (const userType of [UserTypeEnumMap.Member, UserTypeEnumMap.Guest, UserTypeEnumMap.Agent])
+        {
+            for (const dbRoom of [ownRoom, HUB])
+            {
+                const res = await describeRoom(userType, dbRoom, { roomDesc: "guest room", roomID: dbRoom.id });
+                expect(res.statusCode).toBe(403);
+            }
+        }
+        expect(mockChangeRoomDesc).not.toHaveBeenCalled();
+    });
+
+    it("request that names no room, or gives no text, is rejected", async () => {
+        const unnamed = await describeRoom(UserTypeEnumMap.Admin, HUB, { roomDesc: "guest room" });
+        expect(unnamed.statusCode).toBe(400);
+        expect(unnamed.body).toContain("roomID");
+
+        for (const roomDesc of [undefined, null, 7, ["guest room"], { text: "guest room" }])
+        {
+            const res = await describeRoom(UserTypeEnumMap.Admin, HUB, { roomDesc, roomID: HUB.id });
+            expect(res.statusCode).toBe(400);
+            expect(res.body).toContain("roomDesc");
+        }
+        expect(mockChangeRoomDesc).not.toHaveBeenCalled();
+    });
+
+    it("reports a description the server could not store", async () => {
+        mockChangeRoomDesc.mockResolvedValue(false);
+
+        const res = await describeRoom(UserTypeEnumMap.Admin, HUB, { roomDesc: "guest room", roomID: HUB.id });
+
+        expect(res.statusCode).toBe(500);
     });
 });
 

@@ -70,6 +70,7 @@ const SOURCE_TEXTURE_PACK_PATH = "garden";
 const SOURCE_INITIAL_JOIN_PRIORITY = 7;
 const SOURCE_PREFS = RoomPrefsUtil.encode({...RoomPrefsUtil.decode(""),
     fogNearStep: 10, fogFarStep: 40, initialJoinPriority: SOURCE_INITIAL_JOIN_PRIORITY});
+const SOURCE_DESC = "A maze: überall Wände, built for the fun of it.";
 const SOURCE_ZONE_ID = "a-zone";
 const SOURCE_ZONE = {rowMin: 2, rowMax: 6, colMin: 2, colMax: 6, collisionLayerMin: 0, collisionLayerMax: 3};
 const SOURCE_ZONE_USER_NAME = "a-friend";
@@ -84,6 +85,7 @@ function makeSourceRoom(): Room
 {
     const room = createTestRoom("source", "", RoomTypeEnumMap.Hub, "", "", SOURCE_TEXTURE_PACK_PATH);
     room.prefs = SOURCE_PREFS;
+    room.roomDesc = SOURCE_DESC;
     VoxelUpdateUtil.addVoxelBlock(undefined, room.voxelGrid.voxels,
         VoxelQueryUtil.getFirstVoxelQuadIndexInLayer(SOURCE_BLOCK.row, SOURCE_BLOCK.col, COLLISION_LAYER_MIN),
         new Array<number>(NUM_VOXEL_QUADS_PER_COLLISION_LAYER).fill(5));
@@ -182,10 +184,11 @@ describe("room file: the stored format", () => {
         const room = makeSourceRoom();
 
         expect(Array.from(toBytes(RoomFile.fromRoom(room)))).toEqual(Array.from(concat(
-            encodeString(SIGNATURE).slice(0, -1), [1],
+            encodeString(SIGNATURE).slice(0, -1), [2],
             encodeStoredContent(room),
             encodeString(SOURCE_TEXTURE_PACK_PATH),
-            encodeString(SOURCE_PREFS))));
+            encodeString(SOURCE_PREFS),
+            encodeString(SOURCE_DESC))));
     });
 
     it("comes back as it was written", () => {
@@ -194,6 +197,7 @@ describe("room file: the stored format", () => {
 
         expect(roomFile.texturePackPath).toBe(SOURCE_TEXTURE_PACK_PATH);
         expect(roomFile.prefs).toBe(SOURCE_PREFS);
+        expect(roomFile.roomDesc).toBe(SOURCE_DESC);
         expectSourceZoneIn(roomFile.objectGroup);
         expect(isBlockSolid(roomFile.voxelGrid, SOURCE_BLOCK.row, SOURCE_BLOCK.col, COLLISION_LAYER_MIN)).toBe(true);
         expect(roomFile.objectGroup.objectById[SOURCE_LABEL_ID].metadata[ObjectMetadataKeyEnumMap.Label].str)
@@ -287,6 +291,19 @@ describe("room file: the stored format", () => {
         const rewritten = fromBytes(toBytes(roomFile));
         expect(rewritten.voxelGrid.sourceFormatVersion).toBe(VoxelGrid.latestFormatVersion);
         expect(rewritten.objectGroup.sourceFormatVersion).toBe(ObjectGroup.latestFormatVersion);
+    });
+
+    it("reads a file from before rooms were described, as one of a room nobody has described", () => {
+        const room = makeSourceRoom();
+        const roomFile = fromBytes(concat(
+            encodeString(SIGNATURE).slice(0, -1), [1],
+            encodeStoredContent(room),
+            encodeString(SOURCE_TEXTURE_PACK_PATH),
+            encodeString(SOURCE_PREFS)));
+
+        expect(roomFile.prefs).toBe(SOURCE_PREFS);
+        expect(roomFile.roomDesc).toBe("");
+        expect(fromBytes(toBytes(roomFile)).roomDesc).toBe("");
     });
 
     it("carries the settings of a file from before the air's palette changed over to it", () => {
@@ -504,6 +521,49 @@ describe("room file: loading one over a live room", () => {
         expect(harness.HubRoomUtil.initialJoinPriorityByHubRoomID[HUB]).toBe(HUB_INITIAL_JOIN_PRIORITY);
     });
 
+    describe("what the room is said to be", () => {
+        const ADMINS_DESC = "The main hub, where everyone arrives.";
+
+        // What is said of the room once the file is loaded over it: in the room, in the DB, and where the hubs' descriptions
+        // are kept.
+        async function loadSourceFileOver(roomID: string = HUB): Promise<string[]>
+        {
+            expect(await ServerRoomManager.loadRoomFile(roomID, readSourceFile(roomID))).toBe(true);
+            return [getRoom(roomID).roomDesc, (await DBRoomUtil.getDBRoom(roomID))!.roomDesc,
+                harness.HubRoomUtil.roomDescByHubRoomID[roomID]];
+        }
+
+        it("stays as an admin said it", async () => {
+            await connectTo(HUB, {userType: UserTypeEnumMap.Admin});
+            await harness.describeRoom(HUB, ADMINS_DESC);
+
+            expect(await loadSourceFileOver()).toEqual([ADMINS_DESC, ADMINS_DESC, ADMINS_DESC]);
+        });
+
+        it("is the file's where nobody has said", async () => {
+            await connectTo(HUB, {userType: UserTypeEnumMap.Admin});
+
+            expect(await loadSourceFileOver()).toEqual([SOURCE_DESC, SOURCE_DESC, SOURCE_DESC]);
+        });
+
+        it("is the file's in a room that is no hub too, which isn't listed as one for it", async () => {
+            const OWN_ROOM = "own-room";
+            harness.seedRoom(OWN_ROOM, RoomTypeEnumMap.Regular);
+            await connectTo(OWN_ROOM, {userType: UserTypeEnumMap.Admin, ownedRoomID: OWN_ROOM});
+
+            expect(await loadSourceFileOver(OWN_ROOM)).toEqual([SOURCE_DESC, SOURCE_DESC, undefined]);
+        });
+
+        it("is told each user with the rest of the new room", async () => {
+            const admin = await connectTo(HUB, {userType: UserTypeEnumMap.Admin});
+            flush(admin);
+
+            await loadSourceFileOver();
+
+            expect(receiveRoom(admin).room.roomDesc).toBe(SOURCE_DESC);
+        });
+    });
+
     it("keeps the players in the room, and has each arrive behind one of the file's doors", async () => {
         const admin = await connectTo(HUB, {userType: UserTypeEnumMap.Admin, playerMetadata: {"0": "hello"}});
         const visitor = await connectTo(HUB);
@@ -564,7 +624,7 @@ describe("room file: loading one over a live room", () => {
 
         const changeRoomSettings = vi.mocked(DBRoomUtil.changeRoomSettings);
         const saveRoomContent = vi.mocked(DBRoomUtil.saveRoomContent);
-        expect(changeRoomSettings).toHaveBeenCalledExactlyOnceWith(room, SOURCE_TEXTURE_PACK_PATH, room.prefs);
+        expect(changeRoomSettings).toHaveBeenCalledExactlyOnceWith(room, SOURCE_TEXTURE_PACK_PATH, room.prefs, SOURCE_DESC);
         expect(saveRoomContent).toHaveBeenCalledExactlyOnceWith(room);
         expect(changeRoomSettings.mock.invocationCallOrder[0])
             .toBeLessThan(saveRoomContent.mock.invocationCallOrder[0]);
@@ -678,7 +738,7 @@ describe("room file: loading one over a live room", () => {
             const admin = await connectTo(HUB, {userType: UserTypeEnumMap.Admin});
             const room = getRoom();
             const before = {voxelGrid: room.voxelGrid, objectGroup: room.objectGroup,
-                texturePackPath: room.texturePackPath, prefs: room.prefs,
+                texturePackPath: room.texturePackPath, prefs: room.prefs, roomDesc: room.roomDesc,
                 playerPos: {...harness.getPlayerObject(admin.user.id)!.transform.pos}};
             flush(admin);
             vi.mocked(DBRoomUtil.changeRoomSettings).mockResolvedValueOnce(false);
@@ -689,6 +749,8 @@ describe("room file: loading one over a live room", () => {
             expect(room.objectGroup).toBe(before.objectGroup);
             expect(room.texturePackPath).toBe(before.texturePackPath);
             expect(room.prefs).toBe(before.prefs);
+            expect(room.roomDesc).toBe(before.roomDesc);
+            expect(harness.HubRoomUtil.roomDescByHubRoomID[HUB]).toBe(before.roomDesc);
             expect(harness.getPlayerObject(admin.user.id)!.transform.pos).toEqual(before.playerPos);
             expect(DBRoomUtil.saveRoomContent).not.toHaveBeenCalled();
 

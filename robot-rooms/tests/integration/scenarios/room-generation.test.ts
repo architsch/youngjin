@@ -134,12 +134,13 @@ describe("every generated room", () => {
             }
         });
 
-        it(`${name}: is handed over plain — one texture of a real pack throughout, default atmosphere, no zones`, () => {
+        it(`${name}: is handed over plain — one texture of a real pack throughout, default atmosphere, no zones, nothing said of it`, () => {
             const room = generate(roomType);
             expect(ImageMapUtil.getImageMap("VoxelTexturePackImageMap").hasImagePath(room.texturePackPath)).toBe(true);
             expect(texturesUsedIn(room.voxelGrid).size).toBe(1);
             expect(room.prefs).toBe(RoomPrefsUtil.getDefaultPrefsString());
             expect(Object.values(room.objectById).filter(RestrictedZoneUtil.isZone)).toHaveLength(0);
+            expect(room.roomDesc).toBe("");
         });
 
         it(`${name}: is the same room every time`, () => {
@@ -162,12 +163,14 @@ describe("every generated room", () => {
         const room = generate(RoomTypeEnumMap.Regular);
         room.roomName = "Mine";
         room.prefs = "kept";
+        room.roomDesc = "A guest room";
         RoomGenerationUtil.generateRoomContent(room);
 
         expect(room.id).toBe("generated");
         expect(room.roomName).toBe("Mine");
         expect(room.ownerUserID).toBe("owner");
         expect(room.prefs).toBe("kept");
+        expect(room.roomDesc).toBe("A guest room");
         expect(Object.keys(room.objectById)).toEqual([ENTRANCE_DOOR_OBJECT_ID]);
     });
 });

@@ -11,6 +11,7 @@ import DBQuery from "../../../src/server/db/types/dbQuery";
 import DBQueryResponse from "../../../src/server/db/types/dbQueryResponse";
 import { DBRow } from "../../../src/server/db/types/row/dbRow";
 import DBRoom from "../../../src/server/db/types/row/dbRoom";
+import DBRoomUtil from "../../../src/server/db/util/dbRoomUtil";
 import DBUser from "../../../src/server/db/types/row/dbUser";
 import DBUserUtil from "../../../src/server/db/util/dbUserUtil";
 import LogUtil from "../../../src/shared/system/util/logUtil";
@@ -18,8 +19,10 @@ import DBCacheUtil from "../../../src/server/db/util/dbCacheUtil";
 import DBQueryRateMonitorUtil from "../../../src/server/db/util/dbQueryRateMonitorUtil";
 import DBMigrationWriteBackUtil from "../../../src/server/db/util/dbMigrationWriteBackUtil";
 import DBUserVersionMigration from "../../../src/server/db/types/versionMigration/dbUserVersionMigration";
-import DBRoomVersionMigration from "../../../src/server/db/types/versionMigration/dbRoomVersionMigration";
+import DBRoomVersionMigration, { LEGACY_MAIN_HUB_ROOM_ID } from "../../../src/server/db/types/versionMigration/dbRoomVersionMigration";
+import Room from "../../../src/shared/room/types/room";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
+import RoomDescUtil from "../../../src/shared/room/util/roomDescUtil";
 import RoomPrefsUtil from "../../../src/shared/room/util/roomPrefsUtil";
 import { CLOUD_COLOR_CHAR_INDEX, FOG_COLOR_CHAR_INDEX, GROUND_COLOR_CHAR_INDEX, GROUND_PEAK_COLOR_CHAR_INDEX,
     SKY_COLOR_CHAR_INDEX } from "../../../src/shared/room/versionMigration/roomPrefsVersionMigration";
@@ -112,8 +115,16 @@ function currentRoom(overrides: Partial<DBRoom> = {}): DBRow
         ownerUserName: "",
         texturePackPath: "pack",
         prefs: "",
+        roomDesc: "",
         ...overrides,
     } as DBRow;
+}
+
+// As stored before rooms were described.
+function roomFromBeforeDescriptions(overrides: Partial<DBRoom> = {}): DBRow
+{
+    const {roomDesc, ...row} = currentRoom({version: 9, ...overrides});
+    return row;
 }
 
 function manyRooms(count: number, overrides: Partial<DBRoom> = {}): {[docId: string]: DBRow}
@@ -431,6 +442,26 @@ describe.skipIf(!emulatorAvailable)("DB query layer (Firestore emulator)", () =>
             const stored = await EmulatorDB.readStored(COLLECTION_USERS, "u1");
             expect(stored?.userName).toBe("after");
             expect(stored?.email).toBe("keep@x.com");
+        });
+
+        it("stores what a room is described as, alone or with the rest of its settings, where its next read finds it", async () => {
+            await EmulatorDB.seed(COLLECTION_ROOMS, {
+                r1: currentRoom({ texturePackPath: "pack", prefs: "before" }),
+                r2: currentRoom({ roomDesc: "Somebody else's." }),
+            });
+            const room = { id: "r1" } as Room;
+            const read = async (roomID: string) => {
+                const dbRoom = (await DBRoomUtil.getDBRoom(roomID))!;
+                return [dbRoom.texturePackPath, dbRoom.prefs, dbRoom.roomDesc];
+            };
+            expect(await read("r1")).toEqual(["pack", "before", ""]);
+
+            expect(await DBRoomUtil.changeRoomDesc(room, "A guest room.")).toBe(true);
+            expect(await read("r1")).toEqual(["pack", "before", "A guest room."]);
+
+            expect(await DBRoomUtil.changeRoomSettings(room, "garden", "after", "A garden.")).toBe(true);
+            expect(await read("r1")).toEqual(["garden", "after", "A garden."]);
+            expect(await read("r2")).toEqual(["pack", "", "Somebody else's."]);
         });
 
         it("reports failure when the document does not exist", async () => {
@@ -1391,6 +1422,7 @@ describe.skipIf(!emulatorAvailable)("DB query layer (Firestore emulator)", () =>
             expect(result.data[0].roomName).toBe("");
             // v5 -> v6 adds an empty atmosphere field, which decodes to the unconfigured look (see RoomPrefsUtil).
             expect(result.data[0].prefs).toBe("");
+            expect(result.data[0].roomDesc).toBe("");      // v9 -> v10 added it
         });
 
         it("carries a room's light colors over to the nearest ones the trimmed palette still offers", async () => {
@@ -1592,6 +1624,21 @@ describe.skipIf(!emulatorAvailable)("DB query layer (Firestore emulator)", () =>
                     goneRoom: [ROOM_VERSION, "deleted-user", "Ghost"],
                     hub: [ROOM_VERSION, "", ""],
                 });
+        });
+
+        it("marks as the Main Hub the one hub that was known for it, and leaves every other room undescribed", async () => {
+            await EmulatorDB.seed(COLLECTION_ROOMS, {
+                [LEGACY_MAIN_HUB_ROOM_ID]: roomFromBeforeDescriptions({roomType: RoomTypeEnumMap.Hub}),
+                otherHub: roomFromBeforeDescriptions({roomType: RoomTypeEnumMap.Hub}),
+                theirRoom: roomFromBeforeDescriptions({ownerUserID: "deleted-user"}),
+            });
+
+            const rows = (await selectRooms().run()).data;
+
+            expect(rows.every(row => row.version === ROOM_VERSION)).toBe(true);
+            expect(Object.fromEntries(rows.map(row => [row.id, RoomDescUtil.getMark(row.roomDesc)]))).toEqual(
+                {[LEGACY_MAIN_HUB_ROOM_ID]: "mainHub", otherHub: undefined, theirRoom: undefined});
+            expect(rows.filter(row => row.id != LEGACY_MAIN_HUB_ROOM_ID).map(row => row.roomDesc)).toEqual(["", ""]);
         });
     });
 

@@ -28,6 +28,7 @@ const SinglePlayerRoomLoadUtil =
             room.objectGroup = roomFile.objectGroup;
             room.texturePackPath = roomFile.texturePackPath;
             room.prefs = roomFile.prefs;
+            room.roomDesc = roomFile.roomDesc;
             return true;
         }
         catch (err)

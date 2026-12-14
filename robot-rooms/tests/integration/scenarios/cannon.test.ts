@@ -7,9 +7,10 @@
  * a box, an upright cylinder and another sphere, held to a slow walk along the same way; what a ball strikes in a room
  * (a player and an NPC as round bodies, a cannon as its box, and an NPC, a mirror, a block and the room's own floor
  * and ceiling only as it closes on them) and whom its blast reaches; who may add, move, switch and remove a cannon,
- * and what it costs; and, through the real server modules: a cannon resting, waiting, picking whom to fire at,
- * turning, staying on them until it is aimed (never, on whoever outruns it, and on someone behind an NPC or another
- * cannon all the same), standing aimed and firing, a row of shots and then switching itself off, the row started over
+ * and what it costs; and, through the real server modules: a cannon keeping still a while picked at random (once
+ * installed, once switched on, and after each shot), picking whom to fire at, turning, staying on them until it is
+ * aimed (never, on whoever outruns it, and on someone behind an NPC or another cannon all the same), standing aimed
+ * and firing, a row of shots and then switching itself off, the row started over
  * by any throw of its switch, emptied and turned to scrap (played no more, with no switch, as solid as before, anyone's
  * to move, turn or remove, as a working one is an admin's alone to remove), switched off and on, kept by the room's
  * saves; and a ball flying straight, pushed by a fan, bouncing off another, off a mirror, off an NPC, off a cannon and
@@ -52,10 +53,10 @@ import CannonBallObjectTypeConfig, { CANNON_BALL_BLAST_RADIUS, CANNON_BALL_BOUNC
     CANNON_BALL_MAX_WIND_SPEED, CANNON_BALL_RADIUS, CANNON_BALL_SPEED, CANNON_BALL_VANISH_DISTANCE,
     CANNON_BALL_VOXEL_BOUNCES_IN_A_ROW, CANNON_BALL_WIND_SHARE, CANNON_BLAST_LIFT_SPEED, CANNON_BLAST_PUSH_SPEED }
     from "../../../src/shared/object/types/objectTypeConfig/cannonBallObjectTypeConfig";
-import CannonObjectTypeConfig, { CANNON_AIM_TOLERANCE, CANNON_BALL_COUNT, CANNON_FIRE_INTERVAL_SECONDS, CANNON_LOCK_SECONDS,
-    CANNON_MAX_PITCH, CANNON_MAX_RANGE, CANNON_MIN_PITCH, CANNON_MIN_RANGE, CANNON_READY_SECONDS, CANNON_REST_SECONDS,
-    CANNON_SHOTS_IN_A_ROW, CANNON_SLEEP_PITCH, CANNON_SPENT_SECONDS, CANNON_TURN_RATE }
-    from "../../../src/shared/object/types/objectTypeConfig/cannonObjectTypeConfig";
+import CannonObjectTypeConfig, { CANNON_AIM_TOLERANCE, CANNON_BALL_COUNT, CANNON_FIRE_INTERVAL_SECONDS,
+    CANNON_INSTALLED_REST_SECONDS, CANNON_LOCK_SECONDS, CANNON_MAX_PITCH, CANNON_MAX_RANGE, CANNON_MIN_PITCH, CANNON_MIN_RANGE,
+    CANNON_READY_SECONDS, CANNON_SHOTS_IN_A_ROW, CANNON_SLEEP_PITCH, CANNON_SPENT_SECONDS, CANNON_SWITCHED_ON_REST_SECONDS,
+    CANNON_TURN_RATE } from "../../../src/shared/object/types/objectTypeConfig/cannonObjectTypeConfig";
 import DollarBillObjectTypeConfig, { DOLLAR_BILL_REST_HEIGHT, DOLLAR_BILL_SPAWN_CAP }
     from "../../../src/shared/object/types/objectTypeConfig/dollarBillObjectTypeConfig";
 import FanObjectTypeConfig, { FAN_SETTINGS } from "../../../src/shared/object/types/objectTypeConfig/fanObjectTypeConfig";
@@ -426,7 +427,7 @@ afterEach(() => {
 describe("a cannon's state", () => {
     it("reads from nothing as a cannon just installed: on, resting, with every ball and none of its row fired", () => {
         expect(NEW).toMatchObject({on: true, phase: CannonPhaseEnumMap.Resting, ballsLeft: CANNON_BALL_COUNT,
-            timeLeft: CANNON_REST_SECONDS, shotsInARow: 0});
+            timeLeft: CANNON_INSTALLED_REST_SECONDS[0], shotsInARow: 0});
         expect(NEW.aim.yaw).toBe(0);
         // As does its switch alone, which is all a user adds one with.
         expect(CannonStateUtil.decode(CannonStateUtil.encodeSwitch(true))).toEqual(NEW);
@@ -1921,35 +1922,91 @@ describe("a cannon the server plays", () => {
         vi.spyOn(ObjectIdUtil, "generateRandomObjectId").mockImplementation(() => `drawn-${idsDrawn++}`);
     });
 
-    it(`rests about ${CANNON_REST_SECONDS} seconds once installed, before anything else`, async () => {
-        await join("someone");
-        const cannon = placeCannon();
-        flushFor(CANNON_REST_SECONDS - FLUSH_SECONDS);
-        expect(stateOf(cannon).phase).toBe(CannonPhaseEnumMap.Resting);
+    // Draws that tell a while picked between two from any other, and what each picks.
+    const DRAWS = [0, 0.5, 0.999999];
+    const pick = ([shortest, longest]: number[], draw: number): number => shortest + draw * (longest - shortest);
+    // Long enough for a shot, from just switched on or after another: the longest it keeps still before one, a turn
+    // from any way it points, its while on them and its standing aimed.
+    const SHOT_SECONDS = Math.max(CANNON_SWITCHED_ON_REST_SECONDS[1], CANNON_FIRE_INTERVAL_SECONDS[1])
+        + Math.PI / CANNON_TURN_RATE + CANNON_LOCK_SECONDS + CANNON_READY_SECONDS + 1;
+
+    // A cannon someone has just bought and set down, which holds its switch alone until the server takes it up.
+    function install(user: ConnectedUser): AddObjectSignal
+    {
+        user.socketUserContext.inventory[DOLLAR] = CANNON_PRICE_DOLLARS;
+        const signal = cannonSignal(user.user, "a-cannon");
+        expect(ServerObjectManager.onAddObjectSignalReceived(user.socketUserContext, signal)).toBe(true);
+        return getRoom().objectById[signal.objectId];
+    }
+
+    function throwSwitch(user: ConnectedUser, cannon: AddObjectSignal, on: boolean): void
+    {
+        expect(ServerObjectManager.onSetObjectMetadataSignalReceived(user.socketUserContext, new SetObjectMetadataSignal(
+            HUB_ID, cannon.objectId, STATE_KEY, CannonStateUtil.encodeSwitch(on)))).toBe(true);
+    }
+
+    // That a cannon stays in a phase for some seconds from now, to within a flush, and which comes next.
+    function expectToLast(cannon: AddObjectSignal, phase: number, seconds: number, next: number): void
+    {
+        flushFor(seconds - FLUSH_SECONDS);
+        expect(stateOf(cannon).phase).toBe(phase);
         flushFor(2 * FLUSH_SECONDS);
-        expect(stateOf(cannon).phase).toBe(CannonPhaseEnumMap.Waiting);
-        expect(getBalls()).toEqual([]);
+        expect(stateOf(cannon).phase).toBe(next);
+    }
+
+    it.each(DRAWS)(`rests between ${CANNON_INSTALLED_REST_SECONDS.join(" and ")} seconds once installed, as chance has it, ` +
+        "and then turns to someone (a draw of %s)", async draw => {
+        const user = await join("someone");
+        vi.mocked(Math.random).mockReturnValue(draw);
+        const cannon = install(user);
+        forget(user);
+        // The step that takes it up picks how long, which is no news to the room.
+        flush();
+        expect(statesToldTo(user, cannon.objectId)).toEqual([]);
+        expectToLast(cannon, CannonPhaseEnumMap.Resting, pick(CANNON_INSTALLED_REST_SECONDS, draw) - FLUSH_SECONDS,
+            CannonPhaseEnumMap.Aiming);
     });
 
-    it(`then waits between ${CANNON_FIRE_INTERVAL_SECONDS[0]} and ${CANNON_FIRE_INTERVAL_SECONDS[1]} seconds, as chance has it, ` +
-        "before it turns to someone", async () => {
-        const [shortest, longest] = CANNON_FIRE_INTERVAL_SECONDS;
-        await join("someone");
-        const quick = placeCannon({phase: CannonPhaseEnumMap.Resting, timeLeft: 0});
+    it.each(DRAWS)(`rests between ${CANNON_SWITCHED_ON_REST_SECONDS.join(" and ")} seconds once switched on, as chance has ` +
+        "it, however lately it was installed, and then turns to someone (a draw of %s)", async draw => {
+        const user = await join("someone");
+        vi.mocked(Math.random).mockReturnValue(draw);
+        const rest = pick(CANNON_SWITCHED_ON_REST_SECONDS, draw);
+        const cannon = install(user);
         flush();
-        expect(stateOf(quick)).toMatchObject({phase: CannonPhaseEnumMap.Waiting});
-        expect(stateOf(quick).timeLeft).toBeCloseTo(shortest, 2);
-        flushFor(shortest - FLUSH_SECONDS);
-        expect(stateOf(quick).phase).toBe(CannonPhaseEnumMap.Waiting);
-        flushFor(2 * FLUSH_SECONDS);
-        expect(stateOf(quick).phase).toBe(CannonPhaseEnumMap.Aiming);
+        throwSwitch(user, cannon, false);
+        flush();
+        throwSwitch(user, cannon, true);
+        flush();
+        expectToLast(cannon, CannonPhaseEnumMap.Resting, rest, CannonPhaseEnumMap.Aiming);
 
-        vi.mocked(Math.random).mockReturnValue(0.999999);
-        const slow = placeCannon({phase: CannonPhaseEnumMap.Resting, timeLeft: 0}, {x: 12.5, y: 0, z: 22.5}, FLOOR_FACING, "slow");
+        // Off and on again between two of the server's steps, as it turns, the same.
+        throwSwitch(user, cannon, false);
+        throwSwitch(user, cannon, true);
         flush();
-        expect(stateOf(slow).timeLeft).toBeCloseTo(longest, 2);
-        flushFor(longest - FLUSH_SECONDS);
-        expect(stateOf(slow).phase).toBe(CannonPhaseEnumMap.Waiting);
+        expectToLast(cannon, CannonPhaseEnumMap.Resting, rest, CannonPhaseEnumMap.Aiming);
+    });
+
+    it("goes on with what was left of its rest when its room comes back, as installed no more lately than it was", async () => {
+        const user = await join("someone");
+        const cannon = install(user);
+        flushFor(0.5 * CANNON_INSTALLED_REST_SECONDS[0]);
+        const {timeLeft} = stateOf(cannon);
+        await harness.disconnectUser(user);
+        ServerRoomManager.unloadRoom(HUB_ID);
+        await harness.loadRoom(HUB_ID);
+        await join("newcomer");
+        expectToLast(getRoom().objectById[cannon.objectId], CannonPhaseEnumMap.Resting, timeLeft, CannonPhaseEnumMap.Aiming);
+    });
+
+    it.skipIf(CANNON_SHOTS_IN_A_ROW < 2).each(DRAWS)(`waits between ${CANNON_FIRE_INTERVAL_SECONDS.join(" and ")} seconds ` +
+        "after a shot, as chance has it, before it turns to someone again (a draw of %s)", async draw => {
+        await join("someone");
+        vi.mocked(Math.random).mockReturnValue(draw);
+        const cannon = placeCannon({phase: CannonPhaseEnumMap.Ready, timeLeft: 0, ballsLeft: 2});
+        flush();
+        expect(stateOf(cannon).ballsLeft).toBe(1);
+        expectToLast(cannon, CannonPhaseEnumMap.Waiting, pick(CANNON_FIRE_INTERVAL_SECONDS, draw), CannonPhaseEnumMap.Aiming);
     });
 
     it("turns to whoever is nearest, at the rate it turns, telling the room each step of it", async () => {
@@ -2405,41 +2462,39 @@ describe("a cannon the server plays", () => {
         expect(stateOf(cannon).phase).toBe(CannonPhaseEnumMap.Scrap);
     });
 
-    it("does nothing while switched off, and starts over rested once switched on", async () => {
+    it("turns to scrap, and never to anyone, if switched off and on again just after it fired its last ball", async () => {
+        const user = await join("someone");
+        const cannon = placeCannon({phase: CannonPhaseEnumMap.Ready, timeLeft: 0, ballsLeft: 1});
+        flush();
+        expect(stateOf(cannon)).toMatchObject({phase: CannonPhaseEnumMap.Waiting, ballsLeft: 0});
+        throwSwitch(user, cannon, false);
+        throwSwitch(user, cannon, true);
+        flush();
+        expectToLast(cannon, CannonPhaseEnumMap.Resting, CANNON_SWITCHED_ON_REST_SECONDS[0], CannonPhaseEnumMap.Scrap);
+    });
+
+    it.skipIf(!TARGET_IN_RANGE)("does nothing while switched off, and starts over rested once switched on", async () => {
         const user = await join("someone");
         const cannon = placeCannon({phase: CannonPhaseEnumMap.Waiting, timeLeft: 0, ballsLeft: 9, aim: {yaw: 3, pitch: 0.4}});
-        const throwSwitch = (on: boolean) => expect(ServerObjectManager.onSetObjectMetadataSignalReceived(
-            user.socketUserContext, new SetObjectMetadataSignal(HUB_ID, cannon.objectId, STATE_KEY,
-                CannonStateUtil.encodeSwitch(on)))).toBe(true);
-
         flush();
         expect(stateOf(cannon).phase).toBe(CannonPhaseEnumMap.Aiming);
-        throwSwitch(false);
+        throwSwitch(user, cannon, false);
         const aim = stateOf(cannon).aim;
         flushFor(3 * CANNON_FIRE_INTERVAL_SECONDS[1]);
         expect(getBalls()).toEqual([]);
         expect(stateOf(cannon)).toMatchObject({on: false, ballsLeft: 9, phase: CannonPhaseEnumMap.Resting});
         expect(stateOf(cannon).aim).toEqual(aim);
 
-        throwSwitch(true);
-        flushFor(CANNON_REST_SECONDS - 2 * FLUSH_SECONDS);
+        throwSwitch(user, cannon, true);
+        flush();
         expect(stateOf(cannon)).toMatchObject({on: true, phase: CannonPhaseEnumMap.Resting});
-        flushFor(4 * FLUSH_SECONDS);
-        expect(stateOf(cannon).phase).toBe(CannonPhaseEnumMap.Waiting);
-        flushUntil(() => getBalls().length == 1, CANNON_FIRE_INTERVAL_SECONDS[0] + 10);
+        flushUntil(() => getBalls().length == 1, SHOT_SECONDS);
         expect(stateOf(cannon).ballsLeft).toBe(8);
     });
 
     // Balls enough for the most shots any of these scenes has a cannon fire, which a cannon has to be able to hold.
     const ENOUGH_BALLS = 4 * CANNON_SHOTS_IN_A_ROW;
     describe.skipIf(ENOUGH_BALLS > MAX_BALLS_LEFT)(`firing ${CANNON_SHOTS_IN_A_ROW} in a row`, () => {
-        // Long enough for a shot from just switched on: its rest, its longest wait, a turn from any way it points, its
-        // while on them and its standing aimed.
-        const SHOT_SECONDS = CANNON_REST_SECONDS + CANNON_FIRE_INTERVAL_SECONDS[1] + Math.PI / CANNON_TURN_RATE
-            + CANNON_LOCK_SECONDS + CANNON_READY_SECONDS + 1;
-        const throwSwitch = (user: ConnectedUser, cannon: AddObjectSignal, on: boolean) =>
-            expect(ServerObjectManager.onSetObjectMetadataSignalReceived(user.socketUserContext,
-                new SetObjectMetadataSignal(HUB_ID, cannon.objectId, STATE_KEY, CannonStateUtil.encodeSwitch(on)))).toBe(true);
         const fire = (cannon: AddObjectSignal, count: number) => {
             const left = stateOf(cannon).ballsLeft - count;
             flushUntil(() => stateOf(cannon).ballsLeft == left, count * SHOT_SECONDS);
@@ -2518,9 +2573,6 @@ describe("a cannon the server plays", () => {
 
     describe("as scrap", () => {
         const SCRAP: Partial<CannonState> = {phase: CannonPhaseEnumMap.Scrap, ballsLeft: 0, timeLeft: 0};
-        // Longer than a cannon just switched on takes to fire at someone standing in front of it.
-        const SHOT_SECONDS = CANNON_REST_SECONDS + CANNON_FIRE_INTERVAL_SECONDS[1] + Math.PI / CANNON_TURN_RATE
-            + CANNON_LOCK_SECONDS + CANNON_READY_SECONDS + 1;
 
         it("does nothing more, and tells the room nothing, with someone to fire at right there", async () => {
             const user = await join("someone");
@@ -2669,15 +2721,20 @@ describe("a cannon the server plays", () => {
         expect(statesToldTo(other, cannon.objectId)).toEqual([CannonStateUtil.encodeSwitch(false)]);
     });
 
-    it("tells the room nothing while only its time passes, nor while it stays on someone who keeps still", async () => {
-        const user = await join("someone", {x: 28, y: STANDING_Y, z: 28});
-        const cannon = placeCannon({phase: CannonPhaseEnumMap.Resting, timeLeft: 0}, {x: 4.5, y: 0, z: 4.5});
-        flush();
-        expect(stateOf(cannon).phase).toBe(CannonPhaseEnumMap.Waiting);
+    // A cannon near one corner of the room, and someone near the opposite one, too far off for it to fire at.
+    const FAR_CANNON_SPOT: Vec3 = {x: 4.5, y: 0, z: 4.5};
+    const FAR_SPOT: Vec3 = {x: 28, y: STANDING_Y, z: 28};
+    const FAR_SPOT_IN_RANGE = dist(CannonAimUtil.getPivot(FAR_CANNON_SPOT, FLOOR_FACING), FAR_SPOT) <= CANNON_MAX_RANGE;
+
+    it.skipIf(FAR_SPOT_IN_RANGE)("tells the room nothing while only its time passes, nor while it stays on someone who " +
+        "keeps still", async () => {
+        const user = await join("someone", FAR_SPOT);
+        const cannon = placeCannon({phase: CannonPhaseEnumMap.Waiting, timeLeft: 5}, FAR_CANNON_SPOT);
         forget(user);
-        flushFor(CANNON_FIRE_INTERVAL_SECONDS[0] - 2 * FLUSH_SECONDS);
+        flushFor(4);
         expect(statesToldTo(user, cannon.objectId)).toEqual([]);
-        expect(stateOf(cannon).timeLeft).toBeLessThan(CANNON_FIRE_INTERVAL_SECONDS[0]);
+        expect(stateOf(cannon).phase).toBe(CannonPhaseEnumMap.Waiting);
+        expect(stateOf(cannon).timeLeft).toBeLessThan(5);
 
         // Then it turns to them, out of its range as they are, and once on them has no more to tell.
         flushFor(Math.PI / CANNON_TURN_RATE + 1);
@@ -2695,13 +2752,13 @@ describe("a cannon the server plays", () => {
         expect(stateOf(cannon).timeLeft).toBeCloseTo(1, 2);
     });
 
-    it("is kept by the room's saves as it stands: its balls, its aim, its switch, and where in its round it is", async () => {
+    it.skipIf(!TARGET_IN_RANGE)("is kept by the room's saves as it stands: its balls, its aim, its switch, and where in " +
+        "its round it is", async () => {
         const user = await join("someone");
         const cannon = placeCannon({phase: CannonPhaseEnumMap.Waiting, timeLeft: 0, ballsLeft: 12});
-        flushUntil(() => stateOf(cannon).ballsLeft == 11, 12);
+        flushUntil(() => stateOf(cannon).ballsLeft == 11, SHOT_SECONDS);
         flushFor(1);
-        expect(ServerObjectManager.onSetObjectMetadataSignalReceived(user.socketUserContext, new SetObjectMetadataSignal(
-            HUB_ID, cannon.objectId, STATE_KEY, CannonStateUtil.encodeSwitch(false)))).toBe(true);
+        throwSwitch(user, cannon, false);
         flush();
         const kept = stateOf(cannon);
         expect(kept).toMatchObject({on: false, ballsLeft: 11});
@@ -2716,10 +2773,8 @@ describe("a cannon the server plays", () => {
         expect(stateOf(back)).toEqual(kept);
 
         // Switched on again, it goes on from there with the balls it had.
-        const newcomer = await join("newcomer");
-        expect(ServerObjectManager.onSetObjectMetadataSignalReceived(newcomer.socketUserContext, new SetObjectMetadataSignal(
-            HUB_ID, back.objectId, STATE_KEY, CannonStateUtil.encodeSwitch(true)))).toBe(true);
-        flushUntil(() => stateOf(back).ballsLeft == 10, CANNON_REST_SECONDS + CANNON_FIRE_INTERVAL_SECONDS[0] + 12);
+        throwSwitch(await join("newcomer"), back, true);
+        flushUntil(() => stateOf(back).ballsLeft == 10, SHOT_SECONDS);
     });
 
     it("keeps still once the server starts shutting down, and its room is saved as it then stands", async () => {

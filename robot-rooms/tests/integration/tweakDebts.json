@@ -2750,9 +2750,6 @@
    "written": "16",
    "tests": {
     "cannon.test.ts": [
-     "a cannon the server plays > does nothing while switched off, and starts over rested once switched on",
-     "a cannon the server plays > is kept by the room's saves as it stands: its balls, its aim, its switch, and where in its round it is",
-     "a cannon the server plays > tells the room nothing while only its time passes, nor while it stays on someone who keeps still",
      "a cannon the server plays > turning after someone it may not fire at > goes on turning from where its room kept it, if kept as it turned",
      "a cannon the server plays > turning after someone it may not fire at > goes on with someone farther off than 48 units, whom it never fires at, and has them in its sights only from where they come within that",
      "a cannon the server plays > turning after someone it may not fire at > goes on with someone it has no clear line to, from its barrel's mouth to their middle, and has them in its sights only from where the line is clear",

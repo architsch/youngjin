@@ -89,6 +89,7 @@ const DBRoomUtil =
             ownerUserName: room.ownerUserName,
             texturePackPath: room.texturePackPath,
             prefs: room.prefs,
+            roomDesc: room.roomDesc,
         };
 
         const roomInsertResult = await new DBQuery<{id: string}>()
@@ -143,15 +144,30 @@ const DBRoomUtil =
             .run();
         return result.success;
     },
-    // The texture pack and the prefs in one write, so the row never holds one without the other.
-    changeRoomSettings: async (room: Room, newTexturePackPath: string, newPrefs: string): Promise<boolean> =>
+    changeRoomDesc: async (room: Room, newRoomDesc: string): Promise<boolean> =>
     {
-        LogUtil.log("DBRoomUtil.changeRoomSettings", {roomID: room.id, newTexturePackPath, newPrefs}, "low", "info");
+        LogUtil.log("DBRoomUtil.changeRoomDesc", {roomID: room.id, newRoomDesc}, "low", "info");
+        const result = await new DBQuery<DBRow>()
+            .update(COLLECTION_ROOMS)
+            .set({
+                roomDesc: newRoomDesc,
+            })
+            .where("id", "==", room.id)
+            .run();
+        return result.success;
+    },
+    // All of them in one write, so the row never holds one without the others.
+    changeRoomSettings: async (room: Room, newTexturePackPath: string, newPrefs: string,
+        newRoomDesc: string): Promise<boolean> =>
+    {
+        LogUtil.log("DBRoomUtil.changeRoomSettings", {roomID: room.id, newTexturePackPath, newPrefs, newRoomDesc},
+            "low", "info");
         const result = await new DBQuery<DBRow>()
             .update(COLLECTION_ROOMS)
             .set({
                 texturePackPath: newTexturePackPath,
                 prefs: newPrefs,
+                roomDesc: newRoomDesc,
             })
             .where("id", "==", room.id)
             .run();
@@ -166,7 +182,7 @@ function getRoomFromDBRoom(dbRoom: DBRoom, buffer: Buffer): Room
     // The grid dates the objects stored with it (see ObjectGroupVersionMigration).
     const objectGroup = ObjectGroup.decodeWithParams(bufferState, dbRoom.id ?? "", voxelGrid) as ObjectGroup;
     const room = new Room(dbRoom.id, dbRoom.roomName, dbRoom.roomType,
-        dbRoom.ownerUserID, dbRoom.ownerUserName, dbRoom.texturePackPath, dbRoom.prefs,
+        dbRoom.ownerUserID, dbRoom.ownerUserName, dbRoom.texturePackPath, dbRoom.prefs, dbRoom.roomDesc,
         voxelGrid, objectGroup);
 
     // Rooms converted from an older format are marked dirty, so the conversion is saved once.

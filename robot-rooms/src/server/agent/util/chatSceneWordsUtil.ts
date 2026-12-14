@@ -1,16 +1,17 @@
-import ObjectTypeConfigMap from "../../../shared/object/maps/objectTypeConfigMap";
 import { ChatPlaceKind } from "../../../shared/object/types/chatPlaceKind";
 import ChatSceneSubject from "../../../shared/object/types/chatSceneSubject";
 import { ChatSceneTie } from "../../../shared/object/types/chatSceneTie";
 import { ChatTaskKind, ChatTaskKindEnumMap } from "../../../shared/object/types/chatTaskKind";
-import ChatSceneUtil, { CHAT_DOOR_TO_WEB_PAGE } from "../../../shared/object/util/chatSceneUtil";
+import { CHAT_DOOR_TO_WEB_PAGE } from "../../../shared/object/util/chatSceneUtil";
 import LabelTextUtil from "../../../shared/object/util/labelTextUtil";
 import Room from "../../../shared/room/types/room";
 import { RoomTypeEnumMap } from "../../../shared/room/types/roomType";
+import RoomDescUtil, { ROOM_MARK_WORDS } from "../../../shared/room/util/roomDescUtil";
 import SinglePlayerModeConfigMap from "../../../shared/singlePlayer/maps/singlePlayerModeConfigMap";
 import { HUB_ROOM_ID_KEYWORD } from "../../../shared/system/sharedConstants";
-import RoomPickerUtil from "../../room/util/roomPickerUtil";
+import HubRoomUtil from "../../room/util/hubRoomUtil";
 import { ChatRoomKind } from "../types/chatRoomKind";
+import ChatSceneSetting from "../types/chatSceneSetting";
 import HelperRemarkUtil from "./helperRemarkUtil";
 
 const K = ChatTaskKindEnumMap;
@@ -18,25 +19,32 @@ const K = ChatTaskKindEnumMap;
 export const CHAT_SCENE_NEARNESS = [{within: 3, words: "right by you"}, {within: 8, words: "near"},
     {within: 16, words: "a walk away"}];
 export const CHAT_SCENE_FAR = "far off";
-// A door's plate holding these words, letter case and line breaks aside, names the door to the Main Hub.
-export const MAIN_HUB_PLATE_WORDS = "main hub";
 const ROOMS: {[room in ChatRoomKind]: string} = {
     mainHub: "the Main Hub, the public room newcomers arrive in",
     guestRoom: "a guest room, one of the public rooms whose doors are on the Main Hub's second floor",
-    hub: "one of the public hubs",
+    hub: "one of the public rooms, neither the Main Hub nor a guest room",
     players: "a room one of the players made",
     singlePlayer: "a single-player room, where the visitor is on their own with you",
 };
-// Where someone may have a place of their own, as told in each kind of room.
-const GUEST_ROOM_AREA = "they can visit a guest room on the Main Hub's second floor, and claim one of its empty areas.";
+// Where someone may have a place of their own, as told in each kind of room: an empty area of a guest room, never of
+// another. Told as it is to be said, with no "they", which would be repeated as it is; a pet repeats the first sentence,
+// so it is short.
+const IN_GUEST_ROOM = "Enter one through its door, and build in any empty area that nobody has reserved. Never in an empty "
+    + "area of this room, which is no guest room.";
+const BY_MAIN_HUB = `go to the Main Hub's second floor, and visit a guest room there. ${IN_GUEST_ROOM}`;
+// Said in the Main Hub by one who is on that floor already, as whoever it answers mostly is too.
+const ON_THIS_FLOOR = `visit a guest room on this floor, and build there. ${IN_GUEST_ROOM}`;
 const OWN_PLACES: {[room in ChatRoomKind]: string} = {
-    mainHub: "they can go to a guest room on the second floor, and claim one of its empty areas.",
-    guestRoom: "they can claim an empty area of this guest room. The doors to the other guest rooms are on the Main "
-        + "Hub's second floor.",
-    hub: GUEST_ROOM_AREA,
-    players: GUEST_ROOM_AREA,
-    singlePlayer: GUEST_ROOM_AREA,
+    mainHub: `visit a guest room on the second floor, and build there. ${IN_GUEST_ROOM}`,
+    guestRoom: "build in any empty area of this guest room that nobody has reserved. The doors to the other guest rooms "
+        + "are on the Main Hub's second floor.",
+    hub: BY_MAIN_HUB,
+    players: BY_MAIN_HUB,
+    singlePlayer: BY_MAIN_HUB,
 };
+// Each kind of room in a few words: where a door leads, and where something was said.
+const ROOM_NAMES: {[room in ChatRoomKind]: string} = {mainHub: "the Main Hub", guestRoom: "a guest room",
+    hub: "another public room", players: "a room one of the players made", singlePlayer: "a single-player room"};
 const PLACES: {[place in ChatPlaceKind]: string} = {
     nook: "a nook closed in by walls, like a small room",
     corner: "a corner between walls",
@@ -72,41 +80,50 @@ export const KEEPS_POST_NOTE = "You keep to your post, and never leave it: of th
 const ChatSceneWordsUtil =
 {
     // All a reply is told of the moment it is asked for in (see HelperChatUtil.reply): what is remembered of whoever it
-    // answers, as given; where it is, with how to have a place of one's own and the way to the Main Hub; what is in its
-    // room, in the order given, each within its reach by its number, from 1 (none for one that keeps to its post, which
-    // is told so); and what an answer of its own has it doing, if anything, and whether for whoever it now answers.
-    compose: (remembered: string, scene: {room: ChatRoomKind, around: ChatSceneSubject[], keepsPost: boolean},
-        doing: ChatTaskKind | undefined, doingForThem: boolean): string =>
+    // answers, as given; where it is, with the room's description, how to have a place of one's own and the way to the
+    // Main Hub; what is in its room, in the order given, each within its reach by its number, from 1 (none for one that
+    // keeps to its post, which is told so); and what an answer of its own has it doing, if anything, and whether for
+    // whoever it now answers.
+    compose: (remembered: string, scene: ChatSceneSetting, doing: ChatTaskKind | undefined, doingForThem: boolean): string =>
     {
-        return [remembered, describeWhere(scene.room, scene.around, scene.keepsPost),
-            describeAround(scene.room, scene.around, scene.keepsPost), describeDoing(doing, doingForThem)]
+        return [remembered, describeWhere(scene), describeAround(scene), describeDoing(doing, doingForThem)]
             .filter(part => part.length > 0).join("\n\n");
     },
-    // The kind of room a helper or a pet in this one answers in; a room the server doesn't hold, one a player made.
+    // The kind of room a helper or a pet in this one answers in: what its description marks it as, if anything (see
+    // RoomDescUtil); a room the server doesn't hold, one a player made.
     getRoomKind: (room: Room | undefined): ChatRoomKind =>
     {
         if (room?.roomType == RoomTypeEnumMap.SinglePlayer)
             return "singlePlayer";
-        if (room == undefined || room.roomType != RoomTypeEnumMap.Hub)
-            return "players";
-        const mainHubID = RoomPickerUtil.getMainHubRoomID();
-        if (room.id == mainHubID)
-            return "mainHub";
-        return Object.values(room.objectById).some(obj => isDoor(obj.objectTypeIndex)
-            && ChatSceneUtil.getDoorDestination(obj) == mainHubID) ? "guestRoom" : "hub";
+        return RoomDescUtil.getMark(room?.roomDesc ?? "") ?? ((room?.roomType == RoomTypeEnumMap.Hub) ? "hub" : "players");
     },
     // The room in words, after "in" (see HelperIdentity.place).
     describeRoom: (room: ChatRoomKind): string =>
     {
         return ROOMS[room];
     },
+    // Likewise where it is, in a few words, as a line of a pet's talk is marked with it (see PetChatUtil.reply): of the
+    // Main Hub, the floor too, since what it says there of a guest room goes by that.
+    nameWhere: ({room, onSecondFloor}: ChatSceneSetting): string =>
+    {
+        return `${ROOM_NAMES[room]}${(room == "mainHub" && onSecondFloor) ? ", on its second floor" : ""}`;
+    },
 }
 
-function describeWhere(room: ChatRoomKind, subjects: ChatSceneSubject[], keepsPost: boolean): string
+function describeWhere({room, roomDesc, onSecondFloor, around, keepsPost}: ChatSceneSetting): string
 {
-    return [`Where you are: ${ROOMS[room]}.`,
-        `- Asked how to have a room or a place of their own: ${OWN_PLACES[room]}`,
-        `- Asked where the Main Hub is: ${describeWayToMainHub(room, subjects, keepsPost)}`].join("\n");
+    const said = getSaid(roomDesc);
+    const ownPlace = (room == "mainHub" && onSecondFloor) ? ON_THIS_FLOOR : OWN_PLACES[room];
+    return [`Where you are: ${ROOMS[room]}.${(said.length > 0) ? ` An admin of the game describes it as "${said}".` : ""}`,
+        `- Asked where they can build, whether they can build here, or how to have a room or a house of their own: ${ownPlace}`,
+        `- Asked where the Main Hub is: ${describeWayToMainHub(room, around, keepsPost)}`].join("\n");
+}
+
+// What a room's description says of it beyond what it marks the room as: "" for one of the mark's words alone.
+function getSaid(roomDesc: string): string
+{
+    const said = RoomDescUtil.canonicalize(roomDesc);
+    return Object.values(ROOM_MARK_WORDS).includes(said.toLowerCase()) ? "" : said;
 }
 
 function describeWayToMainHub(room: ChatRoomKind, subjects: ChatSceneSubject[], keepsPost: boolean): string
@@ -123,35 +140,37 @@ function describeWayToMainHub(room: ChatRoomKind, subjects: ChatSceneSubject[], 
         + "tell them where to find it.";
 }
 
-// The door to the Main Hub: by the words on its plate, else by where it leads; one within reach before others, and
-// the nearest. With its place in the scene, from 1.
+// The door to the Main Hub: by the words on its plate, letter case and line breaks aside, else by where it leads; one
+// within reach before others, and the nearest. With its place in the scene, from 1.
 function findMainHubDoor(subjects: ChatSceneSubject[]): {subject: ChatSceneSubject, number: number} | undefined
 {
-    const mainHubID = RoomPickerUtil.getMainHubRoomID();
     const doors = subjects.map((subject, i) => ({subject, number: i + 1}))
         .filter(({subject}) => subject.objectType == "Door")
         .sort((a, b) => Number(a.subject.outOfReach ?? false) - Number(b.subject.outOfReach ?? false)
             || a.subject.distance - b.subject.distance);
-    return doors.find(({subject}) => LabelTextUtil.toName(subject.text ?? "").toLowerCase().includes(MAIN_HUB_PLATE_WORDS))
-        ?? doors.find(({subject}) => mainHubID.length > 0 && subject.leadsTo == mainHubID);
+    return doors.find(({subject}) =>
+        LabelTextUtil.toName(subject.text ?? "").toLowerCase().includes(ROOM_MARK_WORDS.mainHub))
+        ?? doors.find(({subject}) =>
+            RoomDescUtil.getMark(HubRoomUtil.roomDescByHubRoomID[subject.leadsTo ?? ""] ?? "") == "mainHub");
 }
 
 // Those within its reach by their numbers, and the rest after them, which no answer may send it to; for one that keeps
 // to its post, all of them so.
-function describeAround(room: ChatRoomKind, subjects: ChatSceneSubject[], keepsPost: boolean): string
+function describeAround({around, keepsPost}: ChatSceneSetting): string
 {
     const numbered = keepsPost ? []
-        : subjects.map((subject, i) => ({subject, number: i + 1})).filter(({subject}) => !subject.outOfReach);
-    const others = subjects.filter(subject => keepsPost || subject.outOfReach);
+        : around.map((subject, i) => ({subject, number: i + 1})).filter(({subject}) => !subject.outOfReach);
+    const others = around.filter(subject => keepsPost || subject.outOfReach);
     const parts = [keepsPost ? KEEPS_POST_NOTE
         : (numbered.length == 0) ? "Around you now there is nothing a DO line could name by number."
-        : ["Around you now, each with the number a DO line names it by (whoever you answer is none of these):",
-            ...numbered.map(({subject, number}) => `${number}. ${nameOf(subject, room)}: ${whereOf(subject)}`)].join("\n")];
+        : ["Around you now, each with the number a DO line names it by, which is never said aloud (whoever you answer is "
+            + "none of these):",
+            ...numbered.map(({subject, number}) => `${number}. ${nameOf(subject)}: ${whereOf(subject)}`)].join("\n")];
     if (others.length > 0)
     {
         parts.push([keepsPost ? "In this room now (whoever you answer is none of these):"
             : "Also in this room, which no DO line names:",
-            ...others.map(subject => `- ${nameOf(subject, room)}: ${whereOf(subject)}`)].join("\n"));
+            ...others.map(subject => `- ${nameOf(subject)}: ${whereOf(subject)}`)].join("\n"));
     }
     return parts.join("\n");
 }
@@ -164,7 +183,7 @@ function describeDoing(kind: ChatTaskKind | undefined, forThem: boolean): string
             + " (DO STOP gives it up).";
 }
 
-function nameOf(subject: ChatSceneSubject, room: ChatRoomKind): string
+function nameOf(subject: ChatSceneSubject): string
 {
     if (subject.objectType == "Place")
     {
@@ -180,7 +199,7 @@ function nameOf(subject: ChatSceneSubject, room: ChatRoomKind): string
         return ((subject.name ?? "").length > 0) ? `${subject.name}, ${what}` : what;
     }
     const thing = describeThing(subject);
-    return (subject.objectType == "Door") ? `${thing}, ${describeDestination(subject.leadsTo ?? "", room)}` : thing;
+    return (subject.objectType == "Door") ? `${thing}, ${describeDestination(subject.leadsTo ?? "")}` : thing;
 }
 
 function describeThing(subject: ChatSceneSubject): string
@@ -191,23 +210,25 @@ function describeThing(subject: ChatSceneSubject): string
     return (thing.kind == "art") ? `${thing.name}, a painting` : thing.name;
 }
 
-// Where a door leads (see ChatSceneUtil.getDoorDestination), from a room of this kind: another hub is a guest room as
-// seen from the Main Hub.
-function describeDestination(leadsTo: string, room: ChatRoomKind): string
+// Where a door leads (see ChatSceneUtil.getDoorDestination): to a hub, with what its description marks it as and says.
+function describeDestination(leadsTo: string): string
 {
     if (leadsTo == CHAT_DOOR_TO_WEB_PAGE)
         return "out of the game, to a web page";
     if (leadsTo.length == 0)
         return "which leads nowhere";
     if (leadsTo == HUB_ROOM_ID_KEYWORD)
-        return "to one of the public hubs";
-    if (leadsTo == RoomPickerUtil.getMainHubRoomID())
-        return "to the Main Hub";
-    if (RoomPickerUtil.isHubRoomID(leadsTo))
-        return (room == "mainHub") ? "to a guest room" : "to another public hub";
+        return "to one of the public rooms";
+    const hubDesc = HubRoomUtil.roomDescByHubRoomID[leadsTo];
+    if (hubDesc != undefined)
+    {
+        const said = getSaid(hubDesc);
+        return `to ${ROOM_NAMES[RoomDescUtil.getMark(hubDesc) ?? "hub"]}`
+            + `${(said.length > 0) ? `, described as "${said}"` : ""}`;
+    }
     if (SinglePlayerModeConfigMap[leadsTo] != undefined)
-        return "to a single-player room, where they would be on their own";
-    return "to a room one of the players made";
+        return `to ${ROOM_NAMES.singlePlayer}, where they would be on their own`;
+    return `to ${ROOM_NAMES.players}`;
 }
 
 function whereOf(subject: ChatSceneSubject): string
@@ -215,11 +236,6 @@ function whereOf(subject: ChatSceneSubject): string
     const across = CHAT_SCENE_NEARNESS.find(({within}) => subject.distance <= within)?.words ?? CHAT_SCENE_FAR;
     const isFloor = subject.objectType == "Place" && subject.place == "floor";
     return (subject.floors == 0 || isFloor) ? across : `${across}, on the floor ${subject.floors > 0 ? "above" : "below"}`;
-}
-
-function isDoor(objectTypeIndex: number): boolean
-{
-    return ObjectTypeConfigMap.getConfigByIndex(objectTypeIndex).objectType == "Door";
 }
 
 export default ChatSceneWordsUtil;

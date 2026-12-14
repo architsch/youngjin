@@ -213,6 +213,7 @@ const AutomationBridgeUtil =
                         texturePackPath: room.texturePackPath,
                         // Decoded (like zones below), since callers check the room, not the wire format.
                         lighting: RoomPrefsUtil.decode(room.prefs),
+                        roomDesc: room.roomDesc,
                         restrictedZones: RestrictedZoneUtil.getZones(room).map(zone => ({
                             objectId: zone.objectId,
                             ...VolumeObjectTypeConfig.util.getRoomVolume(zone.transform),

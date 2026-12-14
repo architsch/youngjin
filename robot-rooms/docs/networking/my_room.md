@@ -9,13 +9,17 @@ Reference: @src/server/networking/router/api/roomRouter.ts , @src/server/room/se
 
 ## Room settings
 - **Texture pack and lighting** go by HTTP routes that name their target room, under one rule: the room's owner, or an admin targeting a hub. Everyone else is refused.
+- **The description** (`roomDesc`) is what the room is, in an admin's words: an admin's alone to write, by a route of its own, in a hub or the admin's own room. It is stored as one line of limited length.
+  - Its words **mark** the room (`RoomDescUtil`): one holding "main hub" is the Main Hub, one holding "guest room" a guest room, letter case aside, and of both the one it names first. Nothing else tells these rooms from others, so a hub nobody has described is neither.
+  - No player is shown it. Helpers and pets are told it and answer by its mark (see [ai_chat.md](../gameplay/ai_chat.md#where-it-is)), and agents read it in look, with that of each hub a door leads to.
+  - A change reaches their next answer, but no browser already in the room: the admin's alone holds it, for the panel and for a file saved of the room.
 - **Restricted zones** are drawn in room settings too, but are stored as volumes among the room's objects, so they go by object signals instead (see [restricted_zone.md](../gameplay/restricted_zone.md#drawing-zones)).
 
 ## Room files
 An admin who is the room's superuser can save the room to a file on their own machine, and load one over it.
 
-- **`RoomFile`** is a versioned stored format: a signature, the room's contents exactly as they are stored (voxels, then the objects that persist), then its texture pack and `RoomPrefs`. It names no room, so any room can take it.
-- The contents carry versions of their own; the file's version dates its settings, which carry none. An older file's settings are converted as it is read (`RoomFileVersionMigration`), as a stored room's are when it is loaded.
+- **`RoomFile`** is a versioned stored format: a signature, the room's contents exactly as they are stored (voxels, then the objects that persist), then its texture pack, `RoomPrefs` and description. It names no room, so any room can take it.
+- The contents carry versions of their own; the file's version dates its settings, which carry none. An older file's settings are converted as it is read (`RoomFileVersionMigration`), as a stored room's are when it is loaded; one from before descriptions has none.
 - A file holds those bytes gzipped. One holding them plain is read as well.
 - Single-player rooms ship as room files too, made in the room editor, where the same buttons save its room and open a file in its place without the server (see [single_player_mode.md](single_player_mode.md#room-editor)).
 - **Saving** is done by the client, from its own copy of the room, which keeps helpers at home, where they were put (see [agents.md](agents.md#helpers)).
@@ -30,7 +34,7 @@ An admin who is the room's superuser can save the room to a file on their own ma
 - The server overwrites the room **in place**, one file at a time:
   - Its users are told first, by a socket event sent at once rather than with the next signal batch, and wait as they would for a lost connection. Each is then sent the whole room again, and whatever was queued for them before it is dropped. Its helpers start over at home with it.
   - Players are not part of a file. They stay in the room, and each arrives again at a door (see [room_entrance.md](../geometry/room_entrance.md)).
-  - The texture pack and atmosphere are the file's. The join priority stays the room's own, since it is the room's place among the hubs.
+  - The texture pack and atmosphere are the file's. The join priority stays the room's own, since it is the room's place among the hubs. So does its description, unless nobody has written one: then it is the file's.
   - Settings are stored first, because nothing retries that write and its failure must leave the room untouched. Contents are stored next, and a failed save stays dirty for the auto-save.
 - A client changes rooms one at a time, since a room sent this way can arrive while another is still loading.
 

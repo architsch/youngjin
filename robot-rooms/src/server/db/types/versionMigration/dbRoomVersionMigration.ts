@@ -2,10 +2,14 @@ import { DBVersionMigration } from "./dbVersionMigration";
 import DBUserUtil from "../../util/dbUserUtil";
 import LightPaletteVersionMigration from "../../../../shared/math/versionMigration/lightPaletteVersionMigration";
 import RoomPrefsVersionMigration from "../../../../shared/room/versionMigration/roomPrefsVersionMigration";
+import { ROOM_MARK_WORDS } from "../../../../shared/room/util/roomDescUtil";
 import { UserTypeEnumMap } from "../../../../shared/user/types/userType";
 
 // The prefs string's "Light" palette positions: the ambient color, then the head light's (see RoomPrefsUtil).
 const LEGACY_PREFS_LIGHT_COLOR_CHAR_INDICES = [0, 1];
+
+// The live server's Main Hub, which was known by its ID before rooms had descriptions.
+export const LEGACY_MAIN_HUB_ROOM_ID = "GxgXHxppWFCcVAIZ6DBQ";
 
 // A step that changes what a stored texturePackPath or prefs means needs a RoomFile version too: room
 // files carry both, dated only by their own version.
@@ -68,6 +72,11 @@ const DBRoomVersionMigration: DBVersionMigration = [
             row.ownerUserID = "";
             row.ownerUserName = "";
         }
+        return row;
+    },
+    // v9 -> v10: add "roomDesc". Only the Main Hub is known for what it is; the rest are an admin's to describe.
+    async (row: any) => {
+        row.roomDesc = (row.id == LEGACY_MAIN_HUB_ROOM_ID) ? ROOM_MARK_WORDS.mainHub : "";
         return row;
     },
 ];

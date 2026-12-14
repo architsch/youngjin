@@ -36,13 +36,16 @@ What a helper or a pet that answers through Claude (see [agents.md](../networkin
 - Agents are remembered as people are.
 
 ## Where it is
-- The kind of room (`ChatRoomKind`): the Main Hub (`MAIN_HUB_ROOM_ID`, or the first hub where the server has no such hub), a guest room (a hub with a door leading to the Main Hub), another hub, a room a player made, or a single-player room.
-- With it, two answers in that room's terms: where someone may have a place of their own (an empty area of a guest room, whose doors are on the Main Hub's second floor), and the way to the Main Hub. In it, it says so; else the door whose plate says "Main Hub", letter case aside, or the nearest leading there: within its reach it leads them (`DO LEAD`), out of it it tells where the door is; with none, it tells them to find that door.
+- The kind of room (`ChatRoomKind`): the Main Hub or a guest room, where an admin's description of the room marks it as one (see [my_room.md](../networking/my_room.md#room-settings)); else another hub, a room a player made, or a single-player room. Nothing else makes a room a guest room, a door to the Main Hub included.
+- The description itself, where it says more than its mark.
+- **Where someone may have a place of their own**, in that room's terms: in a guest room, an empty area of this one; anywhere else, a guest room, whose doors are on the Main Hub's second floor, and never this room. In the Main Hub it goes by the floor it stands on itself, so that nobody already on the second is sent up.
+- **The way to the Main Hub**. In it, it says so; else the door whose plate says "Main Hub", letter case aside, or the nearest leading there: within its reach it leads them (`DO LEAD`), out of it it tells where the door is; with none, it tells them to find that door.
+- A pet's talk goes along with it from room to room, where what it said before may no longer be true, so each line said to it is kept with the room it was said in.
 
 ## What is around it
 - A `DO` line names where it goes by a number in the scene it was told (`ChatSceneUtil`), observed from the room as whoever plays it holds it.
 - Within its reach, the scene lists the nearest things placed that a helper would look at, the doors, the pets, helpers and people about (never whoever it answers), and a few places with nothing of their own, told apart by the blocks about them (`ChatPlaceKind`). Then, marked out of its reach (beyond how far it may go, or on another floor for one that doesn't climb), the room's other doors and those moving about: told of, but never named by a `DO` line. No thing out of its reach is listed.
-- A door is told with where it leads; a pet with whose it is (`ChatSceneTie`), its owner's name when it is neither the speaker's nor its own human's; a pet's own human with no name, as "your human".
+- A door is told with where it leads, a hub by its mark and its description (`HubRoomUtil` keeps every hub's); a pet with whose it is (`ChatSceneTie`), its owner's name when it is neither the speaker's nor its own human's; a pet's own human with no name, as "your human".
 - One that keeps to its post is told so, with everything as out of its reach, and no places.
 - The server finds the words (`ChatSceneWordsUtil`): what each is, its name, how far off and on which floor. It is told that this is all it knows of the room.
 - The server observes for its own helpers and for every pet. A browser observes for the helpers it plays, sends the list with its request (`HelperRouter`), and reads the action it gets back against that same list.

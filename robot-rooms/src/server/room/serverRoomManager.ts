@@ -16,6 +16,7 @@ import SpawnHotspotUtil from "./util/spawnHotspotUtil";
 import RequestRoomChangeSignal from "../../shared/room/types/requestRoomChangeSignal";
 import RoomTexturePackChangedSignal from "../../shared/room/types/roomTexturePackChangedSignal";
 import RoomPrefsChangedSignal from "../../shared/room/types/roomPrefsChangedSignal";
+import RoomDescUtil from "../../shared/room/util/roomDescUtil";
 import RoomPrefsUtil from "../../shared/room/util/roomPrefsUtil";
 import ImageMapUtil from "../../shared/graphics/image/util/imageMapUtil";
 import { RoomTypeEnumMap } from "../../shared/room/types/roomType";
@@ -331,6 +332,23 @@ const ServerRoomManager =
 
         return true;
     },
+    // Nothing a client shows, so nobody is told but whoever answers for the room here (see ChatSceneWordsUtil).
+    changeRoomDesc: async (room: Room, newRoomDesc: string): Promise<boolean> =>
+    {
+        const canonicalRoomDesc = RoomDescUtil.canonicalize(newRoomDesc);
+
+        const success = await DBRoomUtil.changeRoomDesc(room, canonicalRoomDesc);
+        if (!success)
+            return false;
+
+        const roomRuntimeMemory = roomRuntimeMemories[room.id];
+        if (roomRuntimeMemory)
+            roomRuntimeMemory.room.roomDesc = canonicalRoomDesc;
+        if (room.roomType == RoomTypeEnumMap.Hub)
+            HubRoomUtil.describeHub(room.id, canonicalRoomDesc);
+
+        return true;
+    },
     // Overwrites a loaded room with a room file's contents and settings, in place: its users stay in it,
     // waiting as for a lost connection until the room is sent to them again (see SocketsClient).
     loadRoomFile: async (roomID: string, roomFile: RoomFile): Promise<boolean> =>
@@ -343,9 +361,11 @@ const ServerRoomManager =
         if (!ImageMapUtil.getImageMap("VoxelTexturePackImageMap").hasImagePath(roomFile.texturePackPath))
             return false;
 
-        // The file decides how the room looks; where it stands among the hubs stays its own.
+        // The file decides how the room looks; where it stands among the hubs stays its own, and so does what it is said
+        // to be, unless nobody has said.
         const prefs = RoomPrefsUtil.encode({...RoomPrefsUtil.decode(roomFile.prefs),
             initialJoinPriority: RoomPrefsUtil.decode(room.prefs).initialJoinPriority});
+        const roomDesc = (room.roomDesc.length > 0) ? room.roomDesc : RoomDescUtil.canonicalize(roomFile.roomDesc);
 
         // A Regular room unloads if it empties while a write below is awaited.
         const isStillLoaded = () => roomRuntimeMemories[roomID] == roomRuntimeMemory;
@@ -357,10 +377,12 @@ const ServerRoomManager =
         try
         {
             // Settings first: nothing retries this write, so its failure has to leave the room as it was.
-            if (!await DBRoomUtil.changeRoomSettings(room, roomFile.texturePackPath, prefs))
+            if (!await DBRoomUtil.changeRoomSettings(room, roomFile.texturePackPath, prefs, roomDesc))
                 return false;
 
-            applyRoomFile(room, roomFile, prefs);
+            applyRoomFile(room, roomFile, prefs, roomDesc);
+            if (room.roomType == RoomTypeEnumMap.Hub)
+                HubRoomUtil.describeHub(roomID, roomDesc);
             if (isStillLoaded())
             {
                 PhysicsManager.unload(roomID);
@@ -397,7 +419,7 @@ const ServerRoomManager =
 
 // Replaces everything a room file holds of the room. Its players, who never persist, stay; its bills, which no file
 // holds, go with the old room.
-function applyRoomFile(room: Room, roomFile: RoomFile, prefs: string): void
+function applyRoomFile(room: Room, roomFile: RoomFile, prefs: string, roomDesc: string): void
 {
     const playerTypeIndex = ObjectTypeConfigMap.getIndexByType("Player");
     const isPersistent = (obj: AddObjectSignal) =>
@@ -410,6 +432,7 @@ function applyRoomFile(room: Room, roomFile: RoomFile, prefs: string): void
     ]);
     room.texturePackPath = roomFile.texturePackPath;
     room.prefs = prefs;
+    room.roomDesc = roomDesc;
 
     // Where a player stood means nothing in the new room, so each arrives in it again.
     for (const obj of Object.values(room.objectById))
@@ -474,7 +497,7 @@ function leavePreviousRoom(socketUserContext: UserContext,
 function buildSinglePlayerRoomRuntimeMemory(mode: string): RoomRuntimeMemory
 {
     const room = new Room(mode /*id*/, mode /*roomName*/, RoomTypeEnumMap.SinglePlayer,
-        "", "", "" /*texturePackPath*/, RoomPrefsUtil.getDefaultPrefsString(),
+        "", "", "" /*texturePackPath*/, RoomPrefsUtil.getDefaultPrefsString(), "" /*roomDesc*/,
         new VoxelGrid([], new VoxelQuadsRuntimeMemory()),
         new ObjectGroup([]));
     return new RoomRuntimeMemory(room, {});

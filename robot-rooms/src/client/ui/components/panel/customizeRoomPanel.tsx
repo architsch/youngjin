@@ -12,6 +12,7 @@ import SmokePanel from "./smokePanel";
 import SkyPanel from "./skyPanel";
 import GroundPanel from "./groundPanel";
 import InitialJoinPriorityPanel from "./initialJoinPriorityPanel";
+import RoomDescPanel from "./roomDescPanel";
 import RoomFilePanel from "./roomFilePanel";
 import TexturePackSection, { TEXTURE_PACK_BUTTON_ID } from "./section/texturePackSection";
 import RestrictedZonesSection, { RESTRICTED_ZONES_BUTTON_ID } from "./section/restrictedZonesSection";
@@ -22,12 +23,13 @@ import SmokeSection, { SMOKE_BUTTON_ID } from "./section/smokeSection";
 import SkySection, { SKY_BUTTON_ID } from "./section/skySection";
 import GroundSection, { GROUND_BUTTON_ID } from "./section/groundSection";
 import InitialJoinPrioritySection, { INITIAL_JOIN_PRIORITY_BUTTON_ID } from "./section/initialJoinPrioritySection";
+import RoomDescSection, { ROOM_DESC_BUTTON_ID } from "./section/roomDescSection";
 import RoomFileSection, { ROOM_FILE_BUTTON_ID } from "./section/roomFileSection";
 
 // Room settings (texture pack, restricted zones, lighting, and a hub's join priority). A panel, not a
 // popup, so the room stays visible while edits apply immediately. The row only names settings; each
-// opens its own panel hung from its toggle (see ScrollPanel), one at a time. An admin's row starts with
-// the room file's entry. Access is decided by TopBarMenu and the server.
+// opens its own panel hung from its toggle (see ScrollPanel), one at a time. An admin's row ends with
+// the room's description and the room file's entry. Access is decided by TopBarMenu and the server.
 
 export default function CustomizeRoomPanel({ onClose }: Props)
 {
@@ -41,6 +43,8 @@ export default function CustomizeRoomPanel({ onClose }: Props)
     // Only hubs are balanced between, so only they are ordered (see @docs/networking/room_population.md).
     const isHub = App.getCurrentRoom()?.roomType == RoomTypeEnumMap.Hub;
     const isAdmin = RoomValidationUtil.userIsAdmin(App.getUser());
+    // Nobody goes by a single-player room's description, the room editor's included (see ChatSceneWordsUtil).
+    const isDescribable = isAdmin && App.getCurrentRoom()?.roomType != RoomTypeEnumMap.SinglePlayer;
 
     // Bottom of the screen (other bottom UI stands down; see UIRoot), below popups.
     return <div className="absolute bottom-0 inset-x-0 z-30 p-2 pointer-events-none">
@@ -73,6 +77,11 @@ export default function CustomizeRoomPanel({ onClose }: Props)
                 <InitialJoinPrioritySection open={openButtonId == INITIAL_JOIN_PRIORITY_BUTTON_ID}
                     onToggle={() => toggleSubPanel(INITIAL_JOIN_PRIORITY_BUTTON_ID)}/>
             </>}
+            {isDescribable && <>
+                <div className={DIVIDER_CLASS_NAMES}/>
+                <RoomDescSection open={openButtonId == ROOM_DESC_BUTTON_ID}
+                    onToggle={() => toggleSubPanel(ROOM_DESC_BUTTON_ID)}/>
+            </>}
             {isAdmin && <>
                 <div className={DIVIDER_CLASS_NAMES}/>
                 <RoomFileSection open={openButtonId == ROOM_FILE_BUTTON_ID}
@@ -100,6 +109,8 @@ export default function CustomizeRoomPanel({ onClose }: Props)
             <GroundPanel anchorElementId={GROUND_BUTTON_ID} onClose={closeSubPanel}/>}
         {isHub && openButtonId == INITIAL_JOIN_PRIORITY_BUTTON_ID &&
             <InitialJoinPriorityPanel anchorElementId={INITIAL_JOIN_PRIORITY_BUTTON_ID} onClose={closeSubPanel}/>}
+        {isDescribable && openButtonId == ROOM_DESC_BUTTON_ID &&
+            <RoomDescPanel anchorElementId={ROOM_DESC_BUTTON_ID} onClose={closeSubPanel}/>}
     </div>;
 }
 

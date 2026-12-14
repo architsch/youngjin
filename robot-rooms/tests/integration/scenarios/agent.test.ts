@@ -77,7 +77,8 @@ import Voxel from "../../../src/shared/voxel/types/voxel";
 import { LOGIN_REWARD_DOLLARS, HOUR_IN_MS, MINUTE_IN_MS, NUM_VOXEL_COLS, OBJECT_MESSAGE_MAX_LENGTH,
     PLAYER_MESSAGE_EXPIRATION_MS, PLAYER_SHAPE_PRICE_DOLLARS, VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
 import { CANNON_PRICE_DOLLARS, STOREY_FLOOR_COLLISION_LAYER } from "../../../src/shared/system/sharedConstants";
-import { CANNON_BALL_COUNT, CANNON_FIRE_INTERVAL_SECONDS, CANNON_LOCK_SECONDS, CANNON_MAX_RANGE, CANNON_SHOTS_IN_A_ROW,
+import { CANNON_BALL_COUNT, CANNON_FIRE_INTERVAL_SECONDS, CANNON_INSTALLED_REST_SECONDS, CANNON_LOCK_SECONDS,
+    CANNON_MAX_RANGE, CANNON_SHOTS_IN_A_ROW, CANNON_SWITCHED_ON_REST_SECONDS,
     CANNON_TURN_RATE } from "../../../src/shared/object/types/objectTypeConfig/cannonObjectTypeConfig";
 import { CANNON_BALL_BOUNCE_BOOST, CANNON_BALL_MAX_SPEED, CANNON_BALL_SPEED, CANNON_BALL_VOXEL_BOUNCES_IN_A_ROW }
     from "../../../src/shared/object/types/objectTypeConfig/cannonBallObjectTypeConfig";
@@ -111,6 +112,7 @@ import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objec
 import { SpeakerActivityEnumMap } from "../../../src/shared/object/types/speakerActivity";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
+import { ROOM_MARK_WORDS } from "../../../src/shared/room/util/roomDescUtil";
 import SetObjectMetadataSignal from "../../../src/shared/object/types/setObjectMetadataSignal";
 import RequestRoomChangeSignal from "../../../src/shared/room/types/requestRoomChangeSignal";
 import EncodableData from "../../../src/shared/networking/types/encodableData";
@@ -1182,6 +1184,8 @@ describe("AI agents", () => {
             expect(result.added).toEqual(expect.objectContaining({type: "cannon", on: FLOOR, switchedOn: true,
                 ballsLeft: CANNON_BALL_COUNT, by: "Gunner"}));
             expect(result.added.note).toContain(`${CANNON_MAX_RANGE / VOXEL_CELL_SIZE} cells`);
+            expect(result.added.note).toContain(`first turns ${CANNON_INSTALLED_REST_SECONDS.join(" to ")} seconds after it is `
+                + `set down, and ${CANNON_SWITCHED_ON_REST_SECONDS.join(" to ")} after it is switched on`);
             expect(result.added.note).toContain(`fired ${CANNON_SHOTS_IN_A_ROW} since it was switched on, it switches itself off`);
             expect(agent.inventory[DOLLAR]).toBe(2);
             // The room is sent it as a person's is, and the next one is refused for want of dollars.
@@ -1399,14 +1403,16 @@ describe("AI agents", () => {
                     new EncodableByteString(CannonStateUtil.encodeSwitch(true))}));
             expect(eventsOf(agent)).toContainEqual(expect.objectContaining({kind: "objectAdded", id, type: "cannon", who: "Alice"}));
 
-            // Played by the server for a while: turning, counting down, telling the room.
+            // Played by the server through its rest, at its shortest, and into its turn to someone, each step of which the
+            // room is told.
             vi.spyOn(Math, "random").mockReturnValue(0);
-            for (let i = 0; i < 60; ++i)
+            for (let i = 0; i < CANNON_INSTALLED_REST_SECONDS[0] / 0.2 + 4; ++i)
             {
                 vi.setSystemTime(Date.now() + 200);
                 CannonUtil.stepAll(0.2);
             }
             vi.mocked(Math.random).mockRestore();
+            expect(stateOf(room, id).phase).toBe(CannonPhaseEnumMap.Aiming);
             expect(eventsOf(agent).filter(event => event.kind == "objectChanged")).toEqual([]);
 
             await dispatchAs(human, "setObjectMetadataSignal", new SetObjectMetadataSignal(room.id, id,
@@ -2020,13 +2026,14 @@ describe("AI agents", () => {
                 + `${address}">this page</link>, read it`);
         });
 
-        it("travel home is refused, saying why: nobody is given a room of their own, an agent no more than a person",
-            async () => {
+        it("travel home is refused, saying why, and where to build instead: nobody is given a room of their own, an agent no "
+            + "more than a person", async () => {
             const agent = await arriveAgent(nameWithin("Bot-1"));
             vi.mocked(DBRoomUtil.createRoom).mockClear();
 
             const refused = await AgentToolUtil.travel(agent, "home") as any;
             expect(refused.error).toMatch(/room of their own/);
+            expect(refused.error).toMatch(/build in a guest room, in an empty area/);
             expect(agent.user.ownedRoomID).toBe("");
             expect(currentRoomID(agent)).toBe(HUB_ID);
             expect(DBRoomUtil.createRoom).not.toHaveBeenCalled();
@@ -2240,6 +2247,30 @@ describe("AI agents", () => {
             // Its body is to walk into the door it went through.
             expect(receivedSignals(human).filter(({signalType}) => signalType == "removeObjectSignal")
                 .map(({signal}) => [signal.objectId, signal.exitDoorId])).toEqual([[playerId, ENTRANCE_DOOR_OBJECT_ID]]);
+        });
+
+        it("look gives what an admin says of the room, and of the hub a door leads to, and nothing where nobody has", async () => {
+            harness.seedHub(OTHER_HUB_ID);
+            harness.seedRoom(REGULAR_ID, RoomTypeEnumMap.Regular);
+            const agent = await arriveAgent("Bot-1");
+            const door = ServerRoomManager.roomRuntimeMemories[HUB_ID].room.objectById[ENTRANCE_DOOR_OBJECT_ID];
+            // The room's, and the door's, by where the door leads: each kept out of the answer where there is none.
+            const descriptionsWith = (roomID: string, url: string = "") => {
+                door.metadata[ObjectMetadataKeyEnumMap.DestinationRoomId] = new EncodableByteString(roomID);
+                door.metadata[ObjectMetadataKeyEnumMap.DestinationUrl] = new EncodableByteString(url);
+                const seen = JSON.parse(JSON.stringify(AgentToolUtil.look(agent)));
+                expect(seen.doors).toHaveLength(1);
+                return [seen.room.description, seen.doors[0].leadsToDescription];
+            };
+            expect(descriptionsWith(OTHER_HUB_ID)).toEqual([undefined, undefined]);
+
+            await harness.describeRoom(HUB_ID, "The main hub");
+            await harness.describeRoom(OTHER_HUB_ID, "A guest room");
+            await harness.describeRoom(REGULAR_ID, "Mine");
+
+            expect(descriptionsWith(OTHER_HUB_ID)).toEqual(["The main hub", "A guest room"]);
+            expect(descriptionsWith(REGULAR_ID)).toEqual(["The main hub", undefined]);
+            expect(descriptionsWith(OTHER_HUB_ID, WEB_PAGE)).toEqual(["The main hub", undefined]);
         });
 
         it("use_door refuses a locked door and one that isn't there", async () => {
@@ -3336,6 +3367,8 @@ describe("AI agents", () => {
                 expect(instructions.replace(/\s+/g, " ")).toContain(`each bounce adds up to ${
                     CANNON_BALL_BOUNCE_BOOST / VOXEL_CELL_SIZE} cells a second, to ${CANNON_BALL_MAX_SPEED / VOXEL_CELL_SIZE} at most`);
                 const words = instructions.replace(/\s+/g, " ");
+                expect(words).toContain(`just set down keeps still for ${CANNON_INSTALLED_REST_SECONDS.join(" to ")} seconds, and `
+                    + `one just switched on for ${CANNON_SWITCHED_ON_REST_SECONDS.join(" to ")}. Then it turns`);
                 expect(words).toContain("Anyone may switch any cannon off and on, in a restricted zone too");
                 expect(words).toContain("only an admin may remove one before it is scrap");
                 expect(words).toContain("A ball bursts on the person or pet it strikes.");
@@ -3398,6 +3431,12 @@ describe("AI agents", () => {
                 expect(instructions).toMatch(/led out of the game, to a web page \(its leadsTo in look is the page's address\)/);
                 expect(instructions).toContain("use_door only tells you the address");
                 expect(listed.find(tool => tool.name == "use_door")?.description).toContain("(webPage)");
+                // Where to have a place of their own, and by which words of a description, as look gives it, to know it.
+                expect(instructions).toMatch(/For a place of your own, go to a guest room[^.]*no restricted zone takes in\. [^.]*second floor of the Main Hub/);
+                for (const words of Object.values(ROOM_MARK_WORDS))
+                    expect(instructions).toContain(`"${words}"`);
+                expect(instructions).toContain("look: the room you are in (with its description");
+                expect(listed.find(tool => tool.name == "look")?.description).toContain("a room, with its description");
                 // What a guide's or a pet's own answer may set it about, where look shows it, and that both remember.
                 expect(instructions).toMatch(/A guide's answer may set it about what you asked of it:[^.]*showing you the way/);
                 expect(instructions).toMatch(/A pet's answer may set it about what you asked of it, as a guide's may/);

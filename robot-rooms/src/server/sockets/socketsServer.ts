@@ -70,7 +70,8 @@ const SocketsServer =
         });
 
         io.engine.on("connection_error", (err) => {
-            console.error(`Socket connection error :: (code = ${err.code}, message = ${err.message}, req = ${JSON.stringify(err.req)}, context = ${JSON.stringify(err.context)})`);
+            // Never the whole request: it refers back to itself, so JSON.stringify throws, which ends the process.
+            console.error(`Socket connection error :: (code = ${err.code}, message = ${err.message}, req = ${err.req?.method} ${err.req?.url}, context = ${JSON.stringify(err.context)})`);
         });
 
         io.use(makeAuthMiddleware((user: User) => true));
