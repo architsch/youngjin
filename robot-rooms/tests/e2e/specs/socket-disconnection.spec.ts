@@ -26,10 +26,20 @@ async function waitForSocketConnection(
     });
 }
 
-/** Waits for window.__socket_io_instance after a reload. */
-async function waitForSocketInstance(page: Page): Promise<void> {
+/** Resolves once the page requests itself again. Its load event can come much later: the browser first finishes
+ * what the old page had left to draw, which takes many seconds for a room drawn without a GPU. */
+async function waitForReload(page: Page): Promise<void> {
+    await page.waitForRequest(
+        (request) =>
+            request.isNavigationRequest() &&
+            request.frame() === page.mainFrame(),
+    );
+}
+
+/** Waits until the reloaded page has connected (the old page never does again). */
+async function waitForReloadedPageToConnect(page: Page): Promise<void> {
     await page.waitForFunction(
-        () => (window as any).__socket_io_instance != null,
+        () => (window as any).__socket_io_instance?.connected === true,
         null,
         { timeout: DISCONNECT_TEST_SOCKET_TIMEOUT },
     );
@@ -39,8 +49,8 @@ test.describe("Socket Disconnection Handling", () => {
     // Test 1 – Server-initiated disconnect (graceful shutdown simulation)
     test.describe("Server-initiated disconnect", () => {
         test.afterEach(async ({ page }) => {
-            // Wait for the bundle after the reload, or the disconnect is skipped and a stale session remains.
-            await waitForSocketInstance(page).catch(() => {});
+            // Without a connection the disconnect is skipped, and a stale session remains.
+            await waitForReloadedPageToConnect(page).catch(() => {});
             await disconnectSocket(page);
         });
 
@@ -75,6 +85,8 @@ test.describe("Socket Disconnection Handling", () => {
                 route.continue();
             });
 
+            const reload = waitForReload(page);
+
             // 2. Simulate an "io server disconnect" via Socket.IO's internal listeners.
             await page.evaluate(() => {
                 const socket = (window as any).__socket_io_instance;
@@ -103,7 +115,7 @@ test.describe("Socket Disconnection Handling", () => {
             expect(disconnectLog).toBeTruthy();
 
             // 4. The client reloads only after a successful poll (the third).
-            await page.waitForEvent("load", { timeout: 20_000 });
+            await reload;
 
             // 5. All three polls must happen (stopping at one means the gateway error was treated as healthy).
             expect(pollUrls.length).toBeGreaterThanOrEqual(3);
@@ -205,8 +217,7 @@ test.describe("Socket Disconnection Handling", () => {
                     .catch(() => {});
                 await cdp.detach().catch(() => {});
             }
-            // Wait for the socket instance after the reload before disconnecting.
-            await waitForSocketInstance(page).catch(() => {});
+            await waitForReloadedPageToConnect(page).catch(() => {});
             await disconnectSocket(page);
         });
 
@@ -260,15 +271,15 @@ test.describe("Socket Disconnection Handling", () => {
             );
             expect(exhaustionLog).toBeTruthy();
 
-            // 5. Restore the network so the next poll succeeds and cleanup works.
+            // 5. Restore the network: the next poll succeeds, and the client reloads.
+            const reload = waitForReload(page);
             await cdp.send("Network.emulateNetworkConditions", {
                 offline: false,
                 latency: 0,
                 downloadThroughput: -1,
                 uploadThroughput: -1,
             });
-
-            await page.waitForLoadState("load", { timeout: 20_000 }).catch(() => {});
+            await reload;
         });
     });
 });
