@@ -2200,6 +2200,23 @@ describe("AI agents", () => {
                 && signal.objectId == playerIdOf(agent))).toBe(true);
         });
 
+        it("never counts a push on an agent's body as the agent doing anything", async () => {
+            const human = await joinHuman("Alice");
+            const agent = await arriveAgent("Bot-1");
+            flush(10);
+            const rested = positionOf(agent);
+            // A person standing half in it pushes it (see the test above).
+            const player = harness.getPlayerObject(human.user.id)!;
+            Object.assign(player.transform.pos, {...rested, x: rested.x + PLAYER_RADIUS_XZ});
+            PhysicsManager.setObjectTransform(roomOf(human).id, player.objectId, player.transform, true);
+
+            flush(1);
+            vi.setSystemTime(Date.now() + IDLE_DEPARTURE_MS - 1);
+            agent.noteRequest();
+
+            expect(IdleDepartureUtil.findIdle()).toContain(agent);
+        });
+
         it("walk_to takes the agent across the room, to the row, column and layer given", async () => {
             const agent = await arriveAgent("Bot-1");
             flush(5);

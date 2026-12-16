@@ -698,8 +698,8 @@ suggest from it.
     minutes, and **Publish requested** at his yes: "waiting for an Anthropic reviewer". Still waiting on 2026-11-17,
     four days on; until it is decided the plugin's repository stays at the version submitted (his choice that day),
     since what a new commit does to a first version in review is unknown. Its page is
-    `claude.ai/directory/manage/plugins/9110197f-239c-482d-9114-232f00f94cbb` (tabs for the review, versions, usage
-    and settings); a passing version is not live until Publish is pressed, and the first one always waits for a
+    `claude.ai/directory/manage/plugins/2460ca2b-0562-4c6b-8367-d27ed6f84d6b`, the submission made on 11-19 after the
+    rename (tabs for the review, versions, usage and settings); a passing version is not live until Publish is pressed, and the first one always waits for a
     reviewer. Its scheduled check reads the repository about every six hours; a push webhook is optional and was
     left off. **Renaming** (docs read 2026-11-19): a listed plugin's "name and short description follow the version
     that's live", so a new name arrives with a new version, and it must be one "no other organization's plugin
@@ -728,7 +728,18 @@ suggest from it.
     update that changes its text, unless they are only in the top-level README, changelog or license, or in link fields
     such as homepage. `claude plugin validate` doesn't run this check. New versions show on the Versions tab as "New
     version detected" by its scheduled check. So the build gives the plugin a command-free copy of the manual; 1.7.2
-    went out that way on 12-16 (see the ledger).
+    went out that way on 12-16 (see the ledger). **Read 2026-12-17:** it was found within the hour, passed with
+    warnings only, and is "Approved. Publish when you're ready.": live once Publish is pressed. Its settings read
+    "Auto-publish: On" (a version that passes "can go live automatically or wait for an Anthropic reviewer"). The
+    built skill holds five web addresses, so once a version is live, one whose skill text changes may be held.
+    **Published 2026-12-17** at his yes: live in Claude Code, Cowork and the Claude apps within a minute of Publish.
+    Its updates then read "Claude GitHub App connected · pushes are picked up in minutes", so with auto-publish on, a
+    push that passes may go live by itself: a push to the plugin's repository is now a publish. **But no update
+    passes by itself:** 1.8.0, pushed that morning, was refused within minutes for "Text changed in a plugin with
+    commands", the files being every one that holds a web address, the MCP configs included (the server's address).
+    The live version stays; the way on for each update is its appeal ("If the plugin needs the text, say why").
+    1.8.0's was sent that morning at his yes (CASE-10048670; replies show only on the case page, under the directory's
+    Help and appeals).
   - **One package serves them all**: the same folder is an Agent Plugins v1 package (root `plugin.json` and
     `mcp.json`, valid against that spec's schemas), which Hermes loads; `.cursor-plugin/` and
     `gemini-extension.json` are not in it. The manual is not a third copy in the repository: the build takes it.

@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import UserContext from "../../sockets/types/userContext";
+import AgentUserContext from "../../agent/types/agentUserContext";
 import ServerUserManager from "../serverUserManager";
 import ServerRoomManager from "../../room/serverRoomManager";
 import AddressUtil from "../../networking/util/addressUtil";
@@ -20,15 +21,23 @@ export const IDLE_MIN_MOVE_DISTANCE = 0.01;
 // Agents sent out for doing nothing, which a call that only looks doesn't bring back (see AgentMcpUtil).
 const agentsSentOut = new Set<string>();
 
-// A player who does nothing for IDLE_DEPARTURE_MS (no move, word, edit, purchase or trip; see UserSignalDispatchUtil)
-// is sent out of the game (see SocketsServer.sendOutIdle), so that nobody stands in a room for days only watching it.
-// Never an admin, who may keep the game open to watch over it, a person reading a page over the game, or anyone in a
-// single-player room, whose moves the server never hears.
+// A player who does nothing for IDLE_DEPARTURE_MS (no move, word, edit, purchase or trip) is sent out of the game (see
+// SocketsServer.sendOutIdle), so that nobody stands in a room for days only watching it. Never an admin, who may keep
+// the game open to watch over it, a person reading a page over the game, or anyone in a single-player room, whose
+// moves the server never hears.
 const IdleDepartureUtil =
 {
+    // What a browser's signals show its user doing (see UserSignalDispatchUtil). An agent's are the server's, sent for
+    // it (its body's steps when something pushes it among them), so its doing is its calls instead (see noteAgentCall).
     noteAction: (ctx: UserContext): void =>
     {
-        ctx.lastActedAt = Date.now();
+        if (!(ctx instanceof AgentUserContext))
+            ctx.lastActedAt = Date.now();
+    },
+    // A call an agent made to a tool that does more than look (see AgentMcpUtil).
+    noteAgentCall: (agent: AgentUserContext): void =>
+    {
+        agent.lastActedAt = Date.now();
     },
     // A move of the user's player, which is a doing only if it went somewhere: a turn where one stands isn't.
     noteMove: (ctx: UserContext, from: Vec3, to: Vec3): void =>

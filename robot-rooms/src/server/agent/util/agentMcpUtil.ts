@@ -874,7 +874,7 @@ function defineTools(): {name: string, config: any, handler: any}[]
 // Runs a tool as the agent the request's key belongs to, who is present from then on: if it has the call left (see
 // USER_BUDGETS), there is room for it among the agents present, and the game isn't shut (see MaintenanceUtil). An agent
 // not present is brought in, unless whenAbsent answers for it, or it was sent out for doing nothing and the tool only
-// looks (see IdleDepartureUtil).
+// looks (see IdleDepartureUtil); a tool that does more than look is the agent doing something.
 async function runAsAgent(toolName: string, ctx: ServerContext,
     tool: (agent: AgentUserContext) => Promise<CallToolResult>,
     whenAbsent?: () => Promise<CallToolResult>): Promise<CallToolResult>
@@ -886,7 +886,8 @@ async function runAsAgent(toolName: string, ctx: ServerContext,
     const userID = present?.user.id ?? (dbUser?.id as string | undefined);
     if (userID == undefined)
         return toResult({error: NOT_SIGNED_IN}, true);
-    const calls = LOOKING_TOOLS.includes(toolName) ? "agentReads" : "agentActions";
+    const looks = LOOKING_TOOLS.includes(toolName);
+    const calls = looks ? "agentReads" : "agentActions";
     if (!UserBudgetUtil.trySpend(userID, calls))
     {
         return toResult({error: `You are calling ${(calls == "agentReads") ? "the tools that look" : "these tools"} `
@@ -903,7 +904,7 @@ async function runAsAgent(toolName: string, ctx: ServerContext,
         {
             if (whenAbsent != undefined)
                 return await whenAbsent();
-            if (IdleDepartureUtil.isAgentSentOut(userID) && LOOKING_TOOLS.includes(toolName))
+            if (IdleDepartureUtil.isAgentSentOut(userID) && looks)
                 return toResult({error: describeSentOut()}, true);
             // One known by its key alone may have left since; its row brings it back.
             const row = dbUser ?? await DBUserUtil.findUserById(userID);
@@ -916,6 +917,8 @@ async function runAsAgent(toolName: string, ctx: ServerContext,
             if (agent != undefined)
                 IdleDepartureUtil.noteAgentBack(userID);
         }
+        if (agent != undefined && !looks)
+            IdleDepartureUtil.noteAgentCall(agent);
         return (agent != undefined) ? await tool(agent) : toResult({error: "Robot Rooms has as many agents in it as it "
             + "can take just now. Try again in a few minutes."}, true);
     });
