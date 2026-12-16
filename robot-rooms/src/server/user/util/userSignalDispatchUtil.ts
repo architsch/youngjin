@@ -31,9 +31,13 @@ import InjectPetSignal from "../../../shared/object/types/injectPetSignal";
 import PetServerUtil from "../../object/util/petServerUtil";
 import PetPathServerUtil from "../../object/util/petPathServerUtil";
 import PetPlayUtil from "../../object/util/petPlayUtil";
+import ServerUserManager from "../serverUserManager";
+import IdleDepartureUtil from "./idleDepartureUtil";
+import { SpeakerActivityEnumMap } from "../../../shared/object/types/speakerActivity";
 
 // Every signal a user may send, as it arrives over the wire, whoever sends it (a browser's socket or an AI agent),
-// so both pass the same throttle, budgets, checks and milestones. A handler resolves to false for a signal it drops.
+// so both pass the same throttle, budgets, checks and milestones, and count alike as the user's doing something (see
+// IdleDepartureUtil). A handler resolves to false for a signal it drops.
 
 const handlers: {[signalType: string]: (ctx: UserContext, bufferState: BufferState) => boolean | Promise<boolean>} = {
     setObjectTransformSignal: (ctx, bufferState) => {
@@ -50,7 +54,11 @@ const handlers: {[signalType: string]: (ctx: UserContext, bufferState: BufferSta
         }
         if (!UserBudgetUtil.trySpend(ctx.user.id, "moves"))
             return false;
+        const player = ServerUserManager.getPlayerObject(ctx.user.id);
+        const from = (player != undefined) ? {...player.transform.pos} : undefined;
         ServerObjectManager.onSetObjectTransformSignalReceived(ctx, signal);
+        if (from != undefined)
+            IdleDepartureUtil.noteMove(ctx, from, player!.transform.pos);
         return true;
     },
     userCommandSignal: async (ctx, bufferState) => {
@@ -120,6 +128,9 @@ const handlers: {[signalType: string]: (ctx: UserContext, bufferState: BufferSta
                 return false;
             ServerObjectManager.onSetObjectMetadataSignalReceived(ctx, signal);
             HelperAgentUtil.noteTyping(ctx);
+            // Turning to another tab or window is no doing; turning back, or to anything else, is.
+            if (signal.metadataValue != SpeakerActivityEnumMap.Away)
+                IdleDepartureUtil.noteAction(ctx);
             return true;
         }
         // Chat arrives on this signal too (SentMessage metadata), so it's counted as speech rather than an edit.
@@ -133,6 +144,7 @@ const handlers: {[signalType: string]: (ctx: UserContext, bufferState: BufferSta
         EditRateLogUtil.note(ctx.user.id, "speech");
         if (!UserBudgetUtil.trySpend(ctx.user.id, "speech"))
             return false;
+        IdleDepartureUtil.noteAction(ctx);
         if (ServerObjectManager.onSetObjectMetadataSignalReceived(ctx, signal))
             PlayerMessageExpiryUtil.noteMessage(ctx.user.id);
         ServerAnalyticsManager.recordMilestone(ctx.user.id, FunnelMilestoneEnumMap.Chatted, ctx);
@@ -141,6 +153,7 @@ const handlers: {[signalType: string]: (ctx: UserContext, bufferState: BufferSta
         return true;
     },
     requestRoomChangeSignal: async (ctx, bufferState) => {
+        IdleDepartureUtil.noteAction(ctx);
         await ServerRoomManager.onRequestRoomChangeSignalReceived(ctx,
             RequestRoomChangeSignal.decode(bufferState) as RequestRoomChangeSignal);
         return true;
@@ -150,6 +163,7 @@ const handlers: {[signalType: string]: (ctx: UserContext, bufferState: BufferSta
         return true;
     },
     buyItemSignal: async (ctx, bufferState) => {
+        IdleDepartureUtil.noteAction(ctx);
         await ServerInventoryManager.buyItem(ctx, (BuyItemSignal.decode(bufferState) as BuyItemSignal).itemType);
         return true;
     },
@@ -160,7 +174,10 @@ const handlers: {[signalType: string]: (ctx: UserContext, bufferState: BufferSta
     // Paid for in dollars as it is done, and from the edit budget, though it builds nothing.
     injectPetSignal: (ctx, bufferState) => {
         const signal = InjectPetSignal.decode(bufferState) as InjectPetSignal;
-        return UserBudgetUtil.trySpend(ctx.user.id, "edit") && PetServerUtil.onInjectPetSignalReceived(ctx, signal);
+        if (!UserBudgetUtil.trySpend(ctx.user.id, "edit"))
+            return false;
+        IdleDepartureUtil.noteAction(ctx);
+        return PetServerUtil.onInjectPetSignalReceived(ctx, signal);
     },
 };
 
@@ -199,6 +216,7 @@ const UserSignalDispatchUtil =
 function edit(ctx: UserContext, handle: () => void, refuse: () => void): boolean
 {
     EditRateLogUtil.note(ctx.user.id, "edit");
+    IdleDepartureUtil.noteAction(ctx);
     if (!UserBudgetUtil.trySpend(ctx.user.id, "edit"))
     {
         refuse();

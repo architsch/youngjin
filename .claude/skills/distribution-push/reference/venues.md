@@ -720,6 +720,15 @@ suggest from it.
     Code. Its `.mcp.json` names the connector's own address, as the docs ask ("Point the bundle's MCP server
     configuration at the same URL"), so the two listings can be paired. **Verified:** 2026-11-13
     (claude.com/docs/plugins/submit and pre-submission-checklist, the Software Directory Policy).
+    **Read 2026-12-16, on 1.7.1's refusal:** an automatic policy check refuses commands in any file of a plugin, by
+    matching words: install steps, shell and download commands, package managers' names, `$TOKEN`-style variables,
+    settings or credentials files' names (`.mcp.json`), hook names, agent files' names (CLAUDE.md), command-line
+    options, steps that start another AI agent, `${user_config.name}`, character codes, address-like code and links
+    that aren't plain `[text](target)`. Web addresses don't stop a new plugin; once one is live, they can stop an
+    update that changes its text, unless they are only in the top-level README, changelog or license, or in link fields
+    such as homepage. `claude plugin validate` doesn't run this check. New versions show on the Versions tab as "New
+    version detected" by its scheduled check. So the build gives the plugin a command-free copy of the manual; 1.7.2
+    went out that way on 12-16 (see the ledger).
   - **One package serves them all**: the same folder is an Agent Plugins v1 package (root `plugin.json` and
     `mcp.json`, valid against that spec's schemas), which Hermes loads; `.cursor-plugin/` and
     `gemini-extension.json` are not in it. The manual is not a third copy in the repository: the build takes it.
@@ -771,6 +780,13 @@ suggest from it.
     reportedly crawls repos with 2+ stars (unverified; 403). **agentskills.io** is a spec, not a directory. Low.
   - **Cursor Marketplace** (cursor.com/marketplace/publish): open source only, a `.cursor-plugin/` manifest, every
     plugin reviewed by hand; form fields unverified. **Kiro powers:** a form, mostly AWS. Low.
+- **Found 2026-12-16, among the clients that probe `/mcp`** (nginx's log): **agent-tools.cloud** lists Robot Rooms as
+  healthy, grade B (8.7), and **Glimind** (glimind.com) at 82 of 100, grade B, checked live that day, at
+  `/server/mcp-registry%2Fnet.thingspool%2Frobot-rooms`; both copy the official registry by themselves, so nothing to
+  send. **Vibe Shipped** reads the registry too, probes daily, and lists only servers whose first probe passed; Robot
+  Rooms isn't listed. Its own form is for things "built with AI" and wants a public post showing which tool built it:
+  his call. **Link** (hultra.link, a French directory of the agents' ecosystem, its data under ODbL), **webmcpagency**
+  (a tester, whose `/directory` answers 404) and **rokmcp.com** (unreachable) were not worked. **Verified:** 2026-12-16.
 - **No way in:** goose retired its directory on 07-30 and reads the official registry (so ThingsPool is covered);
   Le Chat's directory is curated by Mistral; Perplexity, Windsurf, LM Studio and Raycast take servers only from
   their users. No directory of games for agents was found: League of Agents refuses connections, and OpenClawCity,
@@ -1242,7 +1258,13 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
     `https://foundplay.io/games/robot-rooms` (see the ledger).
   - **GameHub** (gamehub.ignlab.net; 1,651 games, 31 under Sandbox & creative, 324 new that week, 108 upvotes in all):
     links out, no account, a person reviews within a day. The form ends in "Quick check: 2 + 6 =", a bot check, so his
-    to answer, and has a "Leave empty" trap. Kept for a later run, filled and left for him.
+    to answer, and has a "Leave empty" trap. Kept for a later run, filled and left for him. **Verified:** 2026-12-16
+    (1,895 games, 39 under Sandbox & creative, 406 new that week): the same form (genre, devices, controls, players,
+    price, status, engine; up to six screenshots of 3 MB at most, or their addresses, and a cover address, "16:9 works
+    best"). AI-made games are welcome, with an optional "made with ai" tag. Sending it says you made the game or
+    represent its developer. Its daily link check may count as arrivals. Kit at `temp/distribution/gamehub/`. **Filled
+    2026-12-16** at his yes, in his Chrome, and left for him (the sum and Submit). He sent it that day: "Thanks! Your game is in
+    the queue."
   - **Click the Red Button** (clicktheredbutton.com; domain 2021-06; a button over 470 and more hand-picked sites in
     Games, Art and Fun): the right kind, but "We would love to hear about it" comes with no address or form on any of its
     pages, and "Sites open in place": it loads a site in a frame of its own, where the game shows its cover (see Lane
@@ -1255,7 +1277,7 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
   - **Needs him:** **Handpicked** (646 sites, five new a week; a plain form, but his Chrome extension refuses the
     domain); **Make Browser Games Great Now** (mbggn.com, 172 games: a gameplay video is required, and a listing showed
     0 views); **Jumpstick** (an email; it shows pages in a frame of its own, which the cover now suits, see Lane 2, so a
-    candidate for a later run, though the extension refuses the domain);
+    candidate for a later run, though the extension refuses the domain; read again 2026-12-16 and kitted, see below);
     **HN Arcade** (takes a game from its Show HN thread, which it finds by itself every 12 hours); **BrowserMMORPG.com**
     (472 games, since 2008), **TopLinks.rocks** (54 games) and **Virtual Pet List** (196 pet games): accounts.
   - **Not for it:** **ShouldSeeThis** bars games, and "No AI agents or assistants filling this in for you"; Vibe1Up,
@@ -1264,6 +1286,17 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
     424 views), igloomatics/Awesome-AI-native-games-collection (98 games of a paper, arXiv 2607.00527, with an "AI
     Augmented" tier that would fit; nothing handled since September). **Unread:** theworldofai.org/mcp (403);
     saascity.io/best-game-directories, a list of such directories.
+- **Read 2026-12-16, by research** (games directories again, after the 12-13 survey's leads):
+  - **Jumpstick** (jumpstick.app and jumpstick.com; "for anyone who misses StumbleUpon"; 179 topics, **Online Games**
+    holding 57 sites, Colonist, skribbl.io and Candle Dungeon among them; no visitor figure): "Email the link, and the
+    topic you think it fits, to aaron@jumpstick.com." Every page is screened by an AI model "for quality and for
+    whether it really fits the topic", loaded live, and must "display inside Jumpstick"; links are checked again
+    weekly. Its frame lets pop-ups leave it (`allow-popups allow-popups-to-escape-sandbox`, in its jump page's
+    script), so the game's cover shows there and its Play opens the game in a new tab. The extension refuses the
+    domain, which only the reading needed (a plain fetch reads it); the email goes from his Gmail. **Fit:
+    medium-high, reach unknown.** Kit at `temp/distribution/jumpstick/`. **Verified:** 2026-12-16. **Sent that day** at
+    his yes, from his Gmail.
+  - **FoolFish Games** (117 games, mostly its own studio's): no way in seen. **Plaxzy**: still an account.
 - **Forms with no account** (the assistant fills, he says yes): **Indielisted** (indielisted.com/submit: URL, up
   to three categories such as Multiplayer and Creative, optional text of **200 characters at most**, which the
   field cuts silently, "It's my project"; free review "can take up to 28 days"; free, independent, no adult
@@ -1557,6 +1590,13 @@ yes: OttersPlay and The Random Web, both sent that day. The best find, Foundplay
 Publish, which he did that day; GameHub needs one answer to a bot check. Of the buttons, one had no way in and one was hopeless (247,187 addresses). So the pool of venues that need
 only a yes is nearly spent again. Arrivals are no longer the weak point: of the 646 who got into a room from 12-07 to
 12-12, two came back on a later day.
+
+Surveyed on 2026-12-16, by the assistant alone: games directories again (games.gg's and saascity.io's lists of free
+listing sites, theguidex's and replug's; FoolFish Games; Plaxzy), the MCP lists that search turns up (mcpbundles,
+Glama, LobeHub), and the clients that probe the endpoint. Two venues take the game on his yes: GameHub (its sum his)
+and Jumpstick (an email). The probes turned up two listings made by themselves (agent-tools.cloud, Glimind) and none
+that takes a submission on a yes. Foundplay's 29 arrivals were its own checks, not players, so a listing's arrivals
+are read for what went past arriving. Of 3,410 `direct` arrivals in 30 days, 7 came back on a later day.
 
 For the AI-agents angle (see SKILL.md), added 2026-10-20 and not yet verified:
 - AI-curious subreddits (r/mcp, r/artificial, r/ClaudeAI, r/AI_Agents, r/LocalLLaMA), each to be

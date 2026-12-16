@@ -18,6 +18,7 @@ export default class SocketUserContext implements UserContext
     inventory: Inventory;
     welcomeRewardDue: boolean;
     signalThrottleTimestamps: {[signalType: string]: number} = {};
+    lastActedAt: number = Date.now();
 
     private readonly pendingSignalsToUser: SocketSignalQueue;
 

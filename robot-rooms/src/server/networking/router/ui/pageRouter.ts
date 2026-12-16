@@ -2,8 +2,9 @@ import EJSUtil from "../../../ssg/util/ejsUtil";
 import express from "express";
 import { Request, Response } from "express";
 import UserIdentificationUtil from "../../../user/util/userIdentificationUtil";
-import { AGENT_CAMERA_ROUTE_PATH, GIT_COMMIT, MAINTENANCE_ROUTE_PATH } from "../../../system/serverConstants";
+import { AGENT_CAMERA_ROUTE_PATH, GIT_COMMIT, IDLE_DEPARTURE_ROUTE_PATH, MAINTENANCE_ROUTE_PATH } from "../../../system/serverConstants";
 import MaintenanceUtil from "../../../system/util/maintenanceUtil";
+import IdleDepartureUtil from "../../../user/util/idleDepartureUtil";
 import AgentCameraUtil from "../../../agent/util/agentCameraUtil";
 import RoomIdUtil from "../../../../shared/room/util/roomIdUtil";
 import SignInProviderMap from "../../../user/maps/signInProviderMap";
@@ -35,6 +36,10 @@ PageRouter.get(`/${AGENT_CAMERA_ROUTE_PATH}/:token`, AgentCameraUtil.servePage);
 // Where everyone but admins waits while the game is shut, whoever they are (see MaintenanceUtil).
 PageRouter.get(`/${MAINTENANCE_ROUTE_PATH}`, MaintenanceUtil.servePage);
 PageRouter.get(`/${MAINTENANCE_ROUTE_PATH}/:roomID`, rejectMalformedRoomID, MaintenanceUtil.servePage);
+
+// Where a player who did nothing for too long is sent, which leads back to their room (see IdleDepartureUtil).
+PageRouter.get(`/${IDLE_DEPARTURE_ROUTE_PATH}`, IdleDepartureUtil.servePage);
+PageRouter.get(`/${IDLE_DEPARTURE_ROUTE_PATH}/:roomID`, rejectMalformedRoomID, IdleDepartureUtil.servePage);
 
 PageRouter.get("/", FramedCoverUtil.serveIfFramedElsewhere, UserIdentificationUtil.identifyAnyUserUnlessBot,
     (req: Request, res: Response): void => {

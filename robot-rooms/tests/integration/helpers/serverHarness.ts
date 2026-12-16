@@ -371,6 +371,7 @@ import HubRoomUtil from "../../../src/server/room/util/hubRoomUtil";
 import UserBudgetUtil from "../../../src/server/user/util/userBudgetUtil";
 import UserSessionUtil from "../../../src/server/user/util/userSessionUtil";
 import SeatHoldUtil from "../../../src/server/user/util/seatHoldUtil";
+import IdleDepartureUtil from "../../../src/server/user/util/idleDepartureUtil";
 import PlayerMessageExpiryUtil from "../../../src/server/user/util/playerMessageExpiryUtil";
 import UserRoomChangeResult from "../../../src/server/room/types/userRoomChangeResult";
 import SocketUserContext from "../../../src/server/sockets/types/socketUserContext";
@@ -470,6 +471,7 @@ export const harness = {
         PlayerMessageExpiryUtil.expiresAtByUserID.clear();
         ChatMemoryUtil.reset();
         SeatHoldUtil.clear();
+        IdleDepartureUtil.clear();
 
         resetStores();
         resetUserCounter();

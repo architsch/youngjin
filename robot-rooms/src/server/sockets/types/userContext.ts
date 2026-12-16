@@ -25,6 +25,8 @@ export default interface UserContext
 
     // When each throttled signal type was last let through (see UserSignalDispatchUtil).
     signalThrottleTimestamps: {[signalType: string]: number};
+    // When the user last did anything, their arrival to begin with (see IdleDepartureUtil).
+    lastActedAt: number;
 
     addPendingSignalToUser(signalType: string, signalData: EncodableData): void;
     // A change the user made, which their own client has applied already (see SocketRoomContext.multicastSignalFromUser):

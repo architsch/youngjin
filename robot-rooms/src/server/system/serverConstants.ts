@@ -66,6 +66,11 @@ export const MAINTENANCE_ROUTE_PATH = "maintenance";
 export const MAINTENANCE_WAIT_ROUTE_PATH = `${MAINTENANCE_ROUTE_PATH}/wait`;
 export const MAINTENANCE_HOLD_MS = 25000;
 
+// How long a player may do nothing before the server sends them out of the game, and the page that tells a browser so
+// (see IdleDepartureUtil).
+export const IDLE_DEPARTURE_MS = HOUR_IN_MS;
+export const IDLE_DEPARTURE_ROUTE_PATH = "idle";
+
 // A signal batch at least this long is sent deflated (see SocketUserContext); a shorter one gains too
 // little by it.
 export const SIGNAL_BATCH_DEFLATE_MIN_BYTES = 1024;

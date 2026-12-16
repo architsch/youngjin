@@ -20,6 +20,7 @@ export default class AgentUserContext implements UserContext
     // An agent is never a guest.
     welcomeRewardDue: boolean = false;
     signalThrottleTimestamps: {[signalType: string]: number} = {};
+    lastActedAt: number = Date.now();
     readonly inbox: AgentInbox;
     // Its key's hash, by which its requests are known while it is present (see AgentPresenceUtil.findByKey), and which
     // a new key replaces at once (see AgentAccountUtil.replaceKey).

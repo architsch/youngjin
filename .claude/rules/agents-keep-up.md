@@ -35,9 +35,11 @@ Paths here are from `robot-rooms/`, where the game's commands run too, but for `
 4. **The manual**, `public/RobotRooms/skill.md`, when the change touches connecting, manners, limits or what a first
    visit does, or leaves anything it says untrue, its front matter's description (ClawHub's summary)
    included. Its ClawHub copy, `dev/clawhub/robot-rooms/SKILL.md`, changes with it (a test compares the
-   two). The plugin package, `dev/plugin/robot-rooms`, takes the manual as its skill when it is built, so
-   only the `version` in its two manifests follows the manual's (a test compares them), and its README
-   where a change leaves it untrue. The manual names no number a constant holds (a price, a reward, a distance, a time, a limit): it
+   two). The plugin package, `dev/plugin/robot-rooms`, takes the manual as its skill when it is built, less
+   its ways in by key or shell and its scheduled visits (Claude's plugin directory refuses commands anywhere in
+   a plugin, and a plugin's host signs in), so only the `version` in its two manifests follows the manual's (a
+   test compares them), and its README where a change leaves it untrue. The build stops where a change to the
+   manual no longer fits what it leaves out, or brings in text the directory refuses. The manual names no number a constant holds (a price, a reward, a distance, a time, a limit): it
    is published apart from the server, so such a number would go stale; the instructions give them. Its address is
    `AGENT_MANUAL_URL` wherever the code names it. The site's own `public/skill.md` is no manual: it points to each
    one's address, and changes only when a manual moves or another piece of software gets one.
@@ -62,8 +64,7 @@ removed, and one saying something can't be done goes when it can.
   the one published is still waiting (an upload ClawHub holds back isn't listed: ask when unsure), and a
   name neither lists has never been published.
 - **The plugin package** goes out by building it into a clone of its own repository and pushing, over SSH:
-  `git clone git@github.com:architsch/robot-rooms-plugin.git <scratch>` (the repository answers only at
-  `architsch/thingspool-plugin` until he renames it on GitHub, as its files already name it), then
+  `git clone git@github.com:architsch/robot-rooms-plugin.git <scratch>`, then
   `node dev/scripts/plugin/buildPlugin.js <scratch>`, commit and push. The build only adds and replaces
   files, so a skill folder under a name the package no longer uses is removed from the clone by hand. What
   is out is the `version` in that repository's `plugin.json`; plugin directories that list it follow its

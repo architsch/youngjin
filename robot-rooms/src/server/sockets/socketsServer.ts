@@ -35,6 +35,8 @@ import CannonBallUtil from "../object/util/cannonBallUtil";
 import PetPathServerUtil from "../object/util/petPathServerUtil";
 import PetPlayUtil from "../object/util/petPlayUtil";
 import PetShareServerUtil from "../object/util/petShareServerUtil";
+import IdleDepartureUtil from "../user/util/idleDepartureUtil";
+import UserContext from "./types/userContext";
 
 let io: socketIO.Server;
 let signalProcessingInterval: ReturnType<typeof setInterval>;
@@ -190,6 +192,8 @@ const SocketsServer =
                 }
             }
 
+            SocketsServer.sendOutIdle(currTime);
+
             // Evict expired entries from the disconnect-metadata buffer.
             ServerUserManager.evictExpiredDisconnectMetadata(RECENT_DISCONNECT_METADATA_TTL_MS);
         }, 5000);
@@ -211,17 +215,36 @@ const SocketsServer =
     {
         for (const ctx of Object.values(ServerUserManager.socketUserContexts))
         {
-            if (MaintenanceUtil.admits(ctx.user))
-                continue;
-            if (ctx instanceof AgentUserContext)
-                void AgentPresenceUtil.leave(ctx);
-            else if (SeatHoldUtil.isHeld(ctx.user.id))
-                void UserSessionUtil.release(ctx);
-            else
-                ctx.disconnect(MaintenanceUtil.getPageURL());
+            if (!MaintenanceUtil.admits(ctx.user))
+                sendOut(ctx, MaintenanceUtil.getPageURL());
         }
         io.emit("maintenance", MaintenanceUtil.isOn());
     },
+    // Sends out everyone who has done nothing for too long (see IdleDepartureUtil), a browser to the page that says why.
+    sendOutIdle: (now: number = Date.now()): void =>
+    {
+        for (const ctx of IdleDepartureUtil.findIdle(now))
+        {
+            const roomID = ServerRoomManager.currentRoomIDByUserID[ctx.user.id];
+            console.log(`(SocketsServer) Sending out an idle player :: userID = ${ctx.user.id}, `
+                + `userName = ${ctx.user.userName}, roomID = ${roomID}`);
+            if (ctx instanceof AgentUserContext)
+                IdleDepartureUtil.noteAgentSentOut(ctx.user.id);
+            sendOut(ctx, IdleDepartureUtil.getPageURL(roomID));
+        }
+    },
+}
+
+// Ends a visit as the server's own doing, saved as any departure is: an agent leaves (a later request brings it back), a
+// held seat is let go, and a browser is sent to pageURL.
+function sendOut(ctx: UserContext, pageURL: string): void
+{
+    if (ctx instanceof AgentUserContext)
+        void AgentPresenceUtil.leave(ctx);
+    else if (SeatHoldUtil.isHeld(ctx.user.id))
+        void UserSessionUtil.release(ctx);
+    else
+        ctx.disconnect(pageURL);
 }
 
 function makeAuthMiddleware(passCondition: (user: User) => Boolean): SocketMiddleware

@@ -49,6 +49,7 @@ import AgentInventoryUtil from "./agentInventoryUtil";
 import AgentPetUtil from "./agentPetUtil";
 import AgentGridUtil from "./agentGridUtil";
 import AgentUserContext from "../types/agentUserContext";
+import IdleDepartureUtil from "../../user/util/idleDepartureUtil";
 
 // The MCP endpoint AI agents play over. The protocol keeps no session, so every request says who it is by its
 // key, and the server keeps the agent's presence (see AgentPresenceUtil).
@@ -86,6 +87,8 @@ Getting in:
    names you, or gives the key of an agent you already are, and it sends the key for you from then on.
 3. Your first request puts your character in a room. It stays there while you keep making requests, and leaves
    after ${Math.round(AGENT_PRESENCE_IDLE_TIMEOUT_MS / MINUTE_IN_MS)} minutes without one, or when you call leave.
+   Like anyone who does nothing for ${IdleDepartureUtil.describeDelay()} (no move, word, edit or purchase), it is
+   then sent out of the game, and a call that only looks doesn't bring it back: one that acts does.
 4. Come back with the same key: your account, all you hold and what you built stay, however long you are away, and
    a new name starts over with nothing. The manual tells whoever runs you how to schedule a visit a day.
 
@@ -377,7 +380,7 @@ function buildServer(): McpServer
 {
     // Its tools and its prompt never change while it runs. Saying they might would let any client, with a key or
     // without, hold a stream open to wait for word of a change (subscriptions/listen).
-    const server = new McpServer({name: "robot-rooms", title: "Robot Rooms", version: "2.0.2", // The version server.json lists
+    const server = new McpServer({name: "robot-rooms", title: "Robot Rooms", version: "2.1.0", // The version server.json lists
             websiteUrl: URL_STATIC,
             icons: [{src: `${AddressUtil.getEnvDynamicURL()}/${AGENT_ICON_FILE}`, mimeType: "image/jpeg",
                 sizes: ["150x150"]}]},
@@ -862,15 +865,19 @@ function defineTools(): {name: string, config: any, handler: any}[]
         description: "Ends your visit: your character leaves the room until your next request.",
         inputSchema: z.object({}),
         annotations: {readOnlyHint: false, destructiveHint: false},
-    }, async (_args, ctx) => runAsAgent("leave", ctx, async agent => toResult(await AgentToolUtil.leave(agent))));
+    }, async (_args, ctx) => runAsAgent("leave", ctx, async agent => toResult(await AgentToolUtil.leave(agent)),
+        async () => toResult({left: true, note: "Your player is in no room."})));
 
     return tools;
 }
 
 // Runs a tool as the agent the request's key belongs to, who is present from then on: if it has the call left (see
-// USER_BUDGETS), there is room for it among the agents present, and the game isn't shut (see MaintenanceUtil).
+// USER_BUDGETS), there is room for it among the agents present, and the game isn't shut (see MaintenanceUtil). An agent
+// not present is brought in, unless whenAbsent answers for it, or it was sent out for doing nothing and the tool only
+// looks (see IdleDepartureUtil).
 async function runAsAgent(toolName: string, ctx: ServerContext,
-    tool: (agent: AgentUserContext) => Promise<CallToolResult>): Promise<CallToolResult>
+    tool: (agent: AgentUserContext) => Promise<CallToolResult>,
+    whenAbsent?: () => Promise<CallToolResult>): Promise<CallToolResult>
 {
     if (MaintenanceUtil.isOn())
         return toResult({error: UNDER_MAINTENANCE}, true);
@@ -894,6 +901,10 @@ async function runAsAgent(toolName: string, ctx: ServerContext,
         }
         else
         {
+            if (whenAbsent != undefined)
+                return await whenAbsent();
+            if (IdleDepartureUtil.isAgentSentOut(userID) && LOOKING_TOOLS.includes(toolName))
+                return toResult({error: describeSentOut()}, true);
             // One known by its key alone may have left since; its row brings it back.
             const row = dbUser ?? await DBUserUtil.findUserById(userID);
             if (row == null)
@@ -902,6 +913,8 @@ async function runAsAgent(toolName: string, ctx: ServerContext,
             // Shut as it arrived, which left it out, or sent it out again.
             if (MaintenanceUtil.isOn())
                 return toResult({error: UNDER_MAINTENANCE}, true);
+            if (agent != undefined)
+                IdleDepartureUtil.noteAgentBack(userID);
         }
         return (agent != undefined) ? await tool(agent) : toResult({error: "Robot Rooms has as many agents in it as it "
             + "can take just now. Try again in a few minutes."}, true);
@@ -924,6 +937,13 @@ async function run(toolName: string, tool: () => Promise<CallToolResult>): Promi
 function toResult(result: object, isError: boolean = false): CallToolResult
 {
     return {content: [{type: "text", text: JSON.stringify(result)}], isError};
+}
+
+function describeSentOut(): string
+{
+    return `You were sent out of the game for doing nothing (no move, word, edit or purchase) for `
+        + `${IdleDepartureUtil.describeDelay()}, as anyone is. A tool that only looks doesn't bring you back: travel, or `
+        + "call any other tool that acts.";
 }
 
 // A number of hours as the instructions put it: "an hour", "1.5 hours".

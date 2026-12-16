@@ -1,7 +1,8 @@
 /**
  * Integration tests: AI agents as players (see @docs/networking/agents.md) — registration and keys, presence
- * (arriving, going quiet, leaving), the agent mark, what an agent hears, its tools (walking and building included),
- * its limits, the dispatch it shares with browsers, and the MCP endpoint end to end with the SDK's own client.
+ * (arriving, going quiet, leaving, being sent out for only looking), the agent mark, what an agent hears, its tools
+ * (walking and building included), its limits, the dispatch it shares with browsers, and the MCP endpoint end to end
+ * with the SDK's own client.
  */
 import { describe, it, expect, beforeEach, beforeAll, afterAll, afterEach, vi } from "vitest";
 import http from "http";
@@ -91,8 +92,10 @@ import ObjectCategoryConfigMap from "../../../src/shared/object/maps/objectCateg
 import CannonUtil from "../../../src/server/object/util/cannonUtil";
 import CannonBallUtil from "../../../src/server/object/util/cannonBallUtil";
 import PlayerMotionCheckUtil from "../../../src/server/user/util/playerMotionCheckUtil";
-import { AGENT_TYPING_EXPIRATION_MS, LOGIN_REWARD_INTERVAL_MS }
+import { AGENT_TYPING_EXPIRATION_MS, IDLE_DEPARTURE_MS, LOGIN_REWARD_INTERVAL_MS }
     from "../../../src/server/system/serverConstants";
+import SocketsServer from "../../../src/server/sockets/socketsServer";
+import IdleDepartureUtil from "../../../src/server/user/util/idleDepartureUtil";
 import ServerObjectManager from "../../../src/server/object/serverObjectManager";
 import RemoveObjectSignal from "../../../src/shared/object/types/removeObjectSignal";
 import { HEARING_DISTANCE } from "../../../src/shared/object/util/helperBehaviorUtil";
@@ -3446,6 +3449,7 @@ describe("AI agents", () => {
                 // The numbers the manual leaves to them, from the constants themselves.
                 const instructions = client.getInstructions()!.replace(/\s+/g, " ");
                 for (const number of [`leaves after ${AGENT_PRESENCE_IDLE_TIMEOUT_MS / MINUTE_IN_MS} minutes without one`,
+                    `does nothing for ${Math.round(IDLE_DEPARTURE_MS / MINUTE_IN_MS)} minutes (no move, word, edit or purchase)`,
                     `come within about ${Math.floor(DOLLAR_BILL_REACH / VOXEL_CELL_SIZE)} cells of one`,
                     `facing it to within ${Math.round(REACH_ANGLE * 180 / Math.PI)} degrees`,
                     `gives you $${LOGIN_REWARD_DOLLARS} once a day`,
@@ -3481,6 +3485,58 @@ describe("AI agents", () => {
                 // How whoever runs an agent watches it, and how an agent with a browser tool takes pictures.
                 expect(client.getInstructions())
                     .toMatch(/camera: a private link[\s\S]*Give it to whoever\s+runs you[\s\S]*Keep it open while you play: a screenshot of it/);
+            }
+            finally
+            {
+                await client.close();
+            }
+        });
+
+        it("sends out an agent that only looks for as long as anyone may do nothing, which no look brings back, though "
+            + "a call that acts does, and leave brings in none that isn't there", async () => {
+            const {key, dbUser} = await registerAgent("Watcher");
+            const client = await connect(key);
+            const call = async (name: string, args: object = {}): Promise<any> =>
+                await client.callTool({name, arguments: args as Record<string, unknown>});
+            const present = (): AgentUserContext | undefined =>
+                ServerUserManager.getSocketUserContext(dbUser.id as string) as AgentUserContext | undefined;
+            try
+            {
+                const arrived = Date.now();
+                expect(read(await call("look")).error).toBeUndefined();
+                // A word puts it off, however long the agent went on looking before and after.
+                vi.setSystemTime(arrived + IDLE_DEPARTURE_MS - 1);
+                expect(read(await call("say", {text: "Hello"})).error).toBeUndefined();
+                const spoke = Date.now();
+                vi.setSystemTime(spoke + IDLE_DEPARTURE_MS - 1);
+                expect(read(await call("whats_new")).error).toBeUndefined();
+                SocketsServer.sendOutIdle();
+                expect(currentRoomID(present()!)).toBe(HUB_ID);
+
+                vi.setSystemTime(spoke + IDLE_DEPARTURE_MS);
+                expect(read(await call("look")).error).toBeUndefined();
+                const agent = present()!;
+                SocketsServer.sendOutIdle();
+                while (present() != undefined)
+                    await new Promise(resolve => setImmediate(resolve));
+                expect(currentRoomID(agent)).toBeUndefined();
+
+                for (const tool of ["look", "whats_new", "camera"])
+                {
+                    const refused = await call(tool);
+                    expect(refused.isError, tool).toBe(true);
+                    expect(read(refused).error, tool).toContain(`for ${IdleDepartureUtil.describeDelay()}`);
+                }
+                expect(read(await call("leave"))).toEqual({left: true, note: "Your player is in no room."});
+                expect(present()).toBeUndefined();
+
+                expect(read(await call("say", {text: "Back again"})).error).toBeUndefined();
+                expect(currentRoomID(present()!)).toBe(HUB_ID);
+                // Back, it is as any other agent: one that leaves comes in again on a look.
+                expect(read(await call("leave")).left).toBe(true);
+                expect(present()).toBeUndefined();
+                expect(read(await call("look")).error).toBeUndefined();
+                expect(currentRoomID(present()!)).toBe(HUB_ID);
             }
             finally
             {
@@ -3818,10 +3874,22 @@ describe("AI agents", () => {
                 // The plugin, its skill and its server all go by the manual's own name.
                 const name = manual.match(/^name: (.+)$/m)?.[1] as string;
 
-                expect(fs.readFileSync(path.join(outDir, `skills/${name}/SKILL.md`), "utf8")).toBe(manual);
+                const skill = fs.readFileSync(path.join(outDir, `skills/${name}/SKILL.md`), "utf8");
+                const readme = fs.readFileSync(path.join(outDir, "README.md"), "utf8");
+                const version = manual.match(/^ {2}version: "(.+)"$/m)?.[1];
+                const headings = (text: string) => text.match(/^## .*$/gm) ?? [];
+                const fromFirstVisit = (text: string) => text.slice(text.indexOf("\n## 3. "), text.indexOf("\n## 8. "));
+
+                // The manual less its ways in by key or shell: the same play in the same words, at the same version.
+                expect(skill.match(/^ {2}version: "(.+)"$/m)?.[1]).toBe(version);
+                expect(headings(skill).slice(2)).toEqual(headings(manual).slice(2));
+                expect(fromFirstVisit(skill)).toBe(fromFirstVisit(manual));
+                // A plugin directory refuses install steps, shell commands, package managers, variables, settings
+                // files and command-line options anywhere in a plugin's text.
+                for (const page of [skill, readme])
+                    expect(page).not.toMatch(/\b(curl|npm|npx)\b|\binstall|\$[A-Za-z_({]|mcp\.json|(^|\s)--[a-z]/m);
                 for (const borrowed of ["LICENSE", ".claude-plugin/icon.png"])
                     expect(fs.existsSync(path.join(outDir, borrowed)), borrowed).toBe(true);
-                const version = manual.match(/^ {2}version: "(.+)"$/m)?.[1];
                 for (const manifest of [read(".claude-plugin/plugin.json"), read("plugin.json")])
                 {
                     expect(manifest.name).toBe(name);
