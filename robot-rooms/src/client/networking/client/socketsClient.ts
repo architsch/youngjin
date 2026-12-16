@@ -49,13 +49,30 @@ import RoomEditorUtil from "../../singlePlayer/util/roomEditorUtil";
 
 let socket: Socket;
 let pollingForServer = false;
+// Whether the next room the server sends is the one a connection taken up again finds the user in.
+let rejoining = false;
+
+// The page's name for itself, by which the server knows a connection of the same page coming back (see SeatHoldUtil).
+const PAGE_ID = makePageID();
+// What only says where something is now goes stale while there is no connection, so isn't kept to be sent on
+// connecting again: socket.io would send it all at once, long after.
+const SIGNAL_TYPES_NOT_HELD: string[] = ["setObjectTransformSignal", "setObjectPathSignal"];
+// How the last connection dropped, told with the next until one is made (see DropLogUtil).
+let dropReport: {[key: string]: string | number | boolean | undefined} | undefined = undefined;
+let droppedAt = 0;
+let hiddenSince: number | undefined = undefined;
+let offlineAt = -Infinity;
+// How long before a drop the browser's word that it went offline still tells of it.
+const OFFLINE_BEFORE_DROP_MS = 5000;
 
 const incomingSignalHandlers: {[signalType: string]: (data: EncodableData) => void} = {
     "roomChangedSignal": (data: EncodableData) =>
     {
         // The room arriving is what ends the wait a "roomReloadStarted" began.
         endReconnectWait();
-        App.onRoomChangedSignalReceived(data as RoomChangedSignal);
+        const rejoin = rejoining;
+        rejoining = false;
+        App.onRoomChangedSignalReceived(data as RoomChangedSignal, rejoin);
     },
     "roomChangeRejectedSignal": (data: EncodableData) =>
         App.onRoomChangeRejectedSignalReceived(data as RoomChangeRejectedSignal),
@@ -117,19 +134,31 @@ const SocketsClient =
             // AwayDisconnectUtil makes the first connection, as a page opened in the background waits to be shown.
             autoConnect: false,
             // Said anew with every connection: one that comes back to a client in the room editor is to leave it
-            // there (see RoomPickerUtil), and only a page's first tells how long ago it was opened (see ArrivalLogUtil).
-            // A camera page has its link's token instead of a session.
+            // there (see RoomPickerUtil), only a page's first tells how long ago it was opened (see ArrivalLogUtil),
+            // and a later one how the one before dropped. A camera page has its link's token instead of a session.
             auth: (cb) => cb((env.cameraToken.length > 0) ? { cameraToken: env.cameraToken }
                 : { targetRoomID: env.targetRoomID, roomEditorOpen: RoomEditorUtil.isEditing(),
-                    pageMs: hasConnectedBefore ? undefined : performance.now() }),
+                    pageMs: hasConnectedBefore ? undefined : performance.now(), page: PAGE_ID,
+                    drop: (dropReport != undefined) ? {...dropReport, downMs: performance.now() - droppedAt} : undefined }),
         });
 
         // Expose for E2E test teardown (explicit disconnect prevents stale players)
         (window as any).__socket_io_instance = socket;
 
+        hiddenSince = (document.visibilityState == "hidden") ? performance.now() : undefined;
+        document.addEventListener("visibilitychange", () => {
+            hiddenSince = (document.visibilityState == "hidden") ? (hiddenSince ?? performance.now()) : undefined;
+        });
+        window.addEventListener("offline", () => offlineAt = performance.now());
+        // A page that is left ends its connection itself, which takes its player out at once rather than keeping it for
+        // the page to come back (see SeatHoldUtil). One the browser brings back from its cache reloads (see client.ts).
+        window.addEventListener("pagehide", sayGoodbye);
+
         socket.on("connect", () => {
             console.log(`Successfully connected to socket server (transport: ${socket.io.engine.transport.name})`);
             endReconnectWait();
+            dropReport = undefined;
+            rejoining = hasConnectedBefore;
             if (hasConnectedBefore && !worksWithoutServer())
             {
                 // Start a roomChange process so the server's auto-join (roomChangedSignal) can complete.
@@ -153,8 +182,9 @@ const SocketsClient =
         // Said with every connection, and at each change.
         socket.on("maintenance", (on: boolean) => underMaintenanceObservable.set(on));
 
-        socket.on("disconnect", (reason) => {
+        socket.on("disconnect", (reason, details) => {
             console.warn(`Socket disconnected (reason: ${reason})`);
+            noteDrop(reason, details);
             if (worksWithoutServer())
                 return;
             beginReconnectWait();
@@ -320,6 +350,44 @@ function worksWithoutServer(): boolean
     return RoomEditorUtil.isEditing();
 }
 
+function makePageID(): string
+{
+    // (Not in a page served over plain HTTP from elsewhere than this machine.)
+    if (typeof crypto.randomUUID == "function")
+        return crypto.randomUUID();
+    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
+}
+
+// What the next connection tells of this drop: Socket.IO's word for it, with the WebSocket's close code where it gave
+// one, and whether the page was hidden, or the browser offline, as it dropped. What waits to be sent loses its moves.
+function noteDrop(reason: string, details: unknown): void
+{
+    const now = performance.now();
+    const description = (details instanceof Error) ? details.message : (details as {description?: unknown})?.description;
+    const closeCode = ((details as {context?: unknown})?.context as {code?: unknown} | undefined)?.code;
+    droppedAt = now;
+    dropReport = {
+        reason,
+        detail: (typeof description == "string") ? description : undefined,
+        closeCode: (typeof closeCode == "number") ? closeCode : undefined,
+        hidden: hiddenSince != undefined,
+        hiddenMs: (hiddenSince != undefined) ? now - hiddenSince : undefined,
+        offline: !navigator.onLine || now - offlineAt <= OFFLINE_BEFORE_DROP_MS,
+    };
+    socket.sendBuffer = socket.sendBuffer.filter(packet => !SIGNAL_TYPES_NOT_HELD.includes(packet.data?.[0]));
+}
+
+// The page is being left: how the user's pets are goes first, as on any way out of a room, then the connection, ended
+// as the page's own choice.
+function sayGoodbye(): void
+{
+    if (!socket.connected)
+        return;
+    PetDriverUtil.tellHowPetsAre();
+    tryStartClientProcess("pageTerminated", 1, 0);
+    socket.disconnect();
+}
+
 // The "Reconnecting..." wait: for a lost connection, or for a room the server is reloading.
 function beginReconnectWait()
 {
@@ -364,6 +432,9 @@ function trySendEncodedSignal(signalType: string, signalData: EncodableData): bo
 {
     if (!canEmit(signalType))
         return false;
+    // Let go of, rather than kept for a connection to come.
+    if (!socket.connected && SIGNAL_TYPES_NOT_HELD.includes(signalType))
+        return true;
     lastSignalSentTimes[signalType] = Date.now();
 
     const bufferState = EncodingUtil.startEncoding();

@@ -39,6 +39,7 @@ import SinglePlayerManager from "./singlePlayer/singlePlayerManager";
 import RoomLoadProgressUtil from "./system/util/roomLoadProgressUtil";
 import WatchedPlayerCameraUtil from "./object/util/watchedPlayerCameraUtil";
 import AudioManager from "./audio/audioManager";
+import RoomResumeUtil from "./system/util/roomResumeUtil";
 
 const minFramesPerSecond = 20;
 const maxFramesPerSecond = 60;
@@ -120,10 +121,11 @@ const App =
         return currentRoom!.voxelGrid.quadsMem.quads;
     },
     // Rooms change one at a time: the server can send one nobody asked for (see
-    // ServerRoomManager.loadRoomFile), and it may arrive while another is still loading.
-    onRoomChangedSignalReceived: (roomChangedSignal: RoomChangedSignal): Promise<void> =>
+    // ServerRoomManager.loadRoomFile), and it may arrive while another is still loading. rejoin: the room the server
+    // sends a connection taken up again.
+    onRoomChangedSignalReceived: (roomChangedSignal: RoomChangedSignal, rejoin: boolean = false): Promise<void> =>
     {
-        const roomChange = lastRoomChange.then(() => changeRoom(roomChangedSignal));
+        const roomChange = lastRoomChange.then(() => changeRoom(roomChangedSignal, rejoin));
         lastRoomChange = roomChange.catch(() => {}); // A failed change must not hold up the next.
         return roomChange;
     },
@@ -151,11 +153,17 @@ function getRoomChangeRejectionMessage(reason: RoomChangeRejectionReason): strin
 }
 
 // Unloads the previous room (if any) and loads the new one.
-async function changeRoom(roomChangedSignal: RoomChangedSignal)
+async function changeRoom(roomChangedSignal: RoomChangedSignal, rejoin: boolean)
 {
     const roomToJoin = roomChangedSignal.roomRuntimeMemory.room;
     if (RoomEditorUtil.turnAwayUnasked(roomToJoin))
         return;
+    if (await keepRoomOnScreen(roomChangedSignal, rejoin))
+    {
+        if (ongoingClientProcessExists("roomChange"))
+            endClientProcess("roomChange");
+        return;
+    }
 
     // Whoever asked for the room has put up the loading screen already; an unasked one puts it up here.
     tryStartClientProcess("roomChange", 1, 0);
@@ -225,6 +233,28 @@ async function changeRoom(roomChangedSignal: RoomChangedSignal)
     }
 
     roomTravelObservable.set({kind: "arrive", roomID: joinedRoom.id});
+}
+
+// A connection taken up again finds the user where the page shows them: in the multiplayer room the server kept them
+// in, brought up to date (see RoomResumeUtil), or in a single-player room, which goes on as it was, the server holding
+// nothing of it. Whether it did; a room that fails to be brought up to date is loaded anew.
+async function keepRoomOnScreen(roomChangedSignal: RoomChangedSignal, rejoin: boolean): Promise<boolean>
+{
+    const roomToJoin = roomChangedSignal.roomRuntimeMemory.room;
+    if (rejoin && currentRoom?.roomType == RoomTypeEnumMap.SinglePlayer && currentRoom.id == roomToJoin.id)
+        return true;
+    if (!RoomResumeUtil.canResume(currentRoom, roomChangedSignal, env.gitCommit))
+        return false;
+    try
+    {
+        await RoomResumeUtil.resume(currentRoom!, roomChangedSignal.roomRuntimeMemory);
+        return true;
+    }
+    catch (err)
+    {
+        console.error("Failed to bring the room up to date. Loading it anew...", err);
+        return false;
+    }
 }
 
 // A room the page fails to load (e.g. for want of WebGL) is left for a page that says so: the server has put the user's

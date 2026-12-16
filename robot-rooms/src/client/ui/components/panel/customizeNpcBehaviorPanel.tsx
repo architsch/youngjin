@@ -4,6 +4,7 @@ import DropdownInput from "../input/dropdownInput";
 import RangeInput from "../input/rangeInput";
 import StepperInput from "../input/stepperInput";
 import Checkbox from "../input/checkbox";
+import TextInput from "../input/textInput";
 import ObjectSelection from "../../../graphics/types/gizmo/objectSelection";
 import NpcGameObject from "../../../object/types/gameObject/npcGameObject";
 import ObjectEditUtil from "../../util/objectEditUtil";
@@ -12,6 +13,8 @@ import BehaviorPrefs from "../../../../shared/object/types/behaviorPrefs";
 import BehaviorPrefsUtil, { LONGEST_IDLE_TIME, MAX_WANDER_RADIUS,
     SHORTEST_IDLE_TIME } from "../../../../shared/object/util/behaviorPrefsUtil";
 import NpcPersonalityMap from "../../../../shared/object/maps/npcPersonalityMap";
+import StringUtil from "../../../../shared/math/util/stringUtil";
+import { NPC_DESC_MAX_LENGTH } from "../../../../shared/system/sharedConstants";
 import ScrollPanel from "./scrollPanel";
 
 const PERSONALITY_OPTIONS = NpcPersonalityMap.getEntries().map(entry =>
@@ -23,9 +26,10 @@ const IDLE_TIME_LABELS = Array.from({length: LONGEST_IDLE_TIME - SHORTEST_IDLE_T
     (_, index) => `${SHORTEST_IDLE_TIME + index} sec`);
 
 // Edits how an NPC is played (its BehaviorPrefs): the character it is played as, and one whose character is played also
-// how far from home it wanders (shown round it, as the slider moves too, see NpcGameObject), the least and the most it
-// idles between wanders, whether it may climb to other floors, and whether it goes back home after each wander. Each
-// change is saved as it is made, the slider's once it is let go of.
+// who it is there, in an admin's words (see HelperSelfWordsUtil), how far from home it wanders (shown round it, as the
+// slider moves too, see NpcGameObject), the least and the most it idles between wanders, whether it may climb to other
+// floors, and whether it goes back home after each wander. Each change is saved as it is made, the slider's once it is
+// let go of.
 export default function CustomizeNpcBehaviorPanel({ selection, onClose }: Props)
 {
     const objectId = selection.gameObject.params.objectId;
@@ -42,8 +46,16 @@ export default function CustomizeNpcBehaviorPanel({ selection, onClose }: Props)
     const storedPrefs = selection.gameObject.params.metadata[ObjectMetadataKeyEnumMap.BehaviorPrefs]?.str ?? "";
     const canEdit = ObjectEditUtil.canSetObjectMetadata(selection, ObjectMetadataKeyEnumMap.BehaviorPrefs, storedPrefs);
 
+    // The description field's own text is held beside the stored one it was last in step with, rather than read back:
+    // the stored one is tidied (see BehaviorPrefsUtil), and a space typed at the end has to stay in the field. Once the
+    // stored one changes from under the field, the field follows it.
+    const [descField, setDescField] = useState({text: prefs.description, storedText: prefs.description});
+    if (descField.storedText != prefs.description)
+        setDescField({text: prefs.description, storedText: prefs.description});
+
+    // Read anew rather than taken from this render, as a text field calls back the render it was first drawn in.
     const apply = (edit: (next: BehaviorPrefs) => void) => {
-        const next = {...prefs};
+        const next = BehaviorPrefsUtil.getObjectPrefs(selection.gameObject.params);
         edit(next);
         ObjectEditUtil.trySetObjectMetadata(selection, ObjectMetadataKeyEnumMap.BehaviorPrefs,
             BehaviorPrefsUtil.encode(next));
@@ -62,6 +74,21 @@ export default function CustomizeNpcBehaviorPanel({ selection, onClose }: Props)
             />
         </div>
         {NpcPersonalityMap.isPlayed(prefs.personality) && <>
+            <div className="w-px self-stretch shrink-0 bg-gray-500"/>
+            <div className="flex flex-col items-center gap-1 shrink-0">
+                <Text content="Description" size="sm"/>
+                <TextInput id="npcDescInput" size="sm" placeholder="Who it is here"
+                    currValue={descField.text}
+                    filterTextInput={(rawText) => StringUtil.truncateByCodePoints(rawText, NPC_DESC_MAX_LENGTH)}
+                    setTextInput={(text) => {
+                        apply(next => next.description = text);
+                        setDescField({text,
+                            storedText: BehaviorPrefsUtil.getObjectPrefs(selection.gameObject.params).description});
+                    }}
+                    maxVisibleLines={3}
+                    additionalClassNames="w-56"
+                />
+            </div>
             <div className="w-px self-stretch shrink-0 bg-gray-500"/>
             <div className="flex flex-col items-center gap-1 shrink-0">
                 <Text content="Wander Radius" size="sm"/>

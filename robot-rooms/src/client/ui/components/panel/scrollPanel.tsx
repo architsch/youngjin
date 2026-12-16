@@ -8,8 +8,9 @@ import ClosablePanelUtil from "../../util/closablePanelUtil";
 
 // Shared shell for bottom panels: a horizontally scrolling tray sized to its contents, covering only
 // itself so the room stays visible. Normally laid out by its owner. A panel raised from a toggle inside
-// another panel (anchorElementId) instead hangs just above that toggle, right-aligned to it within the
-// screen. With onClose it gets a close button and joins the back-gesture stack (see ClosablePanelUtil).
+// another panel (anchorElementId) instead hangs just above the toggle's entry (its parent, which holds the
+// setting's name too), right-aligned to it within the screen. With onClose it gets a close button and
+// joins the back-gesture stack (see ClosablePanelUtil).
 
 export default function ScrollPanel({ children, id, onClose, closeRowContent, anchorElementId, size = "md",
     tight = false, overhang = false, scrollerRef, onScroll, additionalClassNames = "" }: Props)
@@ -20,7 +21,7 @@ export default function ScrollPanel({ children, id, onClose, closeRowContent, an
         if (scrollerRef)
             scrollerRef.current = node;
     }, [onRefChange, scrollerRef]);
-    const anchorRect = useTrackedElementRect(anchorElementId ?? null);
+    const anchorRect = useTrackedElementRect(anchorElementId ?? null, false, true);
     const anchored = anchorElementId != undefined;
 
     // A ref keeps one closable-panel registration while still calling the latest onClose.
@@ -75,8 +76,8 @@ export default function ScrollPanel({ children, id, onClose, closeRowContent, an
     if (anchorRect == null)
         return null;
 
-    // A frame from the screen top to just above the toggle, with the panel at its foot (no height
-    // measuring needed) and a right spacer matching the toggle's right offset; the spacer shrinks
+    // A frame from the screen top to just above the entry, with the panel at its foot (no height
+    // measuring needed) and a right spacer matching the entry's right offset; the spacer shrinks
     // first when space runs out. The frame ignores pointer input.
     return <div className="fixed top-0 z-10 flex flex-row justify-end items-end pointer-events-none"
         style={{left: SCREEN_MARGIN_PX, right: SCREEN_MARGIN_PX, height: Math.max(0, anchorRect.top - ANCHOR_GAP_PX)}}>
@@ -91,7 +92,7 @@ const maxHeightClassNames = {
     lg: "max-h-[50vh]",
 };
 
-// Gap between an anchored panel and its toggle.
+// Gap between an anchored panel and the entry it hangs above.
 const ANCHOR_GAP_PX = 4;
 
 // Screen-side margin for anchored panels.

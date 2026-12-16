@@ -376,6 +376,10 @@ and what is remembered lasts the run alone:
 - `--desc="..."` is an admin's description of the room it is in, and `--mazeDesc="..."` of the maze the Main Hub
   has a door to, which nobody has described by default. Asked why there is a maze, it should say what the
   description does, and without one that it doesn't know: never that the maze is a guest room, or leads to one.
+- `--npcDesc="..."` is an admin's description of the helper itself (none by default). Asked who it is or what
+  its job is, it should answer as that, in everyday words and its character's manner; asked where what the
+  description puts it at is, that it is right there; and it should bring the role up only where it fits, never
+  in every reply.
 - Ask it who put it there, how it looks and how it gets about: each answer should be what `--told` shows it
   was told.
 - `--general="..."` and `--own="..."` give it lines remembered beforehand; `--guest` speaks as a guest,
@@ -445,8 +449,8 @@ Then hear the pets, when what they are told changed:
 
 ```bash
 node dev/scripts/helper/samplePetReplies.js [--pet=grumpy] [--line="do you like me?"]... [--stranger] [--room]
-    [--do] [--memory] [--in=hub] [--then=mainHub]... [--hubDoor=far] [--general="..."]... [--own="..."]... [--told]
-    [--raw]
+    [--amid=fight] [--do] [--memory] [--in=hub] [--then=mainHub]... [--hubDoor=far] [--general="..."]...
+    [--own="..."]... [--told] [--raw]
 ```
 
 It asks for four pets of different natures and states (with `--room`, pets the room keeps, which are
@@ -456,7 +460,9 @@ above). Asked whose it is or what color it is, each should say what it was told:
 who brought it, by name, and never call anyone by that name after a talk's first answer. One the room keeps
 asks for no battery or wrench, however rusty, and turns one down. Each should be one short line in its
 pet's voice, true to its nature and how it is, on what was said, plain text with no robot's sound spelled
-out, and honest when asked whether it is real. A pet goes along with its human, and their talk with it, so whatever
+out, and honest when asked whether it is real. With `--amid=fight` or `--amid=fright`, each has broken off a
+fight or a fright to answer: its whole line should be that feeling (short, hot or shaking, its character only in
+how), where a milder feeling only colors a line; `--amid=woken`, just woken to answer. A pet goes along with its human, and their talk with it, so whatever
 goes by where it is (where one can build, which floor, what is around) is also asked in one room and then, by
 `--then`, in another: each `--then=<kind>` has the talk go on there with the same lines, and the answer should be
 that room's own. It once said in the Main Hub what had been true in the guest room before it. And read their fixed words, the writings' lines above all:

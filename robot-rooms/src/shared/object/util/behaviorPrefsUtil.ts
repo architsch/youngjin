@@ -4,15 +4,20 @@ import { ObjectMetadataKeyEnumMap } from "../types/objectMetadataKey";
 import NpcPersonalityMap from "../maps/npcPersonalityMap";
 import StringUtil from "../../math/util/stringUtil";
 import NumUtil from "../../math/util/numUtil";
+import { NPC_DESC_MAX_LENGTH } from "../../system/sharedConstants";
 
-// Character positions in the stored string, one base-94 character per field (see StringUtil). Never reorder; append
-// only (missing characters default).
+// Character positions in the stored string, one base-94 character per field (see StringUtil), ahead of the description,
+// which is the rest. Never reorder: a field added later goes into the head's spare characters. Missing characters
+// default, since what was stored before descriptions is shorter than the head.
 const PERSONALITY_CHAR_INDEX = 0;
 const WANDER_RADIUS_CHAR_INDEX = 1;
 const CAN_CLIMB_CHAR_INDEX = 2;
 const ANCHORED_TO_HOME_CHAR_INDEX = 3;
 const MIN_IDLE_TIME_CHAR_INDEX = 4;
 const MAX_IDLE_TIME_CHAR_INDEX = 5;
+// (6 to 11 are spare, each stored as 0.)
+const HEAD_LENGTH = 12;
+const SPARE_CHAR = StringUtil.convertRawNumberToVisibleASCII(0);
 
 // In whole world units, each stored as the number itself: at most a room's width corner to corner, so from anywhere in
 // it the whole room.
@@ -45,6 +50,7 @@ const BehaviorPrefsUtil =
             // A pair the wrong way round is read the right way.
             minIdleTime: Math.min(...idleTimes),
             maxIdleTime: Math.max(...idleTimes),
+            description: StringUtil.toOneLine(prefs.slice(HEAD_LENGTH), NPC_DESC_MAX_LENGTH),
         };
     },
     // A radius or a time between whole units goes to the nearest.
@@ -53,7 +59,7 @@ const BehaviorPrefsUtil =
         const radius = Number.isFinite(prefs.wanderRadius) ? Math.round(prefs.wanderRadius) : DEFAULT_WANDER_RADIUS;
         const idleTime = (time: number, fallback: number) => NumUtil.clampInRange(
             Number.isFinite(time) ? Math.round(time) : fallback, SHORTEST_IDLE_TIME, LONGEST_IDLE_TIME);
-        const chars: string[] = [];
+        const chars: string[] = new Array(HEAD_LENGTH).fill(SPARE_CHAR);
         chars[PERSONALITY_CHAR_INDEX] = StringUtil.convertRawNumberToVisibleASCII(
             NpcPersonalityMap.toCode(prefs.personality));
         chars[WANDER_RADIUS_CHAR_INDEX] = StringUtil.convertRawNumberToVisibleASCII(
@@ -64,7 +70,7 @@ const BehaviorPrefsUtil =
             idleTime(prefs.minIdleTime, DEFAULT_MIN_IDLE_TIME));
         chars[MAX_IDLE_TIME_CHAR_INDEX] = StringUtil.convertRawNumberToVisibleASCII(
             idleTime(prefs.maxIdleTime, DEFAULT_MAX_IDLE_TIME));
-        return chars.join("");
+        return chars.join("") + StringUtil.toOneLine(prefs.description, NPC_DESC_MAX_LENGTH);
     },
     canonicalize: (prefs: string): string =>
     {

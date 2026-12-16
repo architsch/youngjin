@@ -907,8 +907,7 @@
    "written": "0.75",
    "tests": {
     "pet.test.ts": [
-     "coming into a room after their owner > on its way in a pet does nothing else, with or without a charge, and then looks about it as one just come",
-     "how a pet behaves > says an answer that comes while a fright has it, once that is over, for as long as the answer keeps"
+     "coming into a room after their owner > on its way in a pet does nothing else, with or without a charge, and then looks about it as one just come"
     ]
    }
   },
@@ -955,8 +954,6 @@
    "tests": {
     "pet.test.ts": [
      "how a pet behaves > asleep shows its eyes shut, however cross it is",
-     "how a pet behaves > spoken to, turns to them a moment later, says its answer once it has one, and stays turned to them a while",
-     "how a pet behaves > typed a line, turns to them a moment later and stands so for as long as it is told again, then waits on for its answer once they say it",
      "how a pet behaves > worn out, bounces in a fan's wind all the same, walks out of it, and only then lies down"
     ]
    }
@@ -1041,18 +1038,6 @@
    }
   },
   {
-   "constant": "PET_HEARING_DISTANCE",
-   "file": "src/shared/object/util/petListenerUtil.ts",
-   "written": "5",
-   "tests": {
-    "helper.test.ts": [
-     "helpers > with pets in the room, which answer through Claude too > has the pet a line being typed would be for told so, and its typist's own browser, again and again while it is typed, and no other pet",
-     "helpers > with pets in the room, which answer through Claude too > has the pet a line is said to answer it: its owner's browser is told at once that it was spoken to, and then what Claude has it say, with the face it says it with",
-     "helpers > with pets in the room, which answer through Claude too > has the pet that stands waiting on someone typing a line be the one it is for, wherever near them it has got to and whoever else comes in front of them meanwhile, while it still hears them"
-    ]
-   }
-  },
-  {
    "constant": "PET_NEEDS_LENGTH",
    "file": "src/shared/object/util/petNeedsUtil.ts",
    "written": "7",
@@ -1121,16 +1106,6 @@
    }
   },
   {
-   "constant": "FACING_STEP",
-   "file": "src/shared/object/util/petShownStateUtil.ts",
-   "written": "4",
-   "tests": {
-    "pet.test.ts": [
-     "what a pet shows of itself, and how it is > keeps what it shows through its encoding, and decodes anything as a pet standing idle, charged and clean"
-    ]
-   }
-  },
-  {
    "constant": "PET_BATTERY_LEVELS",
    "file": "src/shared/object/util/petShownStateUtil.ts",
    "written": "3",
@@ -1148,16 +1123,6 @@
    "tests": {
     "pet.test.ts": [
      "how a pet looks > is drawn at each step of rust, and as scrap, at the tin's age its script measures for the share that step rusts"
-    ]
-   }
-  },
-  {
-   "constant": "TONE_SHIFT",
-   "file": "src/shared/object/util/petShownStateUtil.ts",
-   "written": "3",
-   "tests": {
-    "pet.test.ts": [
-     "what a pet shows of itself, and how it is > keeps what it shows through its encoding, and decodes anything as a pet standing idle, charged and clean"
     ]
    }
   },
@@ -2580,7 +2545,7 @@
      "helpers > hears, of what someone said that no helper heard, only what is still up as they come near, and that once",
      "helpers > never chats with another helper while an admin holds either",
      "helpers > waits, of the helpers near someone typing, on the one their line would be for, the one they face, and never on one out of earshot, a ghost or one gone",
-     "helpers > with pets in the room, which answer through Claude too > has a pet hear only who speaks near it on its floor, awake and charged, or whoever says its name",
+     "helpers > with pets in the room, which answer through Claude too > has a pet hear only who speaks near it on its floor, charged, asleep, fighting or frightened alike, or whoever says its name",
      "helpers > with pets in the room, which answer through Claude too > has no pet hear anyone while its owner's page is hidden, whose browser plays none of their pets meanwhile, but one the room keeps"
     ],
     "object.test.ts": [
@@ -2882,7 +2847,7 @@
      "helpers > is heard, of the helpers in earshot, as the one the speaker faces, though another is nearer, and of two about as much in front, as the nearer",
      "helpers > never chats with another helper while an admin holds either",
      "helpers > waits, of the helpers near someone typing, on the one their line would be for, the one they face, and never on one out of earshot, a ghost or one gone",
-     "helpers > with pets in the room, which answer through Claude too > has a pet hear only who speaks near it on its floor, awake and charged, or whoever says its name",
+     "helpers > with pets in the room, which answer through Claude too > has a pet hear only who speaks near it on its floor, charged, asleep, fighting or frightened alike, or whoever says its name",
      "helpers > with pets in the room, which answer through Claude too > has one listener answer a line, helper or pet: the one it names, or else the one the speaker faces"
     ],
     "inventory.test.ts": [

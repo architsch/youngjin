@@ -39,8 +39,9 @@ import FramedPanelCompositionConstants from "../../../src/shared/graphics/mesh/c
 import { getLooks } from "../helpers/composition";
 import { useFixturePictures } from "../helpers/pictureFixture";
 import ImageMapUtil from "../../../src/shared/graphics/image/util/imageMapUtil";
+import BehaviorPrefsUtil from "../../../src/shared/object/util/behaviorPrefsUtil";
 import { DOCUMENT_ID_MAX_LENGTH, INITIAL_MULTI_PLAYER_ENTRANCE_POS,
-    INSTANCED_WOOD_MATERIAL_ID, LABEL_COLOR_PALETTE_NAME, OBJECT_LABEL_MAX_LENGTH, OBJECT_MESSAGE_MAX_LENGTH,
+    INSTANCED_WOOD_MATERIAL_ID, LABEL_COLOR_PALETTE_NAME, NPC_DESC_MAX_LENGTH, OBJECT_LABEL_MAX_LENGTH, OBJECT_MESSAGE_MAX_LENGTH,
     OBJECT_NAME_MAX_LENGTH, OBJECT_TAGS_MAX_LENGTH, OBJECT_USER_NAME_MAX_LENGTH, UNIT_VEC3 } from "../../../src/shared/system/sharedConstants";
 
 const labelTypeIndex = ObjectTypeConfigMap.getIndexByType("Label");
@@ -371,6 +372,8 @@ describe("a room full of the longest text", () => {
             [ObjectMetadataKeyEnumMap.DoorType]: "0",
             [ObjectMetadataKeyEnumMap.LightProperties]: "~~~",
             [ObjectMetadataKeyEnumMap.ZoneUserName]: longest(OBJECT_USER_NAME_MAX_LENGTH),
+            [ObjectMetadataKeyEnumMap.BehaviorPrefs]: BehaviorPrefsUtil.encode({...BehaviorPrefsUtil.decode(""),
+                description: longest(NPC_DESC_MAX_LENGTH)}),
         };
         // As long as tags and a name may be (see ObjectTagUtil, LabelTextUtil.isShortName).
         const longestTags = "t".repeat(OBJECT_TAGS_MAX_LENGTH);

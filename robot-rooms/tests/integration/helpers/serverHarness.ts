@@ -370,6 +370,7 @@ import RoomPickerUtil from "../../../src/server/room/util/roomPickerUtil";
 import HubRoomUtil from "../../../src/server/room/util/hubRoomUtil";
 import UserBudgetUtil from "../../../src/server/user/util/userBudgetUtil";
 import UserSessionUtil from "../../../src/server/user/util/userSessionUtil";
+import SeatHoldUtil from "../../../src/server/user/util/seatHoldUtil";
 import PlayerMessageExpiryUtil from "../../../src/server/user/util/playerMessageExpiryUtil";
 import UserRoomChangeResult from "../../../src/server/room/types/userRoomChangeResult";
 import SocketUserContext from "../../../src/server/sockets/types/socketUserContext";
@@ -468,6 +469,7 @@ export const harness = {
         UserBudgetUtil.budgetsByUserID.clear();
         PlayerMessageExpiryUtil.expiresAtByUserID.clear();
         ChatMemoryUtil.reset();
+        SeatHoldUtil.clear();
 
         resetStores();
         resetUserCounter();

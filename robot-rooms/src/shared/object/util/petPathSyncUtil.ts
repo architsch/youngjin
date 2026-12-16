@@ -1,4 +1,6 @@
 import Vec3 from "../../math/types/vec3";
+import { PET_HITBOX_WIDTH } from "../../graphics/mesh/composition/types/compositionConstants/petCompositionConstants";
+import { GRAVITY_SPEED, VOXEL_CELL_SIZE } from "../../system/sharedConstants";
 import ObjectWaypoint from "../types/objectWaypoint";
 import PetBehavior from "../types/petBehavior";
 import PetPathSync from "../types/petPathSync";
@@ -15,7 +17,7 @@ const CARRIED_DISTANCE = 0.02;
 // Soon: within a beat, by which the room may have the pet behind its body (see takeWaypoints), and this much more.
 const LAG_MARGIN_SECONDS = 0.1;
 // Where its body is is kept this often, in seconds, and no more such points than this from one beat to the next.
-const TRAIL_STEP_SECONDS = 0.05;
+export const TRAIL_STEP_SECONDS = 0.05;
 const MAX_TRAIL_POINTS = 8;
 // A point of a trail nearer the one before it than this is passed over, unless it is the last; and none counts as
 // reached in less time than this.
@@ -28,6 +30,11 @@ const MIN_SPEED = 1 / 16;
 export const PET_WAY_MAX_WAYPOINTS = 32;
 // A stretch shorter than this turns it nowhere.
 const TURNING_DISTANCE = 0.05;
+// Walking off an edge to the grid point a step beyond it, a pet's box is clear of the edge, and it falls, this short of
+// that point across the floor.
+const EDGE_CLEARANCE = Math.max(0, VOXEL_CELL_SIZE - 0.5 * PET_HITBOX_WIDTH);
+// Heights this near are one: where physics leaves a body differs from a point of its way by rounding alone.
+const LEVEL_TOLERANCE = 1e-6;
 
 // How whoever plays a pet keeps its room in step with it without telling every move (see SetObjectPathSignal): the room
 // is told the way the pet sets off on, and how fast, and plays that out by itself; this plays it out likewise. Whenever
@@ -92,6 +99,10 @@ const PetPathSyncUtil =
             sync.carried = false;
             return undefined;
         }
+        // Come down since its body was last kept, on a way just set, which starts on the floor it comes down on, it falls
+        // at once (see getStep); on any other, it may yet come down on a floor between.
+        const falling = b.pathRevision != sync.revision && trail.length > 1
+            && trail[trail.length - 2].pos.y - pos.y > LEVEL_TOLERANCE;
         sync.revision = b.pathRevision;
         sync.turning = b.turning;
         sync.speed = speed;
@@ -102,15 +113,19 @@ const PetPathSyncUtil =
         sync.carried = offWay;
         if (going)
         {
-            const count = Math.min(countStretch(b), PET_WAY_MAX_WAYPOINTS - waypoints.length);
+            const count = countStretch(b);
             let from = pos;
-            for (const feet of b.path.slice(0, count))
+            let told = 0;
+            for (; told < count; ++told)
             {
-                const to = PetBodyUtil.getStandingPos(feet);
-                waypoints.push({pos: to, speed: getPace(from, to, speed)});
+                const to = PetBodyUtil.getStandingPos(b.path[told]);
+                const step = getStep(from, to, speed, told == 0 && falling);
+                if (waypoints.length + step.length > PET_WAY_MAX_WAYPOINTS)
+                    break;
+                waypoints.push(...step);
                 from = to;
             }
-            sync.untold = b.path.length - count;
+            sync.untold = b.path.length - told;
         }
         else
         {
@@ -217,8 +232,35 @@ function getDistanceToWay(pos: Vec3, way: Vec3[]): number
     return least;
 }
 
+// The points the room plays a pet through to the next point of its own way. A way down goes as physics takes the body:
+// across the floor until it is clear of the edge (falling already, not at all), then down as fast as a body falls,
+// walking on meanwhile.
+function getStep(from: Vec3, to: Vec3, speed: number, falling: boolean): ObjectWaypoint[]
+{
+    const drop = from.y - to.y;
+    if (drop < LEVEL_TOLERANCE)
+        return [{pos: to, speed: getPace(from, to, speed)}];
+    const flat = Math.hypot(to.x - from.x, to.z - from.z);
+    const fall = drop / GRAVITY_SPEED;
+    const edge = falling ? 0 : Math.max(0, flat - EDGE_CLEARANCE);
+    const landing = Math.min(flat, edge + speed * fall);
+    const steps: ObjectWaypoint[] = [];
+    if (edge > 0)
+        steps.push({pos: getPointAlong(from, to, edge / flat, from.y), speed});
+    const down = getPointAlong(from, to, (flat > 0) ? landing / flat : 0, to.y);
+    steps.push({pos: down, speed: Math.min(MAX_SPEED, getDistance(steps[0]?.pos ?? from, down) / fall)});
+    if (landing < flat)
+        steps.push({pos: to, speed});
+    return steps;
+}
+
+function getPointAlong(from: Vec3, to: Vec3, share: number, y: number): Vec3
+{
+    return {x: from.x + (to.x - from.x) * share, y, z: from.z + (to.z - from.z) * share};
+}
+
 // How fast a stretch of a pet's own way is played, for the room to have it keep the pet's pace across the floor: a
-// climb or a drop makes the stretch longer than the floor it covers.
+// climb makes the stretch longer than the floor it covers.
 function getPace(from: Vec3, to: Vec3, speed: number): number
 {
     const flat = Math.hypot(to.x - from.x, to.z - from.z);

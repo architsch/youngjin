@@ -8,20 +8,21 @@
 // Manager, as the dev server gets it (see docs/devOps/local_dev.md):
 //
 //   node dev/scripts/helper/sampleHelperReplies.js [--personality=jester] [--line="how do I build?"]... [--untold]
-//       [--do] [--memory] [--guest] [--post] [--in=hub] [--desc="A maze"] [--hubDoor=far] [--mazeDesc="A maze"]
-//       [--secondFloor] [--general="Likes trains"]... [--own="Was rude to me"]... [--told] [--raw]
+//       [--do] [--memory] [--guest] [--post] [--npcDesc="The librarian"] [--in=hub] [--desc="A maze"] [--hubDoor=far]
+//       [--mazeDesc="A maze"] [--secondFloor] [--general="Likes trains"]... [--own="Was rude to me"]... [--told] [--raw]
 //
 // Each --line replaces the default lines; each personality hears them in turn, as one conversation. --untold speaks as
 // someone never told how to walk and build (see FTUEElementCodeEnumMap.Basics), as helpers are told of them. --do asks
 // it to go places and keep to people instead, and --memory tells it things on one day and asks after them on the next,
 // in a talk begun anew. --guest speaks as a guest, whom the game has named; --post asks a helper that keeps to its
-// post. --in names the kind of room it stands in (see ChatRoomKind; the Main Hub by default), --desc how an admin
-// describes it (see RoomDescUtil; by default, by the words that mark it as that kind alone), and --hubDoor where the
-// room's door to the Main Hub is: near (within its reach; by default, but in the Main Hub), far or none. The Main Hub
-// has a door to a maze, which nobody has described unless --mazeDesc does, and one to a guest room on the second floor,
-// where --secondFloor has the talk take place. Each --general and --own is a line remembered of the visitor beforehand,
-// by every helper or by this one. --told prints what each talk's first reply was told of itself, the visitor and the
-// room, and --raw what the model wrote for each reply, before it was read into its parts.
+// post, and --npcDesc one an admin describes so (see BehaviorPrefs; none by default). --in names the kind of room it
+// stands in (see ChatRoomKind; the Main Hub by default), --desc how an admin describes it (see RoomDescUtil; by
+// default, by the words that mark it as that kind alone), and --hubDoor where the room's door to the Main Hub is: near
+// (within its reach; by default, but in the Main Hub), far or none. The Main Hub has a door to a maze, which nobody has
+// described unless --mazeDesc does, and one to a guest room on the second floor, where --secondFloor has the talk take
+// place. Each --general and --own is a line remembered of the visitor beforehand, by every helper or by this one.
+// --told prints what each talk's first reply was told of itself, the visitor and the room, and --raw what the model
+// wrote for each reply, before it was read into its parts.
 
 const { loadSecrets } = require("../lib/secrets");
 const { load, standIn, makeScene, roomKindOf, roomDescOf, mazeDescOf, hubDoorOf, watchModel, printTold, printRaw,
@@ -95,7 +96,7 @@ export { default as NpcObjectTypeConfig } from "./src/shared/object/types/object
     const look = m.CompositionMetadataUtil.encode(composer.codecType, composer.codecVersion,
         m.NpcCompositionCodec.getRandomComposition(7, {x: 1, y: 1, z: 1}).params);
     const self = m.HelperSelfWordsUtil.describe("Youngjin", m.PlayerLookUtil.describeStoredInWords(look),
-        {...m.BehaviorPrefsUtil.decode(""), wanderRadius: keepsPost ? 0 : 3});
+        {...m.BehaviorPrefsUtil.decode(""), wanderRadius: keepsPost ? 0 : 3, description: given("npcDesc")[0] ?? ""});
     const personalities = m.NpcPersonalityMap.getEntries().map(entry => entry.id)
         .filter(id => m.NpcPersonalityMap.isPlayed(id) && (chosen == undefined || id == chosen));
     for (const personality of personalities)

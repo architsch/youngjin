@@ -16,4 +16,7 @@ export default interface BehaviorPrefs
     // random between the two.
     minIdleTime: number;
     maxIdleTime: number;
+    // Who it is and what it is there for, in an admin's words, which its replies are written by (see
+    // HelperSelfWordsUtil); "" for none.
+    description: string;
 }

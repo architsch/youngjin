@@ -6,6 +6,7 @@ import { PetActionEnumMap } from "../types/petAction";
 import { FaceExpressionEnumMap } from "../types/faceExpression";
 import PetShownState from "../types/petShownState";
 import { PetSpeechToneEnumMap } from "../types/petSpeechTone";
+import { PetUpsetEnumMap } from "../types/petUpset";
 
 // The cells of a pet's battery indicator, each a third of a charge.
 export const PET_BATTERY_LEVELS = 3;
@@ -25,7 +26,8 @@ const TURN_CHAR_INDEX = 7;
 const FACING_CHAR_INDEX = 8;
 // A chat's place past what one character holds, its place being told in two (see PetShownState.topic).
 const TOPIC_HIGH_CHAR_INDEX = 9;
-// (10 and 11 are spare.)
+const UPSET_CHAR_INDEX = 10;
+// (11 is spare.)
 const HEAD_LENGTH = 12;
 const SPARE_CHAR = StringUtil.convertRawNumberToVisibleASCII(0);
 const MAX_RAW = 93;
@@ -34,12 +36,13 @@ const POWERLESS_FLAG = 2;
 const EXCITED_FLAG = 4;
 const TONE_SHIFT = 3;
 // A facing is kept to this many degrees, in one character, which holds 0 for none.
-const FACING_STEP = 4;
+export const FACING_STEP = 4;
 const MAX_TARGET_ID_LENGTH = 32;
 
 const actions = Object.values(PetActionEnumMap);
 const expressions = Object.values(FaceExpressionEnumMap);
 const tones = Object.values(PetSpeechToneEnumMap);
+const upsets = Object.values(PetUpsetEnumMap);
 
 // Encodes and decodes what a pet shows of itself (see PetShownState). Decoding is total, so any string is a value: by
 // default a pet standing idle, its face level, charged and without rust. Only whoever plays the pet writes it.
@@ -54,6 +57,7 @@ const PetShownStateUtil =
         const flags = read(FLAGS_CHAR_INDEX);
         const tone = flags >> TONE_SHIFT;
         const facing = read(FACING_CHAR_INDEX);
+        const upset = read(UPSET_CHAR_INDEX);
         return {
             action: actions.includes(action) ? action : PetActionEnumMap.Idle,
             expression: expressions.includes(expression) ? expression : FaceExpressionEnumMap.Neutral,
@@ -68,6 +72,7 @@ const PetShownStateUtil =
             turn: read(TURN_CHAR_INDEX),
             facing: (facing == 0) ? undefined : (facing - 1) * FACING_STEP,
             targetId: str.slice(HEAD_LENGTH, HEAD_LENGTH + MAX_TARGET_ID_LENGTH),
+            upset: upsets.includes(upset) ? upset : PetUpsetEnumMap.None,
         };
     },
     encode: (state: PetShownState): string =>
@@ -90,6 +95,7 @@ const PetShownStateUtil =
         chars[TURN_CHAR_INDEX] = write(state.turn);
         chars[FACING_CHAR_INDEX] = write((state.facing == undefined || !Number.isFinite(state.facing)) ? 0
             : 1 + Math.round((((state.facing % 360) + 360) % 360) / FACING_STEP) % (360 / FACING_STEP));
+        chars[UPSET_CHAR_INDEX] = write(upsets.includes(state.upset) ? state.upset : PetUpsetEnumMap.None);
         return chars.join("") + state.targetId.slice(0, MAX_TARGET_ID_LENGTH);
     },
     canonicalize: (str: string): string =>

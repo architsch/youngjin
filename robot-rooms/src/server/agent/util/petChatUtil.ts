@@ -1,8 +1,11 @@
 import StringUtil from "../../../shared/math/util/stringUtil";
 import PetLineMap from "../../../shared/object/maps/petLineMap";
 import AddObjectSignal from "../../../shared/object/types/addObjectSignal";
+import { FaceExpressionEnumMap } from "../../../shared/object/types/faceExpression";
 import { ObjectMetadataKeyEnumMap } from "../../../shared/object/types/objectMetadataKey";
 import { PetActionEnumMap } from "../../../shared/object/types/petAction";
+import PetShownState from "../../../shared/object/types/petShownState";
+import { PetUpset, PetUpsetEnumMap } from "../../../shared/object/types/petUpset";
 import SetObjectMetadataSignal from "../../../shared/object/types/setObjectMetadataSignal";
 import { SpeakerActivityEnumMap } from "../../../shared/object/types/speakerActivity";
 import PetChatSignal from "../../../shared/object/types/petChatSignal";
@@ -65,9 +68,15 @@ const CONVERSATION_TTL_MS = 20 * MINUTE_IN_MS;
 // PET_CHARACTER.body); the anger, horror and fatigue from which it feels them.
 const BODY_HEALTHS = [1 / 3, 2 / 3];
 export const FELT_AT = {anger: 0.5, horror: 0.4, fatigue: 0.7};
+// The faces of a pet in a happy mood, and in a low one, as it shows them (see PET_CHARACTER.glad and sad).
+const F = FaceExpressionEnumMap;
+export const PET_GLAD_FACES = [F.Happy, F.Laughing, F.Loving, F.Excited, F.Winking];
+export const PET_SAD_FACES = [F.Sad, F.Crying];
+const U = PetUpsetEnumMap;
 // The sign a line begins with for the face it is said with (see getRules), by the line's mood (see PetLine).
 const MOOD_SIGNS: {[sign: string]: number} = {"+": 1, "-": -1, "=": 0};
-// Whole replies, told last: a pet whose rules show its line alone as the form writes nothing after it otherwise.
+// Whole replies, told last but for a fight or a fright the pet is in (see PET_CHARACTER.fight): a pet whose rules show
+// its line alone as the form writes nothing after it otherwise.
 export const PET_REPLY_FORM = `Only for the form, five replies:
 +I like it here!
 NOTE none
@@ -267,6 +276,12 @@ const PetChatUtil =
         const owned = PetOwnerUtil.getOwnerUserID(pet).length > 0;
         return `${getRules(owned ? OWNED_PET : ROOMS_PET)}\n\n${describe(pet, needs, owned)}`;
     },
+    // What a pet in a fight or a fright broke off to answer, told as what it is doing (see ChatSceneWordsUtil.compose);
+    // undefined for one in neither.
+    getBrokeOff: (pet: AddObjectSignal): string | undefined =>
+    {
+        return getAmid(PetShownStateUtil.getObjectState(pet))?.doing;
+    },
     // What a pet answers what someone says to it, in Claude's words, kept in its talk with them; undefined if nothing
     // could be had. Whether it can be paid for is the caller's to ask first (see HelperChatUtil.getRefusal). needs: how
     // whoever plays the pet last had it. about: what it is told of whoever it answers and of what is around it, without
@@ -291,8 +306,10 @@ const PetChatUtil =
         const opening = conversation.turns.length == 0;
         conversation.turns.push({role: "user", content: `(${who.mark}${speaker.isAgent ? ", an AI agent" : ""}`
             + `${(place.length == 0) ? "" : `, in ${place}`}) ${text}`});
+        const amid = getAmid(PetShownStateUtil.getObjectState(pet));
         const instructions = PetChatUtil.getInstructions(pet, needs) + (about.length == 0 ? ""
-            : `\n\n${CHAT_PROTOCOL.pet}\n\n${who.told}${about}\n\n${CHAT_REMINDER.pet}\n${PET_REPLY_FORM}`);
+            : `\n\n${CHAT_PROTOCOL.pet}\n\n${who.told}${about}\n\n${CHAT_REMINDER.pet}\n${PET_REPLY_FORM}`)
+            + ((amid == undefined) ? "" : `\n\n${amid.tone}`);
         const written = await HelperChatUtil.write(speaker.userID, instructions, conversation.turns, MAX_OUTPUT_TOKENS);
         const parts = (written == undefined) ? undefined : ChatReplyUtil.parse(written, true);
         // Its human's name is for greeting them as a talk opens (see OWNED_PET): later, it calls nobody by it.
@@ -368,8 +385,8 @@ async function answer(lines: PetPendingLines): Promise<void>
         const setting: ChatSceneSetting = {room: ChatSceneWordsUtil.getRoomKind(room), roomDesc: room.roomDesc,
             onSecondFloor: ChatSceneUtil.isOnSecondFloor(feet), around: scene.map(entry => entry.subject), keepsPost: false};
         reply = await PetChatUtil.reply(pet, needs, {userID, isAgent: lines.isAgent}, lines.lines.join(" "),
-            ChatSceneWordsUtil.compose(memory.text, setting, doing?.kind, doing?.userID == userID),
-            ChatSceneWordsUtil.nameWhere(setting));
+            ChatSceneWordsUtil.compose(memory.text, setting, doing?.kind, doing?.userID == userID,
+                PetChatUtil.getBrokeOff(pet)), ChatSceneWordsUtil.nameWhere(setting));
         if (reply != undefined)
             ChatMemoryUtil.apply(memory, reply.edits, Date.now());
     }
@@ -419,10 +436,15 @@ function describe(pet: AddObjectSignal, needs: PetNeeds, owned: boolean): string
     const body = bodies[BODY_HEALTHS.filter(health => (fixedHealth ?? needs.health) >= health).length];
     const batteries = (PetIdentityUtil.getFixedEnergy(identity) != undefined) ? C.fixedBattery : C.battery;
     const quirkIndex = ((StringUtil.getHashCode(pet.objectId) % C.quirks.length) + C.quirks.length) % C.quirks.length;
+    const upset = getUpset(shown);
+    const amid = getAmid(shown);
     const feelings = [
-        ...(needs.anger >= FELT_AT.anger ? [C.angry] : []),
-        ...(needs.horror >= FELT_AT.horror ? [C.frightened] : []),
-        ...(shown.action == PetActionEnumMap.Sleep ? [C.woken] : (needs.fatigue >= FELT_AT.fatigue) ? [C.sleepy] : []),
+        ...(amid == undefined) ? [] : [amid.feeling],
+        ...(needs.anger >= FELT_AT.anger && upset != U.Fight ? [C.angry] : []),
+        ...(needs.horror >= FELT_AT.horror && upset != U.Fright ? [C.frightened] : []),
+        ...(upset == U.Woken ? [C.woken] : (needs.fatigue >= FELT_AT.fatigue) ? [C.sleepy] : []),
+        ...(amid != undefined) ? [] : PET_GLAD_FACES.includes(shown.expression) ? [C.glad]
+            : PET_SAD_FACES.includes(shown.expression) ? [C.sad] : [],
     ];
     const broughtBy = (pet.sourceUserName.length == 0) ? ""
         : owned ? ` Your human is ${pet.sourceUserName}.` : ` ${pet.sourceUserName}, an admin of the game, brought you here.`;
@@ -440,6 +462,25 @@ function describe(pet: AddObjectSignal, needs: PetNeeds, owned: boolean): string
         ...[wordsAt(batteries, shown.batteryLevel - 1, PET_BATTERY_LEVELS), body,
             ...(feelings.length > 0 ? feelings : [C.fine])].map(state => `- ${state}`),
     ].join("\n");
+}
+
+// A fight or a fright a pet is in, or the sleep it has just been woken from to answer, as it shows (see PetShownState.upset);
+// else as what it is at, where whoever plays it has yet to have it turn to whoever speaks.
+function getUpset(shown: PetShownState): PetUpset
+{
+    const A = PetActionEnumMap;
+    if (shown.upset != U.None)
+        return shown.upset;
+    return (shown.action == A.Panic || shown.action == A.Flee) ? U.Fright : (shown.action == A.Attack) ? U.Fight
+        : (shown.action == A.Sleep) ? U.Woken : U.None;
+}
+
+// What a pet in a fight or a fright is told of it (see PET_CHARACTER.fight), which sways all it says; undefined for
+// one in neither.
+function getAmid(shown: PetShownState): typeof PET_CHARACTER.fight | undefined
+{
+    const upset = getUpset(shown);
+    return (upset == U.Fight) ? PET_CHARACTER.fight : (upset == U.Fright) ? PET_CHARACTER.fright : undefined;
 }
 
 // The words for one of a number of levels, from 0, in a table running from the least to the most, however many each has.

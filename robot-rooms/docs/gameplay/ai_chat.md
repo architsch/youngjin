@@ -20,8 +20,8 @@ What a helper or a pet that answers through Claude (see [agents.md](../networkin
 
 ## What it is told of itself
 - What its own object holds as each reply is asked for, read anew, so an admin's change is told at once:
-  - **A helper** (`HelperSelfWordsUtil`): its name, the kind of room it stands in, the admin who put it there, its look in words (`PlayerLookUtil`), and how its `BehaviorPrefs` have it get about (how far it wanders, whether it climbs, whether it goes back to its spot, how long it stands between). A browser sends the same of a helper it plays with its request (`HelperRouter`).
-  - **A pet** (`PetChatUtil`): its name, its body's color, its traits, how it is now, and its human, or, a room's pet, the admin who brought it. Never its sign, which is an admin's alone to know.
+  - **A helper** (`HelperSelfWordsUtil`): its name, the kind of room it stands in, who an admin's description in its `BehaviorPrefs` says it is (ahead of the rest, as who it is and where it stands in every reply, its character only the manner; nothing when there is none), the admin who put it there, its look in words (`PlayerLookUtil`), and how its `BehaviorPrefs` have it get about (how far it wanders, whether it climbs, whether it goes back to its spot, how long it stands between). A browser sends the same of a helper it plays with its request (`HelperRouter`).
+  - **A pet** (`PetChatUtil`): its name, its body's color, its traits, how it is now, and its human, or, a room's pet, the admin who brought it. Never its sign, which is an admin's alone to know. A fight or a fright it is in is also what it is doing now, and is told once more after everything else, so that it sways the whole line, where a milder feeling only colors it.
 - What shows only for a moment (which way it faces, its bubble, its thinking, its face) is left out.
 
 ## Memory

@@ -84,12 +84,10 @@ const PetIdentityUtil =
     {
         return PetIdentityUtil.encode(PetIdentityUtil.decode(str));
     },
-    // A name as it is kept: on one line, with nothing but single spaces between its words and none around it, and no
-    // longer than a name may be.
+    // A name as it is kept.
     sanitizeName: (name: string): string =>
     {
-        const oneLine = name.replace(/[\s\p{Cc}]+/gu, " ").trim();
-        return StringUtil.truncateByCodePoints(oneLine, PET_NAME_MAX_LENGTH).trim();
+        return StringUtil.toOneLine(name, PET_NAME_MAX_LENGTH);
     },
     // Whether a value is one a pet may be generated with: named, and stored as it would be read.
     isComplete: (str: string): boolean =>

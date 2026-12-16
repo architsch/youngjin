@@ -83,10 +83,11 @@ const ChatSceneWordsUtil =
     // answers, as given; where it is, with the room's description, how to have a place of one's own and the way to the
     // Main Hub; what is in its room, in the order given, each within its reach by its number, from 1 (none for one that
     // keeps to its post, which is told so); and what an answer of its own has it doing, if anything, and whether for
-    // whoever it now answers.
-    compose: (remembered: string, scene: ChatSceneSetting, doing: ChatTaskKind | undefined, doingForThem: boolean): string =>
+    // whoever it now answers, or else what it has broken off to answer, after "What you are doing now:", if anything.
+    compose: (remembered: string, scene: ChatSceneSetting, doing: ChatTaskKind | undefined, doingForThem: boolean,
+        brokeOff: string = ""): string =>
     {
-        return [remembered, describeWhere(scene), describeAround(scene), describeDoing(doing, doingForThem)]
+        return [remembered, describeWhere(scene), describeAround(scene), describeDoing(doing, doingForThem, brokeOff)]
             .filter(part => part.length > 0).join("\n\n");
     },
     // The kind of room a helper or a pet in this one answers in: what its description marks it as, if anything (see
@@ -175,10 +176,10 @@ function describeAround({around, keepsPost}: ChatSceneSetting): string
     return parts.join("\n");
 }
 
-function describeDoing(kind: ChatTaskKind | undefined, forThem: boolean): string
+function describeDoing(kind: ChatTaskKind | undefined, forThem: boolean, brokeOff: string): string
 {
     const doing = (kind == undefined) ? undefined : DOING[kind];
-    return (doing == undefined) ? "What you are doing now: nothing in particular."
+    return (doing == undefined) ? `What you are doing now: ${(brokeOff.length > 0) ? brokeOff : "nothing in particular."}`
         : `What you are doing now: ${doing.replace("{who}", forThem ? "them, as they asked" : "someone else, who asked")}`
             + " (DO STOP gives it up).";
 }

@@ -37,6 +37,7 @@ import DollarBillUtil from "../inventory/util/dollarBillUtil";
 import ServerInventoryManager from "../inventory/serverInventoryManager";
 import PetPathServerUtil from "../object/util/petPathServerUtil";
 import PetPlayUtil from "../object/util/petPlayUtil";
+import { GIT_COMMIT } from "../system/serverConstants";
 
 // How many times a row that fails to be read is asked for as its user comes into a room.
 const PLAYER_METADATA_READ_ATTEMPTS = 3;
@@ -241,12 +242,22 @@ const ServerRoomManager =
         const roomChangedSignal = new RoomChangedSignal(joinedRoomRuntimeMemory);
         socketUserContext.addPendingSignalToUser("roomChangedSignal", roomChangedSignal);
         ArrivalLogUtil.noteRoom(user.id, false);
-        HelperAgentUtil.tellNewcomer(roomID, user.id);
-        DollarBillUtil.tellNewcomer(roomID, user.id);
-        PetPathServerUtil.tellNewcomer(roomID, user.id);
-        PetPlayUtil.tellNewcomer(roomID, user.id);
+        tellWhatIsUnderWay(roomID, user.id);
         void ServerInventoryManager.giveWelcomeReward(socketUserContext);
         return {type: "success", newRoomID: roomID};
+    },
+    // The room the user is in, sent whole to a page of theirs that connected again without leaving it (see
+    // UserSessionUtil.tryResume), which brings its own copy up to date with it. False if they are in none here.
+    resendRoom: (socketUserContext: UserContext): boolean =>
+    {
+        const roomID = currentRoomIDByUserID[socketUserContext.user.id];
+        const roomRuntimeMemory = roomRuntimeMemories[roomID];
+        if (roomRuntimeMemory == undefined)
+            return false;
+        socketUserContext.addPendingSignalToUser("roomChangedSignal",
+            new RoomChangedSignal(roomRuntimeMemory, true, GIT_COMMIT));
+        tellWhatIsUnderWay(roomID, socketUserContext.user.id);
+        return true;
     },
     // An empty room ID or the hub keyword is resolved by the picker (hub load changes over time, so doors
     // name the keyword rather than a hub). Picker-chosen hubs allow fallback.
@@ -489,6 +500,15 @@ function leavePreviousRoom(socketUserContext: UserContext,
     if (socketUserContext.isInSinglePlayerRoom)
         return Promise.resolve();
     return ServerUserManager.removeUserFromRoom(socketUserContext, prevRoomShouldExist, savePlayerMetadata, exitDoorId);
+}
+
+// What moves in a room the user has just been sent, which its contents don't hold, told to them alone.
+function tellWhatIsUnderWay(roomID: string, userID: string): void
+{
+    HelperAgentUtil.tellNewcomer(roomID, userID);
+    DollarBillUtil.tellNewcomer(roomID, userID);
+    PetPathServerUtil.tellNewcomer(roomID, userID);
+    PetPlayUtil.tellNewcomer(roomID, userID);
 }
 
 // A transient, content-less RoomRuntimeMemory for a single-player room: not stored, no physics world;

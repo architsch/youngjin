@@ -18,6 +18,8 @@ import BotDetectionUtil from "../networking/util/botDetectionUtil";
 import UserSessionUtil from "../user/util/userSessionUtil";
 import UserSignalDispatchUtil from "../user/util/userSignalDispatchUtil";
 import ArrivalLogUtil from "../user/util/arrivalLogUtil";
+import DropLogUtil from "../user/util/dropLogUtil";
+import SeatHoldUtil from "../user/util/seatHoldUtil";
 import EditRateLogUtil from "../user/util/editRateLogUtil";
 import PlayerMessageExpiryUtil from "../user/util/playerMessageExpiryUtil";
 import AgentBodyUtil from "../agent/util/agentBodyUtil";
@@ -96,14 +98,21 @@ const SocketsServer =
             }
 
             try {
-                const socketUserContext = new SocketUserContext(socket);
-                const user = socketUserContext.user;
+                const connection = new SocketUserContext(socket);
+                const user = connection.user;
                 console.log(`(SocketsServer) Client connected :: ${JSON.stringify(user)}`);
 
-                if (!await UserSessionUtil.admit(socketUserContext))
-                    return;
+                // A page whose dropped connection left its player in the room takes it up again on this one.
+                const resumed = UserSessionUtil.tryResume(connection);
+                const socketUserContext = resumed ?? connection;
+                if (resumed == undefined)
+                {
+                    if (!await UserSessionUtil.admit(socketUserContext))
+                        return;
+                    ArrivalLogUtil.noteConnection(socketUserContext);
+                    DropLogUtil.noteReconnection(socketUserContext, undefined, false);
+                }
                 delete staleSocketFirstDetectedAt[user.id];
-                ArrivalLogUtil.noteConnection(socketUserContext);
 
                 for (const signalType of UserSignalDispatchUtil.signalTypes)
                 {
@@ -114,11 +123,12 @@ const SocketsServer =
 
                 socket.on("disconnect", async (reason) => {
                     console.log(`(SocketsServer) Client disconnected (${reason}) :: ${JSON.stringify(user)}`);
-                    await UserSessionUtil.release(socketUserContext);
+                    await UserSessionUtil.end(socketUserContext, socket, reason);
                 });
 
                 socket.emit("maintenance", MaintenanceUtil.isOn());
-                await UserSessionUtil.joinFirstRoom(socketUserContext);
+                if (resumed == undefined)
+                    await UserSessionUtil.joinFirstRoom(socketUserContext);
             } catch (err) {
                 console.error(`Exception while establishing a socket connection with a client :: Error: ${ErrorUtil.getErrorMessage(err)}`);
                 socket.disconnect(true);
@@ -144,6 +154,7 @@ const SocketsServer =
             HelperAgentUtil.stepAll((now - lastFlushAt) / 1000);
             PlayerMessageExpiryUtil.expireAll();
             AgentTypingUtil.expireAll();
+            UserSessionUtil.releaseExpiredHolds(now);
             lastFlushAt = now;
 
             for (const userID in ServerUserManager.socketUserContexts)
@@ -153,11 +164,12 @@ const SocketsServer =
         }, SIGNAL_BATCH_SEND_INTERVAL);
 
         setInterval(async () => {
-            // Clean up connections that ended without saying so (e.g. a browser crash, or an agent gone quiet).
+            // Clean up connections that ended without saying so (e.g. a browser crash, or an agent gone quiet). A held
+            // place has a time of its own (see SeatHoldUtil).
             const currTime = Date.now();
             for (const [userID, ctx] of Object.entries(ServerUserManager.socketUserContexts))
             {
-                if (!ctx.isConnected())
+                if (!ctx.isConnected() && !SeatHoldUtil.isHeld(userID))
                 {
                     if (staleSocketFirstDetectedAt[userID] == undefined)
                     {
@@ -203,6 +215,8 @@ const SocketsServer =
                 continue;
             if (ctx instanceof AgentUserContext)
                 void AgentPresenceUtil.leave(ctx);
+            else if (SeatHoldUtil.isHeld(ctx.user.id))
+                void UserSessionUtil.release(ctx);
             else
                 ctx.disconnect(MaintenanceUtil.getPageURL());
         }

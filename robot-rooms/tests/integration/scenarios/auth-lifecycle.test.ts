@@ -112,6 +112,7 @@ import DiscordSignInProvider from "../../../src/server/user/types/signInProvider
 import SignInProviderMap from "../../../src/server/user/maps/signInProviderMap";
 import SignInProviderNameMap from "../../../src/shared/user/maps/signInProviderNameMap";
 import UserIdentificationUtil from "../../../src/server/user/util/userIdentificationUtil";
+import UserSessionUtil from "../../../src/server/user/util/userSessionUtil";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────
 
@@ -404,6 +405,20 @@ describe("Google OAuth lifecycle (Scenario 10)", () => {
             expect(res.redirectUrl).toBeTruthy();
         }
         expect(_mockDBUserUtil.updateLastLogin).not.toHaveBeenCalled();
+    });
+
+    it("a sign-in's start has the player of the browser's user, guest or member, go as its page leaves (see " +
+        "UserSessionUtil.noteSigningIn), and nobody's for a browser without one", async () => {
+        const noted = vi.spyOn(UserSessionUtil, "noteSigningIn").mockResolvedValue(undefined);
+        for (const cookies of [{ auth_token_dev: "valid-guest-1" }, { auth_token_dev: "valid-member-1" },
+            { auth_token_dev: "forged" }, {}] as Record<string, string>[])
+        {
+            const { req, res } = createMockReqRes(cookies, "/login_google");
+            await UserSignInUtil.login(GoogleSignInProvider, req, res);
+            expect(res.redirectUrl).toBeTruthy();
+        }
+        expect(noted.mock.calls).toEqual([["guest-1"], ["member-1"]]);
+        noted.mockRestore();
     });
 
     it("Google OAuth refuses a callback this browser did not start", async () => {

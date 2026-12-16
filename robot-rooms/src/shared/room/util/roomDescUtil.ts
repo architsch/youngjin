@@ -12,8 +12,7 @@ const RoomDescUtil =
     // As a description is stored: one line, of at most ROOM_DESC_MAX_LENGTH.
     canonicalize: (roomDesc: string): string =>
     {
-        return StringUtil.truncateByCodePoints(roomDesc.replace(/[\s\p{Cc}]+/gu, " ").trim(), ROOM_DESC_MAX_LENGTH)
-            .trimEnd();
+        return StringUtil.toOneLine(roomDesc, ROOM_DESC_MAX_LENGTH);
     },
     // One holding the words of both marks has the one it names first ("Main hub, with doors to the guest rooms").
     getMark: (roomDesc: string): RoomMark | undefined =>

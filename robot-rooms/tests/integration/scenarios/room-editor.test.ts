@@ -6,7 +6,9 @@
  * room is asked for only over a connection; and the editor is left, for a new room or through a door, only on
  * a Yes. In a multiplayer room every one of those stays as it was. The room the page's address names stays in the
  * address and in reconnections until another room is entered. In either, the page goes by what the server last said of
- * the game being shut to all but admins.
+ * the game being shut to all but admins. A connection made again takes up the room on screen where the server kept the
+ * user, in the page's own build and formats, and goes on in a single-player room; it lets go of moves made without
+ * one, and tells how the last dropped. The page ends its connection itself as it is left.
  */
 import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach, vi } from "vitest";
 import fs from "fs";
@@ -21,9 +23,12 @@ const fake = vi.hoisted(() => {
         options: undefined as any, // What the client opened the socket with.
         connected: false,
         sent: [] as {event: string, bytes: Uint8Array}[], // What the client sent, in order.
+        ended: 0, // How many times the client ended the connection itself.
     };
     const socket = {
         get connected() { return state.connected; },
+        // What socket.io keeps to send once a connection is made again, each packet's event first.
+        sendBuffer: [] as {data: unknown[]}[],
         on(event: string, handler: (...args: any[]) => void)
         {
             (handlers[event] ??= []).push(handler);
@@ -33,6 +38,12 @@ const fake = vi.hoisted(() => {
         {
             state.sent.push({event, bytes: new Uint8Array(data).slice()});
             return true;
+        },
+        disconnect()
+        {
+            state.connected = false;
+            ++state.ended;
+            return socket;
         },
         io: {
             on(event: string, handler: (...args: any[]) => void) { (managerHandlers[event] ??= []).push(handler); },
@@ -56,11 +67,11 @@ vi.mock("../../../src/client/graphics/graphicsManager", () => ({
 }));
 
 vi.mock("../../../src/client/object/clientObjectManager", () => ({
-    default: { load: async () => {}, unload: async () => {}, update() {} },
+    default: { load: async () => {}, unload: async () => {}, update() {}, resync: vi.fn(async () => {}) },
 }));
 
 vi.mock("../../../src/client/voxel/clientVoxelManager", () => ({
-    default: { load: async () => {}, unload() {} },
+    default: { load: async () => {}, unload() {}, takeGrid: vi.fn(() => false) },
 }));
 
 vi.mock("../../../src/client/graphics/particle/particleSystem", () => ({
@@ -97,6 +108,7 @@ vi.mock("../../../src/client/graphics/types/gizmo/genericWorldSpaceGizmos", () =
 import "../../../src/shared/room/roomMapDependencies";
 import App from "../../../src/client/app";
 import SocketsClient from "../../../src/client/networking/client/socketsClient";
+import ClientObjectManager from "../../../src/client/object/clientObjectManager";
 import DoorGameObject from "../../../src/client/object/types/gameObject/doorGameObject";
 import RoomEditorUtil from "../../../src/client/singlePlayer/util/roomEditorUtil";
 import { connectionStateObservable, debugPanelOpenObservable, notificationMessageObservable,
@@ -118,6 +130,8 @@ import ObjectGroup from "../../../src/shared/object/types/objectGroup";
 import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
 import ObjectTransform from "../../../src/shared/object/types/objectTransform";
 import SetObjectMetadataSignal from "../../../src/shared/object/types/setObjectMetadataSignal";
+import SetObjectPathSignal from "../../../src/shared/object/types/setObjectPathSignal";
+import SetObjectTransformSignal from "../../../src/shared/object/types/setObjectTransformSignal";
 import { SpeakerActivityEnumMap } from "../../../src/shared/object/types/speakerActivity";
 import RequestRoomChangeSignal from "../../../src/shared/room/types/requestRoomChangeSignal";
 import Room from "../../../src/shared/room/types/room";
@@ -133,6 +147,7 @@ import User from "../../../src/shared/user/types/user";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 import VoxelGrid from "../../../src/shared/voxel/types/voxelGrid";
 import VoxelQuadsRuntimeMemory from "../../../src/shared/voxel/types/voxelQuadsRuntimeMemory";
+import ClientVoxelManager from "../../../src/client/voxel/clientVoxelManager";
 import { MockSocket } from "../helpers/mockSocket";
 import { createTestRoom } from "../helpers/roomContent";
 
@@ -183,6 +198,17 @@ function fireOfManager(event: string): void
 {
     for (const handler of fake.managerHandlers[event] ?? [])
         handler();
+}
+
+// The page's own events, which the client listens for on the window and the document.
+const pageListeners: {[event: string]: (() => void)[]} = {};
+const listen = (event: string, listener: () => void) => { (pageListeners[event] ??= []).push(listener); };
+const page = {visibilityState: "visible", addEventListener: listen};
+
+function fireOfPage(event: string): void
+{
+    for (const listener of pageListeners[event] ?? [])
+        listener();
 }
 
 // The server's side of the socket, for the bytes it would send.
@@ -249,12 +275,19 @@ function sentExitDoorIds(): string[]
         .map(sent => (RequestRoomChangeSignal.decode(new BufferState(sent.bytes)) as RequestRoomChangeSignal).exitDoorId);
 }
 
-/** What the client says with a connection it makes (see RoomPickerUtil). */
+/** All the client says with a connection it makes. */
+function getWholeHandshake(): {[key: string]: unknown}
+{
+    let handshake: {[key: string]: unknown} = {};
+    fake.state.options.auth((data: {[key: string]: unknown}) => { handshake = data; });
+    return handshake;
+}
+
+/** What it says of where its user is (see RoomPickerUtil). */
 function getHandshake(): unknown
 {
-    let handshake: unknown;
-    fake.state.options.auth((data: unknown) => { handshake = data; });
-    return handshake;
+    const {page: _page, drop: _drop, ...rest} = getWholeHandshake();
+    return rest;
 }
 
 /** The question the popup on top asks, if it asks one. */
@@ -292,7 +325,9 @@ function makeWebPageDoor(): DoorGameObject
 
 beforeAll(async () => {
     vi.useFakeTimers({toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date", "performance"]});
-    vi.stubGlobal("window", {location: {href: "", reload: vi.fn()}, history: {replaceState() {}}});
+    vi.stubGlobal("window", {location: {href: "", reload: vi.fn()}, history: {replaceState() {}}, addEventListener: listen});
+    vi.stubGlobal("document", page);
+    vi.stubGlobal("navigator", {userAgent: "", onLine: true});
     vi.stubGlobal("fetch", fetchStub);
 
     connectionStateObservable.addListener("test", (state: string) => { connectionStates.push(state); });
@@ -334,6 +369,10 @@ beforeEach(async () => {
         PopupUtil.closePopup();
     fake.state.connected = true;
     fake.state.sent.length = 0;
+    fake.state.ended = 0;
+    fake.socket.sendBuffer = [];
+    page.visibilityState = "visible";
+    fireOfPage("visibilitychange");
     connectionStates.length = 0;
     notifications.length = 0;
     fetched.length = 0;
@@ -559,6 +598,166 @@ describe("the game being shut to all but admins", () => {
             expect(underMaintenanceObservable.peek()).toBe(false);
             await arrive(sentRoom());
         }
+    });
+});
+
+describe("a connection that drops, and is made again", () => {
+    // The room the server sends a connection it took up again, where it kept the user (see SeatHoldUtil).
+    const keptRoom = (room: Room, build: string = PAGE_BUILD) =>
+        new RoomChangedSignal(new RoomRuntimeMemory(room, {}), true, build);
+
+    const tutorialRoom = () => new Room(TUTORIAL_SINGLE_PLAYER_MODE, TUTORIAL_SINGLE_PLAYER_MODE,
+        RoomTypeEnumMap.SinglePlayer, "", "", "", RoomPrefsUtil.getDefaultPrefsString(), "",
+        new VoxelGrid([], new VoxelQuadsRuntimeMemory()), new ObjectGroup([]));
+
+    function drop(reason: string = "transport close", details?: unknown): void
+    {
+        fake.state.connected = false;
+        fire("disconnect", reason, details);
+    }
+
+    function connectAgain(): void
+    {
+        fake.state.connected = true;
+        fire("connect");
+    }
+
+    it("takes up the room on screen again, brought up to date, where the server kept the user", async () => {
+        const room = await putIn("hub");
+        vi.mocked(ClientVoxelManager.takeGrid).mockClear();
+        vi.mocked(ClientObjectManager.resync).mockClear();
+        drop();
+        connectAgain();
+
+        const sent = hubRoom();
+        sent.roomName = "Renamed";
+        send("roomChangedSignal", keptRoom(sent));
+        await settle();
+
+        expect(App.getCurrentRoom() === room, "the room was replaced").toBe(true);
+        expect(room.roomName).toBe("Renamed");
+        expect(vi.mocked(ClientVoxelManager.takeGrid).mock.calls.map(([shown]) => shown === room)).toEqual([true]);
+        expect(vi.mocked(ClientObjectManager.resync).mock.calls.map(([shown]) => shown === room)).toEqual([true]);
+        expect(ongoingClientProcessExists()).toBe(false);
+        expect(connectionStates.at(-1)).toBe("connected");
+    });
+
+    it("loads the room anew where the server that kept the user runs a build other than the page's", async () => {
+        const room = await putIn("hub");
+        drop();
+        connectAgain();
+
+        send("roomChangedSignal", keptRoom(hubRoom(), "newer-build"));
+        await settle();
+
+        expect(App.getCurrentRoom() === room, "the room was kept").toBe(false);
+        expect(isIn("hub")).toBe(true);
+        expect(ongoingClientProcessExists()).toBe(false);
+    });
+
+    it("loads the room anew where its blocks come in a format older than the page's", async () => {
+        const room = await putIn("hub");
+        const pageFormatVersion = VoxelGrid.latestFormatVersion + 1;
+        const formatVersion = vi.spyOn(VoxelGrid, "latestFormatVersion", "get").mockReturnValue(pageFormatVersion);
+        drop();
+        connectAgain();
+
+        send("roomChangedSignal", keptRoom(hubRoom()));
+        await settle();
+        formatVersion.mockRestore();
+
+        expect(App.getCurrentRoom() === room, "the room was kept").toBe(false);
+        expect(isIn("hub")).toBe(true);
+    });
+
+    it("loads the room anew where the server sends it again without having kept the user, its build the page's",
+        async () => {
+        const room = await putIn("hub");
+        drop();
+        connectAgain();
+
+        send("roomChangedSignal", new RoomChangedSignal(new RoomRuntimeMemory(hubRoom(), {}), false, PAGE_BUILD));
+        await settle();
+
+        expect(App.getCurrentRoom() === room, "the room was kept").toBe(false);
+        expect(isIn("hub")).toBe(true);
+        expect(ongoingClientProcessExists()).toBe(false);
+    });
+
+    it("goes on in the single-player room it was in, which the server held nothing of", async () => {
+        tryStartClientProcess("roomChange", 1, 0);
+        await arrive(tutorialRoom());
+        const room = App.getCurrentRoom()!;
+        expect(room.id).toBe(TUTORIAL_SINGLE_PLAYER_MODE);
+        fetched.length = 0;
+        drop();
+        connectAgain();
+
+        await arrive(tutorialRoom());
+
+        expect(App.getCurrentRoom() === room, "the room was replaced").toBe(true);
+        expect(fetched.filter(url => !url.endsWith(`/${HEALTH_ROUTE_PATH}`))).toEqual([]);
+        expect(ongoingClientProcessExists()).toBe(false);
+
+        // Sent with the connection as it was, it is loaded anew, as any room is.
+        tryStartClientProcess("roomChange", 1, 0);
+        await arrive(tutorialRoom());
+        expect(App.getCurrentRoom() === room, "the room was kept").toBe(false);
+    });
+
+    it("lets go of the moves made without a connection, and of those waiting to be sent as it drops, but nothing else",
+        async () => {
+        await putIn("hub");
+        fake.socket.sendBuffer = ["setObjectTransformSignal", "setObjectMetadataSignal", "setObjectPathSignal"]
+            .map(event => ({data: [event, new ArrayBuffer(1)]}));
+
+        drop("ping timeout");
+        expect(fake.socket.sendBuffer.map(packet => packet.data[0])).toEqual(["setObjectMetadataSignal"]);
+
+        SocketsClient.emitSetObjectTransformSignal(new SetObjectTransformSignal("hub", "a-player",
+            new ObjectTransform({x: 1, y: 0, z: 1}, {x: 0, y: 0, z: 1}, {...UNIT_VEC3}), false));
+        SocketsClient.emitSetObjectPathSignal(new SetObjectPathSignal("hub", "a-player", []));
+        SocketsClient.emitSetObjectMetadataSignal(new SetObjectMetadataSignal("hub", "a-player",
+            ObjectMetadataKeyEnumMap.Activity, SpeakerActivityEnumMap.Typing));
+        await settle();
+        expect(fake.state.sent.map(({event}) => event)).toEqual(["setObjectMetadataSignal"]);
+    });
+
+    it("tells the next connection how the last one dropped, and names the page the same in each", async () => {
+        await putIn("hub");
+        const pageID = getWholeHandshake().page;
+        expect(pageID).toEqual(expect.any(String));
+        expect(pageID).not.toBe("");
+
+        drop("ping timeout");
+        expect(getWholeHandshake().drop).toEqual({reason: "ping timeout", hidden: false, offline: false, downMs: 0});
+
+        connectAgain();
+        page.visibilityState = "hidden";
+        fireOfPage("visibilitychange");
+        await vi.advanceTimersByTimeAsync(4000);
+        fireOfPage("offline");
+        drop("transport close", {description: "websocket connection closed", context: {code: 1006}});
+        await vi.advanceTimersByTimeAsync(2500);
+
+        expect(getWholeHandshake()).toEqual(expect.objectContaining({page: pageID, drop: {reason: "transport close",
+            detail: "websocket connection closed", closeCode: 1006, hidden: true, hiddenMs: 4000, offline: true,
+            downMs: 2500}}));
+
+        connectAgain();
+        expect(getWholeHandshake().page).toBe(pageID);
+        expect(getWholeHandshake().drop).toBeUndefined();
+    });
+
+    it("ends its connection itself as the page is left, once", async () => {
+        await putIn("hub");
+
+        fireOfPage("pagehide");
+        expect(fake.state.ended).toBe(1);
+        expect(ongoingClientProcessExists("pageTerminated")).toBe(true);
+
+        fireOfPage("pagehide");
+        expect(fake.state.ended).toBe(1);
     });
 });
 

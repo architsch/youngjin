@@ -17,29 +17,31 @@ import SpeakerActivityUtil from "./speakerActivityUtil";
 
 // A pet hears someone who speaks this near it, on its own floor (feet within this height of its own).
 export const PET_HEARING_DISTANCE = 5;
+// How much farther the pet waiting on someone typing it a line still hears them: it walks on for a moment before the
+// telling reaches it and it stops.
+export const PET_WAITING_HEARING_SLACK = 1.5;
 const SAME_FLOOR_HEIGHT = 1;
 // A line is for a pet only where whoever says it faces it, within this many degrees across the floor: about half the
 // width of a first-person view in a wide window (see GraphicsManager's camera).
 export const PET_VIEW_DEGREES = 45;
 
 const A = PetActionEnumMap;
-// What a pet is too taken up with to hear anyone but by its name, which finds it however far off it is.
-const DEAF_ACTIONS = [A.Sleep, A.Panic, A.Attack, A.Flee];
 
 // Which of a room's pets a line someone says may be for (see HelperBehaviorUtil.pickListener, which picks among them
 // and the room's helpers): read from the room as the server keeps it, and as each browser does, by what the pets show
-// of themselves. One that is dead or out of battery hears nothing, nor one nobody plays for now (see isPlayed), nor one
-// the speaker doesn't face, who wouldn't see its answer: its name calls that one over instead (see
+// of themselves. Asleep, in a fight or in a fright, a pet hears as any other, and leaves that to answer (see
+// PetBehaviorUtil.attend). One that is dead or out of battery hears nothing, nor one nobody plays for now (see isPlayed),
+// nor one the speaker doesn't face, who wouldn't see its answer: its name calls that one over instead (see
 // PetBehaviorUtil.hear).
 const PetListenerUtil =
 {
     // speaker: where whoever says the line stands, at their middle, and the way they face. waitingPetId: the pet that
     // stood waiting on them as they typed it, if whoever asks knows of one (see HelperAgentUtil): faced as they began,
-    // it hears them wherever near them it had got to before it stopped and turned to them.
+    // it hears them wherever it had got to before it stopped and turned to them, even a little past earshot.
     find: (room: Room, text: string, speaker: Vec3, facing: Vec3, waitingPetId?: string): PetListeners =>
     {
         const listeners = collect(room, text, speaker,
-            pet => pet.objectId == waitingPetId || isFaced(speaker, facing, pet));
+            pet => pet.objectId == waitingPetId || isFaced(speaker, facing, pet), waitingPetId);
         return {...listeners, waiting: listeners.hearing.find(pet => pet.objectId == waitingPetId)};
     },
     // The nearest pet the line would have been for, had whoever said it faced it; undefined for none.
@@ -52,7 +54,8 @@ const PetListenerUtil =
 }
 
 // Of the room's pets that pass the test, those a line may be for, as find has it.
-function collect(room: Room, text: string, speaker: Vec3, passes: (pet: AddObjectSignal) => boolean): PetListeners
+function collect(room: Room, text: string, speaker: Vec3, passes: (pet: AddObjectSignal) => boolean,
+    waitingPetId?: string): PetListeners
 {
     const feet = VoxelPathUtil.feetOf(speaker);
     const listeners: PetListeners = {named: undefined, hearing: [], waiting: undefined};
@@ -69,7 +72,8 @@ function collect(room: Room, text: string, speaker: Vec3, passes: (pet: AddObjec
         if (listener.name.length > 0 && PetBehaviorUtil.mentions(text, listener.name))
             listeners.named ??= listener;
         const {pos} = pet.transform;
-        if (!DEAF_ACTIONS.includes(shown.action) && Math.hypot(pos.x - speaker.x, pos.z - speaker.z) <= PET_HEARING_DISTANCE
+        const reach = PET_HEARING_DISTANCE + ((objectId == waitingPetId) ? PET_WAITING_HEARING_SLACK : 0);
+        if (Math.hypot(pos.x - speaker.x, pos.z - speaker.z) <= reach
             && Math.abs(PetBodyUtil.getFeet(pos).y - feet.y) <= SAME_FLOOR_HEIGHT)
         {
             listeners.hearing.push(listener);
@@ -78,7 +82,7 @@ function collect(room: Room, text: string, speaker: Vec3, passes: (pet: AddObjec
     return listeners;
 }
 
-// Those in a room whose page is hidden, as their player shows (see PlayerActivityUtil).
+// Those in a room whose page is hidden or whose connection dropped, as their player shows (see PlayerActivityUtil).
 function findAwayUserIDs(room: Room): Set<string>
 {
     const playerTypeIndex = ObjectTypeConfigMap.getIndexByType("Player");

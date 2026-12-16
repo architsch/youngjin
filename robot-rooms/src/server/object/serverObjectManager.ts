@@ -142,11 +142,13 @@ const ServerObjectManager =
         }
         const room = roomRuntimeMemory.room;
 
+        // A move of something gone from the room (one sent before it went) has nothing to move, nor anyone to tell.
+        const obj = room.objectById[signal.objectId];
+        if (obj == undefined)
+            return;
         // A user's player goes no farther than its distance budget lets it (see USER_BUDGETS): a move past it is taken
         // back from the sender alone, whom nobody else has seen make it.
-        const obj = room.objectById[signal.objectId];
-        const ownMove = obj != undefined && !signal.ignorePhysics && obj.objectTypeIndex == playerTypeIndex
-            && obj.sourceUserID == user.id;
+        const ownMove = !signal.ignorePhysics && obj.objectTypeIndex == playerTypeIndex && obj.sourceUserID == user.id;
         if (ownMove && !UserBudgetUtil.trySpend(user.id, "distance",
             Vector3DUtil.length(Vector3DUtil.subtract(signal.transform.pos, obj.transform.pos))))
         {
@@ -160,7 +162,7 @@ const ServerObjectManager =
         const result = ObjectUpdateUtil.setObjectTransform(user, room, signal);
         if (from != undefined)
         {
-            PlayerMotionCheckUtil.noteMove(socketUserContext, room, from, obj!.transform.pos);
+            PlayerMotionCheckUtil.noteMove(socketUserContext, room, from, obj.transform.pos);
             ArrivalLogUtil.noteStep(user.id);
         }
 

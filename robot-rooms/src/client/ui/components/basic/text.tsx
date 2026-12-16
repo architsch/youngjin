@@ -1,9 +1,14 @@
-export default function Text({content, size = "md", color = "gray", additionalClassNames = "" }: Props)
+export default function Text({content, size = "md", color = "gray", align = "left", additionalClassNames = "" }: Props)
 {
-    return <div className={`text-left ${textClassNames[size]} ${panelClassNames[color]} ${additionalClassNames}`}>
+    return <div className={`${alignClassNames[align]} ${textClassNames[size]} ${panelClassNames[color]} ${additionalClassNames}`}>
         {content}
     </div>
 }
+
+const alignClassNames = {
+    left: "text-left",
+    center: "text-center",
+};
 
 const textClassNames = {
     xs: "yj-text-xs",
@@ -23,5 +28,6 @@ interface Props
     content: string;
     size?: "xs" | "sm" | "md" | "lg";
     color?: "gray" | "green" | "red";
+    align?: "left" | "center";
     additionalClassNames?: string;
 }

@@ -4,8 +4,9 @@
  * those nearest the user's own player first; nothing is drawn of a room until the pack has come and the shaders have
  * compiled, and the loading screen goes with its first frame; a room left is drawn no more; and shaders that fail to
  * compile hold no room back. Then what is got ready while the first room is on its way: in which order, a step to a frame,
- * over as soon as a room has come or a step has failed, and no more than its view for a camera page. A fixed texture is
- * there before its image, and asks again for one that failed to come.
+ * over as soon as a room has come or a step has failed, and no more than its view for a camera page. A room taken up again
+ * where the server kept the user is brought up to date in place, but for the user's own pets. A fixed texture is there
+ * before its image, and asks again for one that failed to come.
  * What draws (it needs a GPU) is stubbed, and images come when a test says so.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -25,7 +26,7 @@ vi.mock("../../../src/client/graphics/graphicsManager", () => ({
         stopLoop() { stage.events.push("loop stops"); stage.frame = undefined; },
         update() { stage.events.push("frame"); },
         precompileSceneShaders() { stage.events.push("compiling"); return stage.compile(); },
-        getLightBlockMap: () => ({ resetForRoom() {} }),
+        getLightBlockMap: () => ({ resetForRoom() {}, requestRecomputation() { stage.events.push("lights worked out"); } }),
         getGameRenderer: () => ({ initTexture() { stage.events.push("texture pack uploaded"); } }),
     },
 }));
@@ -83,8 +84,11 @@ import { endClientProcess, ongoingClientProcessExists,
     tryStartClientProcess } from "../../../src/client/system/types/clientProcess";
 import FirstRoomPreparationUtil from "../../../src/client/system/util/firstRoomPreparationUtil";
 import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfigMap";
+import EncodableByteString from "../../../src/shared/networking/types/encodableByteString";
 import AddObjectSignal from "../../../src/shared/object/types/addObjectSignal";
+import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
 import ObjectTransform from "../../../src/shared/object/types/objectTransform";
+import { SpeakerActivityEnumMap } from "../../../src/shared/object/types/speakerActivity";
 import Room from "../../../src/shared/room/types/room";
 import RoomChangedSignal from "../../../src/shared/room/types/roomChangedSignal";
 import RoomRuntimeMemory from "../../../src/shared/room/types/roomRuntimeMemory";
@@ -354,6 +358,80 @@ describe("a room on its way onto the screen", () => {
             for (let i = 1; i < distances.length; ++i)
                 expect(distances[i]).toBeGreaterThanOrEqual(distances[i - 1] - 1e-9);
         }), {numRuns: 30});
+    });
+});
+
+describe("a room taken up again where the server kept the user (see RoomResumeUtil)", () => {
+    beforeEach(() => {
+        vi.mocked(ObjectFactory.createServerSideObject).mockImplementation(params => ({params, components: {},
+            onSpawn: async () => { stage.events.push(`spawns ${params.objectId}`); },
+            onDespawn: async () => { stage.events.push(`despawns ${params.objectId}`); },
+            setObjectTransform: (pos: {x: number, z: number}) => {
+                stage.events.push(`moves ${params.objectId} to ${pos.x},${pos.z}`); },
+            onSetMetadata: (_key: number, value: string) => { stage.events.push(`shows ${params.objectId} ${value}`); },
+            update: GameObject.prototype.update} as unknown as GameObject));
+    });
+
+    /** Has the server send the room as it kept it, to a connection taken up again. */
+    function takeUp(room: Room): Promise<void>
+    {
+        tryStartClientProcess("roomChange", 1, 0); // As the connection, made again, does.
+        return App.onRoomChangedSignalReceived(new RoomChangedSignal(new RoomRuntimeMemory(room, {}), true, "a-build"),
+            true);
+    }
+
+    async function show(room: Room): Promise<Room>
+    {
+        const arriving = arrive(room);
+        await settle();
+        letImagesCome();
+        await arriving;
+        stage.events = [];
+        return App.getCurrentRoom()!;
+    }
+
+    it("is brought up to date as it stands, the things gone, come, moved or changed meanwhile, but the user's own pets",
+        async () => {
+        const kept = () => makeRoom("kept", DEFAULT_TEXTURE_PACK_PATH, [player(ME.id, 1, 1), player("them", 5, 5),
+            thing("Canvas", "stays", 10, 10), thing("Canvas", "goes", 12, 12), thing("Pet", "my-pet", 3, 3, ME.id)]);
+        const shown = await show(kept());
+
+        const now = kept();
+        delete now.objectById["goes"];
+        const comes = thing("Canvas", "comes", 20, 20);
+        comes.roomID = "kept";
+        now.objectById["comes"] = comes;
+        now.objectById["player-them"].transform.pos.x = 6;
+        now.objectById["player-them"].metadata[ObjectMetadataKeyEnumMap.Activity] =
+            new EncodableByteString(SpeakerActivityEnumMap.Away);
+        now.objectById["my-pet"].transform.pos.x = 9;
+        await takeUp(now);
+
+        expect(App.getCurrentRoom() === shown, "the room was loaded anew").toBe(true);
+        expect([...stage.events].sort()).toEqual(["despawns goes", "moves player-them to 6,5",
+            `shows player-them ${SpeakerActivityEnumMap.Away}`, "spawns comes"]);
+        expect(Object.keys(shown.objectById).sort()).toEqual(Object.keys(now.objectById).sort());
+        expect(shown.objectById["my-pet"].transform.pos.x).toBe(3);
+        expect(isLoading()).toBe(false);
+    });
+
+    it("takes the room's blocks as the server has them, its lights worked out anew, only where they differ", async () => {
+        const kept = () => makeRoom("blocks", DEFAULT_TEXTURE_PACK_PATH, [player(ME.id, 1, 1)]);
+        const shown = await show(kept());
+
+        await takeUp(kept());
+        expect(stage.events).toEqual([]);
+
+        const now = kept();
+        const filled = now.voxelGrid.voxels.findIndex(voxel => voxel.blockLayerMask != 0);
+        now.voxelGrid.voxels[filled].blockLayerMask = 0;
+        now.voxelGrid.quadsMem.quads[0] ^= 1;
+        await takeUp(now);
+
+        expect(App.getCurrentRoom() === shown, "the room was loaded anew").toBe(true);
+        expect(shown.voxelGrid.voxels[filled].blockLayerMask).toBe(0);
+        expect(Array.from(shown.voxelGrid.quadsMem.quads)).toEqual(Array.from(now.voxelGrid.quadsMem.quads));
+        expect(stage.events).toEqual(["lights worked out"]);
     });
 });
 

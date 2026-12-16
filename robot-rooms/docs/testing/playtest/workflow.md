@@ -16,6 +16,7 @@ node dev/scripts/playtest/serverMonitor.js history  --app staging [--top 20]
 node dev/scripts/playtest/serverMonitor.js baseline --app staging
 node dev/scripts/playtest/serverMonitor.js diff     --app staging
 node dev/scripts/playtest/serverMonitor.js arrivals --app staging
+node dev/scripts/playtest/serverMonitor.js drops    --app staging
 node dev/scripts/playtest/serverMonitor.js metrics
 ```
 It reads PM2 logs over SSH. `history` surveys the existing backlog. `baseline` records log offsets, restarts and memory, and `diff` reports only what came after.
@@ -23,6 +24,7 @@ It reads PM2 logs over SSH. `history` surveys the existing backlog. `baseline` r
 - `needsAttention` comes from stderr (warnings and errors). `activity` comes from stdout and is context only.
 - `restartsDuringWindow` > 0 means a crash or the memory ceiling was hit.
 - `arrivals` sums up how long people waited to get into a room, by build and device: until the page connected (`pageMs`), until the server placed their player (`joinMs`), and from there until its first step (`stepMs`), while the others see it stand behind the door. `leftMs` is for those who left before that step. Read the medians: a tab left in the background waits for as long as it is (see `ArrivalLogUtil`).
+- `drops` sums up the connections pages lost and came back from, by build and device: how many came back, how many took their player up again (`resumed`), how many were in a single-player mode, which a page goes on with by itself (`singlePlayer`), the reasons the page and the server gave, the WebSocket close codes, how many dropped hidden or offline, and how long they were down (see `DropLogUtil`).
 
 ## stagingAdmin.js
 ```

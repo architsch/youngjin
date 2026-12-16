@@ -7,6 +7,7 @@
 //   node dev/scripts/playtest/serverMonitor.js baseline  [--app staging|live]
 //   node dev/scripts/playtest/serverMonitor.js diff      [--app staging|live]
 //   node dev/scripts/playtest/serverMonitor.js arrivals  [--app staging|live]
+//   node dev/scripts/playtest/serverMonitor.js drops     [--app staging|live]
 //   node dev/scripts/playtest/serverMonitor.js metrics
 //
 // Every command prints JSON on stdout.
@@ -247,6 +248,46 @@ function arrivals(app)
     return { app, arrivals: entries.length, waits };
 }
 
+// How pages' connections dropped, in the out logs still kept (see DropLogUtil): by build and device, how many pages came
+// back, how many of them took their player up again and how many were in a single-player mode (which a page goes on with
+// by itself), the reasons the page and the server gave, the close codes, how many were hidden or offline as they
+// dropped, and how long they were down.
+function drops(app)
+{
+    const entries = ssh(`zcat -f ${retainedLogGlob(app, "out")} 2>/dev/null | grep -a '^Drop :: ' || true`)
+        .split("\n").filter(line => line.endsWith("}")) // Rotation may cut one short.
+        .map(line => JSON.parse(line.slice("Drop :: ".length)))
+        .filter(entry => entry.userType !== ADMIN_USER_TYPE);
+
+    const tally = (counts, key) => { counts[key] = (counts[key] ?? 0) + 1; };
+    const groups = {};
+    for (const entry of entries)
+    {
+        const group = ((groups[entry.build] ??= {})[entry.device] ??= { count: 0, resumed: 0, singlePlayer: 0, hidden: 0,
+            offline: 0, reasons: {}, serverReasons: {}, closeCodes: {}, downMs: [] });
+        group.count += 1;
+        group.resumed += entry.resumed ? 1 : 0;
+        group.singlePlayer += (entry.mode !== undefined) ? 1 : 0;
+        group.hidden += entry.hidden ? 1 : 0;
+        group.offline += entry.offline ? 1 : 0;
+        tally(group.reasons, entry.reason ?? "(none)");
+        if (entry.serverReason !== undefined)
+            tally(group.serverReasons, entry.serverReason);
+        if (entry.closeCode !== undefined)
+            tally(group.closeCodes, entry.closeCode);
+        if (entry.downMs !== undefined)
+            group.downMs.push(entry.downMs);
+    }
+
+    const at = (sorted, share) => sorted[Math.floor(share * (sorted.length - 1))];
+    for (const group of Object.values(groups).flatMap(byDevice => Object.values(byDevice)))
+    {
+        const downMs = group.downMs.sort((a, b) => a - b);
+        group.downMs = { median: at(downMs, 0.5), p90: at(downMs, 0.9) };
+    }
+    return { app, drops: entries.length, groups };
+}
+
 function metrics()
 {
     let pm2 = {};
@@ -301,10 +342,11 @@ function main()
         case "baseline": output = baseline(app); break;
         case "diff":     output = diff(app); break;
         case "arrivals": output = arrivals(app); break;
+        case "drops":    output = drops(app); break;
         case "metrics":  output = metrics(); break;
         default:
             console.error(`Unknown command: ${command || "(none)"}\n` +
-                `Commands: history | baseline | diff | arrivals | metrics`);
+                `Commands: history | baseline | diff | arrivals | drops | metrics`);
             process.exit(2);
     }
 

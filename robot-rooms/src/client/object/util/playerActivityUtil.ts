@@ -1,7 +1,7 @@
 import App from "../../app";
 import ClientObjectManager from "../clientObjectManager";
 import SocketsClient from "../../networking/client/socketsClient";
-import { chatTypingObservable, gameModeObservable, roomChangedObservable,
+import { chatTypingObservable, gameModeObservable, roomChangedObservable, roomResumedObservable,
     webPageOpenObservable } from "../../system/clientObservables";
 import SetObjectMetadataSignal from "../../../shared/object/types/setObjectMetadataSignal";
 import { ObjectMetadataKeyEnumMap } from "../../../shared/object/types/objectMetadataKey";
@@ -14,8 +14,8 @@ const MY_PLAYER_WAIT_MS = 5000;
 
 // The user's player shows the room what they are busy with (see SpeechBubble), and holds a helper still for a line they
 // are typing (see HelperAgentUtil): set on the player as it changes, and passed on by the server in a multiplayer room.
-// A player arrives busy with nothing (see ServerUserManager), so it is told again on each arrival. A camera page has no
-// player of its own.
+// A player arrives busy with nothing (see ServerUserManager), and comes back from a dropped connection busy with what
+// the server last knew (see SeatHoldUtil), so it is told again on each. A camera page has no player of its own.
 const PlayerActivityUtil =
 {
     install: (): void =>
@@ -30,6 +30,7 @@ const PlayerActivityUtil =
             await AsyncUtil.waitUntilSuccess(() => ClientObjectManager.getMyPlayer() != undefined, MY_PLAYER_WAIT_MS);
             showActivity();
         });
+        roomResumedObservable.addListener("playerActivityUtil", showActivity);
     },
 }
 
@@ -46,7 +47,8 @@ function getActivity(): SpeakerActivity
     return chatTypingObservable.peek() ? SpeakerActivityEnumMap.Typing : SpeakerActivityEnumMap.None;
 }
 
-// Without a connection, the server isn't told: socket.io would send it on connecting, about a player gone by then.
+// Without a connection, the server isn't told: socket.io would send it on connecting, about a player gone by then, or
+// one told again as its room is taken up.
 function showActivity(): void
 {
     const room = App.getCurrentRoom();

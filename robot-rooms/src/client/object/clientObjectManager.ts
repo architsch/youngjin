@@ -307,6 +307,47 @@ const ClientObjectManager =
         return true;
     },
 
+    // Brings the room's objects to what the server holds (see RoomResumeUtil), quietly: none of it is announced as an
+    // edit. What the page plays itself is left as the page has it, but for whether it is there at all.
+    resync: async (room: Room, freshObjectById: {[objectId: string]: AddObjectSignal},
+        playedHere: (obj: AddObjectSignal) => boolean): Promise<void> =>
+    {
+        for (const [objectId, obj] of Object.entries(room.objectById))
+        {
+            if (freshObjectById[objectId]?.objectTypeIndex === obj.objectTypeIndex)
+                continue;
+            if (objectSelectionObservable.peek()?.gameObject.params.objectId === objectId)
+                ObjectSelection.unselect();
+            await ClientObjectManager.removeObject(objectId, false);
+        }
+        for (const [objectId, fresh] of Object.entries(freshObjectById))
+        {
+            const obj = room.objectById[objectId];
+            if (obj == undefined)
+            {
+                await ClientObjectManager.addObject(ObjectFactory.createServerSideObject(fresh), false);
+                continue;
+            }
+            if (playedHere(obj) || NpcGameObject.isDragged(objectId))
+                continue;
+            if (!isSameTransform(obj.transform, fresh.transform))
+                ClientObjectManager.setObjectTransform(objectId, fresh.transform, true, false);
+            for (const key of new Set([...Object.keys(obj.metadata), ...Object.keys(fresh.metadata)]))
+            {
+                const value = fresh.metadata[Number(key)]?.str ?? "";
+                if ((obj.metadata[Number(key)]?.str ?? "") != value)
+                    ClientObjectManager.setObjectMetadata(objectId, Number(key), value, false);
+            }
+        }
+        if (objectSelectionObservable.peek() != null)
+            objectSelectionObservable.notify();
+    },
+    // Redraws the voxels from the room's grid, as it now stands.
+    redrawVoxels: (room: Room): void =>
+    {
+        resyncVoxelsToCurrentGrid(room);
+    },
+
     // Spawns once the object's room is available.
     onAddObjectSignalReceived: async (signal: AddObjectSignal) => {
         if (!await App.whenInRoom(signal.roomID))
@@ -454,6 +495,16 @@ function isPlayedState(objectId: string, key: ObjectMetadataKey, value: string):
         return false;
     return App.getCurrentRoom()?.objectById[objectId]?.objectTypeIndex != cannonTypeIndex
         || !CannonStateUtil.tellsOfScrap(value);
+}
+
+function isSameTransform(a: ObjectTransform, b: ObjectTransform): boolean
+{
+    return isSameVec3(a.pos, b.pos) && isSameVec3(a.dir, b.dir) && isSameVec3(a.scale, b.scale);
+}
+
+function isSameVec3(a: Vec3, b: Vec3): boolean
+{
+    return a.x == b.x && a.y == b.y && a.z == b.z;
 }
 
 // Rebinds persisted voxel objects to the new room's voxels, each to its own patch of them, which re-stamps

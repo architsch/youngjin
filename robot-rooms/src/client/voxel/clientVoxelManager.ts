@@ -3,6 +3,7 @@ import { objectSelectionObservable, roomShapeChangedObservable, texturePackURLOb
 import Voxel from "../../shared/voxel/types/voxel";
 import MoveVoxelBlockSignal from "../../shared/voxel/types/update/moveVoxelBlockSignal";
 import Room from "../../shared/room/types/room";
+import VoxelGrid from "../../shared/voxel/types/voxelGrid";
 import ClientObjectManager from "../object/clientObjectManager";
 import App from "../app";
 import VoxelUpdateUtil from "../../shared/voxel/util/voxelUpdateUtil";
@@ -57,6 +58,27 @@ const ClientVoxelManager =
     {
         voxelQuadChangeObservable.removeListener("clientVoxelManager");
         GraphicsManager.getLightBlockMap().resetForRoom(undefined);
+    },
+    // Makes the room's blocks those of the grid given, where they differ (see RoomResumeUtil): copied into its own grid,
+    // which everything that holds the room reads on. Whether any differed.
+    takeGrid: (room: Room, grid: VoxelGrid): boolean =>
+    {
+        const voxels = room.voxelGrid.voxels;
+        const quads = room.voxelGrid.quadsMem.quads;
+        if (grid.voxels.length != voxels.length || grid.quadsMem.quads.length != quads.length)
+            throw new Error(`The grid sent is not of the room's size (voxels: ${grid.voxels.length} vs ${voxels.length}).`);
+        if (quads.every((quad, i) => quad == grid.quadsMem.quads[i])
+            && voxels.every((voxel, i) => voxel.blockLayerMask == grid.voxels[i].blockLayerMask))
+        {
+            return false;
+        }
+        quads.set(grid.quadsMem.quads);
+        for (let i = 0; i < voxels.length; ++i)
+            voxels[i].blockLayerMask = grid.voxels[i].blockLayerMask;
+        ClientObjectManager.redrawVoxels(room);
+        onRoomShapeChanged(room);
+        refreshSelections();
+        return true;
     },
     // --- Edits to the current room's voxel grid ---
     // validate: true for the user's own edits; false for server-relayed or scripted ones.

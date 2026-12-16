@@ -37,7 +37,7 @@ import PhysicsColliderStateUtil from "../../../src/shared/physics/util/physicsCo
 import PhysicsManager from "../../../src/shared/physics/physicsManager";
 import Room from "../../../src/shared/room/types/room";
 import RoomFile from "../../../src/shared/room/types/roomFile";
-import { COLLISION_LAYER_HEIGHT, DIR_VEC_BY_NAME, NPC_MESSAGE_MAX_LENGTH,
+import { COLLISION_LAYER_HEIGHT, DIR_VEC_BY_NAME, NPC_DESC_MAX_LENGTH, NPC_MESSAGE_MAX_LENGTH,
     OBJECT_NAME_MAX_LENGTH, STOREY_FLOOR_COLLISION_LAYER, UNIT_VEC3,
     VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
 import User from "../../../src/shared/user/types/user";
@@ -356,8 +356,8 @@ describe("NPCs", () => {
         });
     });
 
-    it("take how they are played (character, how far they wander, whether they climb, whether home holds them, how long "
-        + "they idle) from an admin alone, as the nearest it can be", async () => {
+    it("take how they are played (character, who they are, how far they wander, whether they climb, whether home holds "
+        + "them, how long they idle) from an admin alone, as the nearest it can be", async () => {
         await runScenario({
             name: "setting how an NPC is played",
             rooms: [EMPTY_HUB],
@@ -376,29 +376,44 @@ describe("NPCs", () => {
                 // Until an admin says otherwise, a guide going a little way on its own floor now and then, and home
                 // after each wander.
                 expect(prefs()).toEqual({personality: "guide", wanderRadius: DEFAULT_WANDER_RADIUS, canClimb: false,
-                    anchoredToHome: true, minIdleTime: DEFAULT_MIN_IDLE_TIME, maxIdleTime: LONGEST_IDLE_TIME});
+                    anchoredToHome: true, minIdleTime: DEFAULT_MIN_IDLE_TIME, maxIdleTime: LONGEST_IDLE_TIME,
+                    description: ""});
 
                 for (const user of [MEMBER, GUEST])
+                {
                     expect(set(user, encode({personality: "jester"}))).toBe(false);
+                    expect(set(user, encode({description: "The librarian"}))).toBe(false);
+                }
                 expect(stored()).toBeUndefined();
 
                 const wanted: BehaviorPrefs = {personality: "storyteller", wanderRadius: MAX_WANDER_RADIUS, canClimb: true,
-                    anchoredToHome: false, minIdleTime: SHORTEST_IDLE_TIME, maxIdleTime: 4};
+                    anchoredToHome: false, minIdleTime: SHORTEST_IDLE_TIME, maxIdleTime: 4,
+                    description: "Representative of the Information Desk"};
                 expect(set(ADMIN, encode(wanted))).toBe(true);
                 expect(prefs()).toEqual(wanted);
-                expect(stored()).toHaveLength(6);
+                expect(stored()).toBe(encode(wanted));
+                // What was stored before descriptions, the settings' characters alone, reads as the same with none.
+                expect(BehaviorPrefsUtil.decode(encode(wanted).slice(0, 6))).toEqual({...wanted, description: ""});
 
                 // Whatever else is given is kept as the nearest it can be: a radius past the farthest as the farthest,
                 // a character there is none of as a guide, idle times outside the range at its ends and the wrong way
-                // round the right way, and nothing as the defaults.
+                // round the right way, a description on one line with single spaces and no longer than the longest
+                // (in characters, not bytes), and nothing as the defaults.
                 const unknownCharacter = String.fromCharCode(33 + 90) + encode({}).slice(1);
+                const withDesc = (description: string) => encode({}) + description;
+                const longest = "d".repeat(NPC_DESC_MAX_LENGTH);
                 for (const [given, kept] of [[encode({wanderRadius: 99}), {wanderRadius: MAX_WANDER_RADIUS}],
                     [encode({wanderRadius: 2.4}), {wanderRadius: 2}], [unknownCharacter, {}], ["", {}],
                     [encode({minIdleTime: 0, maxIdleTime: 99}), {minIdleTime: SHORTEST_IDLE_TIME,
                         maxIdleTime: LONGEST_IDLE_TIME}],
                     [encode({minIdleTime: 12, maxIdleTime: 5}), {minIdleTime: 5, maxIdleTime: 12}],
                     [encode({minIdleTime: 7.6}), {minIdleTime: 8}],
-                    ["~~~~~~~~", {wanderRadius: MAX_WANDER_RADIUS, canClimb: true, minIdleTime: LONGEST_IDLE_TIME}]] as
+                    ["~~~~~~~~", {wanderRadius: MAX_WANDER_RADIUS, canClimb: true, minIdleTime: LONGEST_IDLE_TIME}],
+                    [withDesc("  Keeps\nthe\t door  \u0000 shut \n"), {description: "Keeps the door shut"}],
+                    [withDesc(" \n\t "), {}],
+                    [withDesc(longest + "d"), {description: longest}],
+                    [withDesc("🦊".repeat(NPC_DESC_MAX_LENGTH + 1)), {description: "🦊".repeat(NPC_DESC_MAX_LENGTH)}],
+                    [withDesc(longest.slice(1) + " e"), {description: longest.slice(1)}]] as
                     [string, Partial<BehaviorPrefs>][])
                 {
                     expect(set(ADMIN, given)).toBe(true);

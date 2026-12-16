@@ -213,11 +213,16 @@ const PetDriverUtil =
         const drive = drives.get(signal.objectId);
         if (drive == undefined)
             return;
-        const surroundings = observe(App.getCurrentRoom()!, signal.objectId);
+        const room = App.getCurrentRoom()!;
+        const surroundings = observe(room, signal.objectId);
         if (signal.typing)
             PetBehaviorUtil.waitFor(drive.behavior, surroundings, signal.speakerObjectId);
         else if (signal.text.length == 0)
+        {
             PetBehaviorUtil.attend(drive.behavior, surroundings, signal.speakerObjectId);
+            // Its answer is told how it feels (see PetChatUtil), which the server would otherwise have from a while ago.
+            tellNeeds(room);
+        }
         else
         {
             PetBehaviorUtil.answer(drive.behavior, surroundings, signal.speakerObjectId,

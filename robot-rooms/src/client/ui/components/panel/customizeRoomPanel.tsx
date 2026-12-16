@@ -54,6 +54,21 @@ export default function CustomizeRoomPanel({ onClose }: Props)
             <div className={DIVIDER_CLASS_NAMES}/>
             <RestrictedZonesSection open={openButtonId == RESTRICTED_ZONES_BUTTON_ID}
                 onToggle={() => toggleSubPanel(RESTRICTED_ZONES_BUTTON_ID)}/>
+            {isHub && <>
+                <div className={DIVIDER_CLASS_NAMES}/>
+                <InitialJoinPrioritySection open={openButtonId == INITIAL_JOIN_PRIORITY_BUTTON_ID}
+                    onToggle={() => toggleSubPanel(INITIAL_JOIN_PRIORITY_BUTTON_ID)}/>
+            </>}
+            {isDescribable && <>
+                <div className={DIVIDER_CLASS_NAMES}/>
+                <RoomDescSection open={openButtonId == ROOM_DESC_BUTTON_ID}
+                    onToggle={() => toggleSubPanel(ROOM_DESC_BUTTON_ID)}/>
+            </>}
+            {isAdmin && <>
+                <div className={DIVIDER_CLASS_NAMES}/>
+                <RoomFileSection open={openButtonId == ROOM_FILE_BUTTON_ID}
+                    onToggle={() => toggleSubPanel(ROOM_FILE_BUTTON_ID)}/>
+            </>}
             <div className={DIVIDER_CLASS_NAMES}/>
             <AmbientLightSection open={openButtonId == AMBIENT_LIGHT_BUTTON_ID}
                 onToggle={() => toggleSubPanel(AMBIENT_LIGHT_BUTTON_ID)}/>
@@ -72,21 +87,6 @@ export default function CustomizeRoomPanel({ onClose }: Props)
             <div className={DIVIDER_CLASS_NAMES}/>
             <GroundSection open={openButtonId == GROUND_BUTTON_ID}
                 onToggle={() => toggleSubPanel(GROUND_BUTTON_ID)}/>
-            {isHub && <>
-                <div className={DIVIDER_CLASS_NAMES}/>
-                <InitialJoinPrioritySection open={openButtonId == INITIAL_JOIN_PRIORITY_BUTTON_ID}
-                    onToggle={() => toggleSubPanel(INITIAL_JOIN_PRIORITY_BUTTON_ID)}/>
-            </>}
-            {isDescribable && <>
-                <div className={DIVIDER_CLASS_NAMES}/>
-                <RoomDescSection open={openButtonId == ROOM_DESC_BUTTON_ID}
-                    onToggle={() => toggleSubPanel(ROOM_DESC_BUTTON_ID)}/>
-            </>}
-            {isAdmin && <>
-                <div className={DIVIDER_CLASS_NAMES}/>
-                <RoomFileSection open={openButtonId == ROOM_FILE_BUTTON_ID}
-                    onToggle={() => toggleSubPanel(ROOM_FILE_BUTTON_ID)}/>
-            </>}
         </ScrollPanel>
         {/* Outside the row, so dragging a sub-panel doesn't also scroll the row (see ScrollPanel). */}
         {isAdmin && openButtonId == ROOM_FILE_BUTTON_ID &&

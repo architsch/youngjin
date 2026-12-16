@@ -42,6 +42,9 @@ export const SIGNAL_BATCH_SEND_INTERVAL = 200; // in milliseconds (0.2s)
 export const ROOM_AUTO_SAVE_INTERVAL = 10 * MINUTE_IN_MS; // in milliseconds (10m)
 // How long a page stays hidden in a multiplayer room before it lets go of its connection (see AwayDisconnectUtil).
 export const AWAY_DISCONNECT_DELAY_MS = 10 * MINUTE_IN_MS;
+// How long a player whose connection dropped unasked stays in their room, shown offline, for their page to take it up
+// again (see SeatHoldUtil).
+export const DROPPED_CONNECTION_HOLD_MS = MINUTE_IN_MS;
 // ThingsPool's website, whose pages a link someone says opens over the game (see MessageLinkOpenUtil).
 export const SITE_URL = "https://thingspool.net";
 // What a message shows, in code points, a link counting as its label (see MessageLinkUtil).
@@ -90,6 +93,8 @@ export const DOCUMENT_ID_MAX_LENGTH = 1500;
 
 // In code points: what an admin says a room is (see RoomDescUtil).
 export const ROOM_DESC_MAX_LENGTH = 200;
+// Likewise what one says an NPC is (see BehaviorPrefs).
+export const NPC_DESC_MAX_LENGTH = 200;
 
 // Reserved room id meaning "a hub, chosen by the balancer" (see RoomPickerUtil), usable in URLs and
 // door destinations. No real room id matches it.

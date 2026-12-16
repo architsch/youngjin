@@ -7,7 +7,7 @@ import { AWAY_DISCONNECT_DELAY_MS } from "../../../shared/system/sharedConstants
 // connection, nor takes a dropped one up again, until it is shown: it runs no frames, so a player arriving on it would
 // stay behind the door (see PlayerController). One left hidden in a multiplayer room disconnects after a while, and
 // connects again once it is shown. Only hidden counts: a page in sight is never away, focused or not. A single-player
-// room keeps its connection, as it holds no place among others and would start over on reconnecting.
+// room keeps its connection, as it holds no place among others.
 const AwayDisconnectUtil =
 {
     // Makes the page's first connection (see SocketsClient.init): at once, or once a page opened in the background is
@@ -52,7 +52,7 @@ function disconnectIfAway(): void
         waitToBeShown();
 }
 
-// A single-player room's dropped connection waits too, since taking it up again starts the room over either way.
+// A single-player room's dropped connection waits too: the room goes on without it (see App).
 function waitToBeShownIfHidden(): void
 {
     if (isHidden())

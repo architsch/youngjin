@@ -13,6 +13,11 @@ const StringUtil =
             return str;
         return codePoints.slice(0, maxCodePoints).join("");
     },
+    // On one line, with nothing but single spaces between its words and none around it, and no longer than the maximum.
+    toOneLine: (str: string, maxCodePoints: number): string =>
+    {
+        return StringUtil.truncateByCodePoints(str.replace(/[\s\p{Cc}]+/gu, " ").trim(), maxCodePoints).trimEnd();
+    },
 
     // A polynomial rolling hash that fits in a few lines and returns a 32-bit integer (signed).
     getHashCode: (str: string): number =>

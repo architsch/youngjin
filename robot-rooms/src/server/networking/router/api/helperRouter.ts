@@ -3,8 +3,8 @@ import { Request, Response } from "express";
 import User from "../../../../shared/user/types/user";
 import StringUtil from "../../../../shared/math/util/stringUtil";
 import MessageLinkUtil from "../../../../shared/object/util/messageLinkUtil";
-import { DOCUMENT_ID_MAX_LENGTH, OBJECT_INSTANCED_MESH_COMPOSITION_METADATA_MAX_LENGTH, OBJECT_LABEL_MAX_LENGTH,
-    OBJECT_MESSAGE_MAX_LENGTH, OBJECT_NAME_MAX_LENGTH,
+import { DOCUMENT_ID_MAX_LENGTH, NPC_DESC_MAX_LENGTH, OBJECT_INSTANCED_MESH_COMPOSITION_METADATA_MAX_LENGTH,
+    OBJECT_LABEL_MAX_LENGTH, OBJECT_MESSAGE_MAX_LENGTH, OBJECT_NAME_MAX_LENGTH,
     OBJECT_USER_NAME_MAX_LENGTH } from "../../../../shared/system/sharedConstants";
 import BehaviorPrefsUtil from "../../../../shared/object/util/behaviorPrefsUtil";
 import UserIdentificationUtil from "../../../user/util/userIdentificationUtil";
@@ -33,9 +33,9 @@ const MAX_COLOR_INDEX = 93;
 const MAX_SCENE = CHAT_SCENE_MAX_THINGS + CHAT_SCENE_MAX_DOORS + CHAT_SCENE_MAX_MOVERS + CHAT_SCENE_MAX_MOVERS_ELSEWHERE
     + CHAT_PLACE_KINDS.length;
 const TASK_KINDS = Object.values(ChatTaskKindEnumMap);
-// An NPC's look and its BehaviorPrefs, as long as its metadata holds them.
+// An NPC's look and its BehaviorPrefs, its description with them, as long as its metadata holds them.
 export const MAX_LOOK_LENGTH = OBJECT_INSTANCED_MESH_COMPOSITION_METADATA_MAX_LENGTH;
-export const MAX_PREFS_LENGTH = BehaviorPrefsUtil.canonicalize("").length;
+export const MAX_PREFS_LENGTH = BehaviorPrefsUtil.canonicalize("").length + NPC_DESC_MAX_LENGTH;
 
 // What a helper in the user's single-player room answers what they said to it, as the browser that plays it asks (see
 // HelperAgentUtil.answerAlone): "" for nothing to say. The browser may say who put its NPC there, its look and its

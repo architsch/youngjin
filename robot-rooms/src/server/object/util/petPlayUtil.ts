@@ -55,8 +55,8 @@ const PET_TYPE_INDEX = ObjectTypeConfigMap.getIndexByType(PetObjectTypeConfig.ob
 const SERVER_PET_TYPE_INDEX = ObjectTypeConfigMap.getIndexByType(ServerPetObjectTypeConfig.objectType);
 const KEYS = ObjectMetadataKeyEnumMap;
 // A body is stepped at a browser's frame rate, as an agent's is (see AgentBodyUtil).
-const SUB_STEP_SECONDS = 1 / 60;
-const MAX_SUB_STEPS = 30;
+export const SUB_STEP_SECONDS = 1 / 60;
+export const MAX_SUB_STEPS = 30;
 const SETTLED_DISTANCE = 1e-4;
 // How often how a pet is goes where it is kept: its owner's record, or, for one the room keeps, a save of the room.
 const NEEDS_KEEP_INTERVAL_MS = 10_000;
@@ -468,6 +468,9 @@ function stepBody(room: Room, pet: AddObjectSignal, play: PetPlay, surroundings:
     const b = play.behavior;
     const active = b.path.length > 0 || !play.settled || pushed;
     const numSteps = active ? NumUtil.clampInRange(Math.round(seconds / SUB_STEP_SECONDS), 1, MAX_SUB_STEPS) : 1;
+    // Steps adding up to the time since the last flush (but for a hitch longer than them all): the room plays the pet's
+    // way by the clock, and a body stepped through less time would fall behind it.
+    const stepSeconds = active ? Math.min(seconds, MAX_SUB_STEPS * SUB_STEP_SECONDS) / numSteps : SUB_STEP_SECONDS;
     let pos = {...pet.transform.pos};
     let moved = 0;
     let underForce = false;
@@ -475,9 +478,9 @@ function stepBody(room: Room, pet: AddObjectSignal, play: PetPlay, surroundings:
     {
         b.at = PetBodyUtil.getFeet(pos);
         // (One standing still turns through the whole time, which its single step would cut short.)
-        const steering = PetBehaviorUtil.steer(b, active ? SUB_STEP_SECONDS : seconds);
-        const step = PhysicsManager.getStepVelocity(room.id, pet.objectId, steering, SUB_STEP_SECONDS);
-        const target = new ObjectTransform(Vector3DUtil.add(pos, Vector3DUtil.scale(step.velocity, SUB_STEP_SECONDS)),
+        const steering = PetBehaviorUtil.steer(b, active ? stepSeconds : seconds);
+        const step = PhysicsManager.getStepVelocity(room.id, pet.objectId, steering, stepSeconds);
+        const target = new ObjectTransform(Vector3DUtil.add(pos, Vector3DUtil.scale(step.velocity, stepSeconds)),
             PetBodyUtil.getDir(b.facing), pet.transform.scale);
         const resolved = PhysicsManager.setObjectTransform(room.id, pet.objectId, target, false).transform.pos;
         moved += Math.sqrt(Vector3DUtil.distSqr(pos, resolved));

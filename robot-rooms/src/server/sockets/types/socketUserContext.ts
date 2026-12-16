@@ -6,6 +6,8 @@ import UserContext from "./userContext";
 import UserJoinHints from "./userJoinHints";
 import SocketSignalQueue from "./socketSignalQueue";
 
+const MAX_PAGE_ID_LENGTH = 64;
+
 export default class SocketUserContext implements UserContext
 {
     socket: socketIO.Socket;
@@ -33,6 +35,22 @@ export default class SocketUserContext implements UserContext
     get isInSinglePlayerRoom(): boolean
     {
         return this.singlePlayerMode != "";
+    }
+
+    // The page the connection comes from, as it names itself anew each time it is loaded (see SocketsClient); "" if it
+    // names none.
+    get pageID(): string
+    {
+        const page = this.socket.handshake.auth.page;
+        return (typeof page == "string" && page.length <= MAX_PAGE_ID_LENGTH) ? page : "";
+    }
+
+    // The same page connected again: its new connection carries this context on (see SeatHoldUtil).
+    takeOver(socket: socketIO.Socket): void
+    {
+        this.socket = socket;
+        this.pendingSignalsToUser.socket = socket;
+        this.pendingSignalsToUser.clear();
     }
 
     notifyRoomReloadStarted(): void
@@ -81,8 +99,12 @@ export default class SocketUserContext implements UserContext
         this.pendingSignalsToUser.clear();
     }
 
+    // Without a connection, what is waiting goes nowhere: a page that comes back is sent its room whole.
     processAllPendingSignalsToUser()
     {
-        this.pendingSignalsToUser.flush();
+        if (this.socket.connected)
+            this.pendingSignalsToUser.flush();
+        else
+            this.pendingSignalsToUser.clear();
     }
 }

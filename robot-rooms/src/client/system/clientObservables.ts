@@ -36,6 +36,10 @@ export const underMaintenanceObservable = new Observable<boolean>(false);
 // Fires when the current room has fully loaded.
 export const roomChangedObservable = new Observable<RoomRuntimeMemory>();
 
+// Fires with the room's id when the room on screen, kept through a dropped connection, has been brought up to date with
+// the server's (see RoomResumeUtil).
+export const roomResumedObservable = new Observable<string>();
+
 // Gameplay events: what an edit did, for whatever presents it (see ParticleTriggerUtil, AudioTriggerUtil). They fire
 // for local, remote and rolled-back edits, never for a room loading or unloading, and own tells the user's (an undo or
 // a redo of one included) from someone else's. Never peek() one: it holds the last event.

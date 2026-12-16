@@ -19,7 +19,7 @@ import { getPendingSignals } from "../helpers/invariants";
 import App from "../../../src/client/app";
 import ClientObjectManager from "../../../src/client/object/clientObjectManager";
 import SocketsClient from "../../../src/client/networking/client/socketsClient";
-import { chatTypingObservable, gameModeObservable, roomChangedObservable,
+import { chatTypingObservable, gameModeObservable, roomChangedObservable, roomResumedObservable,
     webPageOpenObservable } from "../../../src/client/system/clientObservables";
 import PlayerActivityUtil from "../../../src/client/object/util/playerActivityUtil";
 import UserSignalDispatchUtil from "../../../src/server/user/util/userSignalDispatchUtil";
@@ -335,6 +335,16 @@ describe("a player shown busy", () => {
             roomChangedObservable.set({} as RoomRuntimeMemory);
             await vi.waitFor(() => expect(told()).toEqual([Typing]));
             expect(player.params.metadata[ACTIVITY]?.str).toBe(Typing);
+        });
+
+        it("tells it again as a room is taken up after a dropped connection, its player busy with what the server last " +
+            "knew", () => {
+            enterRoom(RoomTypeEnumMap.Hub);
+            player.params.metadata[ACTIVITY] = new EncodableByteString(Editing);
+
+            roomResumedObservable.set(HUB_ID);
+            expect(told()).toEqual([None]);
+            expect(player.params.metadata[ACTIVITY]?.str).toBe(None);
         });
 
         it("leaves a camera page alone, which has no player of its own", () => {

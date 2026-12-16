@@ -10,6 +10,7 @@ import PetNeeds from "./petNeeds";
 import PetNotice from "./petNotice";
 import { PetSpeechTone } from "./petSpeechTone";
 import PetTask from "./petTask";
+import { PetUpset } from "./petUpset";
 
 // A pet as its behavior has it, wherever it is played (see PetBehaviorUtil). Times are whoever plays it's own clock, in
 // milliseconds.
@@ -165,6 +166,13 @@ type PetBehavior = {
     // until it is too late to say.
     heard: {personObjectId: string, from: number, until: number, wait: number} | undefined,
     reply: {personObjectId: string, line: PetLine, task: ChatTask | undefined, until: number} | undefined,
+    // Turned to someone, until when nothing else takes it from them (Infinity while it owes them an answer or waits on
+    // their line, then till its answer has been read); and the most pressing of the fight, the fright or the sleep that
+    // talk keeps it from, if any.
+    talkHeldUntil: number,
+    heldFrom: PetAction | undefined,
+    // In a fight or a fright, or just woken, as it last showed (see PetShownState.upset).
+    upset: PetUpset,
     // What an answer of its own has set it about, if anything (see PetTask).
     task: PetTask | undefined,
     // How far off whoever it is turned to may go before it leaves them (see PetBehaviorUtil).

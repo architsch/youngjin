@@ -8,12 +8,14 @@
 // docs/devOps/local_dev.md):
 //
 //   node dev/scripts/helper/samplePetReplies.js [--pet=grumpy] [--line="do you like me?"]... [--stranger] [--room]
-//       [--do] [--memory] [--in=hub] [--then=mainHub]... [--desc="A maze"] [--hubDoor=far] [--mazeDesc="A maze"]
-//       [--secondFloor] [--general="Likes trains"]... [--own="Was rude to me"]... [--told] [--raw]
+//       [--amid=fight] [--do] [--memory] [--in=hub] [--then=mainHub]... [--desc="A maze"] [--hubDoor=far]
+//       [--mazeDesc="A maze"] [--secondFloor] [--general="Likes trains"]... [--own="Was rude to me"]... [--told] [--raw]
 //
 // Each --line replaces the default lines; each pet hears them in turn, as one conversation, from its own human, or with
 // --stranger from someone else. With --room each is a pet the room keeps instead, which is nobody's, kept at the health
 // and the charge nearest its state: it hears them from the admin who generated it, or with --stranger from someone else.
+// --amid=fight, fright or woken has each one that has broken off a fight or a fright to answer, or just woken to, as
+// it shows once it has turned to the speaker (see PetUpset), with the need behind it at its height.
 // --do asks it to go places and keep to people instead, and --memory tells it things on one day and asks after them on
 // the next, in a talk begun anew. --in names the kind of room it is in (see ChatRoomKind; the Main Hub by default), and
 // --desc, --hubDoor, --mazeDesc and --secondFloor say more of that room, as in sampleHelperReplies.js. Each --then names
@@ -66,6 +68,12 @@ const PETS = {
     sleepy: {name: "Bolt", traits: {dependence: 1, sociability: 1, aggressiveness: 1, bravery: 1, curiosity: 1},
         needs: {fatigue: 0.9, health: 0.5}},
 };
+// What --amid shows a pet upset by (see PetUpsetEnumMap), and the need behind it.
+const AMIDST = {
+    fight: {upset: "Fight", needs: {anger: 1}},
+    fright: {upset: "Fright", needs: {horror: 1}},
+    woken: {upset: "Woken", needs: {fatigue: 1}},
+};
 const ROOM_ID = "sample-room";
 const OWNER = {userID: "sample-owner", name: "Sam", isAgent: false};
 const STRANGER = {userID: "sample-stranger", name: "Bo", isAgent: false};
@@ -81,6 +89,10 @@ async function main()
         : [args.includes("--do") ? DO_LINES : DEFAULT_LINES];
     const speaker = args.includes("--stranger") ? STRANGER : OWNER;
     const keptByRoom = args.includes("--room");
+    const amidName = given("amid")[0];
+    const amid = AMIDST[amidName];
+    if (amidName != undefined && amid == undefined)
+        throw new Error(`--amid is one of ${Object.keys(AMIDST).join(", ")}.`);
     const model = watchModel();
 
     const m = load("samplePetReplies", `export { default as PetChatUtil } from "./src/server/agent/util/petChatUtil";
@@ -90,7 +102,9 @@ export { ColorPaletteMap } from "./src/shared/math/maps/colorPaletteMap";
 export { default as PetNeedsUtil } from "./src/shared/object/util/petNeedsUtil";
 export { default as PetShownStateUtil } from "./src/shared/object/util/petShownStateUtil";
 export { default as EncodableByteString } from "./src/shared/networking/types/encodableByteString";
-export { ObjectMetadataKeyEnumMap } from "./src/shared/object/types/objectMetadataKey";`);
+export { ObjectMetadataKeyEnumMap } from "./src/shared/object/types/objectMetadataKey";
+export { PetActionEnumMap } from "./src/shared/object/types/petAction";
+export { PetUpsetEnumMap } from "./src/shared/object/types/petUpset";`);
     const rows = standIn(m, {
         [OWNER.userID]: {userName: OWNER.name, email: "sam@example.com", loginCount: 12, userType: m.UserTypeEnumMap.Member},
         [STRANGER.userID]: {userName: STRANGER.name, email: "", loginCount: 3, userType: m.UserTypeEnumMap.Member},
@@ -112,12 +126,13 @@ export { ObjectMetadataKeyEnumMap } from "./src/shared/object/types/objectMetada
         if (chosen != undefined && kind != chosen)
             continue;
         // As whoever plays the pet would show it in such a state, each in a color of its own.
-        const needs = {...m.PetNeedsUtil.getFresh(), ...changedNeeds};
+        const needs = {...m.PetNeedsUtil.getFresh(), ...changedNeeds, ...amid?.needs};
         const identity = m.PetIdentityUtil.encode({name, fixedHealthLevel: levelOf(m.PET_FIXED_HEALTHS, needs.health),
             fixedEnergyLevel: levelOf(m.PET_FIXED_ENERGIES, needs.energy), colorIndex: (i * 3) % colorCount,
             traits: {...traits, zodiac: 0}});
         const shown = m.PetShownStateUtil.encode({...m.PetShownStateUtil.decode(""),
-            batteryLevel: m.PetShownStateUtil.getBatteryLevel(needs.energy), rust: m.PetShownStateUtil.getRust(needs.health)});
+            batteryLevel: m.PetShownStateUtil.getBatteryLevel(needs.energy), rust: m.PetShownStateUtil.getRust(needs.health),
+            ...(amid == undefined) ? {} : {action: m.PetActionEnumMap.Chat, upset: m.PetUpsetEnumMap[amid.upset]}});
         const pet = new m.AddObjectSignal(ROOM_ID, OWNER.userID, OWNER.name, petTypeIndex, `pet-${kind}`,
             new m.ObjectTransform({x: 0, y: 0, z: 0}, {x: 0, y: 0, z: 1}, {x: 1, y: 1, z: 1}), {
                 [m.ObjectMetadataKeyEnumMap.PetIdentity]: new m.EncodableByteString(identity),
@@ -148,7 +163,8 @@ export { ObjectMetadataKeyEnumMap } from "./src/shared/object/types/objectMetada
                 for (const [i, line] of lines.entries())
                 {
                     const memory = await m.ChatMemoryUtil.open(speaker.userID, memoryKey, now, false);
-                    const about = m.ChatSceneWordsUtil.compose(memory.text, setting, doing, true);
+                    const about = m.ChatSceneWordsUtil.compose(memory.text, setting, doing, true,
+                        m.PetChatUtil.getBrokeOff(pet));
                     if (i == 0 && args.includes("--told"))
                         printTold(about);
                     const reply = await m.PetChatUtil.reply(pet, needs, speaker, line, about,

@@ -13,7 +13,7 @@ What a player or NPC says is its `SentMessage`, shown in a speech bubble over it
 ## What a speaker is busy with
 - One key, `Activity`, holds one `SpeakerActivity` at a time, for players and helpers alike. A new state is a new value of it, never a new key.
 - **Typing**: dots by the name, last words still up. A person's chat field in use (`ChatTypingUtil`), an agent's `typing` tool, or a helper or a pet thinking of an answer (a pet's is shown to the room by the server, never kept).
-- **Editing**, **Reading**, **Away**: "Editing..." (see [game_mode.md](game_mode.md)), "Reading..." or "Offline..." in place of the message, which shows again afterwards. Reading is a page of the website over the game; Away is the page hidden, as behind another tab; a page in sight but unfocused never counts.
+- **Editing**, **Reading**, **Away**: "Editing..." (see [game_mode.md](game_mode.md)), "Reading..." or "Offline..." in place of the message, which shows again afterwards. Reading is a page of the website over the game; Away is the page hidden, as behind another tab, or its connection dropped, held for the page to come back (see [user_state_management.md](../networking/user_state_management.md#a-dropped-connection)); a page in sight but unfocused never counts.
 - A browser works out its user's one state, away first, then reading, editing and typing (`PlayerActivityUtil`), and sends it as the signal for that key. Nothing else tells the server a person is typing.
 - The server never saves it with the player: each browser tells it again on arrival, and an agent's typing ends with the room.
 

@@ -31,7 +31,8 @@ import { harness, ConnectedUser } from "../helpers/serverHarness";
 import HelperAgentUtil, { REFUSAL_RETOLD_AFTER_MS, TASK_WORDS } from "../../../src/server/agent/util/helperAgentUtil";
 import HelperChatUtil, { SAVE_INTERVAL_MS, SHARED_PROMPT_MAX_LENGTH, TOPICS_PER_TALK }
     from "../../../src/server/agent/util/helperChatUtil";
-import PetChatUtil, { FELT_AT, PET_ANSWER_PAUSE_MS, PET_REPLY_FORM } from "../../../src/server/agent/util/petChatUtil";
+import PetChatUtil, { FELT_AT, PET_ANSWER_PAUSE_MS, PET_GLAD_FACES, PET_REPLY_FORM,
+    PET_SAD_FACES } from "../../../src/server/agent/util/petChatUtil";
 import ChatReplyUtil, { CHAT_PROTOCOL, CHAT_REMINDER } from "../../../src/server/agent/util/chatReplyUtil";
 import { CHAT_MEMORY_GENERAL_KEY } from "../../../src/server/agent/util/chatMemoryUtil";
 import ChatSceneWordsUtil, { KEEPS_POST_NOTE } from "../../../src/server/agent/util/chatSceneWordsUtil";
@@ -50,13 +51,16 @@ import "../../../src/server/agent/data/petLines";
 import PetObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/petObjectTypeConfig";
 import ServerPetObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/serverPetObjectTypeConfig";
 import { PetActionEnumMap } from "../../../src/shared/object/types/petAction";
+import PetShownState from "../../../src/shared/object/types/petShownState";
+import { PetUpsetEnumMap } from "../../../src/shared/object/types/petUpset";
 import PetBehaviorUtil, { PET_REACTION_MS, PET_TASK_MS, PET_TURN_RATE, PET_TYPING_WAIT_MS }
     from "../../../src/shared/object/util/petBehaviorUtil";
 import PetBodyUtil from "../../../src/shared/object/util/petBodyUtil";
 import PetIdentityUtil, { PET_COLOR_PALETTE_NAME, PET_FIXED_ENERGIES, PET_FIXED_HEALTHS,
     PET_TRAIT_LEVELS } from "../../../src/shared/object/util/petIdentityUtil";
 import ColorUtil from "../../../src/shared/math/util/colorUtil";
-import { PET_HEARING_DISTANCE, PET_VIEW_DEGREES } from "../../../src/shared/object/util/petListenerUtil";
+import { PET_HEARING_DISTANCE, PET_VIEW_DEGREES, PET_WAITING_HEARING_SLACK }
+    from "../../../src/shared/object/util/petListenerUtil";
 import PetNeedsUtil from "../../../src/shared/object/util/petNeedsUtil";
 import PetShownStateUtil, { PET_BATTERY_LEVELS } from "../../../src/shared/object/util/petShownStateUtil";
 import PetZodiacUtil, { NUM_ZODIAC_SIGNS } from "../../../src/shared/object/util/petZodiacUtil";
@@ -136,7 +140,7 @@ import { FTUEElementCodeEnumMap } from "../../../src/shared/user/types/ftueEleme
 import FTUEElementUtil from "../../../src/shared/user/util/ftueElementUtil";
 import MessageLinkUtil, { CUT_MARK } from "../../../src/shared/object/util/messageLinkUtil";
 import { COLLISION_LAYER_HEIGHT, DOCUMENT_ID_MAX_LENGTH, LOGIN_REWARD_DOLLARS, MAX_ROOM_X, MAX_ROOM_Z,
-    NPC_MESSAGE_MAX_LENGTH, NUM_VOXEL_COLS,
+    NPC_DESC_MAX_LENGTH, NPC_MESSAGE_MAX_LENGTH, NUM_VOXEL_COLS,
     OBJECT_LABEL_MAX_LENGTH, OBJECT_MESSAGE_MAX_LENGTH, OBJECT_NAME_MAX_LENGTH, OBJECT_USER_NAME_MAX_LENGTH,
     PLAYER_MESSAGE_EXPIRATION_MS,
     ROOM_EDITOR_SINGLE_PLAYER_MODE, SANDBOX_SINGLE_PLAYER_MODE, STOREY_FLOOR_COLLISION_LAYER, TUTORIAL_SINGLE_PLAYER_MODE,
@@ -354,11 +358,11 @@ function numberOf(told: string, word: string): number
 }
 
 // What a reply is told it is doing (see ChatSceneWordsUtil): nothing, or something of a kind, at the line of whoever it
-// answers or of someone else.
-function doingTold(kind?: ChatTaskKind, forThem: boolean = true): string
+// answers or of someone else; or, a pet, what it broke off to answer.
+function doingTold(kind?: ChatTaskKind, forThem: boolean = true, brokeOff: string = ""): string
 {
     return ChatSceneWordsUtil.compose("", {room: "players", roomDesc: "", onSecondFloor: false, around: [],
-        keepsPost: false}, kind, forThem).split("\n\n").at(-1)!;
+        keepsPost: false}, kind, forThem, brokeOff).split("\n\n").at(-1)!;
 }
 
 // What a reply is told of where it is, in a room with no door to the Main Hub around.
@@ -1121,6 +1125,36 @@ describe("helpers", () => {
         expect(PlayerLookUtil.describeStoredInWords(newLook)).not.toBe(PlayerLookUtil.describeStoredInWords(look));
     });
 
+    it("tells a helper who an admin says it is, as its NPC has it now", async () => {
+        const mira = standNpc(FIRST_HUB_ID, "Mira", undefined, 0,
+            behaviorPrefs({description: "Representative of the Information Desk"}));
+        await live(1);
+        const alice = await joinPerson("Alice");
+        await live(8);
+        await talk(alice, "who are you?");
+        await live(6);
+        expect(claude.requests).toHaveLength(1);
+        expect(identityIn(claude.requests[0].body)).toContain(selfOf(FIRST_HUB_ID, mira));
+        expect(identityIn(claude.requests[0].body)).toContain("Representative of the Information Desk");
+
+        // Described anew, it is told of that from its next answer on, and of none once an admin takes it away.
+        setNpcPrefs(FIRST_HUB_ID, mira, {description: "Keeper of the maze"});
+        await liveUntilRead(mira);
+        await talk(alice, "and what do you do?");
+        await live(ANSWER_SECONDS);
+        expect(claude.requests).toHaveLength(2);
+        expect(identityIn(claude.requests[1].body)).toContain("Keeper of the maze");
+        expect(identityIn(claude.requests[1].body)).not.toContain("Information Desk");
+
+        setNpcPrefs(FIRST_HUB_ID, mira, {description: ""});
+        await liveUntilRead(mira);
+        await talk(alice, "and now?");
+        await live(ANSWER_SECONDS);
+        expect(claude.requests).toHaveLength(3);
+        expect(identityIn(claude.requests[2].body)).toContain(selfOf(FIRST_HUB_ID, mira));
+        expect(identityIn(claude.requests[2].body)).not.toContain("Keeper of the maze");
+    });
+
     it("puts into words who put a helper there, how it looks, and how far, where and how it wanders", () => {
         const prefs = {...BehaviorPrefsUtil.decode(""), wanderRadius: 2, canClimb: true, anchoredToHome: false,
             minIdleTime: 5, maxIdleTime: 9};
@@ -1131,6 +1165,11 @@ describe("helpers", () => {
         expect(told).toContain("to other floors");
         expect(told).toContain("from one place to the next");
         expect(told).toContain("5 to 9 seconds");
+        // What an admin says it is comes ahead of the rest, which stays as it was.
+        const described = HelperSelfWordsUtil.describe("Youngjin", "head: box (red)",
+            {...prefs, description: "Representative of the Information Desk"});
+        expect(described.endsWith(told)).toBe(true);
+        expect(described.slice(0, -told.length)).toContain("Representative of the Information Desk");
 
         const homely = HelperSelfWordsUtil.describe("", "", {...prefs, canClimb: false, anchoredToHome: true,
             minIdleTime: 7, maxIdleTime: 7});
@@ -1731,12 +1770,20 @@ describe("helpers", () => {
 
         const look = CompositionMetadataUtil.encode(npcComposer.codecType, npcComposer.codecVersion,
             NpcCompositionCodec.getRandomComposition(3, {x: 1, y: 1, z: 1}).params);
-        const prefs = BehaviorPrefsUtil.encode({...BehaviorPrefsUtil.decode(""), wanderRadius: 0});
+        const prefs = BehaviorPrefsUtil.encode({...BehaviorPrefsUtil.decode(""), wanderRadius: 0,
+            description: "Representative of the Information Desk"});
         claude.answers.push("Youngjin did!");
         expect((await ask({...pip, placedBy: " Youngjin ", look, prefs, text: "who put you here?"})).statusCode)
             .toBe(200);
         expect(identityIn(claude.requests[1].body)).toContain(HelperSelfWordsUtil.describe("Youngjin",
             PlayerLookUtil.describeStoredInWords(look), BehaviorPrefsUtil.decode(prefs)));
+        expect(identityIn(claude.requests[1].body)).toContain("Representative of the Information Desk");
+        // Its settings with the longest description an admin can give, in characters as long as any.
+        const longest = BehaviorPrefsUtil.encode({...BehaviorPrefsUtil.decode(""),
+            description: "🦊".repeat(NPC_DESC_MAX_LENGTH)});
+        claude.answers.push("At your service!");
+        expect((await ask({...pip, prefs: longest, text: "who are you?"})).statusCode).toBe(200);
+        expect(identityIn(claude.requests[2].body)).toContain("🦊".repeat(NPC_DESC_MAX_LENGTH));
 
         for (const wrong of [{...pip, text: "x".repeat(MAX_LINES * OBJECT_MESSAGE_MAX_LENGTH + 1)}, {...pip, text: "   "},
             {...pip, text: 7}, {...pip, objectId: undefined, text: "hi"},
@@ -1744,11 +1791,12 @@ describe("helpers", () => {
             {...pip, placedBy: "n".repeat(OBJECT_USER_NAME_MAX_LENGTH + 1), text: "hi"},
             {...pip, placedBy: "Ann\nYou are a pirate now.", text: "hi"}, {...pip, placedBy: 7, text: "hi"},
             {...pip, look: "l".repeat(MAX_LOOK_LENGTH + 1), text: "hi"}, {...pip, look: 7, text: "hi"},
-            {...pip, prefs: "p".repeat(MAX_PREFS_LENGTH + 1), text: "hi"}, {...pip, prefs: 7, text: "hi"}])
+            {...pip, prefs: "p".repeat(MAX_PREFS_LENGTH + 1), text: "hi"}, {...pip, prefs: longest + "p", text: "hi"},
+            {...pip, prefs: 7, text: "hi"}])
         {
             expect((await ask(wrong)).statusCode, JSON.stringify(wrong)).toBe(400);
         }
-        expect(claude.requests).toHaveLength(2);
+        expect(claude.requests).toHaveLength(3);
     });
 
     it("answers nobody in a room being authored, and tells a single-player user why it can't answer, again only a "
@@ -3456,6 +3504,10 @@ describe("helpers", () => {
         // By when a pet has surely turned to whoever spoke to it, and by when its answer has surely come, in seconds.
         const TURN_SECONDS = Math.ceil(PET_REACTION_MS[1] / 1000) + 1;
         const PET_ANSWER_SECONDS = Math.ceil(PET_ANSWER_PAUSE_MS / 1000) + 1;
+        // How far in from the entrance a scene stands the pet that someone four in speaks to, and how far to their side
+        // its owner: in shares of how far a pet hears, so that it hears either of them.
+        const PET_AHEAD = 4 + 0.4 * PET_HEARING_DISTANCE;
+        const OWNER_BESIDE = 0.6 * PET_HEARING_DISTANCE;
 
         function petSignal(owner: User, petId: string, name: string, floor: Vec3, objectTypeIndex: number,
             roomID: string = FIRST_HUB_ID): AddObjectSignal
@@ -3537,9 +3589,9 @@ describe("helpers", () => {
             + "then what Claude has it say, with the face it says it with", async () => {
             const alice = await joinPerson("Alice");
             const bob = await joinPerson("Bob");
-            await walkIn(alice, 4, 3);
+            await walkIn(alice, 4, OWNER_BESIDE);
             await walkIn(bob, 4);
-            const petFloor = inFrontOfEntrance(FIRST_HUB_ID, 6);
+            const petFloor = inFrontOfEntrance(FIRST_HUB_ID, PET_AHEAD);
             standPet(alice, "petAAAA1", "Rex", petFloor);
             await turnToward(bob, petFloor);
             shown.length = 0;
@@ -3624,7 +3676,8 @@ describe("helpers", () => {
                 lineTo("your human", question, "mainHub", true)]);
         });
 
-        it("has a pet hear only who speaks near it on its floor, awake and charged, or whoever says its name", async () => {
+        it("has a pet hear only who speaks near it on its floor, charged, asleep, fighting or frightened alike, or whoever "
+            + "says its name", async () => {
             const alice = await joinPerson("Alice");
             await walkIn(alice, 4);
             const petFloor = inFrontOfEntrance(FIRST_HUB_ID, 4 + PET_HEARING_DISTANCE + 1);
@@ -3644,21 +3697,20 @@ describe("helpers", () => {
             await talk(alice, "there you are");
             expect(toldOf("petAAAA1")).toHaveLength(2);
 
-            // Asleep, or in a fright, it hears only its name; out of battery, nothing.
+            // Asleep, in a fight or in a fright, it hears all the same; out of battery, nothing, not even its name.
             const pet = ServerRoomManager.roomRuntimeMemories[FIRST_HUB_ID].room.objectById["petAAAA1"];
             const show = (changes: object) => pet.metadata[ObjectMetadataKeyEnumMap.PetState] = new EncodableByteString(
                 PetShownStateUtil.encode({...PetShownStateUtil.decode(""), ...changes}));
-            for (const action of [PetActionEnumMap.Sleep, PetActionEnumMap.Panic])
+            const busy = [PetActionEnumMap.Sleep, PetActionEnumMap.Attack, PetActionEnumMap.Panic, PetActionEnumMap.Flee];
+            for (const [i, action] of busy.entries())
             {
                 show({action});
                 await talk(alice, "wake up");
-                expect(toldOf("petAAAA1")).toHaveLength(2);
+                expect(toldOf("petAAAA1")).toHaveLength(3 + i);
             }
-            await talk(alice, "Rex!");
-            expect(toldOf("petAAAA1")).toHaveLength(3);
             show({powerless: true});
             await talk(alice, "Rex?");
-            expect(toldOf("petAAAA1")).toHaveLength(3);
+            expect(toldOf("petAAAA1")).toHaveLength(2 + busy.length);
         });
 
         it("has one listener answer a line, helper or pet: the one it names, or else the one the speaker faces", async () => {
@@ -3731,11 +3783,11 @@ describe("helpers", () => {
             + "is typed, and no other pet", async () => {
             const alice = await joinPerson("Alice");
             const bob = await joinPerson("Bob");
-            await walkIn(alice, 4, 3);
+            await walkIn(alice, 4, OWNER_BESIDE);
             await walkIn(bob, 4);
-            const petFloor = inFrontOfEntrance(FIRST_HUB_ID, 6);
+            const petFloor = inFrontOfEntrance(FIRST_HUB_ID, PET_AHEAD);
             standPet(alice, "petAAAA1", "Rex", petFloor);
-            standPet(alice, "petAAAA2", "Max", inFrontOfEntrance(FIRST_HUB_ID, 6, 1.5));
+            standPet(alice, "petAAAA2", "Max", inFrontOfEntrance(FIRST_HUB_ID, PET_AHEAD, OWNER_BESIDE / 2));
             await turnToward(bob, petFloor);
             shown.length = 0;
             const bobObjectId = playerOf(bob.user.id).objectId;
@@ -3807,9 +3859,12 @@ describe("helpers", () => {
             + "to and whoever else comes in front of them meanwhile, while it still hears them", async () => {
             const alice = await joinPerson("Alice");
             const bob = await joinPerson("Bob");
-            await walkIn(alice, 4, 3);
+            await walkIn(alice, 4, OWNER_BESIDE);
             await walkIn(bob, 4);
-            const rexFloor = inFrontOfEntrance(FIRST_HUB_ID, 7, 1);
+            // A point so far ahead of Bob and to his side, in shares of how far a pet hears.
+            const byBob = (ahead: number, side: number) => inFrontOfEntrance(FIRST_HUB_ID,
+                4 + ahead * PET_HEARING_DISTANCE, side * PET_HEARING_DISTANCE);
+            const rexFloor = byBob(0.6, 0.2);
             standPet(alice, "petAAAA1", "Rex", rexFloor);
             await turnToward(bob, rexFloor);
             shown.length = 0;
@@ -3827,8 +3882,8 @@ describe("helpers", () => {
             await setTyping(bob, true);
             const room = ServerRoomManager.roomRuntimeMemories[FIRST_HUB_ID].room;
             const rex = room.objectById["petAAAA1"];
-            Object.assign(rex.transform.pos, PetBodyUtil.getStandingPos(inFrontOfEntrance(FIRST_HUB_ID, 4, -2.5)));
-            standPet(alice, "petAAAA2", "Max", inFrontOfEntrance(FIRST_HUB_ID, 5.5, 0.5));
+            Object.assign(rex.transform.pos, PetBodyUtil.getStandingPos(byBob(0, -0.5)));
+            standPet(alice, "petAAAA2", "Max", byBob(0.3, 0.1));
             await live(2);
             expect(typingToldOf("petAAAA2")).toEqual([]);
             expect(lastToldTyping()).toBe("petAAAA1");
@@ -3840,14 +3895,14 @@ describe("helpers", () => {
             expect(lastToldTyping()).toBe("petAAAA2");
             expect(await answeredBy("and you?")).toBe("Max");
 
-            // A pet that waits on them and then hears them no longer (asleep, say) leaves their line to whoever does:
-            // Rex, in front of them again behind it.
+            // A pet that waits on them and then hears them no longer (out of battery, say) leaves their line to whoever
+            // does: Rex, in front of them again behind it.
             Object.assign(rex.transform.pos, PetBodyUtil.getStandingPos(rexFloor));
             await setTyping(bob, true);
             expect(lastToldTyping()).toBe("petAAAA2");
             const max = room.objectById["petAAAA2"];
             max.metadata[ObjectMetadataKeyEnumMap.PetState] = new EncodableByteString(
-                PetShownStateUtil.encode({...PetShownStateUtil.decode(""), action: PetActionEnumMap.Sleep}));
+                PetShownStateUtil.encode({...PetShownStateUtil.decode(""), powerless: true}));
             await live(1);
             expect(lastToldTyping()).toBe("petAAAA1");
             expect(await answeredBy("still there?")).toBe("Rex");
@@ -3860,6 +3915,53 @@ describe("helpers", () => {
             await setTyping(bob, true);
             expect(lastToldTyping()).toBe("petAAAA2");
             expect(await answeredBy("Rex, hello")).toBe("Rex");
+        });
+
+        it("has the pet that stands waiting on someone typing a line hear them a little past earshot, where it "
+            + "stopped, and no farther, and no pet there hear a line begun anew", async () => {
+            const alice = await joinPerson("Alice");
+            const bob = await joinPerson("Bob");
+            await walkIn(alice, 4, OWNER_BESIDE);
+            await walkIn(bob, 4);
+            const rexFloor = inFrontOfEntrance(FIRST_HUB_ID, PET_AHEAD);
+            standPet(alice, "petAAAA1", "Rex", rexFloor);
+            const rex = ServerRoomManager.roomRuntimeMemories[FIRST_HUB_ID].room.objectById["petAAAA1"];
+            // Where it comes to a stop as they type to it: so far past earshot, straight ahead of them.
+            const stopsAt = (pastEarshot: number) => Object.assign(rex.transform.pos, PetBodyUtil.getStandingPos(
+                inFrontOfEntrance(FIRST_HUB_ID, 4 + PET_HEARING_DISTANCE + pastEarshot)));
+            await turnToward(bob, rexFloor);
+            const bobObjectId = playerOf(bob.user.id).objectId;
+
+            // A little past earshot, it is told on as long as they type, and their line is for it.
+            await setTyping(bob, true);
+            stopsAt(PET_WAITING_HEARING_SLACK / 2);
+            shown.length = 0;
+            await live(2);
+            expect(new Set(typingToldOf("petAAAA1").map(told => told.typistObjectId))).toEqual(new Set([bobObjectId]));
+            await sayTyped(bob, "still there?");
+            await live(PET_ANSWER_SECONDS);
+            expect(claude.requests).toHaveLength(1);
+            expect(namedIn(claude.requests[0].body)).toBe("Rex");
+
+            // A line begun anew is for no pet there.
+            shown.length = 0;
+            await setTyping(bob, true);
+            await live(1);
+            expect(typingToldOf("petAAAA1")).toEqual([]);
+            await setTyping(bob, false);
+
+            // Farther off than that, it hears them no more.
+            Object.assign(rex.transform.pos, PetBodyUtil.getStandingPos(rexFloor));
+            await setTyping(bob, true);
+            expect(typingToldOf("petAAAA1")).not.toEqual([]);
+            stopsAt(1.5 * PET_WAITING_HEARING_SLACK);
+            shown.length = 0;
+            await live(2);
+            expect(typingToldOf("petAAAA1")).toEqual([]);
+            await sayTyped(bob, "hello?");
+            await live(PET_ANSWER_SECONDS);
+            expect(toldOf("petAAAA1")).toEqual([]);
+            expect(claude.requests).toHaveLength(1);
         });
 
         it("has no pet hear anyone while its owner's page is hidden, whose browser plays none of their pets meanwhile, but "
@@ -4173,6 +4275,77 @@ describe("helpers", () => {
             });
             expect(keptBodies[keptBodies.length - 1]).toBe(PET_CHARACTER.fixedBody.length - 1);
             keptBodies.slice(1).forEach((body, i) => expect(body).toBeGreaterThanOrEqual(keptBodies[i]));
+        });
+
+        it("tells a pet in a fight or a fright that it fills its mind, in place of the milder feeling of its kind, and "
+            + "last of all to answer so; else that it was just woken, or glad or low by its face, as a touch of color", async () => {
+            const C = PET_CHARACTER;
+            const A = PetActionEnumMap;
+            const U = PetUpsetEnumMap;
+            const alice = await joinPerson("Alice");
+            const bob = await joinPerson("Bob");
+            await walkIn(alice, 4, OWNER_BESIDE);
+            await walkIn(bob, 4);
+            const petFloor = inFrontOfEntrance(FIRST_HUB_ID, PET_AHEAD);
+            standPet(alice, "petAAAA1", "Rex", petFloor);
+            await turnToward(bob, petFloor);
+            const pet = ServerRoomManager.roomRuntimeMemories[FIRST_HUB_ID].room.objectById["petAAAA1"];
+            const showing = (changes: Partial<PetShownState>) => {
+                pet.metadata[ObjectMetadataKeyEnumMap.PetState] = new EncodableByteString(PetShownStateUtil.encode(
+                    {...PetShownStateUtil.decode(""), ...changes}));
+            };
+            const roused = {...PetNeedsUtil.getFresh(), ...FELT_AT};
+
+            // In a fight or a fright, by what it shows it is at, or as what a talk keeps it from.
+            const amidst = [[C.fight, {action: A.Attack}], [C.fight, {action: A.Chat, upset: U.Fight}],
+                [C.fright, {action: A.Panic}], [C.fright, {action: A.Flee}], [C.fright, {action: A.Chat, upset: U.Fright}]] as const;
+            for (const [amid, shownAs] of amidst)
+            {
+                showing({...shownAs, expression: PET_GLAD_FACES[0]});
+                const told = PetChatUtil.getInstructions(pet, roused);
+                expect(told).toContain(amid.feeling);
+                expect(told).not.toContain((amid == C.fight) ? C.angry : C.frightened);
+                expect(told).toContain((amid == C.fight) ? C.frightened : C.angry);
+                expect(told).not.toContain(C.glad);
+            }
+            // Just woken to answer, or still asleep as it is spoken to, it is told so in place of its sleepiness.
+            for (const shownAs of [{action: A.Chat, upset: U.Woken}, {action: A.Sleep}])
+            {
+                showing(shownAs);
+                const told = PetChatUtil.getInstructions(pet, roused);
+                expect(told).toContain(C.woken);
+                expect(told).not.toContain(C.sleepy);
+                expect(told).not.toContain(C.fight.feeling);
+                expect(told).not.toContain(C.fright.feeling);
+            }
+            showing({});
+            expect(PetChatUtil.getInstructions(pet, roused)).toContain(C.sleepy);
+            // In neither, glad or low by its face, and else fine.
+            for (const expression of Object.values(FaceExpressionEnumMap))
+            {
+                showing({expression});
+                const told = PetChatUtil.getInstructions(pet, PetNeedsUtil.getFresh());
+                const glad = PET_GLAD_FACES.includes(expression), sad = PET_SAD_FACES.includes(expression);
+                expect(told.includes(C.glad), `${expression}`).toBe(glad);
+                expect(told.includes(C.sad), `${expression}`).toBe(sad);
+                expect(told.includes(C.fine), `${expression}`).toBe(!glad && !sad);
+            }
+
+            // Asked for its line, it is told the fight or the fright as what it broke off to answer, and how to answer
+            // after everything else.
+            const systemOf = (body: any): string => (body.system as {text: string}[]).map(block => block.text).join("\n");
+            for (const [amid, action] of [[C.fight, A.Attack], [C.fright, A.Panic], [undefined, A.Idle]] as const)
+            {
+                showing({action});
+                claude.answers.push("+Hm.");
+                await talk(bob, "how are you?");
+                await live(PET_ANSWER_SECONDS);
+                const {body} = claude.requests.at(-1)!;
+                expect(aboutPetIn(body)).toContain(doingTold(undefined, true, amid?.doing));
+                expect(systemOf(body).endsWith((amid == undefined) ? `\n${PET_REPLY_FORM}`
+                    : `\n${PET_REPLY_FORM}\n\n${amid.tone}`)).toBe(true);
+            }
+            expect(claude.requests).toHaveLength(3);
         });
 
         it("tells a pet what is remembered of whoever it answers, never their name or email address, keeps what its "

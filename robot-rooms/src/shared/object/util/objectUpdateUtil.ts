@@ -165,10 +165,10 @@ const ObjectUpdateUtil =
         validate: boolean = true): ObjectTransformUpdateResult
     {
         const obj = room.objectById[signal.objectId];
-        if (validate && !ObjectUpdateUtil.canSetObjectTransform(user, room, signal))
+        if (obj == undefined || (validate && !ObjectUpdateUtil.canSetObjectTransform(user, room, signal)))
         {
             console.error(`ObjectUpdateUtil::setObjectTransform :: Failed (x=${signal.transform.pos.x}, y=${signal.transform.pos.y}, z=${signal.transform.pos.z})`);
-            return {transform: obj.transform, desyncDetected: true};
+            return {transform: obj?.transform ?? signal.transform, desyncDetected: true};
         }
         markRoomAsDirtyIfPersistent(room, obj);
 

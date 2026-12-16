@@ -8,7 +8,8 @@
     "DIR_VEC_BY_CODE", "FORWARD_DIR", "BACKWARD_DIR", "UP", "DOWN", "WORLD_UP", "TAU", "DIRECTION_VECTORS",
     "DIRECTIONS", "POW_25_7", "WHITE_X", "WHITE_Z", "LAB_KNEE", "SQUARE_CORNERS", "CORNERS", "LEFT_FOR_RIGHT",
     "ON_VERTEX", "NUM_HALVES", "QUAD_CORNER_UVS", "NORMALIZE_BY_NUM_NEIGHBORS", "FULL_TURN", "SIDE_DIRS",
-    "COUNTER_SIDES", "OUT", "BODY_HALF_SIZE", "CANNON_TURN_DEGREES_A_SECOND", "DOLLAR_REACH_DEGREES", "INSTRUCTIONS"
+    "COUNTER_SIDES", "OUT", "BODY_HALF_SIZE", "CANNON_TURN_DEGREES_A_SECOND", "DOLLAR_REACH_DEGREES", "INSTRUCTIONS",
+    "EDGE_CLEARANCE"
    ],
    "patterns": ["^unitQuad", "^flatOnGroundQuat$", "^hiddenInstanceMatrix$", "^glassCorners$", "^axis[XYZ]$"],
    "files": []
@@ -20,7 +21,7 @@
     "ATMOSPHERE_COLORS_CARRIED_OVER_TO", "MAX_ENCODED_VOXEL_GRID_BYTES", "DOCUMENT_ID_MAX_LENGTH",
     "MAX_ROOM_PREFS_STEP", "X_RANGE", "Y_RANGE", "Z_RANGE", "SCALE_RANGE", "dirVecRange", "FONT_SIZES",
     "latestVersion", "MAX_RAW", "MAX_RAW_PAIR", "MAX_BALLS_LEFT", "BOUNCE_COUNT_SPAN", "MOOD_SIGNS", "OPENERS", "CLOSERS",
-    "NAME_PATTERN", "TOKEN_PATTERN", "HEAD_LENGTH", "DIGIT_SEGMENTS"
+    "NAME_PATTERN", "TOKEN_PATTERN", "HEAD_LENGTH", "DIGIT_SEGMENTS", "TONE_SHIFT"
    ],
    "patterns": [
     "EnumMap$", "^signalTypeConfigPairs$", "_CHAR_INDEX$", "_CHAR_INDICES$", "_FLAG$", "_RADIX$", "_CODE$",
@@ -126,6 +127,11 @@
    "name": "MAX_PALETTE_SIZE",
    "dirs": ["down"],
    "why": "A palette position is one stored character: ColorUtil throws on a palette that holds more colors than it names."
+  },
+  {
+   "name": "FACING_STEP",
+   "dirs": ["down"],
+   "why": "A pet's facing is one character of what it shows (PetShownStateUtil), which holds a whole turn only in steps no finer than it has values for."
   },
   {
    "name": "VALUE_NOISE_PERIOD",

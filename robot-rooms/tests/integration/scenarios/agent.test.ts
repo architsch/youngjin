@@ -76,7 +76,8 @@ import PhysicsManager from "../../../src/shared/physics/physicsManager";
 import Voxel from "../../../src/shared/voxel/types/voxel";
 import { LOGIN_REWARD_DOLLARS, HOUR_IN_MS, MINUTE_IN_MS, NUM_VOXEL_COLS, OBJECT_MESSAGE_MAX_LENGTH,
     PLAYER_MESSAGE_EXPIRATION_MS, PLAYER_SHAPE_PRICE_DOLLARS, VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
-import { CANNON_PRICE_DOLLARS, STOREY_FLOOR_COLLISION_LAYER } from "../../../src/shared/system/sharedConstants";
+import { CANNON_PRICE_DOLLARS, DROPPED_CONNECTION_HOLD_MS, STOREY_FLOOR_COLLISION_LAYER }
+    from "../../../src/shared/system/sharedConstants";
 import { CANNON_BALL_COUNT, CANNON_FIRE_INTERVAL_SECONDS, CANNON_INSTALLED_REST_SECONDS, CANNON_LOCK_SECONDS,
     CANNON_MAX_RANGE, CANNON_SHOTS_IN_A_ROW, CANNON_SWITCHED_ON_REST_SECONDS,
     CANNON_TURN_RATE } from "../../../src/shared/object/types/objectTypeConfig/cannonObjectTypeConfig";
@@ -100,6 +101,7 @@ import AgentInbox from "../../../src/server/agent/types/agentInbox";
 import AdminPrefsUtil from "../../../src/shared/object/util/adminPrefsUtil";
 import AgentEvent from "../../../src/server/agent/types/agentEvent";
 import UserSessionUtil from "../../../src/server/user/util/userSessionUtil";
+import SocketUserContext from "../../../src/server/sockets/types/socketUserContext";
 import UserSignalDispatchUtil from "../../../src/server/user/util/userSignalDispatchUtil";
 import ServerRoomManager from "../../../src/server/room/serverRoomManager";
 import ServerUserManager from "../../../src/server/user/serverUserManager";
@@ -634,6 +636,34 @@ describe("AI agents", () => {
             ]);
             // Each event is told once.
             expect(eventsOf(agent)).toEqual([]);
+        });
+
+        it("a person whose connection drops is away until their page makes it again, and leaves only once the wait "
+            + "for it is over (see SeatHoldUtil)", async () => {
+            const agent = await arriveAgent("Bot-1");
+            const human = await joinHuman("Alice");
+            human.socket.handshake.auth.page = "alice-page";
+            harness.sendObjectMessage(human, "brb");
+            const alice = () => (AgentToolUtil.look(agent) as any).people.find((person: any) => person.name == "Alice");
+            eventsOf(agent);
+
+            await UserSessionUtil.end(human.socketUserContext, human.socket as any, "transport close");
+            expect(alice()).toEqual(expect.objectContaining({away: true}));
+
+            const again = new MockSocket(human.user);
+            again.handshake.auth.page = "alice-page";
+            expect(UserSessionUtil.tryResume(new SocketUserContext(again as any))).toBe(human.socketUserContext);
+            expect(alice().away).toBeUndefined();
+            expect(alice().saying).toBe("brb");
+
+            await UserSessionUtil.end(human.socketUserContext, again as any, "ping timeout");
+            UserSessionUtil.releaseExpiredHolds(Date.now() + DROPPED_CONNECTION_HOLD_MS - 1);
+            expect(alice()).toEqual(expect.objectContaining({away: true}));
+            expect(eventsOf(agent)).toEqual([]);
+
+            UserSessionUtil.releaseExpiredHolds(Date.now() + DROPPED_CONNECTION_HOLD_MS);
+            await vi.waitFor(() => expect(alice()).toBeUndefined());
+            expect(eventsOf(agent).map(({kind, who}) => ({kind, who}))).toEqual([{kind: "departure", who: "Alice"}]);
         });
 
         it("names another agent as one, and never repeats its own words back to it", async () => {

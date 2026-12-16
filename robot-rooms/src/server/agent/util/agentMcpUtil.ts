@@ -3,7 +3,7 @@ import * as z from "zod";
 import { CallToolResult, createMcpHandler, McpServer, ServerContext } from "@modelcontextprotocol/server";
 import { NodeMcpRequestHandler, toNodeHandler } from "@modelcontextprotocol/node";
 import ErrorUtil from "../../../shared/system/util/errorUtil";
-import { CANNON_PRICE_DOLLARS, COLLISION_LAYER_HEIGHT, HELPER_AGENT_NAME, HOUR_IN_MS, LOGIN_REWARD_DOLLARS, MINUTE_IN_MS, NUM_COLLISION_LAYERS, NUM_COLLISION_LAYERS_PER_STOREY,
+import { CANNON_PRICE_DOLLARS, COLLISION_LAYER_HEIGHT, DROPPED_CONNECTION_HOLD_MS, HELPER_AGENT_NAME, HOUR_IN_MS, LOGIN_REWARD_DOLLARS, MINUTE_IN_MS, NUM_COLLISION_LAYERS, NUM_COLLISION_LAYERS_PER_STOREY,
     NUM_VOXEL_COLS, NUM_VOXEL_ROWS, OBJECT_MESSAGE_MAX_LENGTH,
     OBJECT_USER_NAME_MAX_LENGTH, PET_BATTERY_PRICE_DOLLARS, PET_PRICE_DOLLARS, PET_SALE_PRICE_DOLLARS,
     PET_WRENCH_PRICE_DOLLARS, PLAYER_MESSAGE_EXPIRATION_MS, PLAYER_SHAPE_PRICE_DOLLARS, STOREY_FLOOR_COLLISION_LAYER,
@@ -106,7 +106,8 @@ Seeing and moving:
   left out), the dollar bills lying about, the cannon balls in the air, the things placed in it, and
   its restricted zones. A person marked typing is writing a line: let them finish. One marked editing is in their browser's edit mode,
   building or changing things, one marked reading has a page open over the game, and one marked away has another browser
-  tab or window in front of it, so they may be slow to answer: the bubble of each shows only that.
+  tab or window in front of it, or has lost their connection for a moment (one not back within
+  ${DROPPED_CONNECTION_HOLD_MS / 1000} seconds leaves), so they may be slow to answer: the bubble of each shows only that.
 - look_blocks: the blocks in part of the room (around you, if you name none), as boxes of filled cells with their
   textures.
 - whats_new: what happened since you last asked: speech (a pet's marked whoIsPet), arrivals, departures, trips, what
@@ -204,8 +205,9 @@ and someone else's coming in can send those of yours in it longest out to wait.
   you face by its name. Its name said with it behind you or off to your side calls it to you instead. A line is for one
   listener: of the pets and guides that could hear it, the one you face (see Finding company), and say tells you which
   did. The pet turns to you where it stands and answers a few seconds later, in one short line of its own, which
-  whats_new brings, as it does whatever else pets say. A pet asleep, in a fight or in a fright hears only its name, and
-  one out of battery, or whose owner is marked away, nothing. While you show typing, the pet your line would be for
+  whats_new brings, as it does whatever else pets say. A pet asleep, in a fight or in a fright wakes or breaks off to
+  answer you, all fury or fear in a fight or a fright; one out of battery, or whose owner is marked away, hears nothing.
+  While you show typing, the pet your line would be for
   turns to you and stands so, and your line is then for that pet, whoever else comes in front of you meanwhile.
 - A pet's answer may set it about what you asked of it, as a guide's may (see Finding company): going to a thing or a
   place in the room, showing you the way there, going up to someone else, keeping by you or away from you for a while,

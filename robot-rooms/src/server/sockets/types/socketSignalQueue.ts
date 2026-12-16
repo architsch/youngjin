@@ -10,7 +10,8 @@ import { SIGNAL_BATCH_DEFLATE_MIN_BYTES } from "../../system/serverConstants";
 // The signals waiting to go to one socket, sent as one batch at each flush (see SocketsServer).
 export default class SocketSignalQueue
 {
-    readonly socket: socketIO.Socket;
+    // The page's connection of the moment: a later one takes the place of one that dropped (see SeatHoldUtil).
+    socket: socketIO.Socket;
 
     // What the next batch will carry, in the order queued, as runs of one type each. The order is kept across
     // types: a client that undoes an edit and redoes it sends a removal and then an add of the same thing, and

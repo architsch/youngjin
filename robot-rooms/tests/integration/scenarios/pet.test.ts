@@ -6,16 +6,17 @@
  * held up by a fan's wind and getting out of it, wandering within its leash, noticing its owner's edits above a stranger's and going to speak of one in front of it,
  * reacting only a moment after, turning to its way before it goes, going up to someone (to hug them, or at their call)
  * straight for a little way off where they are now and round a wall between, and keeping that far off them, setting off on
- * any way from where it stands, its way told a stretch at a time, its body told as where it has been once physics has it
+ * any way from where it stands, its way told a stretch at a time and down as it falls, its body told as where it has been once physics has it
  * off that way, backing off from a pet it chats with right against it, hopping for joy at a happy moment of any kind, the
  * oftener the more sociable, staying turned to whom it speaks to while its words are up, keeping quiet between its doings, its words up long after they are read and its face
  * in their mood a while after, asleep with its eyes shut, its lines varied, seldom repeated and now and then on a
- * writing, turning to whoever types it a line, and turning to and answering whoever speaks to it, after a fright if
- * its answer comes during one); ways that climb two blocks for a pet and one for a
- * player, up and down a stair, and farther the more curious it is; how it looks (its rust, its name's labels);
+ * writing, turning to whoever types it a line, and turning to and answering whoever speaks to it, out of its sleep, a
+ * fight or a fright too, which nothing takes it from till its answer has been read); ways that climb two blocks for a
+ * pet and one for a player, up and down a stair, and farther the more curious it is; how it looks (its rust, its name's labels);
  * coming in after its owner, out of the door they came by; and,
  * through the real server modules: buying one, bringing it in again for nothing, reporting, selling, dying and its
- * scrap, injecting a battery and a wrench, an admin's room pets, a room's places for pets shared among the owners in it,
+ * scrap, injecting a battery and a wrench, an admin's room pets (their bodies stepped through all the time between two
+ * flushes, and seen coming down as they fall), a room's places for pets shared among the owners in it,
  * a cannon that turns after no pet, a fan that throws a
  * pet up, and a user's record
  * surviving leaving, coming back, a row that can't be read and a shutdown.
@@ -34,7 +35,7 @@ import DBUserUtil from "../../../src/server/db/util/dbUserUtil";
 import DBUserWriteQueueUtil from "../../../src/server/db/util/dbUserWriteQueueUtil";
 import DollarBillFlightUtil from "../../../src/server/inventory/util/dollarBillFlightUtil";
 import CannonUtil from "../../../src/server/object/util/cannonUtil";
-import PetPlayUtil from "../../../src/server/object/util/petPlayUtil";
+import PetPlayUtil, { MAX_SUB_STEPS, SUB_STEP_SECONDS } from "../../../src/server/object/util/petPlayUtil";
 import PetServerUtil from "../../../src/server/object/util/petServerUtil";
 import PetShareServerUtil from "../../../src/server/object/util/petShareServerUtil";
 import ServerObjectManager from "../../../src/server/object/serverObjectManager";
@@ -61,6 +62,7 @@ import { CannonPhaseEnumMap } from "../../../src/shared/object/types/cannonPhase
 import InjectPetSignal from "../../../src/shared/object/types/injectPetSignal";
 import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
 import ObjectTransform from "../../../src/shared/object/types/objectTransform";
+import ObjectWaypoint from "../../../src/shared/object/types/objectWaypoint";
 import CannonObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/cannonObjectTypeConfig";
 import FanObjectTypeConfig, { FAN_SETTINGS } from "../../../src/shared/object/types/objectTypeConfig/fanObjectTypeConfig";
 import PetObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/petObjectTypeConfig";
@@ -77,6 +79,7 @@ import { PetInjectionEnumMap } from "../../../src/shared/object/types/petInjecti
 import PetNeeds from "../../../src/shared/object/types/petNeeds";
 import PetShownState from "../../../src/shared/object/types/petShownState";
 import { PetSpeechToneEnumMap } from "../../../src/shared/object/types/petSpeechTone";
+import { PetUpsetEnumMap } from "../../../src/shared/object/types/petUpset";
 import PetSurroundings from "../../../src/shared/object/types/petSurroundings";
 import RemoveObjectSignal from "../../../src/shared/object/types/removeObjectSignal";
 import SetObjectMetadataSignal from "../../../src/shared/object/types/setObjectMetadataSignal";
@@ -86,7 +89,7 @@ import AdminPrefsUtil from "../../../src/shared/object/util/adminPrefsUtil";
 import CannonAimUtil from "../../../src/shared/object/util/cannonAimUtil";
 import CannonStateUtil from "../../../src/shared/object/util/cannonStateUtil";
 import ObjectUpdateUtil from "../../../src/shared/object/util/objectUpdateUtil";
-import PetBehaviorUtil, { FLEE_HORROR, PET_ANSWER_WAIT_MS, PET_APPROACH_DISTANCE, PET_APPROACH_SLACK,
+import PetBehaviorUtil, { ATTACK_ANGER, FLEE_HORROR, PET_ANSWER_WAIT_MS, PET_APPROACH_DISTANCE, PET_APPROACH_SLACK,
     PET_ATTACK_DAMAGE_RATE, PET_ATTACK_FRIGHT, PET_ATTACK_REACH, PET_BLAST_DAMAGE_HOURS,
     PET_BLAST_FRIGHT, PET_BOUNCE_FRIGHT, PET_BOUNCE_FRIGHT_SHARE,
     PET_CHARGE_STOP_DISTANCE, PET_CURIOSITY_PULL, PET_DYING_HOURS, PET_DYING_LEASH, PET_EDIT_KEEP_OFF,
@@ -96,16 +99,17 @@ import PetBehaviorUtil, { FLEE_HORROR, PET_ANSWER_WAIT_MS, PET_APPROACH_DISTANCE
     PET_LEASH_BY_DEPENDENCE, PET_LEASH_SLACK, PET_MAX_DEGREES_OFF_WAY, PET_MOOD_LINGER_MS,
     PET_OTHER_FLOOR_CHANCE_BY_CURIOSITY, PET_OWNER_PREFERENCE, PET_PANIC_START, PET_PANIC_STOP,
     PET_PLAY_JOIN_CHANCE_BY_SOCIABILITY, PET_POWERLESS_PACE,
-    PET_MAX_EDIT_REACTORS, PET_REACTION_MS, PET_REPLY_KEEP_MS, PET_ROMP_CHANCE_BY_SOCIABILITY, PET_SIGHT_LINE_DEGREES,
+    PET_MAX_EDIT_REACTORS, PET_REACTION_MS, PET_ROMP_CHANCE_BY_SOCIABILITY, PET_SIGHT_LINE_DEGREES,
     PET_START_MS,
     PET_TAG_DISTANCE, PET_TALK_MIN_SPACE, PET_TALK_SPACE, PET_TURN_RATE, PET_TYPING_WAIT_MS,
-    PET_WIND_BOUNCE_MS, PET_WIND_BOUNCES, PET_WRENCH_HEALTH } from "../../../src/shared/object/util/petBehaviorUtil";
+    PET_WIND_BOUNCE_MS, PET_WIND_BOUNCES, PET_WRENCH_HEALTH,
+    SLEEP_AT } from "../../../src/shared/object/util/petBehaviorUtil";
 import MessageLinkUtil from "../../../src/shared/object/util/messageLinkUtil";
 import NpcFacingUtil from "../../../src/shared/object/util/npcFacingUtil";
 import PetLine from "../../../src/shared/object/types/petLine";
 import PetCompositionUtil from "../../../src/shared/graphics/mesh/composition/util/petCompositionUtil";
 import PetCompositionConstants from "../../../src/shared/graphics/mesh/composition/types/compositionConstants/petCompositionConstants";
-import PetPathSyncUtil from "../../../src/shared/object/util/petPathSyncUtil";
+import PetPathSyncUtil, { TRAIL_STEP_SECONDS } from "../../../src/shared/object/util/petPathSyncUtil";
 import DoorEntranceUtil from "../../../src/shared/object/util/doorEntranceUtil";
 import PetBodyUtil, { PET_WALKER } from "../../../src/shared/object/util/petBodyUtil";
 import PetEntranceUtil, { PET_ENTRANCE_PATIENCE_MS } from "../../../src/shared/object/util/petEntranceUtil";
@@ -120,7 +124,7 @@ import PetOwnerUtil from "../../../src/shared/object/util/petOwnerUtil";
 import PetRecordUtil, { MAX_PETS_PER_USER, PET_ID_LENGTH } from "../../../src/shared/object/util/petRecordUtil";
 import PetSaleUtil from "../../../src/shared/object/util/petSaleUtil";
 import PetShareUtil from "../../../src/shared/object/util/petShareUtil";
-import PetShownStateUtil, { PET_BATTERY_LEVELS,
+import PetShownStateUtil, { FACING_STEP, PET_BATTERY_LEVELS,
     PET_RUST_LEVELS } from "../../../src/shared/object/util/petShownStateUtil";
 import PetSurroundingsUtil from "../../../src/shared/object/util/petSurroundingsUtil";
 import PetTypeConfigUtil from "../../../src/shared/object/util/petTypeConfigUtil";
@@ -130,7 +134,7 @@ import { PET_BODY_HEIGHT, PET_BODY_WIDTH, PET_CLIMB_LAYERS, PET_DEFAULT_WIDTH_SC
 import PhysicsManager from "../../../src/shared/physics/physicsManager";
 import Vec3 from "../../../src/shared/math/types/vec3";
 import Room from "../../../src/shared/room/types/room";
-import { COLLISION_LAYER_HEIGHT, HOUR_IN_MS, INSTANCED_TIN_MATERIAL_ID, OBJECT_MESSAGE_MAX_LENGTH,
+import { COLLISION_LAYER_HEIGHT, GRAVITY_SPEED, HOUR_IN_MS, INSTANCED_TIN_MATERIAL_ID, OBJECT_MESSAGE_MAX_LENGTH,
     PET_BATTERY_PRICE_DOLLARS, PET_PRICE_DOLLARS, PET_SALE_PRICE_DOLLARS, PET_WRENCH_PRICE_DOLLARS,
     PLAYER_MESSAGE_EXPIRATION_MS, ROOM_ALMOST_FULL_MARGIN,
     SIGNAL_BATCH_SEND_INTERVAL, SITE_URL, STOREY_FLOOR_COLLISION_LAYER, UNIT_VEC3,
@@ -496,8 +500,10 @@ describe("what a pet shows of itself, and how it is", () => {
         hits: fc.integer({min: 0, max: 93}), turn: fc.integer({min: 0, max: 93}),
         // A chat's place, told in two characters.
         topic: fc.integer({min: 0, max: 94 * 94 - 1}),
-        facing: fc.option(fc.integer({min: 0, max: 89}).map(step => 4 * step), {nil: undefined}),
+        facing: fc.option(fc.integer({min: 0, max: Math.ceil(360 / FACING_STEP) - 1}).map(step => FACING_STEP * step),
+            {nil: undefined}),
         targetId: fc.constantFrom("", "petAAAA2", "@17"),
+        upset: fc.constantFrom(...Object.values(PetUpsetEnumMap)),
     });
     const levelArb = fc.integer({min: 0, max: 1000}).map(n => n / 1000);
 
@@ -1412,6 +1418,40 @@ describe("how a pet behaves", () => {
             expect(told[1].speed).toBeCloseTo(Math.hypot(0.5, top.y) / 0.5, 6);
         });
 
+        it("falling, is told coming down at once on a way just set, which starts on the floor it comes down on; on the way "
+            + "it was on, it may yet land on a floor between, and is told across first", () => {
+            const b = behave();
+            const floor = standing(b.at);
+            const end = standing({...b.at, x: b.at.x + 3});
+            // Its body falls from as high as a body falls in a few steps of its trail, the room still having it up there.
+            const top = {...floor, y: floor.y + 8 * GRAVITY_SPEED * TRAIL_STEP_SECONDS};
+            const sync = PetPathSyncUtil.create(top);
+            const fall = (from: number, to: number) => {
+                for (let i = from; i <= to; ++i)
+                {
+                    PetPathSyncUtil.trace(sync, {...top, y: top.y - i * GRAVITY_SPEED * TRAIL_STEP_SECONDS}, TRAIL_STEP_SECONDS);
+                    PetPathSyncUtil.advance(sync, TRAIL_STEP_SECONDS);
+                }
+                return {...top, y: top.y - to * GRAVITY_SPEED * TRAIL_STEP_SECONDS};
+            };
+            let at = fall(1, 2);
+            b.path = [{...b.at, x: b.at.x + 3}];
+            b.speed = 1;
+            ++b.pathRevision;
+            const told = PetPathSyncUtil.takeWaypoints(sync, b, at)!.filter(waypoint => !waypoint.carried);
+            // Down to its floor, walking on only as far as it does in the time a body takes to fall that far; then on.
+            expect(told.map(waypoint => waypoint.pos.y)).toEqual([floor.y, floor.y]);
+            expect(Math.hypot(told[0].pos.x - at.x, told[0].pos.z - at.z))
+                .toBeCloseTo(b.speed * (at.y - floor.y) / GRAVITY_SPEED, 6);
+            expect(told[1]).toEqual({pos: end, speed: b.speed});
+
+            // Told the same way again as it falls on, at another speed.
+            at = fall(3, 4);
+            b.speed = 2;
+            const retold = PetPathSyncUtil.takeWaypoints(sync, b, at)!.filter(waypoint => !waypoint.carried);
+            expect(retold[0].pos.y).toBe(at.y);
+        });
+
         it("has it turned toward the next place it goes to by itself, and nowhere for a place it is carried to", () => {
             const from = standing(PET_FLOOR);
             const thrown = {pos: {...from, y: from.y + 1, z: from.z + 1}, speed: 6, carried: true};
@@ -1489,30 +1529,43 @@ describe("how a pet behaves", () => {
         expect(live(quick, REACTION_SECONDS)).toContainEqual({text: "Hi.", tone: PetSpeechToneEnumMap.Normal});
         expect(quick.action).toBe(A.Chat);
 
-        // Asleep, nothing but its name reaches it (see PetListenerUtil), which wakes it to answer; out of battery, nothing
-        // does.
-        const asleep = behave(identity(), {fatigue: 1});
-        live(asleep, 0.4);
-        expect(asleep.action).toBe(A.Sleep);
-        PetBehaviorUtil.attend(asleep, surroundings(), speakerObjectId);
-        live(asleep, 2 * REACTION_SECONDS);
-        expect(asleep.action).toBe(A.Chat);
+        // Out of battery, nothing reaches it.
         const flat = behave(identity(), {energy: 0});
         PetBehaviorUtil.attend(flat, surroundings(), speakerObjectId);
         expect(flat.heard).toBeUndefined();
     });
 
-    it("typed a line, turns to them a moment later and stands so for as long as it is told again, then waits on for its "
-        + "answer once they say it", async () => {
+    it.skipIf(SLEEP_AT > 1)("asleep, wakes to answer whoever speaks to it, and shows it was woken while they talk", async () => {
+        const speaker = await join("a-speaker", {x: PET_FLOOR.x + 2, y: STANDING_Y, z: PET_FLOOR.z});
+        const speakerObjectId = harness.getPlayerObject(speaker.user.id)!.objectId;
+        const asleep = behave(identity(), {fatigue: 1});
+        live(asleep, 0.4);
+        expect(asleep.action).toBe(A.Sleep);
+        PetBehaviorUtil.attend(asleep, surroundings(), speakerObjectId);
+        live(asleep, REACTION_SECONDS);
+        expect(asleep.action).toBe(A.Chat);
+        expect(asleep.targetId).toBe(speakerObjectId);
+        expect(PetBehaviorUtil.getShownState(asleep).upset).toBe(PetUpsetEnumMap.Woken);
+        PetBehaviorUtil.answer(asleep, surroundings(), speakerObjectId, {text: "Mm, hello.", mood: 0});
+        expect(live(asleep, 0.2)).toEqual([{text: "Mm, hello.", tone: PetSpeechToneEnumMap.Normal}]);
+        expect(asleep.action).toBe(A.Chat);
+    });
+
+    it("typed a line, stands turned to them from its next beat, wherever it was going, and stays so for as long as it "
+        + "is told again, then waits on for its answer once they say it", async () => {
         const typist = await join("a-typist", {x: PET_FLOOR.x + 2, y: STANDING_Y, z: PET_FLOOR.z});
         const typistObjectId = harness.getPlayerObject(typist.user.id)!.objectId;
         const TYPING_WAIT_SECONDS = PET_TYPING_WAIT_MS / 1000;
+        // On a stroll as they begin.
         const b = behave();
+        b.nextTalkAt = b.nextRemarkAt = b.nextHugAt = b.nextPersonRemarkAt = b.nextRompAt = b.nextPlayAt = Infinity;
+        b.nextWanderAt = Date.now();
+        holdDraw(0.5, () => PetBehaviorUtil.update(b, surroundings(), 0.2));
+        expect(b.action).toBe(A.Wander);
+        expect(b.path.length).toBeGreaterThan(0);
         b.nextWanderAt = Infinity;
         PetBehaviorUtil.waitFor(b, surroundings(), typistObjectId);
-        PetBehaviorUtil.update(b, surroundings(), 0.2);
-        expect(b.action).not.toBe(A.Chat);
-        live(b, REACTION_SECONDS);
+        live(b, 0.2);
         expect(b.action).toBe(A.Chat);
         expect(b.targetId).toBe(typistObjectId);
         expect(b.standFacing).toBe(90);
@@ -1537,22 +1590,28 @@ describe("how a pet behaves", () => {
         const left = behave();
         left.nextWanderAt = Infinity;
         PetBehaviorUtil.waitFor(left, surroundings(), typistObjectId);
-        live(left, REACTION_SECONDS);
+        live(left, 0.2);
         expect(left.action).toBe(A.Chat);
         live(left, TYPING_WAIT_SECONDS + 0.2);
         expect(left.action).not.toBe(A.Chat);
 
-        // A line said before it has turned to its typist is waited on as long, once it has.
+        // A line said before it has turned to its typist is waited on as long as any, once it has; and a line begun
+        // before it has turned to one said turns it from its next beat all the same.
         const quick = behave();
         PetBehaviorUtil.waitFor(quick, surroundings(), typistObjectId);
         PetBehaviorUtil.attend(quick, surroundings(), typistObjectId);
-        live(quick, REACTION_SECONDS);
+        live(quick, 0.2);
         expect(quick.action).toBe(A.Chat);
-        live(quick, TYPING_WAIT_SECONDS + 0.2);
-        expect(quick.action).toBe(A.Chat);
+        expect(quick.actionUntil).toBe(Date.now() + PET_ANSWER_WAIT_MS);
+        const typedOn = behave();
+        PetBehaviorUtil.attend(typedOn, surroundings(), typistObjectId);
+        PetBehaviorUtil.waitFor(typedOn, surroundings(), typistObjectId);
+        live(typedOn, 0.2);
+        expect(typedOn.action).toBe(A.Chat);
+        expect(typedOn.actionUntil).toBe(Date.now() + PET_ANSWER_WAIT_MS);
 
-        // It leaves nobody it is turned to already for someone typing, nor its way to them at their call, nor its sleep;
-        // and out of battery it hears nothing.
+        // It leaves nobody it is turned to already for someone typing, nor its way to them at their call; and out of
+        // battery it hears nothing.
         const other = await join("a-speaker", {x: PET_FLOOR.x - 2, y: STANDING_Y, z: PET_FLOOR.z});
         const otherObjectId = harness.getPlayerObject(other.user.id)!.objectId;
         const taken = behave();
@@ -1577,56 +1636,195 @@ describe("how a pet behaves", () => {
         live(coming, 0.4);
         expect(coming.action).toBe(A.Come);
         expect(coming.heard).toBeUndefined();
-        const asleep = behave(identity(), {fatigue: 1});
-        live(asleep, 0.4);
-        PetBehaviorUtil.waitFor(asleep, surroundings(), typistObjectId);
-        live(asleep, REACTION_SECONDS);
-        expect(asleep.action).toBe(A.Sleep);
         const flat = behave(identity(), {energy: 0});
         PetBehaviorUtil.waitFor(flat, surroundings(), typistObjectId);
         expect(flat.heard).toBeUndefined();
     });
 
-    it("says an answer that comes while a fright has it, once that is over, for as long as the answer keeps", async () => {
+    it.skipIf(SLEEP_AT > 1)("asleep, sleeps on while someone types it a line", async () => {
+        const typist = await join("a-typist", {x: PET_FLOOR.x + 2, y: STANDING_Y, z: PET_FLOOR.z});
+        const typistObjectId = harness.getPlayerObject(typist.user.id)!.objectId;
+        const asleep = behave(identity(), {fatigue: 1});
+        live(asleep, 0.4);
+        PetBehaviorUtil.waitFor(asleep, surroundings(), typistObjectId);
+        live(asleep, 0.4);
+        expect(asleep.action).toBe(A.Sleep);
+        expect(asleep.heard).toBeUndefined();
+    });
+
+    it.skipIf(PET_PANIC_START > 1)("in a panic, turns at once to whoever speaks to it, or types it a line, and stands "
+        + "turned to them, scared, till its answer has been read, or for as long as they type; and then panics on", async () => {
         const speaker = await join("a-speaker", {x: PET_FLOOR.x + 2, y: STANDING_Y, z: PET_FLOOR.z});
         const speakerObjectId = harness.getPlayerObject(speaker.user.id)!.objectId;
+        // Its horror is kept from fading, so that only the talk keeps it from its panic. What it said meanwhile.
+        const panicking = (b: PetBehavior, seconds: number): string[] => {
+            const said: string[] = [];
+            for (let elapsed = 0; elapsed < seconds - 1e-9; elapsed += 0.2)
+            {
+                b.needs.horror = 1;
+                said.push(...live(b, 0.2).map(line => line.text));
+            }
+            return said;
+        };
         const b = behave();
-        PetBehaviorUtil.attend(b, surroundings(), speakerObjectId);
-        live(b, REACTION_SECONDS);
-        expect(b.action).toBe(A.Chat);
-        // A fright takes it from them, and its answer comes meanwhile.
-        b.needs.horror = 1;
-        live(b, 0.2);
+        panicking(b, 0.2);
         expect(b.action).toBe(A.Panic);
-        PetBehaviorUtil.answer(b, surroundings(), speakerObjectId, {text: "Phew.", mood: 0});
-        const keptSeconds = (PET_REACTION_MS[1] + PET_REPLY_KEEP_MS) / 1000;
-        const said: string[] = [];
-        for (let elapsed = 0; elapsed < keptSeconds - 1; elapsed += 0.2)
-        {
-            b.needs.horror = 1;
-            said.push(...liveMoving(b, 0.2).map(line => line.text));
-        }
-        expect(said).not.toContain("Phew.");
-        // Calm again while the answer still keeps, it turns back to them and says it.
-        b.needs.horror = 0;
-        expect(liveMoving(b, 0.8).map(line => line.text)).toContain("Phew.");
+        PetBehaviorUtil.attend(b, surroundings(), speakerObjectId);
+        panicking(b, 0.2);
         expect(b.action).toBe(A.Chat);
         expect(b.targetId).toBe(speakerObjectId);
-
-        // Kept from them for longer than that, it lets the answer go.
-        const late = behave();
-        PetBehaviorUtil.attend(late, surroundings(), speakerObjectId);
-        live(late, REACTION_SECONDS);
-        late.needs.horror = 1;
-        live(late, 0.2);
-        PetBehaviorUtil.answer(late, surroundings(), speakerObjectId, {text: "Phew.", mood: 0});
-        for (let elapsed = 0; elapsed < keptSeconds + 0.2; elapsed += 0.2)
+        expect(b.path).toEqual([]);
+        expect(b.expression).toBe(FaceExpressionEnumMap.Scared);
+        expect(PetBehaviorUtil.getShownState(b).upset).toBe(PetUpsetEnumMap.Fright);
+        // Its answer as late as it is ever waited for, it says it, and panics on only once that has been read.
+        panicking(b, PET_ANSWER_WAIT_MS / 1000 - 0.4);
+        expect(b.action).toBe(A.Chat);
+        PetBehaviorUtil.answer(b, surroundings(), speakerObjectId, {text: "Help!", mood: -1});
+        expect(panicking(b, 0.2)).toEqual(["Help!"]);
+        while (Date.now() + 200 < b.sayingUntil)
         {
-            late.needs.horror = 1;
-            liveMoving(late, 0.2);
+            panicking(b, 0.2);
+            expect(b.action).toBe(A.Chat);
+            expect(b.expression).toBe(FaceExpressionEnumMap.Scared);
+            expect(PetBehaviorUtil.getShownState(b).upset).toBe(PetUpsetEnumMap.Fright);
         }
-        late.needs.horror = 0;
-        expect(liveMoving(late, 2).map(line => line.text)).not.toContain("Phew.");
+        panicking(b, 0.2);
+        expect(b.action).toBe(A.Panic);
+
+        // Told again and again that someone types it a line, it stands turned to them as long as they type.
+        const TELL_SECONDS = PET_TYPING_WAIT_MS / 2000;
+        const typedTo = behave();
+        panicking(typedTo, 0.2);
+        expect(typedTo.action).toBe(A.Panic);
+        for (let told = 0; told < 6; ++told)
+        {
+            PetBehaviorUtil.waitFor(typedTo, surroundings(), speakerObjectId);
+            panicking(typedTo, TELL_SECONDS);
+            expect(typedTo.action).toBe(A.Chat);
+            expect(typedTo.targetId).toBe(speakerObjectId);
+        }
+        panicking(typedTo, PET_TYPING_WAIT_MS / 1000 + 0.2);
+        expect(typedTo.action).toBe(A.Panic);
+    });
+
+    // (It must take in a fright while it waits for its answer.)
+    it.skipIf(!CAN_FLEE || PET_START_MS[1] + 400 >= PET_ANSWER_WAIT_MS)("running from a fright, stops at once to answer "
+        + "whoever speaks to it, scared, runs from no fright until its answer has been read, and then from the next", async () => {
+        const speaker = await join("a-speaker", {x: PET_FLOOR.x + 2, y: STANDING_Y, z: PET_FLOOR.z});
+        const speakerObjectId = harness.getPlayerObject(speaker.user.id)!.objectId;
+        // Something just west of it, which frightens it enough to run, though not to panic.
+        const frightened = (b: PetBehavior) => {
+            b.needs.horror = FLEEING_HORROR;
+            frighten(b, -0.1 * PET_FRIGHT_RADIUS_BY_BRAVERY[MIDDLE_LEVEL], SLIGHT_FRIGHT);
+            takeIn(b);
+        };
+        const b = behave();
+        frightened(b);
+        expect(b.action).toBe(A.Flee);
+        expect(b.path.length).toBeGreaterThan(0);
+        PetBehaviorUtil.attend(b, surroundings(), speakerObjectId);
+        live(b, 0.2);
+        expect(b.action).toBe(A.Chat);
+        expect(b.path).toEqual([]);
+        expect(b.expression).toBe(FaceExpressionEnumMap.Scared);
+        expect(PetBehaviorUtil.getShownState(b).upset).toBe(PetUpsetEnumMap.Fright);
+        // Frightened again while it waits for its answer, it stays.
+        frightened(b);
+        live(b, 0.2);
+        expect(b.action).toBe(A.Chat);
+        expect(b.path).toEqual([]);
+        PetBehaviorUtil.answer(b, surroundings(), speakerObjectId, {text: "Eek!", mood: -1});
+        expect(live(b, 0.2).map(line => line.text)).toEqual(["Eek!"]);
+        while (Date.now() + 200 < b.sayingUntil)
+        {
+            live(b, 0.2);
+            expect(b.action).toBe(A.Chat);
+            expect(PetBehaviorUtil.getShownState(b).upset).toBe(PetUpsetEnumMap.Fright);
+        }
+        live(b, 0.2);
+        frightened(b);
+        expect(b.action).toBe(A.Flee);
+    });
+
+    it.skipIf(ATTACK_ANGER > 1)("in a fight, breaks off at once to answer whoever speaks to it, still furious, and fights "
+        + "on once its answer has been read; set on meanwhile, it fights back or runs only then", async () => {
+        const speaker = await join("a-speaker", {x: PET_FLOOR.x - 2, y: STANDING_Y, z: PET_FLOOR.z});
+        const speakerObjectId = harness.getPlayerObject(speaker.user.id)!.objectId;
+        // A pet it hates, of whichever sign and id makes it so, right against it; and anger enough to set on it, kept from
+        // fading.
+        const one = identity("Grr", {sociability: 0, zodiac: 0});
+        const foe = Array.from({length: 100}, (_, i) => `petB${String(i).padStart(4, "0")}`).flatMap(objectId =>
+            Array.from({length: NUM_ZODIAC_SIGNS}, (_, zodiac) => ({objectId, ownerUserID: "someone",
+                identity: identity("Arf", {sociability: 0, zodiac}), at: {...PET_FLOOR, x: PET_FLOOR.x + PET_CHARGE_STOP_DISTANCE},
+                shown: PetShownStateUtil.decode("")})))
+            .find(pet => PetAffinityUtil.hates("petAAAA1", one.traits, pet.objectId, pet.identity.traits))!;
+        expect(foe).toBeDefined();
+        const withFoe = () => ({...surroundings(), pets: [foe]});
+        const b = behave(one, {anger: 1}, "an-owner", PET_FLOOR, "petAAAA1");
+        const fighting = (seconds: number): string[] => {
+            const said: string[] = [];
+            for (let elapsed = 0; elapsed < seconds - 1e-9; elapsed += 0.2)
+            {
+                b.needs.anger = 1;
+                vi.setSystemTime(Date.now() + 200);
+                PetBehaviorUtil.update(b, withFoe(), 0.2);
+                if (b.saying.length > 0 && said[said.length - 1] != b.saying)
+                    said.push(b.saying);
+            }
+            return said;
+        };
+        fighting(0.2);
+        expect(b.action).toBe(A.Attack);
+        expect(b.targetId).toBe(foe.objectId);
+        PetBehaviorUtil.attend(b, withFoe(), speakerObjectId);
+        fighting(0.2);
+        expect(b.action).toBe(A.Chat);
+        expect(b.targetId).toBe(speakerObjectId);
+        expect(b.path).toEqual([]);
+        expect(b.expression).toBe(FaceExpressionEnumMap.Angry);
+        expect(PetBehaviorUtil.getShownState(b).upset).toBe(PetUpsetEnumMap.Fight);
+        fighting(PET_ANSWER_WAIT_MS / 1000 - 0.4);
+        expect(b.action).toBe(A.Chat);
+        PetBehaviorUtil.answer(b, withFoe(), speakerObjectId, {text: "Not now!", mood: -1});
+        expect(fighting(0.2)).toEqual(["Not now!"]);
+        while (Date.now() + 200 < b.sayingUntil)
+        {
+            fighting(0.2);
+            expect(b.action).toBe(A.Chat);
+            expect(PetBehaviorUtil.getShownState(b).upset).toBe(PetUpsetEnumMap.Fight);
+        }
+        fighting(0.2);
+        expect(b.action).toBe(A.Attack);
+        expect(b.targetId).toBe(foe.objectId);
+
+        // Set on by another pet while it talks, it shows it is in a fight, and reacts only once its answer has been read.
+        const setOn = behave();
+        const attacker = {objectId: "petAAAA3", ownerUserID: "someone", identity: identity("Grr"),
+            at: {x: PET_FLOOR.x + 0.5 * PET_ATTACK_REACH, y: 0, z: PET_FLOOR.z},
+            shown: {...PetShownStateUtil.decode(""), action: A.Attack, targetId: setOn.objectId}};
+        const attacked = (seconds: number) => {
+            for (let elapsed = 0; elapsed < seconds - 1e-9; elapsed += 0.2)
+            {
+                vi.setSystemTime(Date.now() + 200);
+                PetBehaviorUtil.update(setOn, {...surroundings(), pets: [attacker]}, 0.2);
+            }
+        };
+        PetBehaviorUtil.attend(setOn, surroundings(), speakerObjectId);
+        live(setOn, REACTION_SECONDS);
+        expect(setOn.action).toBe(A.Chat);
+        attacked(START_SECONDS);
+        expect(setOn.action).toBe(A.Chat);
+        expect(PetBehaviorUtil.getShownState(setOn).upset).toBe(PetUpsetEnumMap.Fight);
+        PetBehaviorUtil.answer(setOn, surroundings(), speakerObjectId, {text: "Ow!", mood: -1});
+        attacked(0.2);
+        expect(setOn.saying).toBe("Ow!");
+        while (Date.now() + 200 < setOn.sayingUntil)
+        {
+            attacked(0.2);
+            expect(setOn.action).toBe(A.Chat);
+        }
+        attacked(0.2);
+        expect([A.Attack, A.Flee]).toContain(setOn.action);
     });
 
     it("spoken to by its name, turns to them and answers where it stands, never going to them, whichever word comes first", async () => {
@@ -3605,6 +3803,119 @@ describe("room pets among the people in their room, played by the server", () =>
             }
         }
         expect(most).toBe(PET_MAX_EDIT_REACTORS);
+    });
+
+    it("walking off the upper floor on their way, are seen by the room coming down as their body does, never back up",
+        async () => {
+        // An opening in the slab east of a line of the grid. The pet on the upper floor west of it, its way east to that
+        // line, down to the next point of the grid on the lower floor, and on east.
+        const row = 32, edgeCol = 30;
+        const voxels = getRoom().voxelGrid.voxels;
+        expect(VoxelQueryUtil.isVoxelBlockPresentAt(voxels, row, edgeCol, STOREY_FLOOR_COLLISION_LAYER)).toBe(true);
+        for (let r = row - 4; r <= row + 4; ++r)
+        {
+            for (let col = edgeCol; col < edgeCol + 8; ++col)
+                VoxelQueryUtil.getVoxel(voxels, r, col)!.blockLayerMask &= ~(1 << STOREY_FLOOR_COLLISION_LAYER);
+        }
+        const vertex = (col: number, layer: number) => VoxelPathUtil.toWorld({row, col, layer});
+        const upper = STOREY_FLOOR_COLLISION_LAYER + 1;
+        const way = [vertex(edgeCol, upper), vertex(edgeCol + 1, 0), vertex(edgeCol + 6, 0)];
+        const someone = await join("someone");
+        // A browser's frames, sixty a second, and how far it may draw the pet back up: rounding on the way, no more.
+        const frames = Math.max(1, Math.round(60 * FLUSH_SECONDS));
+        const slack = 0.01 * COLLISION_LAYER_HEIGHT;
+        const update = PetBehaviorUtil.update;
+        for (const speed of [1, 4])
+        {
+            const petId = `petAAAE${speed}`;
+            addRoomPet(petId, vertex(edgeCol - 4, upper), {});
+            const pet = getRoom().objectById[petId];
+            // Its life held to that way.
+            let b = undefined as PetBehavior | undefined;
+            const held = vi.spyOn(PetBehaviorUtil, "update").mockImplementation((behavior, s, seconds) => {
+                if (behavior.objectId != petId)
+                    return update(behavior, s, seconds);
+                if (b != undefined)
+                    return;
+                b = behavior;
+                b.path = way.map(point => ({...point}));
+                b.speed = speed;
+                ++b.pathRevision;
+            });
+            // What the browser draws of it, playing each way the room is told as it comes.
+            const drawn = {...pet.transform.pos};
+            let told: ObjectWaypoint[] = [];
+            let next = 0;
+            let lowest = drawn.y;
+            let backUp = 0;
+            for (let flushes = 0; flushes < 1000 && (b == undefined || b.path.length > 0 || next < told.length); ++flushes)
+            {
+                flush();
+                for (const signal of getPendingSignals(someone, "setObjectPathSignal") as SetObjectPathSignal[])
+                {
+                    if (signal.objectId != petId)
+                        continue;
+                    const bufferState = EncodingUtil.startEncoding();
+                    signal.encode(bufferState);
+                    const received = SetObjectPathSignal.decode(new BufferState(new Uint8Array(EncodingUtil.endEncoding(bufferState))));
+                    told = (received as SetObjectPathSignal).waypoints;
+                    next = 0;
+                }
+                forget(someone);
+                for (let frame = 0; frame < frames; ++frame)
+                {
+                    next = PetPathSyncUtil.follow(told, next, drawn, FLUSH_SECONDS / frames).next;
+                    lowest = Math.min(lowest, drawn.y);
+                    backUp = Math.max(backUp, drawn.y - lowest);
+                }
+            }
+            held.mockRestore();
+            // Its way gone, its body and what the room draws of it are on the lower floor, which it came down to and never
+            // back up from.
+            expect(b!.path).toEqual([]);
+            expect(Math.abs(PetBodyUtil.getFeet(pet.transform.pos).y)).toBeLessThan(slack);
+            expect(Math.abs(PetBodyUtil.getFeet(drawn).y)).toBeLessThan(slack);
+            expect(backUp, `speed ${speed}`).toBeLessThan(slack);
+            expect(ServerObjectManager.removeObjectAsServer(getRoom(), ADMIN, new RemoveObjectSignal(HUB_ID, petId))).toBe(true);
+        }
+    });
+
+    // (Flushes up to a step longer than the usual one, with room for the steps of each.)
+    const STEPS = Math.round(FLUSH_SECONDS / SUB_STEP_SECONDS);
+    it.skipIf(STEPS + 1 > MAX_SUB_STEPS)("are stepped through all the time since the last flush, a whole number of their "
+        + "steps or not, going on their way as far as their speed takes them in it", async () => {
+        // On its way east across the upper floor, set off facing it, with someone in the room.
+        const vertex = (col: number) => VoxelPathUtil.toWorld({row: 32, col, layer: STOREY_FLOOR_COLLISION_LAYER + 1});
+        await join("someone");
+        const petId = "petAAAF0";
+        addRoomPet(petId, vertex(16), {});
+        const pet = getRoom().objectById[petId];
+        let b = undefined as PetBehavior | undefined;
+        const update = PetBehaviorUtil.update;
+        vi.spyOn(PetBehaviorUtil, "update").mockImplementation((behavior, s, seconds) => {
+            if (behavior.objectId != petId)
+                return update(behavior, s, seconds);
+            if (b != undefined)
+                return;
+            b = behavior;
+            b.path = [vertex(48)];
+            b.speed = 1;
+            b.facing = NpcFacingUtil.getDegrees({x: 1, y: 0, z: 0});
+            ++b.pathRevision;
+        });
+        for (let flushes = 0; flushes < 100 && b == undefined; ++flushes)
+            flush();
+        expect(b).toBeDefined();
+
+        for (const share of [0.4, 0.6, -0.4, -0.6, 0])
+        {
+            const seconds = (STEPS + share) * SUB_STEP_SECONDS;
+            const from = {...pet.transform.pos};
+            vi.setSystemTime(Date.now() + seconds * 1000);
+            PetPlayUtil.stepAll(seconds);
+            expect(pet.transform.pos.x - from.x, `${share} of a step`).toBeCloseTo(PetBehaviorUtil.getSpeed(b!) * seconds, 9);
+            expect(pet.transform.pos.y).toBeCloseTo(from.y, 9);
+        }
     });
 });
 

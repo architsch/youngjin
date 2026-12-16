@@ -3,12 +3,12 @@ import Text from "../../basic/text";
 import IconButton from "../../input/iconButton";
 import MagnifierIcon from "../../../svg/icons/magnifierIcon";
 
-// A settings row entry: name plus a toggle that raises or lowers its panel (see ScrollPanel); lit
-// while open. No taller than the toggle, with the name on one line beside it.
+// A settings row entry: name over a toggle that raises or lowers its panel (see ScrollPanel); lit
+// while open. The name takes a line per word, keeping the row narrow, centered in the row's height.
 export default function SubPanelSection({ title, buttonId, open, onToggle, icon = <MagnifierIcon/> }: Props)
 {
-    return <div className="flex flex-row items-center shrink-0">
-        <Text content={title} size="sm" additionalClassNames="pl-0 pr-1.5 whitespace-nowrap"/>
+    return <div className="flex flex-col items-center gap-1 shrink-0">
+        <Text content={title} size="sm" align="center" additionalClassNames="w-min p-0 my-auto"/>
         <IconButton id={buttonId} icon={icon} size="sm" highlight={open} onClick={onToggle}/>
     </div>;
 }

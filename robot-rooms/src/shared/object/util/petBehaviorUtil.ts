@@ -33,6 +33,7 @@ import { PetSpeechToneEnumMap } from "../types/petSpeechTone";
 import PetSurroundings from "../types/petSurroundings";
 import PetTask from "../types/petTask";
 import PetTraits from "../types/petTraits";
+import { PetUpset, PetUpsetEnumMap } from "../types/petUpset";
 import { PATH_SPEED_STEP } from "../types/setObjectPathSignal";
 import MessageLinkUtil from "./messageLinkUtil";
 import NpcFacingUtil from "./npcFacingUtil";
@@ -80,7 +81,7 @@ export const PET_WRENCH_HEALTH = 1 / 3;
 const AWAKE_SECONDS = 20 * 60;
 const SLEEP_SECONDS = 90;
 const SLEEPY_AT = 0.7;
-const SLEEP_AT = 0.92;
+export const SLEEP_AT = 0.92;
 // Anger and horror die down by this share a second: anger faster the less aggressive it is, and faster still over
 // something pleasant; horror faster while it panics.
 const ANGER_DECAY = 0.08;
@@ -104,7 +105,7 @@ export const PET_PANIC_STOP = 0.25;
 export const FLEE_HORROR = 0.4;
 // It scowls from this much anger, and sets on a pet it hates from this much.
 export const ANGRY_AT = 0.5;
-const ATTACK_ANGER = 0.7;
+export const ATTACK_ANGER = 0.7;
 // A fright (see expose): how far it carries to a pet, by how brave the pet is, losing little of its force at first and
 // the most toward its end; and what an attack beginning, a cannon ball bursting and a body thrown by a fan's wind each
 // rouse at its middle, in anger and in horror, with the share of that distance it reaches.
@@ -502,8 +503,8 @@ const PetBehaviorUtil =
             companion: undefined, strayed: false, editSites: {}, watch: undefined, gleeUntil: 0, rompFrom: undefined,
             game: undefined, playInvitation: undefined, playedWith: "", playedWithUntil: 0,
             visited: [{...at}], pendingEdit: undefined, editVisit: undefined, calledBy: undefined, stayUntil: 0,
-            heard: undefined, reply: undefined, task: undefined, chatReach: CHAT_BREAK_DISTANCE,
-            asksForBatteryNext: true,
+            heard: undefined, reply: undefined, talkHeldUntil: 0, heldFrom: undefined, upset: PetUpsetEnumMap.None,
+            task: undefined, chatReach: CHAT_BREAK_DISTANCE, asksForBatteryNext: true,
         };
         keepFixedNeeds(b);
         return b;
@@ -533,7 +534,8 @@ const PetBehaviorUtil =
             return;
         const attackers = s.pets.filter(pet => pet.shown.action == A.Attack && pet.shown.targetId == b.objectId
             && flatDistance(pet.at, b.at) <= PET_ATTACK_REACH && onSameFloor(pet.at, b.at));
-        stepNeeds(b, s, seconds, attackers.length > 0);
+        const attacked = attackers.length > 0;
+        stepNeeds(b, s, seconds, attacked);
         if (b.needs.health <= 0)
         {
             die(b, s.now);
@@ -544,7 +546,7 @@ const PetBehaviorUtil =
         {
             if (b.path.length > 0 && s.now < b.enteringUntil)
             {
-                showFeelings(b, s.now);
+                showFeelings(b, s.now, attacked);
                 return;
             }
             b.enteringUntil = 0;
@@ -562,7 +564,7 @@ const PetBehaviorUtil =
             act(b, s);
         b.stuck = false;
         sayNeeds(b, s.now);
-        showFeelings(b, s.now);
+        showFeelings(b, s.now, attacked);
     },
     // The velocity it goes at for a step of its way, across the floor, turning it to face where it goes (or the way it
     // stands facing): for whoever plays it to move its body by, through physics. Facing too far off its way, it stands
@@ -598,9 +600,7 @@ const PetBehaviorUtil =
     // a browser that only shows it. In a fight, a fright, a romp or a game, it hurries.
     getTurnRate: (action: PetAction, powerless: boolean): number =>
     {
-        const hurried = action == A.Attack || action == A.Panic || action == A.Flee || action == A.Romp || isGame(action)
-            || action == A.Avoid;
-        const rate = hurried ? PET_HURRIED_TURN_RATE : PET_TURN_RATE;
+        const rate = isHurried(action) ? PET_HURRIED_TURN_RATE : PET_TURN_RATE;
         return powerless ? PET_POWERLESS_PACE * rate : rate;
     },
     // How far from whoever it keeps to a pet of such a nature lets itself be across the floor plan: Infinity for one that
@@ -634,6 +634,7 @@ const PetBehaviorUtil =
             turn: b.turn,
             facing: b.turning ? b.wayFacing : (b.path.length == 0 || b.backingOff) ? b.standFacing : undefined,
             targetId: b.targetId,
+            upset: b.dead ? PetUpsetEnumMap.None : b.upset,
         };
     },
     isPowerless: (b: PetBehavior): boolean =>
@@ -742,10 +743,10 @@ const PetBehaviorUtil =
         b.calledBy = {userID: byUserID, from, until: from + CALL_HEED_MS};
     },
     // Someone has spoken to it, by their player's object, as whoever finds whom a line is for tells whoever plays it
-    // (see PetChatUtil): once it has taken that in and whatever more pressing it is at lets it, if that is soon, it
-    // leaves its idle doings and stands turned to them where it is, for its answer to come (see answer), going to them at
-    // their call no longer. Asleep, only its name reaches it (see PetListenerUtil), which wakes it; out of battery,
-    // nothing does.
+    // (see PetChatUtil): once it has taken that in (at once, in a hurry), it leaves whatever it is at, its sleep, a fight
+    // or a fright included, and stands turned to them where it is, for its answer to come (see answer), going to them at
+    // their call no longer; nothing else takes it from them till that has been read (see isHeld). Out of battery,
+    // nothing reaches it.
     attend: (b: PetBehavior, s: PetSurroundings, personObjectId: string): void =>
     {
         if (b.dead || PetBehaviorUtil.isPowerless(b))
@@ -756,19 +757,24 @@ const PetBehaviorUtil =
         if (b.action == A.Come && b.targetId == personObjectId)
             endAction(b, s.now);
         if (b.action == A.Chat && b.targetId == personObjectId)
+        {
             b.actionUntil = Math.max(b.actionUntil, s.now + PET_ANSWER_WAIT_MS);
+            b.talkHeldUntil = Infinity;
+        }
         else if (b.heard?.personObjectId != personObjectId)
         {
-            const from = s.now + randomBetween(PET_REACTION_MS);
+            // (A pet running or charging would be out of earshot before it stopped.)
+            const from = s.now + (isHurried(b.action) ? 0 : randomBetween(PET_REACTION_MS));
             b.heard = {personObjectId, from, until: from + HEARD_HEED_MS, wait: PET_ANSWER_WAIT_MS};
         }
         else
             b.heard.wait = PET_ANSWER_WAIT_MS;
     },
     // Someone is typing a line that would be for it, were it said now, as whoever finds whom a line is for tells whoever
-    // plays it, again and again while they go on (see PetChatUtil): it turns to them as to someone who has spoken to it
-    // (see attend), and stands so until it has not been told for a moment. It leaves nobody else it is turned to for
-    // that, nor its way to them at their call, nor its sleep.
+    // plays it, again and again while they go on (see PetChatUtil): it stands turned to them from its next beat, as a
+    // helper does, lest it walk on out of earshot, and stands so until it has not been told for a moment. It leaves a
+    // fight or a fright for that as for their line, but nobody else it is turned to, nor its way to them at their call,
+    // nor its sleep.
     waitFor: (b: PetBehavior, s: PetSurroundings, personObjectId: string): void =>
     {
         if (b.dead || PetBehaviorUtil.isPowerless(b) || b.action == A.Sleep
@@ -777,12 +783,14 @@ const PetBehaviorUtil =
             return;
         }
         if (b.action == A.Chat)
-            b.actionUntil = Math.max(b.actionUntil, s.now + PET_TYPING_WAIT_MS);
-        else if (b.heard == undefined)
         {
-            const from = s.now + randomBetween(PET_REACTION_MS);
-            b.heard = {personObjectId, from, until: from + HEARD_HEED_MS, wait: PET_TYPING_WAIT_MS};
+            b.actionUntil = Math.max(b.actionUntil, s.now + PET_TYPING_WAIT_MS);
+            b.talkHeldUntil = Infinity;
         }
+        else if (b.heard == undefined)
+            b.heard = {personObjectId, from: s.now, until: s.now + HEARD_HEED_MS, wait: PET_TYPING_WAIT_MS};
+        else
+            b.heard.from = Math.min(b.heard.from, s.now);
     },
     // Its answer to someone who spoke to it, as Claude wrote it (see PetChatUtil), with what that sets it about for a
     // while, if anything (see takeTask): said once it is turned to them, if that is soon, which it means to be for as
@@ -901,15 +909,22 @@ function react(b: PetBehavior, s: PetSurroundings): void
 
 // A fright, taken in: its anger and its horror rise, and it wakes. Roused enough to fight, the most aggressive joins in
 // against whichever of the pets fighting there it likes least; frightened short of panic, it runs from there for a
-// moment.
+// moment. Held by a talk, it does neither, nor panics, only shaken the more (see holdOff).
 function takeFright(b: PetBehavior, s: PetSurroundings, fright: Extract<PetNotice, {kind: "fright"}>): void
 {
     b.needs.anger = Math.min(1, b.needs.anger + fright.anger);
     b.needs.horror = Math.min(1, b.needs.horror + fright.horror);
     b.frightAt = {...fright.at};
     wake(b, s.now);
-    if (PetBehaviorUtil.isPowerless(b) || b.action == A.Attack || b.action == A.Panic || b.needs.horror >= PET_PANIC_START)
+    if (PetBehaviorUtil.isPowerless(b) || b.action == A.Attack || b.action == A.Panic)
         return;
+    const held = isHeld(b, s.now);
+    if (b.needs.horror >= PET_PANIC_START)
+    {
+        if (held)
+            holdOff(b, A.Panic);
+        return;
+    }
 
     const fighters = s.pets.filter(pet => fright.fighterIds.includes(pet.objectId) && pet.objectId != b.objectId);
     if (b.identity.traits.aggressiveness == TOP_LEVEL && b.needs.anger >= ATTACK_ANGER && fighters.length > 0
@@ -917,14 +932,22 @@ function takeFright(b: PetBehavior, s: PetSurroundings, fright: Extract<PetNotic
     {
         const score = (pet: PetSighting) => PetAffinityUtil.getScore(b.objectId, b.identity.traits, pet.objectId,
             pet.identity.traits);
-        startAttack(b, s, fighters.sort((a, c) => score(a) - score(c))[0].objectId);
+        if (held)
+            holdOff(b, A.Attack);
+        else
+            startAttack(b, s, fighters.sort((a, c) => score(a) - score(c))[0].objectId);
     }
     else if (b.needs.horror >= FLEE_HORROR && b.action != A.Flee)
-        startFlee(b, s, fright.at);
+    {
+        if (held)
+            holdOff(b, A.Flee);
+        else
+            startFlee(b, s, fright.at);
+    }
 }
 
-// Set on by another pet after a time in peace, it starts a moment later, and fights back or runs; and an attack it sees
-// begin near it is a fright (see PetBehaviorUtil.expose).
+// Set on by another pet after a time in peace, it starts a moment later, or once no talk holds it, and fights back or
+// runs; and an attack it sees begin near it is a fright (see PetBehaviorUtil.expose).
 function noticeAttacks(b: PetBehavior, s: PetSurroundings, attackers: PetSighting[]): void
 {
     if (attackers.length > 0)
@@ -933,7 +956,7 @@ function noticeAttacks(b: PetBehavior, s: PetSurroundings, attackers: PetSightin
             b.setOn = {byId: attackers[0].objectId, due: s.now + randomBetween(PET_START_MS)};
         b.lastAttackedAt = s.now;
     }
-    if (b.setOn != undefined && s.now >= b.setOn.due)
+    if (b.setOn != undefined && s.now >= b.setOn.due && !isHeld(b, s.now))
     {
         const attacker = s.pets.find(pet => pet.objectId == b.setOn!.byId);
         b.setOn = undefined;
@@ -968,6 +991,31 @@ function act(b: PetBehavior, s: PetSurroundings): void
     const now = s.now;
     const companion = findCompanion(b, s);
 
+    // Spoken to, or typed to, it leaves whatever it is at and turns to whoever it was, once it has taken that in; and
+    // till its answer has been read, it is at nothing else (see isHeld).
+    if (b.heard != undefined && now >= b.heard.until)
+        b.heard = undefined;
+    if (b.reply != undefined && now >= b.reply.until)
+        b.reply = undefined;
+    if (b.heard != undefined && now >= b.heard.from)
+    {
+        const {personObjectId, wait} = b.heard;
+        b.heard = undefined;
+        if (s.people.some(person => person.objectId == personObjectId))
+            startChat(b, s, personObjectId, wait);
+    }
+    if (b.action == A.Chat && now < b.talkHeldUntil)
+    {
+        // (A fan's wind that holds it up meanwhile has it bounce still: see rideWind.)
+        rideWind(b, s);
+        if (continueChat(b, s))
+            return;
+        endIdleDoing(b, now);
+    }
+    if (b.heard == undefined && b.action != A.Chat)
+        b.heldFrom = undefined;
+    const held = isHeld(b, now);
+
     if (b.action == A.Panic)
     {
         if (b.needs.horror >= PET_PANIC_STOP)
@@ -977,7 +1025,7 @@ function act(b: PetBehavior, s: PetSurroundings): void
         }
         endAction(b, now);
     }
-    else if (b.needs.horror >= PET_PANIC_START)
+    else if (b.needs.horror >= PET_PANIC_START && !held)
     {
         startPanic(b, s);
         return;
@@ -999,7 +1047,7 @@ function act(b: PetBehavior, s: PetSurroundings): void
         }
         endAction(b, now);
     }
-    const victim = findVictim(b, s);
+    const victim = held ? undefined : findVictim(b, s);
     if (victim != undefined)
     {
         startAttack(b, s, victim.objectId);
@@ -1031,18 +1079,7 @@ function act(b: PetBehavior, s: PetSurroundings): void
         endIdleDoing(b, now);
     }
 
-    // Spoken to, it leaves its idle doings and turns to whoever spoke, likewise, woken if asleep.
-    if (b.heard != undefined && now >= b.heard.until)
-        b.heard = undefined;
-    if (b.reply != undefined && now >= b.reply.until)
-        b.reply = undefined;
-    if (b.heard != undefined && now >= b.heard.from)
-    {
-        const {personObjectId, wait} = b.heard;
-        b.heard = undefined;
-        if (s.people.some(person => person.objectId == personObjectId))
-            startChat(b, s, personObjectId, wait);
-    }
+    // Its answer read, it stays turned to them a while, unless something more pressing takes it.
     if (b.action == A.Chat)
     {
         if (continueChat(b, s))
@@ -2058,24 +2095,44 @@ function getApproachPoint(b: PetBehavior, at: Vec3, off: number = PET_APPROACH_D
     return {x: at.x + away.x * off, y: at.y, z: at.z + away.z * off};
 }
 
-// Leaves whichever of its idle doings it is at and stands turned to someone who spoke to it, or is typing it a line,
-// for so long: for its answer to come, or their line; already turned to them, it waits on.
+// Leaves whatever it is at, a fight, a fright or its sleep included (see holdOff), and stands turned to someone who spoke
+// to it, or is typing it a line, for so long: for its answer to come, or their line; already turned to them, it waits on.
 function startChat(b: PetBehavior, s: PetSurroundings, personObjectId: string, wait: number): void
 {
     if (b.action == A.Chat && b.targetId == personObjectId)
     {
         b.actionUntil = Math.max(b.actionUntil, s.now + wait);
+        b.talkHeldUntil = Infinity;
         return;
     }
+    holdOff(b, b.action);
     if (b.action == A.SmallTalk)
         endTalk(b, s.now);
     else if (b.action == A.Hug)
         b.nextHugAt = s.now + randomBetween(PET_HUG_INTERVAL_MS);
     setAction(b, s.now, A.Chat, personObjectId);
     b.actionUntil = s.now + wait;
+    b.talkHeldUntil = Infinity;
     const person = s.people.find(them => them.objectId == personObjectId);
     b.chatReach = (person != undefined && flatDistance(person.at, b.at) > CHAT_BREAK_DISTANCE) ? Infinity
         : CHAT_BREAK_DISTANCE;
+}
+
+// Whether a talk holds it: spoken to or typed to, and about to turn to them, or turned to them, till its answer has been
+// read or they stop typing (see PetBehavior.talkHeldUntil). Of its own accord it begins nothing meanwhile, nor fights,
+// panics or runs.
+function isHeld(b: PetBehavior, now: number): boolean
+{
+    return (b.heard != undefined && now < b.heard.until) || (b.action == A.Chat && now < b.talkHeldUntil);
+}
+
+// Notes what a talk keeps it from, or has taken it from, of a panic, a fight, a flight and its sleep: the most pressing
+// (see PetBehavior.heldFrom), which it is shaken by for as long as it talks (see getUpset).
+const HELD_FROM = [A.Sleep, A.Flee, A.Attack, A.Panic];
+function holdOff(b: PetBehavior, action: PetAction): void
+{
+    if (HELD_FROM.indexOf(action) > ((b.heldFrom == undefined) ? -1 : HELD_FROM.indexOf(b.heldFrom)))
+        b.heldFrom = action;
 }
 
 // Whether it is turned to someone who spoke to it, or about to turn to them (see attend).
@@ -2106,6 +2163,7 @@ function continueChat(b: PetBehavior, s: PetSurroundings): boolean
         speak(b, s.now, line, b.targetId);
         b.reply = undefined;
         b.actionUntil = b.sayingUntil + CHAT_STAY_MS;
+        b.talkHeldUntil = b.sayingUntil;
         if (line.mood > 0)
             gladden(b, b.actionUntil);
         if (task != undefined)
@@ -3216,16 +3274,31 @@ function sayNeeds(b: PetBehavior, now: number): void
     b.nextNeedWordsAt = b.sayingUntil + randomBetween(NEED_WORDS_INTERVAL_MS);
 }
 
-// Its face; and it hops all through a panic, a romp and a game, and for joy now and then.
-function showFeelings(b: PetBehavior, now: number): void
+// How shaken it is, and its face; and it hops all through a panic, a romp and a game, and for joy now and then.
+function showFeelings(b: PetBehavior, now: number, attacked: boolean): void
 {
+    b.upset = getUpset(b, attacked);
     b.expression = getExpression(b, now);
     b.excited = b.action == A.Panic || b.action == A.Romp || isGame(b.action) || now < b.joyUntil;
 }
 
+// In a fright or a fight by what it is at, or what a talk keeps it from (see holdOff), or by being set on; else just
+// woken to talk, or none of these.
+function getUpset(b: PetBehavior, attacked: boolean): PetUpset
+{
+    const U = PetUpsetEnumMap;
+    const heldFrom = (b.action == A.Chat) ? b.heldFrom : undefined;
+    if (b.action == A.Panic || b.action == A.Flee || heldFrom == A.Panic || heldFrom == A.Flee)
+        return U.Fright;
+    if (b.action == A.Attack || heldFrom == A.Attack || attacked)
+        return U.Fight;
+    return (heldFrom == A.Sleep) ? U.Woken : U.None;
+}
+
 // The face it shows: a start first; then its panic, its sleep (its eyes shut, whatever else it feels) and an attack;
-// then the face its last line was said with, while that lasts; then its anger, and the mood of what it says or does;
-// and with nothing of the kind, sadness in spells once its health is poor.
+// then the face its last line was said with, while that lasts; then, turned to someone amid a fright or a fight, that;
+// then its anger, and the mood of what it says or does; and with nothing of the kind, sadness in spells once its health
+// is poor.
 function getExpression(b: PetBehavior, now: number): number
 {
     const E = FaceExpressionEnumMap;
@@ -3240,7 +3313,9 @@ function getExpression(b: PetBehavior, now: number): number
     const feeling = b.feeling;
     if (feeling != undefined && (now < feeling.until || (feeling.task != undefined && feeling.task === b.task)))
         return feeling.expression;
-    if (b.needs.anger >= ANGRY_AT)
+    if (b.action == A.Chat && b.upset == PetUpsetEnumMap.Fright)
+        return E.Scared;
+    if (b.needs.anger >= ANGRY_AT || (b.action == A.Chat && b.upset == PetUpsetEnumMap.Fight))
         return E.Angry;
     if (now < b.moodUntil)
         return (b.mood > 0) ? E.Happy : (b.mood < 0) ? E.Sad : E.Neutral;
@@ -3261,8 +3336,21 @@ function isFree(b: PetBehavior): boolean
     return b.action == A.Idle || b.action == A.Wander;
 }
 
+// Whether it is in a hurry at what it does: in a fight, a fright, a romp or a game, or keeping away from someone.
+function isHurried(action: PetAction): boolean
+{
+    return action == A.Attack || action == A.Panic || action == A.Flee || action == A.Romp || isGame(action)
+        || action == A.Avoid;
+}
+
 function setAction(b: PetBehavior, now: number, action: number, targetId: string = ""): void
 {
+    if (action != A.Chat)
+    {
+        b.talkHeldUntil = 0;
+        if (b.action == A.Chat)
+            b.heldFrom = undefined;
+    }
     b.action = action;
     b.actionSince = now;
     b.actionUntil = Infinity;
