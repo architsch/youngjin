@@ -10,21 +10,15 @@ import { UserTypeEnumMap } from "../../../shared/user/types/userType";
 import { SpeakerActivityEnumMap } from "../../../shared/object/types/speakerActivity";
 import SpeakerActivityUtil from "../../../shared/object/util/speakerActivityUtil";
 import { MINUTE_IN_MS } from "../../../shared/system/sharedConstants";
-import Vec3 from "../../../shared/math/types/vec3";
-import Vector3DUtil from "../../../shared/math/util/vector3DUtil";
 import { IDLE_DEPARTURE_MS, IDLE_DEPARTURE_ROUTE_PATH } from "../../system/serverConstants";
-
-// A move shorter than this is no doing: longer than the wire's rounding of a position (see ObjectTransform), shorter
-// than any a browser sends (see PeriodicTransformEmitter).
-export const IDLE_MIN_MOVE_DISTANCE = 0.01;
 
 // Agents sent out for doing nothing, which a call that only looks doesn't bring back (see AgentMcpUtil).
 const agentsSentOut = new Set<string>();
 
-// A player who does nothing for IDLE_DEPARTURE_MS (no move, word, edit, purchase or trip) is sent out of the game (see
-// SocketsServer.sendOutIdle), so that nobody stands in a room for days only watching it. Never an admin, who may keep
-// the game open to watch over it, a person reading a page over the game, or anyone in a single-player room, whose
-// moves the server never hears.
+// A player who does nothing for IDLE_DEPARTURE_MS (no input to their page, word, edit, purchase or trip) is sent out of
+// the game (see SocketsServer.sendOutIdle), so that nobody stands in a room for days only watching it. Never an admin,
+// who may keep the game open to watch over it, a person reading a page over the game, or anyone in a single-player
+// room, which holds no place among others.
 const IdleDepartureUtil =
 {
     // What a browser's signals show its user doing (see UserSignalDispatchUtil). An agent's are the server's, sent for
@@ -38,12 +32,6 @@ const IdleDepartureUtil =
     noteAgentCall: (agent: AgentUserContext): void =>
     {
         agent.lastActedAt = Date.now();
-    },
-    // A move of the user's player, which is a doing only if it went somewhere: a turn where one stands isn't.
-    noteMove: (ctx: UserContext, from: Vec3, to: Vec3): void =>
-    {
-        if (Vector3DUtil.distSqr(from, to) >= IDLE_MIN_MOVE_DISTANCE * IDLE_MIN_MOVE_DISTANCE)
-            IdleDepartureUtil.noteAction(ctx);
     },
     // Those present to be sent out now. One that has gone quiet is the stale-connection sweep's (see SocketsServer).
     findIdle: (now: number = Date.now()): UserContext[] =>

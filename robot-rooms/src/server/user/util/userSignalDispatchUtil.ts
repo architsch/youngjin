@@ -31,13 +31,12 @@ import InjectPetSignal from "../../../shared/object/types/injectPetSignal";
 import PetServerUtil from "../../object/util/petServerUtil";
 import PetPathServerUtil from "../../object/util/petPathServerUtil";
 import PetPlayUtil from "../../object/util/petPlayUtil";
-import ServerUserManager from "../serverUserManager";
 import IdleDepartureUtil from "./idleDepartureUtil";
 import { SpeakerActivityEnumMap } from "../../../shared/object/types/speakerActivity";
 
 // Every signal a user may send, as it arrives over the wire, whoever sends it (a browser's socket or an AI agent),
-// so both pass the same throttle, budgets, checks and milestones, and count alike as the user's doing something (see
-// IdleDepartureUtil). A handler resolves to false for a signal it drops.
+// so both pass the same throttle, budgets, checks and milestones. Those that show the user doing something are noted
+// as such (see IdleDepartureUtil). A handler resolves to false for a signal it drops.
 
 const handlers: {[signalType: string]: (ctx: UserContext, bufferState: BufferState) => boolean | Promise<boolean>} = {
     setObjectTransformSignal: (ctx, bufferState) => {
@@ -54,15 +53,16 @@ const handlers: {[signalType: string]: (ctx: UserContext, bufferState: BufferSta
         }
         if (!UserBudgetUtil.trySpend(ctx.user.id, "moves"))
             return false;
-        const player = ServerUserManager.getPlayerObject(ctx.user.id);
-        const from = (player != undefined) ? {...player.transform.pos} : undefined;
+        // Not counted as the user doing anything, as a push moves a player too: their input is (see userInputSignal).
         ServerObjectManager.onSetObjectTransformSignalReceived(ctx, signal);
-        if (from != undefined)
-            IdleDepartureUtil.noteMove(ctx, from, player!.transform.pos);
         return true;
     },
     userCommandSignal: async (ctx, bufferState) => {
         await UserCommandUtil.onUserCommandSignalReceived(ctx, UserCommandSignal.decode(bufferState) as UserCommandSignal);
+        return true;
+    },
+    userInputSignal: (ctx) => {
+        IdleDepartureUtil.noteAction(ctx);
         return true;
     },
     addVoxelBlockSignal: (ctx, bufferState) => {

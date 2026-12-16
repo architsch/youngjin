@@ -14,6 +14,7 @@ import BuyItemSignal from "../../inventory/types/buyItemSignal";
 import BuyItemResultSignal from "../../inventory/types/buyItemResultSignal";
 import HoldObjectSignal from "../../object/types/holdObjectSignal";
 import UserCommandSignal from "../../user/types/userCommandSignal";
+import UserInputSignal from "../../user/types/userInputSignal";
 import RequestRoomChangeSignal from "../../room/types/requestRoomChangeSignal";
 import RoomChangedSignal from "../../room/types/roomChangedSignal";
 import RoomChangeRejectedSignal from "../../room/types/roomChangeRejectedSignal";
@@ -185,6 +186,12 @@ const signalTypeConfigPairs: [number, SignalTypeConfig][] = [
         signalType: "petChatSignal",
         minClientToServerSendInterval: 0, // not used because the client never sends this signal to the server.
         decode: (bufferState: BufferState) => PetChatSignal.decode(bufferState),
+    }],
+    [27, { // Unidirectional (client -> server)
+        // Client tells the server its user gave the page input: they are doing something (see IdleDepartureUtil).
+        signalType: "userInputSignal",
+        minClientToServerSendInterval: 0, // the page sends it seldom (see UserInputReportUtil); it costs nothing.
+        decode: (bufferState: BufferState) => UserInputSignal.decode(bufferState),
     }],
 ];
 

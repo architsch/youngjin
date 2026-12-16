@@ -10,6 +10,7 @@ import VersionSyncUtil from "./system/util/versionSyncUtil";
 import AwayDisconnectUtil from "./system/util/awayDisconnectUtil";
 import FirstRoomPreparationUtil from "./system/util/firstRoomPreparationUtil";
 import PlayerActivityUtil from "./object/util/playerActivityUtil";
+import UserInputReportUtil from "./system/util/userInputReportUtil";
 import ScreenInputBlockUtil from "./ui/util/screenInputBlockUtil";
 import { ongoingClientProcessExists } from "./system/types/clientProcess";
 
@@ -45,6 +46,7 @@ function start(): void
     SocketsClient.init(env); // Starting establishing a socket connection.
     AwayDisconnectUtil.install();
     PlayerActivityUtil.install();
+    UserInputReportUtil.install();
     UIManager.load(env, App.getUser()); // Initialize the UI system.
     FirstRoomPreparationUtil.start();
 

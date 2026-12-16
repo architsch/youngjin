@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import Vec3 from "../../shared/math/types/vec3";
+import { MINUTE_IN_MS } from "../../shared/system/sharedConstants";
 
 // The camera's field of view, top to bottom, in degrees.
 export const CAMERA_FOV_DEGREES = 60;
@@ -83,6 +84,9 @@ export const REORDER_HOLD_MS = 300;
 // try up to the most (in milliseconds; see SocketsClient.init).
 export const SOCKET_RECONNECTION_DELAY_MS = 1000;
 export const SOCKET_RECONNECTION_DELAY_MAX_MS = 5000;
+
+// How often at most the page tells the server that its user gave it input (in milliseconds; see UserInputReportUtil).
+export const USER_INPUT_REPORT_INTERVAL_MS = MINUTE_IN_MS;
 
 // Voxels
 

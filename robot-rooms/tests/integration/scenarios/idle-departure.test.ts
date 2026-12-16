@@ -37,7 +37,7 @@ import ServerRoomManager from "../../../src/server/room/serverRoomManager";
 import SocketsServer from "../../../src/server/sockets/socketsServer";
 import { IDLE_DEPARTURE_MS, IDLE_DEPARTURE_ROUTE_PATH } from "../../../src/server/system/serverConstants";
 import ServerUserManager from "../../../src/server/user/serverUserManager";
-import IdleDepartureUtil, { IDLE_MIN_MOVE_DISTANCE } from "../../../src/server/user/util/idleDepartureUtil";
+import IdleDepartureUtil from "../../../src/server/user/util/idleDepartureUtil";
 import UserSignalDispatchUtil from "../../../src/server/user/util/userSignalDispatchUtil";
 import BuyItemSignal from "../../../src/shared/inventory/types/buyItemSignal";
 import PlayerShapeItemUtil from "../../../src/shared/inventory/util/playerShapeItemUtil";
@@ -51,6 +51,7 @@ import SetObjectTransformSignal from "../../../src/shared/object/types/setObject
 import { SpeakerActivityEnumMap } from "../../../src/shared/object/types/speakerActivity";
 import RequestRoomChangeSignal from "../../../src/shared/room/types/requestRoomChangeSignal";
 import { TUTORIAL_SINGLE_PLAYER_MODE } from "../../../src/shared/system/sharedConstants";
+import UserInputSignal from "../../../src/shared/user/types/userInputSignal";
 import { UserType, UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 import AddVoxelBlockSignal from "../../../src/shared/voxel/types/update/addVoxelBlockSignal";
 import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
@@ -112,11 +113,17 @@ async function enter(userID: string): Promise<Browser>
     return browser;
 }
 
-async function dispatchAs(userID: string, signalType: string, signal: EncodableData): Promise<boolean>
+// As a browser sends it (see SocketsClient).
+function encode(signal: EncodableData): ArrayBuffer
 {
     const bufferState = EncodingUtil.startEncoding();
     signal.encode(bufferState);
-    return await UserSignalDispatchUtil.dispatch(contextOf(userID)!, signalType, EncodingUtil.endEncoding(bufferState));
+    return EncodingUtil.endEncoding(bufferState);
+}
+
+async function dispatchAs(userID: string, signalType: string, signal: EncodableData): Promise<boolean>
+{
+    return await UserSignalDispatchUtil.dispatch(contextOf(userID)!, signalType, encode(signal));
 }
 
 const playerOf = (userID: string) => ServerUserManager.getPlayerObject(userID)!;
@@ -239,12 +246,13 @@ describe("a player who does nothing", () => {
 });
 
 describe("what puts it off", () => {
-    it("is a move, a word, an edit, a purchase, a trip or typing, but not a turn where one stands, nor another tab",
-        async () => {
+    it("is input to the page, a word, an edit, a purchase, a trip or typing, but no move the page tells of, which a "
+        + "push makes as well, nor another tab", async () => {
         harness.seedHub(OTHER_HUB_ID);
         const arrived = Date.now();
         const users: {[name: string]: ConnectedUser} = {};
-        for (const name of ["still", "mover", "turner", "speaker", "builder", "buyer", "traveler", "typist", "away"])
+        for (const name of ["still", "inputter", "mover", "turner", "speaker", "builder", "buyer", "traveler", "typist",
+            "away"])
         {
             users[name] = harness.connectUser();
             await harness.joinRoom(users[name], HUB_ID);
@@ -253,14 +261,15 @@ describe("what puts it off", () => {
         const ids = (...names: string[]): string[] => names.map(id).sort();
 
         vi.setSystemTime(arrived + IDLE_DEPARTURE_MS - 1);
+        expect(await dispatchAs(id("inputter"), "userInputSignal", new UserInputSignal())).toBe(true);
         const faced = {...playerOf(id("turner")).transform.dir};
         expect(await turn(id("turner"))).toBe(true);
         const turned = playerOf(id("turner")).transform.dir;
         expect(turned.x).toBeCloseTo(faced.z, 3);
         expect(turned.z).toBeCloseTo(-faced.x, 3);
         const from = {...playerOf(id("mover")).transform.pos};
-        expect(await step(id("mover"), 2 * IDLE_MIN_MOVE_DISTANCE)).toBe(true);
-        expect(playerOf(id("mover")).transform.pos.x).toBeGreaterThan(from.x + IDLE_MIN_MOVE_DISTANCE);
+        expect(await step(id("mover"), 0.5)).toBe(true);
+        expect(playerOf(id("mover")).transform.pos.x).toBeGreaterThan(from.x);
         expect(await dispatchAs(id("speaker"), "setObjectMetadataSignal", new SetObjectMetadataSignal(HUB_ID,
             playerOf(id("speaker")).objectId, ObjectMetadataKeyEnumMap.SentMessage, "Hello"))).toBe(true);
         expect(await dispatchAs(id("builder"), "addVoxelBlockSignal", new AddVoxelBlockSignal(HUB_ID,
@@ -272,9 +281,21 @@ describe("what puts it off", () => {
         expect(await setActivity(id("typist"), SpeakerActivityEnumMap.Typing)).toBe(true);
         expect(await setActivity(id("away"), SpeakerActivityEnumMap.Away)).toBe(true);
 
-        expect(idleAt(arrived + IDLE_DEPARTURE_MS)).toEqual(ids("still", "turner", "away"));
-        expect(idleAt(Date.now() + IDLE_DEPARTURE_MS - 1)).toEqual(ids("still", "turner", "away"));
+        expect(idleAt(arrived + IDLE_DEPARTURE_MS)).toEqual(ids("still", "mover", "turner", "away"));
+        expect(idleAt(Date.now() + IDLE_DEPARTURE_MS - 1)).toEqual(ids("still", "mover", "turner", "away"));
         expect(idleAt(Date.now() + IDLE_DEPARTURE_MS)).toEqual(ids(...Object.keys(users)));
+    });
+
+    it("is what a page tells of its user's input, as it comes over the socket", async () => {
+        const arrived = Date.now();
+        const [inputter, still] = [await makeUser(UserTypeEnumMap.Guest), await makeUser(UserTypeEnumMap.Guest)];
+        const present = [await enter(inputter), await enter(still)];
+
+        // A moment later only: a socket sending past its heartbeat's timeout by the clock takes itself for lost.
+        vi.setSystemTime(arrived + 1);
+        present[0].socket.emit("userInputSignal", encode(new UserInputSignal()));
+        await until(() => contextOf(inputter)!.lastActedAt == Date.now());
+        expect(idleAt(arrived + IDLE_DEPARTURE_MS)).toEqual([still]);
     });
 });
 
