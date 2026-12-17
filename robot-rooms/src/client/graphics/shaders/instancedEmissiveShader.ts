@@ -37,10 +37,10 @@ export const EMISSIVE_TEAR_SECONDS = 1.4;
 // The lamp light on the faces around an instance outlined in glare (a lamp's glow), in the light block map's units,
 // from which its dark outline starts to show, and from which all of it does: a pale face is as white as the glow by
 // then.
-export const EMISSIVE_GLARE_OUTLINE_START = 12;
-export const EMISSIVE_GLARE_OUTLINE_FULL = 16;
+export const EMISSIVE_GLARE_OUTLINE_START = 4;
+export const EMISSIVE_GLARE_OUTLINE_FULL = 8;
 // The outline's width in world units, and the least it shows at, in pixels.
-const GLARE_OUTLINE_WIDTH = 0.03;
+const GLARE_OUTLINE_WIDTH = 0.015;
 const GLARE_OUTLINE_MIN_PIXELS = 1.5;
 
 // The clock the animations run by, in seconds, wrapped so that it keeps its precision. The holder is never replaced:

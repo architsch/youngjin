@@ -10,38 +10,75 @@ const ACCOUNTS: {[userType: number]: string} = {
     [UserTypeEnumMap.Guest]: "a guest, who has not signed in",
     [UserTypeEnumMap.Agent]: "an AI agent, not a person",
 };
+// Only never to send them to sign in is not enough: a reply needs something else to answer.
+const KEPT_NOTE = "so never tell them to sign in, nor ask whether they have. Their look, their dollars and their pets are kept "
+    + "with their account: told that something of theirs is gone, say so in your own words, and ask what is missing";
+// What ACCOUNTS goes on with for a helper, whose guide says how to sign in. What that is for is told here, of a guest
+// alone: in the guide, which goes with every reply, it had members and agents sent to sign in.
+const ACCOUNT_NOTES: {[userType: number]: string} = {
+    [UserTypeEnumMap.Admin]: ` already, ${KEPT_NOTE}`,
+    [UserTypeEnumMap.Member]: ` already, ${KEPT_NOTE}`,
+    [UserTypeEnumMap.Guest]: ", and so can't get a pet yet: asked how to, say that they must sign in first. Signing in also "
+        + "keeps their look and their dollars",
+    [UserTypeEnumMap.Agent]: `, with no need to sign in, ${KEPT_NOTE}`,
+};
+// Of one with no pet: an admin's are the rooms' they are in, and a guest's may be in an account (see SIGN_IN_NOTE).
+const NO_PETS: {[userType: number]: string | undefined} = {
+    [UserTypeEnumMap.Admin]: "none, since the ones they add stay in the room they were added to",
+    [UserTypeEnumMap.Member]: "none yet",
+    [UserTypeEnumMap.Agent]: "none yet",
+};
 // What a name is told with, which a model told a name would else put in every line; a guest's, which the game made up,
 // is never one to call them by.
 const NAME_NOTE = " (their account's name: never call them by it in this reply; if they ask what their name is, tell them "
     + "plainly)";
 const GIVEN_NAME_NOTE = " (given by the game, not a name of their own: never call them by it)";
+// Of one who may have an account (see mayHaveAccount). Told last and kept short: sooner, or longer, it has a reply
+// overlook what is remembered of them.
+const SIGN_IN_NOTE = "- Asked where their pet or their money is, why they no longer look as they did, or told that a "
+    + "thing of theirs has disappeared or is locked again, or that you have known them for longer than you remember: say "
+    + "that they must sign in to see it (\"You must sign in to see your pets.\", \"You must sign in to see what you had "
+    + "before.\"), never that they have none: an account of theirs, last used in another browser, may keep it.";
 
 // Who a helper or a pet answers, as the game knows them: the first part of what is remembered of them for every helper
 // and pet (see ChatMemoryUtil). Read as each reply is asked for, from the user as they are connected and their player
 // as it now is, and kept nowhere else: so a guest who has just signed in, or a look just changed, is told as it is.
 const ChatVisitorUtil =
 {
-    // named: whether with what names them, their name and their email address, which a pet is never told: it says a
-    // name it is told in every line, whatever it is told about saying it, and an address often holds one. "" for a user
-    // who is no longer connected.
-    describe: (userID: string, named: boolean): string =>
+    // toHelper: with what a pet is never told. Their name and their email address: it says a name it is told in every
+    // line, whatever it is told about saying it, and an address often holds one. And ACCOUNT_NOTES and NO_PETS: it has no
+    // guide for them to go with, and the longer this is, the less it recalls of them. "" for a user who is no longer
+    // connected.
+    describe: (userID: string, toHelper: boolean): string =>
     {
         const ctx = ServerUserManager.getSocketUserContext(userID);
         if (ctx == undefined)
             return "";
         const {user} = ctx;
+        const userType = (user.userType in ACCOUNTS) ? user.userType : UserTypeEnumMap.Guest;
+        const isGuest = userType == UserTypeEnumMap.Guest;
         const player = ServerUserManager.getPlayerObject(userID);
         const pets = PetRecordUtil.getPlayerRecords(player).map(record => record.identity.name);
+        // Not known to be none where what their row keeps of their player wasn't read, or they are in no room.
+        const petsTold = (pets.length > 0) ? pets.join(", ")
+            : (toHelper && ServerUserManager.hasReadPlayerMetadata(userID)) ? NO_PETS[userType] : undefined;
         return [
             "Who you now answer, as the game knows them (for you alone):",
-            ...(named ? [`- Name: ${user.userName}${(user.userType == UserTypeEnumMap.Guest) ? GIVEN_NAME_NOTE
-                : NAME_NOTE}`] : []),
-            `- Account: ${ACCOUNTS[user.userType] ?? ACCOUNTS[UserTypeEnumMap.Guest]}`,
-            ...((named && HELPER_TOLD_EMAIL && user.email.length > 0) ? [`- Email: ${user.email}`] : []),
+            ...(toHelper ? [`- Name: ${user.userName}${isGuest ? GIVEN_NAME_NOTE : NAME_NOTE}`] : []),
+            `- Account: ${ACCOUNTS[userType]}${toHelper ? ACCOUNT_NOTES[userType] : ""}`,
+            ...((toHelper && HELPER_TOLD_EMAIL && user.email.length > 0) ? [`- Email: ${user.email}`] : []),
             `- Visits to the game so far: ${Math.max(1, ctx.loginCount)}`,
             ...((player != undefined) ? [`- Their robot: ${PlayerLookUtil.describeInWords(player)}`] : []),
-            ...((pets.length > 0) ? [`- Their pets: ${pets.join(", ")}`] : []),
+            ...((petsTold != undefined) ? [`- Their pets: ${petsTold}`] : []),
+            ...(ChatVisitorUtil.mayHaveAccount(userID) ? [SIGN_IN_NOTE] : []),
         ].join("\n");
+    },
+    // Whether what they miss may be in an account they haven't signed in to: for a guest with no pet, since one with a pet
+    // is in the browser they got it in. False for a user who is no longer connected.
+    mayHaveAccount: (userID: string): boolean =>
+    {
+        return ServerUserManager.getSocketUserContext(userID)?.user.userType == UserTypeEnumMap.Guest
+            && PetRecordUtil.getPlayerRecords(ServerUserManager.getPlayerObject(userID)).length == 0;
     },
     // Their account's name; "" for a user who is no longer connected.
     getName: (userID: string): string =>

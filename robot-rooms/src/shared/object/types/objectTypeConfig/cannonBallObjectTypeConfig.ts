@@ -12,7 +12,7 @@ export const CANNON_BALL_MAX_WIND_SPEED = 6;
 export const CANNON_BALL_BOUNCE_BOOST = 3;
 export const CANNON_BALL_MAX_SPEED = 9;
 // How many voxel blocks a ball may bounce off in a row: it bursts on the next (see CannonBallState.voxelBouncesInARow).
-export const CANNON_BALL_VOXEL_BOUNCES_IN_A_ROW = 2;
+export const CANNON_BALL_VOXEL_BOUNCES_IN_A_ROW = 1;
 // The share of the push a fan's stream gives a body (see PhysicsForceUtil) that a ball takes, being heavy.
 export const CANNON_BALL_WIND_SHARE = 0.2;
 // How far from where a ball strikes its blast reaches, in world units.

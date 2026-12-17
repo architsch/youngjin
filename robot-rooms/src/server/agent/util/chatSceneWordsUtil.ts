@@ -73,6 +73,12 @@ const DOING: {[kind: ChatTaskKind]: string} = {
 // What one that never leaves its post is told in place of what is around it within its reach (see
 // HelperBehaviorUtil.walksOff).
 export const KEEPS_POST_NOTE = "You keep to your post, and never leave it: of the DO lines, you can write only DO HOP.";
+// What one that never leaves its room is told of where it is (see ChatSceneSetting.staysInRoom), before how far it sees
+// someone bound for another room on their way (see TO_THE_DOOR).
+export const STAYS_IN_ROOM_NOTE = "You never leave this room: you can't go through its doors, and have never been in any "
+    + "other room. Asked to come with someone to another room, or to take them there, say you can't go in with them:";
+const TO_THE_DOOR = {walks: "you can take them as far as the door that leads there, if they like",
+    keepsPost: "tell them where the door that leads there is"};
 
 // Where a helper or a pet is, what is in its room and what it is doing, in the words its reply is told them in (see
 // ChatSceneUtil, which finds what is in its room, and ChatReplyUtil, whose DO lines name what is within its reach by
@@ -80,10 +86,11 @@ export const KEEPS_POST_NOTE = "You keep to your post, and never leave it: of th
 const ChatSceneWordsUtil =
 {
     // All a reply is told of the moment it is asked for in (see HelperChatUtil.reply): what is remembered of whoever it
-    // answers, as given; where it is, with the room's description, how to have a place of one's own and the way to the
-    // Main Hub; what is in its room, in the order given, each within its reach by its number, from 1 (none for one that
-    // keeps to its post, which is told so); and what an answer of its own has it doing, if anything, and whether for
-    // whoever it now answers, or else what it has broken off to answer, after "What you are doing now:", if anything.
+    // answers, as given; where it is, with the room's description, that it never leaves it (for one that doesn't), how to
+    // have a place of one's own and the way to the Main Hub; what is in its room, in the order given, each within its
+    // reach by its number, from 1 (none for one that keeps to its post, which is told so); and what an answer of its own
+    // has it doing, if anything, and whether for whoever it now answers, or else what it has broken off to answer, after
+    // "What you are doing now:", if anything.
     compose: (remembered: string, scene: ChatSceneSetting, doing: ChatTaskKind | undefined, doingForThem: boolean,
         brokeOff: string = ""): string =>
     {
@@ -111,13 +118,15 @@ const ChatSceneWordsUtil =
     },
 }
 
-function describeWhere({room, roomDesc, onSecondFloor, around, keepsPost}: ChatSceneSetting): string
+function describeWhere({room, roomDesc, onSecondFloor, around, keepsPost, staysInRoom}: ChatSceneSetting): string
 {
     const said = getSaid(roomDesc);
     const ownPlace = (room == "mainHub" && onSecondFloor) ? ON_THIS_FLOOR : OWN_PLACES[room];
     return [`Where you are: ${ROOMS[room]}.${(said.length > 0) ? ` An admin of the game describes it as "${said}".` : ""}`,
+        ...(staysInRoom ? [`- ${STAYS_IN_ROOM_NOTE} ${TO_THE_DOOR[keepsPost ? "keepsPost" : "walks"]}, and they go on `
+            + "without you."] : []),
         `- Asked where they can build, whether they can build here, or how to have a room or a house of their own: ${ownPlace}`,
-        `- Asked where the Main Hub is: ${describeWayToMainHub(room, around, keepsPost)}`].join("\n");
+        `- Asked where the Main Hub is: ${describeWayToMainHub(room, around, keepsPost, staysInRoom)}`].join("\n");
 }
 
 // What a room's description says of it beyond what it marks the room as: "" for one of the mark's words alone.
@@ -127,7 +136,8 @@ function getSaid(roomDesc: string): string
     return Object.values(ROOM_MARK_WORDS).includes(said.toLowerCase()) ? "" : said;
 }
 
-function describeWayToMainHub(room: ChatRoomKind, subjects: ChatSceneSubject[], keepsPost: boolean): string
+function describeWayToMainHub(room: ChatRoomKind, subjects: ChatSceneSubject[], keepsPost: boolean,
+    staysInRoom: boolean): string
 {
     if (room == "mainHub")
         return "they are in it already.";
@@ -135,7 +145,10 @@ function describeWayToMainHub(room: ChatRoomKind, subjects: ChatSceneSubject[], 
     if (door == undefined)
         return `say: Find the door that says "Main Hub".`;
     if (!keepsPost && !door.subject.outOfReach)
-        return `its door is within your reach: lead them to it (DO LEAD ${door.number}), for them to go through.`;
+    {
+        return `its door is within your reach: lead them to it (DO LEAD ${door.number}), for them to go through`
+            + `${staysInRoom ? " without you" : ""}.`;
+    }
     return `it is through ${describeThing(door.subject)}, ${whereOf(door.subject)}. `
         + `${keepsPost ? "You keep to your post" : "That door is out of your reach"}, so you can't lead them there: `
         + "tell them where to find it.";

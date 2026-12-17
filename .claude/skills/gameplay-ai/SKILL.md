@@ -227,6 +227,14 @@ own instead. When what a pet is told changes, hear it (step 3).
   answers) and called pets free (38 of 48). So the guide says where a price shows ("in the menu, next to the item's
   button") and lists a shop among what is not in the game. Naming the menu is what keeps the shop out; wordings with
   "buy" let it back in, and "some of" has to stay with the looks alone ("some of the looks, every cannon and pet").
+- **What is so for some alone is told to them alone.** The guide goes with every reply, so a condition or a reason in it
+  is said to everyone: "Get a pet, once signed in" and "Sign in, to keep your look and your dollars" had members sent to
+  sign in (21 of 24 who said that their things were gone), whatever was said of their account against it. So the guide
+  says only how a guest signs in, and what that is for is told with who a reply answers, by their kind of account
+  (`ChatVisitorUtil`). A line there has to say what to answer: one that only said what never to say changed nothing.
+  And it costs some of what is remembered: told to pets too, which have no guide for it to go with, that line had them
+  know a guest again in 87 replies of 160, for 113 without it. So after adding one, ask "do you remember me?" with
+  `--own`, in some 90 replies each way: 16 didn't show it.
 - **Never run two things together to save room.** "A room or mirror of your own", among what is not in the game, had
   18 of 24 helpers say yes to a room of one's own. Cut a stale line elsewhere instead, and ask about whatever a cut
   touched.
@@ -382,8 +390,17 @@ and what is remembered lasts the run alone:
   in every reply.
 - Ask it who put it there, how it looks and how it gets about: each answer should be what `--told` shows it
   was told.
-- `--general="..."` and `--own="..."` give it lines remembered beforehand; `--guest` speaks as a guest,
-  whom the game named.
+- `--general="..."` and `--own="..."` give it lines remembered beforehand.
+- `--guest` speaks as a guest, whom the game named, and who may have an account they last used in another
+  browser. Asked where their pet or all their money is, why they look different, or what became of their
+  things, it should tell them to sign in to see it, never that they have none. Asked "do you remember me?" as a
+  talk's first line, it should say that it can't tell who they are until they sign in; but once it has answered
+  them, were it a line ago, that it does, with what it remembers (`--memory`, or `--own`), and where only the
+  others know something of them (`--general` alone), that it has heard of them. Ask how to get dollars or change
+  one's look too, which take no signing in. Someone signed in is remembered alike, and never sent to sign in: asked
+  without `--guest` where their pet is, it should say that they have none yet, and how to get one; told "all my stuff is
+  gone!", it should ask what is missing; and asked whether their dollars will still be here tomorrow, say that their
+  account keeps them.
 - `--told` prints what a talk's first reply was told of the visitor and the room; `--raw` what the model
   wrote, before it was read into its parts.
 
@@ -448,15 +465,15 @@ from a keyword under the wrong interest; move it, or into `UNREMARKED_KEYWORDS`.
 Then hear the pets, when what they are told changed:
 
 ```bash
-node dev/scripts/helper/samplePetReplies.js [--pet=grumpy] [--line="do you like me?"]... [--stranger] [--room]
-    [--amid=fight] [--do] [--memory] [--in=hub] [--then=mainHub]... [--hubDoor=far] [--general="..."]...
+node dev/scripts/helper/samplePetReplies.js [--pet=grumpy] [--line="do you like me?"]... [--stranger] [--guest]
+    [--room] [--amid=fight] [--do] [--memory] [--in=hub] [--then=mainHub]... [--hubDoor=far] [--general="..."]...
     [--own="..."]... [--told] [--raw]
 ```
 
 It asks for four pets of different natures and states (with `--room`, pets the room keeps, which are
 nobody's, spoken to by the admin who generated them), each reply with the face it is said with, its
-length, and what it has the pet do and remember (`--do`, `--memory`, `--in` and the rest as for the helpers,
-above). Asked whose it is or what color it is, each should say what it was told: its human, or the admin
+length, and what it has the pet do and remember (`--do`, `--memory`, `--guest`, `--in` and the rest as for the
+helpers, above). Asked whose it is or what color it is, each should say what it was told: its human, or the admin
 who brought it, by name, and never call anyone by that name after a talk's first answer. One the room keeps
 asks for no battery or wrench, however rusty, and turns one down. Each should be one short line in its
 pet's voice, true to its nature and how it is, on what was said, plain text with no robot's sound spelled

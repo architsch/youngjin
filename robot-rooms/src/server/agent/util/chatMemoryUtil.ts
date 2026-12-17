@@ -40,11 +40,11 @@ const reading = new Map<string, Promise<ChatMemory | undefined>>();
 // ChatReplyUtil), which are made here and saved. A row that couldn't be read is told nothing of, and never written.
 const ChatMemoryUtil =
 {
-    // What a reply to a user by the helper or pet of this key is told of them. named: whether with what names them (see
+    // What a reply to a user by the helper or pet of this key is told of them. toHelper: whether it is a helper's (see
     // ChatVisitorUtil.describe).
-    open: async (userID: string, targetKey: string, now: number, named: boolean): Promise<ChatMemoryView> =>
+    open: async (userID: string, targetKey: string, now: number, toHelper: boolean): Promise<ChatMemoryView> =>
     {
-        const who = ChatVisitorUtil.describe(userID, named);
+        const who = ChatVisitorUtil.describe(userID, toHelper);
         const memory = await hold(userID, now);
         if (memory == undefined)
             return {userID, targetKey, text: who, loaded: false, generalRevision: 0, targetRevision: 0};
@@ -55,7 +55,7 @@ const ChatMemoryUtil =
             ...numbered("G", memory.general),
             "",
             "What you remember of them yourself (marked Y):",
-            describeMeetings(target, toDay(now)),
+            describeMeetings(target, toDay(now)) + getAcquaintanceNote(userID, targetKey, memory),
             ...numbered("Y", target?.lines ?? []),
         ].join("\n");
         return {userID, targetKey, text, loaded: true, generalRevision: memory.generalRevision,
@@ -110,6 +110,11 @@ const ChatMemoryUtil =
 
         if (Object.keys(saved).length > 0)
             void DBUserWriteQueueUtil.run(view.userID, () => DBChatMemoryUtil.save(view.userID, saved));
+    },
+    // The key of a user's pet, its own wherever its human takes it.
+    getPetKey: (ownerUserID: string, petObjectId: string): string =>
+    {
+        return `pet/${ownerUserID}/${petObjectId}`;
     },
     // Forgets what is held in memory, though not what users' rows keep (for tests).
     reset: (): void =>
@@ -195,11 +200,32 @@ function describeMeetings(target: ChatTargetMemory | undefined, today: number): 
     const ago = today - target.lastDay;
     if (ago <= 0)
     {
-        return (target.days <= 1) ? "You first talked with them today."
+        return (target.days <= 1) ? "You first talked with them earlier today."
             : `You have talked with them on ${target.days} days, today among them.`;
     }
     return `You have talked with them on ${target.days} ${target.days == 1 ? "day" : "days"} before today, last `
         + `${ago == 1 ? "yesterday" : `${ago} days ago`}.`;
+}
+
+// Told after those days: what to answer someone who asks whether they are remembered. Whoever it has answered before is,
+// were it only a moment ago. A pet knows its own human by itself, and a guest of whom nobody here has noted anything may
+// have an account that is known well.
+function getAcquaintanceNote(userID: string, targetKey: string, memory: ChatMemory): string
+{
+    if (memory.targets.has(targetKey))
+    {
+        return " So you know them: asked whether you remember them, say yes, and what you remember of them, if only when "
+            + "you talked; asked what they like or who they are, answer with that too.";
+    }
+    if (targetKey.startsWith(ChatMemoryUtil.getPetKey(userID, "")))
+        return "";
+    if (memory.general.length > 0)
+    {
+        return " Asked whether you remember them, say that you have heard of them, with what everyone here remembers of "
+            + "them.";
+    }
+    return ChatVisitorUtil.mayHaveAccount(userID) ? " As a guest, that is: asked whether you know them, say that you can't "
+        + "tell who they are until they sign in." : "";
 }
 
 // Lines as the changes asked for leave them, or undefined if they leave them as they are. sameLines: whether the

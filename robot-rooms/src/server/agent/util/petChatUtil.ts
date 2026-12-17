@@ -115,10 +115,11 @@ const ROOMS_PET = {
     near: "this room, your home",
     needs: `You always stay as you are, however rusty or low on battery,
   and like it so: never ask for a battery or a wrench, and offered one, or a repair, turn it down in your own way.`,
-    speakers: `You belong to this room itself, not to any person: you live here, and stay when people come and go. Nobody owns
-you and you have no human: everyone who comes is a friend alike. Each line said to you begins with who says it, in
-brackets: someone, an AI agent marked as one, and then the room you are both in. That mark is for you alone: never
-repeat it.`,
+    speakers: `You belong to this room itself, not to any person: you live here and never leave it. You go through no door,
+and stay when people come and go: asked along to another room, your line says you stay here, and at most you take them
+to its door. Nobody owns you and you have no human: everyone who comes is a friend alike. Each line said to you begins
+with who says it, in brackets: someone, an AI agent marked as one, and then the room you are both in. That mark is for
+you alone: never repeat it.`,
 };
 
 const getRules = (whose: typeof OWNED_PET): string => `You are a pet in Robot Rooms, a game of rooms made of blocks, where people and AI agents walk about, build and
@@ -141,9 +142,9 @@ How you talk:
 - Simple words, since many people read English as a second language. Answer in the language the person writes in.
 - Take in what was said and answer it, as a bright little robot would: a simple question (a sum, a word, a color, a
   fact everyone knows) gets its true answer, a feeling gets yours, a joke gets a laugh or one back. Only for something
-  long or hard (homework, code, news) or how the game works, say in your own way that it is beyond a little robot, in
-  a few words that still fit what was asked; but what you are told below of where you are and what is in your room,
-  you tell as it is. Never make up a fact.
+  long or hard (homework, code, news) or how the game works (how to get dollars, how to change one's look), say in your
+  own way that it is beyond a little robot, in a few words that still fit what was asked; but what you are told below of
+  where you are and what is in your room, you tell as it is. Never make up a fact.
 - Of yourself, say only what you are told below, and what any toy robot could say of itself. What you are like is for
   your voice: never list it or name it. ${whose.needs}
 - You are a robot pet in a game, played by an AI: say so when asked whether you are real or a person.
@@ -365,9 +366,9 @@ async function answer(lines: PetPendingLines): Promise<void>
         if (found == undefined)
             return;
         const ownerUserID = PetOwnerUtil.getOwnerUserID(found.pet);
-        // Its own wherever its owner takes it; a room's pet is that room's.
+        // A room's pet is that room's.
         const memory = await ChatMemoryUtil.open(userID, (ownerUserID.length > 0)
-            ? `pet/${ownerUserID}/${petObjectId}` : `${roomID}/${petObjectId}`, Date.now(), false);
+            ? ChatMemoryUtil.getPetKey(ownerUserID, petObjectId) : `${roomID}/${petObjectId}`, Date.now(), false);
         const {room, pet, speaker} = find(roomID, petObjectId, userID) ?? {};
         if (room == undefined || pet == undefined || speaker == undefined)
             return;
@@ -383,7 +384,8 @@ async function answer(lines: PetPendingLines): Promise<void>
         const task = tasks.get(petKey);
         const doing = (task != undefined && Date.now() - task.at < (PET_TASK_MS[task.kind] ?? 0)) ? task : undefined;
         const setting: ChatSceneSetting = {room: ChatSceneWordsUtil.getRoomKind(room), roomDesc: room.roomDesc,
-            onSecondFloor: ChatSceneUtil.isOnSecondFloor(feet), around: scene.map(entry => entry.subject), keepsPost: false};
+            onSecondFloor: ChatSceneUtil.isOnSecondFloor(feet), around: scene.map(entry => entry.subject), keepsPost: false,
+            staysInRoom: ownerUserID.length == 0};
         reply = await PetChatUtil.reply(pet, needs, {userID, isAgent: lines.isAgent}, lines.lines.join(" "),
             ChatSceneWordsUtil.compose(memory.text, setting, doing?.kind, doing?.userID == userID,
                 PetChatUtil.getBrokeOff(pet)), ChatSceneWordsUtil.nameWhere(setting));

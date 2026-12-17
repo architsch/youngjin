@@ -67,6 +67,7 @@ function standIn(m, visitors)
     m.ServerUserManager.getSocketUserContext = userID => (visitors[userID] == undefined) ? undefined
         : {loginCount: visitors[userID].loginCount, user: {id: userID, ...visitors[userID]}};
     m.ServerUserManager.getPlayerObject = userID => players[userID];
+    m.ServerUserManager.hasReadPlayerMetadata = userID => players[userID] != undefined;
     const rows = {};
     m.DBChatMemoryUtil.load = async userID => ({...(rows[userID] ?? {})});
     m.DBChatMemoryUtil.save = async (userID, texts) => {

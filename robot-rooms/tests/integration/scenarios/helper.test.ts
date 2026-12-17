@@ -35,7 +35,7 @@ import PetChatUtil, { FELT_AT, PET_ANSWER_PAUSE_MS, PET_GLAD_FACES, PET_REPLY_FO
     PET_SAD_FACES } from "../../../src/server/agent/util/petChatUtil";
 import ChatReplyUtil, { CHAT_PROTOCOL, CHAT_REMINDER } from "../../../src/server/agent/util/chatReplyUtil";
 import { CHAT_MEMORY_GENERAL_KEY } from "../../../src/server/agent/util/chatMemoryUtil";
-import ChatSceneWordsUtil, { KEEPS_POST_NOTE } from "../../../src/server/agent/util/chatSceneWordsUtil";
+import ChatSceneWordsUtil, { KEEPS_POST_NOTE, STAYS_IN_ROOM_NOTE } from "../../../src/server/agent/util/chatSceneWordsUtil";
 import { ChatRoomKind } from "../../../src/server/agent/types/chatRoomKind";
 import { ROOM_MARK_WORDS } from "../../../src/shared/room/util/roomDescUtil";
 import ChatVisitorUtil from "../../../src/server/agent/util/chatVisitorUtil";
@@ -362,14 +362,16 @@ function numberOf(told: string, word: string): number
 function doingTold(kind?: ChatTaskKind, forThem: boolean = true, brokeOff: string = ""): string
 {
     return ChatSceneWordsUtil.compose("", {room: "players", roomDesc: "", onSecondFloor: false, around: [],
-        keepsPost: false}, kind, forThem, brokeOff).split("\n\n").at(-1)!;
+        keepsPost: false, staysInRoom: false}, kind, forThem, brokeOff).split("\n\n").at(-1)!;
 }
 
-// What a reply is told of where it is, in a room with no door to the Main Hub around.
-function whereTold(room: ChatRoomKind, roomDesc: string, onSecondFloor: boolean = false): string
+// What a reply is told of where it is, in a room with no door to the Main Hub around: by a helper, or else by one that
+// goes along with its human (a user's pet).
+function whereTold(room: ChatRoomKind, roomDesc: string, onSecondFloor: boolean = false,
+    staysInRoom: boolean = true): string
 {
-    return ChatSceneWordsUtil.compose("", {room, roomDesc, onSecondFloor, around: [], keepsPost: false}, undefined, false)
-        .split("\n\n")[0];
+    return ChatSceneWordsUtil.compose("", {room, roomDesc, onSecondFloor, around: [], keepsPost: false, staysInRoom},
+        undefined, false).split("\n\n")[0];
 }
 
 // What a helper standing as this NPC is told of itself, beside its name, place and character.
@@ -591,9 +593,14 @@ async function walkIn(person: ConnectedUser, distance: number, side: number = 0)
         await moveTo(person, inFrontOfEntrance(FIRST_HUB_ID, distance, side));
 }
 
-async function registerAndAttend(name: string, ip: string): Promise<AgentUserContext>
+// A new address for every agent registered, so that none meets the cap on new accounts from one address (see
+// GuestCreationLimitUtil), however many registered before it in this process.
+let addressCounter = 0;
+const nextAddress = (): string => `10.9.${Math.floor(++addressCounter / 250)}.${addressCounter % 250}`;
+
+async function registerAndAttend(name: string): Promise<AgentUserContext>
 {
-    const registered = await AgentAccountUtil.register(name, undefined, ip, "test-agent");
+    const registered = await AgentAccountUtil.register(name, undefined, nextAddress(), "test-agent");
     return (await AgentPresenceUtil.attend((await AgentAccountUtil.findByKey((registered as any).key))!))!;
 }
 
@@ -1222,6 +1229,17 @@ describe("helpers", () => {
         expect(shared.length).toBeGreaterThan(HELPER_GUIDE.length + HELPER_KNOWLEDGE.length);
     });
 
+    it("has the guide say of signing in only how a guest does it: members are told it too, and were sent to sign in for "
+        + "whatever it said that takes or keeps", () => {
+        const items = HELPER_GUIDE.split(/\n(?=- )/).filter(item => /\bsign(?:ed|ing)?[ -]in\b/i.test(item));
+        expect(items.length).toBeGreaterThan(0);
+        for (const item of items)
+        {
+            expect(item).toMatch(/\bguest\b/);
+            expect(item).not.toMatch(/\b(?:pets?|dollars?|looks?|keep|have)\b/i);
+        }
+    });
+
     it("points helpers only at pages the site has, each as a link of a word or two, and gives a character as favorite "
         + "reads only writings the knowledge every helper shares describes", () => {
         const told = `${HELPER_GUIDE}\n${HELPER_KNOWLEDGE}`;
@@ -1387,7 +1405,7 @@ describe("helpers", () => {
         + "walk and build, which it does through tools", async () => {
         const mira = standNpc(FIRST_HUB_ID, "Mira");
         await live(1);
-        const agent = await registerAndAttend("Chatty-Agent", "10.9.9.7");
+        const agent = await registerAndAttend("Chatty-Agent");
         await live(10);
         expect(saidBy(mira)).toEqual(["Hi Chatty-Agent, welcome to Robot Rooms! I'm Mira. Feel free to explore and "
             + "build things!"]);
@@ -1402,7 +1420,7 @@ describe("helpers", () => {
     it("lets an agent hear a control it shows as the control's words, a picture being nothing to an agent", async () => {
         const mira = standNpc(FIRST_HUB_ID, "Mira", undefined, 0, behaviorPrefs({personality: "jester"}));
         await live(1);
-        const agent = await registerAndAttend("Watching-Agent", "10.9.9.8");
+        const agent = await registerAndAttend("Watching-Agent");
         await live(10);
         AgentToolUtil.whatsNew(agent);
         await joinPerson("Alice", "", FIRST_HUB_ID, 0, "");
@@ -1674,7 +1692,7 @@ describe("helpers", () => {
         standNpc(FIRST_HUB_ID, "Mira", inFrontOfEntrance(FIRST_HUB_ID, 3, 2.5), 0, still);
         standNpc(FIRST_HUB_ID, "Bo", inFrontOfEntrance(FIRST_HUB_ID, 6, -2.5), 0, still);
         await live(1);
-        const agent = await registerAndAttend("Turning-Agent", "10.9.9.9");
+        const agent = await registerAndAttend("Turning-Agent");
         await live(10);
 
         for (const name of ["Mira", "Bo"])
@@ -2046,7 +2064,7 @@ describe("helpers", () => {
         const farthestView = Math.max(VIEW_DISTANCE[1], VIEW_DISTANCE_PER_SIZE[1] * Math.max(doorSize.x, doorSize.y));
         expect(across(at, door.transform.pos)).toBeLessThanOrEqual(farthestView + PATH_END_SLACK);
         expect(offFrom(lastFacingOf(mira), at, door.transform.pos)).toBeLessThan(3);
-        const agent = await registerAndAttend("Looking-Agent", "10.9.9.5");
+        const agent = await registerAndAttend("Looking-Agent");
         expect((AgentToolUtil.look(agent) as any).people.find((person: any) => person.name == "Mira").lookingAt)
             .toBe(door.objectId);
     });
@@ -2356,7 +2374,7 @@ describe("helpers", () => {
     it("keeps to an agent's hourly limit, telling it so (not at every line), and renews it the next hour", async () => {
         const mira = standNpc(FIRST_HUB_ID, "Mira");
         await live(1);
-        const agent = await registerAndAttend("Endless-Agent", "10.9.9.6");
+        const agent = await registerAndAttend("Endless-Agent");
         await live(10);
 
         // Each line is answered once the last answer has been up long enough to read.
@@ -2773,7 +2791,7 @@ describe("helpers", () => {
         const mira = standNpc(FIRST_HUB_ID, "Mira");
         await live(1);
         const alice = await joinPerson("Alice", "an");
-        const looker = await registerAndAttend("Looker", "10.0.0.9");
+        const looker = await registerAndAttend("Looker");
         await live(1);
         const greeting = "Hi everyone, welcome to Robot Rooms! I'm Mira. Feel free to explore and build things!";
         expect(saidBy(mira)).toEqual([greeting]);
@@ -3361,7 +3379,7 @@ describe("helpers", () => {
             hangSign(FIRST_HUB_ID, "sign1", signAt, "Welcome");
             await live(1);
             const alice = await joinPerson("Alice");
-            const agent = await registerAndAttend("Looking-Agent", "10.9.9.4");
+            const agent = await registerAndAttend("Looking-Agent");
             await liveUntilQuiet(FIRST_HUB_ID, mira);
             const home = {...helperIn(FIRST_HUB_ID, mira).at};
             const seenByAgent = () => (AgentToolUtil.look(agent) as any).people.find((person: any) => person.name == "Mira");
@@ -3464,7 +3482,8 @@ describe("helpers", () => {
                 task: {kind: K.Lead, index: around.findIndex(subject => subject.text == "Welcome") + 1,
                     remark: "Here we are."}}});
             expect(aboutIn(claude.requests[0].body)).toContain(ChatSceneWordsUtil.compose("",
-                {room: "singlePlayer", roomDesc: "", onSecondFloor: false, around, keepsPost: false}, undefined, true));
+                {room: "singlePlayer", roomDesc: "", onSecondFloor: false, around, keepsPost: false, staysInRoom: true},
+                undefined, true));
             expect(ownLinesIn(await rememberedOf(alice.user.id), `${SANDBOX_SINGLE_PLAYER_MODE}/${pip.objectId}`))
                 .toEqual(["Asked the way"]);
 
@@ -3533,7 +3552,8 @@ describe("helpers", () => {
         function lineTo(who: string, text: string, room: ChatRoomKind = "hub", onSecondFloor: boolean = false):
             {role: string, content: string}
         {
-            const where = ChatSceneWordsUtil.nameWhere({room, roomDesc: "", onSecondFloor, around: [], keepsPost: false});
+            const where = ChatSceneWordsUtil.nameWhere({room, roomDesc: "", onSecondFloor, around: [], keepsPost: false,
+                staysInRoom: false});
             return {role: "user", content: `(${who}, in ${where}) ${text}`};
         }
 
@@ -3667,9 +3687,12 @@ describe("helpers", () => {
             const overMainHub = await ask(LATER_HUB_ID, overhead(inFrontOfEntrance(LATER_HUB_ID, 6)));
 
             expect(claude.requests).toHaveLength(3);
-            expect(aboutPetIn(inGuestRoom)).toContain(whereTold("guestRoom", ROOM_MARK_WORDS.guestRoom));
-            expect(aboutPetIn(inMainHub)).toContain(whereTold("mainHub", ROOM_MARK_WORDS.mainHub));
-            expect(aboutPetIn(overMainHub)).toContain(whereTold("mainHub", ROOM_MARK_WORDS.mainHub, true));
+            // As one that goes along with its human, and never told it stays in its room.
+            expect(aboutPetIn(inGuestRoom)).toContain(whereTold("guestRoom", ROOM_MARK_WORDS.guestRoom, false, false));
+            expect(aboutPetIn(inMainHub)).toContain(whereTold("mainHub", ROOM_MARK_WORDS.mainHub, false, false));
+            expect(aboutPetIn(overMainHub)).toContain(whereTold("mainHub", ROOM_MARK_WORDS.mainHub, true, false));
+            for (const body of [inGuestRoom, inMainHub, overMainHub])
+                expect(aboutPetIn(body)).not.toContain(STAYS_IN_ROOM_NOTE);
             const question = "Rex, where can I build?";
             expect(overMainHub.messages.filter((turn: {role: string}) => turn.role == "user")).toEqual([
                 lineTo("your human", question, "guestRoom"), lineTo("your human", question, "mainHub"),
@@ -4421,6 +4444,8 @@ describe("helpers", () => {
             expect(followedAt! - saidAt!).toBeGreaterThanOrEqual(readTime);
             expect(stateOf()).toMatchObject({action: PetActionEnumMap.Follow, targetId: playerOf(alice.user.id).objectId});
             expect(ownLinesIn(await rememberedOf(alice.user.id), `${FIRST_HUB_ID}/petAAAA1`)).toEqual(["Asked me along"]);
+            // Along within its room alone, which it never leaves.
+            expect(aboutPetIn(claude.requests.at(-1)!.body)).toContain(STAYS_IN_ROOM_NOTE);
         });
 
         it("has a pet the room keeps show the room the face its own answer's FACE line says, as it says it", async () => {

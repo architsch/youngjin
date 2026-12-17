@@ -13,7 +13,7 @@ import ChatSceneUtil, { CHAT_DOOR_TO_WEB_PAGE, CHAT_SCENE_CORNER_WALLS, CHAT_SCE
     CHAT_SCENE_MAX_MOVERS_ELSEWHERE, CHAT_SCENE_MAX_THINGS, CHAT_SCENE_MIN_PLACE_DISTANCE, CHAT_SCENE_NOOK_WALLS,
     CHAT_SCENE_WALL_REACH } from "../../../src/shared/object/util/chatSceneUtil";
 import ChatSceneWordsUtil, { CHAT_SCENE_FAR, CHAT_SCENE_NEARNESS,
-    KEEPS_POST_NOTE } from "../../../src/server/agent/util/chatSceneWordsUtil";
+    KEEPS_POST_NOTE, STAYS_IN_ROOM_NOTE } from "../../../src/server/agent/util/chatSceneWordsUtil";
 import { CHAT_ROOM_KINDS, ChatRoomKind } from "../../../src/server/agent/types/chatRoomKind";
 import HelperRemarkUtil from "../../../src/server/agent/util/helperRemarkUtil";
 import HubRoomUtil from "../../../src/server/room/util/hubRoomUtil";
@@ -609,13 +609,15 @@ describe("the words a reply is told where it is and what is around it in", () =>
         return {distance: 0, floors: 0, ...told};
     }
 
-    // All a reply is told of the moment, in a room a player made unless another kind is given.
+    // All a reply is told of the moment, in a room a player made unless another kind is given, by one that may leave it
+    // (a user's pet) unless it is said to stay.
     function tell(around: ChatSceneSubject[], options: {room?: ChatRoomKind, roomDesc?: string, onSecondFloor?: boolean,
-        keepsPost?: boolean, remembered?: string, doing?: ChatTaskKind, forThem?: boolean} = {}): string
+        keepsPost?: boolean, staysInRoom?: boolean, remembered?: string, doing?: ChatTaskKind, forThem?: boolean} = {}): string
     {
         return ChatSceneWordsUtil.compose(options.remembered ?? "", {room: options.room ?? "players",
             roomDesc: options.roomDesc ?? "", onSecondFloor: options.onSecondFloor ?? false, around,
-            keepsPost: options.keepsPost ?? false}, options.doing, options.forThem ?? false);
+            keepsPost: options.keepsPost ?? false, staysInRoom: options.staysInRoom ?? false}, options.doing,
+            options.forThem ?? false);
     }
 
     // The lines of a text that name something by number.
@@ -783,7 +785,8 @@ describe("the words a reply is told where it is and what is around it in", () =>
             ?.slice(heading.length).trim() ?? "";
         const ownPlace = (room: ChatRoomKind, onSecondFloor: boolean = false) =>
             lineAfter(tell([], {room, onSecondFloor}), OWN_PLACE);
-        const wayToMainHub = (around: ChatSceneSubject[], options: {room?: ChatRoomKind, keepsPost?: boolean} = {}) =>
+        const wayToMainHub = (around: ChatSceneSubject[],
+            options: {room?: ChatRoomKind, keepsPost?: boolean, staysInRoom?: boolean} = {}) =>
             lineAfter(tell(around, options), WAY_TO_MAIN_HUB);
         const mainHubDoor = (told: Partial<ChatSceneSubject> = {}) =>
             subject({objectType: "Door", text: "Main Hub", ...told});
@@ -837,7 +840,8 @@ describe("the words a reply is told where it is and what is around it in", () =>
 
         it("names where it is in a few words, the same for every room of a kind, and of the Main Hub the floor too", () => {
             const nameWhere = (room: ChatRoomKind, onSecondFloor: boolean) =>
-                ChatSceneWordsUtil.nameWhere({room, roomDesc: MAZE_DESC, onSecondFloor, around: [], keepsPost: false});
+                ChatSceneWordsUtil.nameWhere({room, roomDesc: MAZE_DESC, onSecondFloor, around: [], keepsPost: false,
+                    staysInRoom: false});
             expect(new Set(CHAT_ROOM_KINDS.map(room => nameWhere(room, false))).size).toBe(CHAT_ROOM_KINDS.length);
             for (const room of CHAT_ROOM_KINDS)
             {
@@ -872,6 +876,43 @@ describe("the words a reply is told where it is and what is around it in", () =>
             expect(atPost).toContain(wordsAt(2));
             for (const way of [far, atPost])
                 expect(way).toContain("can't lead them there");
+        });
+
+        it("tells one that never leaves its room that it goes through no door, in every kind of room, and to take "
+            + "someone bound for another room as far as the door, or, keeping to its post, to say where it is; and one that "
+            + "goes along with its human nothing of the kind", () => {
+            const whereTold = (options: {room: ChatRoomKind, keepsPost: boolean, staysInRoom?: boolean}) =>
+                tell([], options).split("\n\n")[0];
+            const STAYS = `- ${STAYS_IN_ROOM_NOTE}`;
+            for (const room of CHAT_ROOM_KINDS)
+            {
+                for (const keepsPost of [false, true])
+                {
+                    const going = whereTold({room, keepsPost});
+                    const staying = whereTold({room, keepsPost, staysInRoom: true});
+                    expect(going).not.toContain(STAYS_IN_ROOM_NOTE);
+                    expect(staying.split("\n").filter(line => !line.startsWith(STAYS)).join("\n")).toBe(going);
+                    const toTheDoor = lineAfter(staying, STAYS);
+                    expect(toTheDoor).toMatch(/, and they go on without you\.$/);
+                    expect(toTheDoor.includes("as far as the door")).toBe(!keepsPost);
+                    expect(toTheDoor.includes("where the door")).toBe(keepsPost);
+                }
+            }
+        });
+
+        it("has one that never leaves its room lead someone to the Main Hub's door for them to go through without it, "
+            + "and tell where a door out of its reach is as any other does", () => {
+            const near = [mainHubDoor({distance: 2})];
+            const far = [mainHubDoor({distance: 20, outOfReach: true})];
+            for (const room of CHAT_ROOM_KINDS.filter(room => room != "mainHub"))
+            {
+                expect(wayToMainHub(near, {room, staysInRoom: true}))
+                    .toMatch(/\(DO LEAD 1\), for them to go through without you\.$/);
+                expect(wayToMainHub(near, {room})).toMatch(/\(DO LEAD 1\), for them to go through\.$/);
+                expect(wayToMainHub(far, {room, staysInRoom: true})).toBe(wayToMainHub(far, {room}));
+                expect(wayToMainHub(near, {room, keepsPost: true, staysInRoom: true}))
+                    .toBe(wayToMainHub(near, {room, keepsPost: true}));
+            }
         });
 
         it("tells them to find the door that says Main Hub where it knows of none", () => {

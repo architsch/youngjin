@@ -14,6 +14,7 @@ import PlayerLookUtil from "../../../src/server/agent/util/playerLookUtil";
 import ChatMemoryEdit from "../../../src/server/agent/types/chatMemoryEdit";
 import ChatMemoryView from "../../../src/server/agent/types/chatMemoryView";
 import DBChatMemoryUtil from "../../../src/server/db/util/dbChatMemoryUtil";
+import DBUserUtil from "../../../src/server/db/util/dbUserUtil";
 import DBUserWriteQueueUtil from "../../../src/server/db/util/dbUserWriteQueueUtil";
 import { HELPER_TOLD_EMAIL } from "../../../src/server/system/serverConstants";
 import ServerRoomManager from "../../../src/server/room/serverRoomManager";
@@ -49,7 +50,13 @@ function linesOf(view: ChatMemoryView, mark: "G" | "Y"): string[]
 // What a reply is told of the days the two have talked.
 function meetingsOf(view: ChatMemoryView): string | undefined
 {
-    return view.text.split("\n").find(line => /^You (?:have|first) /.test(line));
+    return /^You (?:have|first) [^.]*\./m.exec(view.text)?.[0];
+}
+
+// What it is told after that to say to someone who asks whether they are known; "" where that is left to it.
+function ifAskedOf(view: ChatMemoryView): string | undefined
+{
+    return /^You (?:have|first) [^.]*\.(.*)$/m.exec(view.text)?.[1].trim();
 }
 
 function told(userID: string, targetKey: string, now: number): Promise<ChatMemoryView>
@@ -272,7 +279,7 @@ describe("chat memory", () => {
                 .toBe("You have never talked with them before today.");
             // An hour on, what the server held of them is long let go, and read from their row again.
             expect(meetingsOf(await reply(alice.user.id, MIRA, NOON + HOUR_IN_MS)))
-                .toBe("You first talked with them today.");
+                .toBe("You first talked with them earlier today.");
             expect(stored(alice.user.id)[MIRA]).toBe(`#1 ${TODAY} ${TODAY}`);
 
             expect(meetingsOf(await reply(alice.user.id, MIRA, NOON + DAY_IN_MS)))
@@ -285,6 +292,47 @@ describe("chat memory", () => {
             // Each helper counts its own.
             expect(meetingsOf(await told(alice.user.id, BO, NOON + 4 * DAY_IN_MS)))
                 .toBe("You have never talked with them before today.");
+        });
+
+        it("has whoever it has answered before told, if they ask, that it remembers them, were it only a moment ago, and "
+            + "a guest nobody here knows that it can't tell who they are until they sign in", async () => {
+            const guest = await connect("Guest-1a2b", UserTypeEnumMap.Guest);
+            const unknown = ifAskedOf(await reply(guest.user.id, MIRA, NOON));
+            expect(unknown).toMatch(/\bsign in\b/);
+            const known = ifAskedOf(await told(guest.user.id, MIRA, NOON + 1000));
+            expect(known).toMatch(/\bremember\b/);
+            expect(known).not.toMatch(/\bsign in\b/);
+            // One they have yet to talk with, who has nothing to know them by.
+            expect(ifAskedOf(await told(guest.user.id, BO, NOON + 1000))).toBe(unknown);
+            // A member, whose account they would be known by, is as new to it as they seem.
+            expect(ifAskedOf(await reply(alice.user.id, MIRA, NOON))).toBe("");
+            expect(ifAskedOf(await told(alice.user.id, MIRA, NOON + 1000))).toBe(known);
+
+            // By what their rows keep, on that day and on any after.
+            for (const later of [NOON + HOUR_IN_MS, NOON + DAY_IN_MS, NOON + 30 * DAY_IN_MS])
+            {
+                ChatMemoryUtil.reset();
+                expect(ifAskedOf(await told(guest.user.id, MIRA, later))).toBe(known);
+                expect(ifAskedOf(await told(alice.user.id, MIRA, later))).toBe(known);
+            }
+        });
+
+        it("has someone it never talked with told, if they ask, that it has heard of them, guest or not, once another "
+            + "has noted something of them for all to share, but for a pet's own human", async () => {
+            const guest = await connect("Guest-1a2b", UserTypeEnumMap.Guest);
+            for (const {user} of [guest, alice])
+            {
+                await reply(user.id, MIRA, NOON, add("general", "Loves jazz"));
+                const byBo = await told(user.id, BO, NOON + 1000);
+                expect(meetingsOf(byBo)).toBe("You have never talked with them before today.");
+                expect(ifAskedOf(byBo)).toMatch(/\bheard of them\b/);
+                expect(ifAskedOf(byBo)).not.toMatch(/\bsign in\b/);
+
+                const askedOfPetOf = async (ownerUserID: string) =>
+                    ifAskedOf(await told(user.id, ChatMemoryUtil.getPetKey(ownerUserID, "petAAAA1"), NOON + 1000));
+                expect(await askedOfPetOf("id-Bob")).toBe(ifAskedOf(byBo));
+                expect(await askedOfPetOf(user.id)).toBe("");
+            }
         });
 
         it("forgets the helper or pet a user talked with longest ago once more of them keep lines of the user than "
@@ -337,6 +385,9 @@ describe("chat memory", () => {
         const isRecordRead = PetRecordUtil.decode(REX_RECORD).some(record => record.identity.name == REX.identity.name);
         const lineOf = (text: string, heading: string): string | undefined =>
             text.split("\n").find(line => line.startsWith(`- ${heading}:`));
+        // What to say to someone who misses a thing of theirs.
+        const signInNoteOf = (text: string): string | undefined =>
+            text.split("\n").find(line => /^- Asked .*\bsign in\b/.test(line));
 
         it("tells a helper their name, account, email address, visits and robot, and a pet all but what names them",
             async () => {
@@ -347,17 +398,18 @@ describe("chat memory", () => {
 
             const named = ChatVisitorUtil.describe(sam.user.id, true);
             expect(lineOf(named, "Name")).toMatch(/^- Name: Sam\b/);
-            expect(lineOf(named, "Account")).toBe("- Account: a member, signed in");
+            expect(lineOf(named, "Account")).toMatch(/^- Account: a member, signed in\b/);
             expect(lineOf(named, "Email")).toBe(HELPER_TOLD_EMAIL ? "- Email: sam@example.com" : undefined);
             expect(lineOf(named, "Visits to the game so far")).toBe("- Visits to the game so far: 7");
             expect(lineOf(named, "Their robot")).toBe("- Their robot: "
                 + PlayerLookUtil.describeInWords(harness.getPlayerObject(sam.user.id)!));
-            expect(lineOf(named, "Their pets")).toBeUndefined();
+            expect(lineOf(named, "Their pets")).toBe("- Their pets: none yet");
 
             const unnamed = ChatVisitorUtil.describe(sam.user.id, false);
             expect(unnamed).not.toContain("Sam");
             expect(unnamed).not.toContain("sam@example.com");
-            expect(unnamed.split("\n")).toEqual(named.split("\n").filter(line => !/^- (?:Name|Email):/.test(line)));
+            expect(unnamed.split("\n")).toEqual(named.split("\n").filter(line => !/^- (?:Name|Email|Their pets):/.test(line))
+                .map(line => line.startsWith("- Account:") ? "- Account: a member, signed in" : line));
             // Told with what is remembered of them, first.
             expect((await told(sam.user.id, MIRA, NOON)).text.startsWith(`${named}\n\n`)).toBe(true);
             expect((await ChatMemoryUtil.open(sam.user.id, MIRA, NOON, false)).text.startsWith(`${unnamed}\n\n`)).toBe(true);
@@ -378,7 +430,7 @@ describe("chat memory", () => {
             + "they are", async () => {
             const guest = await connect("Guest-1a2b", UserTypeEnumMap.Guest);
             const told = ChatVisitorUtil.describe(guest.user.id, true);
-            expect(lineOf(told, "Account")).toBe("- Account: a guest, who has not signed in");
+            expect(lineOf(told, "Account")).toMatch(/^- Account: a guest, who has not signed in\b/);
             expect(lineOf(told, "Email")).toBeUndefined();
             expect(lineOf(told, "Their pets")).toBeUndefined();
             expect(lineOf(told, "Visits to the game so far")).toBe("- Visits to the game so far: 1");
@@ -391,26 +443,106 @@ describe("chat memory", () => {
 
             const admin = await connect("Boss", UserTypeEnumMap.Admin);
             expect(lineOf(ChatVisitorUtil.describe(admin.user.id, true), "Account"))
-                .toBe("- Account: an admin of the game, signed in");
+                .toMatch(/^- Account: an admin of the game, signed in\b/);
             const agent = await connect("Robo", UserTypeEnumMap.Agent);
             expect(lineOf(ChatVisitorUtil.describe(agent.user.id, true), "Account"))
-                .toBe("- Account: an AI agent, not a person");
+                .toMatch(/^- Account: an AI agent, not a person\b/);
+        });
+
+        it("tells a helper what signing in is for of a guest alone, and of anyone else never to send them to do it, but to "
+            + "ask what is missing, and tells a pet no more than the kind of account", async () => {
+            const guest = await connect("Guest-1a2b", UserTypeEnumMap.Guest);
+            const ofGuest = lineOf(ChatVisitorUtil.describe(guest.user.id, true), "Account");
+            expect(ofGuest).toMatch(/\bpet\b.*\bmust sign in\b.*\blook\b.*\bdollars\b/);
+            expect(ofGuest).not.toMatch(/\bnever\b/i);
+            expect(lineOf(ChatVisitorUtil.describe(guest.user.id, false), "Account"))
+                .toBe("- Account: a guest, who has not signed in");
+
+            const boss = await connect("Boss", UserTypeEnumMap.Admin);
+            const robo = await connect("Robo", UserTypeEnumMap.Agent);
+            for (const [{user}, kind] of [[alice, "a member, signed in"], [boss, "an admin of the game, signed in"],
+                [robo, "an AI agent, not a person"]] as const)
+            {
+                const toHelper = ChatVisitorUtil.describe(user.id, true);
+                expect(lineOf(toHelper, "Account")).toMatch(/\bnever tell them to sign in\b.*\bask what is missing\b/);
+                expect(toHelper).not.toMatch(/\bmust sign in\b/);
+                expect(lineOf(ChatVisitorUtil.describe(user.id, false), "Account")).toBe(`- Account: ${kind}`);
+            }
+        });
+
+        it("tells a helper of a member and an agent with no pet that they have none yet, and of an admin that theirs are the "
+            + "rooms', but nothing of a guest's, nor where what their row keeps of them isn't known, and a pet of nobody's",
+            async () => {
+            const petsOf = (userID: string) => lineOf(ChatVisitorUtil.describe(userID, true), "Their pets");
+            const robo = await connect("Robo", UserTypeEnumMap.Agent);
+            const boss = await connect("Boss", UserTypeEnumMap.Admin);
+            const guest = await connect("Guest-1a2b", UserTypeEnumMap.Guest);
+            expect(petsOf(alice.user.id)).toBe("- Their pets: none yet");
+            expect(petsOf(robo.user.id)).toBe("- Their pets: none yet");
+            expect(petsOf(boss.user.id)).toMatch(/^- Their pets: none, .*\broom\b/);
+            expect(petsOf(guest.user.id)).toBeUndefined();
+            for (const {user} of [alice, robo, boss, guest])
+                expect(lineOf(ChatVisitorUtil.describe(user.id, false), "Their pets")).toBeUndefined();
+
+            // In no room, as in a single-player one: the server holds no player of theirs.
+            const alone = harness.connectUser({id: "id-Nora", userName: "Nora", userType: UserTypeEnumMap.Member,
+                playerMetadata: {[ObjectMetadataKeyEnumMap.Pets]: REX_RECORD}});
+            expect(petsOf(alone.user.id)).toBeUndefined();
+            // In one, though their row couldn't be read.
+            vi.mocked(DBUserUtil.lookUpUserById).mockResolvedValue({success: false, data: []} as any);
+            await harness.joinRoom(alone, HUB_ID);
+            vi.mocked(DBUserUtil.lookUpUserById).mockRestore();
+            expect(harness.getPlayerObject(alone.user.id)).toBeDefined();
+            expect(petsOf(alone.user.id)).toBeUndefined();
+        });
+
+        it("has a guest who asks where their pet or their money is told to sign in to see it, by a helper and a pet "
+            + "alike, and nobody else", async () => {
+            const guest = await connect("Guest-1a2b", UserTypeEnumMap.Guest);
+            const others = [alice, await connect("Boss", UserTypeEnumMap.Admin),
+                await connect("Robo", UserTypeEnumMap.Agent)];
+            for (const named of [true, false])
+            {
+                expect(signInNoteOf(ChatVisitorUtil.describe(guest.user.id, named))).toMatch(/\bpet\b.*\bmoney\b/);
+                for (const {user} of others)
+                    expect(signInNoteOf(ChatVisitorUtil.describe(user.id, named))).toBeUndefined();
+            }
+        });
+
+        it.skipIf(!isRecordRead)("tells of the pet a guest has here, with nothing about signing in to see it or to be "
+            + "known", async () => {
+            const guest = await connect("Guest-1a2b", UserTypeEnumMap.Guest,
+                {[ObjectMetadataKeyEnumMap.Pets]: REX_RECORD});
+            for (const named of [true, false])
+            {
+                const who = ChatVisitorUtil.describe(guest.user.id, named);
+                expect(lineOf(who, "Their pets")).toBe(`- Their pets: ${REX.identity.name}`);
+                expect(signInNoteOf(who)).toBeUndefined();
+            }
+            for (const key of [MIRA, ChatMemoryUtil.getPetKey(guest.user.id, REX.petId)])
+                expect(ifAskedOf(await told(guest.user.id, key, NOON))).toBe("");
         });
 
         it("is read anew for each reply, so a guest who has just signed in and a look just changed are told as they "
             + "now are, with what was remembered of them before", async () => {
             const guest = await connect("Guest-1a2b", UserTypeEnumMap.Guest);
-            await reply(guest.user.id, MIRA, NOON, add("general", "Loves jazz"));
+            await reply(guest.user.id, MIRA, NOON, add("target", "Drives a bus"));
             const before = await told(guest.user.id, MIRA, NOON + 1000);
-            expect(lineOf(before.text, "Account")).toBe("- Account: a guest, who has not signed in");
+            expect(lineOf(before.text, "Account")).toMatch(/^- Account: a guest, who has not signed in\b/);
+            expect(lineOf(before.text, "Their pets")).toBeUndefined();
+            expect(signInNoteOf(before.text)).toBeDefined();
+            expect(ifAskedOf(await told(guest.user.id, BO, NOON + 1000))).toMatch(/\bsign in\b/);
 
             // Signed in: the same user, by the same id, now a member with a name and an address (see UserSignInUtil).
             Object.assign(guest.user, {userType: UserTypeEnumMap.Member, userName: "Sam", email: "sam@example.com"});
             const signedIn = await told(guest.user.id, MIRA, NOON + 2000);
             expect(lineOf(signedIn.text, "Name")).toMatch(/^- Name: Sam\b/);
-            expect(lineOf(signedIn.text, "Account")).toBe("- Account: a member, signed in");
+            expect(lineOf(signedIn.text, "Account")).toMatch(/^- Account: a member, signed in\b/);
+            expect(lineOf(signedIn.text, "Their pets")).toBe("- Their pets: none yet");
             expect(lineOf(signedIn.text, "Email")).toBe(HELPER_TOLD_EMAIL ? "- Email: sam@example.com" : undefined);
-            expect(linesOf(signedIn, "G")).toEqual(["Loves jazz"]);
+            expect(linesOf(signedIn, "Y")).toEqual(["Drives a bus"]);
+            expect(signInNoteOf(signedIn.text)).toBeUndefined();
+            expect(ifAskedOf(await told(guest.user.id, BO, NOON + 2000))).toBe("");
 
             // A new look, as their browser sets it.
             const player = harness.getPlayerObject(guest.user.id)!;

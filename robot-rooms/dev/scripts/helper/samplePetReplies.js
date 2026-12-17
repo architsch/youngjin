@@ -7,13 +7,14 @@
 // their key from the environment, or else from Secret Manager, as the dev server gets it (see
 // docs/devOps/local_dev.md):
 //
-//   node dev/scripts/helper/samplePetReplies.js [--pet=grumpy] [--line="do you like me?"]... [--stranger] [--room]
-//       [--amid=fight] [--do] [--memory] [--in=hub] [--then=mainHub]... [--desc="A maze"] [--hubDoor=far]
+//   node dev/scripts/helper/samplePetReplies.js [--pet=grumpy] [--line="do you like me?"]... [--stranger] [--guest]
+//       [--room] [--amid=fight] [--do] [--memory] [--in=hub] [--then=mainHub]... [--desc="A maze"] [--hubDoor=far]
 //       [--mazeDesc="A maze"] [--secondFloor] [--general="Likes trains"]... [--own="Was rude to me"]... [--told] [--raw]
 //
-// Each --line replaces the default lines; each pet hears them in turn, as one conversation, from its own human, or with
-// --stranger from someone else. With --room each is a pet the room keeps instead, which is nobody's, kept at the health
-// and the charge nearest its state: it hears them from the admin who generated it, or with --stranger from someone else.
+// Each --line replaces the default lines; each pet hears them in turn, as one conversation, from its own human, or from
+// someone else: with --stranger a member, with --guest a guest, whom the game has named. With --room each is a pet the
+// room keeps instead, which is nobody's, kept at the health and the charge nearest its state: it hears them from the
+// admin who generated it, or likewise from someone else.
 // --amid=fight, fright or woken has each one that has broken off a fight or a fright to answer, or just woken to, as
 // it shows once it has turned to the speaker (see PetUpset), with the need behind it at its height.
 // --do asks it to go places and keep to people instead, and --memory tells it things on one day and asks after them on
@@ -77,6 +78,7 @@ const AMIDST = {
 const ROOM_ID = "sample-room";
 const OWNER = {userID: "sample-owner", name: "Sam", isAgent: false};
 const STRANGER = {userID: "sample-stranger", name: "Bo", isAgent: false};
+const GUEST = {userID: "sample-guest", name: "Guest-4821", isAgent: false};
 const MOOD_FACES = {"1": "glad", "0": "plain", "-1": "sad"};
 
 async function main()
@@ -87,7 +89,7 @@ async function main()
     const given = flag => args.filter(arg => arg.startsWith(`--${flag}=`)).map(arg => arg.slice(flag.length + 3));
     const talks = given("line").length > 0 ? [given("line")] : args.includes("--memory") ? MEMORY_LINES
         : [args.includes("--do") ? DO_LINES : DEFAULT_LINES];
-    const speaker = args.includes("--stranger") ? STRANGER : OWNER;
+    const speaker = args.includes("--guest") ? GUEST : args.includes("--stranger") ? STRANGER : OWNER;
     const keptByRoom = args.includes("--room");
     const amidName = given("amid")[0];
     const amid = AMIDST[amidName];
@@ -100,21 +102,24 @@ export { default as PetIdentityUtil, PET_FIXED_HEALTHS, PET_FIXED_ENERGIES, PET_
     from "./src/shared/object/util/petIdentityUtil";
 export { ColorPaletteMap } from "./src/shared/math/maps/colorPaletteMap";
 export { default as PetNeedsUtil } from "./src/shared/object/util/petNeedsUtil";
+export { default as PetRecordUtil } from "./src/shared/object/util/petRecordUtil";
 export { default as PetShownStateUtil } from "./src/shared/object/util/petShownStateUtil";
 export { default as EncodableByteString } from "./src/shared/networking/types/encodableByteString";
 export { ObjectMetadataKeyEnumMap } from "./src/shared/object/types/objectMetadataKey";
 export { PetActionEnumMap } from "./src/shared/object/types/petAction";
 export { PetUpsetEnumMap } from "./src/shared/object/types/petUpset";`);
     const rows = standIn(m, {
-        [OWNER.userID]: {userName: OWNER.name, email: "sam@example.com", loginCount: 12, userType: m.UserTypeEnumMap.Member},
+        [OWNER.userID]: {userName: OWNER.name, email: "sam@example.com", loginCount: 12,
+            userType: keptByRoom ? m.UserTypeEnumMap.Admin : m.UserTypeEnumMap.Member},
         [STRANGER.userID]: {userName: STRANGER.name, email: "", loginCount: 3, userType: m.UserTypeEnumMap.Member},
+        [GUEST.userID]: {userName: GUEST.name, email: "", loginCount: 1, userType: m.UserTypeEnumMap.Guest},
     });
     const onSecondFloor = args.includes("--secondFloor");
     const rooms = [args, ...given("then").map(kind => [`--in=${kind}`])].map(roomArgs => {
         const room = roomKindOf(m, roomArgs);
         const entries = makeScene(m, {room, hubDoor: hubDoorOf(roomArgs, room), mazeDesc: mazeDescOf(args), onSecondFloor});
         return {entries, setting: {room, roomDesc: roomDescOf(m, roomArgs, room), onSecondFloor,
-            around: entries.map(entry => entry.subject), keepsPost: false}};
+            around: entries.map(entry => entry.subject), keepsPost: false, staysInRoom: keptByRoom}};
     });
     const petTypeIndex = m.ObjectTypeConfigMap.getIndexByType(keptByRoom ? "ServerPet" : "Pet");
     // The level (from 1) of the kept values nearest one, for a pet the room keeps; none (0) for any other.
@@ -138,8 +143,16 @@ export { PetUpsetEnumMap } from "./src/shared/object/types/petUpset";`);
                 [m.ObjectMetadataKeyEnumMap.PetIdentity]: new m.EncodableByteString(identity),
                 [m.ObjectMetadataKeyEnumMap.PetState]: new m.EncodableByteString(shown),
             });
+        // Its human is told of as having it, as their record lists it; a pet the room keeps is in nobody's.
+        if (!keptByRoom)
+        {
+            m.ServerUserManager.getPlayerObject(OWNER.userID).metadata[m.ObjectMetadataKeyEnumMap.Pets] =
+                new m.EncodableByteString(m.PetRecordUtil.encode([{petId: "samplePt", needs,
+                    identity: m.PetIdentityUtil.decode(identity)}]));
+        }
         // As the server keys what a pet remembers (see PetChatUtil).
-        const memoryKey = keptByRoom ? `${ROOM_ID}/${pet.objectId}` : `pet/${OWNER.userID}/${pet.objectId}`;
+        const memoryKey = keptByRoom ? `${ROOM_ID}/${pet.objectId}`
+            : m.ChatMemoryUtil.getPetKey(OWNER.userID, pet.objectId);
         rows[speaker.userID] = {
             ...(given("general").length > 0 ? {[m.CHAT_MEMORY_GENERAL_KEY]: given("general").join("\n")} : {}),
             ...(given("own").length > 0 ? {[memoryKey]: given("own").join("\n")} : {}),
