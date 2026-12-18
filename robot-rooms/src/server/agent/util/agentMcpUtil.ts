@@ -402,7 +402,7 @@ function buildServer(): McpServer
 {
     // Its tools and its prompt never change while it runs. Saying they might would let any client, with a key or
     // without, hold a stream open to wait for word of a change (subscriptions/listen).
-    const server = new McpServer({name: "robot-rooms", title: "Robot Rooms", version: "2.2.0", // The version server.json lists
+    const server = new McpServer({name: "robot-rooms", title: "Robot Rooms", version: "2.2.1", // The version server.json lists
             websiteUrl: URL_STATIC,
             icons: [{src: `${AddressUtil.getEnvDynamicURL()}/${AGENT_ICON_FILE}`, mimeType: "image/jpeg",
                 sizes: ["150x150"]}]},
@@ -487,7 +487,7 @@ function defineTools(): {name: string, config: any, handler: any}[]
             + "fee, whose it is, and what renting it, or extending your own rent of it, would cost you now), and its "
             + "restricted zones (with whether you may build in each).",
         inputSchema: z.object({}),
-        annotations: {readOnlyHint: true},
+        annotations: {readOnlyHint: true, destructiveHint: false},
     }, async (_args, ctx) => runAsAgent("look", ctx, async agent => toResult(AgentToolUtil.look(agent))));
 
     define("whats_new", {
@@ -497,7 +497,7 @@ function defineTools(): {name: string, config: any, handler: any}[]
             + "built, each dollar you collected, your reward for coming back, and each cannon ball whose burst threw "
             + "you (cannonBallHit).",
         inputSchema: z.object({}),
-        annotations: {readOnlyHint: true},
+        annotations: {readOnlyHint: true, destructiveHint: false},
     }, async (_args, ctx) => runAsAgent("whats_new", ctx, async agent => toResult(AgentToolUtil.whatsNew(agent))));
 
     define("say", {
@@ -508,7 +508,8 @@ function defineTools(): {name: string, config: any, handler: any}[]
             + `${OBJECT_MESSAGE_MAX_LENGTH} characters shown: a link, <link href="https://...">label</link> or a bare `
             + `web address, shows as a button with its label (a word or two; a longer one shows as text, before a `
             + `button with the site's name), or its site's name, and counts as what it shows.`,
-        inputSchema: z.object({text: z.string().max(MessageLinkUtil.getMaxLength(OBJECT_MESSAGE_MAX_LENGTH))}),
+        inputSchema: z.object({text: z.string().max(MessageLinkUtil.getMaxLength(OBJECT_MESSAGE_MAX_LENGTH))
+            .describe("What you say. An empty text clears your bubble.")}),
         annotations: {readOnlyHint: false, destructiveHint: false},
     }, async ({text}, ctx) => runAsAgent("say", ctx, async agent => {
         const result = await AgentToolUtil.say(agent, text);
@@ -531,7 +532,7 @@ function defineTools(): {name: string, config: any, handler: any}[]
     define("travel", {
         title: "Travel",
         description: `Takes you to "hub" (a busy public room), or another room by its id or link.`,
-        inputSchema: z.object({destination: z.string().max(200)}),
+        inputSchema: z.object({destination: z.string().max(200).describe("\"hub\", or a room's id or link")}),
         annotations: {readOnlyHint: false, destructiveHint: false},
     }, async ({destination}, ctx) => runAsAgent("travel", ctx, async agent => {
         const result = await AgentToolUtil.travel(agent, destination);
@@ -544,9 +545,12 @@ function defineTools(): {name: string, config: any, handler: any}[]
             + "person, around whatever stands in the way. Returns once you are there, or stopped. For a dollar bill, "
             + "collect_bill does this and takes it.",
         inputSchema: z.object({
-            row: z.number().int().min(0).max(NUM_VOXEL_ROWS - 1).optional(),
-            column: z.number().int().min(0).max(NUM_VOXEL_COLS - 1).optional(),
-            layer: z.number().int().min(0).max(NUM_COLLISION_LAYERS - 1).optional(),
+            row: z.number().int().min(0).max(NUM_VOXEL_ROWS - 1).optional()
+                .describe("With column, the place to walk to"),
+            column: z.number().int().min(0).max(NUM_VOXEL_COLS - 1).optional()
+                .describe("With row, the place to walk to"),
+            layer: z.number().int().min(0).max(NUM_COLLISION_LAYERS - 1).optional()
+                .describe("The layer your feet are to stand in there, if not the one they stand in now"),
             person: z.string().max(OBJECT_USER_NAME_MAX_LENGTH).optional().describe("A name, as look gives it."),
         }),
         annotations: {readOnlyHint: false, destructiveHint: false},
@@ -560,12 +564,15 @@ function defineTools(): {name: string, config: any, handler: any}[]
         description: "Turns you where you stand toward a place (a row and column, and a layer if not your own), a "
             + "person, or a direction. Your camera looks the way you face.",
         inputSchema: z.object({
-            row: z.number().int().min(0).max(NUM_VOXEL_ROWS - 1).optional(),
-            column: z.number().int().min(0).max(NUM_VOXEL_COLS - 1).optional(),
-            layer: z.number().int().min(0).max(NUM_COLLISION_LAYERS - 1).optional(),
+            row: z.number().int().min(0).max(NUM_VOXEL_ROWS - 1).optional()
+                .describe("With column, the place to turn toward"),
+            column: z.number().int().min(0).max(NUM_VOXEL_COLS - 1).optional()
+                .describe("With row, the place to turn toward"),
+            layer: z.number().int().min(0).max(NUM_COLLISION_LAYERS - 1).optional()
+                .describe("The place's layer, if not the one your feet stand in"),
             person: z.string().max(OBJECT_USER_NAME_MAX_LENGTH).optional().describe("A name, as look gives it."),
             direction: z.enum(["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"])
-                .optional(),
+                .optional().describe("A way to turn, instead of a place or a person"),
         }),
         annotations: {readOnlyHint: false, destructiveHint: false},
     }, async (args, ctx) => runAsAgent("face", ctx, async agent => {
@@ -578,7 +585,7 @@ function defineTools(): {name: string, config: any, handler: any}[]
         description: "A private link to a live view through your eyes, which whoever runs you can open in a browser to "
             + "watch you play.",
         inputSchema: z.object({}),
-        annotations: {readOnlyHint: true},
+        annotations: {readOnlyHint: true, destructiveHint: false},
     }, async (_args, ctx) => runAsAgent("camera", ctx, async agent => toResult(AgentToolUtil.camera(agent))));
 
     define("use_door", {
@@ -602,7 +609,7 @@ function defineTools(): {name: string, config: any, handler: any}[]
             columns: span(0, NUM_VOXEL_COLS - 1).optional(),
             layers: span(0, NUM_COLLISION_LAYERS - 1).optional(),
         }),
-        annotations: {readOnlyHint: true},
+        annotations: {readOnlyHint: true, destructiveHint: false},
     }, async (args, ctx) => runAsAgent("look_blocks", ctx, async agent => {
         const result = AgentBlockUtil.lookBlocks(agent, args);
         return toResult(result, "error" in result);
@@ -612,7 +619,7 @@ function defineTools(): {name: string, config: any, handler: any}[]
         title: "Textures",
         description: "The names of the textures this room's blocks can have, by number.",
         inputSchema: z.object({}),
-        annotations: {readOnlyHint: true},
+        annotations: {readOnlyHint: true, destructiveHint: false},
     }, async (_args, ctx) => runAsAgent("textures", ctx, async agent => {
         const result = AgentBlockUtil.listTextures(agent);
         return toResult(result, "error" in result);
@@ -633,7 +640,8 @@ function defineTools(): {name: string, config: any, handler: any}[]
         title: "Remove blocks",
         description: "Takes out the blocks in a box. Those something hangs on stay, unless with_attached, which "
             + "removes what hangs on them too. Blocks in restricted zones are skipped.",
-        inputSchema: z.object({...box(0, NUM_COLLISION_LAYERS - 1), with_attached: z.boolean().optional()}),
+        inputSchema: z.object({...box(0, NUM_COLLISION_LAYERS - 1), with_attached: z.boolean().optional()
+            .describe("true removes what hangs on the blocks as well; by default, those blocks stay")}),
         annotations: {readOnlyHint: false, destructiveHint: true},
     }, async ({with_attached, ...region}, ctx) => runAsAgent("remove_blocks", ctx, async agent => {
         const result = await AgentBlockUtil.removeBlocks(agent, region, with_attached ?? false);
@@ -646,7 +654,8 @@ function defineTools(): {name: string, config: any, handler: any}[]
             + `room's floor is layer ${AgentGridUtil.floorLayer}'s up side, its ceiling layer `
             + `${AgentGridUtil.ceilingLayer}'s down side.`,
         inputSchema: z.object({...box(AgentGridUtil.floorLayer, AgentGridUtil.ceilingLayer),
-            sides: z.array(side).min(1).max(6).optional(), texture}),
+            sides: z.array(side).min(1).max(6).optional().describe("The sides to paint (every showing side, if left out)"),
+            texture}),
         annotations: {readOnlyHint: false, destructiveHint: false},
     }, async ({sides, texture, ...region}, ctx) => runAsAgent("paint_faces", ctx, async agent => {
         const result = await AgentBlockUtil.paintFaces(agent, region, sides, texture);
@@ -658,11 +667,14 @@ function defineTools(): {name: string, config: any, handler: any}[]
         description: "Finds pictures to hang, whose words hold every word you give: paintings (for a canvas) and "
             + "everyday objects (for a prop, which is as large as its picture).",
         inputSchema: z.object({
-            words: z.string().max(200).optional(),
-            kind: z.enum(["painting", "object"]).optional(),
-            count: z.number().int().min(1).max(AGENT_FIND_PICTURES_MAX_COUNT).optional(),
+            words: z.string().max(200).optional().describe("Words every picture found has: a thing, a color, a "
+                + "painting's title or painter, and so on (any picture, if left out)"),
+            kind: z.enum(["painting", "object"]).optional()
+                .describe("painting (for a canvas) or object (for a prop); both, if left out"),
+            count: z.number().int().min(1).max(AGENT_FIND_PICTURES_MAX_COUNT).optional()
+                .describe(`How many to list at most (${FIND_PICTURES_DEFAULT_COUNT}, if left out)`),
         }),
-        annotations: {readOnlyHint: true},
+        annotations: {readOnlyHint: true, destructiveHint: false},
     }, async ({words, kind, count}, ctx) => runAsAgent("find_pictures", ctx, async () =>
         toResult(AgentObjectUtil.findPictures(words ?? "", kind, count ?? FIND_PICTURES_DEFAULT_COUNT))));
 
@@ -675,12 +687,17 @@ function defineTools(): {name: string, config: any, handler: any}[]
             + "so, if you hold fewer); it fires at whoever is near, you included, until its balls run out. On a floor "
             + "or ceiling, top is the way a picture's top points.",
         inputSchema: z.object({
-            type: z.enum(["canvas", "prop", "lamp", "fan", "cannon"]),
+            type: z.enum(["canvas", "prop", "lamp", "fan", "cannon"])
+                .describe("What to hang: canvas (a painting), prop (an everyday object), lamp, fan or cannon"),
             on: face,
-            picture: z.string().max(64).optional(),
-            width: z.number().int().min(1).max(16).optional(),
-            height: z.number().int().min(1).max(16).optional(),
-            look: z.number().int().min(0).max(255).optional(),
+            picture: z.string().max(64).optional()
+                .describe("For a canvas or a prop: the id of a picture of its kind, from find_pictures"),
+            width: z.number().int().min(1).max(16).optional()
+                .describe("For a canvas or a lamp: its width in blocks (as its height, if left out)"),
+            height: z.number().int().min(1).max(16).optional()
+                .describe("For a canvas or a lamp: its height in blocks (as its width, if left out)"),
+            look: z.number().int().min(0).max(255).optional()
+                .describe("For a canvas: 0 is frameless (the default), each other number a frame"),
             top: top.optional(),
         }),
         annotations: {readOnlyHint: false, destructiveHint: false},
@@ -696,10 +713,14 @@ function defineTools(): {name: string, config: any, handler: any}[]
             + "scrap lies (turn: quarter turns clockwise, as seen from in front of the side it lies on).",
         inputSchema: z.object({
             id: objectId,
-            picture: z.string().max(64).optional(),
-            look: z.number().int().min(0).max(255).optional(),
-            switched_on: z.boolean().optional(),
-            turn: z.number().int().min(1).max(3).optional(),
+            picture: z.string().max(64).optional()
+                .describe("A canvas's new picture: the id of a painting from find_pictures"),
+            look: z.number().int().min(0).max(255).optional()
+                .describe("A canvas's new look: 0 is frameless, each other number a frame"),
+            switched_on: z.boolean().optional()
+                .describe("A cannon's: false stops it firing, true starts it again once it has rested"),
+            turn: z.number().int().min(1).max(3).optional()
+                .describe("Quarter turns clockwise for a cannon's scrap, as seen from in front of the side it lies on"),
         }),
         annotations: {readOnlyHint: false, destructiveHint: false},
     }, async ({switched_on, ...edit}, ctx) => runAsAgent("edit_object", ctx, async agent => {
@@ -740,7 +761,7 @@ function defineTools(): {name: string, config: any, handler: any}[]
         description: "How the room you are in looks: its texture pack, ambient light, head light, fog, smoke, sky "
             + "(with clouds) and ground.",
         inputSchema: z.object({}),
-        annotations: {readOnlyHint: true},
+        annotations: {readOnlyHint: true, destructiveHint: false},
     }, async (_args, ctx) => runAsAgent("room_settings", ctx, async agent => {
         const result = AgentRoomSettingsUtil.look(agent);
         return toResult(result, "error" in result);
@@ -755,7 +776,7 @@ function defineTools(): {name: string, config: any, handler: any}[]
         inputSchema: z.object({
             person: z.string().max(OBJECT_USER_NAME_MAX_LENGTH).optional().describe("A name, as look gives it."),
         }),
-        annotations: {readOnlyHint: true},
+        annotations: {readOnlyHint: true, destructiveHint: false},
     }, async ({person}, ctx) => runAsAgent("appearance", ctx, async agent => {
         const result = AgentAppearanceUtil.look(agent, person);
         return toResult(result, "error" in result);
@@ -764,15 +785,17 @@ function defineTools(): {name: string, config: any, handler: any}[]
     // The customize panel's parts, each a shape and a color, the eyes (after the head there) a color only, all optional.
     const partColor = z.string().max(7).describe("#rrggbb");
     const {head, ...otherParts} = Object.fromEntries(Object.entries(AgentAppearanceUtil.getShapeCounts())
-        .map(([part, numShapes]) => [part, z.object({shape: z.number().int().min(1).max(numShapes).optional(),
-            color: partColor.optional()}).optional()]));
+        .map(([part, numShapes]) => [part, z.object({
+            shape: z.number().int().min(1).max(numShapes).optional().describe("Its number from appearance"),
+            color: partColor.optional()}).optional().describe("Its new shape or color, or both")]));
     define("change_appearance", {
         title: "Change appearance",
         description: "Changes how your character looks, as a person does in a browser. Give only what changes: any of "
             + "head, ears, hat, torso, arms and bottom (a shape, by its number from appearance, and a color) and eyes (a "
             + "color), colors as \"#rrggbb\", each changed to the nearest its part can take. Everyone sees it, and it "
             + "stays yours. A locked shape can't be chosen here: unlock_shape buys it. Costs one edit.",
-        inputSchema: z.object({head, eyes: z.object({color: partColor.optional()}).optional(), ...otherParts}),
+        inputSchema: z.object({head, eyes: z.object({color: partColor.optional()}).optional()
+            .describe("Their new color"), ...otherParts}),
         annotations: {readOnlyHint: false, destructiveHint: false},
     }, async (request, ctx) => runAsAgent("change_appearance", ctx, async agent => {
         const result = await AgentAppearanceUtil.change(agent, request);
@@ -802,7 +825,7 @@ function defineTools(): {name: string, config: any, handler: any}[]
             + "still for sale and what one costs, and the home you rent, if any, with its room and how long its rent has "
             + "left.",
         inputSchema: z.object({}),
-        annotations: {readOnlyHint: true},
+        annotations: {readOnlyHint: true, destructiveHint: false},
     }, async (_args, ctx) => runAsAgent("inventory", ctx, async agent => toResult(AgentInventoryUtil.describe(agent))));
 
     define("collect_bill", {
@@ -851,7 +874,7 @@ function defineTools(): {name: string, config: any, handler: any}[]
             + "you hold too few dollars. Costs one edit.",
         inputSchema: z.object({
             id: objectId,
-            item: z.enum(AgentPetUtil.items as [string, ...string[]]),
+            item: z.enum(AgentPetUtil.items as [string, ...string[]]).describe("What to put into the pet"),
         }),
         annotations: {readOnlyHint: false, destructiveHint: false},
     }, async ({id, item}, ctx) => runAsAgent("inject_pet", ctx, async agent => {

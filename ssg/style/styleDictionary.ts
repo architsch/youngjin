@@ -772,6 +772,34 @@ a:active {
 	filter: brightness(0.85) ${image_button_glow};
 	transform: translateY(0.4vmin) scale(0.95);
 }
+/* Small, grey and faint, so as not to draw the eye; each comes back to its own colors when pointed at. */
+.fullscreenPanel > .listingLinks {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.6em 1.2em;
+	margin-top: 3em;
+	margin-bottom: 0;
+	font-size: ${(font_px_min * fontScaleFactor_px * 0.8).toFixed(2)}px;
+}
+.fullscreenPanel > .listingLinks + p {
+	margin-top: 0.8em;
+}
+.listingLinks a {
+	opacity: 0.35;
+	filter: grayscale(1);
+	text-decoration: none;
+	transition: opacity 0.15s ease-out, filter 0.15s ease-out;
+}
+.listingLinks a:hover, .listingLinks a:focus-visible {
+	opacity: 1;
+	filter: none;
+}
+.listingLinks img {
+	display: block;
+	height: 20px;
+	width: auto;
+}
 
 @media (orientation: landscape) {
 	${stylesForOrientation(true)}

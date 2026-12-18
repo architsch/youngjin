@@ -8,4 +8,7 @@ export default interface GameEntry
     lastmod: string;
     // The picture a link to the game's page is previewed with, in place of the site's (a path under the site's root).
     shareImage?: { path: string, width: number, height: number, alt: string };
+    // Links to listings the game is on, at the foot of its page, to the addresses each listing gives (some check for
+    // theirs there): a badge where an image is named (its own size, for its proportions), else a line of text.
+    listingLinks?: { href: string, text: string, image?: { url: string, width: number, height: number } }[];
 }

@@ -3667,13 +3667,16 @@ describe("AI agents", () => {
                     "place_blocks", "register", "remove_blocks", "remove_object", "rent_home", "room_settings", "say",
                     "sell_pet",
                     "textures", "travel", "typing", "unlock_shape", "use_door", "walk_to", "whats_new"]);
-                // A connector directory lists a tool by its title, and asks whether it only reads or may destroy.
+                // A connector directory lists a tool by its title, and asks whether it only reads and whether it may
+                // destroy (both, where its name could read either way); directories grade it by what each argument says.
                 for (const tool of listed)
                 {
                     expect(tool.title, tool.name).toBeTruthy();
                     expect(tool.annotations?.title, tool.name).toBe(tool.title);
-                    expect(tool.annotations?.readOnlyHint === true || tool.annotations?.destructiveHint !== undefined,
-                        tool.name).toBe(true);
+                    expect([typeof tool.annotations?.readOnlyHint, typeof tool.annotations?.destructiveHint], tool.name)
+                        .toEqual(["boolean", "boolean"]);
+                    for (const [argument, schema] of Object.entries(tool.inputSchema.properties ?? {}))
+                        expect((schema as {description?: string}).description, `${tool.name}.${argument}`).toBeTruthy();
                 }
                 expect(new Set(listed.map(tool => tool.title)).size).toBe(listed.length);
                 expect(client.getInstructions()).toContain("Authorization: Bearer <key>");

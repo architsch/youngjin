@@ -1,0 +1,9 @@
+# GameDevDB
+
+| Sent | Destination | Ref tag | Post URL |
+|---|---|---|---|
+| — | the game's page | `gamedevdb` | — |
+
+Found 2026-12-18 (registry: 83 games, each reviewed by a person, free). Its submit form (`gamedevdb.com/submit`): the game's link, its name, its use of AI (None, AI-assisted, Generative AI, Licensed generative AI), a description and genre, then "Sign in to submit" (Google, or a link by email). "On your own website, add our badge to confirm the listing" (`gamedevdb.com/badge`: a "Featured on GameDevDB" image linking to its home page). On 2026-12-18, at his standing request of that day, the form was opened in a tab of his Chrome with the game's page filled in as its link (`?ref=gamedevdb`, 200 to the bot link check). His: the sign-in (a new account), the AI-use answer, and the badge on the game's page; then the assistant fills the rest for his yes. `prepared` until he says it went out.
+
+Later on 12-18, once he had signed in: the form completed in his tab (the name, "Generative AI" for its use of AI, his approved one-line description, Sandbox, Free, Browser, ThingsPool as its maker) and "Save and get badge" clicked: "Robot Rooms is saved as a draft. Add the badge to your website, then verify the page below to send your game for review." Its dark badge placed at the foot of the game's page in the tree, at his word ("put the necessary badges"), small, grey and faint at his wish. Once the site is published, "Verify badge" with the game's page sends it to its reviewers, and it is `posted`.

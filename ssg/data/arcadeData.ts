@@ -17,6 +17,22 @@ export const ArcadeData: {
                 alt: "A fully immersive 3D sandbox metaverse of Robot Rooms, which includes interactive 3D chat rooms, "
                     + "digital art exhibition areas, customizable avatars, and real-time multiplayer gameplay experience.",
             },
+            listingLinks: [
+                {
+                    href: "https://foundplay.io/games/robot-rooms?utm_source=badge",
+                    text: "Play Robot Rooms on Foundplay",
+                    image: { url: "https://foundplay.io/badge/robot-rooms.svg?style=verified", width: 253, height: 32 },
+                },
+                {
+                    href: "https://gamedevdb.com/tools/robot-rooms?ref=badge",
+                    text: "Robot Rooms on GameDevDB",
+                    image: { url: "https://gamedevdb.com/tools/robot-rooms/badge.svg?theme=dark&height=40", width: 166, height: 40 },
+                },
+                {
+                    href: "https://randomwebgame.com/",
+                    text: "Play a random web game",
+                },
+            ],
         },
         {
             dirName: "ArtRaider",

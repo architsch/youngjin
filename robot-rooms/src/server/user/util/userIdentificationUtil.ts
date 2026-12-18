@@ -33,12 +33,12 @@ const UserIdentificationUtil =
     {
         await identifyUserFromReq(req, res, _ => true, next, true);
     },
-    // Like identifyAnyUser, but self-declared bots get no account (they keep no cookies, so each visit
-    // would mint a guest until the cap returned 401s, breaking link previews and indexing). The page
-    // renders without a session for them.
+    // Like identifyAnyUser, but self-declared bots and HEAD requests (link checks, some sent from a browser) get no
+    // account: they keep no cookies, so each visit would mint a guest until the cap returned 401s, breaking link
+    // previews and indexing. The page renders without a session for them.
     identifyAnyUserUnlessBot: async (req: Request, res: Response, next: () => void): Promise<void> =>
     {
-        if (BotDetectionUtil.isBot(req.headers["user-agent"]))
+        if (req.method == "HEAD" || BotDetectionUtil.isBot(req.headers["user-agent"]))
         {
             next();
             return;

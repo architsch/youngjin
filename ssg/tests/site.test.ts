@@ -139,6 +139,7 @@ describe("an arcade game's page", () => {
         assert.ok(page.includes(`alt="ThingsPool - ${entry.title} (Screenshot 2)"`));
         // Previewed with the site's own picture, since the game names none.
         assert.ok(page.includes(`<meta property="og:image" content="${URL_STATIC}/share.jpg"/>`));
+        assert.ok(!page.includes("listingLinks"));
 
         const relativeURL = `${entry.dirName}/page.html`;
         assert.deepEqual(sitemap, [[relativeURL, entry.lastmod]]);
@@ -146,9 +147,14 @@ describe("an arcade game's page", () => {
             description: "A game about <things> & such."}]);
     });
 
-    it("shows a store's badge, a video and a picture of its own to preview it with, where its entry names them", async () => {
+    it("shows a store's badge, a video, links to its listings and a picture of its own to preview it with, where its entry names them", async () => {
+        const listingLinks = [
+            {href: "https://example.com/games/some-game?ref=badge", text: "Some Game on Example",
+                image: {url: "https://example.com/badge.svg?theme=dark&size=2", width: 160, height: 40}},
+            {href: "https://example.org/", text: "Play a game on Example"},
+        ];
         const withExtras = {...entry, playLinkImagePathOverride: "badge.png", videoTag: `<iframe src="https://example.com/video"></iframe>`,
-            shareImage: {path: "share_game.jpg", width: 1200, height: 630, alt: "The game, being played."}};
+            shareImage: {path: "share_game.jpg", width: 1200, height: 630, alt: "The game, being played."}, listingLinks};
         const dir = makeSite(entry.dirName, ":d:A game.\n:k:Game\nText.");
         const {sitemapBuilder, atomFeedBuilder} = makeIndexes();
 
@@ -158,6 +164,14 @@ describe("an arcade game's page", () => {
         assert.ok(page.includes(`<a class="noTextDeco" href="${entry.playLinkURL}">`));
         assert.ok(page.includes(`src="${URL_STATIC}/badge.png"`));
         assert.ok(page.includes(withExtras.videoTag));
+        // In the page's own HTML, as a listing's check reads it, with the address it gave (an "&" written as "&amp;").
+        assert.ok(page.includes(`<p class="listingLinks">\n`
+            + `<a href="https://example.com/games/some-game?ref=badge">`
+            + `<img src="https://example.com/badge.svg?theme=dark&amp;size=2" alt="Some Game on Example" width="160" height="40"></a>\n`
+            + `<a href="https://example.org/">Play a game on Example</a>\n</p>`));
+        // At the foot, apart from the page's text and just above the copyright line.
+        assert.ok(page.includes(`<div class="m_row"></div>\n<p class="listingLinks">`));
+        assert.ok(page.includes(`</a>\n</p>\n<p class="dim">&copy`));
         assert.ok(page.includes(`<meta property="og:image" content="${URL_STATIC}/share_game.jpg"/>`));
         assert.ok(page.includes(`<meta property="og:image:alt" content="The game, being played.">`));
         assert.ok(page.includes(`<meta name="twitter:card" content="summary_large_image">`));

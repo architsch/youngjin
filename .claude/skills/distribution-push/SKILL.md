@@ -36,7 +36,8 @@ repository's root, as is the site's generator with its templates, named here as 
 
 ## What this skill owns
 
-- `.claude/skills/distribution-push/ledger.md` — the running record of every submission made.
+- [`ledger.md`](ledger.md) — the index of every submission made, a line each saying where it stands,
+  and [`ledger/`](ledger/), the record of each: everything learned of it, dated.
 - `reference/venues.md` — what is currently known about each candidate venue.
 - The submission kits it builds, under `temp/distribution/`.
 
@@ -47,8 +48,8 @@ portal, a missing share-preview image. Those are **findings**, reported with a `
 user decides whether to fix them. A marketing run that quietly edits the application is a run whose
 diff nobody reviews carefully.
 
-Two notes for anyone auditing this skill later: `ledger.md` is a running record, not instructions —
-its rows are history and must never be "corrected" to match anything. And the facts in
+Two notes for anyone auditing this skill later: the ledger is a running record, not instructions —
+its records are history and must never be "corrected" to match anything. And the facts in
 `reference/venues.md` are claims about *other companies' websites*, not about this codebase. They
 are verified in step 3 of this skill by fetching those sites, and cannot be verified by a
 `skill-upkeep` pass over the source tree.
@@ -151,9 +152,8 @@ games can say that, so it is a strong hook, but it suits some audiences far bett
 
 ## Step 1 — Review where everything stands, and sync it
 
-```bash
-cat .claude/skills/distribution-push/ledger.md
-```
+Read the ledger's index, [`ledger.md`](ledger.md), and the record in [`ledger/`](ledger/) of every
+line under Open.
 
 The ledger comes first because the most damaging act available in this skill is **posting the same
 link to the same community twice**. On Reddit, Hacker News and every forum worth posting to, a repeat
@@ -163,9 +163,11 @@ the post. The ledger is the only record of what has already been spent.
 From it, work out: which venues are done, which are pending a result, which were rejected and why,
 and which have a cooling-off period still running.
 
-A row says what was true when it was written. Before anything new is spent, check at the venue itself
-every row whose outcome is still open: a review queue, an unmerged pull request, a listing not yet
-seen live, a post with no result yet.
+A line says what was true when it was written. Before anything new is spent, check at the venue itself
+every line under Open: a review queue, an unmerged pull request, a listing not yet seen live, a post
+with no result yet. A listed one is checked by its tag in the funnel report, and at its venue only when
+the game has changed something its listing says (a name, a version, a description, a tool list). A
+closed one is not checked, but the mail search below still covers it.
 
 - A pull request, issue or discussion: its state and any reply, through `gh` (`gh pr view <url> --json
   state,mergedAt,comments`, `gh issue view`, `gh api graphql` for a discussion). A question asked of
@@ -178,10 +180,17 @@ seen live, a post with no result yet.
 - A listing of the MCP endpoint or the manual: the version it shows (the commands are under "Versions"
   in `.claude/rules/agents-keep-up.md`) and, where it keeps its own copy, its description and tool list.
 
+**What never lists the game is let go.** A posted line with no listing and no word from its venue 30
+days after it was sent, or after the venue's last word, or after the wait the venue itself states,
+where that is longer, is `expired`: it moves to Closed and is no longer checked, and the effort goes to
+new venues (step 3). It opens again only if the venue writes to him or lists the game after all (for a
+tagged link, arrivals nothing else explains).
+
 Then sync what was found:
 
-- **The ledger.** Add each finding to its row's Result, dated, after what is already there, and move
-  its Status only to what the venue now shows. "Nothing yet" and "nothing came of it" are findings too.
+- **The ledger.** Add each finding to the end of its record, dated, and put the latest in its line's
+  Now cell; move its Status and section only to what the venue now shows, or to `expired` as above.
+  "Nothing yet" and "nothing came of it" are findings too.
 - **The registry.** Restamp those venues' entries in `reference/venues.md`, and mark one found closed
   as dead, with the date and the reason.
 - **The listings.** A live listing that has fallen behind the game is brought back in step: a version
@@ -278,9 +287,10 @@ to the next one.
 
 Check each find against its own pages, as above, and record it in the right lane with the date,
 whatever the verdict. A find that Lane B can work, where his part is only a yes, goes on to step 4's
-shortlist. A find that needs real work from him (his own post or comment, writing, new images, an
-account he lacks, identity papers, payment, a launch day) is recorded with what it would need, and
-not worked.
+shortlist. A find that waits only on a first step of his (an account he lacks, a sign-in only he can
+finish, a bot check, a badge or link it wants on his site) is opened for him in a tab (step 6). A find
+that needs real work from him (his own post or comment, writing, new images, identity papers, payment,
+a launch day) is recorded with what it would need, and not worked.
 
 ## Step 4 — Choose what this run will do
 
@@ -288,7 +298,8 @@ Rank the candidates by reach × audience fit, divided by effort, with the link-o
 an audience the ledger has not reached yet ahead of one it has.
 Then propose to the user a short, ordered list — **two or three venues, not ten**.
 
-Only venues that Lane B (step 6) can work make the list: his part is a yes.
+Only venues that Lane B (step 6) can work make the list: his part is a yes. Those that wait only on a
+first step of his are opened for him beside it (step 6), outside its count.
 
 Small is deliberate. Every venue costs a tailored kit and a real submission in the user's name,
 and a batch of near-identical posts appearing across the web on one afternoon is the exact pattern
@@ -310,7 +321,7 @@ Three rules that do not bend:
   common words, ordinary sentences, open-ended lists that suggest more than they name, and no
   account of how anything works. `reference/submission-kit.md` names the venue adjustments,
   including the venues allowed more technical depth and the venues where the house
-  enthusiasm has to be dialed down. Earlier submissions in `ledger.md` show what was sent before;
+  enthusiasm has to be dialed down. Earlier submissions, in the ledger's records, show what was sent before;
   they are not a model for how to write.
 - **The tagged link.** Every venue that links to the app or a post gets its own (the manual and the
   MCP endpoint take none; see above), appended to whichever destination was chosen:
@@ -374,10 +385,20 @@ ledger. The handover contains everything he needs to decide without opening a fi
   requires).
 - The ledger row that will be filled in once it is submitted.
 
+A venue that waits only on a first step of his is opened for him, at his standing request (2026-12-18):
+an account it needs that he doesn't have, a sign-in only he can finish (a password, a code, a passkey), a
+bot check, or a badge or link it wants on his site. Open the page where that step starts in a tab of his
+Chrome, one tab a venue, with what you may fill already filled and nothing sent, and say in the report, per
+tab, what he does there, in order, and what you do once he has. His steps stay his (Lane C, and the
+sign-in rules below): the account, the password, the code and the bot check; and a badge or link goes on
+his site by his own edit, where you say it would fit (a page source is never touched). A form filled and
+left for him to send gets its ledger line as `prepared`. A domain the extension refuses gets no tab: give
+him its address instead.
+
 A venue that needs more from him is not worked: his own post or comment (Reddit, Hacker News, forums,
-Discord), writing, new images, an account he doesn't have, identity papers, payment, or being present
-on a launch day. Record it in the registry, with what it would need, and move on. Never act where a
-venue's rules forbid AI-written text.
+Discord), writing, new images, identity papers, payment, or being present on a launch day. Record it in
+the registry, with what it would need, and move on. Never act where a venue's rules forbid AI-written
+text.
 
 A venue where he has an account but is signed out is signed back in without asking him, at his standing
 request (2026-11-11): click its sign-in with the provider that account already uses (GitHub, Google…),
@@ -406,8 +427,9 @@ Tell him which message it is, by sender and subject, and wait.
 
 ## Step 7 — Record, then measure on the next run
 
-Append one row to `ledger.md` per submission, at the moment it happens, including the URL of the
-post itself once the user reports back. A submission that is not in the ledger will be made again.
+Add one line to the ledger's index per submission, at the moment it happens, under Open, with its
+record in `ledger/` (named by its tag, or its kit's folder where it has none), including the URL of
+the post itself once the user reports back. A submission that is not in the ledger will be made again.
 
 Then measure, which you can do yourself. The server records where every visitor came from and how
 far they got, per source, and the report is one command:
@@ -443,13 +465,15 @@ produced nothing, write down that it produced nothing, so the next run spends th
 
 ## Step 8 — Report
 
-- Where each earlier submission now stands (step 1), and each listing brought back in step or still
-  behind, with what it waits on.
+- Where each earlier submission now stands (step 1), the ones that expired this run, and each listing
+  brought back in step or still behind, with what it waits on.
 - What was posted, where, and by whom — separating what you did from what the user must still do.
 - The prepared kits, with the pasteable text inline so the user need not open files, and each kit's
   image brief inline beside it — a kit is not actionable until those images exist.
 - Findings that need a decision, each anchored to a `path:line`: embed blockers, oversized payloads,
   missing assets, a readiness gate that failed.
+- The tabs opened for him (step 6): per tab, the venue, what he does there, in order, and what happens
+  once he has.
 - What the registry learned this run — venues newly verified, newly found by step 3's search (or
   that it found none), newly dead.
 - What you deliberately did not do, and why.

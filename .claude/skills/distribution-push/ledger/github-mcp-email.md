@@ -1,0 +1,25 @@
+# GitHub MCP Registry (github.com/mcp), by email
+
+| Sent | Destination | Ref tag | Post URL |
+|---|---|---|---|
+| 2026-11-17 | MCP endpoint | — (an agent names its own source) | — (an email; GitHub's request 175770) |
+
+Kit at `temp/distribution/github-mcp-registry/email-2026-11-17.md`. The route its maintainer named when he closed discussion #3743 (see the 2026-11-08 row): GitHub's guide to publishing a server ends "email partnerships@github.com and request for your server to be included". Emailed by the assistant from his Gmail, in Gmail's own compose window in his Chrome, at his yes (10:18 KST), once registry 1.7.1 was out. The approved subject and 1,241-character body went unchanged: the registry name, version 1.7.1, the registry record, the remote and how it authenticates, the repository and the manual. The sent copy reads back with one recipient and its links bare. GitHub's support desk answered within seconds: "[Request received] … Your request (175770) has been received. Your request will be reviewed by our team and we'll be responding soon." Look for a reply in his Gmail and for the server at `https://api.mcp.github.com/v0.1/servers?search=thingspool`.
+
+2026-11-20: **GitHub answered** on 2026-11-18 (01:57 PST), from its Technology Partnership & Engineering Team, on request 175770: "The server is publicly accessible and the project looks interesting. Before we can move forward, please update the repository so a developer can use the MCP server from the README alone", with three asks. (1) "Add an MCP section to the README. It should cover the remote endpoint", "how registration and authentication work (the `register` tool, API key or OAuth), a sample client configuration, and a list of the available tools with brief descriptions." (2) "Fix the Authorization header description in `server.json`, which currently contains a stray quote and asterisks." (3) "Briefly explain what general value the server gives MCP users beyond the game itself." The answer lay unseen for two days, and the server has been renamed since (`net.thingspool/robot-rooms`), which a reply has to say. The API still finds nothing under either name. Drafts of all three are at `temp/distribution/github-mcp-registry/reply-2026-11-20.md`, for his decision: the first two are changes to the repository, and the second needs a new version of the endpoint on live before the registry can take it.
+
+Later on 11-20 he approved all three. The assistant made the changes in the working tree, uncommitted: an "MCP Server" section in `robot-rooms/README.md` (the two addresses, a key or OAuth, a client configuration, all 32 tools with a line each), the header's description in `server.json` without the quotation mark or the angle brackets ("The word Bearer, a space, then the key the register tool gave you. …"), the endpoint at 1.7.3 in `server.json` and `AgentMcpUtil`, a test that holds the README's tool list and address to the endpoint's, and a sentence in `docs/networking/agents.md`. `agent.test.ts` passes (173). Still to come, in this order: his word to commit, the push, live at 1.7.3, the registry publish, then the reply to GitHub's mail.
+
+Later on 11-20, all of it done. He committed and pushed himself (65df0bf6, 13:45 KST; the endpoint went out as 1.8.0, not 1.7.3, see the MCP Registry row) and promoted to live that evening. Checked first: live answers `initialize` as 1.8.0 with 32 tools, and GitHub serves the game's README with its MCP section, the tool table equal to the endpoint's list. Registry 1.8.0 published at 20:25 KST. The reply went out at 20:27 KST from his Gmail, as a reply in GitHub's own thread, typed in Gmail's compose: the text he approved with its one number changed (1.7.3 to 1.8.0), to partnerships@github.com alone, its three links bare (the README's section, the registry record, the manual). It answers the three asks and says the server is now `net.thingspool/robot-rooms`. Awaiting GitHub's answer on request 175770.
+
+2026-11-30: no answer in the ten days since. The thread (four messages, his reply of 11-20 the last) now lies in his Gmail's Trash, so the Gmail connector's search no longer finds it: search Gmail itself, in his Chrome, with `in:anywhere 175770`. An answer would still arrive in his inbox. The API finds nothing under either name.
+
+2026-12-03: no answer in the thirteen days since his reply: the thread (in Trash, read in his Chrome with `in:anywhere 175770`) still holds four messages. The API finds nothing under either name.
+
+2026-12-09: no answer in the nineteen days since his reply: the thread (in Trash) still holds four messages. The API finds nothing under either name.
+
+2026-12-13: no answer since his reply of 11-20; the API finds nothing under either name.
+
+2026-12-16: no answer; the API finds nothing under either name.
+
+2026-12-18: no answer since his reply of 11-20; GitHub's API finds nothing under either name. 30 days since GitHub's last word (11-18). Expired: no longer checked, unless it writes to him or lists the game after all.

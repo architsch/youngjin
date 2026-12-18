@@ -1,4 +1,15 @@
 <div class="m_row"></div>
+<%_ if (locals.listingLinks != undefined) { _%>
+<p class="listingLinks">
+<%_ for (const link of locals.listingLinks) { _%>
+<%_ if (link.image != undefined) { _%>
+<a href="<%= link.href %>"><img src="<%= link.image.url %>" alt="<%= link.text %>" width="<%= link.image.width %>" height="<%= link.image.height %>"></a>
+<%_ } else { _%>
+<a href="<%= link.href %>"><%= link.text %></a>
+<%_ } _%>
+<%_ } _%>
+</p>
+<%_ } _%>
 <p class="dim">&copy 2019-2026 ThingsPool. All rights reserved.<br><a class="dim" href="<%= URL_STATIC %>/privacy-policy.html">Privacy Policy</a>&nbsp;&nbsp;<a class="dim" href="<%= URL_STATIC %>/terms-of-service.html">Terms of Service</a></p>
 <div class="xl_row"></div>
 <%_ /* Carries the visitor's first `?ref=` of the session onto links into Robot Rooms, so arriving on a

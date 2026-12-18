@@ -68,7 +68,10 @@ removed, and one saying something can't be done goes when it can.
   `node dev/scripts/plugin/buildPlugin.js <scratch>`, commit and push. The build only adds and replaces
   files, so a skill folder under a name the package no longer uses is removed from the clone by hand. What
   is out is the `version` in that repository's `plugin.json`; plugin directories that list it follow its
-  `main` by themselves.
+  `main` by themselves. Claude's plugin directory refuses every update to the live plugin by itself (its MCP
+  configs hold the server's address), and the live version goes on serving, so the package is pushed only when
+  that version would mislead an agent in a way the server's instructions don't correct, and goes live by an
+  appeal for its version.
 - **Nothing is published unasked**, to any of them.
 
 ## Where the line falls

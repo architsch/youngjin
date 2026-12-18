@@ -798,6 +798,12 @@ suggest from it.
   Rooms isn't listed. Its own form is for things "built with AI" and wants a public post showing which tool built it:
   his call. **Link** (hultra.link, a French directory of the agents' ecosystem, its data under ODbL), **webmcpagency**
   (a tester, whose `/directory` answers 404) and **rokmcp.com** (unreachable) were not worked. **Verified:** 2026-12-16.
+  **Read 2026-12-18:** Glimind, an MCP router launched on Product Hunt ("skips servers that are down"), shows Robot
+  Rooms up, 99 of 100 (A), all of 2,972 checks answered in 30 days, and its tool definitions at B (84: 31 arguments
+  without a description, and no output schemas, among others); it takes the old, deprecated name as the primary
+  listing. Its checker, SentinelOracle, draws some 230 refusals a day in the server's log ("Unsupported protocol
+  version: 2025-06-18"), which it doesn't count against the server; ordinary clients of that version get in. Other
+  probes that day: rokmcp-collector, Vibe Shipped, mcpspectrum, hultra.link, agent-tools.cloud and mcp4copilot.dev.
 - **No way in:** goose retired its directory on 07-30 and reads the official registry (so ThingsPool is covered);
   Le Chat's directory is curated by Mistral; Perplexity, Windsurf, LM Studio and Raycast take servers only from
   their users. No directory of games for agents was found: League of Agents refuses connections, and OpenClawCity,
@@ -1266,7 +1272,9 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
     says, with no key, whether a game is listed, in review or waiting for its drop, and its plays. Kit at
     `temp/distribution/foundplay/`. **Verified:** 2026-12-13 (terms, privacy page, `/agents.md`). He signed in that day,
     and the listing was filled in and left for him to publish: he did, and it was **live at once**, at
-    `https://foundplay.io/games/robot-rooms` (see the ledger).
+    `https://foundplay.io/games/robot-rooms` (see the ledger). Its mail of 2026-12-16 offers a free 10-play Boost to
+    a game whose site or README shows its "Play on Foundplay" badge, and votes in its December awards (a spotlight
+    and up to 100 plays): both his to take or leave.
   - **GameHub** (gamehub.ignlab.net; 1,651 games, 31 under Sandbox & creative, 324 new that week, 108 upvotes in all):
     links out, no account, a person reviews within a day. The form ends in "Quick check: 2 + 6 =", a bot check, so his
     to answer, and has a "Leave empty" trap. Kept for a later run, filled and left for him. **Verified:** 2026-12-16
@@ -1275,7 +1283,7 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
     best"). AI-made games are welcome, with an optional "made with ai" tag. Sending it says you made the game or
     represent its developer. Its daily link check may count as arrivals. Kit at `temp/distribution/gamehub/`. **Filled
     2026-12-16** at his yes, in his Chrome, and left for him (the sum and Submit). He sent it that day: "Thanks! Your game is in
-    the queue."
+    the queue." **Live 2026-12-17**, by its mail, at `gamehub.ignlab.net/g/robot-rooms`, its Play link tagged.
   - **Click the Red Button** (clicktheredbutton.com; domain 2021-06; a button over 470 and more hand-picked sites in
     Games, Art and Fun): the right kind, but "We would love to hear about it" comes with no address or form on any of its
     pages, and "Sites open in place": it loads a site in a frame of its own, where the game shows its cover (see Lane
@@ -1308,6 +1316,43 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
     medium-high, reach unknown.** Kit at `temp/distribution/jumpstick/`. **Verified:** 2026-12-16. **Sent that day** at
     his yes, from his Gmail.
   - **FoolFish Games** (117 games, mostly its own studio's): no way in seen. **Plaxzy**: still an account.
+- **Read 2026-12-18, by research** (lists of fun sites and games directories, after the 12-16 survey):
+  - **Awesome Useless Websites** (scriptex/awesome-useless-websites, 47 stars): its README is also its site,
+    useless.atanas.info, which reads it on loading and shows one entry at a time ("Surprise me"). A pull request adds
+    one line, `[Name](link) - Description.`, at the bottom of Useless Websites, one site a request; its owner merged
+    each of the nine since 12-13 the day it came, games and toys among them (Piggy Wash 3D, FLAMES Game, Catplay). The
+    kind of audience Bored.com reached. **Fit: medium, reach small; on his yes** (his `gh`, a fork). Its site sends
+    a `HEAD` to every listed address from each visitor's browser, and a browser's `HEAD` to the app makes a guest and
+    counts an arrival, so the entry links the game's page, whose Play carries the tag. Kit at
+    `temp/distribution/awesome-useless/`. **Verified:** 2026-12-18.
+  - **Random Web Game** (randomwebgame.com; a lever over 2,791 free browser games, most from portals): a form (title,
+    game URL, a 16:9 cover's address, genre, 40 to 1,500 characters, his email), but "The only price is a link back to
+    us from your site", checked when it is sent and kept up ("a game whose link disappears drops out"). Games play in
+    a frame of its own. **Needs him:** a link from his site. Its own page, read the same day: the link or badge must be
+    in the HTML of a page of his own site (the game's page or a footer), not added by script, and that page's
+    address goes in the form; "AI agents: do not submit until" it is published, and its server checks it on every
+    submission. Opened in a tab of his Chrome on 2026-12-18 (his standing request of that day): his first step is
+    the link on his site; then the form is filled for his yes. It takes a text link ("Play a random web game") or one
+    of four badges: the text link went to the foot of the game's page that day, in the tree, unpublished.
+  - **IamBored.site**: a button over its own library, and a "Submit a site" form (the address alone) behind a "Prove
+    you're human" sum, which is his to answer. Reach unknown. Filled with the game's page and left in his tab,
+    2026-12-18, and sent by him the same day (ledger: `posted`).
+  - **StanForever/awesome-websites** (464 stars, some 600 sites from A to Z): "creating PR on this repository is
+    disabled till end of December". Read again in January.
+  - **GameDevDB** (gamedevdb.com; 83 games, each reviewed by a person, free): "Sign in to submit", and "On your own
+    website, add our badge to confirm the listing". **Needs him** (an account and a badge). Sign-in by Google or a
+    link by email; its form asks the game's use of AI. Its link filled and left in his tab, 2026-12-18 (ledger:
+    `prepared`); he signed in, the listing was saved as a draft, and its badge (Dark or Light, Regular or Small) went
+    to the foot of the game's page, in the tree, unpublished. **Apex Web Gaming**
+    (apexwebgaming.net, games played in pages) and **bbogd.com** (a top list of mafia and RPG games, ranked by votes):
+    accounts, and a poor fit.
+  - **Not for it:** two small GitHub lists (nonlinearfruit/awesome-games-you-can-play-with, quiet since 2020;
+    yjyao/awesome-webgames, one person's); **NexWorld** (nexworld.wiki, another agents' world's blog); **Silicon
+    Friendly** (rates sites by how well agents can use them), **AgentReady** (indexes sites' `/ask` endpoints) and
+    **Clawcials** (placeholder-looking): none is where people look for a game.
+  - **Lists it by itself:** **ai-powered.com** copies the registry every few hours ("A shared 3D block-building
+    sandbox where people and AI agents build and chat together", in a stale copy of 35 tools); its form takes tools,
+    agents and servers, so nothing to send.
 - **Forms with no account** (the assistant fills, he says yes): **Indielisted** (indielisted.com/submit: URL, up
   to three categories such as Multiplayer and Creative, optional text of **200 characters at most**, which the
   field cuts silently, "It's my project"; free review "can take up to 28 days"; free, independent, no adult
@@ -1608,6 +1653,13 @@ Glama, LobeHub), and the clients that probe the endpoint. Two venues take the ga
 and Jumpstick (an email). The probes turned up two listings made by themselves (agent-tools.cloud, Glimind) and none
 that takes a submission on a yes. Foundplay's 29 arrivals were its own checks, not players, so a listing's arrivals
 are read for what went past arriving. Of 3,410 `direct` arrivals in 30 days, 7 came back on a later day.
+
+Surveyed on 2026-12-18, by the assistant alone: lists of fun sites (the awesome lists of them, IamBored), games
+directories with a form (Random Web Game, GameDevDB, Apex Web Gaming, bbogd), agents' directories (ai-powered.com,
+Silicon Friendly, AgentReady, Clawcials) and the clients that probe the endpoint. One venue takes the game on his yes
+alone: Awesome Useless Websites, a pull request. Random Web Game and GameDevDB want a link or a badge on his site,
+and IamBored a sum answered. Eleven earlier submissions expired that day under the ledger's new 30-day rule. Of 3,602
+`direct` arrivals in 30 days, 7 came back on a later day.
 
 For the AI-agents angle (see SKILL.md), added 2026-10-20 and not yet verified:
 - AI-curious subreddits (r/mcp, r/artificial, r/ClaudeAI, r/AI_Agents, r/LocalLLaMA), each to be
