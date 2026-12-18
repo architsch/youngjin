@@ -1,4 +1,5 @@
 import Vec3 from "../../math/types/vec3";
+import Room from "../../room/types/room";
 import { COLLISION_LAYER_HEIGHT, MAX_ROOM_X, MAX_ROOM_Z, STOREY_FLOOR_COLLISION_LAYER,
     VOXEL_CELL_SIZE } from "../../system/sharedConstants";
 import Voxel from "../../voxel/types/voxel";
@@ -17,9 +18,11 @@ import { ChatTaskKind, ChatTaskKindEnumMap } from "../types/chatTaskKind";
 import { ObjectMetadataKeyEnumMap } from "../types/objectMetadataKey";
 import DoorObjectTypeConfig from "../types/objectTypeConfig/doorObjectTypeConfig";
 import { PLAYER_HEIGHT } from "../types/objectTypeConfig/playerObjectTypeConfig";
+import ZoneRentObjectTypeConfig from "../types/objectTypeConfig/zoneRentObjectTypeConfig";
 import { PetActionEnumMap } from "../types/petAction";
 import AdminPrefsUtil from "./adminPrefsUtil";
 import HelperBehaviorUtil from "./helperBehaviorUtil";
+import HomeUtil from "./homeUtil";
 import LabelTextUtil from "./labelTextUtil";
 import ObjectObstacleUtil from "./objectObstacleUtil";
 import PetBodyUtil from "./petBodyUtil";
@@ -27,9 +30,10 @@ import PetIdentityUtil from "./petIdentityUtil";
 import PetOwnerUtil from "./petOwnerUtil";
 import PetShownStateUtil from "./petShownStateUtil";
 
-// The most things placed in the room, doors, and pets, helpers and people a scene lists within reach, and the most of
-// those out of it: the nearest of each, and of those alike in every way (two lamps of one color) only the nearest.
+// The most things placed in the room, homes, doors, and pets, helpers and people a scene lists within reach, and the most
+// of those out of it: the nearest of each, and of those alike in every way (two lamps of one color) only the nearest.
 export const CHAT_SCENE_MAX_THINGS = 10;
+export const CHAT_SCENE_MAX_HOMES = 6;
 export const CHAT_SCENE_MAX_DOORS = 8;
 export const CHAT_SCENE_MAX_MOVERS = 6;
 export const CHAT_SCENE_MAX_MOVERS_ELSEWHERE = 12;
@@ -51,25 +55,31 @@ export const CHAT_SCENE_CORNER_WALLS = 4;
 const DIRECTIONS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
 
 // What is in the room of a helper or a pet as someone speaks to it, for its answer to know of and to send it somewhere
-// (see ChatTask): within its reach, the things placed there that are worth going to, the doors, the pets, helpers and
-// people, and a few places with nothing of their own, found from the blocks about them; and beyond it, the room's other
-// doors, pets, helpers and people, which it knows of but goes to none of. Read from the room as whoever plays it holds
-// it; what each is called is the server's to say (see ChatSceneWordsUtil).
+// (see ChatTask): within its reach, the things placed there that are worth going to, the homes by the kiosks they are
+// rented at (see HomeUtil), the doors, the pets, helpers and people, and a few places with nothing of their own, found
+// from the blocks about them; and beyond it, the room's other homes, doors, pets, helpers and people, which it knows of
+// but goes to none of. Read from the room as whoever plays it holds it; what each is called is the server's to say (see
+// ChatSceneWordsUtil).
 const ChatSceneUtil =
 {
     // Those within reach first, and those out of it after, marked so. from: its feet. selfObjectId, speakerObjectId: its
     // own object and the player of whoever it answers, which are left out. helperPlaces: where each helper of the room
     // stands now, by its NPC's id, which the room keeps at home. range: how far it may go, and climbs: whether to another
     // floor; no thing beyond either is listed. stays: whether it keeps to its post, which puts all out of its reach.
-    observe: (voxels: Voxel[], objectById: {[objectId: string]: AddObjectSignal}, from: Vec3, options: {
-        selfObjectId: string, speakerObjectId: string, helperPlaces: {[objectId: string]: Vec3}, range: number,
-        climbs: boolean, walker?: VoxelWalker, stays?: boolean}): ChatSceneEntry[] =>
+    observe: (room: Room, from: Vec3, options: {selfObjectId: string, speakerObjectId: string,
+        helperPlaces: {[objectId: string]: Vec3}, range: number, climbs: boolean, walker?: VoxelWalker,
+        stays?: boolean}): ChatSceneEntry[] =>
     {
+        const {voxelGrid: {voxels}, objectById} = room;
         const {selfObjectId, speakerObjectId, helperPlaces, range, climbs} = options;
         const self = objectById[selfObjectId];
-        const tiedTo = {speaker: objectById[speakerObjectId]?.sourceUserID ?? "",
-            human: (self == undefined) ? "" : PetOwnerUtil.getOwnerUserID(self)};
+        const speaker = objectById[speakerObjectId];
+        const human = (self == undefined) ? "" : PetOwnerUtil.getOwnerUserID(self);
+        const tiedTo = {speaker: speaker?.sourceUserID ?? "", human};
+        // (A home is rented under its renter's name.)
+        const namesTiedTo = {speaker: speaker?.sourceUserName ?? "", human: (human.length > 0) ? self.sourceUserName : ""};
         const things: ChatSceneEntry[] = [];
+        const homes: ChatSceneEntry[] = [];
         const doors: ChatSceneEntry[] = [];
         const movers: ChatSceneEntry[] = [];
         const away: ChatSceneEntry[] = [];
@@ -78,7 +88,9 @@ const ChatSceneUtil =
             if (obj.objectId == selfObjectId || obj.objectId == speakerObjectId)
                 continue;
             const mover = describeMover(obj, tiedTo);
-            const thing = (mover == undefined) ? HelperBehaviorUtil.describeThing(obj) : undefined;
+            const isKiosk = ZoneRentObjectTypeConfig.util.isKiosk(obj);
+            const thing = (mover != undefined) ? undefined
+                : isKiosk ? describeHome(room, obj, namesTiedTo) : HelperBehaviorUtil.describeThing(obj);
             if (mover == undefined && thing == undefined)
                 continue;
             const at = (mover == undefined) ? obj.transform.pos
@@ -97,19 +109,25 @@ const ChatSceneUtil =
                 entry.subject.leadsTo = ChatSceneUtil.getDoorDestination(obj);
                 doors.push(near ? entry : toldOnly(entry));
             }
+            else if (isKiosk)
+                homes.push(near ? entry : toldOnly(entry));
             else if (mover != undefined)
                 (near ? movers : away).push(entry);
             else if (near)
                 things.push(entry);
         }
+        // Those that are someone else's last, so that no number of them leaves out one for rent.
+        const nearestHomes = nearestOfEach(homes)
+            .sort((a, b) => Number(a.subject.tie == "othersHome") - Number(b.subject.tie == "othersHome"))
+            .slice(0, CHAT_SCENE_MAX_HOMES);
         const nearestDoors = nearestOfEach(doors).slice(0, CHAT_SCENE_MAX_DOORS);
         const nearestMovers = nearestOfEach(movers);
         const entries = [
             ...nearestOfEach(things).slice(0, CHAT_SCENE_MAX_THINGS),
-            ...nearestDoors.filter(door => !door.subject.outOfReach),
+            ...[...nearestHomes, ...nearestDoors].filter(({subject}) => !subject.outOfReach),
             ...nearestMovers.slice(0, CHAT_SCENE_MAX_MOVERS),
             ...(options.stays ? [] : findPlaces(voxels, objectById, from, range, climbs, options.walker ?? PLAYER_WALKER)),
-            ...nearestDoors.filter(door => door.subject.outOfReach),
+            ...[...nearestHomes, ...nearestDoors].filter(({subject}) => subject.outOfReach),
             ...nearestOfEach([...nearestMovers.slice(CHAT_SCENE_MAX_MOVERS), ...away])
                 .slice(0, CHAT_SCENE_MAX_MOVERS_ELSEWHERE).map(toldOnly),
         ];
@@ -174,6 +192,22 @@ function describeMover(obj: AddObjectSignal, tiedTo: {speaker: string, human: st
     return (tiedTo.human.length > 0 && obj.sourceUserID == tiedTo.human)
         ? {objectType: isAgent ? "Agent" : "Player", name: "", tie: "yourHuman"}
         : {objectType: isAgent ? "Agent" : "Player", name: obj.sourceUserName};
+}
+
+// The home a kiosk rents out, if there is one, with whose it is, by the names of whoever the answer is for and of the
+// answering pet's own human ("" for none).
+function describeHome(room: Room, kiosk: AddObjectSignal, tiedTo: {speaker: string, human: string}):
+    Omit<ChatSceneSubject, "distance" | "floors"> | undefined
+{
+    const {objectType} = ZoneRentObjectTypeConfig;
+    const {exists, renterUserName} = HomeUtil.getStatus(room, kiosk);
+    if (!exists)
+        return undefined;
+    if (renterUserName.length == 0)
+        return {objectType};
+    return (renterUserName == tiedTo.speaker) ? {objectType, tie: "theirHome"}
+        : (renterUserName == tiedTo.human) ? {objectType, tie: "yourHumansHome"}
+        : {objectType, tie: "othersHome", ownerName: renterUserName};
 }
 
 // Something the scene tells of, which no answer may send it to.

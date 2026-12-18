@@ -652,7 +652,7 @@ const AutomationSetupUtil =
                         CanvasObjectTypeConfig.components.spawnedByAny.instancedMeshComposer.codecVersion);
                 },
 
-                // Attaches a canvas, prop, door, lamp, fan, label or mirror to a cell face (cell-addressed, like the walls). Spawned
+                // Attaches a canvas, prop, door, lamp, fan, label, mirror or rent kiosk to a cell face (cell-addressed, like the walls). Spawned
                 // through the normal factory with normal metadata; only the permission check is skipped.
                 addObject: async (spec: {type: string, row: number, col: number,
                     collisionLayer?: number, face?: string, y?: number,
@@ -765,10 +765,11 @@ const AutomationSetupUtil =
 
                 // Replaces the room's restricted zones (see @docs/gameplay/restricted_zone.md), each a volume of
                 // whole blocks kept for a user: its rows, columns and layers, each inclusive (from floor to
-                // ceiling unless the layers are given), and the user's name (nobody's unless given). With no
+                // ceiling unless the layers are given), the user's name (nobody's unless given), and its own name,
+                // which the zones of one home share (none unless given; see @docs/gameplay/home.md). With no
                 // argument, reports them. Outlines render only in edit mode. Other volumes are left alone.
                 restrictedZones: async (zones?: {rowMin: number, rowMax: number, colMin: number, colMax: number,
-                    collisionLayerMin?: number, collisionLayerMax?: number, userName?: string}[]) =>
+                    collisionLayerMin?: number, collisionLayerMax?: number, userName?: string, name?: string}[]) =>
                 {
                     const room = requireSandboxRoom("Laying restricted zones");
                     if (zones != undefined)
@@ -798,7 +799,8 @@ const AutomationSetupUtil =
                             const signal = new AddObjectSignal(room.id, user.id, user.userName, volumeTypeIndex,
                                 ObjectIdUtil.generateRandomObjectId(),
                                 VolumeObjectTypeConfig.util.makeTransformOfRoomVolume(box),
-                                metadataFrom({ZoneUserName: box.userName ?? ZONE_USER_NAME_FOR_NOBODY}));
+                                metadataFrom({ZoneUserName: box.userName ?? ZONE_USER_NAME_FOR_NOBODY,
+                                    ...((box.name != undefined) ? {Label: box.name} : {})}));
                             if (!await ClientObjectManager.addObject(ObjectFactory.createServerSideObject(signal), false))
                                 throw new Error(`The room would not take a zone there (it holds only so many volumes).`);
                         }
@@ -807,6 +809,7 @@ const AutomationSetupUtil =
                         objectId: zone.objectId,
                         ...VolumeObjectTypeConfig.util.getRoomVolume(zone.transform),
                         userName: VolumeObjectTypeConfig.util.getZoneUserName(zone),
+                        name: VolumeObjectTypeConfig.util.getName(zone),
                     }));
                 },
 

@@ -245,6 +245,8 @@ const canvasFrameStyles = (page) => callSandbox(page, "canvasFrameStyles");
  *   addObject({type: "Fan", row, col, face: "+x", collisionLayer: 3, metadata: {ForceProperties: "("}})   // three blades
  *   addObject({type: "Label", row, col, face: "-z", collisionLayer: 2, metadata: {Label: "Reading Room"}})
  *   addObject({type: "Mirror", row, col, face: "+x", collisionLayer: 4})   // in a frame of its own, seeded by its id
+ *   addObject({type: "ZoneRent", row, col, face: "-z", collisionLayer: 4,   // a rent kiosk: its fee, then its home's name,
+ *       metadata: {ZoneRent: "30\nHome 1"}})                                // then when a rent ends (ms) and who rents it
  *
  * `face` is `-x`, `+x`, `-z` or `+z` for a wall, where `collisionLayer` is the height on it, or `+y` / `-y`
  * for the top / underside of the block on `collisionLayer`; below the lowest layer is the room's floor, above
@@ -276,11 +278,13 @@ const removeObject = (page, objectId) => callSandbox(page, "removeObject", objec
 /**
  * Replaces the room's restricted zones and returns them; with no argument it only reports. Each is a volume
  * of whole cells kept for a user: from floor to ceiling unless its layers are given, and for nobody ("*")
- * unless a user's name is:
+ * unless a user's name is. A `name` makes it one home with the other zones of that name, which a rent kiosk
+ * naming it rents out:
  *
  *   restrictedZones([{rowMin: 28, rowMax: 43, colMin: 30, colMax: 45}])
  *   restrictedZones([{rowMin: 28, rowMax: 43, colMin: 30, colMax: 45,
  *       collisionLayerMin: 0, collisionLayerMax: 5, userName: "DevMember1"}])
+ *   restrictedZones([{rowMin: 28, rowMax: 43, colMin: 30, colMax: 45, name: "Home 1"}])
  *
  * **Outlines are drawn in edit mode only.** Lay the zones, then `ctx.clickId("gameModeToggleSwitch")`;
  * the sandbox camera ignores the selection, so the composed frame survives.

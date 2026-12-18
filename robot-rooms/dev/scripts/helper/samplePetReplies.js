@@ -3,13 +3,14 @@
 // remember (see ChatReplyUtil) and what they cost, after what the pet was told of itself: to hear the pets after
 // changing what they are told. Each is told of a made-up speaker, of what is remembered of them and of a made-up room
 // around it, as the server tells it (see ChatMemoryUtil, ChatSceneWordsUtil); what it has remembered is kept for this
-// run alone. Spends a little of the helpers' API credit, outside their daily budget (this spending is not saved), with
-// their key from the environment, or else from Secret Manager, as the dev server gets it (see
-// docs/devOps/local_dev.md):
+// run alone. Spends a little of the helpers' API credit, outside their daily budget but within the samplers' own (see
+// lib/samplingBudget.js), with their key from the environment, or else from Secret Manager, as the dev server gets it
+// (see docs/devOps/local_dev.md):
 //
 //   node dev/scripts/helper/samplePetReplies.js [--pet=grumpy] [--line="do you like me?"]... [--stranger] [--guest]
 //       [--room] [--amid=fight] [--do] [--memory] [--in=hub] [--then=mainHub]... [--desc="A maze"] [--hubDoor=far]
-//       [--mazeDesc="A maze"] [--secondFloor] [--general="Likes trains"]... [--own="Was rude to me"]... [--told] [--raw]
+//       [--mazeDesc="A maze"] [--secondFloor] [--home] [--general="Likes trains"]... [--own="Was rude to me"]...
+//       [--told] [--raw]
 //
 // Each --line replaces the default lines; each pet hears them in turn, as one conversation, from its own human, or from
 // someone else: with --stranger a member, with --guest a guest, whom the game has named. With --room each is a pet the
@@ -19,7 +20,8 @@
 // it shows once it has turned to the speaker (see PetUpset), with the need behind it at its height.
 // --do asks it to go places and keep to people instead, and --memory tells it things on one day and asks after them on
 // the next, in a talk begun anew. --in names the kind of room it is in (see ChatRoomKind; the Main Hub by default), and
-// --desc, --hubDoor, --mazeDesc and --secondFloor say more of that room, as in sampleHelperReplies.js. Each --then names
+// --desc, --hubDoor, --mazeDesc and --secondFloor say more of that room, and --home has the speaker rent a home already,
+// as in sampleHelperReplies.js. Each --then names
 // the kind of another room the two go on to, where it hears the same lines again in the same talk, as a pet goes along
 // with its human. Each --general and --own is a line remembered of the speaker beforehand, by every pet and helper or by
 // this pet. --told prints what the first reply in each room was told of the speaker and the room, and --raw what the
@@ -79,6 +81,7 @@ const ROOM_ID = "sample-room";
 const OWNER = {userID: "sample-owner", name: "Sam", isAgent: false};
 const STRANGER = {userID: "sample-stranger", name: "Bo", isAgent: false};
 const GUEST = {userID: "sample-guest", name: "Guest-4821", isAgent: false};
+const HOME_RENT = {roomID: "sampleApartmentHubAA", zoneName: "Home 3", rentEndTime: Date.now() + 20 * DAY_IN_MS};
 const MOOD_FACES = {"1": "glad", "0": "plain", "-1": "sad"};
 
 async function main()
@@ -108,18 +111,23 @@ export { default as EncodableByteString } from "./src/shared/networking/types/en
 export { ObjectMetadataKeyEnumMap } from "./src/shared/object/types/objectMetadataKey";
 export { PetActionEnumMap } from "./src/shared/object/types/petAction";
 export { PetUpsetEnumMap } from "./src/shared/object/types/petUpset";`);
+    const hasHome = args.includes("--home");
+    const homeRent = hasHome ? HOME_RENT : undefined;
     const rows = standIn(m, {
-        [OWNER.userID]: {userName: OWNER.name, email: "sam@example.com", loginCount: 12,
+        [OWNER.userID]: {userName: OWNER.name, email: "sam@example.com", loginCount: 12, homeRent,
             userType: keptByRoom ? m.UserTypeEnumMap.Admin : m.UserTypeEnumMap.Member},
-        [STRANGER.userID]: {userName: STRANGER.name, email: "", loginCount: 3, userType: m.UserTypeEnumMap.Member},
+        [STRANGER.userID]: {userName: STRANGER.name, email: "", loginCount: 3, homeRent,
+            userType: m.UserTypeEnumMap.Member},
         [GUEST.userID]: {userName: GUEST.name, email: "", loginCount: 1, userType: m.UserTypeEnumMap.Guest},
     });
     const onSecondFloor = args.includes("--secondFloor");
     const rooms = [args, ...given("then").map(kind => [`--in=${kind}`])].map(roomArgs => {
         const room = roomKindOf(m, roomArgs);
-        const entries = makeScene(m, {room, hubDoor: hubDoorOf(roomArgs, room), mazeDesc: mazeDescOf(args), onSecondFloor});
+        const entries = makeScene(m, {room, hubDoor: hubDoorOf(roomArgs, room), mazeDesc: mazeDescOf(args), onSecondFloor,
+            hasHome});
         return {entries, setting: {room, roomDesc: roomDescOf(m, roomArgs, room), onSecondFloor,
-            around: entries.map(entry => entry.subject), keepsPost: false, staysInRoom: keptByRoom}};
+            around: entries.map(entry => entry.subject), keepsPost: false, staysInRoom: keptByRoom,
+            asker: m.ChatVisitorUtil.getAsker(speaker.userID)}};
     });
     const petTypeIndex = m.ObjectTypeConfigMap.getIndexByType(keptByRoom ? "ServerPet" : "Pet");
     // The level (from 1) of the kept values nearest one, for a pet the room keeps; none (0) for any other.

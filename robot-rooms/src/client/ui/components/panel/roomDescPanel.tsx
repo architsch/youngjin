@@ -19,7 +19,7 @@ export default function RoomDescPanel({ anchorElementId, onClose }: Props)
 
     return <ScrollPanel id="roomDescOptions" anchorElementId={anchorElementId} onClose={onClose} size="lg">
         <TooltipButton id="roomDescTooltipButton" additionalClassNames="self-center"
-            text={`This tells the NPCs and pets what this room is. Include the words "${ROOM_MARK_WORDS.mainHub}" or "${ROOM_MARK_WORDS.guestRoom}" to mark the room as one.`}/>
+            text={`This tells the NPCs and pets what this room is. Include the words "${ROOM_MARK_WORDS.mainHub}", "${ROOM_MARK_WORDS.guestRoom}" or "${ROOM_MARK_WORDS.apartmentRoom}" to mark the room as one.`}/>
         <div className="flex flex-col gap-1 shrink-0 self-center">
             <TextInput
                 id="roomDescInput"
@@ -39,7 +39,8 @@ export default function RoomDescPanel({ anchorElementId, onClose }: Props)
     </ScrollPanel>;
 }
 
-const MARK_LABELS: {[mark in RoomMark]: string} = {mainHub: "Main Hub", guestRoom: "Guest Room"};
+const MARK_LABELS: {[mark in RoomMark]: string} = {mainHub: "Main Hub", guestRoom: "Guest Room",
+    apartmentRoom: "Apartment Room"};
 
 interface Props
 {

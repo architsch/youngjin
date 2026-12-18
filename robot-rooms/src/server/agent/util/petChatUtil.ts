@@ -37,6 +37,7 @@ import PetReply from "../types/petReply";
 import ChatMemoryUtil from "./chatMemoryUtil";
 import ChatReplyUtil, { CHAT_PROTOCOL, CHAT_REMINDER } from "./chatReplyUtil";
 import ChatSceneWordsUtil from "./chatSceneWordsUtil";
+import ChatVisitorUtil from "./chatVisitorUtil";
 import HelperAgentUtil from "./helperAgentUtil";
 import HelperChatUtil from "./helperChatUtil";
 import PlayerLookUtil from "./playerLookUtil";
@@ -377,7 +378,7 @@ async function answer(lines: PetPendingLines): Promise<void>
             ?? PetOwnerUtil.findRecord(room, ownerUserID, pet.objectId)?.needs
             ?? PetNeedsUtil.getFresh();
         const feet = PetBodyUtil.getFeet(pet.transform.pos);
-        scene = ChatSceneUtil.observe(room.voxelGrid.voxels, room.objectById, feet, {
+        scene = ChatSceneUtil.observe(room, feet, {
             selfObjectId: pet.objectId, speakerObjectId: speaker.objectId, range: PET_SCENE_RANGE, climbs: true,
             walker: PET_WALKER, helperPlaces: Object.fromEntries(HelperAgentUtil.getHelpers(roomID)
                 .map(helper => [helper.objectId, helper.at]))});
@@ -385,7 +386,7 @@ async function answer(lines: PetPendingLines): Promise<void>
         const doing = (task != undefined && Date.now() - task.at < (PET_TASK_MS[task.kind] ?? 0)) ? task : undefined;
         const setting: ChatSceneSetting = {room: ChatSceneWordsUtil.getRoomKind(room), roomDesc: room.roomDesc,
             onSecondFloor: ChatSceneUtil.isOnSecondFloor(feet), around: scene.map(entry => entry.subject), keepsPost: false,
-            staysInRoom: ownerUserID.length == 0};
+            staysInRoom: ownerUserID.length == 0, asker: ChatVisitorUtil.getAsker(userID)};
         reply = await PetChatUtil.reply(pet, needs, {userID, isAgent: lines.isAgent}, lines.lines.join(" "),
             ChatSceneWordsUtil.compose(memory.text, setting, doing?.kind, doing?.userID == userID,
                 PetChatUtil.getBrokeOff(pet)), ChatSceneWordsUtil.nameWhere(setting));

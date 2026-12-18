@@ -88,7 +88,7 @@ const HelperRemarkUtil =
         return {levels, painter: favoriteOf(objectId, PAINTERS)};
     },
     // What a remark says of a thing, if it can say anything: a picture the manifest has, a lamp, a fan, a cannon, a door,
-    // a mirror or a sign.
+    // a mirror or a sign (a home's too, at the kiosk it is rented at).
     describe: (subject: HelperRemarkSubject): HelperRemarkThing | undefined =>
     {
         const picture = (subject.picture == undefined) ? undefined : PICTURES.get(subject.picture);
@@ -118,6 +118,8 @@ const HelperRemarkUtil =
             ? `'${text}' ` : "";
         if (subject.objectType == "Label")
             return {kind: "sign", name: `the ${words}sign`, plural: false, interests: ["signs"]};
+        if (subject.objectType == "ZoneRent")
+            return {kind: "sign", name: `the ${words || "home "}sign`, plural: false, interests: ["signs"]};
         if (subject.objectType == "Door")
             return {kind: "door", name: `the ${words}door`, plural: false, interests: ["doors"]};
         if (subject.objectType == "Fan")

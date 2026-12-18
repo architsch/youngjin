@@ -3,6 +3,8 @@ import GameModeUtil from "../../system/util/gameModeUtil";
 import InstancedMeshGraphics from "../../object/components/instancedMeshGraphics";
 import Room from "../../../shared/room/types/room";
 import RoomVolume from "../../../shared/room/types/roomVolume";
+import RoomValidationUtil from "../../../shared/room/util/roomValidationUtil";
+import User from "../../../shared/user/types/user";
 import RestrictedZoneUtil from "../../../shared/voxel/util/restrictedZoneUtil";
 import VoxelQueryUtil from "../../../shared/voxel/util/voxelQueryUtil";
 import VoxelQuadInstanceUtil from "./voxelQuadInstanceUtil";
@@ -11,19 +13,21 @@ import { MAX_VISIBLE_VOXEL_QUADS_PER_ROOM } from "../../../shared/system/sharedC
 import { restrictedZonesChangedObservable } from "../../../shared/system/sharedObservables";
 import { gameModeObservable } from "../../system/clientObservables";
 
-// Paints restricted zones onto the room: every face of every block in a zone gets a red border via
+// Paints restricted zones onto the room: every face of every block in a zone shown to the user gets a red border via
 // the voxel material's per-instance outline (see @docs/gameplay/restricted_zone.md).
 export const RESTRICTED_ZONE_OUTLINE_COLOR = "#ff2a1f";
 
-// The blocks of a room's zones as last read off it, which every quad drawn asks after: read again once a
-// volume of the room has changed, or the room is another.
+// The blocks of the zones shown to the user as last read off the room, which every quad drawn asks after: read again
+// once a volume or a rent kiosk of the room has changed, or the room or the user is another.
 let zonesRoom: Room | undefined;
+let zonesUser: User | undefined;
 let blocksOfZones: RoomVolume[] = [];
 
 const RestrictedZoneOutlineUtil =
 {
-    // Outline strength for a quad. Every face of a block in a zone is outlined (not just the unpaintable
-    // ones) to show where the zone is. Shown to everyone in edit mode, whomever the zone is kept for.
+    // Outline strength for a quad. Every face of a block in a zone is outlined (not just the unpaintable ones): every
+    // zone for the room's superuser, who lays them, and for anyone else only those holding against them, so none of
+    // their own zones or their home's.
     getOutlineStrength(quadIndex: number): number
     {
         if (!GameModeUtil.isInEditMode())
@@ -31,10 +35,14 @@ const RestrictedZoneOutlineUtil =
         const room = App.getCurrentRoom();
         if (!room)
             return 0;
-        if (room != zonesRoom)
+        const user = App.getUser();
+        if (room != zonesRoom || user != zonesUser)
         {
             zonesRoom = room;
-            blocksOfZones = RestrictedZoneUtil.getBlocksOfZones(room);
+            zonesUser = user;
+            blocksOfZones = RoomValidationUtil.isRoomSuperuser(user, room)
+                ? RestrictedZoneUtil.getBlocksOfZones(room)
+                : RestrictedZoneUtil.getBlocksOfZonesBlocking(user, room);
         }
         if (blocksOfZones.length == 0)
             return 0;

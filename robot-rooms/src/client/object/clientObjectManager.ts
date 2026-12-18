@@ -26,6 +26,7 @@ import { RoomTypeEnumMap } from "../../shared/room/types/roomType";
 import Room from "../../shared/room/types/room";
 import ClientObjectUtil from "./util/clientObjectUtil";
 import CannonStateUtil from "../../shared/object/util/cannonStateUtil";
+import ZoneRentStateUtil from "../../shared/object/util/zoneRentStateUtil";
 import RoomLoadProgressUtil from "../system/util/roomLoadProgressUtil";
 import VoxelQuadSelection from "../graphics/types/gizmo/voxelQuadSelection";
 
@@ -486,11 +487,13 @@ function announceChange(objectId: string, key: ObjectMetadataKey, value: string)
 // Whether a value is the server's word of a cannon as it plays it, or of its ball: of that key a user sets the switch
 // alone (see CannonStateUtil.merge). Its word that a cannon is scrap is no such word: that changes the room's own
 // object, and the tools it has. What a pet shows of itself as it is played is no setting either, nor how a user's pets
-// are.
+// are, nor who rents a home (see ZoneRentStateUtil.merge).
 function isPlayedState(objectId: string, key: ObjectMetadataKey, value: string): boolean
 {
     if (key == ObjectMetadataKeyEnumMap.PetState || key == ObjectMetadataKeyEnumMap.Pets)
         return true;
+    if (key == ObjectMetadataKeyEnumMap.ZoneRent)
+        return !ZoneRentStateUtil.isTerms(value);
     if (key != ObjectMetadataKeyEnumMap.CannonState || CannonStateUtil.isSwitch(value))
         return false;
     return App.getCurrentRoom()?.objectById[objectId]?.objectTypeIndex != cannonTypeIndex

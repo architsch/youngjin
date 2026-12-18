@@ -74,4 +74,7 @@ export const ObjectMetadataKeyEnumMap: Record<string, number> =
     // set.
     DestinationUrl: 29,
     // Retired (slot 30 reserved): the face a helper showed, never kept.
+    // A rent kiosk's home: the name of its restricted zones and its monthly fee, as an admin sets them, and who rents it
+    // until when, which the server alone writes (see ZoneRentStateUtil).
+    ZoneRent: 31,
 }

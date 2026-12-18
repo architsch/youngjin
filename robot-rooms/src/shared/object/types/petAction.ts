@@ -45,4 +45,6 @@ export const PetActionEnumMap: Record<string, PetAction> =
     Visit: 21,
     Lead: 22,
     Seek: 23,
+    // Shying away from a fright too slight to run from: turned to where it came from, backing off a little.
+    Shy: 24,
 }

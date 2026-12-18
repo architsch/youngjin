@@ -50,6 +50,7 @@ import { ChatRoomKind } from "../types/chatRoomKind";
 import BehaviorPrefsUtil from "../../../shared/object/util/behaviorPrefsUtil";
 import ChatMemoryUtil from "./chatMemoryUtil";
 import ChatSceneWordsUtil from "./chatSceneWordsUtil";
+import ChatVisitorUtil from "./chatVisitorUtil";
 import HelperChatUtil from "./helperChatUtil";
 import HelperSelfWordsUtil from "./helperSelfWordsUtil";
 import PlayerLookUtil from "./playerLookUtil";
@@ -291,7 +292,8 @@ const HelperAgentUtil =
         const memory = await ChatMemoryUtil.open(userID, identity.key, Date.now(), true);
         const reply = await HelperChatUtil.reply(identity, userID, `(${tag}) ${text}`, ChatSceneWordsUtil.compose(
             memory.text, {room: "singlePlayer", roomDesc: "", onSecondFloor: false, around: around.subjects,
-                keepsPost: !around.walksOff, staysInRoom: true}, around.doing, true), ctx.user.userName);
+                keepsPost: !around.walksOff, staysInRoom: true, asker: ChatVisitorUtil.getAsker(userID)}, around.doing, true),
+            ctx.user.userName);
         if (reply == undefined)
             return {reply: "", task: undefined};
         ChatMemoryUtil.apply(memory, reply.edits, Date.now());
@@ -750,7 +752,8 @@ async function answer(helper: HelperState, userID: string, pending: HelperPendin
     const reply = await HelperChatUtil.reply(identity, userID, line, ChatSceneWordsUtil.compose(memory.text,
         {room: roomKind, roomDesc: room?.roomDesc ?? "", onSecondFloor: ChatSceneUtil.isOnSecondFloor(helper.at),
             around: scene.map(entry => entry.subject), keepsPost: !HelperBehaviorUtil.walksOff(helper),
-            staysInRoom: true}, doing?.kind, doing?.userID == userID), ctx?.user.userName);
+            staysInRoom: true, asker: ChatVisitorUtil.getAsker(userID)}, doing?.kind, doing?.userID == userID),
+        ctx?.user.userName);
     if (reply == undefined || !helpers.has(`${helper.roomID}/${helper.objectId}`))
         return;
     ChatMemoryUtil.apply(memory, reply.edits, Date.now());
@@ -786,7 +789,7 @@ function observe(helper: HelperState, userID: string): ChatSceneEntry[]
     const room = ServerRoomManager.roomRuntimeMemories[helper.roomID]?.room;
     if (room == undefined)
         return [];
-    return ChatSceneUtil.observe(room.voxelGrid.voxels, room.objectById, helper.at, {selfObjectId: helper.objectId,
+    return ChatSceneUtil.observe(room, helper.at, {selfObjectId: helper.objectId,
         speakerObjectId: ServerUserManager.getPlayerObject(userID)?.objectId ?? "", range: TASK_RANGE,
         climbs: helper.prefs.canClimb, stays: !HelperBehaviorUtil.walksOff(helper),
         helperPlaces: Object.fromEntries([...helpers.values()]

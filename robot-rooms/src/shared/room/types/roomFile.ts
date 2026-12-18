@@ -4,6 +4,7 @@ import EncodableData from "../../networking/types/encodableData";
 import EncodableRawByteNumber from "../../networking/types/encodableRawByteNumber";
 import ObjectTypeConfigMap from "../../object/maps/objectTypeConfigMap";
 import ObjectGroup from "../../object/types/objectGroup";
+import HomeUtil from "../../object/util/homeUtil";
 import VoxelGrid from "../../voxel/types/voxelGrid";
 import RoomFileVersionMigration from "../versionMigration/roomFileVersionMigration";
 import Room from "./room";
@@ -50,11 +51,13 @@ export default class RoomFile extends EncodableData
         this.roomDesc = roomDesc;
     }
 
-    // Only the objects that persist are the room's to save, so its players are left out.
+    // Only the objects that persist are the room's to save, so its players are left out, and with them whoever rents a
+    // home in it.
     static fromRoom(room: Room): RoomFile
     {
         const persistentObjects = Object.values(room.objectById)
-            .filter(obj => ObjectTypeConfigMap.getConfigByIndex(obj.objectTypeIndex).persistent);
+            .filter(obj => ObjectTypeConfigMap.getConfigByIndex(obj.objectTypeIndex).persistent)
+            .map(HomeUtil.withoutRent);
         return new RoomFile(room.voxelGrid, new ObjectGroup(persistentObjects),
             room.texturePackPath, room.prefs, room.roomDesc);
     }

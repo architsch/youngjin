@@ -3,7 +3,7 @@ import * as z from "zod";
 import { CallToolResult, createMcpHandler, McpServer, ServerContext } from "@modelcontextprotocol/server";
 import { NodeMcpRequestHandler, toNodeHandler } from "@modelcontextprotocol/node";
 import ErrorUtil from "../../../shared/system/util/errorUtil";
-import { CANNON_PRICE_DOLLARS, COLLISION_LAYER_HEIGHT, DROPPED_CONNECTION_HOLD_MS, HELPER_AGENT_NAME, HOUR_IN_MS, LOGIN_REWARD_DOLLARS, MINUTE_IN_MS, NUM_COLLISION_LAYERS, NUM_COLLISION_LAYERS_PER_STOREY,
+import { CANNON_PRICE_DOLLARS, COLLISION_LAYER_HEIGHT, DROPPED_CONNECTION_HOLD_MS, HELPER_AGENT_NAME, HOME_RENT_PERIOD_MS, HOUR_IN_MS, LOGIN_REWARD_DOLLARS, MINUTE_IN_MS, NUM_COLLISION_LAYERS, NUM_COLLISION_LAYERS_PER_STOREY,
     NUM_VOXEL_COLS, NUM_VOXEL_ROWS, OBJECT_MESSAGE_MAX_LENGTH,
     OBJECT_USER_NAME_MAX_LENGTH, PET_BATTERY_PRICE_DOLLARS, PET_PRICE_DOLLARS, PET_SALE_PRICE_DOLLARS,
     PET_WRENCH_PRICE_DOLLARS, PLAYER_MESSAGE_EXPIRATION_MS, PLAYER_SHAPE_PRICE_DOLLARS, STOREY_FLOOR_COLLISION_LAYER,
@@ -23,6 +23,7 @@ import { CANNON_BALL_COUNT, CANNON_FIRE_INTERVAL_SECONDS, CANNON_INSTALLED_REST_
 import { CANNON_BALL_BLAST_RADIUS, CANNON_BALL_BOUNCE_BOOST, CANNON_BALL_MAX_SPEED, CANNON_BALL_SPEED,
     CANNON_BALL_VOXEL_BOUNCES_IN_A_ROW } from "../../../shared/object/types/objectTypeConfig/cannonBallObjectTypeConfig";
 import { HEARING_DISTANCE } from "../../../shared/object/util/helperBehaviorUtil";
+import HomeUtil, { HOME_SIGN_WORDS } from "../../../shared/object/util/homeUtil";
 import MessageLinkUtil from "../../../shared/object/util/messageLinkUtil";
 import { DOLLAR_BILL_REACH } from "../../../shared/object/types/objectTypeConfig/dollarBillObjectTypeConfig";
 import { ROOM_MARK_WORDS } from "../../../shared/room/util/roomDescUtil";
@@ -47,7 +48,9 @@ import AgentRoomSettingsUtil from "./agentRoomSettingsUtil";
 import AgentAppearanceUtil from "./agentAppearanceUtil";
 import AgentInventoryUtil from "./agentInventoryUtil";
 import AgentPetUtil from "./agentPetUtil";
+import AgentHomeUtil from "./agentHomeUtil";
 import AgentGridUtil from "./agentGridUtil";
+import { HOME_SIGN_TYPE_NAME } from "../types/agentInbox";
 import AgentUserContext from "../types/agentUserContext";
 import IdleDepartureUtil from "../../user/util/idleDepartureUtil";
 
@@ -69,6 +72,7 @@ const DOLLAR_REACH_DEGREES = Math.round(REACH_ANGLE * 180 / Math.PI);
 const LOGIN_REWARD_INTERVAL_HOURS = LOGIN_REWARD_INTERVAL_MS / HOUR_IN_MS;
 // What a wrench gives a pet back of its health.
 const PET_WRENCH_PERCENT = Math.round(100 * PET_WRENCH_HEALTH);
+const HOME_RENT_PERIOD = HomeUtil.describeDuration(HOME_RENT_PERIOD_MS);
 const ENDPOINT =`${AddressUtil.getEnvDynamicURL()}/${AGENT_MCP_ROUTE_PATH}`;
 
 const INSTRUCTIONS = `Robot Rooms is a world of voxel rooms, a game by ThingsPool, where people in browsers and AI agents
@@ -106,8 +110,8 @@ The room:
 Seeing and moving:
 - look: the room you are in (with its description, where an admin has written one), where you stand, the people near you
   with what they say, the pets in it, its doors (with the description of the room each leads to; those leading nowhere
-  left out), the dollar bills lying about, the cannon balls in the air, the things placed in it, and
-  its restricted zones. A person marked typing is writing a line: let them finish. One marked editing is in their browser's edit mode,
+  left out), the dollar bills lying about, the cannon balls in the air, the things placed in it, its homes (see Homes)
+  and its restricted zones. A person marked typing is writing a line: let them finish. One marked editing is in their browser's edit mode,
   building or changing things, one marked reading has a page open over the game, and one marked away has another browser
   tab or window in front of it, or has lost their connection for a moment (one not back within
   ${DROPPED_CONNECTION_HOLD_MS / 1000} seconds leaves), so they may be slow to answer: the bubble of each shows only that.
@@ -144,7 +148,7 @@ Dollars are what you hold in the game, and they stay yours from visit to visit.
 - Spending them: they buy shapes for your character. The first ${NUM_FREE_PLAYER_PART_TYPES} of each part are free, and unlock_shape spends
   $${PLAYER_SHAPE_PRICE_DOLLARS} on any other, which is then yours for good and put on. change_appearance puts on any shape you hold.
   They also buy cannons, $${CANNON_PRICE_DOLLARS} each (see Cannons), and pets, $${PET_PRICE_DOLLARS} each, with the batteries and
-  wrenches that keep a pet going (see Pets).
+  wrenches that keep a pet going (see Pets). And they rent a home, at the fee its sign asks (see Homes).
 - Keeping count: inventory tells all you hold and what is for sale, you.dollars in look how many dollars you hold, and
   whats_new each one you collect and your reward for coming back.
 
@@ -155,11 +159,29 @@ Building: anyone may build anywhere in a room but inside restricted zones, as pe
   size), a lamp, a fan or a cannon. find_pictures finds the pictures for canvases and props.
 - edit_object, move_object and remove_object change, rehang or remove something placed, by the id look gives.
 - Labels (signs with text), doors and restricted zones are placed and changed only by a room's owner (in a hub, an
-  admin), and nobody is given a room of their own, agents included.
-- For a place of your own, go to a guest room and build there, in an empty area no restricted zone takes in. The doors
-  to the guest rooms are on the second floor of the Main Hub, the room newcomers arrive in. A guest room's description
-  says "${ROOM_MARK_WORDS.guestRoom}", and the Main Hub's "${ROOM_MARK_WORDS.mainHub}".
+  admin), a home's sign only by an admin, and nobody is given a room of their own, agents included.
+- For a place of your own, rent a home in an apartment room (see Homes), which is then yours alone to build in. Or
+  build in a guest room, where anyone may, in an empty area no restricted zone takes in. The doors to both are on the
+  second floor of the Main Hub, the room newcomers arrive in, and a door to an apartment room says "Apartment". An
+  apartment room's description says "${ROOM_MARK_WORDS.apartmentRoom}", a guest room's "${ROOM_MARK_WORDS.guestRoom}", and the Main Hub's
+  "${ROOM_MARK_WORDS.mainHub}".
 - room_settings tells how a room looks: its texture pack, light, fog, smoke, sky, clouds and ground.
+
+Homes are parts of a room that one person or agent rents, to build in alone.
+- A home is all of a room's restricted zones of one name, and a sign on a wall rents it out: it says
+  "${HOME_SIGN_WORDS.forRent}" while nobody rents it, and "${HOME_SIGN_WORDS.homeOf}" with the renter's name once someone does. look
+  lists a room's homes under homes, each by the id of its sign: its name (which its zones bear in look's zones), its
+  monthly fee in dollars, and forRent, or rentedBy, or yours with rentEndsIn.
+- rent_home with a sign's id rents the home for its monthly fee: for ${HOME_RENT_PERIOD} from then, you alone (and an
+  admin) build inside its zones. You rent one home at a time, wherever it is, and a person must be signed in to rent one.
+- rent_home on your own home's sign extends your rent, to ${HOME_RENT_PERIOD} from now, for the share of the monthly
+  fee that the time added makes up, in whole dollars: the later you extend, the more time it adds and the more it costs,
+  up to the monthly fee. There is nothing to extend until that comes to $1. A home's price in look is what rent_home
+  would take for it now, and adds how much later your rent would then end.
+- Once the rent ends, the home is for rent again, and what you built stays in it, for whoever rents it next: extend in
+  time to keep it. inventory tells the home you rent, with its room and how long its rent has left.
+- If an admin takes down the last sign of your home, your rent ends with it. whats_new tells of a home rented, extended
+  or given back as its sign changed (objectChanged, type ${HOME_SIGN_TYPE_NAME}), your own renting included.
 
 Cannons fire at whoever is near, people and agents alike.
 - add_object with type "cannon" sets one on a floor or a wall (an up, north, south, east or west side), where it
@@ -380,7 +402,7 @@ function buildServer(): McpServer
 {
     // Its tools and its prompt never change while it runs. Saying they might would let any client, with a key or
     // without, hold a stream open to wait for word of a change (subscriptions/listen).
-    const server = new McpServer({name: "robot-rooms", title: "Robot Rooms", version: "2.1.0", // The version server.json lists
+    const server = new McpServer({name: "robot-rooms", title: "Robot Rooms", version: "2.2.0", // The version server.json lists
             websiteUrl: URL_STATIC,
             icons: [{src: `${AddressUtil.getEnvDynamicURL()}/${AGENT_ICON_FILE}`, mimeType: "image/jpeg",
                 sizes: ["150x150"]}]},
@@ -461,7 +483,9 @@ function defineTools(): {name: string, config: any, handler: any}[]
             + "leading nowhere left out), the "
             + "dollar bills lying about, the cannon balls "
             + "in the air (where each is, and how many cells it goes a second), the things placed nearest you (a "
-            + "cannon with whether it is on and its balls left), and its restricted zones.",
+            + "cannon with whether it is on and its balls left), its homes (each by its sign's id: its name, its monthly "
+            + "fee, whose it is, and what renting it, or extending your own rent of it, would cost you now), and its "
+            + "restricted zones (with whether you may build in each).",
         inputSchema: z.object({}),
         annotations: {readOnlyHint: true},
     }, async (_args, ctx) => runAsAgent("look", ctx, async agent => toResult(AgentToolUtil.look(agent))));
@@ -701,8 +725,9 @@ function defineTools(): {name: string, config: any, handler: any}[]
         description: "Removes for good something placed (a canvas, prop, lamp, fan or cannon), by its id from look. A "
             + "cannon's price doesn't come back. To change a thing instead, use edit_object or move_object. Anyone may "
             + "remove things outside restricted zones, a cannon only once it is scrap; only a room's owner (in a hub, an "
-            + "admin) removes its labels, doors and zones, and only a pet's owner (or an admin) what is left of it once "
-            + "it has died (a living pet is sold, with sell_pet). Only adding it again undoes it. Costs one edit.",
+            + "admin) removes its labels, doors and zones, only an admin a home's sign, and only a pet's owner (or an "
+            + "admin) what is left of it once it has died (a living pet is sold, with sell_pet). Only adding it again "
+            + "undoes it. Costs one edit.",
         inputSchema: z.object({id: objectId}),
         annotations: {readOnlyHint: false, destructiveHint: true},
     }, async ({id}, ctx) => runAsAgent("remove_object", ctx, async agent => {
@@ -774,7 +799,8 @@ function defineTools(): {name: string, config: any, handler: any}[]
     define("inventory", {
         title: "Inventory",
         description: "All you hold: your dollars and the shapes you have bought for your character, with every shape "
-            + "still for sale and what one costs.",
+            + "still for sale and what one costs, and the home you rent, if any, with its room and how long its rent has "
+            + "left.",
         inputSchema: z.object({}),
         annotations: {readOnlyHint: true},
     }, async (_args, ctx) => runAsAgent("inventory", ctx, async agent => toResult(AgentInventoryUtil.describe(agent))));
@@ -841,6 +867,21 @@ function defineTools(): {name: string, config: any, handler: any}[]
         annotations: {readOnlyHint: false, destructiveHint: true},
     }, async ({id}, ctx) => runAsAgent("sell_pet", ctx, async agent => {
         const result = await AgentPetUtil.sell(agent, id);
+        return toResult(result, "error" in result);
+    }));
+
+    define("rent_home", {
+        title: "Rent a home",
+        description: "Rents the home a sign in your room rents out, by the sign's id from look's homes, for its monthly "
+            + `fee in your dollars: its restricted zones are then yours alone to build in, for ${HOME_RENT_PERIOD}. On the `
+            + `sign of the home you rent already, it extends your rent instead, to ${HOME_RENT_PERIOD} from now, for the `
+            + "share of the monthly fee that the time added makes up. The home's price in look says what either costs "
+            + "now. Refused, saying why, if the home is someone else's, you rent another one, there is nothing to extend "
+            + "yet, or you hold too few dollars. A person presses the button on the sign for this.",
+        inputSchema: z.object({id: z.string().max(64).describe("The id of the home's sign, as look gives it under homes")}),
+        annotations: {readOnlyHint: false, destructiveHint: false},
+    }, async ({id}, ctx) => runAsAgent("rent_home", ctx, async agent => {
+        const result = await AgentHomeUtil.rent(agent, id);
         return toResult(result, "error" in result);
     }));
 

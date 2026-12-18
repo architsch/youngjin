@@ -188,7 +188,7 @@ const ObjectUpdateUtil =
             obj.transform.scale.x = result.transform.scale.x;
             obj.transform.scale.y = result.transform.scale.y;
             obj.transform.scale.z = result.transform.scale.z;
-            RestrictedZoneUtil.noteObjectChange(room, obj);
+            RestrictedZoneUtil.noteObjectMove(room, obj);
             return result;
         }
         else
@@ -202,7 +202,7 @@ const ObjectUpdateUtil =
             obj.transform.scale.x = target.scale.x;
             obj.transform.scale.y = target.scale.y;
             obj.transform.scale.z = target.scale.z;
-            RestrictedZoneUtil.noteObjectChange(room, obj);
+            RestrictedZoneUtil.noteObjectMove(room, obj);
             return {transform: target, desyncDetected: false};
         }
     },

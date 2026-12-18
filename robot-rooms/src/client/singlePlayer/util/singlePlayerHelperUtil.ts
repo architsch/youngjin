@@ -303,7 +303,7 @@ function answer(helper: SinglePlayerHelper, room: Room, now: number): void
     // What is in its room, and what of it its answer could send it to: the room is the browser's alone, so the server is
     // told.
     const walksOff = HelperBehaviorUtil.walksOff(helper);
-    const scene = ChatSceneUtil.observe(room.voxelGrid.voxels, room.objectById, helper.at, {
+    const scene = ChatSceneUtil.observe(room, helper.at, {
         selfObjectId: helper.objectId, speakerObjectId: ClientObjectManager.getMyPlayer()?.params.objectId ?? "",
         range: TASK_RANGE, climbs: helper.prefs.canClimb, stays: !walksOff,
         helperPlaces: Object.fromEntries([...helpers.values()].map(other => [other.objectId, other.at]))});

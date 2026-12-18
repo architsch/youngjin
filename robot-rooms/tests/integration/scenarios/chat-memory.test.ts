@@ -523,6 +523,43 @@ describe("chat memory", () => {
                 expect(ifAskedOf(await told(guest.user.id, key, NOON))).toBe("");
         });
 
+        it("tells a helper and a pet of someone who rents a home that they have one already, never how to rent one, "
+            + "for as long as the rent lasts; and gives what the way to a home goes by: a guest, and the room of the home "
+            + "they rent", async () => {
+            const homeNoteOf = (named: boolean) => lineOf(ChatVisitorUtil.describe(alice.user.id, named), "Their home");
+            const guest = await connect("Guest-1a2b", UserTypeEnumMap.Guest);
+            expect(ChatVisitorUtil.getAsker(guest.user.id)).toEqual({isGuest: true, homeRoomID: ""});
+            expect(ChatVisitorUtil.getAsker("nobody")).toEqual({isGuest: false, homeRoomID: ""});
+            vi.useFakeTimers({toFake: ["Date"]});
+            try
+            {
+                vi.setSystemTime(NOON);
+                expect(ChatVisitorUtil.getAsker(alice.user.id)).toEqual({isGuest: false, homeRoomID: ""});
+                for (const named of [true, false])
+                    expect(homeNoteOf(named)).toBeUndefined();
+
+                alice.socketUserContext.homeRent = {roomID: HUB_ID, zoneName: "Home 1", rentEndTime: NOON + HOUR_IN_MS};
+                expect(ChatVisitorUtil.getAsker(alice.user.id)).toEqual({isGuest: false, homeRoomID: HUB_ID});
+                for (const named of [true, false])
+                {
+                    expect(homeNoteOf(named)).toMatch(/\balready\b.*\bnever how to rent one\b/);
+                    // After what they have, and before what a guest alone is told last.
+                    const lines = ChatVisitorUtil.describe(alice.user.id, named).split("\n");
+                    expect(lines.at(-1)).toBe(homeNoteOf(named));
+                }
+
+                // The rent over, they rent none.
+                vi.setSystemTime(NOON + HOUR_IN_MS);
+                expect(ChatVisitorUtil.getAsker(alice.user.id)).toEqual({isGuest: false, homeRoomID: ""});
+                for (const named of [true, false])
+                    expect(homeNoteOf(named)).toBeUndefined();
+            }
+            finally
+            {
+                vi.useRealTimers();
+            }
+        });
+
         it("is read anew for each reply, so a guest who has just signed in and a look just changed are told as they "
             + "now are, with what was remembered of them before", async () => {
             const guest = await connect("Guest-1a2b", UserTypeEnumMap.Guest);

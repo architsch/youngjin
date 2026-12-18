@@ -6,7 +6,7 @@ const InstancedMeshCapacityMap: {[instancedMeshId: string]: number} = {
     "Cylinder+InstancedTin": 2184,
     "Icosphere+InstancedTin": 32,
     "Square+InstancedEmissive": 1120,
-    "Square+InstancedWood": 385
+    "Square+InstancedWood": 401
 };
 
 export default InstancedMeshCapacityMap;

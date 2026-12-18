@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import App from "../../../app";
+import StringUtil from "../../../../shared/math/util/stringUtil";
+import VolumeObjectTypeConfig from "../../../../shared/object/types/objectTypeConfig/volumeObjectTypeConfig";
 import RoomVolume from "../../../../shared/room/types/roomVolume";
 import RestrictedZoneUtil from "../../../../shared/voxel/util/restrictedZoneUtil";
+import { OBJECT_NAME_MAX_LENGTH } from "../../../../shared/system/sharedConstants";
 import { restrictedZonesChangedObservable } from "../../../../shared/system/sharedObservables";
 import { notificationMessageObservable } from "../../../system/clientObservables";
 import RestrictedZonePlanUtil from "../../util/restrictedZonePlanUtil";
 import IconButton from "../input/iconButton";
+import StoredTextInput from "../input/storedTextInput";
 import TooltipButton from "../input/tooltipButton";
 import PlusIcon from "../../svg/icons/plusIcon";
 import TrashIcon from "../../svg/icons/trashIcon";
@@ -56,18 +60,32 @@ export default function RestrictedZonesPanel({ anchorElementId, onClose }: Props
     return <ScrollPanel id="restrictedZonesOptions" anchorElementId={anchorElementId} onClose={onClose} size="lg">
         <div className="flex flex-col items-center gap-1 shrink-0">
             <TooltipButton id="restrictedZonesTooltipButton"
-                text="Only you can edit things that are in the Restricted Zones."/>
+                text="Only you can edit things that are in the Restricted Zones. Zones with the same name make up a home, which whoever rents it can edit too."/>
             <IconButton id="addRestrictedZoneButton" icon={<PlusIcon/>} size="sm" color="green"
                 disabled={!room || !RestrictedZonePlanUtil.canAddZone(room)} onClick={addZone}/>
             <IconButton id="removeRestrictedZoneButton" icon={<TrashIcon/>} size="sm" color="red"
                 disabled={selected == undefined} onClick={removeZone}/>
         </div>
-        <RestrictedZoneGrid
-            zones={zones}
-            selectedObjectId={selected?.objectId ?? null}
-            onSelect={setSelectedObjectId}
-            onCommit={setZoneBlocks}
-        />
+        <div className="flex flex-col gap-1 shrink-0 self-center">
+            {/* The selected zone's name. Its place is kept while none is, so that the plan stays still under a press. */}
+            <div className="h-7">
+                {room && selected && <StoredTextInput
+                    key={selected.objectId}
+                    id="restrictedZoneNameInput"
+                    placeholder="Zone name"
+                    getStoredText={() => VolumeObjectTypeConfig.util.getName(selected)}
+                    saveText={name => void RestrictedZonePlanUtil.setZoneName(room, selected.objectId, name)}
+                    filterTextInput={rawText => StringUtil.truncateByCodePoints(rawText, OBJECT_NAME_MAX_LENGTH)}
+                    additionalClassNames="w-full"
+                />}
+            </div>
+            <RestrictedZoneGrid
+                zones={zones}
+                selectedObjectId={selected?.objectId ?? null}
+                onSelect={setSelectedObjectId}
+                onCommit={setZoneBlocks}
+            />
+        </div>
     </ScrollPanel>;
 }
 

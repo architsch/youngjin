@@ -16,6 +16,7 @@ import CannonBallObjectTypeConfig from "../types/objectTypeConfig/cannonBallObje
 import PetObjectTypeConfig from "../types/objectTypeConfig/petObjectTypeConfig";
 import ServerPetObjectTypeConfig from "../types/objectTypeConfig/serverPetObjectTypeConfig";
 import PetScrapObjectTypeConfig from "../types/objectTypeConfig/petScrapObjectTypeConfig";
+import ZoneRentObjectTypeConfig from "../types/objectTypeConfig/zoneRentObjectTypeConfig";
 import { ObjectCategoryEnumMap } from "../types/objectCategory";
 
 // All GameObject types and the components each spawns with. Type indices are stored with objects, so
@@ -41,6 +42,7 @@ function getObjectTypeConfigPairs(): [number, ObjectTypeConfig][]
         [14, PetObjectTypeConfig],
         [15, ServerPetObjectTypeConfig],
         [16, PetScrapObjectTypeConfig],
+        [17, ZoneRentObjectTypeConfig],
     ];
 }
 

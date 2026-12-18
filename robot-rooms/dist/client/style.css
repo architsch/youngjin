@@ -22,6 +22,7 @@
     --color-amber-900: oklch(41.4% 0.112 45.904);
     --color-yellow-300: oklch(90.5% 0.182 98.111);
     --color-green-50: oklch(98.2% 0.018 155.826);
+    --color-green-200: oklch(92.5% 0.084 155.995);
     --color-green-300: oklch(87.1% 0.15 154.449);
     --color-green-400: oklch(79.2% 0.209 151.711);
     --color-green-500: oklch(72.3% 0.219 149.579);
@@ -567,10 +568,6 @@
     width: calc(var(--spacing) * 4);
     height: calc(var(--spacing) * 4);
   }
-  .size-4\.5 {
-    width: calc(var(--spacing) * 4.5);
-    height: calc(var(--spacing) * 4.5);
-  }
   .size-5 {
     width: calc(var(--spacing) * 5);
     height: calc(var(--spacing) * 5);
@@ -630,6 +627,10 @@
   .size-\[1\.5em\] {
     width: 1.5em;
     height: 1.5em;
+  }
+  .size-\[1\.125em\] {
+    width: 1.125em;
+    height: 1.125em;
   }
   .size-full {
     width: 100%;
@@ -734,8 +735,8 @@
   .max-h-\[30vh\] {
     max-height: 30vh;
   }
-  .max-h-\[50vh\] {
-    max-height: 50vh;
+  .max-h-\[58vh\] {
+    max-height: 58vh;
   }
   .max-h-\[60vh\] {
     max-height: 60vh;
@@ -796,6 +797,9 @@
   }
   .w-18 {
     width: calc(var(--spacing) * 18);
+  }
+  .w-20 {
+    width: calc(var(--spacing) * 20);
   }
   .w-28 {
     width: calc(var(--spacing) * 28);
@@ -916,6 +920,9 @@
   }
   .shrink-0 {
     flex-shrink: 0;
+  }
+  .grow {
+    flex-grow: 1;
   }
   .border-collapse {
     border-collapse: collapse;
@@ -1111,6 +1118,9 @@
   .gap-\[0\.4em\] {
     gap: 0.4em;
   }
+  .gap-\[0\.25em\] {
+    gap: 0.25em;
+  }
   .gap-x-1 {
     column-gap: calc(var(--spacing) * 1);
   }
@@ -1231,6 +1241,18 @@
   .border-gray-700 {
     border-color: var(--color-gray-700);
   }
+  .border-green-300 {
+    border-color: var(--color-green-300);
+  }
+  .border-green-400\/70 {
+    border-color: color-mix(in srgb, oklch(79.2% 0.209 151.711) 70%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab, var(--color-green-400) 70%, transparent);
+    }
+  }
+  .border-green-900 {
+    border-color: var(--color-green-900);
+  }
   .border-red-300 {
     border-color: var(--color-red-300);
   }
@@ -1318,8 +1340,23 @@
       background-color: color-mix(in oklab, var(--color-gray-900) 80%, transparent);
     }
   }
+  .bg-green-200 {
+    background-color: var(--color-green-200);
+  }
   .bg-green-300 {
     background-color: var(--color-green-300);
+  }
+  .bg-green-500\/25 {
+    background-color: color-mix(in srgb, oklch(72.3% 0.219 149.579) 25%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-green-500) 25%, transparent);
+    }
+  }
+  .bg-green-500\/45 {
+    background-color: color-mix(in srgb, oklch(72.3% 0.219 149.579) 45%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-green-500) 45%, transparent);
+    }
   }
   .bg-green-700 {
     background-color: var(--color-green-700);
@@ -1655,6 +1692,9 @@
   .text-\[0\.85em\] {
     font-size: 0.85em;
   }
+  .text-\[1em\] {
+    font-size: 1em;
+  }
   .text-\[9px\] {
     font-size: 9px;
   }
@@ -1712,6 +1752,9 @@
   .break-normal {
     overflow-wrap: normal;
     word-break: normal;
+  }
+  .wrap-anywhere {
+    overflow-wrap: anywhere;
   }
   .wrap-break-word {
     overflow-wrap: break-word;
@@ -1826,6 +1869,9 @@
   .ring-1 {
     --tw-ring-shadow: var(--tw-ring-inset,) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
     box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  .ring-black {
+    --tw-ring-color: var(--color-black);
   }
   .ring-black\/50 {
     --tw-ring-color: color-mix(in srgb, #000 50%, transparent);
@@ -2201,6 +2247,14 @@
     box-shadow: inset 0 1px rgba(255, 255, 255, 0.35);
     cursor: pointer;
     pointer-events: auto;
+  }
+  .yj-link-button-disabled {
+    background-color: var(--color-gray-700);
+    color: var(--color-gray-200);
+    opacity: 50%;
+    background-image: none;
+    box-shadow: none;
+    cursor: not-allowed;
   }
   .yj-panel-gray-compact {
     pointer-events: auto;

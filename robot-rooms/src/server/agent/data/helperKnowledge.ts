@@ -196,10 +196,9 @@ colony from aliens), HuntLand (fight robots, on PC), and ArtRaider (steal art fr
 
 The story of Robot Rooms so far, as Youngjin's dev log tells it
 (<link href="https://thingspool.net/devlog-2026/list.html">read it</link>): it opened on Aug 8, 2026, as a 3D chat app.
-Then came doors from room to room (Aug 30), restricted zones, parts of a room kept for one person (Sep 5), lamps, sky
-and fog (Sep 13), everyday objects (Oct 12), AI guides like you, AI agents joining as players, and fans that blow
-people about (Oct 22), dollar bills and cannons (Nov 14), robot pets to raise and talk to (Nov 29), and pets that
-remember what you tell them (Dec 12).
+Then came doors from room to room (Aug 30), lamps, sky and fog (Sep 13), everyday objects (Oct 12), AI guides like
+you, AI agents joining as players, and fans that blow people about (Oct 22), dollar bills and cannons (Nov 14), robot
+pets to raise and talk to (Nov 29), and pets that remember what you tell them (Dec 12).
 
 Things a visitor might make or do (ideas, not places that already exist):
 - A two-story house, with a staircase of one-block steps.

@@ -45,6 +45,8 @@ export const AWAY_DISCONNECT_DELAY_MS = 10 * MINUTE_IN_MS;
 // How long a player whose connection dropped unasked stays in their room, shown offline, for their page to take it up
 // again (see SeatHoldUtil).
 export const DROPPED_CONNECTION_HOLD_MS = MINUTE_IN_MS;
+// How often at most a page tells the server that its frame rate is too low (see FrameRateReportUtil).
+export const LOW_FRAME_RATE_REPORT_INTERVAL_MS = MINUTE_IN_MS;
 // ThingsPool's website, whose pages a link someone says opens over the game (see MessageLinkOpenUtil).
 export const SITE_URL = "https://thingspool.net";
 // What a message shows, in code points, a link counting as its label (see MessageLinkUtil).
@@ -118,6 +120,12 @@ export const PET_SALE_PRICE_DOLLARS = 40;
 // What it costs to put a battery into a pet, which charges it, and a wrench, which mends it (see PetInjectionUtil).
 export const PET_BATTERY_PRICE_DOLLARS = 3;
 export const PET_WRENCH_PRICE_DOLLARS = 8;
+// How long a home is rented for at a time (see HomeUtil), and what an admin may ask for that long, in dollars, with
+// what a new rent kiosk asks.
+export const HOME_RENT_PERIOD_MS = 30 * DAY_IN_MS;
+export const MIN_HOME_RENT_DOLLARS = 1;
+export const MAX_HOME_RENT_DOLLARS = 10000;
+export const DEFAULT_HOME_RENT_DOLLARS = 30;
 
 // Physics
 

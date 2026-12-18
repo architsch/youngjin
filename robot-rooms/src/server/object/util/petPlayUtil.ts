@@ -429,12 +429,12 @@ function stepPet(room: Room, pet: AddObjectSignal, play: PetPlay, surroundings: 
     if (state != play.toldState)
     {
         play.toldState = state;
-        PetServerUtil.tell(room, pet, KEYS.PetState, state);
+        ServerObjectManager.setObjectMetadataAsServer(room, pet, KEYS.PetState, state);
     }
     if (b.saying != play.toldSaying)
     {
         play.toldSaying = b.saying;
-        PetServerUtil.tell(room, pet, KEYS.SentMessage, b.saying);
+        ServerObjectManager.setObjectMetadataAsServer(room, pet, KEYS.SentMessage, b.saying);
     }
     PetPathSyncUtil.advance(play.sync, seconds);
     const waypoints = PetPathSyncUtil.takeWaypoints(play.sync, b, pos, pushed);
@@ -508,7 +508,7 @@ function keepRoomsPet(room: Room, pet: AddObjectSignal, play: PetPlay, now: numb
     if (price != play.toldPrice)
     {
         play.toldPrice = price;
-        PetServerUtil.tell(room, pet, KEYS.PetNeeds, needs);
+        ServerObjectManager.setObjectMetadataAsServer(room, pet, KEYS.PetNeeds, needs);
     }
     else
         pet.metadata[KEYS.PetNeeds] = new EncodableByteString(needs);

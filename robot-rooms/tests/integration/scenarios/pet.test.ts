@@ -3,7 +3,7 @@
  * its encoding and decoded from anything; a user's record of their pets, which a report changes only the needs of; what
  * a pet sells for and what goes into one; how one behaves (running down, out of battery, failing, kept at a fixed
  * health and charge, called by name, held still, panicking and calming down, blasted, attacked, frightened from afar,
- * held up by a fan's wind and getting out of it, wandering within its leash, noticing its owner's edits above a stranger's and going to speak of one in front of it,
+ * shying away from a slight fright, held up by a fan's wind (by its stream's edge too) and getting out of it, wandering within its leash, noticing its owner's edits above a stranger's and going to speak of one in front of it,
  * reacting only a moment after, turning to its way before it goes, going up to someone (to hug them, or at their call)
  * straight for a little way off where they are now and round a wall between, and keeping that far off them, setting off on
  * any way from where it stands, its way told a stretch at a time and down as it falls, its body told as where it has been once physics has it
@@ -99,10 +99,10 @@ import PetBehaviorUtil, { ATTACK_ANGER, FLEE_HORROR, PET_ANSWER_WAIT_MS, PET_APP
     PET_LEASH_BY_DEPENDENCE, PET_LEASH_SLACK, PET_MAX_DEGREES_OFF_WAY, PET_MOOD_LINGER_MS,
     PET_OTHER_FLOOR_CHANCE_BY_CURIOSITY, PET_OWNER_PREFERENCE, PET_PANIC_START, PET_PANIC_STOP,
     PET_PLAY_JOIN_CHANCE_BY_SOCIABILITY, PET_POWERLESS_PACE,
-    PET_MAX_EDIT_REACTORS, PET_REACTION_MS, PET_ROMP_CHANCE_BY_SOCIABILITY, PET_SIGHT_LINE_DEGREES,
-    PET_START_MS,
+    PET_MAX_EDIT_REACTORS, PET_REACTION_MS, PET_ROMP_CHANCE_BY_SOCIABILITY, PET_SHY_DISTANCE, PET_SHY_MS,
+    PET_SIGHT_LINE_DEGREES, PET_START_MS,
     PET_TAG_DISTANCE, PET_TALK_MIN_SPACE, PET_TALK_SPACE, PET_TURN_RATE, PET_TYPING_WAIT_MS,
-    PET_WIND_BOUNCE_MS, PET_WIND_BOUNCES, PET_WRENCH_HEALTH,
+    PET_WIND_BOUNCE_MS, PET_WIND_BOUNCES, PET_WRENCH_HEALTH, REACHED_DISTANCE,
     SLEEP_AT } from "../../../src/shared/object/util/petBehaviorUtil";
 import MessageLinkUtil from "../../../src/shared/object/util/messageLinkUtil";
 import NpcFacingUtil from "../../../src/shared/object/util/npcFacingUtil";
@@ -1055,7 +1055,7 @@ describe("how a pet behaves", () => {
     });
 
     it("turns to its way before it goes, standing meanwhile, faster in a fight or a fright and slower out of battery", () => {
-        for (const action of [A.Attack, A.Panic, A.Flee])
+        for (const action of [A.Attack, A.Panic, A.Flee, A.Shy])
             expect(PetBehaviorUtil.getTurnRate(action, false)).toBe(PET_HURRIED_TURN_RATE);
         for (const action of [A.Idle, A.Wander, A.SmallTalk, A.Come, A.Chat])
         {
@@ -2733,8 +2733,8 @@ describe("how a pet behaves", () => {
         });
     });
 
-    it("frightened, panics if that leaves it with horror enough, runs from there if with less, and goes on as it was if "
-        + "with less still", () => {
+    it("frightened, panics if that leaves it with horror enough, runs from there if with less, and shies away from it if "
+        + "with less still, however brave", () => {
         for (const [name, fright] of FRIGHTS)
         {
             PET_FRIGHT_RADIUS_BY_BRAVERY.forEach((radius, bravery) => {
@@ -2749,11 +2749,93 @@ describe("how a pet behaves", () => {
                         const {horror} = b.needs;
                         expect(horror).toBeCloseTo(Math.min(1, horrorBefore + roused), 9);
                         expect(b.action, `${name}, bravery ${bravery}, horror ${horrorBefore} before and ${horror} after`)
-                            .toBe((horror >= PET_PANIC_START) ? A.Panic : (horror >= FLEE_HORROR) ? A.Flee : A.Idle);
+                            .toBe((horror >= PET_PANIC_START) ? A.Panic : (horror >= FLEE_HORROR) ? A.Flee : A.Shy);
                     }
                 }
             });
         }
+    });
+
+    // (A fright that leaves it with no horror at all is one too slight to run from.)
+    it.skipIf(!(FLEE_HORROR > 0))("shies away from a fright too slight to run from, however brave: starts, shows the room "
+        + "it looks to where the fright came from, backs off from there a little way, scared, and is done with it after a "
+        + "moment", () => {
+        const E = FaceExpressionEnumMap;
+        const BEAT_SECONDS = 0.1;
+        PET_FRIGHT_RADIUS_BY_BRAVERY.forEach((radius, bravery) => {
+            for (const draw of [0, 0.999])
+            {
+                const label = `bravery ${bravery}, draw ${draw}`;
+                const b = behave(identity("Rex", {bravery}));
+                b.nextWanderAt = Infinity;
+                const from = {...b.at};
+                // East of it, as it faces north.
+                frighten(b, 0.5 * radius, SLIGHT_FRIGHT);
+                holdDraw(draw, () => takeIn(b));
+                expect(b.action, label).toBe(A.Shy);
+                // (To within what a time as late as now keeps of a fraction of a millisecond.)
+                expect(b.actionUntil - Date.now(), label)
+                    .toBeCloseTo(PET_SHY_MS[0] + draw * (PET_SHY_MS[1] - PET_SHY_MS[0]), 2);
+                expect(b.expression, label).toBe(E.Surprised);
+                expect(b.turning, label).toBe(false);
+                expect(PetBehaviorUtil.getShownState(b).facing, label).toBe(90);
+                expect(PetBehaviorUtil.getShownState(b).upset, label).toBe(PetUpsetEnumMap.None);
+                // Due west, at the point of the grid nearest so far off.
+                expect(b.path, label).toHaveLength(1);
+                const end = b.path[0];
+                const backOff = Math.hypot(end.x - from.x, end.z - from.z);
+                expect(end.x, label).toBeLessThan(from.x);
+                expect(end.z, label).toBe(from.z);
+                expect(Math.abs(backOff - PET_SHY_DISTANCE), label).toBeLessThanOrEqual(0.5 * VOXEL_CELL_SIZE + 1e-9);
+
+                const until = b.actionUntil;
+                while (Date.now() + 1000 * BEAT_SECONDS < until)
+                {
+                    liveMoving(b, BEAT_SECONDS, BEAT_SECONDS);
+                    expect(b.action, label).toBe(A.Shy);
+                    expect(b.turning, label).toBe(false);
+                    expect(PetBehaviorUtil.getShownState(b).facing, label).toBe(90);
+                    expect(b.expression, label).toBe((Date.now() < b.startledUntil) ? E.Surprised : E.Scared);
+                }
+                liveMoving(b, 2 * BEAT_SECONDS, BEAT_SECONDS);
+                expect(b.action, label).toBe(A.Idle);
+                expect(b.at.x, label).toBeLessThan(from.x);
+                expect(Math.hypot(b.at.x - from.x, b.at.z - from.z), label).toBeLessThanOrEqual(backOff + 1e-6);
+            }
+        });
+    });
+
+    it.skipIf(!(FLEE_HORROR > 0))("shying away from a fright, backs off to no place a fan's wind lifts it at", () => {
+        // Where it would back off to, straight away from the fright.
+        addFloorFan({...PET_FLOOR, x: PET_FLOOR.x - PET_SHY_DISTANCE});
+        const b = behave();
+        b.nextWanderAt = Infinity;
+        const apart = 0.5 * PET_FRIGHT_RADIUS_BY_BRAVERY[MIDDLE_LEVEL];
+        frighten(b, apart, SLIGHT_FRIGHT);
+        takeIn(b);
+        expect(b.action).toBe(A.Shy);
+        expect(b.path.length).toBeLessThanOrEqual(1);
+        for (const point of b.path)
+        {
+            expect(isLiftedAt(PetBodyUtil.getStandingPos(point))).toBe(false);
+            expect(Math.hypot(point.x - (PET_FLOOR.x + apart), point.z - PET_FLOOR.z)).toBeGreaterThan(apart);
+        }
+    });
+
+    it.skipIf(!(FLEE_HORROR > 0) || REACTION_SECONDS * 1000 + PET_START_MS[1] >= PET_ANSWER_WAIT_MS)("held by a talk, only "
+        + "starts at a fright too slight to run from, and stays turned to whoever spoke to it", async () => {
+        const speaker = await join("a-speaker", {x: PET_FLOOR.x + 2, y: STANDING_Y, z: PET_FLOOR.z});
+        const b = behave();
+        b.nextWanderAt = Infinity;
+        PetBehaviorUtil.attend(b, surroundings(), harness.getPlayerObject(speaker.user.id)!.objectId);
+        live(b, REACTION_SECONDS);
+        expect(b.action).toBe(A.Chat);
+        frighten(b, -0.5 * PET_FRIGHT_RADIUS_BY_BRAVERY[MIDDLE_LEVEL], SLIGHT_FRIGHT);
+        takeIn(b);
+        expect(b.action).toBe(A.Chat);
+        expect(b.path).toEqual([]);
+        expect(b.expression).toBe(FaceExpressionEnumMap.Surprised);
+        expect(PetBehaviorUtil.getShownState(b).upset).toBe(PetUpsetEnumMap.None);
     });
 
     it.skipIf(!CAN_FLEE)("runs from a fright on a way from where it would come down, while a fan's wind holds it off its feet", () => {
@@ -2783,8 +2865,13 @@ describe("how a pet behaves", () => {
             expect(b.action).toBe(A.Wander);
             const end = b.path[b.path.length - 1];
             expect(isLiftedAt(PetBodyUtil.getStandingPos(end))).toBe(false);
-            // The fan's wind is a block wide: a step of two cells clears a body of it.
-            expect(Math.hypot(end.x - PET_FLOOR.x, end.z - PET_FLOOR.z)).toBeCloseTo(2 * VOXEL_CELL_SIZE);
+            // Out of the wind wherever it stops on its way there (see REACHED_DISTANCE), and with none such a step of the grid
+            // nearer.
+            const away = Math.hypot(end.x - PET_FLOOR.x, end.z - PET_FLOOR.z);
+            const shortOfEnd = (by: number) => PetBodyUtil.getStandingPos({x: end.x - (end.x - PET_FLOOR.x) * by / away,
+                y: end.y, z: end.z - (end.z - PET_FLOOR.z) * by / away});
+            expect(isLiftedAt(shortOfEnd(REACHED_DISTANCE))).toBe(false);
+            expect(isLiftedAt(shortOfEnd(VOXEL_CELL_SIZE + REACHED_DISTANCE))).toBe(true);
             // Off at once, whichever way that is, turning to nothing, and shown so.
             const velocity = PetBehaviorUtil.steer(b, 0.1);
             expect(Math.hypot(velocity.x, velocity.z)).toBeGreaterThan(0);
@@ -2865,6 +2952,33 @@ describe("how a pet behaves", () => {
         liveInWind(b, 2 * BOUNCE_SECONDS);
         expect(b.path).toEqual([]);
         expect(b.expression).toBe(FaceExpressionEnumMap.Surprised);
+    });
+
+    it("held up by the edge of a fan's wind, though the point of the grid it would come down on is clear of it, bounces in "
+        + "it all the same, surprised, and then steps out of it", () => {
+        addFloorFan(PET_FLOOR);
+        const voxels = surroundings().voxels;
+        const lifted = (feet: Vec3) => isLiftedAt(PetBodyUtil.getStandingPos(feet));
+        const pointOf = (feet: Vec3) => VoxelPathUtil.toWorld(
+            VoxelPathUtil.findStandingVertexNear(voxels, feet, 1, undefined, PET_WALKER)!);
+        // East of the fan, where the wind has hold of a body but none of one at its point.
+        let edge: Vec3 | undefined = undefined;
+        for (let way = 0; way < 2 && edge == undefined; way += 0.01)
+        {
+            const feet = {...PET_FLOOR, x: PET_FLOOR.x + way};
+            if (lifted(feet) && !lifted(pointOf(feet)))
+                edge = feet;
+        }
+        expect(edge).toBeDefined();
+        const b = behave(identity(), {}, "an-owner", edge!);
+        b.nextWanderAt = Infinity;
+        const {bouncesBeforeSettingOff} = liveInWind(b, (PET_WIND_BOUNCES[1] + 1) * BOUNCE_SECONDS, true);
+        expect(bouncesBeforeSettingOff).toBeGreaterThanOrEqual(PET_WIND_BOUNCES[0]);
+        expect(bouncesBeforeSettingOff).toBeLessThanOrEqual(PET_WIND_BOUNCES[1]);
+        expect(b.expression).toBe(FaceExpressionEnumMap.Surprised);
+        expect(lifted(b.path[b.path.length - 1])).toBe(false);
+        liveInWind(b, 3);
+        expect(lifted({...b.at, y: PET_FLOOR.y})).toBe(false);
     });
 
     it("watching someone build, stands nowhere a fan's wind lifts it, though the best place to watch from is there", async () => {
@@ -4303,7 +4417,8 @@ describe("a fan blowing up under a pet", () => {
                 expect(outAt, label).toBeDefined();
                 expect(bounces, label).toBeGreaterThanOrEqual(PET_WIND_BOUNCES[0]);
                 // No pet takes fright at being thrown about by itself.
-                expect([...actions].some(action => action == A.Flee || action == A.Panic), label).toBe(false);
+                expect([...actions].some(action => action == A.Flee || action == A.Panic || action == A.Shy), label)
+                    .toBe(false);
                 expect(expressions.has(FaceExpressionEnumMap.Surprised), label).toBe(true);
             }
         }

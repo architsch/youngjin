@@ -4,7 +4,8 @@ import GameObject from "../../../types/gameObject/gameObject";
 import PlayerProximityDetector from "../../playerProximityDetector";
 import PhysicsObjectUtil from "../../../../../shared/physics/util/physicsObjectUtil";
 
-const maxProximityDetectionDist = 6;
+// Well past the farthest any type is noticed from (a rent kiosk's; see KIOSK_BUTTON_DISTANCE).
+const maxProximityDetectionDist = 8;
 
 export default class PlayerProximityDetectionUpdater
 {

@@ -2,6 +2,7 @@ import LogUtil from "../../../shared/system/util/logUtil";
 import SocketUserContext from "../../sockets/types/socketUserContext";
 import SeatHold from "../types/seatHold";
 import { GIT_COMMIT } from "../../system/serverConstants";
+import UserAgentUtil from "./userAgentUtil";
 
 export const MAX_DROP_WORD_LENGTH = 64;
 
@@ -24,21 +25,12 @@ const DropLogUtil =
         if (drop == null || typeof drop != "object")
             return;
         LogUtil.log("Drop", {build: GIT_COMMIT, userType: ctx.user.userType,
-            device: getDevice(headers["user-agent"] ?? ""), reason: toWord(drop.reason), detail: toWord(drop.detail),
-            closeCode: toCount(drop.closeCode), hidden: drop.hidden === true, hiddenMs: toCount(drop.hiddenMs),
-            offline: drop.offline === true, downMs: toCount(drop.downMs), serverReason: hold?.reason,
-            heldMs: (hold != undefined) ? now - hold.since : undefined, resumed,
+            device: UserAgentUtil.getDevice(headers["user-agent"] ?? ""), reason: toWord(drop.reason),
+            detail: toWord(drop.detail), closeCode: toCount(drop.closeCode), hidden: drop.hidden === true,
+            hiddenMs: toCount(drop.hiddenMs), offline: drop.offline === true, downMs: toCount(drop.downMs),
+            serverReason: hold?.reason, heldMs: (hold != undefined) ? now - hold.since : undefined, resumed,
             mode: ctx.user.singlePlayerMode || undefined}, "medium", "info");
     },
-}
-
-function getDevice(userAgent: string): string
-{
-    if (/Android/i.test(userAgent))
-        return "android";
-    if (/iPhone|iPad|iPod/i.test(userAgent))
-        return "ios";
-    return /Mobi/i.test(userAgent) ? "mobile" : "desktop";
 }
 
 // What the page says is never trusted to be what it should be.

@@ -8,6 +8,8 @@ import SetObjectPathSignal from "../../object/types/setObjectPathSignal";
 import ObjectCollectedSignal from "../../object/types/objectCollectedSignal";
 import InjectPetSignal from "../../object/types/injectPetSignal";
 import PetChatSignal from "../../object/types/petChatSignal";
+import RentHomeSignal from "../../object/types/rentHomeSignal";
+import RentHomeResultSignal from "../../object/types/rentHomeResultSignal";
 import InventorySignal from "../../inventory/types/inventorySignal";
 import LoginRewardSignal from "../../inventory/types/loginRewardSignal";
 import BuyItemSignal from "../../inventory/types/buyItemSignal";
@@ -15,6 +17,8 @@ import BuyItemResultSignal from "../../inventory/types/buyItemResultSignal";
 import HoldObjectSignal from "../../object/types/holdObjectSignal";
 import UserCommandSignal from "../../user/types/userCommandSignal";
 import UserInputSignal from "../../user/types/userInputSignal";
+import FrameRateReportSignal from "../../user/types/frameRateReportSignal";
+import { LOW_FRAME_RATE_REPORT_INTERVAL_MS } from "../../system/sharedConstants";
 import RequestRoomChangeSignal from "../../room/types/requestRoomChangeSignal";
 import RoomChangedSignal from "../../room/types/roomChangedSignal";
 import RoomChangeRejectedSignal from "../../room/types/roomChangeRejectedSignal";
@@ -192,6 +196,25 @@ const signalTypeConfigPairs: [number, SignalTypeConfig][] = [
         signalType: "userInputSignal",
         minClientToServerSendInterval: 0, // the page sends it seldom (see UserInputReportUtil); it costs nothing.
         decode: (bufferState: BufferState) => UserInputSignal.decode(bufferState),
+    }],
+    [28, { // Unidirectional (client -> server)
+        // A user asking to rent a home at a rent kiosk, for dollars, or to extend their rent of it.
+        signalType: "rentHomeSignal",
+        minClientToServerSendInterval: 500, // This is necessary because this signal may cost a DB transaction each time it gets sent.
+        decode: (bufferState: BufferState) => RentHomeSignal.decode(bufferState),
+    }],
+    [29, { // Unidirectional (client <- server)
+        // How that ended, after what the kiosk now says and what they hold.
+        signalType: "rentHomeResultSignal",
+        minClientToServerSendInterval: 0, // not used because the client never sends this signal to the server.
+        decode: (bufferState: BufferState) => RentHomeResultSignal.decode(bufferState),
+    }],
+    [30, { // Unidirectional (client -> server)
+        // Client tells the server its frame rate has stayed too low, to be logged (see FrameRateLogUtil).
+        signalType: "frameRateReportSignal",
+        // Half the page's own interval, which a report may arrive within, delayed by the network.
+        minClientToServerSendInterval: LOW_FRAME_RATE_REPORT_INTERVAL_MS / 2,
+        decode: (bufferState: BufferState) => FrameRateReportSignal.decode(bufferState),
     }],
 ];
 

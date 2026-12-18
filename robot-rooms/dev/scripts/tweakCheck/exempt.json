@@ -24,7 +24,8 @@
     "NAME_PATTERN", "TOKEN_PATTERN", "HEAD_LENGTH", "DIGIT_SEGMENTS", "TONE_SHIFT"
    ],
    "patterns": [
-    "EnumMap$", "^signalTypeConfigPairs$", "_CHAR_INDEX$", "_CHAR_INDICES$", "_FLAG$", "_RADIX$", "_CODE$",
+    "EnumMap$", "^signalTypeConfigPairs$", "_CHAR_INDEX$", "_CHAR_INDICES$", "_LINE_INDEX$", "_FLAG$", "_RADIX$",
+    "_CODE$",
     "^CHARS_PER_", "^LEGACY_", "^FIRST_.*_VERSION$", "^DEFAULT_.*(_STEP|_COLOR_INDEX|_JOIN_PRIORITY)$",
     "^EMISSIVE_(KIND|FLAG|ANIMATION)_", "^WAVE_FORMAT_", "\\.instancedMeshComposer\\.codecVersion$"
    ],

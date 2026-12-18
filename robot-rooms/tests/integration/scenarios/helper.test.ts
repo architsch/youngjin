@@ -28,6 +28,7 @@ vi.mock("../../../src/server/db/util/dbHelperSpendingUtil", () => ({ default: {
 }}));
 
 import { harness, ConnectedUser } from "../helpers/serverHarness";
+import HomeRentServerUtil from "../../../src/server/object/util/homeRentServerUtil";
 import HelperAgentUtil, { REFUSAL_RETOLD_AFTER_MS, TASK_WORDS } from "../../../src/server/agent/util/helperAgentUtil";
 import HelperChatUtil, { SAVE_INTERVAL_MS, SHARED_PROMPT_MAX_LENGTH, TOPICS_PER_TALK }
     from "../../../src/server/agent/util/helperChatUtil";
@@ -36,6 +37,7 @@ import PetChatUtil, { FELT_AT, PET_ANSWER_PAUSE_MS, PET_GLAD_FACES, PET_REPLY_FO
 import ChatReplyUtil, { CHAT_PROTOCOL, CHAT_REMINDER } from "../../../src/server/agent/util/chatReplyUtil";
 import { CHAT_MEMORY_GENERAL_KEY } from "../../../src/server/agent/util/chatMemoryUtil";
 import ChatSceneWordsUtil, { KEEPS_POST_NOTE, STAYS_IN_ROOM_NOTE } from "../../../src/server/agent/util/chatSceneWordsUtil";
+import ChatAsker from "../../../src/server/agent/types/chatAsker";
 import { ChatRoomKind } from "../../../src/server/agent/types/chatRoomKind";
 import { ROOM_MARK_WORDS } from "../../../src/shared/room/util/roomDescUtil";
 import ChatVisitorUtil from "../../../src/server/agent/util/chatVisitorUtil";
@@ -47,7 +49,7 @@ import PetPlayUtil from "../../../src/server/object/util/petPlayUtil";
 import ServerObjectManager from "../../../src/server/object/serverObjectManager";
 import PetLineMap from "../../../src/shared/object/maps/petLineMap";
 // What pets chat in, as the server has it.
-import "../../../src/server/agent/data/petLines";
+import { PET_LINES } from "../../../src/server/agent/data/petLines";
 import PetObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/petObjectTypeConfig";
 import ServerPetObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/serverPetObjectTypeConfig";
 import { PetActionEnumMap } from "../../../src/shared/object/types/petAction";
@@ -139,7 +141,7 @@ import DBUserUtil from "../../../src/server/db/util/dbUserUtil";
 import { FTUEElementCodeEnumMap } from "../../../src/shared/user/types/ftueElementCode";
 import FTUEElementUtil from "../../../src/shared/user/util/ftueElementUtil";
 import MessageLinkUtil, { CUT_MARK } from "../../../src/shared/object/util/messageLinkUtil";
-import { COLLISION_LAYER_HEIGHT, DOCUMENT_ID_MAX_LENGTH, LOGIN_REWARD_DOLLARS, MAX_ROOM_X, MAX_ROOM_Z,
+import { COLLISION_LAYER_HEIGHT, DAY_IN_MS, DOCUMENT_ID_MAX_LENGTH, LOGIN_REWARD_DOLLARS, MAX_ROOM_X, MAX_ROOM_Z,
     NPC_DESC_MAX_LENGTH, NPC_MESSAGE_MAX_LENGTH, NUM_VOXEL_COLS,
     OBJECT_LABEL_MAX_LENGTH, OBJECT_MESSAGE_MAX_LENGTH, OBJECT_NAME_MAX_LENGTH, OBJECT_USER_NAME_MAX_LENGTH,
     PLAYER_MESSAGE_EXPIRATION_MS,
@@ -150,6 +152,7 @@ import { HELPER_DAILY_BUDGET_DOLLARS, HELPER_MAX_REPLIES_PER_AGENT_PER_HOUR, HEL
 import Vec3 from "../../../src/shared/math/types/vec3";
 import LogUtil from "../../../src/shared/system/util/logUtil";
 import { GAME_NUMBER } from "../helpers/gameNumbers";
+import { addHomeZone, addKiosk } from "../helpers/home";
 import "../../../src/shared/graphics/image/imageMapDependencies";
 
 const FIRST_HUB_ID = "hubAAAAAAAAAAAAAAAAA";
@@ -357,21 +360,24 @@ function numberOf(told: string, word: string): number
     return Number(new RegExp(`^(\\d+)\\. [^\\n]*${word}`, "m").exec(told)?.[1]);
 }
 
+// Whoever a reply is for, as its words go by them (see ChatAsker): a guest, as the people who join here are.
+const GUEST: ChatAsker = {isGuest: true, homeRoomID: ""};
+
 // What a reply is told it is doing (see ChatSceneWordsUtil): nothing, or something of a kind, at the line of whoever it
 // answers or of someone else; or, a pet, what it broke off to answer.
 function doingTold(kind?: ChatTaskKind, forThem: boolean = true, brokeOff: string = ""): string
 {
     return ChatSceneWordsUtil.compose("", {room: "players", roomDesc: "", onSecondFloor: false, around: [],
-        keepsPost: false, staysInRoom: false}, kind, forThem, brokeOff).split("\n\n").at(-1)!;
+        keepsPost: false, staysInRoom: false, asker: GUEST}, kind, forThem, brokeOff).split("\n\n").at(-1)!;
 }
 
-// What a reply is told of where it is, in a room with no door to the Main Hub around: by a helper, or else by one that
-// goes along with its human (a user's pet).
+// What a reply to a guest is told of where it is, in a room with no door to the Main Hub around: by a helper, or else by
+// one that goes along with its human (a user's pet).
 function whereTold(room: ChatRoomKind, roomDesc: string, onSecondFloor: boolean = false,
     staysInRoom: boolean = true): string
 {
-    return ChatSceneWordsUtil.compose("", {room, roomDesc, onSecondFloor, around: [], keepsPost: false, staysInRoom},
-        undefined, false).split("\n\n")[0];
+    return ChatSceneWordsUtil.compose("", {room, roomDesc, onSecondFloor, around: [], keepsPost: false, staysInRoom,
+        asker: GUEST}, undefined, false).split("\n\n")[0];
 }
 
 // What a helper standing as this NPC is told of itself, beside its name, place and character.
@@ -615,6 +621,21 @@ function remarkLinesOf(voice: HelperRemarkVoice): string[]
     return [...voice.love, ...voice.like, ...voice.meh, ...voice.dislike, ...voice.mixed,
         ...Object.values(voice.kinds).flatMap(lines => [...(lines?.liked ?? []), ...(lines?.disliked ?? [])]),
         ...Object.values(voice.words ?? {}).flat()];
+}
+
+// All a helper is told and says that is the same in every room: what it is told of the game, of the maker and of
+// itself, and its fixed words.
+function textsOfHelpers(): string[]
+{
+    const played = NpcPersonalityMap.getEntries().map(entry => entry.id).filter(NpcPersonalityMap.isPlayed);
+    const smallTalk = Object.values(HELPER_SMALL_TALK).flatMap(voice => [...voice.hellos, ...voice.nods,
+        ...voice.goodbyes, ...voice.openers.flatMap(opener => [opener.text, opener.then ?? ""]),
+        ...Object.values(voice.answers).flat()]);
+    return [HELPER_GUIDE, HELPER_KNOWLEDGE, ...Object.values(HELPER_PERSONALITIES).flatMap(
+        ({character, moods}) => [character, ...moods]), ...played.flatMap(personality => [
+        NpcPersonalityMap.getInvitation(personality), NpcPersonalityMap.getBasics(personality)]), ...smallTalk,
+        ...Object.values(HELPER_TOPICS).flat(), ...Object.values(HELPER_REMARKS).flatMap(remarkLinesOf),
+        ...Object.values(REMARK_WORDS).flat(), ...Object.values(HELPER_INTERESTS).map(({phrase}) => phrase)];
 }
 
 // Each picture the picture map's manifest lists, and its own keywords.
@@ -2146,18 +2167,8 @@ describe("helpers", () => {
     it("never speaks of Korea or its food, at ThingsPool's maker's wish: in nothing it is told or says, nor of any "
         + "picture showing them, which it never goes to look at", () => {
         const korea = /korea|kimchi|kimbap|gimbap|bibimbap|bulgogi|seoul|hangul/i;
-        const played = NpcPersonalityMap.getEntries().map(entry => entry.id).filter(NpcPersonalityMap.isPlayed);
-        const smallTalk = Object.values(HELPER_SMALL_TALK).flatMap(voice => [...voice.hellos, ...voice.nods,
-            ...voice.goodbyes, ...voice.openers.flatMap(opener => [opener.text, opener.then ?? ""]),
-            ...Object.values(voice.answers).flat()]);
-        for (const text of [HELPER_GUIDE, HELPER_KNOWLEDGE, ...Object.values(HELPER_PERSONALITIES).flatMap(
-            ({character, moods}) => [character, ...moods]), ...played.flatMap(personality => [
-            NpcPersonalityMap.getInvitation(personality), NpcPersonalityMap.getBasics(personality)]), ...smallTalk,
-            ...Object.values(HELPER_TOPICS).flat(), ...Object.values(HELPER_REMARKS).flatMap(remarkLinesOf),
-            ...Object.values(REMARK_WORDS).flat(), ...Object.values(HELPER_INTERESTS).map(({phrase}) => phrase)])
-        {
+        for (const text of textsOfHelpers())
             expect(text, text).not.toMatch(korea);
-        }
         const objectTypes: {[subfolder: string]: string} = {[CANVAS_IMAGE_SUBFOLDER]: "Canvas",
             [PROP_IMAGE_SUBFOLDER]: "Prop"};
         for (const picture of PICTURE_MANIFEST.images.filter(picture => !picture.disabled))
@@ -2170,6 +2181,18 @@ describe("helpers", () => {
                 expect(thing, picture.path).toBeUndefined();
             else
                 expect(thing?.name ?? "", picture.path).not.toMatch(korea);
+        }
+    });
+
+    it("names no restricted zone, nor anyone reserving part of a room, at ThingsPool's maker's wish: in nothing a helper "
+        + "or a pet is told or says, where homes are all that some alone may build in", () => {
+        // A time zone, and the "peace zone" of one of the maker's writings, are other things.
+        const zone = /restrict|reserv|(?<!time |peace )\bzones?\b/i;
+        for (const text of [...textsOfHelpers(), ...Object.values(CHAT_PROTOCOL), JSON.stringify(PET_CHARACTER),
+            JSON.stringify(PET_LINES)])
+        {
+            const found = zone.exec(text);
+            expect(found && text.slice(Math.max(0, found.index - 80), found.index + 80)).toBeNull();
         }
     });
 
@@ -3410,6 +3433,46 @@ describe("helpers", () => {
             expect(helperIn(FIRST_HUB_ID, mira).doing).toBeUndefined();
         });
 
+        it("is told the homes of its room by their signs, each with whose it is, and of whoever rents one there that it "
+            + "is theirs, with the way to it by its number and no way to rent another", async () => {
+            standNpc(FIRST_HUB_ID, "Mira");
+            await live(1);
+            const alice = await joinPerson("Alice");
+            alice.user.userType = UserTypeEnumMap.Member;
+            const room = ServerRoomManager.roomRuntimeMemories[FIRST_HUB_ID].room;
+            const rentEndTime = Date.now() + DAY_IN_MS;
+            const floor = inFrontOfEntrance(FIRST_HUB_ID, 9, -3);
+            for (const [i, [zoneName, renterUserName]] of [["Home 1", "Alice"], ["Home 2", "Bo"], ["Home 3", ""]].entries())
+            {
+                addHomeZone(room, zoneName, {rowMin: 1, rowMax: 1, colMin: 1 + i, colMax: 1 + i});
+                addKiosk(room, {zoneName, renterUserName, rentEndTime: (renterUserName.length > 0) ? rentEndTime : 0},
+                    {objectId: `kiosk${i}`, pos: {x: floor.x + i, y: floor.y + 1.5, z: floor.z}});
+            }
+            alice.socketUserContext.homeRent = {roomID: FIRST_HUB_ID, zoneName: "Home 1", rentEndTime};
+            await live(6);
+
+            await talk(alice, "Mira, where is my home?");
+            await live(ANSWER_SECONDS);
+            const about = aboutIn(claude.requests.at(-1)!.body);
+            const theirs = numberOf(about, "their own home");
+            expect(theirs).toBeGreaterThanOrEqual(1);
+            expect(numberOf(about, "Bo's home")).toBeGreaterThanOrEqual(1);
+            expect(numberOf(about, "a home for rent")).toBeGreaterThanOrEqual(1);
+            expect(about).toMatch(/^- Their home: one they rent already\./m);
+            expect(about).toContain("- Asked where their home is, or to take them home: it is in this room, within your "
+                + `reach: lead them to it (DO LEAD ${theirs}).`);
+            expect(about).not.toMatch(/^- Asked how to have a room/m);
+
+            // Once the rent is over, it is a home for rent like any other, and they are told how to rent one.
+            vi.setSystemTime(rentEndTime);
+            HomeRentServerUtil.endAllExpiredRents();
+            await talk(alice, "Mira, and now?");
+            await live(ANSWER_SECONDS);
+            const later = aboutIn(claude.requests.at(-1)!.body);
+            expect(later).not.toMatch(/their own home|Their home:|Asked where their home is/);
+            expect(later).toContain("- Asked how to have a room, a house or a home of their own: rent a home right here");
+        });
+
         it("tells one that never wanders that it keeps to its post, and nothing of what is around it, and has it take up "
             + "nothing its reply's DO line says but a hop", async () => {
             const mira = standNpc(FIRST_HUB_ID, "Mira", undefined, 0, behaviorPrefs({wanderRadius: 0}));
@@ -3482,8 +3545,8 @@ describe("helpers", () => {
                 task: {kind: K.Lead, index: around.findIndex(subject => subject.text == "Welcome") + 1,
                     remark: "Here we are."}}});
             expect(aboutIn(claude.requests[0].body)).toContain(ChatSceneWordsUtil.compose("",
-                {room: "singlePlayer", roomDesc: "", onSecondFloor: false, around, keepsPost: false, staysInRoom: true},
-                undefined, true));
+                {room: "singlePlayer", roomDesc: "", onSecondFloor: false, around, keepsPost: false, staysInRoom: true,
+                    asker: GUEST}, undefined, true));
             expect(ownLinesIn(await rememberedOf(alice.user.id), `${SANDBOX_SINGLE_PLAYER_MODE}/${pip.objectId}`))
                 .toEqual(["Asked the way"]);
 
@@ -3553,7 +3616,7 @@ describe("helpers", () => {
             {role: string, content: string}
         {
             const where = ChatSceneWordsUtil.nameWhere({room, roomDesc: "", onSecondFloor, around: [], keepsPost: false,
-                staysInRoom: false});
+                staysInRoom: false, asker: GUEST});
             return {role: "user", content: `(${who}, in ${where}) ${text}`};
         }
 
@@ -4341,6 +4404,10 @@ describe("helpers", () => {
                 expect(told).not.toContain(C.fight.feeling);
                 expect(told).not.toContain(C.fright.feeling);
             }
+            // Shying away from a fright too slight to run from, it is in none: only told how frightened it is.
+            showing({action: A.Shy});
+            expect(PetChatUtil.getInstructions(pet, roused)).not.toContain(C.fright.feeling);
+            expect(PetChatUtil.getInstructions(pet, roused)).toContain(C.frightened);
             showing({});
             expect(PetChatUtil.getInstructions(pet, roused)).toContain(C.sleepy);
             // In neither, glad or low by its face, and else fine.

@@ -59,6 +59,7 @@ import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfi
 import ObjectScaleUtil from "../../../src/shared/object/util/objectScaleUtil";
 import DoorObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/doorObjectTypeConfig";
 import LabelObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/labelObjectTypeConfig";
+import ZoneRentObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/zoneRentObjectTypeConfig";
 import { LABEL_ATLAS_CELL_SIZE, LABEL_ATLAS_CELL_WORLD_SIZE, LABEL_ATLAS_SIZE, PICTURE_ATLAS_CELL_SIZE,
     PICTURE_ATLAS_MAX_REGION_CELLS, PICTURE_ATLAS_SIZE } from "../../../src/shared/system/sharedConstants";
 
@@ -157,31 +158,35 @@ describe("label atlas allocation", () => {
         expect(second.col == 4 || second.row == 4).toBe(true);
     });
 
-    it("always has room for a room's worth of labels and door plates, packed largest first", () => {
-        // Every label at any size its scaling allows, and every door's plate, at the room caps.
-        const labelScaling = LabelObjectTypeConfig.scaling;
-        const labelTypeIndex = ObjectTypeConfigMap.getIndexByType("Label");
-        const numScaleSteps = Math.round((labelScaling.maxScale.x - labelScaling.minScale.x) / labelScaling.scaleStep.x);
-        const anyLabelScale = fc.integer({min: 0, max: numScaleSteps})
-            .map(step => labelScaling.minScale.x + step * labelScaling.scaleStep.x);
-        const anyLabel = fc.record({x: anyLabelScale, y: anyLabelScale}).map(scale => {
-            const size = ObjectScaleUtil.getObjectSize(labelTypeIndex, {...scale, z: 1});
-            return {numCols: toCells(size.x), numRows: toCells(size.y)};
+    it("always has room for a room's worth of labels, rent kiosks and door plates, packed largest first", () => {
+        // Every label and every kiosk at any size its scaling allows, and every door's plate, at the room caps.
+        const boards = [LabelObjectTypeConfig, ZoneRentObjectTypeConfig].map(({objectType, category, scaling}) => {
+            const typeIndex = ObjectTypeConfigMap.getIndexByType(objectType);
+            const toRegion = (scale: {x: number, y: number}) => {
+                const size = ObjectScaleUtil.getObjectSize(typeIndex, {...scale, z: 1});
+                return {numCols: toCells(size.x), numRows: toCells(size.y)};
+            };
+            const anyScale = (axis: "x" | "y") => fc.integer({min: 0,
+                max: Math.round((scaling.maxScale[axis] - scaling.minScale[axis]) / scaling.scaleStep[axis])})
+                .map(step => scaling.minScale[axis] + step * scaling.scaleStep[axis]);
+            const count = ObjectCategoryConfigMap.getMaxCountPerRoom(category);
+            return {
+                anyRegions: fc.array(fc.record({x: anyScale("x"), y: anyScale("y")}).map(toRegion),
+                    {minLength: count, maxLength: count}),
+                largestRegions: Array(count).fill(toRegion(scaling.maxScale)),
+            };
         });
         const plate = DoorObjectTypeConfig.components.spawnedByAny.labelText.localTransform.scale;
         const doorPlate = {numCols: toCells(plate.x), numRows: toCells(plate.y)};
-        const numDoors = ObjectCategoryConfigMap.getMaxCountPerRoom(DoorObjectTypeConfig.category);
-        const numLabels = ObjectCategoryConfigMap.getMaxCountPerRoom(LabelObjectTypeConfig.category);
+        const doorPlates = Array(ObjectCategoryConfigMap.getMaxCountPerRoom(DoorObjectTypeConfig.category)).fill(doorPlate);
 
-        fc.assert(fc.property(fc.array(anyLabel, {minLength: numLabels, maxLength: numLabels}), (labels) => {
-            const regions = packLargestFirst([...labels, ...Array(numDoors).fill(doorPlate)]);
+        fc.assert(fc.property(boards[0].anyRegions, boards[1].anyRegions, (labels, kiosks) => {
+            const regions = packLargestFirst([...labels, ...kiosks, ...doorPlates]);
             expect(regions.every(region => region != undefined), "a label found no room").toBe(true);
         }), {numRuns: 300});
 
-        // The largest labels all at once, the tightest case.
-        const largestSize = ObjectScaleUtil.getObjectSize(labelTypeIndex, {...labelScaling.maxScale, z: 1});
-        const largest = {numCols: toCells(largestSize.x), numRows: toCells(largestSize.y)};
-        expect(packLargestFirst([...Array(numLabels).fill(largest), ...Array(numDoors).fill(doorPlate)])
+        // The largest of each all at once, the tightest case.
+        expect(packLargestFirst([...boards[0].largestRegions, ...boards[1].largestRegions, ...doorPlates])
             .every(region => region != undefined)).toBe(true);
     });
 });

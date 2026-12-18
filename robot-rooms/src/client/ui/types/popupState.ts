@@ -5,7 +5,9 @@ import EditPetProps from "./editPetProps";
 import GeneratePetProps from "./generatePetProps";
 import ImageChooserProps from "./imageChooserProps";
 import PetZodiacProps from "./petZodiacProps";
+import RentHomeProps from "./rentHomeProps";
 import RoomFilePreviewProps from "./roomFilePreviewProps";
+import SignInNeededProps from "./signInNeededProps";
 import WebPageProps from "./webPageProps";
 
 type PopupState =
@@ -21,8 +23,9 @@ type PopupState =
     | { popupType: "roomFilePreview"; params: RoomFilePreviewProps }
     | { popupType: "webPage"; params: WebPageProps }
     | { popupType: "generatePet"; params: GeneratePetProps }
-    | { popupType: "petSignIn" }
     | { popupType: "editPet"; params: EditPetProps }
     | { popupType: "petZodiac"; params: PetZodiacProps }
+    | { popupType: "signInNeeded"; params: SignInNeededProps }
+    | { popupType: "rentHome"; params: RentHomeProps }
 
 export default PopupState;

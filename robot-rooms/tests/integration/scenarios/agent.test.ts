@@ -28,6 +28,13 @@ const _analytics = vi.hoisted(() => ({
 vi.mock("../../../src/server/analytics/serverAnalyticsManager", () => ({ default: _analytics }));
 
 import { harness, ConnectedUser } from "../helpers/serverHarness";
+import { addHomeZone, addKiosk } from "../helpers/home";
+import AgentHomeUtil from "../../../src/server/agent/util/agentHomeUtil";
+import { HOME_SIGN_TYPE_NAME } from "../../../src/server/agent/types/agentInbox";
+import DBHomeRentUtil from "../../../src/server/db/util/dbHomeRentUtil";
+import HomeRentServerUtil from "../../../src/server/object/util/homeRentServerUtil";
+import HomeUtil, { HOME_SIGN_WORDS } from "../../../src/shared/object/util/homeUtil";
+import { DEFAULT_HOME_RENT_DOLLARS, HOME_RENT_PERIOD_MS } from "../../../src/shared/system/sharedConstants";
 // After the harness, whose mocks the modules these import must be given.
 import AgentRouter from "../../../src/server/networking/router/agentRouter";
 import AddressUtil from "../../../src/server/networking/util/addressUtil";
@@ -139,7 +146,6 @@ import PetBehaviorUtil, { PET_ENTERING_TIMEOUT_MS, PET_REACTION_MS } from "../..
 import { PET_ENTRANCE_PATIENCE_MS } from "../../../src/shared/object/util/petEntranceUtil";
 import { PET_VIEW_DEGREES } from "../../../src/shared/object/util/petListenerUtil";
 import PetPlayUtil from "../../../src/server/object/util/petPlayUtil";
-import PetServerUtil from "../../../src/server/object/util/petServerUtil";
 import PetShareServerUtil from "../../../src/server/object/util/petShareServerUtil";
 import PetObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/petObjectTypeConfig";
 import ServerPetObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/serverPetObjectTypeConfig";
@@ -402,6 +408,15 @@ function keepZone(room: Room, blocks: RoomVolume, keptFor: string): void
         `zone-${room.objectGroup.getCategoryCount(VolumeObjectTypeConfig.category)}`,
         VolumeObjectTypeConfig.util.makeTransformOfRoomVolume(blocks),
         {[ObjectMetadataKeyEnumMap.ZoneUserName]: new EncodableByteString(keptFor)}));
+}
+
+// What an agent holds, there and in its row, which a purchase goes by.
+async function giveDollars(agent: AgentUserContext, dollars: number): Promise<void>
+{
+    agent.inventory[InventoryItemTypeEnumMap.Dollar] = dollars;
+    (await DBUserUtil.findUserById(agent.user.id))!.inventory = {...agent.inventory};
+    ServerInventoryManager.tellUser(agent);
+    agent.inbox.take();
 }
 
 describe("AI agents", () => {
@@ -1631,7 +1646,8 @@ describe("AI agents", () => {
                 {id: "petROOM1", name: "Max", color: petColors[petColors.length - 1], staysWithRoom: true})]);
             // A pet is nobody's building: its change is look's to tell, and its words come under the name it now has.
             expect(eventsOf(agent)).toEqual([]);
-            PetServerUtil.tell(room, room.objectById["petROOM1"], ObjectMetadataKeyEnumMap.SentMessage, "Hello there.");
+            ServerObjectManager.setObjectMetadataAsServer(room, room.objectById["petROOM1"],
+                ObjectMetadataKeyEnumMap.SentMessage, "Hello there.");
             expect(eventsOf(agent)).toEqual([expect.objectContaining(
                 {kind: "speech", who: "Max", whoIsPet: true, text: "Hello there."})]);
         });
@@ -2066,6 +2082,7 @@ describe("AI agents", () => {
 
             const refused = await AgentToolUtil.travel(agent, "home") as any;
             expect(refused.error).toMatch(/room of their own/);
+            expect(refused.error).toMatch(/rent a home in an apartment room \(rent_home/);
             expect(refused.error).toMatch(/build in a guest room, in an empty area/);
             expect(agent.user.ownedRoomID).toBe("");
             expect(currentRoomID(agent)).toBe(HUB_ID);
@@ -3127,15 +3144,6 @@ describe("AI agents", () => {
                 .toBeUndefined();
         });
 
-        // What it holds, there and in its row, which a purchase goes by.
-        async function giveDollars(agent: AgentUserContext, dollars: number): Promise<void>
-        {
-            agent.inventory[InventoryItemTypeEnumMap.Dollar] = dollars;
-            (await DBUserUtil.findUserById(agent.user.id))!.inventory = {...agent.inventory};
-            ServerInventoryManager.tellUser(agent);
-            agent.inbox.take();
-        }
-
         it("won't put on a locked shape, says what will, and spends nothing", async () => {
             const agent = await arriveAgent("Window-Shopper");
             const plenty = 5 * PLAYER_SHAPE_PRICE_DOLLARS;
@@ -3275,6 +3283,214 @@ describe("AI agents", () => {
         });
     });
 
+    describe("homes", () => {
+        const FEE = DEFAULT_HOME_RENT_DOLLARS;
+        const ASKING_INTERVAL_MS = SignalTypeConfigMap.getConfigByType("rentHomeSignal").minClientToServerSendInterval;
+        const HOME_1 = {rowMin: 14, rowMax: 16, colMin: 14, colMax: 16};
+        const HOME_2 = {rowMin: 14, rowMax: 16, colMin: 24, colMax: 26};
+        const HOME_3 = {rowMin: 14, rowMax: 16, colMin: 34, colMax: 36};
+        const IN_HOME_1 = {rows: [15], columns: [15], layers: [0]};
+        const homeSeenBy = (agent: AgentUserContext, signId: string): any =>
+            (AgentToolUtil.look(agent) as any).homes.find((home: any) => home.id == signId);
+        const zoneSeenBy = (agent: AgentUserContext, name: string): any =>
+            (AgentToolUtil.look(agent) as any).zones.find((zone: any) => zone.name == name);
+        const dollarsOf = (agent: AgentUserContext): number => agent.inventory[InventoryItemTypeEnumMap.Dollar] ?? 0;
+
+        // The hub with two homes, each a zone and the sign that rents it out: "Home 1" for rent, "Home 2" someone else's.
+        function seedHomes(): {hub: Room, sign1: AddObjectSignal, sign2: AddObjectSignal}
+        {
+            const hub = harness.seedHub(HUB_ID);
+            addHomeZone(hub, "Home 1", HOME_1);
+            addHomeZone(hub, "Home 2", HOME_2);
+            const sign1 = addKiosk(hub, {zoneName: "Home 1", monthlyFee: FEE}, {pos: {x: 6, y: 2, z: 4}});
+            const sign2 = addKiosk(hub, {zoneName: "Home 2", monthlyFee: FEE, renterUserName: "Dana",
+                rentEndTime: Date.now() + HOME_RENT_PERIOD_MS}, {pos: {x: 11, y: 2, z: 4}});
+            vi.mocked(DBHomeRentUtil.saveRent).mockClear();
+            return {hub, sign1, sign2};
+        }
+
+        it("look lists the room's homes by their signs, nearest first, each with whose it is and what renting it would "
+            + "cost, and keeps the signs out of its objects; a sign whose home the room has no zone of is left out",
+            async () => {
+            const {hub, sign1, sign2} = seedHomes();
+            const noHome = addKiosk(hub, {zoneName: "Nowhere"}, {pos: {x: 16, y: 2, z: 4}});
+            const agent = await arriveAgent(nameWithin("Looker"));
+
+            const seen = AgentToolUtil.look(agent) as any;
+            expect(seen.homes.map((home: any) => home.id).sort()).toEqual([sign1.objectId, sign2.objectId].sort());
+            const distances: number[] = seen.homes.map((home: any) => home.distance);
+            expect(distances).toEqual([...distances].sort((a, b) => a - b));
+            expect(homeSeenBy(agent, sign1.objectId)).toEqual({id: sign1.objectId, name: "Home 1", on: expect.any(Object),
+                monthlyFee: FEE, forRent: true, price: FEE, distance: expect.any(Number)});
+            expect(homeSeenBy(agent, sign2.objectId)).toEqual({id: sign2.objectId, name: "Home 2", on: expect.any(Object),
+                monthlyFee: FEE, rentedBy: "Dana", distance: expect.any(Number)});
+            const signIds = [sign1, sign2, noHome].map(sign => sign.objectId);
+            expect(seen.objects.filter((obj: any) => signIds.includes(obj.id))).toEqual([]);
+            // Their zones bear their names, and let in nobody who doesn't rent them.
+            expect(seen.zones.map((zone: any) => [zone.name, zone.youMayBuild]))
+                .toEqual([["Home 1", false], ["Home 2", false]]);
+        });
+
+        it("rent_home rents a home for its monthly fee, a whole period from then: its zones are the agent's to build in, "
+            + "its sign says so, and inventory and whats_new tell of it", async () => {
+            const {hub, sign1} = seedHomes();
+            const agent = await arriveAgent(nameWithin("Renter"));
+            await giveDollars(agent, FEE + 1);
+            expect((await AgentBlockUtil.placeBlocks(agent, IN_HOME_1) as any).placed).toBe(0);
+            expect((AgentInventoryUtil.describe(agent) as any).home).toBeUndefined();
+
+            const rentEndTime = Date.now() + HOME_RENT_PERIOD_MS;
+            const result = await AgentHomeUtil.rent(agent, sign1.objectId) as any;
+            expect(result.rented).toEqual({id: sign1.objectId, name: "Home 1", on: expect.any(Object), monthlyFee: FEE,
+                yours: true, rentEndsIn: HomeUtil.describeDuration(HOME_RENT_PERIOD_MS)});
+            expect(result).toEqual(expect.objectContaining({spent: FEE, dollars: 1}));
+            expect(dollarsOf(agent)).toBe(1);
+            expect(agent.homeRent).toEqual({roomID: HUB_ID, zoneName: "Home 1", rentEndTime});
+            expect(DBHomeRentUtil.saveRent).toHaveBeenCalledTimes(1);
+            expect(DBHomeRentUtil.saveRent).toHaveBeenCalledWith(agent.user.id, agent.homeRent, -FEE, undefined);
+            expect(HomeUtil.getStatus(hub, sign1)).toEqual(expect.objectContaining(
+                {renterUserName: agent.user.userName, rentEndTime}));
+
+            expect(homeSeenBy(agent, sign1.objectId)).toEqual({...result.rented, distance: expect.any(Number)});
+            expect(zoneSeenBy(agent, "Home 1").youMayBuild).toBe(true);
+            expect(zoneSeenBy(agent, "Home 2").youMayBuild).toBe(false);
+            expect((await AgentBlockUtil.placeBlocks(agent, IN_HOME_1) as any).placed).toBe(1);
+            expect((AgentInventoryUtil.describe(agent) as any).home).toEqual({name: "Home 1", room: HUB_ID,
+                link: AgentRoomUtil.getLink(HUB_ID), rentEndsIn: HomeUtil.describeDuration(HOME_RENT_PERIOD_MS)});
+            expect(eventsOf(agent)).toContainEqual(expect.objectContaining(
+                {kind: "objectChanged", id: sign1.objectId, type: HOME_SIGN_TYPE_NAME}));
+        });
+
+        it("rent_home on the agent's own home extends its rent to a whole period from then, for the share of the fee "
+            + "that the time added makes up, once that comes to a dollar", async () => {
+            const {sign1} = seedHomes();
+            const agent = await arriveAgent(nameWithin("Stayer"));
+            await giveDollars(agent, 2 * FEE);
+            await AgentHomeUtil.rent(agent, sign1.objectId);
+            const rentedUntil = agent.homeRent!.rentEndTime;
+
+            // Nothing of the period has gone by, so there is nothing to extend.
+            expect((await AgentHomeUtil.rent(agent, sign1.objectId) as any).error).toMatch(/yours already.*\$1 yet/);
+            expect(homeSeenBy(agent, sign1.objectId).price).toBeUndefined();
+            expect(homeSeenBy(agent, sign1.objectId).adds).toBeUndefined();
+            expect(dollarsOf(agent)).toBe(FEE);
+
+            // Once a dollar's worth of it has.
+            vi.setSystemTime(Date.now() + Math.ceil(HOME_RENT_PERIOD_MS / FEE) + ASKING_INTERVAL_MS);
+            const now = Date.now();
+            const offered = homeSeenBy(agent, sign1.objectId);
+            expect(offered.price).toBe(HomeUtil.getPrice(FEE, rentedUntil, now));
+            expect(offered.price).toBeGreaterThanOrEqual(1);
+            expect(offered.adds).toBe(HomeUtil.describeDuration(HOME_RENT_PERIOD_MS - (rentedUntil - now)));
+            const result = await AgentHomeUtil.rent(agent, sign1.objectId) as any;
+            expect(result.extended).toEqual(expect.objectContaining({id: sign1.objectId, yours: true,
+                rentEndsIn: HomeUtil.describeDuration(HOME_RENT_PERIOD_MS)}));
+            expect(result).toEqual(expect.objectContaining({spent: offered.price, dollars: FEE - offered.price}));
+            expect(agent.homeRent!.rentEndTime).toBe(now + HOME_RENT_PERIOD_MS);
+            expect(DBHomeRentUtil.saveRent).toHaveBeenLastCalledWith(agent.user.id, agent.homeRent, -offered.price,
+                {...agent.homeRent!, rentEndTime: rentedUntil});
+        });
+
+        it("rent_home refuses, saying why and spending nothing: what is no home's sign, someone else's home, too few "
+            + "dollars, a payment that can't be written, a second home in the room or in another, and an asking right "
+            + "after the last", async () => {
+            const {hub, sign1, sign2} = seedHomes();
+            addHomeZone(hub, "Home 3", HOME_3);
+            const sign3 = addKiosk(hub, {zoneName: "Home 3", monthlyFee: FEE}, {pos: {x: 16, y: 2, z: 4}});
+            const noHome = addKiosk(hub, {zoneName: "Nowhere"}, {pos: {x: 21, y: 2, z: 4}});
+            const other = harness.seedHub(OTHER_HUB_ID);
+            addHomeZone(other, "Home 4", HOME_1);
+            const sign4 = addKiosk(other, {zoneName: "Home 4", monthlyFee: FEE});
+            const agent = await arriveAgent(nameWithin("Asker"));
+            const refusal = async (signId: string) => (await AgentHomeUtil.rent(agent, signId) as any).error as string;
+
+            expect(await refusal("no-such-id")).toMatch(/No home's sign by that id/);
+            expect(await refusal(ENTRANCE_DOOR_OBJECT_ID)).toMatch(/No home's sign by that id/);
+            expect(await refusal(noHome.objectId)).toMatch(/rents out no home/);
+            expect(await refusal(sign2.objectId)).toMatch(/That home is Dana's/);
+            await giveDollars(agent, FEE - 1);
+            expect(await refusal(sign1.objectId)).toContain(`It costs $${FEE}, and you hold $${FEE - 1}`);
+            expect(DBHomeRentUtil.saveRent).not.toHaveBeenCalled();
+
+            await giveDollars(agent, 3 * FEE);
+            vi.mocked(DBHomeRentUtil.saveRent).mockResolvedValueOnce(false);
+            expect(await refusal(sign1.objectId)).toMatch(/couldn't be paid for, and no dollars were spent/);
+            expect(dollarsOf(agent)).toBe(3 * FEE);
+            expect(homeSeenBy(agent, sign1.objectId).forRent).toBe(true);
+
+            vi.setSystemTime(Date.now() + ASKING_INTERVAL_MS);
+            expect((await AgentHomeUtil.rent(agent, sign1.objectId) as any).rented).toBeDefined();
+            expect(await refusal(sign3.objectId)).toMatch(/You rent a home in this room already/);
+
+            // In another room, where only the server can tell.
+            vi.setSystemTime(Date.now() + SignalTypeConfigMap.getConfigByType("requestRoomChangeSignal")
+                .minClientToServerSendInterval);
+            await AgentToolUtil.travel(agent, OTHER_HUB_ID);
+            expect(currentRoomID(agent)).toBe(OTHER_HUB_ID);
+            expect(await refusal(sign4.objectId)).toMatch(/^You rent a home already/);
+            expect(await refusal(sign4.objectId)).toMatch(/You asked at a sign a moment ago/);
+            expect(dollarsOf(agent)).toBe(2 * FEE);
+            expect(agent.homeRent!.roomID).toBe(HUB_ID);
+            expect(vi.mocked(DBHomeRentUtil.saveRent).mock.results.filter(result => result.type == "return"))
+                .toHaveLength(2);
+        });
+
+        it("has no home once its rent is over: the home is for rent again, and its zones are closed to the agent",
+            async () => {
+            const {sign1} = seedHomes();
+            const agent = await arriveAgent(nameWithin("Lapsed"));
+            await giveDollars(agent, FEE);
+            await AgentHomeUtil.rent(agent, sign1.objectId);
+            expect(zoneSeenBy(agent, "Home 1").youMayBuild).toBe(true);
+
+            vi.setSystemTime(agent.homeRent!.rentEndTime);
+            HomeRentServerUtil.endAllExpiredRents();
+            expect(homeSeenBy(agent, sign1.objectId)).toEqual({id: sign1.objectId, name: "Home 1", on: expect.any(Object),
+                monthlyFee: FEE, forRent: true, price: FEE, distance: expect.any(Number)});
+            expect((AgentInventoryUtil.describe(agent) as any).home).toBeUndefined();
+            expect(zoneSeenBy(agent, "Home 1").youMayBuild).toBe(false);
+            expect((await AgentBlockUtil.placeBlocks(agent, IN_HOME_1) as any).placed).toBe(0);
+        });
+
+        it("tells the home it rents from any room, and in its own room goes by what the signs there say", async () => {
+            const {hub, sign1} = seedHomes();
+            harness.seedHub(OTHER_HUB_ID);
+            const agent = await arriveAgent(nameWithin("Roamer"));
+            await giveDollars(agent, FEE);
+            await AgentHomeUtil.rent(agent, sign1.objectId);
+
+            vi.setSystemTime(Date.now() + SignalTypeConfigMap.getConfigByType("requestRoomChangeSignal")
+                .minClientToServerSendInterval);
+            await AgentToolUtil.travel(agent, OTHER_HUB_ID);
+            expect(currentRoomID(agent)).toBe(OTHER_HUB_ID);
+            expect((AgentInventoryUtil.describe(agent) as any).home).toEqual({name: "Home 1", room: HUB_ID,
+                link: AgentRoomUtil.getLink(HUB_ID),
+                rentEndsIn: HomeUtil.describeDuration(agent.homeRent!.rentEndTime - Date.now())});
+
+            // An admin takes the home's only sign down meanwhile, which ends the rent: back there, it rents none.
+            hub.objectGroup.removeObject(sign1.objectId);
+            vi.setSystemTime(Date.now() + SignalTypeConfigMap.getConfigByType("requestRoomChangeSignal")
+                .minClientToServerSendInterval);
+            await AgentToolUtil.travel(agent, HUB_ID);
+            expect(currentRoomID(agent)).toBe(HUB_ID);
+            expect((AgentInventoryUtil.describe(agent) as any).home).toBeUndefined();
+        });
+
+        it("leaves a home's sign to the admins: no agent changes, moves or removes one", async () => {
+            const {sign1} = seedHomes();
+            const agent = await arriveAgent(nameWithin("Meddler"));
+            const wall: AgentFace = {row: 1, column: 40, layer: 2, side: "south"};
+
+            expect((await AgentObjectUtil.editObject(agent, {id: sign1.objectId, look: 1}) as any).error)
+                .toBe("Only an admin changes a home's sign: rent_home rents the home it names.");
+            expect((await AgentObjectUtil.moveObject(agent, sign1.objectId, wall) as any).error)
+                .toBe("Only an admin moves a home's sign: rent_home rents the home it names.");
+            expect((await AgentObjectUtil.removeObject(agent, sign1.objectId) as any).error)
+                .toBe("Only an admin removes a home's sign: rent_home rents the home it names.");
+            expect(roomOf(agent).objectById[sign1.objectId]).toBe(sign1);
+        });
+    });
+
     describe("limits", () => {
         it("tells an agent when it talks faster than anyone may, rather than letting it speak unheard", async () => {
             const agent = await arriveAgent("Talker");
@@ -3309,7 +3525,7 @@ describe("AI agents", () => {
             for (let i = 1; i < AGENT_MAX_PRESENT; ++i)
             {
                 ServerUserManager.socketUserContexts[`stand-in-${i}`] = new AgentUserContext(
-                    new User(`stand-in-${i}`, `Stand-in-${i}`, UserTypeEnumMap.Agent, "", ""), "", 0, {}, "");
+                    new User(`stand-in-${i}`, `Stand-in-${i}`, UserTypeEnumMap.Agent, "", ""), "", 0, {}, undefined, "");
             }
 
             const {dbUser: latecomer} = await registerAgent("Latecomer");
@@ -3448,7 +3664,8 @@ describe("AI agents", () => {
                     "collect_bill", "edit_object", "face",
                     "find_pictures", "generate_pet", "inject_pet", "inventory", "leave", "look", "look_blocks",
                     "move_object", "new_key", "paint_faces",
-                    "place_blocks", "register", "remove_blocks", "remove_object", "room_settings", "say", "sell_pet",
+                    "place_blocks", "register", "remove_blocks", "remove_object", "rent_home", "room_settings", "say",
+                    "sell_pet",
                     "textures", "travel", "typing", "unlock_shape", "use_door", "walk_to", "whats_new"]);
                 // A connector directory lists a tool by its title, and asks whether it only reads or may destroy.
                 for (const tool of listed)
@@ -3461,7 +3678,7 @@ describe("AI agents", () => {
                 expect(new Set(listed.map(tool => tool.title)).size).toBe(listed.length);
                 expect(client.getInstructions()).toContain("Authorization: Bearer <key>");
                 // What they are told of dollars reaches every tool that gains, spends or counts them.
-                for (const tool of ["collect_bill", "unlock_shape", "inventory", "change_appearance"])
+                for (const tool of ["collect_bill", "unlock_shape", "inventory", "change_appearance", "rent_home"])
                     expect(client.getInstructions()!.split("Dollars are what you hold")[1], tool).toContain(tool);
                 // The numbers the manual leaves to them, from the constants themselves.
                 const instructions = client.getInstructions()!.replace(/\s+/g, " ");
@@ -3483,7 +3700,15 @@ describe("AI agents", () => {
                 expect(instructions).toContain("use_door only tells you the address");
                 expect(listed.find(tool => tool.name == "use_door")?.description).toContain("(webPage)");
                 // Where to have a place of their own, and by which words of a description, as look gives it, to know it.
-                expect(instructions).toMatch(/For a place of your own, go to a guest room[^.]*no restricted zone takes in\. [^.]*second floor of the Main Hub/);
+                expect(instructions).toMatch(/For a place of your own, rent a home in an apartment room[^.]*\. Or build in a guest room[^.]*no restricted zone takes in\. [^.]*second floor of the Main Hub/);
+                // What a home's sign says, and how long a rent lasts, from where the game keeps them.
+                expect(instructions).toContain(`it says "${HOME_SIGN_WORDS.forRent}" while nobody rents it, and `
+                    + `"${HOME_SIGN_WORDS.homeOf}" with the renter's name`);
+                expect(instructions).toContain(`for ${HomeUtil.describeDuration(HOME_RENT_PERIOD_MS)} from then`);
+                expect(instructions).toContain(`to ${HomeUtil.describeDuration(HOME_RENT_PERIOD_MS)} from now`);
+                expect(instructions).toContain(`(objectChanged, type ${HOME_SIGN_TYPE_NAME})`);
+                expect(listed.find(tool => tool.name == "rent_home")?.description)
+                    .toContain(`for ${HomeUtil.describeDuration(HOME_RENT_PERIOD_MS)}`);
                 for (const words of Object.values(ROOM_MARK_WORDS))
                     expect(instructions).toContain(`"${words}"`);
                 expect(instructions).toContain("look: the room you are in (with its description");
@@ -3798,6 +4023,39 @@ describe("AI agents", () => {
             }
         });
 
+        it("rents a home at its sign, as look lists it, and refuses what it can't", async () => {
+            const hub = harness.seedHub(HUB_ID);
+            addHomeZone(hub, "Home 1", {rowMin: 14, rowMax: 16, colMin: 14, colMax: 16});
+            const sign = addKiosk(hub, {zoneName: "Home 1"});
+            const {key, dbUser} = await registerAgent("Mcp-Tenant");
+            const agent = await connect(key);
+            try
+            {
+                expect(read(await agent.callTool({name: "look", arguments: {}})).homes).toEqual(
+                    [expect.objectContaining({id: sign.objectId, name: "Home 1", forRent: true})]);
+                const broke = await agent.callTool({name: "rent_home", arguments: {id: sign.objectId}}) as any;
+                expect(broke.isError).toBe(true);
+                expect(broke.content[0].text).toContain(`It costs $${DEFAULT_HOME_RENT_DOLLARS}, and you hold $0`);
+
+                await giveDollars(ServerUserManager.getSocketUserContext(dbUser.id!) as AgentUserContext,
+                    DEFAULT_HOME_RENT_DOLLARS);
+                const rented = read(await agent.callTool({name: "rent_home", arguments: {id: sign.objectId}}));
+                expect(rented.rented).toEqual(expect.objectContaining({id: sign.objectId, name: "Home 1", yours: true}));
+                expect(rented).toEqual(expect.objectContaining({spent: DEFAULT_HOME_RENT_DOLLARS, dollars: 0}));
+                expect(read(await agent.callTool({name: "inventory", arguments: {}})).home)
+                    .toEqual(expect.objectContaining({name: "Home 1", room: HUB_ID}));
+
+                const none = await agent.callTool({name: "rent_home", arguments: {id: "nothing"}}) as any;
+                expect(none.isError).toBe(true);
+                expect((await agent.listTools()).tools.find(tool => tool.name == "rent_home")!.annotations?.readOnlyHint)
+                    .toBe(false);
+            }
+            finally
+            {
+                await agent.close();
+            }
+        });
+
         it("tells of inventory and collecting a bill through the tools, as a read and an action", async () => {
             const {key, dbUser} = await registerAgent("Mcp-Counter");
             const agent = await connect(key);
@@ -3831,7 +4089,7 @@ describe("AI agents", () => {
             const manual = fs.readFileSync(MANUAL_PATH, "utf8");
             const dollars = manual.split("## 5. Dollars")[1].split("## 6. Manners")[0];
             for (const tool of ["inventory", "look", "whats_new", "collect_bill", "walk_to", "face", "appearance",
-                "unlock_shape", "change_appearance"])
+                "unlock_shape", "change_appearance", "rent_home"])
                 expect(dollars, tool).toContain(`\`${tool}\``);
             // A step named by its number is still that step, whatever has been renumbered.
             for (const [, step] of manual.matchAll(/\(see step (\d+)\)/g))

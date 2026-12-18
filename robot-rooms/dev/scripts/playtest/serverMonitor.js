@@ -8,6 +8,7 @@
 //   node dev/scripts/playtest/serverMonitor.js diff      [--app staging|live]
 //   node dev/scripts/playtest/serverMonitor.js arrivals  [--app staging|live]
 //   node dev/scripts/playtest/serverMonitor.js drops     [--app staging|live]
+//   node dev/scripts/playtest/serverMonitor.js frames    [--app staging|live]
 //   node dev/scripts/playtest/serverMonitor.js metrics
 //
 // Every command prints JSON on stdout.
@@ -288,6 +289,92 @@ function drops(app)
     return { app, drops: entries.length, groups };
 }
 
+// UserTypeEnumMap's names, by its numbers.
+const USER_TYPE_NAMES = ["admin", "member", "guest", "agent"];
+// What a browser draws with when it has no GPU to use: a playtest's headless browser, or a page whose GPU was refused.
+const SOFTWARE_RENDERER = /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i;
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+
+// The reports of pages whose frame rate stayed too low, in the out logs still kept (see FrameRateLogUtil). Those of pages a
+// script drives and of browsers drawing without a GPU are set aside, as they say nothing of the game; the rest are summed
+// up by build and device (how many from how many users, the frame rates, the page's own work in a frame, the resolution,
+// how many were unplugged, in edit mode or single-player, and the browsers, GPUs and rooms), then by room and by day (KST),
+// with the latest in full.
+function frames(app)
+{
+    const entries = ssh(`zcat -f ${retainedLogGlob(app, "out")} 2>/dev/null | grep -a '^Low frame rate :: ' || true`)
+        .split("\n").filter(line => line.endsWith("}")) // Rotation may cut one short.
+        .map(line => JSON.parse(line.slice("Low frame rate :: ".length)))
+        .sort((a, b) => a.at.localeCompare(b.at));
+
+    const tally = (counts, key) => { counts[key] = (counts[key] ?? 0) + 1; };
+    const at = (sorted, share) => sorted[Math.floor(share * (sorted.length - 1))];
+    const median = values => at([...values].sort((a, b) => a - b), 0.5);
+    const kst = iso => new Date(Date.parse(iso) + KST_OFFSET_MS).toISOString().slice(0, 16).replace("T", " ");
+    const place = entry => entry.roomID ?? entry.mode ?? "(none)";
+
+    const setAside = { automated: { reports: 0, users: new Set() },
+        softwareRenderer: { reports: 0, users: new Set(), renderers: {} } };
+    const kept = [];
+    for (const entry of entries)
+    {
+        const aside = entry.automated ? setAside.automated :
+            SOFTWARE_RENDERER.test(entry.renderer ?? "") ? setAside.softwareRenderer : undefined;
+        if (aside === undefined)
+        {
+            kept.push(entry);
+            continue;
+        }
+        aside.reports += 1;
+        aside.users.add(entry.userID);
+        if (aside.renderers !== undefined)
+            tally(aside.renderers, entry.renderer);
+    }
+    for (const aside of Object.values(setAside))
+        aside.users = aside.users.size;
+
+    const groups = {};
+    const rooms = {};
+    const days = {};
+    for (const entry of kept)
+    {
+        const group = ((groups[entry.build] ??= {})[entry.device] ??= { reports: 0, users: new Set(), userTypes: {},
+            fps: [], busyMs: [], resolutionPercent: [], unplugged: 0, editing: 0, singlePlayer: 0, browsers: {},
+            renderers: {}, rooms: {}, lastAt: "" });
+        group.reports += 1;
+        group.users.add(entry.userID);
+        tally(group.userTypes, USER_TYPE_NAMES[entry.userType] ?? entry.userType);
+        group.fps.push(entry.fps);
+        group.busyMs.push(entry.busyMs);
+        group.resolutionPercent.push(entry.resolutionPercent);
+        group.unplugged += (entry.charging === false) ? 1 : 0;
+        group.editing += entry.editing ? 1 : 0;
+        group.singlePlayer += (entry.mode !== undefined) ? 1 : 0;
+        tally(group.browsers, entry.browser);
+        tally(group.renderers, entry.renderer || "(unnamed)");
+        tally(group.rooms, place(entry));
+        group.lastAt = kst(entry.at);
+
+        const room = (rooms[place(entry)] ??= { reports: 0, users: new Set(), devices: {} });
+        room.reports += 1;
+        room.users.add(entry.userID);
+        tally(room.devices, entry.device);
+        tally(days, kst(entry.at).slice(0, 10));
+    }
+    for (const group of Object.values(groups).flatMap(byDevice => Object.values(byDevice)))
+    {
+        group.users = group.users.size;
+        group.fps = { median: median(group.fps), min: Math.min(...group.fps) };
+        group.busyMs = { median: median(group.busyMs) };
+        group.resolutionPercent = { median: median(group.resolutionPercent) };
+    }
+    for (const room of Object.values(rooms))
+        room.users = room.users.size;
+
+    return { app, reports: entries.length, setAside, groups, rooms, days,
+        latest: kept.slice(-10).map(entry => ({ ...entry, at: kst(entry.at) })) };
+}
+
 function metrics()
 {
     let pm2 = {};
@@ -343,10 +430,11 @@ function main()
         case "diff":     output = diff(app); break;
         case "arrivals": output = arrivals(app); break;
         case "drops":    output = drops(app); break;
+        case "frames":   output = frames(app); break;
         case "metrics":  output = metrics(); break;
         default:
             console.error(`Unknown command: ${command || "(none)"}\n` +
-                `Commands: history | baseline | diff | arrivals | drops | metrics`);
+                `Commands: history | baseline | diff | arrivals | drops | frames | metrics`);
             process.exit(2);
     }
 

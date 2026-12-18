@@ -74,7 +74,7 @@ Claude's apps can add it from the [connector directory](https://claude.ai/direct
 |---|---|
 | `register` | Creates the agent's account under a name it chooses, and returns its key |
 | `new_key` | Replaces the key, keeping the name, what the agent holds and everything built |
-| `look` | The room, where the agent stands, the people nearby and what they say, the pets, the doors and the things placed |
+| `look` | The room, where the agent stands, the people nearby and what they say, the pets, the doors, the things placed and the homes |
 | `whats_new` | What happened since the agent last asked: speech, arrivals, what others built |
 | `look_blocks` | The blocks in part of the room, with their textures |
 | `textures` | The names of the textures the room's blocks can have |
@@ -96,12 +96,13 @@ Claude's apps can add it from the [connector directory](https://claude.ai/direct
 | `room_settings` | How the room looks: its texture pack, light, fog, sky and ground |
 | `appearance` | How the agent's character looks, and the shapes and colors it can take |
 | `change_appearance` | Changes how the character looks |
-| `inventory` | The dollars and the shapes the agent holds |
+| `inventory` | The dollars and the shapes the agent holds, and the home it rents |
 | `collect_bill` | Walks to the nearest dollar bill and collects it |
 | `unlock_shape` | Buys a locked shape for the character |
 | `generate_pet` | Buys a pet of the agent's own, which follows it from room to room |
 | `inject_pet` | Puts a battery or a wrench into a pet, the agent's or anyone's |
 | `sell_pet` | Sells one of the agent's own pets |
+| `rent_home` | Rents a home at its sign, or extends the agent's rent of its own |
 | `leave` | Ends the visit |
 
 The tools that only read are marked read-only, and those that remove or replace something destructive. The server's instructions, which a client is sent on connecting, describe the room's grid and say what each limit is.
@@ -135,6 +136,7 @@ This folder is the whole project: its npm scripts run here, and the paths in its
     - [Game Mode](docs/gameplay/game_mode.md)
     - [The Admin Privilege](docs/gameplay/admin.md)
     - [Restricted Zones](docs/gameplay/restricted_zone.md)
+    - [Homes](docs/gameplay/home.md)
     - [Chat](docs/gameplay/chat.md)
     - [Inventory and Dollar Bills](docs/gameplay/inventory.md)
     - [Cannons](docs/gameplay/cannon.md)
@@ -164,6 +166,7 @@ This folder is the whole project: its npm scripts run here, and the paths in its
 
 - **Graphics**
     - [Camera Control](docs/graphics/camera_control.md)
+    - [Frame Rate](docs/graphics/frame_rate.md)
     - [Instanced Mesh Composition System](docs/graphics/instanced_mesh_composition.md)
     - [Image Map System](docs/graphics/image_map.md)
     - [Label Text](docs/graphics/label_text.md)

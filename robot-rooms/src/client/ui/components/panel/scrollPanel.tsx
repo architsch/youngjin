@@ -89,7 +89,7 @@ export default function ScrollPanel({ children, id, onClose, closeRowContent, an
 // Max heights before scrolling; the taller cap is for content that must be seen whole (e.g. room plan).
 const maxHeightClassNames = {
     md: "max-h-[30vh]",
-    lg: "max-h-[50vh]",
+    lg: "max-h-[58vh]",
 };
 
 // Gap between an anchored panel and the entry it hangs above.

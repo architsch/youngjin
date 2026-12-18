@@ -15,6 +15,7 @@ import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfi
 import ObjectMetadataEntryMap from "../../../src/shared/object/maps/objectMetadataEntryMap";
 import ObjectUpdateUtil from "../../../src/shared/object/util/objectUpdateUtil";
 import LabelTextUtil from "../../../src/shared/object/util/labelTextUtil";
+import ZoneRentStateUtil from "../../../src/shared/object/util/zoneRentStateUtil";
 import ObjectScaleUtil from "../../../src/shared/object/util/objectScaleUtil";
 import LabelObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/labelObjectTypeConfig";
 import AddObjectSignal from "../../../src/shared/object/types/addObjectSignal";
@@ -41,8 +42,9 @@ import { useFixturePictures } from "../helpers/pictureFixture";
 import ImageMapUtil from "../../../src/shared/graphics/image/util/imageMapUtil";
 import BehaviorPrefsUtil from "../../../src/shared/object/util/behaviorPrefsUtil";
 import { DOCUMENT_ID_MAX_LENGTH, INITIAL_MULTI_PLAYER_ENTRANCE_POS,
-    INSTANCED_WOOD_MATERIAL_ID, LABEL_COLOR_PALETTE_NAME, NPC_DESC_MAX_LENGTH, OBJECT_LABEL_MAX_LENGTH, OBJECT_MESSAGE_MAX_LENGTH,
-    OBJECT_NAME_MAX_LENGTH, OBJECT_TAGS_MAX_LENGTH, OBJECT_USER_NAME_MAX_LENGTH, UNIT_VEC3 } from "../../../src/shared/system/sharedConstants";
+    INSTANCED_WOOD_MATERIAL_ID, LABEL_COLOR_PALETTE_NAME, MAX_HOME_RENT_DOLLARS, NPC_DESC_MAX_LENGTH, OBJECT_LABEL_MAX_LENGTH,
+    OBJECT_MESSAGE_MAX_LENGTH, OBJECT_NAME_MAX_LENGTH, OBJECT_TAGS_MAX_LENGTH, OBJECT_USER_NAME_MAX_LENGTH,
+    UNIT_VEC3 } from "../../../src/shared/system/sharedConstants";
 
 const labelTypeIndex = ObjectTypeConfigMap.getIndexByType("Label");
 const MAX_LABELS_PER_ROOM = ObjectCategoryConfigMap.getMaxCountPerRoom(LabelObjectTypeConfig.category);
@@ -374,13 +376,20 @@ describe("a room full of the longest text", () => {
             [ObjectMetadataKeyEnumMap.ZoneUserName]: longest(OBJECT_USER_NAME_MAX_LENGTH),
             [ObjectMetadataKeyEnumMap.BehaviorPrefs]: BehaviorPrefsUtil.encode({...BehaviorPrefsUtil.decode(""),
                 description: longest(NPC_DESC_MAX_LENGTH)}),
+            // A kiosk of a home with the longest name, at the highest fee, rented by the longest name until the last
+            // moment there is.
+            [ObjectMetadataKeyEnumMap.ZoneRent]: ZoneRentStateUtil.encode({zoneName: longest(OBJECT_NAME_MAX_LENGTH),
+                monthlyFee: MAX_HOME_RENT_DOLLARS, renterUserName: longest(OBJECT_USER_NAME_MAX_LENGTH),
+                rentEndTime: Number.MAX_SAFE_INTEGER}),
         };
+        const longestRent = longestMetadata[ObjectMetadataKeyEnumMap.ZoneRent];
+        expect(ObjectMetadataEntryMap.preprocess(ObjectMetadataKeyEnumMap.ZoneRent, longestRent)).toBe(longestRent);
         // As long as tags and a name may be (see ObjectTagUtil, LabelTextUtil.isShortName).
         const longestTags = "t".repeat(OBJECT_TAGS_MAX_LENGTH);
         expect(ObjectMetadataEntryMap.preprocess(ObjectMetadataKeyEnumMap.Tags, longestTags)).toBe(longestTags);
         const longestName = longest(OBJECT_NAME_MAX_LENGTH);
-        // Asked of an admin in a hub, who may write the most.
-        const hub = {roomType: RoomTypeEnumMap.Hub} as Room;
+        // Asked of an admin in a hub, who may write the most, of an object not yet in it, which may come with anything.
+        const hub = {roomType: RoomTypeEnumMap.Hub, objectById: {}} as Room;
         const canHoldValue = (config: ReturnType<typeof ObjectTypeConfigMap.getConfigByIndex>, key: number,
             value: string) => {
             const obj = new AddObjectSignal("room", ADMIN.id, ADMIN.userName, 0, "x",
@@ -441,6 +450,9 @@ describe("a room full of the longest text", () => {
         const named = objects.filter(obj => obj.metadata[ObjectMetadataKeyEnumMap.Label]?.str == longestName);
         expect(named.length, "an NPC or a volume was left without the longest name").toBe(
             ObjectCategoryConfigMap.getMaxCountPerRoom("Npc") + ObjectCategoryConfigMap.getMaxCountPerRoom("Volume"));
+        const rented = objects.filter(obj => obj.metadata[ObjectMetadataKeyEnumMap.ZoneRent]?.str == longestRent);
+        expect(rented.length, "a rent kiosk was left without the longest rent").toBe(
+            ObjectCategoryConfigMap.getMaxCountPerRoom("ZoneRent"));
         expect(bufferState.byteIndex).toBeLessThanOrEqual(MAX_ENCODED_OBJECTS_BYTES);
     });
 });

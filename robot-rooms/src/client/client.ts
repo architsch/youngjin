@@ -11,6 +11,7 @@ import AwayDisconnectUtil from "./system/util/awayDisconnectUtil";
 import FirstRoomPreparationUtil from "./system/util/firstRoomPreparationUtil";
 import PlayerActivityUtil from "./object/util/playerActivityUtil";
 import UserInputReportUtil from "./system/util/userInputReportUtil";
+import FrameRateReportUtil from "./system/util/frameRateReportUtil";
 import ScreenInputBlockUtil from "./ui/util/screenInputBlockUtil";
 import { ongoingClientProcessExists } from "./system/types/clientProcess";
 
@@ -47,6 +48,7 @@ function start(): void
     AwayDisconnectUtil.install();
     PlayerActivityUtil.install();
     UserInputReportUtil.install();
+    FrameRateReportUtil.install();
     UIManager.load(env, App.getUser()); // Initialize the UI system.
     FirstRoomPreparationUtil.start();
 

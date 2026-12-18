@@ -1,6 +1,7 @@
 import { DBRow } from "./dbRow";
 import { UserType } from "../../../../shared/user/types/userType";
 import { Inventory } from "../../../../shared/inventory/types/inventory";
+import HomeRent from "../../../object/types/homeRent";
 
 export default interface DBUser extends DBRow
 {
@@ -21,7 +22,8 @@ export default interface DBUser extends DBRow
     // Recorded funnel milestones, one letter each (FunnelMilestoneEnumMap). Append-only (unlike ftue).
     funnel: string;
     playerMetadata: {[key: string]: string};
-    // What the user holds, written by DBInventoryUtil alone.
+    // What the user holds, written by DBInventoryUtil, and its dollars also with what they pay for (see DBPetUtil,
+    // DBHomeRentUtil).
     inventory: Inventory;
     // When a login's reward was last given (see DBInventoryUtil.claimLoginReward), or else when the row was made, which
     // keeps a user's first login from earning one.
@@ -34,4 +36,6 @@ export default interface DBUser extends DBRow
     // What the helpers and pets the user has talked with remember of them (see ChatMemoryUtil): one text for all of
     // them, and one for each they have talked with, by its id. Written by DBChatMemoryUtil alone.
     chatMemory: {[key: string]: string};
+    // The home the user last paid to rent. Written by DBHomeRentUtil alone.
+    homeRent: HomeRent;
 }

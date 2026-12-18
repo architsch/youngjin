@@ -1,10 +1,12 @@
 // What the samplers of helpers' and pets' replies share (see sampleHelperReplies.js, samplePetReplies.js): the game's
-// source bundled for them, the game as the server would know it, made up (visitors, their rows' memory, a room around
+// source bundled for them, with what it may spend of the helpers' API credit kept within the samplers' own daily budget
+// (see samplingBudget.js), the game as the server would know it, made up (visitors, their rows' memory, a room around
 // whoever answers), and how what a reply does and has remembered is printed (see ChatReplyUtil).
 
 const path = require("path");
 const Module = require("module");
 const pictureManifest = require("../../../../../public/app/assets/pictures/manifest.json");
+const { guardSpending } = require("./samplingBudget");
 
 const REPO_ROOT = path.join(__dirname, "../../../..");
 const MOVERS = ["Pet", "Npc", "Player", "Agent"];
@@ -12,6 +14,7 @@ const MOVERS = ["Pet", "Npc", "Player", "Agent"];
 const SHARED_EXPORTS = `export { default as HelperChatUtil } from "./src/server/agent/util/helperChatUtil";
 export { default as ChatMemoryUtil, CHAT_MEMORY_GENERAL_KEY } from "./src/server/agent/util/chatMemoryUtil";
 export { default as ChatSceneWordsUtil } from "./src/server/agent/util/chatSceneWordsUtil";
+export { default as ChatVisitorUtil } from "./src/server/agent/util/chatVisitorUtil";
 export { default as HelperRemarkUtil } from "./src/server/agent/util/helperRemarkUtil";
 export { default as DBChatMemoryUtil } from "./src/server/db/util/dbChatMemoryUtil";
 export { default as ServerUserManager } from "./src/server/user/serverUserManager";
@@ -26,10 +29,13 @@ export { CANVAS_IMAGE_SUBFOLDER } from "./src/shared/object/types/objectTypeConf
 export { UserTypeEnumMap } from "./src/shared/user/types/userType";
 export { CHAT_ROOM_KINDS } from "./src/server/agent/types/chatRoomKind";
 export { default as HubRoomUtil } from "./src/server/room/util/hubRoomUtil";
-export { ROOM_MARK_WORDS } from "./src/shared/room/util/roomDescUtil";`;
-// The Main Hub, the hubs its doors lead to (a guest room and a maze), and a room a player made, as a door may lead to any.
+export { ROOM_MARK_WORDS } from "./src/shared/room/util/roomDescUtil";
+export { HELPER_MODEL_PRICES } from "./src/server/system/serverConstants";`;
+// The Main Hub, the hubs its doors lead to (a guest room, an apartment room and a maze), and a room a player made, as a
+// door may lead to any.
 const MAIN_HUB_ID = "sampleMainHubAAAAAAA";
 const GUEST_HUB_ID = "sampleGuestHubAAAAAA";
+const APARTMENT_HUB_ID = "sampleApartmentHubAA";
 const MAZE_HUB_ID = "sampleMazeHubAAAAAAA";
 const PLAYERS_ROOM_ID = "samplePlayersRoomAAA";
 
@@ -52,12 +58,13 @@ function load(name, ownExports)
     module_.filename = entry;
     module_.paths = Module._nodeModulePaths(REPO_ROOT);
     module_._compile(result.outputFiles[0].text, entry);
+    guardSpending(module_.exports.HELPER_MODEL_PRICES);
     return module_.exports;
 }
 
 // Has the server's own code find made-up users where it looks for connected ones, and keep what is remembered of them
 // in the rows returned, by user id, in place of the database. visitors: by user id, each one's userName, email,
-// loginCount and userType.
+// loginCount and userType, and the home they rent (see HomeRent), if any.
 function standIn(m, visitors)
 {
     const playerTypeIndex = m.ObjectTypeConfigMap.getIndexByType("Player");
@@ -65,7 +72,8 @@ function standIn(m, visitors)
         new m.AddObjectSignal("sample-room", userID, visitor.userName, playerTypeIndex, `player-${userID}`,
             new m.ObjectTransform({x: 0, y: 0, z: 0}, {x: 0, y: 0, z: 1}, {x: 1, y: 1, z: 1}), {})]));
     m.ServerUserManager.getSocketUserContext = userID => (visitors[userID] == undefined) ? undefined
-        : {loginCount: visitors[userID].loginCount, user: {id: userID, ...visitors[userID]}};
+        : {loginCount: visitors[userID].loginCount, homeRent: visitors[userID].homeRent,
+            user: {id: userID, ...visitors[userID]}};
     m.ServerUserManager.getPlayerObject = userID => players[userID];
     m.ServerUserManager.hasReadPlayerMetadata = userID => players[userID] != undefined;
     const rows = {};
@@ -78,12 +86,13 @@ function standIn(m, visitors)
     return rows;
 }
 
-// The hubs, as the server registers them as it starts, each described as an admin would: the Main Hub and the guest room
-// by the words that mark them alone, and the maze as mazeDesc says ("" for a room nobody has described).
+// The hubs, as the server registers them as it starts, each described as an admin would: the Main Hub, the guest room and
+// the apartment room by the words that mark them alone, and the maze as mazeDesc says ("" for a room nobody has
+// described).
 function registerHubs(m, mazeDesc)
 {
     const descs = {[MAIN_HUB_ID]: m.ROOM_MARK_WORDS.mainHub, [GUEST_HUB_ID]: m.ROOM_MARK_WORDS.guestRoom,
-        [MAZE_HUB_ID]: mazeDesc};
+        [APARTMENT_HUB_ID]: m.ROOM_MARK_WORDS.apartmentRoom, [MAZE_HUB_ID]: mazeDesc};
     for (const [hubID, roomDesc] of Object.entries(descs))
     {
         m.HubRoomUtil.registerHub(hubID, "");
@@ -95,11 +104,13 @@ function registerHubs(m, mazeDesc)
 // would: within its reach, a painting and a purple lamp, as the picture map and the light palette have them, a door to a
 // room a player made, someone's pet, a helper, a person and a few places; and beyond it, someone on another floor. room: the
 // kind of room it is (see ChatRoomKind); the Main Hub also has its doors to a maze and, on the second floor, to a guest
-// room. hubDoor: a door to the Main Hub within its reach ("near"), beyond it ("far"), or none ("none"). stays: for one
-// that keeps to its post, all of it beyond its reach, and no place. mazeDesc: how the maze is described. onSecondFloor:
-// where it stands, and all that is not told as on another floor, as anyone may in the Main Hub. Each with a stand-in for
-// where it is, for what an answer does about it to be worked out (see ChatSceneUtil.toTask).
-function makeScene(m, {room = "mainHub", hubDoor = "near", stays = false, mazeDesc = "", onSecondFloor = false} = {})
+// room and an apartment room, and an apartment room has a home for rent, one someone else rents, and, with hasHome, one
+// that whoever it answers rents. hubDoor: a door to the Main Hub within its reach ("near"), beyond it ("far"), or none
+// ("none"). stays: for one that keeps to its post, all of it beyond its reach, and no place. mazeDesc: how the maze is
+// described. onSecondFloor: where it stands, and all that is not told as on another floor, as anyone may in the Main Hub.
+// Each with a stand-in for where it is, for what an answer does about it to be worked out (see ChatSceneUtil.toTask).
+function makeScene(m, {room = "mainHub", hubDoor = "near", stays = false, mazeDesc = "", onSecondFloor = false,
+    hasHome = false} = {})
 {
     registerHubs(m, mazeDesc);
     const painting = pictureManifest.images.find(picture => !picture.disabled
@@ -112,10 +123,17 @@ function makeScene(m, {room = "mainHub", hubDoor = "near", stays = false, mazeDe
     const withinReach = [
         ...(painting == undefined ? [] : [{objectType: "Canvas", picture: painting.path, distance: 9, floors: 0}]),
         ...(purple == undefined ? [] : [{objectType: "Lamp", color: purple, distance: 14, floors: 0}]),
+        ...(room == "apartmentRoom" ? [
+            ...(hasHome ? [{objectType: "ZoneRent", tie: "theirHome", distance: 12, floors: 0}] : []),
+            {objectType: "ZoneRent", distance: 9, floors: 0},
+            {objectType: "ZoneRent", tie: "othersHome", ownerName: "Bob", distance: 5, floors: 0},
+        ] : []),
         {objectType: "Door", text: "Library", leadsTo: PLAYERS_ROOM_ID, distance: 6, floors: 0},
         ...(room == "mainHub" ? [
             {objectType: "Door", text: "Maze", leadsTo: MAZE_HUB_ID, distance: 10, floors: onSecondFloor ? -1 : 0},
             {objectType: "Door", text: "Guest Room 1", leadsTo: GUEST_HUB_ID, distance: 13, floors: onSecondFloor ? 0 : 1},
+            {objectType: "Door", text: "Apartment 1", leadsTo: APARTMENT_HUB_ID, distance: 15,
+                floors: onSecondFloor ? 0 : 1},
         ] : []),
         ...(hubDoor == "near" ? [mainHubDoor] : []),
         {objectType: "Pet", name: "Husky", tie: "othersPet", ownerName: "Bob", distance: 5, floors: 0},

@@ -13,6 +13,8 @@ import InventorySignal from "../../../shared/inventory/types/inventorySignal";
 import LoginRewardSignal from "../../../shared/inventory/types/loginRewardSignal";
 import BuyItemSignal from "../../../shared/inventory/types/buyItemSignal";
 import BuyItemResultSignal from "../../../shared/inventory/types/buyItemResultSignal";
+import RentHomeSignal from "../../../shared/object/types/rentHomeSignal";
+import RentHomeResultSignal from "../../../shared/object/types/rentHomeResultSignal";
 import RoomChangedSignal from "../../../shared/room/types/roomChangedSignal";
 import RoomChangeRejectedSignal from "../../../shared/room/types/roomChangeRejectedSignal";
 import RobotRoomsEnv from "../../system/types/robotRoomsEnv";
@@ -33,6 +35,7 @@ import AddVoxelBlockSignal from "../../../shared/voxel/types/update/addVoxelBloc
 import MoveVoxelBlockSignal from "../../../shared/voxel/types/update/moveVoxelBlockSignal";
 import UserCommandSignal from "../../../shared/user/types/userCommandSignal";
 import UserInputSignal from "../../../shared/user/types/userInputSignal";
+import FrameRateReportSignal from "../../../shared/user/types/frameRateReportSignal";
 import HoldObjectSignal from "../../../shared/object/types/holdObjectSignal";
 import RoomTexturePackChangedSignal from "../../../shared/room/types/roomTexturePackChangedSignal";
 import RoomPrefsChangedSignal from "../../../shared/room/types/roomPrefsChangedSignal";
@@ -40,11 +43,13 @@ import App from "../../app";
 import ClientObjectManager from "../../object/clientObjectManager";
 import ClientVoxelManager from "../../voxel/clientVoxelManager";
 import ClientInventoryManager from "../../inventory/clientInventoryManager";
+import HomeRentUtil from "../../inventory/util/homeRentUtil";
 import LoginRewardUtil from "../../inventory/util/loginRewardUtil";
 import PlayerShapeUnlockUtil from "../../inventory/util/playerShapeUnlockUtil";
 import ErrorUtil from "../../../shared/system/util/errorUtil";
 import { HEALTH_ROUTE_PATH } from "../../../shared/system/sharedConstants";
 import { SOCKET_RECONNECTION_DELAY_MAX_MS, SOCKET_RECONNECTION_DELAY_MS } from "../../system/clientConstants";
+import ServerClockUtil from "../../system/util/serverClockUtil";
 import VersionSyncUtil from "../../system/util/versionSyncUtil";
 import RoomEditorUtil from "../../singlePlayer/util/roomEditorUtil";
 
@@ -55,9 +60,9 @@ let rejoining = false;
 
 // The page's name for itself, by which the server knows a connection of the same page coming back (see SeatHoldUtil).
 const PAGE_ID = makePageID();
-// What only says where something is now goes stale while there is no connection, so isn't kept to be sent on
+// What only says where or how something is now goes stale while there is no connection, so isn't kept to be sent on
 // connecting again: socket.io would send it all at once, long after.
-const SIGNAL_TYPES_NOT_HELD: string[] = ["setObjectTransformSignal", "setObjectPathSignal"];
+const SIGNAL_TYPES_NOT_HELD: string[] = ["setObjectTransformSignal", "setObjectPathSignal", "frameRateReportSignal"];
 // How the last connection dropped, told with the next until one is made (see DropLogUtil).
 let dropReport: {[key: string]: string | number | boolean | undefined} | undefined = undefined;
 let droppedAt = 0;
@@ -73,6 +78,7 @@ const incomingSignalHandlers: {[signalType: string]: (data: EncodableData) => vo
         endReconnectWait();
         const rejoin = rejoining;
         rejoining = false;
+        ServerClockUtil.sync((data as RoomChangedSignal).serverTime);
         App.onRoomChangedSignalReceived(data as RoomChangedSignal, rejoin);
     },
     "roomChangeRejectedSignal": (data: EncodableData) =>
@@ -99,6 +105,8 @@ const incomingSignalHandlers: {[signalType: string]: (data: EncodableData) => vo
         LoginRewardUtil.onLoginRewardSignalReceived(data as LoginRewardSignal),
     "buyItemResultSignal": (data: EncodableData) =>
         PlayerShapeUnlockUtil.onBuyItemResultSignalReceived(data as BuyItemResultSignal),
+    "rentHomeResultSignal": (data: EncodableData) =>
+        HomeRentUtil.onRentHomeResultSignalReceived(data as RentHomeResultSignal),
     "addVoxelBlockSignal": (data: EncodableData) =>
         ClientVoxelManager.onAddVoxelBlockSignalReceived(data as AddVoxelBlockSignal),
     "moveVoxelBlockSignal": (data: EncodableData) =>
@@ -244,8 +252,10 @@ const SocketsClient =
     emitSetObjectTransformSignal: (params: SetObjectTransformSignal) => emitWhenReady("setObjectTransformSignal", params),
     emitUserCommandSignal: (params: UserCommandSignal) => emitWhenReady("userCommandSignal", params),
     emitUserInputSignal: (params: UserInputSignal) => emitWhenReady("userInputSignal", params),
+    emitFrameRateReportSignal: (params: FrameRateReportSignal) => emitWhenReady("frameRateReportSignal", params),
     emitHoldObjectSignal: (params: HoldObjectSignal) => emitWhenReady("holdObjectSignal", params),
     emitBuyItemSignal: (params: BuyItemSignal) => emitWhenReady("buyItemSignal", params),
+    emitRentHomeSignal: (params: RentHomeSignal) => emitWhenReady("rentHomeSignal", params),
     emitRequestRoomChangeSignal: (params: RequestRoomChangeSignal) => {
         emitWhenReady("requestRoomChangeSignal", params);
     },

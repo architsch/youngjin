@@ -4,14 +4,15 @@ import InstancedMeshComposer from "../../components/instancedMeshComposer";
 import LabelText from "../../components/labelText";
 import FramedPanelCompositionConstants from "../../../../shared/graphics/mesh/composition/types/compositionConstants/framedPanelCompositionConstants";
 import FramedPanelCompositionParams from "../../../../shared/graphics/mesh/composition/types/compositionParams/framedPanelCompositionParams";
+import Vec2 from "../../../../shared/math/types/vec2";
 import ObjectScaleUtil from "../../../../shared/object/util/objectScaleUtil";
 
 // Text on a plaque (see FramedPanelCompositionCodec), kept inside the plaque's band: the text fills the
 // patch its LabelText is configured with, narrowed to what the frame leaves inside it.
 export default class LabelGameObject extends GameObject
 {
+    protected readonly labelText: LabelText;
     private instancedMeshComposer: InstancedMeshComposer;
-    private labelText: LabelText;
 
     constructor(params: AddObjectSignal)
     {
@@ -41,10 +42,16 @@ export default class LabelGameObject extends GameObject
         await super.onDespawn();
     }
 
-    private fitTextInsideFrame()
+    protected fitTextInsideFrame(): void
     {
-        this.labelText.setContentSize(FramedPanelCompositionConstants.getInnerSize(
+        this.labelText.setContentSize(this.getInnerSize());
+    }
+
+    // What the frame leaves inside it, in world units.
+    protected getInnerSize(): Vec2
+    {
+        return FramedPanelCompositionConstants.getInnerSize(
             this.instancedMeshComposer.getParams() as FramedPanelCompositionParams,
-            ObjectScaleUtil.getObjectSize(this.params.objectTypeIndex, this.params.transform.scale)));
+            ObjectScaleUtil.getObjectSize(this.params.objectTypeIndex, this.params.transform.scale));
     }
 }

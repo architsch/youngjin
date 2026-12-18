@@ -17,6 +17,8 @@ import SpeakerActivityUtil from "../../../shared/object/util/speakerActivityUtil
 import OverlayClickTargetUtil from "../../graphics/util/overlayClickTargetUtil";
 import MessageLinkOpenUtil from "../../ui/util/messageLinkOpenUtil";
 import ScreenControlPictureUtil from "../../ui/util/screenControlPictureUtil";
+import PriceTagPictureUtil from "../../ui/util/priceTagPictureUtil";
+import SpeechBubbleButton from "../types/speechBubbleButton";
 
 // Room left between a bubble and the edges of the view (see keepInView).
 const VIEW_MARGIN_PX = 8;
@@ -30,8 +32,11 @@ const PADDING_X_REM = 0.4;
 const MAX_LINES_AT_TYPE_WIDTH = 3;
 const MAX_WIDENING = 2;
 const DEFAULT_WIDTH_IN_CHARS = 18;
-// What a link's button adds to its label, in characters: its margins, padding and icon.
+// What a link's button adds to its label, in characters: its margins, padding and icon. A button of the bubble's own
+// (see setButton) adds its padding, and a price its sign and the room around it, to the price's digits.
 const LINK_BUTTON_EXTRA_CHARS = 4;
+const BUTTON_EXTRA_CHARS = 2;
+const PRICE_EXTRA_CHARS = 3;
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 // What a speaker shows in place of its words (see SpeakerActivityUtil.replacesWords): editing in the mode switch's green
 // for Edit (Tailwind's green-300), reading a page over the game in a pale sky blue (its sky-300), away behind another tab
@@ -74,6 +79,8 @@ export default class SpeechBubble extends GameObjectComponent
     private wordsColor: string | undefined = undefined;
     // What a click on the bubble itself does, if anything (see setOnClick).
     private onBubbleClick: (() => void) | undefined = undefined;
+    // A button of this browser's own under the speaker's words, if any (see setButton).
+    private button: SpeechBubbleButton | undefined = undefined;
 
     // How far the bubble is lowered to keep its top in view, and moved sideways to keep its sides in view.
     private lowered: number = 0;
@@ -213,6 +220,18 @@ export default class SpeechBubble extends GameObjectComponent
         this.applyClickable();
     }
 
+    // A button of this browser's own under the speaker's words, which nobody else sees, until undefined takes it away. A
+    // bubble with nothing else to show shows the button alone. Set again with the same look, it only changes what a press
+    // does.
+    setButton(button: SpeechBubbleButton | undefined): void
+    {
+        const shown = this.button;
+        this.button = button;
+        if (shown?.id !== button?.id || shown?.label !== button?.label || shown?.dollars !== button?.dollars
+            || shown?.disabled !== button?.disabled)
+            this.refresh();
+    }
+
     // A long message from a speaker close by would rise past the top of the view: it is lowered over the speaker instead,
     // so that it reads from its first line, and bounces from its top. One from a speaker near a side of the view, which
     // would run past it, is moved in from that side (from the left, where it is wider than the view).
@@ -226,7 +245,7 @@ export default class SpeechBubble extends GameObjectComponent
             return;
         this.speechBubbleHotspot.getWorldPosition(anchorTemp).project(GraphicsManager.getCamera());
         GraphicsManager.getGameRenderer().getSize(viewSizeTemp);
-        const top = (1 - anchorTemp.y) / 2 * viewSizeTemp.y - height;
+        const top = (1 - anchorTemp.y) / 2 * viewSizeTemp.y - (this.componentConfig.hangs ? 0 : height);
         const left = (1 + anchorTemp.x) / 2 * viewSizeTemp.x - 0.5 * width;
         const lowered = Math.max(0, Math.round(VIEW_MARGIN_PX - top));
         const shifted = Math.round((left < VIEW_MARGIN_PX) ? VIEW_MARGIN_PX - left
@@ -259,7 +278,7 @@ export default class SpeechBubble extends GameObjectComponent
         const busyElsewhere = SpeakerActivityUtil.replacesWords(activity);
         const saying = !busyElsewhere && message.length > 0;
 
-        if (!prepend && !busyElsewhere && !saying)
+        if (!prepend && !busyElsewhere && !saying && this.button == undefined)
         {
             this.hideSpeechBubble();
             return;
@@ -300,14 +319,28 @@ export default class SpeechBubble extends GameObjectComponent
                 : (segment.kind == "control") ? ScreenControlPictureUtil.create(segment.control)
                 : createLinkButton(segment.href, segment.label));
         }
+        if (this.button != undefined)
+        {
+            if (this.bubbleElement!.childNodes.length > 0)
+                this.bubbleElement!.appendChild(document.createElement("br"));
+            this.bubbleElement!.appendChild(createButton(this.button, () => this.pressButton()));
+        }
 
         if (animate && saying)
             this.playBounce();
     }
 
+    // What its button does now, which may have been set since it was drawn.
+    private pressButton(): void
+    {
+        if (this.button != undefined && !this.button.disabled)
+            this.button.onClick();
+    }
+
     // In characters, as many as the message needs to take no more than MAX_LINES_AT_TYPE_WIDTH lines however its words
     // wrap: a line falls short of the width by less than the longest word. A line may break on either side of a wide
-    // character, as at a space, and of a link or a picture, which is a word as wide as it is drawn.
+    // character, as at a space, and of a link or a picture, which is a word as wide as it is drawn. The bubble's own
+    // button, on a line of its own, is such a word too.
     private getMaxWidth(segments: MessageSegment[]): string
     {
         const typeWidth = this.componentConfig.widthInChars ?? DEFAULT_WIDTH_IN_CHARS;
@@ -332,6 +365,12 @@ export default class SpeechBubble extends GameObjectComponent
                 wordWidth = (wide || /\s/.test(char)) ? 0 : wordWidth + 1;
                 longestWordWidth = Math.max(longestWordWidth, wide ? 2 : wordWidth);
             }
+        }
+        if (this.button != undefined)
+        {
+            const {label, dollars} = this.button;
+            longestWordWidth = Math.max(longestWordWidth, Array.from(label).length + BUTTON_EXTRA_CHARS
+                + ((dollars != undefined) ? `${dollars}`.length + PRICE_EXTRA_CHARS : 0));
         }
         const width = Math.min(MAX_WIDENING * typeWidth,
             Math.max(typeWidth, Math.ceil(messageWidth / MAX_LINES_AT_TYPE_WIDTH) + longestWordWidth));
@@ -369,7 +408,7 @@ export default class SpeechBubble extends GameObjectComponent
 
             this.textCSS2DObject = new CSS2DObject(this.textElement);
             this.speechBubbleHotspot.add(this.textCSS2DObject);
-            this.textCSS2DObject.center.set(0.5, 1);
+            this.textCSS2DObject.center.set(0.5, this.componentConfig.hangs ? 0 : 1);
             this.textCSS2DObject.position.set(0, 0, 0);
         }
     }
@@ -405,6 +444,27 @@ function createLinkButton(href: string, label: string): HTMLElement
     button.title = href;
     button.append(label, createLinkIcon());
     OverlayClickTargetUtil.makeClickable(button, () => MessageLinkOpenUtil.open(href));
+    return button;
+}
+
+// The bubble's own button (see SpeechBubble.setButton), which looks as a link's does, without its arrow, and with its
+// price after its label. On a line of its own, it needn't give back the room its finger margins take, as a link among
+// words does.
+function createButton({id, label, dollars, disabled}: SpeechBubbleButton, press: () => void): HTMLElement
+{
+    const button = document.createElement("span");
+    button.id = id;
+    button.className = `speechBubbleButton yj-link-button${disabled ? " yj-link-button-disabled" : ""}`;
+    button.setAttribute("aria-disabled", `${disabled}`);
+    button.style.margin = "0";
+    button.append(label);
+    if (dollars != undefined)
+    {
+        const price = PriceTagPictureUtil.create(dollars) as HTMLElement;
+        price.style.marginLeft = "0.4em";
+        button.append(price);
+    }
+    OverlayClickTargetUtil.makeClickable(button, press);
     return button;
 }
 

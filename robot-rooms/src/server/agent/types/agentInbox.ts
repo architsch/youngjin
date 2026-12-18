@@ -13,6 +13,9 @@ import { ObjectMetadataKeyEnumMap } from "../../../shared/object/types/objectMet
 import ObjectTypeConfigMap from "../../../shared/object/maps/objectTypeConfigMap";
 import VolumeObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/volumeObjectTypeConfig";
 import NpcObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/npcObjectTypeConfig";
+import ZoneRentObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/zoneRentObjectTypeConfig";
+import { HomeRentOutcome } from "../../../shared/object/types/homeRentOutcome";
+import RentHomeResultSignal from "../../../shared/object/types/rentHomeResultSignal";
 import LabelTextUtil from "../../../shared/object/util/labelTextUtil";
 import MessageLinkUtil from "../../../shared/object/util/messageLinkUtil";
 import AdminPrefsUtil from "../../../shared/object/util/adminPrefsUtil";
@@ -33,6 +36,8 @@ const EDIT_SIGNAL_TYPES = ["addVoxelBlockSignal", "removeVoxelBlockSignal", "mov
     "setObjectTransformSignal"];
 // What a cannon is recorded as (see noteObject).
 const CANNON_TYPE_NAME = "cannon";
+// What a home's sign is (see AgentHomeUtil), whose change tells of the home rented, extended or given back.
+export const HOME_SIGN_TYPE_NAME = "homesign";
 
 // What happened around an agent since it last asked, made from the signals a browser would have been sent.
 // Only small facts are copied: a queued signal is shared with other users, and a room snapshot is the live room.
@@ -44,6 +49,8 @@ export default class AgentInbox
     muted: boolean = false;
 
     private readonly userID: string;
+    // The server's answer to the agent's asking at a home's sign, for the tool that asked (see AgentHomeUtil).
+    private homeRentAnswer: {outcome: HomeRentOutcome, dollars: number} | undefined = undefined;
     private events: AgentEvent[] = [];
     // Players in the agent's room by object id, so that a departure is still named once its player is gone. A ghost
     // (see AdminPrefsUtil.isGhost) comes, goes, speaks and places things unseen.
@@ -222,6 +229,12 @@ export default class AgentInbox
                     this.events.pop();
                 this.push({kind: "loginReward", dollars: this.dollars, reward: (signalData as LoginRewardSignal).dollars});
                 break;
+            case "rentHomeResultSignal":
+            {
+                const {outcome, dollars} = signalData as RentHomeResultSignal;
+                this.homeRentAnswer = {outcome, dollars};
+                break;
+            }
         }
     }
 
@@ -241,6 +254,13 @@ export default class AgentInbox
         const events = this.events;
         this.events = [];
         return events;
+    }
+
+    takeHomeRentAnswer(): {outcome: HomeRentOutcome, dollars: number} | undefined
+    {
+        const answer = this.homeRentAnswer;
+        this.homeRentAnswer = undefined;
+        return answer;
     }
 
     // A pet the agent has just generated (see AgentPetUtil), which it is sent no word of: its words are told from then on,
@@ -269,7 +289,8 @@ export default class AgentInbox
             this.petById[obj.objectId] = {name: PetIdentityUtil.getObjectIdentity(obj).name, lastLine: ""};
         else if (config.persistent)
         {
-            this.objectTypeById[obj.objectId] = (config == VolumeObjectTypeConfig) ? "zone" : config.objectType.toLowerCase();
+            this.objectTypeById[obj.objectId] = (config == VolumeObjectTypeConfig) ? "zone"
+                : (config == ZoneRentObjectTypeConfig) ? HOME_SIGN_TYPE_NAME : config.objectType.toLowerCase();
             if (config == NpcObjectTypeConfig)
                 this.helperNameById[obj.objectId] = LabelTextUtil.toName(LabelTextUtil.getText(obj));
         }

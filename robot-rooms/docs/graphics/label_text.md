@@ -2,7 +2,7 @@
 
 Reference: @src/client/object/components/labelText.ts , @src/client/graphics/types/texture/textureAtlas.ts , @src/client/graphics/util/textureAtlasLayoutUtil.ts , @src/client/object/util/labelTextLayoutUtil.ts , @src/client/graphics/util/fontMetricsUtil.ts , @src/shared/object/util/labelTextUtil.ts , @src/shared/object/types/objectTypeConfig/labelObjectTypeConfig.ts
 
-`LabelText` draws an object's `Label` metadata onto a patch of the object in the scene (not an HTML overlay), so walls occlude it. A door carries one on its plate; a `Label` object is a sign on a wall: text on a plaque, or straight on the wall without a frame.
+`LabelText` draws an object's `Label` metadata onto a patch of the object in the scene (not an HTML overlay), so walls occlude it. A door carries one on its plate; a `Label` object is a sign on a wall: text on a plaque, or straight on the wall without a frame; a rent kiosk says on its board how its home stands (see [home.md](../gameplay/home.md)).
 
 ## Patch
 - `labelText.localTransform` (a `Transform`) places the patch relative to the object's transform, and the object's scale multiplies it, so a resized object's patch grows with it.
@@ -25,8 +25,10 @@ Reference: @src/client/object/components/labelText.ts , @src/client/graphics/typ
 - A character the font lacks (emoji, Hangul, anything outside Latin) is drawn as U+FFFD, after composing accents. The stored text keeps it as typed.
 - `LabelTextUtil` reads the text, ink and font from metadata. The font is one canonical stored string, round-tripped on write (`ObjectMetadataEntryMap`), so no value a client sends stores an undrawable font.
 - `LabelTextLayoutUtil` does the line breaking apart from any canvas, so it can be tested.
+- **Blocks**: an object that works out what it says hands it over in place of its `Label` (`LabelTextBlock`): pieces it has laid out itself, each drawn as large as fits its own box of the patch. A rent kiosk does.
 - Label text is long, so the room encoding allowance (`EncodingUtil`) is sized for every category at its cap with every label at its longest (tested).
 
 ## Who may edit
 - A door's label follows the door's rule, and `Label` objects follow the same one: the room's superuser (see [restricted_zone.md](../gameplay/restricted_zone.md)).
+- A rent kiosk's words are nobody's to write. Its ink alone is set, by an admin.
 - A door's label, as read (whitespace collapsed), is also the name other doors look it up by (see [room_entrance.md](../geometry/room_entrance.md)).

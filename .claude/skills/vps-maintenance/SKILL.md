@@ -1,6 +1,6 @@
 ---
 name: vps-maintenance
-description: Audit and maintain the VPS that hosts the live and staging servers — OS patch level, pending reboots, disk and log growth, TLS certificate expiry, SSH and fail2ban posture, Node.js/PM2 runtime drift, and service health — reporting findings by severity and applying only the non-disruptive fixes. Use when asked to check on the server, run VPS maintenance, look at disk space or certificates, verify the machine is patched and secure, or investigate whether the VPS itself explains a deployment problem.
+description: Audit and maintain the VPS that hosts the live and staging servers — OS patch level, pending reboots, disk and log growth, TLS certificate expiry, SSH and fail2ban posture, Node.js/PM2 runtime drift, and service health, plus the low frame rates players' pages report — reporting findings by severity and applying only the non-disruptive fixes. Use when asked to check on the server, run VPS maintenance, look at disk space or certificates, verify the machine is patched and secure, investigate whether the VPS itself explains a deployment problem, or find where the game runs too slowly for its players.
 ---
 
 # VPS Maintenance
@@ -114,6 +114,42 @@ commits the machine to a reboot, and reboots here are a human decision.
 Applying an upgrade needs the user's approval every time. Ask for it with the dry-run plan in hand,
 not before.
 
+## Step 4 — Frame rates players saw
+
+The machine can be healthy while the game runs badly on people's devices, and nothing on the server
+shows that but what their pages tell it. A page reports when its frame rate stays too low through a
+whole window, never while a room loads, for a while after it appears, after the page comes back into
+view, or across a pause in frames
+([docs/graphics/frame_rate.md](../../../robot-rooms/docs/graphics/frame_rate.md#low-frame-rate-reports)),
+so a report is a game running slowly, not one loading:
+
+```
+node dev/scripts/playtest/serverMonitor.js frames --app live
+node dev/scripts/playtest/serverMonitor.js frames --app staging
+```
+
+Read `groups` (by build, then device), `rooms` and `days`, and look for what points at the game:
+
+- **Several users slow in one room**: its content costs too much to draw. Name the room, with its
+  `drawCalls` and `triangles` against other rooms'.
+- **A build with more reports, or lower frame rates, than the one before it**, on the same devices: a
+  regression it brought.
+- **One kind of device slow everywhere.** `busyMs` near a whole frame means the page's own work holds
+  frames back (the CPU side of the game); far under it, with the resolution at its lowest, the GPU
+  side.
+
+Set aside what says nothing of the game, and say how much of it there was rather than dropping it:
+
+- `setAside.automated`, pages a script drives (playtests, the e2e suite), and
+  `setAside.softwareRenderer`, browsers drawing without a GPU: report the real users among the
+  latter as having lost their GPU, which is theirs to fix (`chrome://gpu`).
+- One user's reports alone, unplugged (`charging: false`, a low `batteryPercent`) or with `busyMs`
+  far under a frame: power saving or heat on their device, not the game. The maker's own devices
+  report too, as `admin`.
+
+A finding here is a lead to a room or a build, not a fix. Report it with its evidence, and leave the
+change to a session that works on the game.
+
 ## Boundaries
 
 - **Never reboot the machine, and never propose doing so as part of an automated run.** The script
@@ -137,7 +173,8 @@ not before.
   — the ordering there (VPS first, push second) exists because getting it backwards fails the
   deployment and silently skips the e2e suite along with it.
 - Log *reading* for application errors belongs to `serverMonitor.js` and the `staging-playtest`
-  skill, which already classify this server's background noise. Do not re-derive that here.
+  skill, which already classify this server's background noise. Do not re-derive that here. The
+  frame rates of Step 4 are the exception, read through the same script.
 
 ## Reporting
 
@@ -150,6 +187,8 @@ Lead with severity, and separate the machine's condition from what you changed:
 4. **Healthy** — the checks that passed, briefly. Certificate days remaining, service states, both
    `/health` results and the commit each server reports, since a live and staging on different
    commits is a fact worth surfacing even when nothing is wrong.
+5. **Frame rates** — what Step 4 found: each pattern that points at the game, with its room, build,
+   devices and GPUs, then what was set aside and why. Say plainly when no page reported.
 
 Quote `checkedAt` and note that `audit` did not refresh the package index unless `--refresh` was
 passed — an upgradable list read from a stale index is a stale list.

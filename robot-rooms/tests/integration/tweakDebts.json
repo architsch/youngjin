@@ -938,12 +938,7 @@
    "written": "0.12",
    "tests": {
     "pet.test.ts": [
-     "a fan blowing up under a pet > throws a pet up, which bounces a few times, surprised but not frightened, and then steps out of its wind of its own accord, whatever its nature and the fan's strength",
-     "how a pet behaves > called to stand where a fan's wind holds it up, bounces in it a few times, and then steps out of it",
-     "how a pet behaves > caught in a fan's wind while it owes someone an answer, says it first, and only then steps out",
-     "how a pet behaves > charging a pet that charges it back, strikes it again and again without running through it",
-     "how a pet behaves > watching someone build, stands nowhere a fan's wind lifts it, though the best place to watch from is there",
-     "how a pet behaves > worn out, bounces in a fan's wind all the same, walks out of it, and only then lies down"
+     "how a pet behaves > charging a pet that charges it back, strikes it again and again without running through it"
     ]
    }
   },
@@ -1552,7 +1547,7 @@
   },
   {
    "constant": "ANSWER_TIMEOUT_MS",
-   "file": "src/client/inventory/util/playerShapeUnlockUtil.ts",
+   "file": "src/client/inventory/util/purchaseWaitUtil.ts",
    "written": "5000",
    "tests": {
     "room-editor.test.ts": [

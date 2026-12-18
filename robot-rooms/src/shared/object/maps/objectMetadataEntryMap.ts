@@ -23,6 +23,7 @@ import PetIdentityUtil from "../util/petIdentityUtil";
 import PetNeedsUtil from "../util/petNeedsUtil";
 import PetRecordUtil from "../util/petRecordUtil";
 import PetShownStateUtil from "../util/petShownStateUtil";
+import ZoneRentStateUtil from "../util/zoneRentStateUtil";
 import User from "../../user/types/user";
 import RoomValidationUtil from "../../room/util/roomValidationUtil";
 
@@ -154,6 +155,10 @@ const entries: {[key: number]: ObjectMetadataEntry} = {
     // restored with their player as they arrive (see ServerUserManager.addUserToRoom).
     [ObjectMetadataKeyEnumMap.Pets]: {
         preprocessingMethod: (rawValue: string, currentValue?: string) => PetRecordUtil.merge(rawValue, currentValue),
+    },
+    // Set in two parts as well, of which a user may set the terms alone (see ZoneRentStateUtil.merge).
+    [ObjectMetadataKeyEnumMap.ZoneRent]: {
+        preprocessingMethod: (rawValue: string, currentValue?: string) => ZoneRentStateUtil.merge(rawValue, currentValue),
     },
 };
 

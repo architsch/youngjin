@@ -2,8 +2,9 @@ import { FormEvent, KeyboardEvent as ReactKeyboardEvent, RefObject, useCallback,
     useRef } from "react";
 import { numActiveInputElementsObservable } from "../../../system/clientObservables";
 
-export default function TextInput({id, type = "text", size = "md", placeholder = "", currValue,
-    filterTextInput = (str => str), setTextInput, onEnter, fieldRef, maxVisibleLines, additionalClassNames = "" }: Props)
+export default function TextInput({id, type = "text", inputMode, size = "md", placeholder = "", currValue,
+    filterTextInput = (str => str), setTextInput, onEnter, onLeave, fieldRef, maxVisibleLines,
+    additionalClassNames = "" }: Props)
 {
     // An input, or a textarea when the field is multiline.
     const ownRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
@@ -12,6 +13,10 @@ export default function TextInput({id, type = "text", size = "md", placeholder =
 
     // Whether this field currently counts toward active inputs.
     const isFocused = useRef<boolean>(false);
+
+    // Ref, as the listeners below are made once.
+    const onLeaveRef = useRef(onLeave);
+    onLeaveRef.current = onLeave;
 
     const onInput = useCallback((event: FormEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         const filteredTextInput = filterTextInput(event.currentTarget.value);
@@ -26,6 +31,7 @@ export default function TextInput({id, type = "text", size = "md", placeholder =
     const onBlur = useCallback(() => {
         isFocused.current = false;
         numActiveInputElementsObservable.change(n => n - 1);
+        onLeaveRef.current?.();
     }, []);
 
     // Given onEnter, Enter is the field's alone: no other listener hears it (the chat's send among them), and the field
@@ -71,8 +77,10 @@ export default function TextInput({id, type = "text", size = "md", placeholder =
     // Released on unmount while focused, as RangeInput does (e.g. a panel closed by its object's removal).
     useEffect(() => {
         return () => {
-            if (isFocused.current)
-                numActiveInputElementsObservable.change(n => n - 1);
+            if (!isFocused.current)
+                return;
+            numActiveInputElementsObservable.change(n => n - 1);
+            onLeaveRef.current?.();
         };
     }, []);
 
@@ -113,6 +121,7 @@ export default function TextInput({id, type = "text", size = "md", placeholder =
         ref={inputRef}
         id={id}
         type={type}
+        inputMode={inputMode}
         className={`${className} ${additionalClassNames}`}
         placeholder={placeholder}
         value={currValue}
@@ -148,6 +157,8 @@ interface Props
     id?: string;
     // Ignored by a multiline field.
     type?: "text" | "number" | "password" | "email";
+    // Which keys a phone's keyboard offers. Ignored by a multiline field.
+    inputMode?: "text" | "numeric";
     size?: "xs" | "sm" | "md" | "lg";
     placeholder?: string;
     currValue: string;
@@ -155,6 +166,8 @@ interface Props
     setTextInput: (newTextInput: string) => void;
     // What Enter in the field does. Ignored by a multiline field, where Enter starts a new line.
     onEnter?: () => void;
+    // Once the field gives the keyboard up, or goes away with it.
+    onLeave?: () => void;
     // The field itself, for an owner that gives it the keyboard or takes it away.
     fieldRef?: RefObject<(HTMLInputElement & HTMLTextAreaElement) | null>;
     // Makes the field multiline: its text wraps instead of scrolling sideways, Enter starts a new line, and

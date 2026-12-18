@@ -218,6 +218,7 @@ const AutomationBridgeUtil =
                             objectId: zone.objectId,
                             ...VolumeObjectTypeConfig.util.getRoomVolume(zone.transform),
                             userName: VolumeObjectTypeConfig.util.getZoneUserName(zone),
+                            name: VolumeObjectTypeConfig.util.getName(zone),
                         })),
                     },
                     gameMode: gameModeObservable.peek(),

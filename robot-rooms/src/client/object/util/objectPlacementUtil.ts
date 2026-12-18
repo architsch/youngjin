@@ -20,7 +20,7 @@ import ErrorUtil from "../../../shared/system/util/errorUtil";
 import RoomEditUtil from "../../system/util/roomEditUtil";
 import { ClientEventType } from "../../system/types/clientEventType";
 import DoorObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/doorObjectTypeConfig";
-import { DIR_VEC_BY_NAME, UNIT_VEC3, VOXEL_CELL_SIZE } from "../../../shared/system/sharedConstants";
+import { DEFAULT_HOME_RENT_DOLLARS, DIR_VEC_BY_NAME, UNIT_VEC3, VOXEL_CELL_SIZE } from "../../../shared/system/sharedConstants";
 import QuarterTurnsUtil from "../../../shared/object/util/quarterTurnsUtil";
 import PointerCoordUtil from "../../graphics/util/pointerCoordUtil";
 import ObjectIdUtil from "../../../shared/object/util/objectIdUtil";
@@ -38,6 +38,8 @@ import LabelObjectTypeConfig from "../../../shared/object/types/objectTypeConfig
 import CanvasObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/canvasObjectTypeConfig";
 import PropObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/propObjectTypeConfig";
 import MirrorObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/mirrorObjectTypeConfig";
+import ZoneRentObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/zoneRentObjectTypeConfig";
+import ZoneRentStateUtil from "../../../shared/object/util/zoneRentStateUtil";
 import { ObjectMetadata } from "../../../shared/object/types/objectMetadata";
 import CompositionMetadataUtil from "../../../shared/graphics/mesh/composition/util/compositionMetadataUtil";
 import PetIdentity from "../../../shared/object/types/petIdentity";
@@ -59,6 +61,7 @@ const mirrorTypeIndex = ObjectTypeConfigMap.getIndexByType("Mirror");
 const cannonTypeIndex = ObjectTypeConfigMap.getIndexByType("Cannon");
 const petTypeIndex = ObjectTypeConfigMap.getIndexByType("Pet");
 const serverPetTypeIndex = ObjectTypeConfigMap.getIndexByType("ServerPet");
+const zoneRentTypeIndex = ObjectTypeConfigMap.getIndexByType("ZoneRent");
 
 // A pet as good as any, for asking whether one could be generated before it has a name.
 const PLACEHOLDER_PET_IDENTITY: PetIdentity = {name: "Pet",
@@ -166,6 +169,20 @@ const ObjectPlacementUtil =
             [ObjectMetadataKeyEnumMap.MirrorProperties]:
                 new EncodableByteString(MirrorObjectTypeConfig.util.getDefaultMirrorProperties()),
         });
+    },
+    // In the frame picked, and left selected to be told which home it rents out (see ZoneRentEditOptions).
+    tryAddZoneRent: async (selection: VoxelQuadSelection, compositionIndex: number): Promise<void> =>
+    {
+        const look = CompositionMetadataUtil.encodeIndexed(compositionIndex,
+            ZoneRentObjectTypeConfig.components.spawnedByAny.instancedMeshComposer.codecVersion);
+        const metadata = {
+            [ObjectMetadataKeyEnumMap.InstancedMeshComposition]: new EncodableByteString(look),
+            [ObjectMetadataKeyEnumMap.ZoneRent]:
+                new EncodableByteString(ZoneRentStateUtil.encodeTerms("", DEFAULT_HOME_RENT_DOLLARS)),
+        };
+        const tr = getPlaceableAttachedObjectTransform(selection, zoneRentTypeIndex, undefined, metadata);
+        if (tr != null)
+            await addObject(zoneRentTypeIndex, tr, metadata, true);
     },
     // New doors lead nowhere and aren't default entrances until configured.
     tryAddDoor: async (selection: VoxelQuadSelection, compositionIndex: number): Promise<void> =>

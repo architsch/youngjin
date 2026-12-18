@@ -1,19 +1,21 @@
 /**
  * Integration tests: what is around a helper or a pet as someone speaks to it (ChatSceneUtil), found over rooms built
- * for each case: the things placed there, the doors, the pets, helpers and people in it, within its reach and beyond
- * it, and the places with nothing of their own to tell them by (a nook, a corner, an open spot, another floor, the far
- * end); what an answer about one of them has its speaker do; and the words a reply is told it all in, with where it is
- * and the way to the Main Hub (ChatSceneWordsUtil).
+ * for each case: the things placed there, the homes rented at its kiosks, the doors, the pets, helpers and people in
+ * it, within its reach and beyond it, and the places with nothing of their own to tell them by (a nook, a corner, an
+ * open spot, another floor, the far end); what an answer about one of them has its speaker do; and the words a reply is
+ * told it all in, with where it is and the way to the Main Hub (ChatSceneWordsUtil).
  */
 import { describe, it, expect } from "vitest";
 import fs from "fs";
 import path from "path";
 import ChatSceneUtil, { CHAT_DOOR_TO_WEB_PAGE, CHAT_SCENE_CORNER_WALLS, CHAT_SCENE_FAR_DISTANCE,
-    CHAT_SCENE_FLOOR_HEIGHT, CHAT_SCENE_HUNG_HEIGHT, CHAT_SCENE_MAX_DOORS, CHAT_SCENE_MAX_MOVERS,
+    CHAT_SCENE_FLOOR_HEIGHT, CHAT_SCENE_HUNG_HEIGHT, CHAT_SCENE_MAX_DOORS, CHAT_SCENE_MAX_HOMES, CHAT_SCENE_MAX_MOVERS,
     CHAT_SCENE_MAX_MOVERS_ELSEWHERE, CHAT_SCENE_MAX_THINGS, CHAT_SCENE_MIN_PLACE_DISTANCE, CHAT_SCENE_NOOK_WALLS,
     CHAT_SCENE_WALL_REACH } from "../../../src/shared/object/util/chatSceneUtil";
+import { HOME_SIGN_WORDS } from "../../../src/shared/object/util/homeUtil";
 import ChatSceneWordsUtil, { CHAT_SCENE_FAR, CHAT_SCENE_NEARNESS,
     KEEPS_POST_NOTE, STAYS_IN_ROOM_NOTE } from "../../../src/server/agent/util/chatSceneWordsUtil";
+import ChatAsker from "../../../src/server/agent/types/chatAsker";
 import { CHAT_ROOM_KINDS, ChatRoomKind } from "../../../src/server/agent/types/chatRoomKind";
 import HelperRemarkUtil from "../../../src/server/agent/util/helperRemarkUtil";
 import HubRoomUtil from "../../../src/server/room/util/hubRoomUtil";
@@ -30,6 +32,7 @@ import { NpcPersonality } from "../../../src/shared/object/types/npcPersonality"
 import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
 import LampObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/lampObjectTypeConfig";
 import { PLAYER_HEIGHT } from "../../../src/shared/object/types/objectTypeConfig/playerObjectTypeConfig";
+import ObjectGroup from "../../../src/shared/object/types/objectGroup";
 import ObjectTransform from "../../../src/shared/object/types/objectTransform";
 import { PetAction, PetActionEnumMap } from "../../../src/shared/object/types/petAction";
 import AdminPrefsUtil from "../../../src/shared/object/util/adminPrefsUtil";
@@ -46,6 +49,7 @@ import Voxel from "../../../src/shared/voxel/types/voxel";
 import VoxelGrid from "../../../src/shared/voxel/types/voxelGrid";
 import VoxelWalker from "../../../src/shared/voxel/types/voxelWalker";
 import VoxelPathUtil, { PLAYER_WALKER } from "../../../src/shared/voxel/util/voxelPathUtil";
+import { addHomeZone, makeKiosk } from "../helpers/home";
 
 const M = ObjectMetadataKeyEnumMap;
 const K = ChatTaskKindEnumMap;
@@ -115,6 +119,12 @@ function sign(objectId: string, pos: Vec3, text: string): AddObjectSignal
     return object("Label", objectId, pos, {[M.Label]: text});
 }
 
+// A kiosk that rents out the home of that name: to that user, if any (until some time, of which a scene tells nothing).
+function kiosk(objectId: string, pos: Vec3, zoneName: string, renterUserName: string = ""): AddObjectSignal
+{
+    return makeKiosk("room", {zoneName, renterUserName, rentEndTime: (renterUserName.length > 0) ? 1 : 0}, {objectId, pos});
+}
+
 // A lamp of a color of the light palette, as bright and far-reaching as one just placed.
 function lamp(objectId: string, pos: Vec3, colorIndex: number): AddObjectSignal
 {
@@ -152,12 +162,22 @@ function player(objectId: string, feet: Vec3, name: string, metadata: {[key: num
     return object("Player", objectId, {x: feet.x, y: feet.y + 0.5 * PLAYER_HEIGHT, z: feet.z}, metadata, name);
 }
 
-// What is around one standing there, among these objects.
-function observe(voxels: Voxel[], objects: AddObjectSignal[], from: Vec3 = FROM, options: {selfObjectId?: string,
-    speakerObjectId?: string, helperPlaces?: {[objectId: string]: Vec3}, range?: number, climbs?: boolean,
-    walker?: VoxelWalker, stays?: boolean} = {}): ChatSceneEntry[]
+// A room of those voxels and objects, with a restricted zone (over one block of it, off in a corner) for each home named.
+function roomOf(voxels: Voxel[], objects: AddObjectSignal[], homes: string[] = []): Room
 {
-    return ChatSceneUtil.observe(voxels, Object.fromEntries(objects.map(obj => [obj.objectId, obj])), from,
+    const voxelGrid = VoxelGrid.createBaseGrid();
+    voxelGrid.voxels = voxels;
+    const room = new Room("room", "", RoomTypeEnumMap.Hub, "", "", "", "", "", voxelGrid, new ObjectGroup([...objects]));
+    homes.forEach((name, i) => addHomeZone(room, name, {rowMin: 1, rowMax: 1, colMin: 1 + i, colMax: 1 + i}));
+    return room;
+}
+
+// What is around one standing there, among these objects, in a room with these homes.
+function observe(voxels: Voxel[], objects: AddObjectSignal[], from: Vec3 = FROM, {homes, ...options}: {
+    selfObjectId?: string, speakerObjectId?: string, helperPlaces?: {[objectId: string]: Vec3}, range?: number,
+    climbs?: boolean, walker?: VoxelWalker, stays?: boolean, homes?: string[]} = {}): ChatSceneEntry[]
+{
+    return ChatSceneUtil.observe(roomOf(voxels, objects, homes), from,
         {selfObjectId: "", speakerObjectId: "", helperPlaces: {}, range: RANGE, climbs: true, ...options});
 }
 
@@ -343,6 +363,71 @@ describe("what a helper or a pet is told is around it", () => {
         expect(toHelper.find(entry => entry.objectId == "ann")!.subject.tie).toBeUndefined();
         expect(toHelper.find(entry => entry.objectId == "annsPet")!.subject).toMatchObject({tie: "othersPet",
             ownerName: "Ann"});
+    });
+
+    it("tells each home by the kiosk it is rented at, after the things and before the doors: one for rent, theirs, its "
+        + "own human's, or someone else's by their name, those last; and none for a kiosk whose home the room lacks", () => {
+        const objects = [
+            player("sam", east(1), "Sam"),
+            player("ann", east(1.5), "Ann"),
+            pet("self", FROM, "Rex", PetActionEnumMap.Idle, {id: "user-of-ann", name: "Ann"}),
+            door("exit", east(2), "Exit", {roomID: HUB_ROOM_ID_KEYWORD}),
+            kiosk("unnamed", east(2.5, HUNG_AT), ""),
+            kiosk("zoneless", east(2.75, HUNG_AT), "Home 9"),
+            kiosk("bos", east(3, HUNG_AT), "Home 1", "Bo"),
+            kiosk("forRent", east(4, HUNG_AT), "Home 2"),
+            kiosk("sams", east(5, HUNG_AT), "Home 3", "Sam"),
+            kiosk("anns", east(6, HUNG_AT), "Home 4", "Ann"),
+            sign("sign", east(7), "Welcome"),
+        ];
+        const homes = ["Home 1", "Home 2", "Home 3", "Home 4"];
+        const entries = observe(openGrid(), objects, FROM, {selfObjectId: "self", speakerObjectId: "sam", homes});
+        expect(idsOf(entries).filter(objectId => objectId.length > 0))
+            .toEqual(["sign", "forRent", "sams", "anns", "bos", "exit", "ann"]);
+        const subjectOf = (among: ChatSceneEntry[], objectId: string) =>
+            among.find(entry => entry.objectId == objectId)!.subject;
+        expect(subjectOf(entries, "forRent")).toEqual({objectType: "ZoneRent", distance: 4, floors: 0});
+        expect(subjectOf(entries, "sams")).toEqual({objectType: "ZoneRent", tie: "theirHome", distance: 5, floors: 0});
+        expect(subjectOf(entries, "anns")).toEqual({objectType: "ZoneRent", tie: "yourHumansHome", distance: 6, floors: 0});
+        expect(subjectOf(entries, "bos"))
+            .toEqual({objectType: "ZoneRent", tie: "othersHome", ownerName: "Bo", distance: 3, floors: 0});
+        expect(entries.find(entry => entry.objectId == "forRent")).toMatchObject({at: east(4, HUNG_AT), moves: false});
+
+        // A helper has no human, and with nobody to answer, each rented home is someone else's.
+        const toHelper = observe(openGrid(), objects.filter(obj => obj.objectId != "self"), FROM,
+            {speakerObjectId: "sam", homes});
+        expect(subjectOf(toHelper, "sams")).toMatchObject({tie: "theirHome"});
+        expect(subjectOf(toHelper, "anns")).toMatchObject({tie: "othersHome", ownerName: "Ann"});
+        const toNobody = observe(openGrid(), objects, FROM, {homes});
+        expect(subjectOf(toNobody, "sams")).toMatchObject({tie: "othersHome", ownerName: "Sam"});
+        expect(subjectOf(toNobody, "forRent").tie).toBeUndefined();
+    });
+
+    it("tells a home beyond its reach too, after all within it, marked so, which no answer may send it to", () => {
+        const objects = [kiosk("near", east(3, HUNG_AT), "Home 1"), kiosk("far", east(RANGE + 2, HUNG_AT), "Home 2", "Bo"),
+            player("sam", east(4), "Sam")];
+        const entries = observe(openGrid(), objects, FROM, {homes: ["Home 1", "Home 2"]});
+        expect(idsOf(entries).filter(objectId => objectId.length > 0)).toEqual(["near", "sam", "far"]);
+        expect(entries.at(-1)!.subject).toMatchObject({objectType: "ZoneRent", tie: "othersHome", ownerName: "Bo",
+            outOfReach: true});
+        expect(entries.find(entry => entry.objectId == "near")!.subject.outOfReach).toBeUndefined();
+        for (const kind of [K.Go, K.Lead, K.Join])
+        {
+            expect(ChatSceneUtil.toTask(kind, 1, "", entries)).toMatchObject({targetId: "near"});
+            expect(ChatSceneUtil.toTask(kind, entries.length, "", entries)).toBeUndefined();
+        }
+    });
+
+    it.skipIf(CHAT_SCENE_MAX_HOMES < 2)("tells no more homes than it has room for, the nearest, but one for rent "
+        + "before any that someone else rents", () => {
+        const count = Math.floor(CHAT_SCENE_MAX_HOMES) + 2;
+        const names = Array.from({length: count + 1}, (_, i) => `Home ${i}`);
+        const rented = Array.from({length: count},
+            (_, i) => kiosk(`rented-${i}`, east(1 + 0.25 * i, HUNG_AT), names[i], `Renter ${i}`));
+        const forRent = kiosk("forRent", east(1 + 0.25 * count, HUNG_AT), names[count]);
+        const entries = observe(openGrid(), [...rented, forRent].reverse(), FROM, {homes: names});
+        expect(idsOf(entries.filter(entry => entry.subject.objectType == "ZoneRent")))
+            .toEqual(["forRent", ...rented.slice(0, CHAT_SCENE_MAX_HOMES - 1).map(obj => obj.objectId)]);
     });
 
     it("tells one that keeps to its post all that is in its room as out of its reach, and no place", () => {
@@ -583,11 +668,13 @@ describe("what an answer about something around it has its speaker do", () => {
 // as long as a test runs.
 const MAIN_HUB_ID = "mainHubAAAAAAAAAAAAA";
 const GUEST_HUB_ID = "guestHubAAAAAAAAAAAA";
+const APARTMENT_HUB_ID = "apartmentHubAAAAAAAA";
 const MAZE_HUB_ID = "mazeHubAAAAAAAAAAAAA";
 const OTHER_HUB_ID = "otherHubAAAAAAAAAAAA";
+const PLAYERS_ROOM_ID = "someRoomAAAAAAAAAAAA";
 const MAZE_DESC = "A maze with a prize at its end";
 const HUB_DESCS = {[MAIN_HUB_ID]: ROOM_MARK_WORDS.mainHub, [GUEST_HUB_ID]: ROOM_MARK_WORDS.guestRoom,
-    [MAZE_HUB_ID]: MAZE_DESC, [OTHER_HUB_ID]: ""};
+    [APARTMENT_HUB_ID]: ROOM_MARK_WORDS.apartmentRoom, [MAZE_HUB_ID]: MAZE_DESC, [OTHER_HUB_ID]: ""};
 function withHubs(run: () => void): void
 {
     for (const [hubID, roomDesc] of Object.entries(HUB_DESCS))
@@ -609,15 +696,19 @@ describe("the words a reply is told where it is and what is around it in", () =>
         return {distance: 0, floors: 0, ...told};
     }
 
+    // Whoever asks, unless a test says otherwise: a member who rents no home.
+    const MEMBER: ChatAsker = {isGuest: false, homeRoomID: ""};
+
     // All a reply is told of the moment, in a room a player made unless another kind is given, by one that may leave it
     // (a user's pet) unless it is said to stay.
     function tell(around: ChatSceneSubject[], options: {room?: ChatRoomKind, roomDesc?: string, onSecondFloor?: boolean,
-        keepsPost?: boolean, staysInRoom?: boolean, remembered?: string, doing?: ChatTaskKind, forThem?: boolean} = {}): string
+        keepsPost?: boolean, staysInRoom?: boolean, asker?: Partial<ChatAsker>, remembered?: string, doing?: ChatTaskKind,
+        forThem?: boolean} = {}): string
     {
         return ChatSceneWordsUtil.compose(options.remembered ?? "", {room: options.room ?? "players",
             roomDesc: options.roomDesc ?? "", onSecondFloor: options.onSecondFloor ?? false, around,
-            keepsPost: options.keepsPost ?? false, staysInRoom: options.staysInRoom ?? false}, options.doing,
-            options.forThem ?? false);
+            keepsPost: options.keepsPost ?? false, staysInRoom: options.staysInRoom ?? false,
+            asker: {...MEMBER, ...options.asker}}, options.doing, options.forThem ?? false);
     }
 
     // The lines of a text that name something by number.
@@ -762,34 +853,58 @@ describe("the words a reply is told where it is and what is around it in", () =>
         expect(human).not.toBe(lineOf({objectType: "Player", name: ""}));
     });
 
+    it("tells whose each home is, someone else's by their name, and one nobody rents as for rent", () => {
+        const forRent = lineOf({objectType: "ZoneRent"});
+        const ties = (["theirHome", "yourHumansHome"] as const).map(tie => lineOf({objectType: "ZoneRent", tie}));
+        const others = lineOf({objectType: "ZoneRent", tie: "othersHome", ownerName: "Bo"});
+        expect(new Set([forRent, ...ties, others]).size).toBe(ties.length + 2);
+        expect(forRent).toContain("for rent");
+        expect(others).toContain("Bo");
+        for (const line of [forRent, ...ties, others])
+        {
+            expect(line).toContain("home");
+            expect(line).not.toContain("{owner}");
+        }
+    });
+
     it("says where each door leads: to a hub, what its description marks it as, and what else it says", () => withHubs(() => {
         for (const room of CHAT_ROOM_KINDS)
         {
             const leadingTo = (leadsTo: string) =>
                 numberedLines(tell([subject({objectType: "Door", text: "Go", leadsTo})], {room}))[0];
             const lines = [leadingTo(CHAT_DOOR_TO_WEB_PAGE), leadingTo(""), leadingTo(HUB_ROOM_ID_KEYWORD),
-                leadingTo(MAIN_HUB_ID), leadingTo(GUEST_HUB_ID), leadingTo(MAZE_HUB_ID), leadingTo(OTHER_HUB_ID),
-                leadingTo(TUTORIAL_SINGLE_PLAYER_MODE), leadingTo("someRoomAAAAAAAAAAAA")];
+                leadingTo(MAIN_HUB_ID), leadingTo(GUEST_HUB_ID), leadingTo(APARTMENT_HUB_ID), leadingTo(MAZE_HUB_ID),
+                leadingTo(OTHER_HUB_ID), leadingTo(TUTORIAL_SINGLE_PLAYER_MODE), leadingTo(PLAYERS_ROOM_ID)];
             expect(new Set(lines).size).toBe(lines.length);
             expect(leadingTo(MAIN_HUB_ID)).toContain("to the Main Hub");
             expect(leadingTo(MAZE_HUB_ID)).toContain(MAZE_DESC);
-            // From any room, the Main Hub too: a hub is a guest room only where an admin says so.
+            // From any room, the Main Hub too: a hub is a guest room or an apartment room only where an admin says so.
             expect(lines.filter(line => line.includes("guest room"))).toEqual([leadingTo(GUEST_HUB_ID)]);
+            expect(lines.filter(line => line.includes("apartment room"))).toEqual([leadingTo(APARTMENT_HUB_ID)]);
         }
     }));
 
     describe("where it is", () => {
-        const OWN_PLACE = "- Asked where they can build, whether they can build here, or how to have a room or a house of their own:";
+        const WHERE_TO_BUILD = "- Asked where they can build, or whether they can build here:";
+        const OWN_HOME = "- Asked how to have a room, a house or a home of their own:";
+        const WAY_HOME = "- Asked where their home is, or to take them home:";
         const WAY_TO_MAIN_HUB = "- Asked where the Main Hub is:";
+        type Options = Parameters<typeof tell>[1];
         const lineAfter = (text: string, heading: string) => text.split("\n").find(line => line.startsWith(heading))
             ?.slice(heading.length).trim() ?? "";
-        const ownPlace = (room: ChatRoomKind, onSecondFloor: boolean = false) =>
-            lineAfter(tell([], {room, onSecondFloor}), OWN_PLACE);
-        const wayToMainHub = (around: ChatSceneSubject[],
-            options: {room?: ChatRoomKind, keepsPost?: boolean, staysInRoom?: boolean} = {}) =>
+        const buildingPlace = (room: ChatRoomKind, options: Options = {}, around: ChatSceneSubject[] = []) =>
+            lineAfter(tell(around, {room, ...options}), WHERE_TO_BUILD);
+        const ownHome = (room: ChatRoomKind, options: Options = {}, around: ChatSceneSubject[] = []) =>
+            lineAfter(tell(around, {room, ...options}), OWN_HOME);
+        const wayHome = (around: ChatSceneSubject[], options: Options = {}) => lineAfter(tell(around, options), WAY_HOME);
+        const wayToMainHub = (around: ChatSceneSubject[], options: Options = {}) =>
             lineAfter(tell(around, options), WAY_TO_MAIN_HUB);
         const mainHubDoor = (told: Partial<ChatSceneSubject> = {}) =>
             subject({objectType: "Door", text: "Main Hub", ...told});
+        const HOME_FOR_RENT = subject({objectType: "ZoneRent", distance: 4});
+        const SOMEONES_HOME = subject({objectType: "ZoneRent", tie: "othersHome", ownerName: "Bo", distance: 3});
+        const RENTER = {asker: {homeRoomID: APARTMENT_HUB_ID}};
+        const GUEST = {asker: {isGuest: true}};
 
         it("tells the kind of room it is in", () => {
             for (const room of CHAT_ROOM_KINDS)
@@ -809,39 +924,179 @@ describe("the words a reply is told where it is and what is around it in", () =>
             expect(whereTold("guestRoom", described)).toContain(`"${described}"`);
         });
 
-        it("has someone who wants a place of their own build in an empty area of a guest room: of this one in a guest "
-            + "room alone, else by way of the Main Hub's second floor", () => {
+        it("has someone who asks where to build do so in an empty area of a guest room: of this one in a guest room "
+            + "alone, else by way of the Main Hub's second floor", () => {
             for (const room of CHAT_ROOM_KINDS)
-                expect(ownPlace(room)).toMatch(/empty area .*nobody has reserved/);
-            expect(ownPlace("guestRoom")).toContain("area of this guest room");
-            expect(ownPlace("guestRoom")).not.toMatch(/never/i);
+            {
+                expect(buildingPlace(room)).toContain("empty area");
+                expect(buildingPlace(room)).not.toMatch(/reserv|zone/i);
+            }
+            expect(buildingPlace("guestRoom")).toContain("area of this guest room");
+            expect(buildingPlace("guestRoom")).not.toMatch(/never/i);
 
             for (const room of CHAT_ROOM_KINDS.filter(room => room != "guestRoom"))
             {
-                expect(ownPlace(room)).toContain("visit a guest room");
-                expect(ownPlace(room)).toContain("Never in an empty area of this room, which is no guest room");
+                expect(buildingPlace(room)).toContain("visit a guest room");
+                expect(buildingPlace(room)).toContain("Never in an empty area of this room, which is no guest room");
             }
             for (const room of CHAT_ROOM_KINDS.filter(room => room != "mainHub" && room != "guestRoom"))
-                expect(ownPlace(room)).toContain("go to the Main Hub's second floor");
+                expect(buildingPlace(room)).toContain("go to the Main Hub's second floor");
         });
 
-        it("in the Main Hub, says the floor the guest rooms' doors are on, by the one it is on itself, and never that "
-            + "they are up", () => {
-            expect(ownPlace("mainHub")).toContain("on the second floor");
-            expect(ownPlace("mainHub")).not.toContain("Main Hub");
-            expect(ownPlace("mainHub", true)).toContain("on this floor");
-            expect(ownPlace("mainHub", true)).not.toContain("second floor");
-            for (const onSecondFloor of [false, true])
-                expect(ownPlace("mainHub", onSecondFloor)).not.toMatch(/\bup(stairs)?\b/i);
-            // The other rooms have second floors too, with no such doors on them.
+        it("has someone who wants a room, a house or a home of their own rent a home in an apartment room, at the sign "
+            + "and the button a kiosk shows, and never build in a guest room", () => {
+            for (const room of CHAT_ROOM_KINDS)
+            {
+                const told = ownHome(room);
+                expect(told).toMatch(/^rent a home in an(other)? apartment room/);
+                expect(told).toContain(`a door that says "Apartment"`);
+                expect(told).toContain(`a sign that says "${HOME_SIGN_WORDS.forRent}"`);
+                expect(told).toContain(`walk over to it, and press the ${HOME_SIGN_WORDS.rentButton} button`);
+                expect(told).not.toMatch(/guest room|empty area/);
+                // Never as "they", which a reply would repeat as it is.
+                expect(told).not.toMatch(/\bthey\b|\btheir\b/i);
+            }
             for (const room of CHAT_ROOM_KINDS.filter(room => room != "mainHub"))
-                expect(ownPlace(room, true)).toBe(ownPlace(room));
+                expect(ownHome(room)).toContain("on the Main Hub's second floor");
         });
+
+        it("in the Main Hub, says the floor the guest and apartment rooms' doors are on, by the one it is on itself, and "
+            + "never that they are up", () => {
+            for (const told of [buildingPlace, ownHome])
+            {
+                expect(told("mainHub")).toContain("on the second floor");
+                expect(told("mainHub")).not.toContain("Main Hub");
+                expect(told("mainHub", {onSecondFloor: true})).toContain("on this floor");
+                expect(told("mainHub", {onSecondFloor: true})).not.toContain("second floor");
+                for (const onSecondFloor of [false, true])
+                    expect(told("mainHub", {onSecondFloor})).not.toMatch(/\bup(stairs)?\b/i);
+                // The other rooms have second floors too, with no such doors on them.
+                for (const room of CHAT_ROOM_KINDS.filter(room => room != "mainHub"))
+                    expect(told(room, {onSecondFloor: true})).toBe(told(room));
+            }
+        });
+
+        it("where the room has a home for rent, has them rent that one, and build in it or in a guest room; one that "
+            + "someone rents is none, and an apartment room with none left sends them to another", () => {
+            for (const room of CHAT_ROOM_KINDS)
+            {
+                for (const forRent of [HOME_FOR_RENT, {...HOME_FOR_RENT, outOfReach: true}])
+                {
+                    const here = ownHome(room, {}, [SOMEONES_HOME, forRent]);
+                    expect(here).toMatch(/^rent a home right here, in this room/);
+                    expect(here).toContain(`walk over to it, and press the ${HOME_SIGN_WORDS.rentButton} button`);
+                    expect(here).not.toMatch(/door|floor|guest room/);
+                    const building = buildingPlace(room, {}, [SOMEONES_HOME, forRent]);
+                    expect(building).toMatch(/^rent a home in this room and build inside it, or /);
+                    expect(building.endsWith(buildingPlace(room))).toBe(true);
+                }
+                expect(ownHome(room, {}, [SOMEONES_HOME])).toBe(ownHome(room));
+                expect(buildingPlace(room, {}, [SOMEONES_HOME])).toBe(buildingPlace(room));
+                expect(ownHome(room).includes("another apartment room")).toBe(room == "apartmentRoom");
+                expect(ownHome(room).includes("none left for rent")).toBe(room == "apartmentRoom");
+            }
+        });
+
+        it("tells a guest to sign in before all of that, and never to build in a home for rent", () => {
+            for (const room of CHAT_ROOM_KINDS)
+            {
+                for (const around of [[], [HOME_FOR_RENT]])
+                {
+                    const asMember = ownHome(room, {}, around);
+                    const asGuest = ownHome(room, GUEST, around);
+                    expect(asGuest.endsWith(asMember)).toBe(true);
+                    expect(asGuest.slice(0, -asMember.length)).toMatch(/^first sign in\b.* Then $/);
+                    expect(asMember).not.toMatch(/sign in/i);
+                    expect(buildingPlace(room, GUEST, around)).toBe(buildingPlace(room));
+                }
+            }
+        });
+
+        it("tells one who rents a home no way to rent one, but to build in theirs or in a guest room, and where theirs "
+            + "is; and anyone else nothing of a home of theirs", () => {
+            for (const room of CHAT_ROOM_KINDS)
+            {
+                for (const around of [[], [HOME_FOR_RENT]])
+                {
+                    const told = tell(around, {room, ...RENTER});
+                    expect(told).not.toContain(OWN_HOME);
+                    expect(told).not.toContain(HOME_SIGN_WORDS.forRent);
+                    expect(wayHome(around, {room, ...RENTER})).not.toBe("");
+                    const building = buildingPlace(room, RENTER, around);
+                    expect(building).toMatch(/^build in the home you rent, or /);
+                    expect(building.endsWith(buildingPlace(room))).toBe(true);
+                    for (const options of [{}, GUEST])
+                        expect(tell(around, {room, ...options})).not.toContain(WAY_HOME);
+                }
+            }
+        });
+
+        it("leads one who rents a home in this room to it by its number, and tells where it is, with no number, where "
+            + "it is out of its reach or it keeps to its post", () => {
+            const theirs = subject({objectType: "ZoneRent", tie: "theirHome", distance: 5});
+            const around = [subject({objectType: "Fan"}), SOMEONES_HOME, theirs, mainHubDoor()];
+            for (const room of CHAT_ROOM_KINDS)
+            {
+                const near = wayHome(around, {room, ...RENTER});
+                expect(near).toContain("in this room");
+                expect(near).toContain("DO LEAD 3");
+            }
+            const far = wayHome([SOMEONES_HOME, {...theirs, distance: 20, outOfReach: true}], RENTER);
+            const atPost = wayHome(around, {keepsPost: true, ...RENTER});
+            expect(far).toContain(wordsAt(20));
+            expect(atPost).toContain(wordsAt(5));
+            for (const way of [far, atPost])
+            {
+                expect(way).toContain("in this room");
+                expect(way).not.toMatch(/DO LEAD|number/);
+                expect(way).toContain("can't lead them there");
+            }
+        });
+
+        it("sends one whose home is in another room through the door that leads there, as to the Main Hub; and with no "
+            + "such door, tells no more than the kind of room it is in", () => withHubs(() => {
+            const door = subject({objectType: "Door", text: "Apartment 1", leadsTo: APARTMENT_HUB_ID, distance: 4});
+            // A home here that is someone else's, or the human's of the pet that answers, is not the one asked for.
+            const around = [subject({objectType: "Door", text: "Guests", leadsTo: GUEST_HUB_ID}), SOMEONES_HOME,
+                subject({objectType: "ZoneRent", tie: "yourHumansHome"}), door,
+                {...door, distance: 2, outOfReach: true}];
+            const plate = HelperRemarkUtil.describe(door)!.name;
+            for (const room of CHAT_ROOM_KINDS)
+            {
+                const near = wayHome(around, {room, ...RENTER});
+                expect(near).toContain(plate);
+                expect(near).toContain(wordsAt(4));
+                expect(near).toMatch(/\(DO LEAD 4\), for them to go through\.$/);
+                expect(wayHome(around, {room, staysInRoom: true, ...RENTER}))
+                    .toMatch(/\(DO LEAD 4\), for them to go through without you\.$/);
+                // As the Main Hub's door is told.
+                const toMainHub = [subject({objectType: "Door", text: "Out", leadsTo: MAIN_HUB_ID, distance: 4})];
+                const toHome = [{...toMainHub[0], leadsTo: APARTMENT_HUB_ID}];
+                if (room != "mainHub")
+                    expect(wayHome(toHome, {room, ...RENTER})).toBe(wayToMainHub(toMainHub, {room}));
+            }
+            const far = wayHome([{...door, distance: 20, outOfReach: true}], RENTER);
+            const atPost = wayHome([door], {keepsPost: true, ...RENTER});
+            for (const way of [far, atPost])
+            {
+                expect(way).toContain(plate);
+                expect(way).not.toMatch(/DO LEAD|number/);
+                expect(way).toContain("can't lead them there");
+            }
+
+            const doorless = [APARTMENT_HUB_ID, MAZE_HUB_ID, PLAYERS_ROOM_ID]
+                .map(homeRoomID => wayHome([mainHubDoor()], {asker: {homeRoomID}}));
+            expect(new Set(doorless).size).toBe(doorless.length);
+            expect(doorless[0]).toContain("an apartment room");
+            expect(doorless[0]).toContain("the Main Hub's second floor");
+            for (const way of doorless)
+                expect(way).not.toMatch(/DO LEAD|number|this room/);
+        }));
 
         it("names where it is in a few words, the same for every room of a kind, and of the Main Hub the floor too", () => {
             const nameWhere = (room: ChatRoomKind, onSecondFloor: boolean) =>
                 ChatSceneWordsUtil.nameWhere({room, roomDesc: MAZE_DESC, onSecondFloor, around: [], keepsPost: false,
-                    staysInRoom: false});
+                    staysInRoom: false, asker: MEMBER});
             expect(new Set(CHAT_ROOM_KINDS.map(room => nameWhere(room, false))).size).toBe(CHAT_ROOM_KINDS.length);
             for (const room of CHAT_ROOM_KINDS)
             {
@@ -926,7 +1181,8 @@ describe("the words a reply is told where it is and what is around it in", () =>
             expect(wayToMainHub(around)).toContain("DO LEAD 2");
         }));
 
-        it("knows the Main Hub and a guest room by the room's description, whatever the room, and any other by its type", () => {
+        it("knows the Main Hub, a guest room and an apartment room by the room's description, whatever the room, and any "
+            + "other by its type", () => {
             const kindOf = (roomType: number, roomDesc: string, objects: AddObjectSignal[] = []) =>
                 ChatSceneWordsUtil.getRoomKind({id: OTHER_HUB_ID, roomType, roomDesc,
                     objectById: Object.fromEntries(objects.map(obj => [obj.objectId, obj]))} as unknown as Room);
@@ -934,6 +1190,7 @@ describe("the words a reply is told where it is and what is around it in", () =>
             {
                 expect(kindOf(roomType, `The ${ROOM_MARK_WORDS.mainHub}`)).toBe("mainHub");
                 expect(kindOf(roomType, `A ${ROOM_MARK_WORDS.guestRoom} by the sea`)).toBe("guestRoom");
+                expect(kindOf(roomType, `An ${ROOM_MARK_WORDS.apartmentRoom} with a view`)).toBe("apartmentRoom");
             }
             for (const roomDesc of ["", MAZE_DESC])
             {

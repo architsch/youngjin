@@ -15,6 +15,7 @@ import ObjectTypeConfigMap from "../../../shared/object/maps/objectTypeConfigMap
 import ObjectCategoryConfigMap from "../../../shared/object/maps/objectCategoryConfigMap";
 import LabelTextUtil from "../../../shared/object/util/labelTextUtil";
 import LabelTextLayoutUtil from "../util/labelTextLayoutUtil";
+import LabelTextBlock from "../types/labelTextBlock";
 import TextureAtlas from "../../graphics/types/texture/textureAtlas";
 import TextureAtlasHolder from "../../graphics/types/texture/textureAtlasHolder";
 import TextureAtlasRegion from "../../graphics/types/texture/textureAtlasRegion";
@@ -25,9 +26,10 @@ import FontMetricsUtil from "../../graphics/util/fontMetricsUtil";
 import { graphicsContextRestoredObservable } from "../../system/clientObservables";
 import fontDataUrl from "../../../../../public/app/assets/resources/Tinos/Tinos-Regular-Latin.ttf";
 
-// An object's "Label" text, drawn onto a patch of the object in the scene (not an HTML overlay), so walls
-// occlude it. All labels in a room share one mesh and one atlas (one draw call). Each label holds a region
-// of the atlas sized to its patch in whole cells, so only a resize reallocates it.
+// An object's "Label" text, or what the object has it show instead (see setBlocks), drawn onto a patch of the
+// object in the scene (not an HTML overlay), so walls occlude it. All labels in a room share one mesh and one
+// atlas (one draw call). Each label holds a region of the atlas sized to its patch in whole cells, so only a
+// resize reallocates it.
 
 // Inner margin of the text area, in world units.
 const PADDING = 0.025;
@@ -53,6 +55,8 @@ export default class LabelText extends GameObjectComponent implements TextureAtl
     private region: TextureAtlasRegion | undefined;
     // The part of the patch the text keeps to, in world units, when the object narrows it.
     private contentSize: Vec2 | undefined;
+    // What is shown in place of the object's "Label", when the object lays it out itself.
+    private blocks: LabelTextBlock[] | undefined;
 
     // Work is deferred to update(), so the several notices one edit can cause (e.g. a resize, and the
     // frame that resize rebuilds) are applied once.
@@ -70,6 +74,14 @@ export default class LabelText extends GameObjectComponent implements TextureAtl
                 getMaxLabelsPerRoom(), true),
             loadFont(),
         ]);
+    }
+
+    // A string's width at a font size of 1, as a label draws it (see LabelTextLayoutUtil), for an object that lays out what
+    // it says itself (see setBlocks). Only once a label has spawned, which loads the font.
+    static measureWidth(str: string): number
+    {
+        const metrics = fontMetrics!;
+        return FontMetricsUtil.measureWidth(metrics, FontMetricsUtil.replaceMissingChars(metrics, str));
     }
 
     constructor(gameObject: GameObject, componentConfig: {[key: string]: any})
@@ -131,6 +143,16 @@ export default class LabelText extends GameObjectComponent implements TextureAtl
             return;
         this.contentSize = (size != undefined) ? {x: size.x, y: size.y} : undefined;
         this.needsPlacement = true;
+        this.needsDrawing = true;
+    }
+
+    // For an object that works out what it says (e.g. a rent kiosk): shown in place of its "Label". Undefined shows that
+    // again.
+    setBlocks(blocks: LabelTextBlock[] | undefined): void
+    {
+        if (JSON.stringify(blocks) === JSON.stringify(this.blocks))
+            return;
+        this.blocks = blocks;
         this.needsDrawing = true;
     }
 
@@ -293,45 +315,64 @@ export default class LabelText extends GameObjectComponent implements TextureAtl
             ctx.clearRect(0, 0, width, height);
         }
 
-        const padding = PADDING * LABEL_PIXELS_PER_WORLD_UNIT;
-        const usableWidth = width - 2 * padding;
-        const usableHeight = height - 2 * padding;
-        const {autoSize, fontSize} = LabelTextUtil.getFont(this.gameObject.params);
-        const metrics = fontMetrics!; // loaded before spawning
-        const measureWidth = (str: string) => FontMetricsUtil.measureWidth(metrics, str);
-
-        const layout = LabelTextLayoutUtil.layOut(
-            FontMetricsUtil.replaceMissingChars(metrics, LabelTextUtil.getText(this.gameObject.params)),
-            usableWidth, usableHeight, autoSize, fontSize, measureWidth);
-
         // Only coverage reaches the atlas, so any opaque ink will do.
-        ctx.font = `${layout.fontSize}px ${FONT_FAMILY}, serif`;
         ctx.fillStyle = "#ffffff";
-        ctx.textAlign = "left";
-        ctx.textBaseline = "alphabetic";
-
-        // Centred when it fits; otherwise from the top, so what doesn't fit is cut off at the bottom. The
-        // font's full height is centred in each line.
-        const lineHeight = layout.fontSize * LabelTextLayoutUtil.lineSpacing;
-        const top = padding + Math.max(0, 0.5 * (usableHeight - layout.lines.length * lineHeight));
-        const baselineOffset = 0.5 * (lineHeight
-            + layout.fontSize * (metrics.ascent - metrics.descent) / metrics.unitsPerEm);
-        for (let i = 0; i < layout.lines.length; ++i)
+        if (this.blocks != undefined)
         {
-            const lineTop = top + i * lineHeight;
-            if (lineTop >= height)
-                break;
-            // Character by character at the font's own advances, so the browser's spacing can't stray from
-            // the layout's.
-            const line = layout.lines[i];
-            let x = 0.5 * (width - measureWidth(line) * layout.fontSize);
-            for (const char of line)
-            {
-                ctx.fillText(char, x, lineTop + baselineOffset);
-                x += measureWidth(char) * layout.fontSize;
-            }
+            for (const block of this.blocks)
+                drawBlock(ctx, block);
+            return canvas;
         }
+        const padding = PADDING * LABEL_PIXELS_PER_WORLD_UNIT;
+        const {autoSize, fontSize} = LabelTextUtil.getFont(this.gameObject.params);
+        drawWords(ctx, LabelTextUtil.getText(this.gameObject.params), padding, padding, width - 2 * padding,
+            height - 2 * padding, autoSize, fontSize);
         return canvas;
+    }
+}
+
+function drawBlock(ctx: CanvasRenderingContext2D, block: LabelTextBlock): void
+{
+    const width = block.size.x * LABEL_PIXELS_PER_WORLD_UNIT;
+    const height = block.size.y * LABEL_PIXELS_PER_WORLD_UNIT;
+    const left = 0.5 * (ctx.canvas.width - width) + block.center.x * LABEL_PIXELS_PER_WORLD_UNIT;
+    const top = 0.5 * (ctx.canvas.height - height) - block.center.y * LABEL_PIXELS_PER_WORLD_UNIT;
+    drawWords(ctx, block.text, left, top, width, height, true, 0);
+}
+
+// Words in a rectangle of the canvas, in pixels: centred when they fit; otherwise from its top, so that what doesn't fit
+// is cut off at the canvas's bottom. (fontSize is of no matter with autoSize; see LabelTextLayoutUtil.)
+function drawWords(ctx: CanvasRenderingContext2D, text: string, left: number, top: number, width: number,
+    height: number, autoSize: boolean, fontSize: number): void
+{
+    const metrics = fontMetrics!; // loaded before spawning
+    const measureWidth = (str: string) => FontMetricsUtil.measureWidth(metrics, str);
+    const layout = LabelTextLayoutUtil.layOut(FontMetricsUtil.replaceMissingChars(metrics, text), width, height,
+        autoSize, fontSize, measureWidth);
+
+    ctx.font = `${layout.fontSize}px ${FONT_FAMILY}, serif`;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+
+    // The font's full height is centred in each line.
+    const lineHeight = layout.fontSize * LabelTextLayoutUtil.lineSpacing;
+    const firstLineTop = top + Math.max(0, 0.5 * (height - layout.lines.length * lineHeight));
+    const baselineOffset = 0.5 * (lineHeight
+        + layout.fontSize * (metrics.ascent - metrics.descent) / metrics.unitsPerEm);
+    for (let i = 0; i < layout.lines.length; ++i)
+    {
+        const lineTop = firstLineTop + i * lineHeight;
+        if (lineTop >= ctx.canvas.height)
+            break;
+        // Character by character at the font's own advances, so the browser's spacing can't stray from
+        // the layout's.
+        const line = layout.lines[i];
+        let x = left + 0.5 * (width - measureWidth(line) * layout.fontSize);
+        for (const char of line)
+        {
+            ctx.fillText(char, x, lineTop + baselineOffset);
+            x += measureWidth(char) * layout.fontSize;
+        }
     }
 }
 

@@ -68,6 +68,8 @@ export default interface ObjectTypeConfig
             },
             speechBubble?: {
                 yOffset: number,
+                // Whether it hangs down from there, rather than standing on it as a speaker's words do.
+                hangs?: boolean,
                 checkLineOfSight: boolean,
                 prependUserNameToMessage: boolean,
                 // How wide its lines run, in characters, for a type whose messages run long. Narrow if unset. A message

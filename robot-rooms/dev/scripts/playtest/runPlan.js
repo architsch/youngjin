@@ -427,6 +427,7 @@ async function runPlan(plan)
                     try
                     {
                         const found = await Interact.clickSurfaceUntilEnabled(page, action.elementId, {
+                            menuElementId: action.menuElementId,
                             objectType: action.objectType,
                             grid: action.grid,
                             maxAttempts: action.maxAttempts,

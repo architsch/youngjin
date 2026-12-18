@@ -35,6 +35,7 @@
     {
       "type": "clickSurfaceUntilEnabled",
       "elementId": "addDoorButton",
+      "menuElementId": "housingMenuButton",
       "objectType": "Voxel",
       "views": 8,
       "maxAttempts": 20

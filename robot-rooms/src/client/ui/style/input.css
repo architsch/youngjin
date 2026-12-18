@@ -309,6 +309,14 @@
     cursor: pointer;
     pointer-events: auto;
   }
+  /* One that can't be pressed now: flat, as a disabled panel is. It still takes the presses it
+     would let through, so that a press on it does nothing at all. */
+  .yj-link-button-disabled {
+    @apply text-gray-200 bg-gray-700 opacity-50;
+    background-image: none;
+    box-shadow: none;
+    cursor: not-allowed;
+  }
   /* The look worn by CompactIconButton: round rather than boxy, and with its border pulled in
      close to its fill in brightness, so that a button sitting beside other content stays a quiet
      marker on it instead of reading as a control of its own. */

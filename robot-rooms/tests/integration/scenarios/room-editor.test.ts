@@ -8,7 +8,8 @@
  * address and in reconnections until another room is entered. In either, the page goes by what the server last said of
  * the game being shut to all but admins. A connection made again takes up the room on screen where the server kept the
  * user, in the page's own build and formats, and goes on in a single-player room; it lets go of moves made without
- * one, and tells how the last dropped. The page ends its connection itself as it is left.
+ * one, and tells how the last dropped. The page ends its connection itself as it is left. A room that arrives sets the
+ * server's clock for the page.
  */
 import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach, vi } from "vitest";
 import fs from "fs";
@@ -107,6 +108,7 @@ vi.mock("../../../src/client/graphics/types/gizmo/genericWorldSpaceGizmos", () =
 
 import "../../../src/shared/room/roomMapDependencies";
 import App from "../../../src/client/app";
+import ServerClockUtil from "../../../src/client/system/util/serverClockUtil";
 import SocketsClient from "../../../src/client/networking/client/socketsClient";
 import ClientObjectManager from "../../../src/client/object/clientObjectManager";
 import DoorGameObject from "../../../src/client/object/types/gameObject/doorGameObject";
@@ -762,6 +764,19 @@ describe("a connection that drops, and is made again", () => {
 });
 
 describe("a multiplayer room, where the connection matters as it did", () => {
+    it("brings the server's clock with it, which the page goes by from then on, however far its own is out", async () => {
+        const ahead = 3 * 60 * 60 * 1000;
+        const sentAt = Date.now();
+        send("roomChangedSignal", new RoomChangedSignal(new RoomRuntimeMemory(hubRoom(), {}), false, "", sentAt + ahead));
+        await settle();
+
+        // (Set as the room was read, which the test's clock may have moved on to.)
+        const readAhead = ServerClockUtil.now() - Date.now();
+        expect(readAhead).toBeLessThanOrEqual(ahead);
+        expect(readAhead).toBeGreaterThanOrEqual(ahead - (Date.now() - sentAt));
+        ServerClockUtil.sync(Date.now());
+    });
+
     it("is left for the editor without a question, by an admin alone", async () => {
         await putIn("hub");
 

@@ -75,6 +75,11 @@ const DBUserVersionMigration: DBVersionMigration = [
         delete row.agentInterests;
         return row;
     },
+    // v10 -> v11: add "homeRent". Nobody before rented a home.
+    async (row: any) => {
+        row.homeRent = row.homeRent ?? {roomID: "", zoneName: "", rentEndTime: 0};
+        return row;
+    },
 ];
 
 export default DBUserVersionMigration;

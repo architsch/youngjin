@@ -8,7 +8,8 @@ import HelperRemarkSubject from "./helperRemarkSubject";
 // ("Place"), by its kind. With how far off it is, in world units, and how many floors up (down, if negative).
 type ChatSceneSubject = HelperRemarkSubject & {
     name?: string,
-    // A pet's, and its owner's name where it is someone else's; the answering pet's own human (who goes unnamed).
+    // A pet's, and its owner's name where it is someone else's; the answering pet's own human (who goes unnamed); or a
+    // home's (a "ZoneRent", by the kiosk it is rented at), and its renter's name likewise, with none for one for rent.
     tie?: ChatSceneTie,
     ownerName?: string,
     place?: ChatPlaceKind,

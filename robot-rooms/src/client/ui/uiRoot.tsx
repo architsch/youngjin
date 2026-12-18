@@ -32,8 +32,9 @@ import ConfirmForm from "./components/form/confirmForm";
 import RoomFilePreviewForm from "./components/form/roomFilePreviewForm";
 import WebPageForm from "./components/form/webPageForm";
 import GeneratePetForm from "./components/form/generatePetForm";
-import PetSignInForm from "./components/form/petSignInForm";
 import PetZodiacForm from "./components/form/petZodiacForm";
+import SignInNeededForm from "./components/form/signInNeededForm";
+import RentHomeForm from "./components/form/rentHomeForm";
 import { FeatureFlag } from "../../shared/system/types/featureFlag";
 import useCloseGesture from "./util/closeGesture";
 import useShortcutKeyListener from "./util/shortcutKeyListener";
@@ -259,14 +260,17 @@ export default function UIRoot({ env, user }: UIRootProps)
                 case "generatePet": return <Popup key={i} title="Generate Pet">
                     <GeneratePetForm selection={state.params.selection}/>
                 </Popup>;
-                case "petSignIn": return <Popup key={i} title="" showCloseButton={true}>
-                    <PetSignInForm/>
-                </Popup>;
                 case "editPet": return <Popup key={i} title="Edit Pet">
                     <GeneratePetForm pet={state.params.pet}/>
                 </Popup>;
                 case "petZodiac": return <Popup key={i} title="Zodiac Signs" showCloseButton={true}>
                     <PetZodiacForm sign={state.params.sign}/>
+                </Popup>;
+                case "signInNeeded": return <Popup key={i} title="" showCloseButton={true}>
+                    <SignInNeededForm message={state.params.message}/>
+                </Popup>;
+                case "rentHome": return <Popup key={i} title="" showCloseButton={true}>
+                    <RentHomeForm objectId={state.params.objectId}/>
                 </Popup>;
             }
         })}

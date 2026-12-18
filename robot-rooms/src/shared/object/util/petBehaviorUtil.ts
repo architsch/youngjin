@@ -52,15 +52,15 @@ import StringUtil from "../../math/util/stringUtil";
 // what was put into it), and shows the room what it then shows of itself (see getShownState).
 //
 // It does one thing at a time, and a thing that matters more takes over from one that matters less: panic first, then
-// an attack, a flight, going to whoever said its name in a line another answers, a talk with someone who spoke to it
-// (by its name too, which it answers where it stands) or is typing it a line, getting out of a fan's wind that holds
-// it up (staying with whoever called it gives way to that too), what its own answer to someone set it about for a
-// while (see PetTask), sleep, a word on what someone built, a romp or a game it is at, watching someone build, and
-// only then its idle doings (a chat with another pet, a hug, a word to someone near, a word on something placed near
-// it, a game with another pet, a romp, a wander), each a good while after the last. It keeps to people (see
-// findCompanion): near one as they play, its owner above anyone else, and where one builds while they do. Out of
-// battery it does none of these but wander, and that slowly (see PET_POWERLESS_PACE). Put down behind a door, it
-// walks out of it before anything else (see enter). Whatever happens to
+// an attack, a flight (or shying away from a lesser fright), going to whoever said its name in a line another answers,
+// a talk with someone who spoke to it (by its name too, which it answers where it stands) or is typing it a line,
+// getting out of a fan's wind that holds it up (staying with whoever called it gives way to that too), what its own
+// answer to someone set it about for a while (see PetTask), sleep, a word on what someone built, a romp or a game it is
+// at, watching someone build, and only then its idle doings (a chat with another pet, a hug, a word to someone near, a
+// word on something placed near it, a game with another pet, a romp, a wander), each a good while after the last. It
+// keeps to people (see findCompanion): near one as they play, its owner above anyone else, and where one builds while
+// they do. Out of battery it does none of these but wander, and that slowly (see PET_POWERLESS_PACE). Put down behind a
+// door, it walks out of it before anything else (see enter). Whatever happens to
 // it, it reacts to only after a moment (see PET_REACTION_MS), though what a thing does to it, it does at once. Its
 // health and its battery run down as it is played, unless its health is kept where it is (see PetIdentity), and its
 // anger, horror and fatigue come and go with what happens to it and what it is like (see PetTraits).
@@ -99,7 +99,7 @@ const HATED_ANGER_RATE = 0.03;
 const HATED_DISTANCE = 3;
 const HATED_MARGIN = 0.5;
 // It panics from this much horror up, and calms down only once it is well below that; from this much it runs from
-// what frightened it for a moment.
+// what frightened it for a moment, and from less only shies away from it (see shyAway).
 export const PET_PANIC_START = 0.75;
 export const PET_PANIC_STOP = 0.25;
 export const FLEE_HORROR = 0.4;
@@ -327,6 +327,11 @@ const FLEE_REACH = 8;
 const FLEE_RUN_LENGTHS = [FLEE_REACH, 0.6 * FLEE_REACH];
 const FLEE_RUN_TURNS = [0, Math.PI / 6, -Math.PI / 6, Math.PI / 3, -Math.PI / 3];
 const STRAIGHT_RUN_TRIES = 6;
+// Shying away from a fright too slight to run from, however brave it is: for how long, and how far and how fast it
+// backs off from it meanwhile.
+export const PET_SHY_MS = [1500, 2500];
+export const PET_SHY_DISTANCE = 1.5;
+const SHY_SPEED = 2;
 // A romp, running about for joy: how long, how fast, how far from where it began, and the least it runs at a go; how
 // likely a happy moment (a hug, being charged or mended, a talk that ends gladly) is to set it off, by how sociable it
 // is, and how long that keeps; how often it romps of itself while near whoever it keeps to, likewise; and how often it
@@ -909,7 +914,8 @@ function react(b: PetBehavior, s: PetSurroundings): void
 
 // A fright, taken in: its anger and its horror rise, and it wakes. Roused enough to fight, the most aggressive joins in
 // against whichever of the pets fighting there it likes least; frightened short of panic, it runs from there for a
-// moment. Held by a talk, it does neither, nor panics, only shaken the more (see holdOff).
+// moment, and short of that, shies away from it, however brave it is. Held by a talk, it does none of these, nor
+// panics, only shaken the more (see holdOff), or by a slight fright startled.
 function takeFright(b: PetBehavior, s: PetSurroundings, fright: Extract<PetNotice, {kind: "fright"}>): void
 {
     b.needs.anger = Math.min(1, b.needs.anger + fright.anger);
@@ -937,13 +943,19 @@ function takeFright(b: PetBehavior, s: PetSurroundings, fright: Extract<PetNotic
         else
             startAttack(b, s, fighters.sort((a, c) => score(a) - score(c))[0].objectId);
     }
-    else if (b.needs.horror >= FLEE_HORROR && b.action != A.Flee)
+    else if (b.action == A.Flee)
+        return;
+    else if (b.needs.horror >= FLEE_HORROR)
     {
         if (held)
             holdOff(b, A.Flee);
         else
             startFlee(b, s, fright.at);
     }
+    else if (held)
+        startle(b, s.now);
+    else
+        shyAway(b, s, fright.at);
 }
 
 // Set on by another pet after a time in peace, it starts a moment later, or once no talk holds it, and fights back or
@@ -1045,6 +1057,12 @@ function act(b: PetBehavior, s: PetSurroundings): void
                 runFrom(b, s, b.frightAt);
             return;
         }
+        endAction(b, now);
+    }
+    if (b.action == A.Shy)
+    {
+        if (now < b.actionUntil)
+            return;
         endAction(b, now);
     }
     const victim = held ? undefined : findVictim(b, s);
@@ -1806,6 +1824,37 @@ function startFlee(b: PetBehavior, s: PetSurroundings, from: Vec3): void
     runFrom(b, s, from);
 }
 
+// A fright too slight to run from: it starts, turns to look at where it came from, and backs off a little from there
+// for a moment: straight away from it, or else turned a little either way, to where it can walk straight and no wind
+// lifts it at; with nowhere such, it only looks.
+function shyAway(b: PetBehavior, s: PetSurroundings, from: Vec3): void
+{
+    startle(b, s.now);
+    setAction(b, s.now, A.Shy);
+    b.actionUntil = s.now + randomBetween(PET_SHY_MS);
+    b.standFacing = getFacingToward(b.at, from) ?? b.facing;
+    const start = findStart(b, s);
+    if (start == undefined)
+        return;
+    const apart = flatDistance(b.at, from);
+    const ahead = NpcFacingUtil.getDir(b.facing);
+    const away = (apart > 1e-6) ? Math.atan2(b.at.z - from.z, b.at.x - from.x) : Math.atan2(-ahead.z, -ahead.x);
+    const isOpen = ObjectObstacleUtil.getClearance(s.objectById);
+    for (const turn of FLEE_RUN_TURNS)
+    {
+        const place = VoxelPathUtil.toWorld({layer: start.layer,
+            row: Math.round((b.at.z + PET_SHY_DISTANCE * Math.sin(away + turn)) / VOXEL_CELL_SIZE),
+            col: Math.round((b.at.x + PET_SHY_DISTANCE * Math.cos(away + turn)) / VOXEL_CELL_SIZE)});
+        if (flatDistance(place, from) > apart && !isLifted(s, place)
+            && VoxelPathUtil.canWalkStraight(s.voxels, b.at, place, start.layer, isOpen, PET_WALKER))
+        {
+            b.backingOff = true;
+            setPath(b, [place], SHY_SPEED);
+            return;
+        }
+    }
+}
+
 // Where a fan's wind blowing upward holds it (or would, once it comes down), surprised at it, it lets itself bounce in it a
 // few times, beginning nothing else of its own accord unless someone speaks to it, or going on its way if it has one;
 // and then it steps out of it (see escapeWind), whatever it is at but a talk in which it owes someone an answer, and
@@ -1815,7 +1864,8 @@ function rideWind(b: PetBehavior, s: PetSurroundings): boolean
     if (b.path.length > 0 && isFree(b) && b.speed == WIND_ESCAPE_SPEED)
         return true;
     const start = findStart(b, s);
-    if (start == undefined || !isLifted(s, VoxelPathUtil.toWorld(start)))
+    // Its body where it is, not the point it would stand on: a stream's edge can hold it up while that point is clear.
+    if (start == undefined || !isInWind(s, {...b.at, y: VoxelPathUtil.toWorld(start).y}, 0))
         return false;
     if (b.windSpell == undefined || s.now - b.windSpell.seenAt > WIND_SPELL_GAP_MS)
     {
@@ -1879,11 +1929,22 @@ function pickOutOfWind(s: PetSurroundings, vertices: VoxelVertex[], pick: (verti
     return undefined;
 }
 
-// Whether a wind blowing upward has hold of its body, standing on a point of a floor (see PhysicsForceUtil).
+// Whether a wind blowing upward would have hold of it stopped at a point of a floor: anywhere near enough to count as
+// there, which is where a way to it ends (see REACHED_DISTANCE).
 function isLifted(s: PetSurroundings, feet: Vec3): boolean
 {
-    return PhysicsManager.hasRoom(s.roomID)
-        && PhysicsManager.getPush(s.roomID, PetBodyUtil.getBox(PetBodyUtil.getStandingPos(feet))).y > 0;
+    return isInWind(s, feet, REACHED_DISTANCE);
+}
+
+// Whether a wind blowing upward has hold of its body with its feet there (see PhysicsForceUtil), or of one that much
+// wider all round.
+function isInWind(s: PetSurroundings, feet: Vec3, slack: number): boolean
+{
+    if (!PhysicsManager.hasRoom(s.roomID))
+        return false;
+    const {center, halfSize} = PetBodyUtil.getBox(PetBodyUtil.getStandingPos(feet));
+    return PhysicsManager.getPush(s.roomID,
+        {center, halfSize: {x: halfSize.x + slack, y: halfSize.y, z: halfSize.z + slack}}).y > 0;
 }
 
 // Off to the place it can get to that is farthest from there: straight away from it, or nearly, where it can run straight
@@ -3295,10 +3356,10 @@ function getUpset(b: PetBehavior, attacked: boolean): PetUpset
     return (heldFrom == A.Sleep) ? U.Woken : U.None;
 }
 
-// The face it shows: a start first; then its panic, its sleep (its eyes shut, whatever else it feels) and an attack;
-// then the face its last line was said with, while that lasts; then, turned to someone amid a fright or a fight, that;
-// then its anger, and the mood of what it says or does; and with nothing of the kind, sadness in spells once its health
-// is poor.
+// The face it shows: a start first; then its panic, its sleep (its eyes shut, whatever else it feels), an attack and
+// shying away from a fright; then the face its last line was said with, while that lasts; then, turned to someone
+// amid a fright or a fight, that; then its anger, and the mood of what it says or does; and with nothing of the kind,
+// sadness in spells once its health is poor.
 function getExpression(b: PetBehavior, now: number): number
 {
     const E = FaceExpressionEnumMap;
@@ -3310,6 +3371,8 @@ function getExpression(b: PetBehavior, now: number): number
         return E.Asleep;
     if (b.action == A.Attack)
         return E.Angry;
+    if (b.action == A.Shy)
+        return E.Scared;
     const feeling = b.feeling;
     if (feeling != undefined && (now < feeling.until || (feeling.task != undefined && feeling.task === b.task)))
         return feeling.expression;
@@ -3339,8 +3402,8 @@ function isFree(b: PetBehavior): boolean
 // Whether it is in a hurry at what it does: in a fight, a fright, a romp or a game, or keeping away from someone.
 function isHurried(action: PetAction): boolean
 {
-    return action == A.Attack || action == A.Panic || action == A.Flee || action == A.Romp || isGame(action)
-        || action == A.Avoid;
+    return action == A.Attack || action == A.Panic || action == A.Flee || action == A.Shy || action == A.Romp
+        || isGame(action) || action == A.Avoid;
 }
 
 function setAction(b: PetBehavior, now: number, action: number, targetId: string = ""): void

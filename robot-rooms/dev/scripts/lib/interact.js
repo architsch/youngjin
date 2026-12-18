@@ -513,7 +513,8 @@ function spread(candidates, count)
 }
 
 // Selects surfaces until the control `elementId` is enabled for the selection, reporting how many were
-// refused (telling "nowhere to put one" from a broken tool).
+// refused (telling "nowhere to put one" from a broken tool). options.menuElementId: the menu button whose column
+// holds the control, raised again after each selection, which puts the column away.
 async function clickSurfaceUntilEnabled(page, elementId, options = {})
 {
     const maxPerView = options.maxAttempts ?? 12;
@@ -562,6 +563,10 @@ async function clickSurfaceUntilEnabled(page, elementId, options = {})
                 tried.push({...chosen, view, outcome: "not selectable"});
                 continue;
             }
+
+            if (options.menuElementId != null && (await ui.locator(page, elementId).count()) === 0
+                && (await ui.locator(page, options.menuElementId).count()) > 0)
+                await ui.click(page, options.menuElementId, {settleMs: 150});
 
             if ((await ui.locator(page, elementId).count()) === 0)
             {

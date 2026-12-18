@@ -318,6 +318,25 @@ vi.mock("../../../src/server/db/util/dbPetUtil", async () => {
     }};
 });
 
+vi.mock("../../../src/server/db/util/dbHomeRentUtil", () => ({
+    default: {
+        // Its being one transaction, which leaves the rest of the row alone, is the DB suite's. As there, nothing is
+        // written over another rent than the one the asker is known to have.
+        saveRent: vi.fn(async (userID: string, homeRent: {roomID: string, zoneName: string, rentEndTime: number},
+            dollarsChange: number, heldRent?: {roomID: string, zoneName: string, rentEndTime: number}) => {
+            if (_latencyConfig.enabled) await _randomDelay();
+            const u = _userStore[userID];
+            const rentKey = (rent?: {roomID: string, zoneName: string, rentEndTime: number}) =>
+                `${rent?.roomID ?? ""}/${rent?.zoneName ?? ""}/${rent?.rentEndTime ?? 0}`;
+            if (u == undefined || rentKey(u.homeRent) != rentKey(heldRent))
+                return false;
+            u.homeRent = {...homeRent};
+            u.inventory = {...u.inventory, dollar: (u.inventory?.dollar ?? 0) + dollarsChange};
+            return true;
+        }),
+    },
+}));
+
 vi.mock("../../../src/server/db/util/dbChatMemoryUtil", () => ({
     default: {
         // A user with no row can't be read. Its being one transaction, which leaves the rest of the row alone, is the DB
@@ -437,6 +456,7 @@ function reconnectSocket(oldCtx: ConnectedUser): ConnectedUser
     const socket = new MockSocket(newUser);
     socket.handshake.auth.inventory = storedUser?.inventory;
     socket.handshake.auth.welcomeRewardDue = storedUser?.welcomeRewardDue === true;
+    socket.handshake.auth.homeRent = storedUser?.homeRent;
     const socketUserContext = new SocketUserContext(socket as any);
     ServerUserManager.addUser(socketUserContext);
     return { user: newUser, socket, socketUserContext };

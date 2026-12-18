@@ -214,6 +214,11 @@ Both must answer `200`. Then the judgements that need actual looking:
   against what visitors actually did: the `direct` cohort in the step 7 report is the baseline, and
   its `tutorialDone` and `returned` rates say how the first minute and the first day are going
   before any venue is spent on them.
+- **Does the game run smoothly where arrivals land?** `node dev/scripts/playtest/serverMonitor.js frames
+  --app live` sums up the pages whose frame rate stayed too low while playing (read it as the
+  `vps-maintenance` skill's Step 4 says). Reports from several users in the main hub, or more of them in
+  the current build than the one before, mean many first minutes stutter there: say so, and recommend
+  fixing that first. One user's device, or a browser that lost its GPU, is no reason to hold.
 - **Does the game's page explain the game to a stranger?** The link lands somebody who has never
   heard of it. Check that `https://thingspool.net/RobotRooms/page.html` answers "what is this and why
   would I click play" above the fold.

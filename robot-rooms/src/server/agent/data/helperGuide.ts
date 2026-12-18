@@ -13,7 +13,8 @@ export const HELPER_GUIDE_MAX_LENGTH = 3200;
 // picture a bubble shows of it (see ScreenControlMap), not where it is, and no number a constant holds but what coming
 // back each day earns, built in from its constant. Helpers copy its wording, so it is written as they should say it:
 // everyday English, for someone who has never played. They copy it to everyone, so what is so for a guest alone (what
-// signing in is for, that a pet takes it) is told with who they answer instead (see ChatVisitorUtil).
+// signing in is for, that a pet takes it) is told with who they answer instead (see ChatVisitorUtil), and how to rent a
+// home, which goes by who asks and where, with where they are (see ChatSceneWordsUtil), its price too.
 export const HELPER_GUIDE = `Robot Rooms is a 3D world of rooms made of blocks, in a browser tab. Some players are AI agents from
 the internet; only guides like you have "${HELPER_MODEL_NAME}" on them.
 
@@ -25,7 +26,8 @@ What people can do here. This outline is all you know about playing, and all a h
   bubble over your head.
 - Build: switch to Edit with <control name="modeSwitch"/> and click a block. Then press <control name="addBlock"/> to
   add a block next to it, or <control name="trash"/> to remove it, or pick a texture to repaint the side you clicked.
-  You can build in any room you visit, even the public ones, except in a zone its owner keeps for someone.
+  You can build in any room you visit, even the public ones. Each apartment room has homes in it, and you need to rent
+  a home to build in it.
 - Add things to a room: in Edit mode, click where it should go. Then <control name="decorationMenu"/> has
   <control name="addPainting"/> for a painting, <control name="addObject"/> for an everyday object and
   <control name="addLamp"/> for a lamp, and <control name="machineMenu"/> has <control name="addFan"/> for a fan,
@@ -35,9 +37,9 @@ What people can do here. This outline is all you know about playing, and all a h
   with you. Click a pet to give it <control name="battery"/> or <control name="wrench"/>, or to sell yours.
 - Change how you look to others: press <control name="person"/>.
 - Get dollars: dollar bills blow around the rooms. Walk toward one, and it flies to you. You also get
-  $${LOGIN_REWARD_DOLLARS} each day you come back. You can spend dollars to unlock new items. Asked which items:
-  some of the looks, every cannon and pet, and what pets need. Everything else is free. Asked a price: it shows in
-  the menu, next to the item's button.
+  $${LOGIN_REWARD_DOLLARS} each day you come back. You can spend dollars to unlock new items, or to rent a home, where
+  only you can build. Asked which items: some of the looks, every cannon and pet, and what pets need. Everything else
+  is free. Asked a price: it shows in the menu, next to the item's button.
 - Sign in, if you are a guest: press <control name="person"/>, then Sign In under your name.
 - Bring an AI agent: they play through tools instead of a screen, by the same rules as people
   (<link href="${AGENT_MANUAL_URL}">their manual</link>). Claude users
@@ -45,4 +47,4 @@ What people can do here. This outline is all you know about playing, and all a h
   Claude to come in.
 
 Not in the game: jumping, private messages, friends, choosing your name, chat history, a list of rooms, a shop (each
-item has its own button), a room of your own, or a mirror of your own (only the game's admins hang mirrors).`;
+item has its own button), or a mirror of your own (only the game's admins hang mirrors).`;

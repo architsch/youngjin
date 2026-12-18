@@ -148,6 +148,11 @@ const GraphicsManager =
     {
         return currPixelRatio <= minPixelRatio + pixelRatioMinChange;
     },
+    // The resolution drawn at, as a share of the most this page draws at.
+    getResolutionScale: (): number =>
+    {
+        return currPixelRatio / maxPixelRatio;
+    },
     getCamera: (): THREE.PerspectiveCamera =>
     {
         return camera;

@@ -32,6 +32,7 @@ import AgentUserContext from "../agent/types/agentUserContext";
 import DollarBillUtil from "../inventory/util/dollarBillUtil";
 import CannonUtil from "../object/util/cannonUtil";
 import CannonBallUtil from "../object/util/cannonBallUtil";
+import HomeRentServerUtil from "../object/util/homeRentServerUtil";
 import PetPathServerUtil from "../object/util/petPathServerUtil";
 import PetPlayUtil from "../object/util/petPlayUtil";
 import PetShareServerUtil from "../object/util/petShareServerUtil";
@@ -140,8 +141,8 @@ const SocketsServer =
         // Signals are batched and flushed on an interval. Agents' bodies, pets (once those over their owners' share of a
         // room are sent out), dollar bills, cannon balls, cannons and walking helpers move first (pets ahead of the balls
         // that throw them; balls ahead of the cannons that fire them, so that a new one flies from the next flush, and
-        // ahead of the helpers they bounce off, which browsers fly them past where each was last shown), and messages and
-        // agents' typing whose time is up are cleared, so that their moves and clears go out with it.
+        // ahead of the helpers they bounce off, which browsers fly them past where each was last shown), and homes' rents,
+        // messages and agents' typing whose time is up are ended, so that their moves and ends go out with it.
         let lastFlushAt = Date.now();
         signalProcessingInterval = setInterval(() => {
             const now = Date.now();
@@ -154,6 +155,7 @@ const SocketsServer =
             CannonBallUtil.stepAll((now - lastFlushAt) / 1000);
             CannonUtil.stepAll((now - lastFlushAt) / 1000);
             HelperAgentUtil.stepAll((now - lastFlushAt) / 1000);
+            HomeRentServerUtil.endAllExpiredRents();
             PlayerMessageExpiryUtil.expireAll();
             AgentTypingUtil.expireAll();
             UserSessionUtil.releaseExpiredHolds(now);
@@ -309,11 +311,11 @@ function makeAuthMiddleware(passCondition: (user: User) => Boolean): SocketMiddl
                 return;
             }
 
-            // Set after the spread so client handshake values are overwritten. funnel, loginCount, inventory and
-            // welcomeRewardDue are server-only state, deliberately not part of User.
+            // Set after the spread so client handshake values are overwritten. funnel, loginCount, inventory,
+            // welcomeRewardDue and homeRent are server-only state, deliberately not part of User.
             socket.handshake.auth = { ...socket.handshake.auth, user, funnel: dbUser.funnel ?? "",
                 loginCount: DBUserUtil.getLoginCount(dbUser), inventory: dbUser.inventory ?? {},
-                welcomeRewardDue: dbUser.welcomeRewardDue === true };
+                welcomeRewardDue: dbUser.welcomeRewardDue === true, homeRent: dbUser.homeRent };
             next();
         }
         catch (err)

@@ -59,13 +59,9 @@ const PetGenerationUtil =
     },
     open: (selection: VoxelQuadSelection): void =>
     {
-        PopupUtil.openPopup(PetGenerationUtil.needsSignIn() ? {popupType: "petSignIn"}
+        PopupUtil.openPopup(PetGenerationUtil.needsSignIn()
+            ? {popupType: "signInNeeded", params: {message: "You must sign-in to get your own pet"}}
             : {popupType: "generatePet", params: {selection}});
-    },
-    signIn: (): void =>
-    {
-        PopupUtil.closePopup();
-        PopupUtil.openPopup({popupType: "authPrompt"});
     },
     // A name as it is typed: on one line and no longer than a name may be, its spaces left for the words still to come.
     filterName: (typed: string): string =>

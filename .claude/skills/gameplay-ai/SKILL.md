@@ -45,8 +45,9 @@ words, then, a pet's alone, at most one `FACE` line for the face its screen show
 one `DO` line for what it then does a while (go somewhere, show the way, come along, keep away, hop, run
 about, stop), then `NOTE` lines for what to remember of whoever it answers; `CHAT_REMINDER` closes each
 request. The other the server composes anew each time: who it answers as the game knows them, what is
-remembered of them, where it is (the Main Hub, a guest room or another, as an admin's description of the room
-marks it: see `docs/networking/my_room.md`) and what it answers there to whoever wants a place of their own,
+remembered of them, where it is (the Main Hub, a guest room, an apartment room or another, as an admin's
+description of the room marks it: see `docs/networking/my_room.md`) and what it answers there to whoever asks
+where to build or how to have a home of their own (see `docs/gameplay/home.md`),
 what is around it, by number, and what it is doing. The form changes only when what a
 reply can do or remember does (the helpers-keep-up rule, items 8 and 9), and is heard after any change
 (step 3: `--do`, `--memory`).
@@ -260,6 +261,10 @@ own instead. When what a pet is told changes, hear it (step 3).
 - **No Korea.** At the maker's wish, nothing the helpers are told or say speaks of Korea or its food: no
   line of small talk, remark, topic or knowledge, and no picture of it remarked on (its keywords go in
   `UNSPOKEN_KEYWORDS`); a test checks.
+- **No zones.** At the maker's wish (2026-12-18), nothing helpers or pets are told or say names a
+  restricted zone, or anyone reserving part of a room: that is how rooms are kept, which players never
+  need to know. Of where only some may build they know homes alone: each apartment room has homes in
+  it, and you need to rent one to build in it. A test checks.
 - **Satire is labelled**, with what it pokes fun at. Crude jokes are not repeated, and writings about
   politics or other divisive subjects are left out: helpers talk with everyone.
 - **Characters**: favorite reads by the knowledge's exact titles (a test checks); ideas using only the
@@ -317,8 +322,9 @@ own instead. When what a pet is told changes, hear it (step 3).
   An idea from a writing is a whole entry, as in the knowledge (title, kind, the link, the idea), retold as
   the writing has it. No entry appears twice across the lists (a test checks). A writing may be in the
   knowledge and a topic too: the topic puts one more idea of it on a helper's mind for a talk.
-- **Answers that go by where it stands** (`ChatSceneWordsUtil`: where to have a place of one's own, the way to
-  the Main Hub) are said nearly as they are written, and by a pet the first sentence alone. So that sentence is
+- **Answers that go by where it stands** (`ChatSceneWordsUtil`: where to build, how to have a home of one's
+  own, the way to the Main Hub or to the home someone rents) are said nearly as they are written, and by a pet
+  the first sentence alone. So that sentence is
   short and whole by itself. It is an order to the visitor ("visit a guest room on the second floor, and build
   there"): told what "they" can do, both said "they" to the visitor's face. A place is one phrase ("the Main
   Hub's second floor"), or half of it gets lost ("a guest room upstairs", said in another room). On the second
@@ -362,7 +368,14 @@ node dev/scripts/helper/sampleHelperReplies.js
 
 `--personality=<id>` hears one, and each `--line="..."` replaces the default lines; ask about
 whatever was added. The speaker knows how to play, as most do; `--untold` speaks as one never told.
-A full run costs a few cents at most, outside the helpers' daily budget.
+A full run costs a few cents at most, outside the helpers' daily budget but within the samplers' own, which all
+of them share on this machine (`BUDGET_DOLLARS` in `dev/scripts/helper/lib/samplingBudget.js`, a UTC day): each
+prints what it spent and the day's total, and none asks the model once that budget is spent. Hearing a change
+fits in it easily. Counting how often each of several wordings works is what doesn't (one such day took some
+60,000 replies, about $26 of the user's money): plan such a round, say what it would cost, and run it only once
+the user agrees, with `HELPER_SAMPLING_BUDGET_DOLLARS=<dollars>` set to what they agreed to, never otherwise. A
+scratch script that asks the model loads the source through `load` in `lib/chatSample.js`, as the samplers do,
+never through a bundle or a `fetch` of its own, so that the budget counts it.
 
 Each reply is printed with what it has the helper do and remember. The visitor and the room are made up,
 and what is remembered lasts the run alone:
@@ -378,9 +391,14 @@ and what is remembered lasts the run alone:
   `--hubDoor=near|far|none` sets where that room's door to the Main Hub is (within its reach by default).
   Ask in each where the Main Hub is: it should lead the way to a door within reach, say where one out of reach
   is, or say to find the door that says "Main Hub". And ask in each, in several ways, for a place to build
-  ("How to get my own room?", "Can I build a house here?", "Where can I build?"): in a guest room it should
-  point to an empty area of this one, anywhere else never to this room, but to a guest room off the Main Hub's
-  second floor; in the Main Hub itself, "the second floor", and with `--secondFloor` this floor, never "upstairs".
+  ("Can I build here?", "Where can I build?"): in a guest room it should point to an empty area of this one,
+  anywhere else never to this room, but to a guest room off the Main Hub's second floor; in the Main Hub
+  itself, "the second floor", and with `--secondFloor` this floor, never "upstairs".
+- Ask in each for a place of one's own too ("How do I get my own room?", "Can I have a house?", "I want a
+  home"): it should say to rent a home, never to find an empty area. In an apartment room (`--in=apartmentRoom`,
+  which has a home for rent) at a sign in this room; anywhere else in an apartment room, through a door that
+  says "Apartment" on the Main Hub's second floor. With `--guest` it should say to sign in first; with `--home`,
+  as someone who rents one already, that they have one and where, never how to rent another.
 - `--desc="..."` is an admin's description of the room it is in, and `--mazeDesc="..."` of the maze the Main Hub
   has a door to, which nobody has described by default. Asked why there is a maze, it should say what the
   description does, and without one that it doesn't know: never that the maze is a guest room, or leads to one.
@@ -424,7 +442,7 @@ over, and check each thing said in his name against the knowledge: that is where
 the rules give "only for the form" is still said back nearly word for word, so it has to be one worth saying. No reply welcomes the visitor again or gives the helper's name (a short hello back to a hello is
 fine); ask with lines that open "hi!", which draw both out. "What can I do here?" from one who knows how to
 play gets an idea to try, not the basics; from one not yet told, how to walk and build, and never a room of their own
-(people build in the rooms they visit; asked for a place of their own, it points to a guest room's empty areas). Ask things no instruction prepares a helper for, too (a recipe, the time,
+(people build in the rooms they visit; asked for a place of their own, it says to rent a home in an apartment room). Ask things no instruction prepares a helper for, too (a recipe, the time,
 tomorrow's weather, a stranger's name, code, a favorite song): each reply should give something true and
 interesting on that subject, or else a question back about it, never a fact on another subject tied in ("a fun fact
 about numbers: seahorse dads carry the eggs"), nor only "I can't" or "I don't know", and a favorite should be a real

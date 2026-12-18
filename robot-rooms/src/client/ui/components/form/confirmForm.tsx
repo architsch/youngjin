@@ -10,7 +10,7 @@ export default function ConfirmForm({
 {
     return <Form>
         <Text content={message} size="lg"/>
-        {detail != undefined && <Text content={detail} size="sm" additionalClassNames="break-all max-w-md"/>}
+        {detail != undefined && <Text content={detail} size="sm" additionalClassNames="wrap-anywhere max-w-md"/>}
         <Spacer size="sm"/>
         <ConfirmButtons onConfirm={onConfirm} onCancel={onCancel}/>
     </Form>

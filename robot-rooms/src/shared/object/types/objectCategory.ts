@@ -20,4 +20,5 @@ export const ObjectCategoryEnumMap: Record<string, ObjectCategory> =
     Pet: "Pet", // the pets that come and go with their owners
     ServerPet: "ServerPet", // the pets a room keeps
     PetScrap: "PetScrap",
+    ZoneRent: "ZoneRent", // the kiosks homes are rented at
 }

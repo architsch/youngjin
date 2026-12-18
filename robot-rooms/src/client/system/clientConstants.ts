@@ -36,8 +36,8 @@ export const DISABLE_AUTO_SELECTION_ON_OBJECT_INSTALLATION = true;
 export const SUB_PANELS_BENEATH_SELECTION_TOOLS = true;
 
 // How a selected face offers what can be added to it (see VoxelQuadPlacementOptions). True groups the add buttons by
-// kind, behind three menu buttons in the tool row, each raising its own in a column over it. False lays every add
-// button out in the row itself. (The helpers tell people of the menus; see HELPER_GUIDE.)
+// kind, behind a menu button for each kind in the tool row, each raising its own in a column over it. False lays every
+// add button out in the row itself. (The helpers tell people of the menus; see HELPER_GUIDE.)
 export const ADD_BUTTONS_IN_SUBMENUS = true;
 
 // The selection's outline, and what it and its handles turn while a drag of them is blocked (see
@@ -87,6 +87,12 @@ export const SOCKET_RECONNECTION_DELAY_MAX_MS = 5000;
 
 // How often at most the page tells the server that its user gave it input (in milliseconds; see UserInputReportUtil).
 export const USER_INPUT_REPORT_INTERVAL_MS = MINUTE_IN_MS;
+
+// A frame rate the page tells the server of (see FrameRateReportUtil): under this many frames per second, through a whole
+// window this long (in milliseconds), not counting this long after a room appears or the page comes back.
+export const LOW_FRAME_RATE_FPS = 15;
+export const LOW_FRAME_RATE_WINDOW_MS = 10 * 1000;
+export const LOW_FRAME_RATE_GRACE_MS = 10 * 1000;
 
 // Voxels
 

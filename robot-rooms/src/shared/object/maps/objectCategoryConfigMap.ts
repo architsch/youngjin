@@ -19,8 +19,8 @@ const configByCategory: {[category: string]: ObjectCategoryConfig} =
     // Bounded by the mesh pool, propagation cost, clutter and stored size (the block map itself doesn't
     // scale with lamp count).
     [ObjectCategoryEnumMap.Lamp]: {maxCountPerRoom: 64},
-    // With the doors, as many labels as the label atlas always has room for, even all at their largest
-    // (see LabelText).
+    // With the doors and the rent kiosks, as many labels as the label atlas always has room for, even all at their
+    // largest (see LabelText).
     [ObjectCategoryEnumMap.Label]: {maxCountPerRoom: 16},
     // Characters a room's script plays, counted apart from the players it admits. Sizes the mesh instance pools
     // they share with them (see InstancedMeshCapacityBuilder).
@@ -52,6 +52,9 @@ const configByCategory: {[category: string]: ObjectCategoryConfig} =
     [ObjectCategoryEnumMap.ServerPet]: {maxCountPerRoom: 32},
     // What is left of pets that died there, until their owners clear it away.
     [ObjectCategoryEnumMap.PetScrap]: {maxCountPerRoom: 16},
+    // A kiosk for each home a room rents out. As many as the label atlas has room for beside the doors and the labels,
+    // all at their largest (see LabelText).
+    [ObjectCategoryEnumMap.ZoneRent]: {maxCountPerRoom: 16},
 }
 
 const ObjectCategoryConfigMap =

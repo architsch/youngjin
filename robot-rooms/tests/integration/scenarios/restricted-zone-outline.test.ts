@@ -1,7 +1,9 @@
 /**
  * Scenario tests: restricted zones as the room's faces show them (see RestrictedZoneOutlineUtil) — every face
  * of a block in a zone outlined, along rows, columns and layers, with the room's own floor and ceiling where
- * the zone reaches them; in edit mode alone, and for everybody; and followed as the room's volumes change.
+ * the zone reaches them; in edit mode alone; every zone to the room's superuser, and to anyone else only those
+ * holding against them, so never the viewer's own home while its rent runs; and followed as the room's volumes and
+ * rents change.
  * Browser-bound client modules are stubbed; the room and the rule that reads its zones run for real.
  */
 import { describe, it, expect, beforeEach, vi, Mock } from "vitest";
@@ -35,15 +37,22 @@ import RemoveObjectSignal from "../../../src/shared/object/types/removeObjectSig
 import SetObjectMetadataSignal from "../../../src/shared/object/types/setObjectMetadataSignal";
 import SetObjectTransformSignal from "../../../src/shared/object/types/setObjectTransformSignal";
 import ObjectUpdateUtil from "../../../src/shared/object/util/objectUpdateUtil";
+import ZoneRentStateUtil from "../../../src/shared/object/util/zoneRentStateUtil";
 import Room from "../../../src/shared/room/types/room";
-import { COLLISION_LAYER_MAX, COLLISION_LAYER_MIN } from "../../../src/shared/system/sharedConstants";
+import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
+import { COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, HOME_RENT_PERIOD_MS } from "../../../src/shared/system/sharedConstants";
+import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
-import { createEditingUser } from "../helpers/mockUser";
+import { addHomeZone, addKiosk } from "../helpers/home";
+import { createEditingUser, createMockUser } from "../helpers/mockUser";
 import { addRestrictedZone, zoneTransform, ZoneBlocks } from "../helpers/restrictedZone";
 import { ceilingQuadIndexOf, createRoom, floorQuadIndexOf, quadIndexOf } from "../helpers/selectionHarness";
 
 // The acting user, an admin: the hub's superuser, whom no zone holds against.
 const actingUser = createEditingUser();
+// Whose page draws the room, unless a test says otherwise: a member, whom a zone kept for nobody holds against.
+const viewer = createEditingUser(UserTypeEnumMap.Member);
+const someoneElse = createEditingUser(UserTypeEnumMap.Member);
 
 // Over part of the room's height, clear of its floor and its boundary walls.
 const LOW_LAYER = COLLISION_LAYER_MIN + 1;
@@ -73,7 +82,7 @@ beforeEach(() => {
     vi.spyOn(console, "log").mockImplementation(() => {});
 
     gameModeObservable.set("edit");
-    (App.getUser as Mock).mockReturnValue(actingUser);
+    (App.getUser as Mock).mockReturnValue(viewer);
     room = createRoom("zone-outline-room");
     (App.getCurrentRoom as Mock).mockReturnValue(room);
     (App.getVoxelQuads as Mock).mockReturnValue(room.voxelQuads);
@@ -125,16 +134,68 @@ describe("a restricted zone's outline", () => {
         expect(outlinesOfBlock(INSIDE.row, INSIDE.col, LOW_LAYER)).toEqual(ALL);
     });
 
-    it("shows to everybody, whomever the zone is kept for, and never for a volume kept for nobody", () => {
-        const zone = addRestrictedZone(room, ZONE, actingUser.userName);
-        // Its own user, who is the room's superuser besides: neither is held by it, and both see it.
-        expect(outlinesOfBlock(INSIDE.row, INSIDE.col, LOW_LAYER)).toEqual(ALL);
-        (App.getUser as Mock).mockReturnValue(createEditingUser());
-        expect(outlinesOfBlock(INSIDE.row, INSIDE.col, LOW_LAYER)).toEqual(ALL);
+    it("shows to anyone but the room's superuser only where the zone holds against them, so never to its own user, "
+        + "and never for a volume that is no zone", () => {
+        const zone = addRestrictedZone(room, ZONE, viewer.userName);
+        const inside = () => outlinesOfBlock(INSIDE.row, INSIDE.col, LOW_LAYER);
+        expect(inside()).toEqual(NONE);
+        (App.getUser as Mock).mockReturnValue(someoneElse);
+        expect(inside()).toEqual(ALL);
 
         ObjectUpdateUtil.setObjectMetadata(actingUser, room, new SetObjectMetadataSignal(room.id, zone.objectId,
             ObjectMetadataKeyEnumMap.ZoneUserName, ""), false);
-        expect(outlinesOfBlock(INSIDE.row, INSIDE.col, LOW_LAYER)).toEqual(NONE);
+        expect(inside()).toEqual(NONE);
+    });
+
+    it("shows to the room's superuser in every zone, even one kept for them, and never for a volume that is no zone",
+        () => {
+        const inside = () => outlinesOfBlock(INSIDE.row, INSIDE.col, LOW_LAYER);
+        (App.getUser as Mock).mockReturnValue(actingUser);
+        const zone = addRestrictedZone(room, ZONE, actingUser.userName);
+        expect(inside()).toEqual(ALL);
+        ObjectUpdateUtil.setObjectMetadata(actingUser, room, new SetObjectMetadataSignal(room.id, zone.objectId,
+            ObjectMetadataKeyEnumMap.ZoneUserName, ""), false);
+        expect(inside()).toEqual(NONE);
+
+        // A Regular room's owner, as a Hub's admins are, beside the one the zone is kept for.
+        const owned = createRoom("owned-zone-outline-room", RoomTypeEnumMap.Regular);
+        const owner = createMockUser({userType: UserTypeEnumMap.Member, ownedRoomID: owned.id}).user;
+        (App.getCurrentRoom as Mock).mockReturnValue(owned);
+        addRestrictedZone(owned, ZONE, viewer.userName);
+        (App.getUser as Mock).mockReturnValue(owner);
+        expect(inside()).toEqual(ALL);
+        (App.getUser as Mock).mockReturnValue(viewer);
+        expect(inside()).toEqual(NONE);
+    });
+
+    it("shows nowhere in the viewer's home while their rent runs but where another's zone lies over it, and shows "
+        + "again on the quads drawn once the rent ends; the room's superuser sees all of it", () => {
+        const drawn = quadIndexOf(INSIDE.row, INSIDE.col, "x", "+", LOW_LAYER);
+        vi.spyOn(VoxelQuadInstanceUtil, "getQuadIndex").mockImplementation(instanceId => (instanceId == 0) ? drawn : -1);
+        const setOutline = vi.spyOn(InstancedMeshGraphics, "setInstanceOutline").mockImplementation(() => {});
+        const lastOutline = () => setOutline.mock.calls[setOutline.mock.calls.length - 1];
+        const inside = () => outlinesOfBlock(INSIDE.row, INSIDE.col, LOW_LAYER);
+        const overlapped = {row: INSIDE.row + 1, col: INSIDE.col};
+
+        addHomeZone(room, "Home", ZONE);
+        addRestrictedZone(room, {...ZONE, rowMin: overlapped.row, rowMax: overlapped.row});
+        const kiosk = addKiosk(room, {zoneName: "Home", renterUserName: viewer.userName,
+            rentEndTime: Date.now() + HOME_RENT_PERIOD_MS});
+        expect(inside()).toEqual(NONE);
+        expect(lastOutline()).toEqual([ClientVoxelQueryUtil.getVoxelInstancedMeshId(), 0, 0]);
+        expect(outlinesOfBlock(overlapped.row, overlapped.col, LOW_LAYER)).toEqual(ALL);
+        for (const other of [someoneElse, actingUser])
+        {
+            (App.getUser as Mock).mockReturnValue(other);
+            expect(inside()).toEqual(ALL);
+        }
+        (App.getUser as Mock).mockReturnValue(viewer);
+
+        // As the server tells of it (see HomeRentServerUtil).
+        ObjectUpdateUtil.setObjectMetadata(actingUser, room, new SetObjectMetadataSignal(room.id, kiosk.objectId,
+            ObjectMetadataKeyEnumMap.ZoneRent, ZoneRentStateUtil.encodeRent("", 0)), false);
+        expect(inside()).toEqual(ALL);
+        expect(lastOutline()).toEqual([ClientVoxelQueryUtil.getVoxelInstancedMeshId(), 0, 1]);
     });
 
     it("follows the room's volumes as they are laid, kept for a user, resized and removed", () => {

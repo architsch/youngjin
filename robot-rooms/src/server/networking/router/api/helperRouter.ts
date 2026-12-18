@@ -14,7 +14,7 @@ import { CHAT_PLACE_KINDS } from "../../../../shared/object/types/chatPlaceKind"
 import ChatSceneSubject from "../../../../shared/object/types/chatSceneSubject";
 import { ChatTaskKindEnumMap } from "../../../../shared/object/types/chatTaskKind";
 import { CHAT_SCENE_TIES } from "../../../../shared/object/types/chatSceneTie";
-import { CHAT_SCENE_MAX_DOORS, CHAT_SCENE_MAX_MOVERS, CHAT_SCENE_MAX_MOVERS_ELSEWHERE,
+import { CHAT_SCENE_MAX_DOORS, CHAT_SCENE_MAX_HOMES, CHAT_SCENE_MAX_MOVERS, CHAT_SCENE_MAX_MOVERS_ELSEWHERE,
     CHAT_SCENE_MAX_THINGS } from "../../../../shared/object/util/chatSceneUtil";
 
 const HelperRouter = express.Router();
@@ -28,10 +28,10 @@ export const MAX_OBJECT_ID_LENGTH = 64;
 const MAX_OBJECT_TYPE_LENGTH = 16;
 const MAX_PICTURE_LENGTH = 32;
 const MAX_COLOR_INDEX = 93;
-// What is in a helper's room, as ChatSceneUtil lists it at most: things, doors, whoever may move within its reach and
-// beyond it, and a place of each kind.
-const MAX_SCENE = CHAT_SCENE_MAX_THINGS + CHAT_SCENE_MAX_DOORS + CHAT_SCENE_MAX_MOVERS + CHAT_SCENE_MAX_MOVERS_ELSEWHERE
-    + CHAT_PLACE_KINDS.length;
+// What is in a helper's room, as ChatSceneUtil lists it at most: things, homes, doors, whoever may move within its reach
+// and beyond it, and a place of each kind.
+const MAX_SCENE = CHAT_SCENE_MAX_THINGS + CHAT_SCENE_MAX_HOMES + CHAT_SCENE_MAX_DOORS + CHAT_SCENE_MAX_MOVERS
+    + CHAT_SCENE_MAX_MOVERS_ELSEWHERE + CHAT_PLACE_KINDS.length;
 const TASK_KINDS = Object.values(ChatTaskKindEnumMap);
 // An NPC's look and its BehaviorPrefs, its description with them, as long as its metadata holds them.
 export const MAX_LOOK_LENGTH = OBJECT_INSTANCED_MESH_COMPOSITION_METADATA_MAX_LENGTH;

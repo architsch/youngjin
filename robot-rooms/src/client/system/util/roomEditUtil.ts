@@ -24,6 +24,7 @@ import { ObjectMetadataKey, ObjectMetadataKeyEnumMap } from "../../../shared/obj
 import ObjectUpdateUtil from "../../../shared/object/util/objectUpdateUtil";
 import ObjectTypeConfigMap from "../../../shared/object/maps/objectTypeConfigMap";
 import LabelTextUtil from "../../../shared/object/util/labelTextUtil";
+import ZoneRentStateUtil from "../../../shared/object/util/zoneRentStateUtil";
 import AddVoxelBlockSignal from "../../../shared/voxel/types/update/addVoxelBlockSignal";
 import RemoveVoxelBlockSignal from "../../../shared/voxel/types/update/removeVoxelBlockSignal";
 import SetVoxelQuadTextureSignal from "../../../shared/voxel/types/update/setVoxelQuadTextureSignal";
@@ -333,9 +334,15 @@ function getVoxelBlockAddSignal(room: Room, quadIndex: number): AddVoxelBlockSig
 }
 
 // The value to write under a key for it to read as it now does. One never written reads as its type's default,
-// which for an ink is no palette position that writing nothing would give (see LabelTextUtil.getColorIndex).
+// which for an ink is no palette position that writing nothing would give (see LabelTextUtil.getColorIndex). Of a rent
+// kiosk's, only the terms are the user's to write.
 function getRestorableValue(obj: AddObjectSignal, metadataKey: ObjectMetadataKey): string
 {
+    if (metadataKey == ObjectMetadataKeyEnumMap.ZoneRent)
+    {
+        const {zoneName, monthlyFee} = ZoneRentStateUtil.getObjectState(obj);
+        return ZoneRentStateUtil.encodeTerms(zoneName, monthlyFee);
+    }
     const stored = obj.metadata[metadataKey]?.str;
     if (stored != undefined)
         return stored;

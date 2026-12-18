@@ -28,10 +28,14 @@ import PlayerMessageExpiryUtil from "./playerMessageExpiryUtil";
 import HelperAgentUtil from "../../agent/util/helperAgentUtil";
 import SetObjectPathSignal from "../../../shared/object/types/setObjectPathSignal";
 import InjectPetSignal from "../../../shared/object/types/injectPetSignal";
+import RentHomeSignal from "../../../shared/object/types/rentHomeSignal";
+import HomeRentServerUtil from "../../object/util/homeRentServerUtil";
 import PetServerUtil from "../../object/util/petServerUtil";
 import PetPathServerUtil from "../../object/util/petPathServerUtil";
 import PetPlayUtil from "../../object/util/petPlayUtil";
 import IdleDepartureUtil from "./idleDepartureUtil";
+import FrameRateLogUtil from "./frameRateLogUtil";
+import FrameRateReportSignal from "../../../shared/user/types/frameRateReportSignal";
 import { SpeakerActivityEnumMap } from "../../../shared/object/types/speakerActivity";
 
 // Every signal a user may send, as it arrives over the wire, whoever sends it (a browser's socket or an AI agent),
@@ -64,6 +68,10 @@ const handlers: {[signalType: string]: (ctx: UserContext, bufferState: BufferSta
     userInputSignal: (ctx) => {
         IdleDepartureUtil.noteAction(ctx);
         return true;
+    },
+    // Not counted as the user doing anything: a page left open draws frames all the same.
+    frameRateReportSignal: (ctx, bufferState) => {
+        return FrameRateLogUtil.noteReport(ctx, FrameRateReportSignal.decode(bufferState) as FrameRateReportSignal);
     },
     addVoxelBlockSignal: (ctx, bufferState) => {
         const signal = AddVoxelBlockSignal.decode(bufferState) as AddVoxelBlockSignal;
@@ -165,6 +173,11 @@ const handlers: {[signalType: string]: (ctx: UserContext, bufferState: BufferSta
     buyItemSignal: async (ctx, bufferState) => {
         IdleDepartureUtil.noteAction(ctx);
         await ServerInventoryManager.buyItem(ctx, (BuyItemSignal.decode(bufferState) as BuyItemSignal).itemType);
+        return true;
+    },
+    rentHomeSignal: async (ctx, bufferState) => {
+        IdleDepartureUtil.noteAction(ctx);
+        await HomeRentServerUtil.onRentHomeSignalReceived(ctx, RentHomeSignal.decode(bufferState) as RentHomeSignal);
         return true;
     },
     setObjectPathSignal: (ctx, bufferState) => {

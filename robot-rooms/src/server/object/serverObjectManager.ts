@@ -9,6 +9,7 @@ import ObjectTransform from "../../shared/object/types/objectTransform";
 import { RoomTypeEnumMap } from "../../shared/room/types/roomType";
 import Room from "../../shared/room/types/room";
 import User from "../../shared/user/types/user";
+import { UserTypeEnumMap } from "../../shared/user/types/userType";
 import ObjectTypeConfigMap from "../../shared/object/maps/objectTypeConfigMap";
 import Vector3DUtil from "../../shared/math/util/vector3DUtil";
 import { ObjectMetadataKeyEnumMap } from "../../shared/object/types/objectMetadataKey";
@@ -17,9 +18,12 @@ import ServerInventoryManager from "../inventory/serverInventoryManager";
 import ArrivalLogUtil from "../user/util/arrivalLogUtil";
 import UserBudgetUtil from "../user/util/userBudgetUtil";
 import PlayerMotionCheckUtil from "../user/util/playerMotionCheckUtil";
+import HomeRentServerUtil from "./util/homeRentServerUtil";
 import PetServerUtil from "./util/petServerUtil";
 
 const playerTypeIndex = ObjectTypeConfigMap.getIndexByType("Player");
+// What the server sets of its own accord, it sets as nobody in particular.
+const NOBODY = new User("", "", UserTypeEnumMap.Guest, "", "");
 
 let nonPersistentObjectIdCounter = 0;
 
@@ -84,6 +88,7 @@ const ServerObjectManager =
 
         // Removing a pet sells it: their own to its owner, the room's to the admin (see PetServerUtil.sell).
         const petSold = PetServerUtil.findPetSoldBy(user, room, signal.objectId);
+        const removed = room.objectById[signal.objectId];
         if (!ObjectUpdateUtil.removeObject(user, room, signal))
         {
             console.error(`onRemoveObjectSignalReceived :: Failed (userID = ${user.id})`);
@@ -97,6 +102,7 @@ const ServerObjectManager =
             socketUserContext);
         if (petSold != undefined)
             PetServerUtil.sell(socketUserContext, room, petSold);
+        HomeRentServerUtil.onObjectRemoved(room, removed);
         return true;
     },
     // Left out, a block it is attached to could be refused its removal ever after, with nobody told why.
@@ -129,6 +135,13 @@ const ServerObjectManager =
         }
         ServerRoomManager.socketRoomContexts[room.id].multicastSignal("removeObjectSignal", signal, userIDToExclude);
         return true;
+    },
+    // Sets what an object holds under a key, of the server's own accord, and tells the room.
+    setObjectMetadataAsServer: (room: Room, obj: AddObjectSignal, metadataKey: number, value: string): void =>
+    {
+        const signal = new SetObjectMetadataSignal(room.id, obj.objectId, metadataKey, value);
+        ObjectUpdateUtil.setObjectMetadata(NOBODY, room, signal, false);
+        ServerRoomManager.socketRoomContexts[room.id]?.multicastSignal("setObjectMetadataSignal", signal);
     },
     onSetObjectTransformSignalReceived: (socketUserContext: UserContext, signal: SetObjectTransformSignal) =>
     {

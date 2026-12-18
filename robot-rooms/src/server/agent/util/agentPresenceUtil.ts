@@ -61,7 +61,7 @@ const AgentPresenceUtil =
 async function arrive(dbUser: DBUser): Promise<AgentUserContext | undefined>
 {
     const ctx = new AgentUserContext(DBUserUtil.fromDBType(dbUser), dbUser.funnel ?? "", DBUserUtil.getLoginCount(dbUser),
-        dbUser.inventory ?? {}, dbUser.agentKeyHash ?? "");
+        dbUser.inventory ?? {}, dbUser.homeRent, dbUser.agentKeyHash ?? "");
     // As a browser's visit does, so that a quiet agent is cleaned up as a quiet guest is.
     DBUserUtil.updateLastLogin(ctx.user.id, dbUser.lastLoginAt);
     if (!await UserSessionUtil.admit(ctx))

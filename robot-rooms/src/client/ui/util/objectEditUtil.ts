@@ -51,12 +51,13 @@ const ObjectEditUtil =
         const objectId = selection.gameObject.params.objectId;
         return ObjectUpdateUtil.canRemoveObject(App.getUser(), room, new RemoveObjectSignal(room.id, objectId));
     },
-    openRemoveConfirmPopup: (selection: ObjectSelection, message: string): void =>
+    openRemoveConfirmPopup: (selection: ObjectSelection, message: string, detail?: string): void =>
     {
         PopupUtil.openPopup({
             popupType: "confirm",
             params: {
                 message,
+                detail,
                 onConfirm: () => {
                     tryRemoveObject(selection);
                     PopupUtil.closePopup();
@@ -86,8 +87,9 @@ const ObjectEditUtil =
 
         const room = App.getCurrentRoom()!;
         const objectId = selection.gameObject.params.objectId;
-        const undoSignal = RoomEditUtil.getUndoSignal(room,
+        const getUndoSignal = () => RoomEditUtil.getUndoSignal(room,
             new SetObjectMetadataSignal(room.id, objectId, metadataKey, metadataValue, transform)) as SetObjectMetadataSignal;
+        const undoSignal = getUndoSignal();
         if (!ClientObjectManager.setObjectMetadata(objectId, metadataKey, metadataValue, true, transform))
             return;
 
@@ -99,7 +101,7 @@ const ObjectEditUtil =
             SocketsClient.emitSetObjectMetadataSignal(signal);
 
         // A value set to what it already was is no edit to undo.
-        if (transform == undefined && applied.metadata[metadataKey]?.str === undoSignal.metadataValue)
+        if (transform == undefined && getUndoSignal().metadataValue === undoSignal.metadataValue)
             return;
         RoomEditUtil.record(ClientEventType.ManuallyChangedObjectMetadata, room, {redo: [signal], undo: [undoSignal],
             // A text is one edit as it is typed, not one for each letter.

@@ -17,9 +17,11 @@ const MIN_SIDE_WITH_MIDDLE_HANDLE_PX = 2 * CELL_SIZE_PX;
 export const ZONE_RECT_MARKER_ATTRIBUTE = "data-restricted-zone-rect";
 
 // One zone on the plan, by the rows and columns of its blocks: a filled rectangle, with eight handles when
-// selected. The grid interprets presses.
-export default function RestrictedZoneUIRect({zone, selected, onGrab}: Props)
+// selected. Red, or green with its name across it once it has one. The grid interprets presses.
+export default function RestrictedZoneUIRect({zone, name, selected, onGrab}: Props)
 {
+    const color = (name.length > 0) ? NAMED_COLOR : UNNAMED_COLOR;
+
     // Rows map to z and columns to x, matching the room.
     const left = PLAN_INSET_PX + zone.colMin * CELL_SIZE_PX;
     const top = PLAN_INSET_PX + zone.rowMin * CELL_SIZE_PX;
@@ -32,14 +34,17 @@ export default function RestrictedZoneUIRect({zone, selected, onGrab}: Props)
 
     return <div
         {...{[ZONE_RECT_MARKER_ATTRIBUTE]: true}}
-        className={`absolute touch-none select-none cursor-move ${selected ? SELECTED_CLASS : UNSELECTED_CLASS}`}
+        className={`absolute flex items-center justify-center touch-none select-none cursor-move ${selected ? color.selected : color.unselected}`}
         style={{left, top, width, height}}
         onPointerDown={(ev) => onGrab(ev, "body")}
     >
+        <span className="max-w-full max-h-full overflow-hidden font-sans text-[10px] leading-tight text-center text-white wrap-anywhere pointer-events-none">
+            {name}
+        </span>
         {selected && handles.map(handle => <div
             key={handle}
             {...{[ZONE_RECT_MARKER_ATTRIBUTE]: true}}
-            className={`absolute touch-none bg-red-200 border border-red-900 rounded-xs ${HANDLE_CURSORS[handle]}`}
+            className={`absolute touch-none border rounded-xs ${color.handle} ${HANDLE_CURSORS[handle]}`}
             style={{
                 width: HANDLE_SIZE_PX,
                 height: HANDLE_SIZE_PX,
@@ -53,8 +58,16 @@ export default function RestrictedZoneUIRect({zone, selected, onGrab}: Props)
 }
 
 // No surface depth treatment; selection shows as a brighter edge and fill.
-const UNSELECTED_CLASS = "bg-red-500/25 border-2 border-red-400/70";
-const SELECTED_CLASS = "bg-red-500/45 border-3 border-red-300";
+const UNNAMED_COLOR = {
+    unselected: "bg-red-500/25 border-2 border-red-400/70",
+    selected: "bg-red-500/45 border-3 border-red-300",
+    handle: "bg-red-200 border-red-900",
+};
+const NAMED_COLOR = {
+    unselected: "bg-green-500/25 border-2 border-green-400/70",
+    selected: "bg-green-500/45 border-3 border-green-300",
+    handle: "bg-green-200 border-green-900",
+};
 
 const HANDLE_ANCHORS: {[handle in ZoneHandle]: {x: string, y: string}} = {
     nw: {x: "0%",  y: "0%"},
@@ -81,6 +94,7 @@ const HANDLE_CURSORS: {[handle in ZoneHandle]: string} = {
 interface Props
 {
     zone: RoomVolume;
+    name: string; // "" for a zone that has none
     selected: boolean;
     // A press landing on the rectangle: on one of its handles, or on the body of it.
     onGrab: (ev: React.PointerEvent, handle: ZoneHandle | "body") => void;

@@ -2,6 +2,7 @@ import socketIO from "socket.io";
 import User from "../../../shared/user/types/user";
 import EncodableData from "../../../shared/networking/types/encodableData";
 import { Inventory } from "../../../shared/inventory/types/inventory";
+import HomeRent from "../../object/types/homeRent";
 import UserContext from "./userContext";
 import UserJoinHints from "./userJoinHints";
 import SocketSignalQueue from "./socketSignalQueue";
@@ -17,6 +18,7 @@ export default class SocketUserContext implements UserContext
     loginCount: number;
     inventory: Inventory;
     welcomeRewardDue: boolean;
+    homeRent: HomeRent | undefined;
     signalThrottleTimestamps: {[signalType: string]: number} = {};
     lastActedAt: number = Date.now();
 
@@ -30,6 +32,7 @@ export default class SocketUserContext implements UserContext
         this.loginCount = (socket.handshake.auth.loginCount as number) ?? 0;
         this.inventory = {...socket.handshake.auth.inventory};
         this.welcomeRewardDue = socket.handshake.auth.welcomeRewardDue === true;
+        this.homeRent = socket.handshake.auth.homeRent as HomeRent | undefined;
         this.pendingSignalsToUser = new SocketSignalQueue(socket);
     }
 

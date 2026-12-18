@@ -56,8 +56,6 @@ const SCRAP_SEARCH_RADIUS = 6;
 const SAVE_ATTEMPTS = 3;
 const SAVE_RETRY_MS = 500;
 const UP = DIR_VEC_BY_NAME["+y"];
-// What the server sets of its own accord, it sets as nobody in particular.
-const NOBODY = new User("", "", UserTypeEnumMap.Guest, "", "");
 
 // The server's part in pets (see PetObjectTypeConfig): which pets each user owns, which is the server's alone to change
 // (see PetRecordUtil), what they pay and are paid for them, what becomes of one that dies, and what is put into one,
@@ -165,8 +163,9 @@ const PetServerUtil =
         const owner = getOwner(pet);
         const shown = {...PetShownStateUtil.getObjectState(pet), action: PetActionEnumMap.Dead,
             expression: FaceExpressionEnumMap.Off, targetId: ""};
-        PetServerUtil.tell(room, pet, ObjectMetadataKeyEnumMap.SentMessage, "");
-        PetServerUtil.tell(room, pet, ObjectMetadataKeyEnumMap.PetState, PetShownStateUtil.encode(shown));
+        ServerObjectManager.setObjectMetadataAsServer(room, pet, ObjectMetadataKeyEnumMap.SentMessage, "");
+        ServerObjectManager.setObjectMetadataAsServer(room, pet, ObjectMetadataKeyEnumMap.PetState,
+            PetShownStateUtil.encode(shown));
 
         leaveScrap(room, owner, pet);
         ServerObjectManager.removeObjectAsServer(room, owner, new RemoveObjectSignal(room.id, pet.objectId));
@@ -196,18 +195,12 @@ const PetServerUtil =
             Object.assign(shown, {batteryLevel: PET_BATTERY_LEVELS, powerless: false});
         else
             shown.rust = Math.max(0, shown.rust - RUST_LEVELS_PER_WRENCH);
-        PetServerUtil.tell(room, pet, ObjectMetadataKeyEnumMap.PetState, PetShownStateUtil.encode(shown));
+        ServerObjectManager.setObjectMetadataAsServer(room, pet, ObjectMetadataKeyEnumMap.PetState,
+            PetShownStateUtil.encode(shown));
         ServerRoomManager.socketRoomContexts[room.id].multicastSignal("injectPetSignal",
             new InjectPetSignal(room.id, pet.objectId, signal.injection));
         PetPlayUtil.inject(room, pet, signal.injection);
         return true;
-    },
-    // Sets what an object holds under a key, of the server's own accord, and tells the room.
-    tell: (room: Room, obj: AddObjectSignal, metadataKey: number, value: string): void =>
-    {
-        const signal = new SetObjectMetadataSignal(room.id, obj.objectId, metadataKey, value);
-        ObjectUpdateUtil.setObjectMetadata(NOBODY, room, signal, false);
-        ServerRoomManager.socketRoomContexts[room.id]?.multicastSignal("setObjectMetadataSignal", signal);
     },
 }
 
@@ -225,7 +218,7 @@ function keep(room: Room, userID: string, records: PetRecord[], dollarsChange: n
     if (player == undefined)
         return;
     const pets = PetRecordUtil.encode(records);
-    PetServerUtil.tell(room, player, ObjectMetadataKeyEnumMap.Pets, pets);
+    ServerObjectManager.setObjectMetadataAsServer(room, player, ObjectMetadataKeyEnumMap.Pets, pets);
     if (ServerUserManager.hasReadPlayerMetadata(userID))
         void DBUserWriteQueueUtil.run(userID, () => save(userID, pets, dollarsChange));
 }

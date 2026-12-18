@@ -1,6 +1,5 @@
-import { useState } from "react";
 import Text from "../basic/text";
-import TextInput from "../input/textInput";
+import StoredTextInput from "../input/storedTextInput";
 import PaletteColorInput from "../input/paletteColorInput";
 import Checkbox from "../input/checkbox";
 import StepperInput from "../input/stepperInput";
@@ -21,16 +20,8 @@ export default function CustomizeLabelTextPanel({ selection, onClose }: Props)
     // Read off the object each render, as every edit of it re-announces the selection (see ClientObjectManager): its
     // own, one undone, or somebody else's.
     const params = selection.gameObject.params;
-    const storedText = LabelTextUtil.getText(params);
     const colorIndex = LabelTextUtil.getColorIndex(params);
     const font = LabelTextUtil.getFont(params);
-
-    // The field's own text is held beside the stored one it was last in step with, rather than read back: the stored
-    // text is trimmed (see ObjectMetadataEntryMap), and a space or line break typed at the end has to stay in the
-    // field. Once the stored text changes from under the field, the field follows it.
-    const [field, setField] = useState({text: storedText, storedText});
-    if (field.storedText != storedText)
-        setField({text: storedText, storedText});
 
     const applyFont = (autoSize: boolean, fontSize: number) => {
         ObjectEditUtil.trySetObjectMetadata(selection, ObjectMetadataKeyEnumMap.LabelFont,
@@ -38,17 +29,12 @@ export default function CustomizeLabelTextPanel({ selection, onClose }: Props)
     };
 
     return <ScrollPanel id="customizeLabelTextOptions" onClose={onClose}>
-        <TextInput
+        <StoredTextInput
             id="labelTextInput"
-            size="sm"
             placeholder="Label text"
-            currValue={field.text}
-            filterTextInput={(rawText: string) =>
-                StringUtil.truncateByCodePoints(rawText, OBJECT_LABEL_MAX_LENGTH)}
-            setTextInput={(newText: string) => {
-                ObjectEditUtil.trySetObjectMetadata(selection, ObjectMetadataKeyEnumMap.Label, newText);
-                setField({text: newText, storedText: LabelTextUtil.getText(selection.gameObject.params)});
-            }}
+            getStoredText={() => LabelTextUtil.getText(selection.gameObject.params)}
+            saveText={text => ObjectEditUtil.trySetObjectMetadata(selection, ObjectMetadataKeyEnumMap.Label, text)}
+            filterTextInput={rawText => StringUtil.truncateByCodePoints(rawText, OBJECT_LABEL_MAX_LENGTH)}
             maxVisibleLines={4}
             additionalClassNames="w-56 shrink-0 self-center"
         />

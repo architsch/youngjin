@@ -37,5 +37,6 @@ What a player or NPC says is its `SentMessage`, shown in a speech bubble over it
 - Agents, with no screen, hear a picture as the control's words in square brackets.
 - A [pet](pet.md)'s words for what it needs picture the control that gives it.
 
-## Notices
-- A bubble can show words and a button of the browser's own for a while, in the place of whatever its speaker says meanwhile (`SpeechBubble`): nobody else sees them. A guest's new pet asks them to sign in this way.
+## A bubble's button
+- A bubble can show a button of the browser's own under its words (`SpeechBubbleButton`), which nobody else sees, and shows for it alone where its object says nothing. Its object keeps it current; a disabled one still shows. A [rent kiosk](home.md#on-screen)'s is one.
+- A bubble may hang from its object's point instead of standing on it, so it never covers what is above.

@@ -8,6 +8,7 @@ import AddObjectSignal from "../../../shared/object/types/addObjectSignal";
 import { ObjectMetadataKeyEnumMap } from "../../../shared/object/types/objectMetadataKey";
 import VolumeObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/volumeObjectTypeConfig";
 import RemoveObjectSignal from "../../../shared/object/types/removeObjectSignal";
+import SetObjectMetadataSignal from "../../../shared/object/types/setObjectMetadataSignal";
 import SetObjectTransformSignal from "../../../shared/object/types/setObjectTransformSignal";
 import ObjectIdUtil from "../../../shared/object/util/objectIdUtil";
 import ObjectUpdateUtil from "../../../shared/object/util/objectUpdateUtil";
@@ -25,8 +26,8 @@ const volumeTypeIndex = ObjectTypeConfigMap.getIndexByType(VolumeObjectTypeConfi
 // The edits of the room settings' plan of restricted zones (see RestrictedZonesPanel,
 // @docs/gameplay/restricted_zone.md). A zone is a volume (see RestrictedZoneUtil), so each is an object's edit,
 // made as any of the user's own is but kept out of the history (see RoomEditUtil.make), as the room's other
-// settings are. The plan looks down on the room: it sets a zone's rows and columns, and leaves it the layers and
-// the user it has.
+// settings are. The plan looks down on the room: it sets a zone's rows and columns and its name, and leaves it the
+// layers and the user it has.
 const RestrictedZonePlanUtil =
 {
     // Whether the room takes another zone: it holds only so many volumes.
@@ -58,6 +59,14 @@ const RestrictedZonePlanUtil =
             return true;
         return RoomEditUtil.make(room, new SetObjectTransformSignal(room.id, objectId,
             VolumeObjectTypeConfig.util.makeTransformOfRoomVolume(blocks), true));
+    },
+
+    // Names a zone, or with "" takes its name away: its volume's name, which the zones of one home share (see HomeUtil).
+    // Resolves to whether it has it now, trimmed.
+    setZoneName: async (room: Room, objectId: string, name: string): Promise<boolean> =>
+    {
+        return isZone(room, objectId)
+            && RoomEditUtil.make(room, new SetObjectMetadataSignal(room.id, objectId, ObjectMetadataKeyEnumMap.Label, name));
     },
 
     // A zone's blocks after a drag of whole voxels from where it began, so edges always snap: of its body, which

@@ -38,7 +38,7 @@ sequence yourself. Either way the division of labour is the same:
 |---|---|---|
 | **Admin** | Seeds and cleans DB/storage state; promotes an account where a scenario needs one; verifies migration and the acquisition funnel landed | `dev/scripts/playtest/stagingAdmin.js` |
 | **Playtester** (1–3) | Drives real browser sessions — the world as well as the HUD — and checks room list/search/navigation | `dev/scripts/playtest/runPlan.js` |
-| **Monitor** | Surveys the log backlog, baselines, diffs, watches process metrics | `dev/scripts/playtest/serverMonitor.js` |
+| **Monitor** | Surveys the log backlog, baselines, diffs, watches process metrics, sums up what pages report | `dev/scripts/playtest/serverMonitor.js` |
 
 All three print JSON on stdout.
 
@@ -257,7 +257,8 @@ Two limits on `place` worth stating in the plan rather than discovering:
 - **The tools live inside edit mode.** In play mode nothing can be picked out at all, and
   `addDoorButton` and the block tools do not exist until the mode does, so `clickSurfaceUntilEnabled`
   waiting on one from play mode will try every surface and report that no wall would take a door.
-  `ensureEditMode` first.
+  `ensureEditMode` first. The door's button sits in the Housing column, which every new selection puts
+  away: give the action `"menuElementId": "housingMenuButton"` to raise it again each time.
 - **`place` moves this client exactly; the server keeps its own copy** and sweeps every reported move
   through collision from *its* last known point. Use it to shorten a journey inside a room, never as
   the thing an assertion about a server-side position rests on.
@@ -307,7 +308,9 @@ Four things come back per agent and all four are findings, not decoration:
 **There is no GPU here.** The browser falls back to a software rasterizer, and the game runs at a
 couple of frames per second in it — the debugger's FPS reading is a fact about this machine, not
 about the build, and shrinking the viewport barely moves it, so it is not a fill-rate story
-either. Two consequences. Never report that frame rate as a performance finding. And treat
+either. The pages report that frame rate to the server themselves, marked as driven by a script, and
+`serverMonitor.js frames` sets them aside (see Step 5). Two consequences. Never report that frame rate
+as a performance finding. And treat
 anything whose appearance depends on *how long* something took — a push that should resolve in
 half a second, a transition, an animation caught mid-way — as unmeasurable here: at this frame
 rate a moment stretches into tens of seconds, and a screenshot of it is not evidence of a bug.
@@ -360,6 +363,7 @@ guest caps; each open page is a socket the server feeds for as long as its agent
 
 ```
 node dev/scripts/playtest/serverMonitor.js diff --app staging
+node dev/scripts/playtest/serverMonitor.js frames --app staging
 node dev/scripts/playtest/stagingAdmin.js verify-migration
 node dev/scripts/playtest/stagingAdmin.js verify-funnel --run <runID>
 ```
@@ -368,6 +372,15 @@ node dev/scripts/playtest/stagingAdmin.js verify-funnel --run <runID>
 logged as a warning or error), while `activity` comes from stdout (every DB query, every room
 save) and is context, not findings. `restartsDuringWindow` is the loudest possible signal — a
 process that restarted mid-run either crashed or hit its memory ceiling.
+
+`frames` reads the reports of pages whose frame rate stayed too low, which a page sends only past a
+grace after its room appears, never while one loads (see
+[docs/graphics/frame_rate.md](../../../robot-rooms/docs/graphics/frame_rate.md#low-frame-rate-reports)).
+A run whose sessions stayed in a room longer than that grace and a window has its own pages in
+`setAside.automated`, which shows the report's whole way, page to log, working; none there, from a
+build that has the report, means it broke. What is not set aside came from real visitors to staging,
+mostly the maker's own devices: read it as the `vps-maintenance` skill's Step 4 says, and report it
+apart from the run's findings.
 
 `verify-migration` is the assertion that seeding exists to make: a seeded row should have
 advanced to the current version **in storage**, not merely in the reply the client received. A

@@ -1,5 +1,6 @@
 import { EventEmitter } from "events";
 import { inflateSync } from "fflate";
+import HomeRent from "../../../src/server/object/types/homeRent";
 import User from "../../../src/shared/user/types/user";
 
 /** Minimal Socket.IO socket mock for server-side tests (no network I/O). */
@@ -8,7 +9,7 @@ export class MockSocket extends EventEmitter
     id: string;
     connected: boolean;
     handshake: { auth: { user: User; targetRoomID?: string; roomEditorOpen?: boolean;
-        inventory?: {[itemType: string]: number}; welcomeRewardDue?: boolean; page?: string } };
+        inventory?: {[itemType: string]: number}; welcomeRewardDue?: boolean; homeRent?: HomeRent; page?: string } };
 
     /** Signals emitted *to* this socket (what a real client would receive). */
     emitted: Array<{ event: string; data: any }>;

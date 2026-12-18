@@ -6,6 +6,8 @@ import AddObjectSignal from "../../object/types/addObjectSignal";
 // Type-only: ObjectUpdateUtil reaches this module, so a value import would be a cycle.
 import type ObjectTransform from "../../object/types/objectTransform";
 import VolumeObjectTypeConfig from "../../object/types/objectTypeConfig/volumeObjectTypeConfig";
+import ZoneRentObjectTypeConfig from "../../object/types/objectTypeConfig/zoneRentObjectTypeConfig";
+import ZoneRentStateUtil from "../../object/util/zoneRentStateUtil";
 import PhysicsColliderStateUtil from "../../physics/util/physicsColliderStateUtil";
 import Room from "../../room/types/room";
 import RoomVolume from "../../room/types/roomVolume";
@@ -20,8 +22,8 @@ import VoxelQueryUtil from "./voxelQueryUtil";
 const EDGE_MARGIN = 0.01;
 
 // Restricted zones (see @docs/gameplay/restricted_zone.md): the room's volumes that are kept for a user (see
-// VolumeObjectTypeConfig). Inside one, only that user and the room's superuser may edit, or the superuser alone
-// where it is kept for nobody. Applied on client and server through VoxelUpdateUtil and ObjectUpdateUtil.
+// VolumeObjectTypeConfig). Inside one, only that user, whoever rents it (see HomeUtil) and the room's superuser may
+// edit. Applied on client and server through VoxelUpdateUtil and ObjectUpdateUtil.
 const RestrictedZoneUtil =
 {
     // Whether a zone over this block blocks this user.
@@ -76,9 +78,15 @@ const RestrictedZoneUtil =
         return zones.some(zone => Geometry3DUtil.AABBsOverlap(colliderState.hitbox, getTestBox(zone)));
     },
 
-    // Told of every object added, removed, moved or given another value (see ObjectUpdateUtil): a volume's
-    // change may be a zone's, which whoever draws the zones follows.
+    // Told of every object added, removed or given another value (see ObjectUpdateUtil): a volume's change may be a
+    // zone's, and a rent kiosk's that of whom its zones let in, which whoever draws the zones or edits in them follows.
     noteObjectChange(room: Room, obj: AddObjectSignal): void
+    {
+        if (isVolume(obj) || ZoneRentObjectTypeConfig.util.isKiosk(obj))
+            restrictedZonesChangedObservable.set(room.id);
+    },
+    // Likewise of every object moved, of which only a volume's changes a zone.
+    noteObjectMove(room: Room, obj: AddObjectSignal): void
     {
         if (isVolume(obj))
             restrictedZonesChangedObservable.set(room.id);
@@ -97,10 +105,21 @@ const RestrictedZoneUtil =
         return Object.values(room.objectById).filter(RestrictedZoneUtil.isZone);
     },
 
+    // Whether a zone of the room holds against this user.
+    blocksUser(user: User, room: Room, zone: AddObjectSignal): boolean
+    {
+        return getZonesBlocking(user, room).includes(zone);
+    },
+
     // The blocks each of the room's zones covers, for drawing them (see RestrictedZoneOutlineUtil).
     getBlocksOfZones(room: Room): RoomVolume[]
     {
         return RestrictedZoneUtil.getZones(room).map(getBlocks);
+    },
+    // Likewise of only the zones holding against this user, for drawing where they may not edit.
+    getBlocksOfZonesBlocking(user: User, room: Room): RoomVolume[]
+    {
+        return getZonesBlocking(user, room).map(getBlocks);
     },
 
     blocksHold(blocks: RoomVolume, row: number, col: number, collisionLayer: number): boolean
@@ -115,7 +134,8 @@ function isVolume(obj: AddObjectSignal): boolean
     return ObjectTypeConfigMap.getConfigByIndex(obj.objectTypeIndex) == VolumeObjectTypeConfig;
 }
 
-// The room's zones that hold against this user: none for its superuser, and never the ones kept for them.
+// The room's zones that hold against this user: none for its superuser, and never the ones kept for them or rented by
+// them.
 function getZonesBlocking(user: User, room: Room): AddObjectSignal[]
 {
     // (Most rooms hold no volume at all, and edits come often.)
@@ -123,7 +143,26 @@ function getZonesBlocking(user: User, room: Room): AddObjectSignal[]
         return [];
     if (RoomValidationUtil.isRoomSuperuser(user, room))
         return [];
-    return RestrictedZoneUtil.getZones(room).filter(zone => !isKeptFor(zone, user));
+    const rentedZoneNames = getZoneNamesRentedBy(user, room);
+    return RestrictedZoneUtil.getZones(room).filter(zone => !isKeptFor(zone, user)
+        && !rentedZoneNames.includes(VolumeObjectTypeConfig.util.getName(zone)));
+}
+
+// The names of the homes a user rents in the room: of each home, the rent that ends last is the one that holds, as its
+// kiosks show it (see HomeUtil.findRentKeeper). It holds for as long as a kiosk says so, which the server sees to (see
+// HomeRentServerUtil).
+function getZoneNamesRentedBy(user: User, room: Room): string[]
+{
+    const rentByZoneName = new Map<string, {renterUserName: string, rentEndTime: number}>();
+    for (const state of ZoneRentObjectTypeConfig.util.getKiosks(room).map(ZoneRentStateUtil.getObjectState))
+    {
+        if (state.zoneName.length > 0 && state.renterUserName.length > 0
+            && state.rentEndTime > (rentByZoneName.get(state.zoneName)?.rentEndTime ?? 0))
+        {
+            rentByZoneName.set(state.zoneName, state);
+        }
+    }
+    return [...rentByZoneName].filter(([, rent]) => rent.renterUserName == user.userName).map(([zoneName]) => zoneName);
 }
 
 // Whether a zone lets this user in: the one it names, which is nobody where it names none (see

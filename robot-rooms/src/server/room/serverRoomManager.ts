@@ -35,6 +35,7 @@ import RoomValidationUtil from "../../shared/room/util/roomValidationUtil";
 import HelperAgentUtil from "../agent/util/helperAgentUtil";
 import DollarBillUtil from "../inventory/util/dollarBillUtil";
 import ServerInventoryManager from "../inventory/serverInventoryManager";
+import HomeRentServerUtil from "../object/util/homeRentServerUtil";
 import PetPathServerUtil from "../object/util/petPathServerUtil";
 import PetPlayUtil from "../object/util/petPlayUtil";
 import { GIT_COMMIT } from "../system/serverConstants";
@@ -243,6 +244,7 @@ const ServerRoomManager =
         socketUserContext.addPendingSignalToUser("roomChangedSignal", roomChangedSignal);
         ArrivalLogUtil.noteRoom(user.id, false);
         tellWhatIsUnderWay(roomID, user.id);
+        HomeRentServerUtil.showPaidRent(socketUserContext, joinedRoomRuntimeMemory.room);
         void ServerInventoryManager.giveWelcomeReward(socketUserContext);
         return {type: "success", newRoomID: roomID};
     },
@@ -428,13 +430,14 @@ const ServerRoomManager =
     },
 }
 
-// Replaces everything a room file holds of the room. Its players, who never persist, stay; its bills, which no file
-// holds, go with the old room.
+// Replaces everything a room file holds of the room. Its players, who never persist, stay, and whoever rents a home in it
+// goes on renting it; its bills, which no file holds, go with the old room.
 function applyRoomFile(room: Room, roomFile: RoomFile, prefs: string, roomDesc: string): void
 {
     const playerTypeIndex = ObjectTypeConfigMap.getIndexByType("Player");
     const isPersistent = (obj: AddObjectSignal) =>
         ObjectTypeConfigMap.getConfigByIndex(obj.objectTypeIndex).persistent;
+    const rents = HomeRentServerUtil.getRents(room);
 
     room.voxelGrid = roomFile.voxelGrid;
     room.objectGroup = new ObjectGroup([
@@ -444,6 +447,7 @@ function applyRoomFile(room: Room, roomFile: RoomFile, prefs: string, roomDesc: 
     room.texturePackPath = roomFile.texturePackPath;
     room.prefs = prefs;
     room.roomDesc = roomDesc;
+    HomeRentServerUtil.giveBackRents(room, rents);
 
     // Where a player stood means nothing in the new room, so each arrives in it again.
     for (const obj of Object.values(room.objectById))
@@ -534,6 +538,7 @@ async function _loadRoom(roomID: string): Promise<RoomRuntimeMemory | null>
     ServerRoomManager.socketRoomContexts[roomID] = new SocketRoomContext();
 
     PhysicsManager.load(roomRuntimeMemory);
+    HomeRentServerUtil.endExpiredRents(room);
     return roomRuntimeMemory;
 }
 

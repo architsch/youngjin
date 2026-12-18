@@ -153,6 +153,7 @@ export default function RestrictedZoneGrid({zones, selectedObjectId, onSelect, o
                 key={zone.objectId}
                 zone={draft?.objectId == zone.objectId ? draft.blocks
                     : VolumeObjectTypeConfig.util.getRoomVolume(zone.transform)}
+                name={VolumeObjectTypeConfig.util.getName(zone)}
                 selected={selectedObjectId == zone.objectId}
                 onGrab={(ev, handle) => onGrab(ev, zone, handle)}
             />)}

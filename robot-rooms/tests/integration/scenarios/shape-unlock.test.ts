@@ -16,7 +16,8 @@ import DBUserUtil from "../../../src/server/db/util/dbUserUtil";
 import DBUserVersionMigration from "../../../src/server/db/types/versionMigration/dbUserVersionMigration";
 import UserSignalDispatchUtil from "../../../src/server/user/util/userSignalDispatchUtil";
 import ClientInventoryManager from "../../../src/client/inventory/clientInventoryManager";
-import PlayerShapeUnlockUtil, { ANSWER_TIMEOUT_MS } from "../../../src/client/inventory/util/playerShapeUnlockUtil";
+import PlayerShapeUnlockUtil from "../../../src/client/inventory/util/playerShapeUnlockUtil";
+import { ANSWER_TIMEOUT_MS } from "../../../src/client/inventory/util/purchaseWaitUtil";
 import SocketsClient from "../../../src/client/networking/client/socketsClient";
 import { connectionStateObservable, dollarsInFlightObservable, dollarsSpentObservable, inventoryObservable,
     notificationMessageObservable, pendingPurchaseElementObservable,

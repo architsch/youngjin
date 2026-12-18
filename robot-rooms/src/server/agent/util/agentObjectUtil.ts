@@ -29,6 +29,7 @@ import ColorUtil from "../../../shared/math/util/colorUtil";
 import PropObjectTypeConfig, {
     PROP_IMAGE_SUBFOLDER } from "../../../shared/object/types/objectTypeConfig/propObjectTypeConfig";
 import VolumeObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/volumeObjectTypeConfig";
+import ZoneRentObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/zoneRentObjectTypeConfig";
 import RemoveObjectSignal from "../../../shared/object/types/removeObjectSignal";
 import SetObjectMetadataSignal from "../../../shared/object/types/setObjectMetadataSignal";
 import SetObjectTransformSignal from "../../../shared/object/types/setObjectTransformSignal";
@@ -43,8 +44,7 @@ import ObjectUpdateUtil from "../../../shared/object/util/objectUpdateUtil";
 import QuarterTurnsUtil from "../../../shared/object/util/quarterTurnsUtil";
 import Room from "../../../shared/room/types/room";
 import RoomValidationUtil from "../../../shared/room/util/roomValidationUtil";
-import { DIR_VEC_BY_NAME, UNIT_VEC3, VOXEL_CELL_SIZE,
-    ZONE_USER_NAME_FOR_NOBODY } from "../../../shared/system/sharedConstants";
+import { DIR_VEC_BY_NAME, UNIT_VEC3, VOXEL_CELL_SIZE } from "../../../shared/system/sharedConstants";
 import User from "../../../shared/user/types/user";
 import RestrictedZoneUtil from "../../../shared/voxel/util/restrictedZoneUtil";
 import VoxelQueryUtil from "../../../shared/voxel/util/voxelQueryUtil";
@@ -65,7 +65,7 @@ const STILL_NPC_NOTE = "A character nobody plays, named by its text: it stands s
 const MIRROR_ADMIN_NOTE = "Only an admin changes one.";
 
 // What agents may add, by the names they give the types: what any player may. Doors, labels and zones are a room's
-// superuser's, and NPCs and mirrors an admin's (see RoomValidationUtil): no agent is either, nor owns a room.
+// superuser's, and NPCs, mirrors and rent kiosks an admin's (see RoomValidationUtil): no agent is either, nor owns a room.
 const ADDABLE_OBJECT_TYPES = ["Canvas", "Prop", "Lamp", "Fan", "Cannon"];
 // The types whose look is chosen, by its number among their pre-encoded looks (a lamp's follows its size).
 const LOOK_CHOOSING_OBJECT_TYPES = ["Canvas", "Label", "Door"];
@@ -112,12 +112,13 @@ const AgentObjectUtil =
 {
     addableTypes: ADDABLE_OBJECT_TYPES.map(objectType => objectType.toLowerCase()),
 
-    // The room's placed objects nearest a point, its doors, zones and helpers apart (look lists those). An NPC nobody
-    // plays (an Idle one) is no helper, so it is one of them.
+    // The room's placed objects nearest a point, its doors, zones, helpers and homes' signs apart (look lists those). An
+    // NPC nobody plays (an Idle one) is no helper, so it is one of them.
     describeObjects: (room: Room, from: Vec3): {objects: object[], more?: number} =>
     {
         const listed = Object.values(room.objectById)
             .filter(obj => isAttached(obj) && obj.objectTypeIndex != doorTypeIndex
+                && !ZoneRentObjectTypeConfig.util.isKiosk(obj)
                 && !(obj.objectTypeIndex == npcTypeIndex && HelperBehaviorUtil.isPlayed(obj)))
             .map(obj => ({obj, distance: Vector3DUtil.distSqr(from, obj.transform.pos)}))
             .sort((a, b) => a.distance - b.distance);
@@ -214,7 +215,7 @@ const AgentObjectUtil =
         {
             return {error: describeUntouchable(room, ctx.user, obj, "changes")};
         }
-        if (objectType == "Mirror" && !RoomValidationUtil.userIsAdmin(ctx.user))
+        if (["Mirror", "ZoneRent"].includes(objectType) && !RoomValidationUtil.userIsAdmin(ctx.user))
             return {error: describeUntouchable(room, ctx.user, obj, "changes")};
 
         const changes: {key: number, value: string}[] = [];
@@ -421,14 +422,12 @@ function describeMirror(obj: AddObjectSignal): string
 
 function describeZone(room: Room, user: User, zone: AddObjectSignal): object
 {
-    const keptFor = VolumeObjectTypeConfig.util.getZoneUserName(zone);
     return {
         id: zone.objectId,
         name: VolumeObjectTypeConfig.util.getName(zone),
         ...AgentGridUtil.fromRoomVolume(VolumeObjectTypeConfig.util.getRoomVolume(zone.transform)),
-        keptFor,
-        youMayBuild: RoomValidationUtil.isRoomSuperuser(user, room)
-            || (keptFor != ZONE_USER_NAME_FOR_NOBODY && keptFor == user.userName),
+        keptFor: VolumeObjectTypeConfig.util.getZoneUserName(zone),
+        youMayBuild: !RestrictedZoneUtil.blocksUser(user, room, zone),
     };
 }
 
@@ -645,6 +644,8 @@ function describeUntouchable(room: Room, user: User, obj: AddObjectSignal, chang
     }
     if (objectType == "Mirror" && !RoomValidationUtil.userIsAdmin(user))
         return `Only an admin ${change} a mirror.`;
+    if (objectType == "ZoneRent" && !RoomValidationUtil.userIsAdmin(user))
+        return `Only an admin ${change} a home's sign: rent_home rents the home it names.`;
     if (objectType == "Cannon" && change == "removes" && !CannonStateUtil.isScrap(obj))
         return CANNON_STAYS;
     if (objectType == "PetScrap" && change == "removes")

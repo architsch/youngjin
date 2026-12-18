@@ -1,6 +1,7 @@
 import User from "../../../shared/user/types/user";
 import EncodableData from "../../../shared/networking/types/encodableData";
 import { Inventory } from "../../../shared/inventory/types/inventory";
+import HomeRent from "../../object/types/homeRent";
 import UserContext from "../../sockets/types/userContext";
 import UserJoinHints from "../../sockets/types/userJoinHints";
 import SocketSignalQueue from "../../sockets/types/socketSignalQueue";
@@ -19,6 +20,7 @@ export default class AgentUserContext implements UserContext
     inventory: Inventory;
     // An agent is never a guest.
     welcomeRewardDue: boolean = false;
+    homeRent: HomeRent | undefined;
     signalThrottleTimestamps: {[signalType: string]: number} = {};
     lastActedAt: number = Date.now();
     readonly inbox: AgentInbox;
@@ -35,12 +37,14 @@ export default class AgentUserContext implements UserContext
     private lastRequestAt: number = Date.now();
     private closed: boolean = false;
 
-    constructor(user: User, funnel: string, loginCount: number, inventory: Inventory, keyHash: string)
+    constructor(user: User, funnel: string, loginCount: number, inventory: Inventory, homeRent: HomeRent | undefined,
+        keyHash: string)
     {
         this.user = user;
         this.funnel = funnel;
         this.loginCount = loginCount;
         this.inventory = {...inventory};
+        this.homeRent = homeRent;
         this.keyHash = keyHash;
         this.inbox = new AgentInbox(user.id);
     }

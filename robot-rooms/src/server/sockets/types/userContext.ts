@@ -1,6 +1,7 @@
 import User from "../../../shared/user/types/user";
 import EncodableData from "../../../shared/networking/types/encodableData";
 import { Inventory } from "../../../shared/inventory/types/inventory";
+import HomeRent from "../../object/types/homeRent";
 import UserJoinHints from "./userJoinHints";
 
 // A connected user, whatever carries them: a browser's socket (SocketUserContext) or an AI agent's requests
@@ -22,6 +23,8 @@ export default interface UserContext
     // Whether the row said, on connecting, that a guest's welcome reward is still to be given (see
     // ServerInventoryManager.giveWelcomeReward); false once it has been tried.
     welcomeRewardDue: boolean;
+    // The home they last paid to rent, if any, as read from the row and kept up to date likewise (see HomeRentServerUtil).
+    homeRent: HomeRent | undefined;
 
     // When each throttled signal type was last let through (see UserSignalDispatchUtil).
     signalThrottleTimestamps: {[signalType: string]: number};

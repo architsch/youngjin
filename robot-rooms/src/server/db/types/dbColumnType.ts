@@ -9,4 +9,5 @@ export type DBColumnType =
     | FieldValue
     | {[key: string]: string}
     | {[key: string]: number}
+    | {[key: string]: string | number}
     | Array<{[key: string]: string}>;

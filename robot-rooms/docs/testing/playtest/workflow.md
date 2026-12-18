@@ -4,7 +4,7 @@ An AI-driven playtest against the deployed staging server, driven by the `stagin
 
 | Script | Purpose |
 |---|---|
-| `dev/scripts/playtest/serverMonitor.js` | log backlog survey, baseline/diff, process metrics |
+| `dev/scripts/playtest/serverMonitor.js` | log backlog survey, baseline/diff, process metrics, what pages report |
 | `dev/scripts/playtest/stagingAdmin.js` | seed and clean Firestore/Storage state, verify migrations and funnel |
 | `dev/scripts/playtest/runPlan.js` | drive one browser session through a JSON action plan |
 
@@ -17,6 +17,7 @@ node dev/scripts/playtest/serverMonitor.js baseline --app staging
 node dev/scripts/playtest/serverMonitor.js diff     --app staging
 node dev/scripts/playtest/serverMonitor.js arrivals --app staging
 node dev/scripts/playtest/serverMonitor.js drops    --app staging
+node dev/scripts/playtest/serverMonitor.js frames   --app staging
 node dev/scripts/playtest/serverMonitor.js metrics
 ```
 It reads PM2 logs over SSH. `history` surveys the existing backlog. `baseline` records log offsets, restarts and memory, and `diff` reports only what came after.
@@ -25,6 +26,7 @@ It reads PM2 logs over SSH. `history` surveys the existing backlog. `baseline` r
 - `restartsDuringWindow` > 0 means a crash or the memory ceiling was hit.
 - `arrivals` sums up how long people waited to get into a room, by build and device: until the page connected (`pageMs`), until the server placed their player (`joinMs`), and from there until its first step (`stepMs`), while the others see it stand behind the door. `leftMs` is for those who left before that step. Read the medians: a tab left in the background waits for as long as it is (see `ArrivalLogUtil`).
 - `drops` sums up the connections pages lost and came back from, by build and device: how many came back, how many took their player up again (`resumed`), how many were in a single-player mode, which a page goes on with by itself (`singlePlayer`), the reasons the page and the server gave, the WebSocket close codes, how many dropped hidden or offline, and how long they were down (see `DropLogUtil`).
+- `frames` sums up the reports of pages whose frame rate stayed too low (see `FrameRateLogUtil`), by build and device: how many from how many users, the frame rates, the page's own work in a frame (`busyMs`: near a whole frame, the page holds frames back; far under it, the GPU or the browser does), the resolution drawn at, and how many were unplugged, editing or single-player, with their browsers, GPUs and rooms; then by room and by day (KST), and the latest in full. Pages a script drives (`automated`, a playtest's) and browsers drawing without a GPU (`softwareRenderer`, SwiftShader and the like) are set aside: they say nothing of the game.
 
 ## stagingAdmin.js
 ```
@@ -87,7 +89,7 @@ Both are installed only on non-public deployments. **Arrange with one, act with 
 - In edit mode a movement key steps the selection instead of walking the player (see [game_mode.md](../../gameplay/game_mode.md#selection)), so a `walk` there moves the selection once per key.
 - `clickObject` matches by id, type or metadata (e.g. `{"objectType": "Door", "metadata": {"Label": "Attic"}}`) and walks into reach first. It aims at the object's middle, or, where a click goes through that (a prop whose image is see-through there), at the nearest point one reaches it. `expectSelection` confirms that the click landed.
 - Silent failures (out of reach, occluded, covered by the HUD) are reported explicitly. Expected quirk: culled surfaces refuse selection, so candidates are tried in turn.
-- `clickSurfaceUntilEnabled` selects surfaces until a named control becomes enabled, widening the view and moving between rounds. Its report separates "nowhere valid" from "the tool is broken".
+- `clickSurfaceUntilEnabled` selects surfaces until a named control becomes enabled, widening the view and moving between rounds. Its report separates "nowhere valid" from "the tool is broken". A control in an add menu's column (with `ADD_BUTTONS_IN_SUBMENUS` on) needs `menuElementId`, the menu button raised again after each selection.
 - HUD controls are `div`s with `aria-disabled`, so use `uiClick` and `expectDisabled` rather than raw DOM clicks.
 - An object's sub-panel has a close button (`<panel id>Close`) only with `SUB_PANELS_BENEATH_SELECTION_TOOLS` off (a face's chooser has one either way), and the server under test may run either way: click it with `"optional": true`, which passes over a control that isn't there.
 - Answer a confirm popup with `confirm`, not a `click` on Yes: Yes takes no click for the popup's first moment and shows no sign of it.

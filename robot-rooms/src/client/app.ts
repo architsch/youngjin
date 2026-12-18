@@ -40,6 +40,7 @@ import RoomLoadProgressUtil from "./system/util/roomLoadProgressUtil";
 import WatchedPlayerCameraUtil from "./object/util/watchedPlayerCameraUtil";
 import AudioManager from "./audio/audioManager";
 import RoomResumeUtil from "./system/util/roomResumeUtil";
+import FrameRateReportUtil from "./system/util/frameRateReportUtil";
 
 const minFramesPerSecond = 20;
 const maxFramesPerSecond = 60;
@@ -162,6 +163,7 @@ async function changeRoom(roomChangedSignal: RoomChangedSignal, rejoin: boolean)
     {
         if (ongoingClientProcessExists("roomChange"))
             endClientProcess("roomChange");
+        FrameRateReportUtil.restart();
         return;
     }
 
@@ -214,6 +216,7 @@ async function changeRoom(roomChangedSignal: RoomChangedSignal, rejoin: boolean)
     prevTime = performance.now() * 0.001;
     deltaTimePending = minSecondsPerFrame;
     GraphicsManager.startLoop(update);
+    FrameRateReportUtil.restart();
     endClientProcess("roomChange");
 
     // The joined room decides whether single-player runs (its roomName is the mode id).
@@ -340,6 +343,7 @@ function update()
         tickTimeQueue.push(currTime);
         while (tickTimeQueue[0] < currTime - 1)
             tickTimeQueue.shift();
+        FrameRateReportUtil.noteFrame(currTime * 1000, performance.now());
     }
 
     prevTime = currTime;

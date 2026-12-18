@@ -11,6 +11,12 @@ const PopupUtil =
     {
         popupStateObservable.set({popupType: "none"});
     },
+    // Opens one in place of the topmost.
+    replacePopup: (state: PopupState) =>
+    {
+        PopupUtil.closePopup();
+        PopupUtil.openPopup(state);
+    },
 }
 
 export default PopupUtil;

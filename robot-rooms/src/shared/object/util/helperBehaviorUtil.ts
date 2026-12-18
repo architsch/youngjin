@@ -26,6 +26,7 @@ import PetListener from "../types/petListener";
 import PetListeners from "../types/petListeners";
 import BehaviorPrefsUtil from "./behaviorPrefsUtil";
 import CannonStateUtil from "./cannonStateUtil";
+import { HOME_SIGN_WORDS } from "./homeUtil";
 import LabelTextUtil from "./labelTextUtil";
 import MessageLinkUtil from "./messageLinkUtil";
 import NpcFacingUtil from "./npcFacingUtil";
@@ -34,6 +35,7 @@ import ObjectScaleUtil from "./objectScaleUtil";
 import PetBodyUtil from "./petBodyUtil";
 import PetOwnerUtil from "./petOwnerUtil";
 import QuarterTurnsUtil from "./quarterTurnsUtil";
+import ZoneRentStateUtil from "./zoneRentStateUtil";
 
 // How an NPC behaves as a helper, wherever it is played: by the server in a multiplayer room (see HelperAgentUtil), and
 // by the browser in a single-player room, which is the browser's alone (see SinglePlayerHelperUtil). Left to itself it
@@ -740,7 +742,8 @@ function isFreeToLook(behavior: HelperBehavior, surroundings: HelperSurroundings
 
 // What a thing placed in its room is, as whoever finds the words for a remark on it asks (see HelperRemarkSubject), if
 // it is worth a look: a canvas or prop showing a picture, a lamp, a fan, a cannon (none that is scrap), a sign or a door
-// (with the words on it), or a mirror that shows a reflection (none, wholly covered over).
+// (with the words on it), a home's sign (with its renter's words, where it keeps the rent itself; see HomeUtil), or a
+// mirror that shows a reflection (none, wholly covered over).
 function describeSight(obj: AddObjectSignal): HelperRemarkSubject | undefined
 {
     const objectType = ObjectTypeConfigMap.getConfigByIndex(obj.objectTypeIndex).objectType;
@@ -751,6 +754,12 @@ function describeSight(obj: AddObjectSignal): HelperRemarkSubject | undefined
         return {objectType, color: LampObjectTypeConfig.util.getColorIndex(obj)};
     if (objectType == "Label" || objectType == "Door")
         return {objectType, text: LabelTextUtil.getText(obj)};
+    if (objectType == "ZoneRent")
+    {
+        const {zoneName, renterUserName} = ZoneRentStateUtil.getObjectState(obj);
+        return (zoneName.length == 0) ? undefined
+            : {objectType, text: (renterUserName.length > 0) ? `${HOME_SIGN_WORDS.homeOf} ${renterUserName}` : ""};
+    }
     if (objectType == "Mirror")
         return (MirrorObjectTypeConfig.util.getOpacity(obj) < 1) ? {objectType} : undefined;
     return (objectType == "Fan" || (objectType == "Cannon" && !CannonStateUtil.isScrap(obj))) ? {objectType} : undefined;

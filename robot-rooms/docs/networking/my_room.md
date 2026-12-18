@@ -10,7 +10,7 @@ Reference: @src/server/networking/router/api/roomRouter.ts , @src/server/room/se
 ## Room settings
 - **Texture pack and lighting** go by HTTP routes that name their target room, under one rule: the room's owner, or an admin targeting a hub. Everyone else is refused.
 - **The description** (`roomDesc`) is what the room is, in an admin's words: an admin's alone to write, by a route of its own, in a hub or the admin's own room. It is stored as one line of limited length.
-  - Its words **mark** the room (`RoomDescUtil`): one holding "main hub" is the Main Hub, one holding "guest room" a guest room, letter case aside, and of both the one it names first. Nothing else tells these rooms from others, so a hub nobody has described is neither.
+  - Its words **mark** the room (`RoomDescUtil`): one holding "main hub" is the Main Hub, one holding "guest room" a guest room, one holding "apartment room" an apartment room (where [homes](../gameplay/home.md) are rented), letter case aside, and of several the one it names first. Nothing else tells these rooms from others, so a hub nobody has described is none of them.
   - No player is shown it. Helpers and pets are told it and answer by its mark (see [ai_chat.md](../gameplay/ai_chat.md#where-it-is)), and agents read it in look, with that of each hub a door leads to.
   - A change reaches their next answer, but no browser already in the room: the admin's alone holds it, for the panel and for a file saved of the room.
 - **Restricted zones** are drawn in room settings too, but are stored as volumes among the room's objects, so they go by object signals instead (see [restricted_zone.md](../gameplay/restricted_zone.md#drawing-zones)).

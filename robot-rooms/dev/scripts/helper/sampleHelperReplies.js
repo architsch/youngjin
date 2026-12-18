@@ -4,12 +4,13 @@
 // gameplay-ai skill). Each is a made-up NPC an admin put there, told of a made-up visitor, of what is remembered of them
 // and of a made-up room around it, as the server tells it (see HelperSelfWordsUtil, ChatMemoryUtil,
 // ChatSceneWordsUtil); what it has remembered is kept for this run alone. Spends a little of the helpers' API credit,
-// outside their daily budget (this spending is not saved), with their key from the environment, or else from Secret
-// Manager, as the dev server gets it (see docs/devOps/local_dev.md):
+// outside their daily budget but within the samplers' own (see lib/samplingBudget.js), with their key from the
+// environment, or else from Secret Manager, as the dev server gets it (see docs/devOps/local_dev.md):
 //
 //   node dev/scripts/helper/sampleHelperReplies.js [--personality=jester] [--line="how do I build?"]... [--untold]
 //       [--do] [--memory] [--guest] [--post] [--npcDesc="The librarian"] [--in=hub] [--desc="A maze"] [--hubDoor=far]
-//       [--mazeDesc="A maze"] [--secondFloor] [--general="Likes trains"]... [--own="Was rude to me"]... [--told] [--raw]
+//       [--mazeDesc="A maze"] [--secondFloor] [--home] [--general="Likes trains"]... [--own="Was rude to me"]...
+//       [--told] [--raw]
 //
 // Each --line replaces the default lines; each personality hears them in turn, as one conversation. --untold speaks as
 // someone never told how to walk and build (see FTUEElementCodeEnumMap.Basics), as helpers are told of them. --do asks
@@ -19,8 +20,9 @@
 // stands in (see ChatRoomKind; the Main Hub by default), --desc how an admin describes it (see RoomDescUtil; by
 // default, by the words that mark it as that kind alone), and --hubDoor where the room's door to the Main Hub is: near
 // (within its reach; by default, but in the Main Hub), far or none. The Main Hub has a door to a maze, which nobody has
-// described unless --mazeDesc does, and one to a guest room on the second floor, where --secondFloor has the talk take
-// place. Each --general and --own is a line remembered of the visitor beforehand, by every helper or by this one.
+// described unless --mazeDesc does, and on the second floor, where --secondFloor has the talk take place, one to a guest
+// room and one to an apartment room. An apartment room has a home for rent and one someone else rents; --home speaks as
+// someone who rents one already. Each --general and --own is a line remembered of the visitor beforehand, by every helper or by this one.
 // --told prints what each talk's first reply was told of itself, the visitor and the room, and --raw what the model
 // wrote for each reply, before it was read into its parts.
 
@@ -60,6 +62,7 @@ const DAY_IN_MS = 24 * 60 * 60 * 1000;
 const VISITOR_ID = "sample-visitor";
 const MEMBER = {userName: "Sam", email: "sam@example.com", loginCount: 12};
 const GUEST = {userName: "Guest-4821", email: "", loginCount: 1};
+const HOME_RENT = {roomID: "sampleApartmentHubAA", zoneName: "Home 3", rentEndTime: Date.now() + 20 * DAY_IN_MS};
 
 async function main()
 {
@@ -83,14 +86,15 @@ export { default as CompositionMetadataUtil } from "./src/shared/graphics/mesh/c
 export { NpcCompositionCodec } from "./src/shared/graphics/mesh/composition/types/compositionCodec/npcCompositionCodec";
 export { default as NpcObjectTypeConfig } from "./src/shared/object/types/objectTypeConfig/npcObjectTypeConfig";`);
     const isGuest = args.includes("--guest");
-    const rows = standIn(m, {[VISITOR_ID]: {...(isGuest ? GUEST : MEMBER),
+    const hasHome = args.includes("--home");
+    const rows = standIn(m, {[VISITOR_ID]: {...(isGuest ? GUEST : MEMBER), homeRent: hasHome ? HOME_RENT : undefined,
         userType: isGuest ? m.UserTypeEnumMap.Guest : m.UserTypeEnumMap.Member}});
     const room = roomKindOf(m, args);
     const keepsPost = args.includes("--post");
     const roomDesc = roomDescOf(m, args, room);
     const onSecondFloor = args.includes("--secondFloor");
     const entries = makeScene(m, {room, hubDoor: hubDoorOf(args, room), stays: keepsPost, mazeDesc: mazeDescOf(args),
-        onSecondFloor});
+        onSecondFloor, hasHome});
     // A made-up NPC an admin put there, as its metadata would have it.
     const composer = m.NpcObjectTypeConfig.components.spawnedByAny.instancedMeshComposer;
     const look = m.CompositionMetadataUtil.encode(composer.codecType, composer.codecVersion,
@@ -120,7 +124,8 @@ export { default as NpcObjectTypeConfig } from "./src/shared/object/types/object
             {
                 const memory = await m.ChatMemoryUtil.open(VISITOR_ID, helper.key, now, true);
                 const about = m.ChatSceneWordsUtil.compose(memory.text, {room, roomDesc, onSecondFloor,
-                    around: entries.map(entry => entry.subject), keepsPost, staysInRoom: true}, doing, true);
+                    around: entries.map(entry => entry.subject), keepsPost, staysInRoom: true,
+                    asker: m.ChatVisitorUtil.getAsker(VISITOR_ID)}, doing, true);
                 const reply = await m.HelperChatUtil.reply(helper, `${VISITOR_ID}-${personality}-${day}`,
                     `${speaker} ${line}`, about, (isGuest ? GUEST : MEMBER).userName);
                 if (i == 0)

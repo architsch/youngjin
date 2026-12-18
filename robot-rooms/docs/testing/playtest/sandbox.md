@@ -35,9 +35,9 @@ The bare `:4321/...` shorthand does not work under zsh. Ops share their names wi
 |---|---|
 | `stage` | four walls around a floor rectangle, two cells thick as a generated room's boundary wall is; returns each wall's innermost cells and its inward face |
 | `addBlocks` / `removeBlocks` | a box of blocks, or a doorway cut through one already standing |
-| `addObject` / `removeObject` | a canvas, a prop, a door, a lamp, a fan, a label or a mirror on a cell's face (walls, or a block's top or underside), or an NPC on a floor (`face: "+y"`, and a `collisionLayer` below the lowest for the room's own floor), at its type's default size (a prop at its image's), by the game's own metadata keys |
+| `addObject` / `removeObject` | a canvas, a prop, a door, a lamp, a fan, a label, a mirror or a rent kiosk on a cell's face (walls, or a block's top or underside), or an NPC on a floor (`face: "+y"`, and a `collisionLayer` below the lowest for the room's own floor), at its type's default size (a prop at its image's), by the game's own metadata keys |
 | `resizeObject` | a standing object at another size, in multiples of its type's step; the placement rule still applies, and the size it ended up with is returned |
-| `restrictedZones` | the room's zones, each a volume of whole cells kept for a user (from floor to ceiling and for nobody, unless given); reports them when called with nothing |
+| `restrictedZones` | the room's zones, each a volume of whole cells kept for a user (from floor to ceiling and for nobody, unless given), with the name that makes it part of a [home](../../gameplay/home.md), if given; reports them when called with nothing |
 | `volumes` | whether the room's volumes show in edit mode, with the tool that adds one (`true` or `false`); reports which when called with nothing |
 | `texturePack` / `roomLighting` | room-level state; each reports when called with nothing |
 | `palettes` / `pictures` / `doorStyles` / `canvasFrameStyles` | the values to build out of: a pack's curated palettes (`RoomPaletteMap`), and the rest as the game uses them (each picture with the type that shows it) |
