@@ -103,6 +103,7 @@ Claude's apps can add it from the [connector directory](https://claude.ai/direct
 | `inject_pet` | Puts a battery or a wrench into a pet, the agent's or anyone's |
 | `sell_pet` | Sells one of the agent's own pets |
 | `rent_home` | Rents a home at its sign, or extends the agent's rent of its own |
+| `terminate_rent` | Ends the agent's rent of its home early, for what is left of it |
 | `leave` | Ends the visit |
 
 The tools that only read are marked read-only, and those that remove or replace something destructive. The server's instructions, which a client is sent on connecting, describe the room's grid and say what each limit is.

@@ -193,7 +193,7 @@ describe("a restricted zone's outline", () => {
 
         // As the server tells of it (see HomeRentServerUtil).
         ObjectUpdateUtil.setObjectMetadata(actingUser, room, new SetObjectMetadataSignal(room.id, kiosk.objectId,
-            ObjectMetadataKeyEnumMap.ZoneRent, ZoneRentStateUtil.encodeRent("", 0)), false);
+            ObjectMetadataKeyEnumMap.ZoneRent, ZoneRentStateUtil.encodeRent("", 0, 0)), false);
         expect(inside()).toEqual(ALL);
         expect(lastOutline()).toEqual([ClientVoxelQueryUtil.getVoxelInstancedMeshId(), 0, 1]);
     });

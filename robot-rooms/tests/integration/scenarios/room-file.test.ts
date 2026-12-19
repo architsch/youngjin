@@ -526,24 +526,29 @@ describe("room file: loading one over a live room", () => {
 
         // What is said of the room once the file is loaded over it: in the room, in the DB, and where the hubs' descriptions
         // are kept.
-        async function loadSourceFileOver(roomID: string = HUB): Promise<string[]>
+        async function loadSourceFileOver(roomID: string = HUB, roomFile: RoomFile = readSourceFile(roomID)):
+            Promise<string[]>
         {
-            expect(await ServerRoomManager.loadRoomFile(roomID, readSourceFile(roomID))).toBe(true);
+            expect(await ServerRoomManager.loadRoomFile(roomID, roomFile)).toBe(true);
             return [getRoom(roomID).roomDesc, (await DBRoomUtil.getDBRoom(roomID))!.roomDesc,
                 harness.HubRoomUtil.roomDescByHubRoomID[roomID]];
         }
 
-        it("stays as an admin said it", async () => {
+        it("is the file's, over what an admin said", async () => {
             await connectTo(HUB, {userType: UserTypeEnumMap.Admin});
             await harness.describeRoom(HUB, ADMINS_DESC);
 
-            expect(await loadSourceFileOver()).toEqual([ADMINS_DESC, ADMINS_DESC, ADMINS_DESC]);
+            expect(await loadSourceFileOver()).toEqual([SOURCE_DESC, SOURCE_DESC, SOURCE_DESC]);
         });
 
-        it("is the file's where nobody has said", async () => {
+        it("is none where the file's room had none, over what an admin said", async () => {
             await connectTo(HUB, {userType: UserTypeEnumMap.Admin});
+            await harness.describeRoom(HUB, ADMINS_DESC);
+            const undescribedRoom = makeSourceRoom();
+            undescribedRoom.roomDesc = "";
 
-            expect(await loadSourceFileOver()).toEqual([SOURCE_DESC, SOURCE_DESC, SOURCE_DESC]);
+            expect(await loadSourceFileOver(HUB, fromBytes(toBytes(RoomFile.fromRoom(undescribedRoom)), HUB)))
+                .toEqual(["", "", ""]);
         });
 
         it("is the file's in a room that is no hub too, which isn't listed as one for it", async () => {

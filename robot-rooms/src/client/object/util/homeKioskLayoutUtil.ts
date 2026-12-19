@@ -1,7 +1,6 @@
 import Vec2 from "../../../shared/math/types/vec2";
 import HomeStatus from "../../../shared/object/types/homeStatus";
-import HomeUtil, { HOME_SIGN_WORDS } from "../../../shared/object/util/homeUtil";
-import User from "../../../shared/user/types/user";
+import { HOME_SIGN_WORDS } from "../../../shared/object/util/homeUtil";
 import LabelTextBlock from "../types/labelTextBlock";
 import LabelTextLayoutUtil from "./labelTextLayoutUtil";
 
@@ -15,17 +14,16 @@ type Row = {text: string, height: number};
 
 const W = HOME_SIGN_WORDS;
 
-// What a rent kiosk says to whoever looks at it (see HomeUtil), and where on its board: rows one under another, each as
-// large as its share of the board lets its words be, and only as tall as they are, all of them together in the board's
-// middle. Its button is no part of it (see ZoneRentGameObject).
+// What a rent kiosk says on its board, the same to whoever looks at it (see HomeUtil), and where: rows one under another,
+// each as large as its share of the board lets its words be, and only as tall as they are, all of them together in the
+// board's middle. Its bubble is no part of it (see ZoneRentGameObject).
 const HomeKioskLayoutUtil =
 {
     // boardSize: what the board's frame leaves inside it, in world units. measureWidth: a string's width at a font size of
     // 1 (see LabelTextLayoutUtil).
-    layOut: (status: HomeStatus, user: User, now: number, boardSize: Vec2,
-        measureWidth: (str: string) => number): LabelTextBlock[] =>
+    layOut: (status: HomeStatus, boardSize: Vec2, measureWidth: (str: string) => number): LabelTextBlock[] =>
     {
-        const rows = getRows(status, user, now);
+        const rows = getRows(status);
         const margin = MARGIN * Math.min(boardSize.x, boardSize.y);
         const width = boardSize.x - 2 * margin;
         const height = boardSize.y - 2 * margin;
@@ -46,15 +44,11 @@ const HomeKioskLayoutUtil =
     },
 }
 
-function getRows(status: HomeStatus, user: User, now: number): Row[]
+function getRows(status: HomeStatus): Row[]
 {
-    const {renterUserName, rentEndTime} = status;
-    if (renterUserName.length == 0)
+    if (status.renterUserName.length == 0)
         return [{text: status.exists ? W.forRent : W.notForRent, height: 1}];
-    if (renterUserName != user.userName)
-        return [{text: W.homeOf, height: 2}, {text: renterUserName, height: 3}];
-    return [{text: W.yourHome, height: 4}, {text: `Rent ends in ${HomeUtil.describeDuration(rentEndTime - now)}`,
-        height: 2}];
+    return [{text: W.homeOf, height: 2}, {text: status.renterUserName, height: 3}];
 }
 
 export default HomeKioskLayoutUtil;

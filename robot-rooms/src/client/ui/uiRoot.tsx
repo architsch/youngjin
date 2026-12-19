@@ -35,6 +35,7 @@ import GeneratePetForm from "./components/form/generatePetForm";
 import PetZodiacForm from "./components/form/petZodiacForm";
 import SignInNeededForm from "./components/form/signInNeededForm";
 import RentHomeForm from "./components/form/rentHomeForm";
+import TerminateRentForm from "./components/form/terminateRentForm";
 import { FeatureFlag } from "../../shared/system/types/featureFlag";
 import useCloseGesture from "./util/closeGesture";
 import useShortcutKeyListener from "./util/shortcutKeyListener";
@@ -271,6 +272,9 @@ export default function UIRoot({ env, user }: UIRootProps)
                 </Popup>;
                 case "rentHome": return <Popup key={i} title="" showCloseButton={true}>
                     <RentHomeForm objectId={state.params.objectId}/>
+                </Popup>;
+                case "terminateRent": return <Popup key={i}>
+                    <TerminateRentForm objectId={state.params.objectId}/>
                 </Popup>;
             }
         })}

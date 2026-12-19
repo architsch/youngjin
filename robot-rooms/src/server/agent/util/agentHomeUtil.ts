@@ -4,6 +4,7 @@ import AddObjectSignal from "../../../shared/object/types/addObjectSignal";
 import { HomeRentOutcomeEnumMap } from "../../../shared/object/types/homeRentOutcome";
 import ZoneRentObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/zoneRentObjectTypeConfig";
 import RentHomeSignal from "../../../shared/object/types/rentHomeSignal";
+import TerminateRentSignal from "../../../shared/object/types/terminateRentSignal";
 import HomeUtil from "../../../shared/object/util/homeUtil";
 import ObjectAttachmentUtil from "../../../shared/object/util/objectAttachmentUtil";
 import ZoneRentStateUtil from "../../../shared/object/util/zoneRentStateUtil";
@@ -23,7 +24,7 @@ const GET_DOLLARS_NOTE = "collect_bill gets you dollars, and coming back gives y
 // keeps is that asking's own.
 const asking = new Set<string>();
 
-// Homes as an agent sees and rents them (see HomeUtil): each by its sign, the kiosk a person rents it at. The
+// Homes as an agent sees, rents and gives them up (see HomeUtil): each by its sign, the kiosk a person rents it at. The
 // asking goes by the signal a browser sends, so it passes the same checks (see HomeRentServerUtil); what those would
 // refuse is refused here first, saying why, but for what only the server can tell.
 const AgentHomeUtil =
@@ -121,10 +122,52 @@ const AgentHomeUtil =
             asking.delete(user.id);
         }
     },
+    // Ends the agent's rent of the home a sign of its room names, at once, for what is left of it.
+    terminate: async (ctx: AgentUserContext, signId: string): Promise<object> =>
+    {
+        const room = AgentRoomUtil.getCurrentRoom(ctx);
+        if (room == undefined)
+            return {error: "You aren't in a room."};
+        const sign = room.objectById[signId];
+        if (sign == undefined || !ZoneRentObjectTypeConfig.util.isKiosk(sign))
+            return {error: NO_SUCH_SIGN};
+        const user = ctx.user;
+        if (HomeUtil.getStatus(room, sign).renterUserName != user.userName)
+            return {error: "That home isn't yours: only your own rent can be ended (look marks your home with yours)."};
+        if (asking.has(user.id))
+            return {error: "You are asking at a sign already: wait for its answer."};
+
+        asking.add(user.id);
+        try
+        {
+            ctx.inbox.takeHomeRentAnswer();
+            if (!await AgentSignalUtil.send(ctx, "terminateRentSignal", new TerminateRentSignal(room.id, signId)))
+                return {error: "You asked at a sign a moment ago: wait a second, and ask again."};
+            const answer = ctx.inbox.takeHomeRentAnswer();
+            const {Terminated, Unavailable} = HomeRentOutcomeEnumMap;
+            switch (answer?.outcome)
+            {
+                case Terminated:
+                    return {ended: describeHome(room, user, room.objectById[signId] ?? sign, Date.now()),
+                        refund: answer?.dollars, dollars: getDollars(ctx),
+                        note: "Its restricted zones are no longer yours to build in, and what you built stays in them, "
+                            + "for whoever rents it next."};
+                case Unavailable:
+                    return {error: "It isn't your rent to end any more: look lists the homes as they are now."};
+                default:
+                    return {error: "It couldn't be ended, and your rent goes on. Try again later."};
+            }
+        }
+        finally
+        {
+            asking.delete(user.id);
+        }
+    },
 }
 
-// A home as its sign shows it to this user: whose it is, with how long their own rent has left; and what the sign's
-// button would cost them now, where it shows one, with how much later their rent would then end.
+// A home as its sign shows it to this user: whose it is, with how long their own rent has left and what ending it would
+// pay back; and what the sign's button would cost them now, where it shows one, with how much later their rent would then
+// end.
 function describeHome(room: Room, user: User, sign: AddObjectSignal, now: number): object
 {
     const status = HomeUtil.getStatus(room, sign);
@@ -141,6 +184,7 @@ function describeHome(room: Room, user: User, sign: AddObjectSignal, now: number
         rentedBy: (rented && !yours) ? status.renterUserName : undefined,
         yours: yours ? true : undefined,
         rentEndsIn: yours ? HomeUtil.describeDuration(status.rentEndTime - now) : undefined,
+        refund: yours ? HomeUtil.getRefund(status.paidFee, status.rentEndTime, now) : undefined,
         price: (offer != "none") ? HomeUtil.getPrice(status.monthlyFee, status.rentEndTime, now) : undefined,
         adds: (offer == "extend") ? HomeUtil.describeDuration(HomeUtil.getTimeAdded(status.rentEndTime, now)) : undefined,
     };

@@ -1,37 +1,46 @@
 /**
  * Integration tests: a rent kiosk in the browser (see @docs/gameplay/home.md) — what it says to whoever looks at it, laid
  * out on its board at any size (HomeKioskLayoutUtil); the server's clock, which a rent is counted down by
- * (ServerClockUtil); and the button it shows whoever comes near, and how a press of it asks (HomeRentUtil): what the
- * button offers at what price, and to whom, the popup it opens, what the kiosk offers, the one asking sent, and what the
- * answer does. What the server makes of an asking is home.test.ts's, and the wait for its answer shape-unlock.test.ts's.
+ * (ServerClockUtil); and the words and buttons it shows whoever comes near, and how a press of one asks (HomeRentUtil):
+ * when the renter's rent ends, what each button offers at what price or refund, and to whom, the popup it opens, what
+ * the kiosk offers, the one asking sent, and what the answer does. What the server makes of an asking is home.test.ts's, and the wait for its answer
+ * shape-unlock.test.ts's.
  */
 import { describe, it, expect, beforeEach, afterEach, vi, Mock } from "vitest";
 import fc from "fast-check";
 
 vi.mock("../../../src/client/app", () => ({ default: { getCurrentRoom: vi.fn(), getUser: vi.fn() } }));
-vi.mock("../../../src/client/networking/client/socketsClient", () => ({ default: { emitRentHomeSignal: vi.fn() } }));
+vi.mock("../../../src/client/networking/client/socketsClient", () => ({
+    default: { emitRentHomeSignal: vi.fn(), emitTerminateRentSignal: vi.fn() } }));
 
 import App from "../../../src/client/app";
 import ClientInventoryManager from "../../../src/client/inventory/clientInventoryManager";
-import HomeRentUtil, { EXTEND_RENT_NOTE, KIOSK_BUTTON_ID_PREFIX } from "../../../src/client/inventory/util/homeRentUtil";
+import HomeRentUtil, { EXTEND_RENT_NOTE, KIOSK_BUTTON_ID_PREFIX, KIOSK_TERMINATE_BUTTON_ID_PREFIX,
+    TERMINATION_UNAVAILABLE_MESSAGE } from "../../../src/client/inventory/util/homeRentUtil";
 import PurchaseWaitUtil from "../../../src/client/inventory/util/purchaseWaitUtil";
 import SocketsClient from "../../../src/client/networking/client/socketsClient";
 import HomeKioskLayoutUtil, { GAP, MARGIN } from "../../../src/client/object/util/homeKioskLayoutUtil";
 import LabelTextLayoutUtil from "../../../src/client/object/util/labelTextLayoutUtil";
-import { dollarsInFlightObservable, dollarsSpentObservable, inventoryObservable, notificationMessageObservable,
-    pendingPurchaseElementObservable, popupStateObservable } from "../../../src/client/system/clientObservables";
+import { dollarsInFlightObservable, dollarsSpentObservable, inventoryGainObservable, inventoryObservable,
+    notificationMessageObservable, pendingPurchaseElementObservable, popupStateObservable }
+    from "../../../src/client/system/clientObservables";
 import ServerClockUtil from "../../../src/client/system/util/serverClockUtil";
 import InventorySignal from "../../../src/shared/inventory/types/inventorySignal";
 import { InventoryItemTypeEnumMap } from "../../../src/shared/inventory/types/inventoryItemType";
+import EncodableByteString from "../../../src/shared/networking/types/encodableByteString";
 import AddObjectSignal from "../../../src/shared/object/types/addObjectSignal";
 import { HomeRentOutcomeEnumMap } from "../../../src/shared/object/types/homeRentOutcome";
 import HomeStatus from "../../../src/shared/object/types/homeStatus";
+import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
 import RentHomeResultSignal from "../../../src/shared/object/types/rentHomeResultSignal";
 import RentHomeSignal from "../../../src/shared/object/types/rentHomeSignal";
+import TerminateRentSignal from "../../../src/shared/object/types/terminateRentSignal";
 import HomeUtil, { HOME_SIGN_WORDS } from "../../../src/shared/object/util/homeUtil";
+import ZoneRentStateUtil from "../../../src/shared/object/util/zoneRentStateUtil";
 import Room from "../../../src/shared/room/types/room";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
-import { DEFAULT_HOME_RENT_DOLLARS, HOME_RENT_PERIOD_MS, HOUR_IN_MS } from "../../../src/shared/system/sharedConstants";
+import { DEFAULT_HOME_RENT_DOLLARS, HOME_RENT_PERIOD_MS, HOUR_IN_MS, MAX_HOME_RENT_DOLLARS }
+    from "../../../src/shared/system/sharedConstants";
 import User from "../../../src/shared/user/types/user";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 import { addHomeZone, addKiosk } from "../helpers/home";
@@ -52,9 +61,9 @@ const MEMBER = makeUser("a-member", UserTypeEnumMap.Member);
 const GUEST = makeUser("a-guest", UserTypeEnumMap.Guest);
 
 const status = (state: Partial<HomeStatus> = {}): HomeStatus => ({zoneName: "Home 1", exists: true, monthlyFee: FEE,
-    renterUserName: "", rentEndTime: 0, ...state});
+    renterUserName: "", rentEndTime: 0, paidFee: 0, ...state});
 // Rented by the member at NOW.
-const THEIRS = status({renterUserName: MEMBER.userName, rentEndTime: NOW + HOME_RENT_PERIOD_MS});
+const THEIRS = status({renterUserName: MEMBER.userName, rentEndTime: NOW + HOME_RENT_PERIOD_MS, paidFee: FEE});
 
 beforeEach(() => {
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -72,44 +81,32 @@ describe("what a kiosk says", () => {
     const BOARD = {x: 1.4, y: 0.9};
     // A string's width at a font size of 1: any that grows with it will do.
     const measure = (str: string) => Array.from(str).reduce((width, char) => width + ((char == " ") ? 0.25 : 0.5), 0);
-    const rows = (of: HomeStatus, user: User, now: number = NOW) =>
-        HomeKioskLayoutUtil.layOut(of, user, now, BOARD, measure).map(block => block.text);
+    const rows = (of: HomeStatus) => HomeKioskLayoutUtil.layOut(of, BOARD, measure).map(block => block.text);
 
-    it("offers a home nobody rents, to a guest as to anyone, in words alone", () => {
-        for (const user of [MEMBER, GUEST])
-            expect(rows(status(), user)).toEqual([HOME_SIGN_WORDS.forRent]);
+    it("offers a home nobody rents, in words alone", () => {
+        expect(rows(status())).toEqual([HOME_SIGN_WORDS.forRent]);
     });
 
-    it("names whoever rents a home that isn't the onlooker's", () => {
-        const someones = status({renterUserName: "Somebody", rentEndTime: NOW + HOME_RENT_PERIOD_MS});
-        for (const user of [MEMBER, GUEST])
-            expect(rows(someones, user)).toEqual([HOME_SIGN_WORDS.homeOf, "Somebody"]);
-    });
-
-    it("tells its renter the home is theirs and how long for, down to the rent's last second", () => {
-        for (const now of [NOW, NOW + A_DOLLAR_IN, THEIRS.rentEndTime - 1])
-        {
-            expect(rows(THEIRS, MEMBER, now)).toEqual([HOME_SIGN_WORDS.yourHome,
-                `Rent ends in ${HomeUtil.describeDuration(THEIRS.rentEndTime - now)}`]);
-        }
-        expect(rows(THEIRS, MEMBER, THEIRS.rentEndTime - 1)[1]).toBe("Rent ends in 0 sec");
+    it("names whoever rents a home, the same whoever looks at it, its renter too (whose bubble says when the rent "
+        + "ends)", () => {
+        expect(rows(status({renterUserName: "Somebody", rentEndTime: NOW + HOME_RENT_PERIOD_MS})))
+            .toEqual([HOME_SIGN_WORDS.homeOf, "Somebody"]);
+        expect(rows(THEIRS)).toEqual([HOME_SIGN_WORDS.homeOf, MEMBER.userName]);
     });
 
     it("says it rents nothing out where the room has no zone of the home it names", () => {
-        for (const user of [MEMBER, GUEST])
-            expect(rows(status({exists: false}), user)).toEqual([HOME_SIGN_WORDS.notForRent]);
+        expect(rows(status({exists: false}))).toEqual([HOME_SIGN_WORDS.notForRent]);
     });
 
     it("lays its rows out one under another inside its board with a margin to spare, each only as tall as its words, "
         + "close together in the board's middle, whatever size the board is and however long its renter's name", () => {
         const someones = (renterUserName: string) => status({renterUserName, rentEndTime: NOW + 1});
-        const anyState = fc.constantFrom<[HomeStatus, number]>([status(), NOW], [status({exists: false}), NOW],
-            [someones("Somebody"), NOW], [someones("Somebody With A Name Of Many Words"), NOW],
-            [someones("Supercalifragilisticexpialidocious"), NOW], [THEIRS, NOW], [THEIRS, NOW + A_DOLLAR_IN]);
+        const anyState = fc.constantFrom<HomeStatus>(status(), status({exists: false}), someones("Somebody"),
+            someones("Somebody With A Name Of Many Words"), someones("Supercalifragilisticexpialidocious"), THEIRS);
         // In hundredths, since the doubles fast-check draws crowd at their bounds.
         const anySide = fc.integer({min: 30, max: 400}).map(hundredths => hundredths / 100);
-        fc.assert(fc.property(anyState, anySide, anySide, ([of, now], x, y) => {
-            const blocks = HomeKioskLayoutUtil.layOut(of, MEMBER, now, {x, y}, measure);
+        fc.assert(fc.property(anyState, anySide, anySide, (of, x, y) => {
+            const blocks = HomeKioskLayoutUtil.layOut(of, {x, y}, measure);
             const margin = MARGIN * Math.min(x, y);
             const top = (i: number) => blocks[i].center.y + 0.5 * blocks[i].size.y;
             const bottom = (i: number) => blocks[i].center.y - 0.5 * blocks[i].size.y;
@@ -164,7 +161,9 @@ describe("a browser at a kiosk", () => {
     let theirs: AddObjectSignal;
     let someones: AddObjectSignal;
     let sent: RentHomeSignal[];
+    let terminations: TerminateRentSignal[];
     let spent: number[];
+    let gains: string[];
     let onRented: ReturnType<typeof vi.fn>;
 
     const actAs = (user: User) => (App.getUser as Mock).mockReturnValue(user);
@@ -172,6 +171,7 @@ describe("a browser at a kiosk", () => {
     const rent = (kiosk: AddObjectSignal, price: number) => HomeRentUtil.rent(kiosk.objectId, price, TILE, onRented as () => void);
     const answer = (kiosk: AddObjectSignal, outcome: number, dollars: number) =>
         HomeRentUtil.onRentHomeResultSignalReceived(new RentHomeResultSignal(kiosk.objectId, outcome, dollars));
+    const labels = (kiosk: AddObjectSignal) => HomeRentUtil.getButtons(kiosk.objectId).map(button => button.label);
 
     beforeEach(() => {
         vi.useFakeTimers({toFake: ["Date"]});
@@ -189,10 +189,15 @@ describe("a browser at a kiosk", () => {
         actAs(MEMBER);
 
         sent = [];
+        terminations = [];
         spent = [];
+        gains = [];
         onRented = vi.fn();
         vi.mocked(SocketsClient.emitRentHomeSignal).mockImplementation((signal: RentHomeSignal) => { sent.push(signal); });
+        vi.mocked(SocketsClient.emitTerminateRentSignal).mockImplementation(
+            (signal: TerminateRentSignal) => { terminations.push(signal); });
         dollarsSpentObservable.addListener("test", dollars => { spent.push(dollars); });
+        inventoryGainObservable.addListener("test", itemType => { gains.push(itemType); });
         hold(2 * FEE);
         popupStateObservable.set({popupType: "none"});
         notificationMessageObservable.set(null);
@@ -204,59 +209,130 @@ describe("a browser at a kiosk", () => {
         for (const kiosk of [forRent, theirs, someones])
             answer(kiosk, HomeRentOutcomeEnumMap.Failed, 0);
         dollarsSpentObservable.removeListener("test");
+        inventoryGainObservable.removeListener("test");
         inventoryObservable.set({});
         dollarsInFlightObservable.set(0);
         vi.mocked(SocketsClient.emitRentHomeSignal).mockReset();
+        vi.mocked(SocketsClient.emitTerminateRentSignal).mockReset();
         vi.useRealTimers();
     });
 
-    describe("the button it shows whoever comes near", () => {
-        it("rents a home nobody rents, for the whole fee, and pressed asks whether to", () => {
-            const button = HomeRentUtil.getButton(forRent.objectId);
-            expect(button).toEqual({id: `${KIOSK_BUTTON_ID_PREFIX}${forRent.objectId}`, label: HOME_SIGN_WORDS.rentButton,
-                dollars: FEE, disabled: false, onClick: expect.any(Function)});
-            button!.onClick();
+    describe("the buttons it shows whoever comes near", () => {
+        it("rent a home nobody rents, for the whole fee, and pressed ask whether to", () => {
+            const buttons = HomeRentUtil.getButtons(forRent.objectId);
+            expect(buttons).toEqual([{id: `${KIOSK_BUTTON_ID_PREFIX}${forRent.objectId}`,
+                label: HOME_SIGN_WORDS.rentButton, dollars: FEE, disabled: false, onClick: expect.any(Function)}]);
+            buttons[0].onClick();
             expect(popupStateObservable.peek()).toEqual({popupType: "rentHome", params: {objectId: forRent.objectId}});
             expect(sent).toEqual([]);
         });
 
-        it("shows, but can't be pressed by, a member with fewer dollars than its price", () => {
+        it("show, but can't be pressed by, a member with fewer dollars than its price", () => {
             hold(FEE - 1);
-            expect(HomeRentUtil.getButton(forRent.objectId)).toMatchObject({label: HOME_SIGN_WORDS.rentButton, dollars: FEE,
-                disabled: true});
+            expect(HomeRentUtil.getButtons(forRent.objectId)).toMatchObject([{label: HOME_SIGN_WORDS.rentButton,
+                dollars: FEE, disabled: true}]);
             hold(FEE);
-            expect(HomeRentUtil.getButton(forRent.objectId)!.disabled).toBe(false);
+            expect(HomeRentUtil.getButtons(forRent.objectId)[0].disabled).toBe(false);
         });
 
         it("can be pressed by a guest whatever they hold, who is then told to sign in", () => {
             actAs(GUEST);
             hold(0);
-            const button = HomeRentUtil.getButton(forRent.objectId)!;
+            const [button] = HomeRentUtil.getButtons(forRent.objectId);
             expect(button.disabled).toBe(false);
             button.onClick();
             expect(popupStateObservable.peek()).toEqual({popupType: "signInNeeded",
                 params: {message: "You must sign-in to rent a home"}});
         });
 
-        it("extends its renter's rent only from the moment that costs a dollar, at the price by the server's clock", () => {
-            expect(HomeRentUtil.getButton(theirs.objectId)).toBeUndefined();
-            ServerClockUtil.sync(NOW + A_DOLLAR_IN - 1);
-            expect(HomeRentUtil.getButton(theirs.objectId)).toBeUndefined();
-            ServerClockUtil.sync(NOW + A_DOLLAR_IN);
-            const price = HomeUtil.getPrice(FEE, NOW + HOME_RENT_PERIOD_MS, NOW + A_DOLLAR_IN);
-            expect(HomeRentUtil.getButton(theirs.objectId)).toMatchObject({label: HOME_SIGN_WORDS.extendButton,
-                dollars: price, disabled: false, note: EXTEND_RENT_NOTE});
-            hold(price - 1);
-            expect(HomeRentUtil.getButton(theirs.objectId)!.disabled).toBe(true);
+        it("end their renter's rent, for what is left of it by the server's clock, shown as a gain, pressed whatever "
+            + "they hold, and pressed ask whether to", () => {
+            for (const now of [NOW, NOW + A_DOLLAR_IN, NOW + HOME_RENT_PERIOD_MS - 1])
+            {
+                ServerClockUtil.sync(now);
+                const refund = HomeUtil.getRefund(FEE, NOW + HOME_RENT_PERIOD_MS, now);
+                expect(HomeRentUtil.getRefund(theirs.objectId)).toBe(refund);
+                expect(HomeRentUtil.getButtons(theirs.objectId)[0]).toEqual({
+                    id: `${KIOSK_TERMINATE_BUTTON_ID_PREFIX}${theirs.objectId}`, label: HOME_SIGN_WORDS.terminateButton,
+                    dollars: refund, gain: true, disabled: false, onClick: expect.any(Function)});
+            }
+            hold(0);
+            const [button] = HomeRentUtil.getButtons(theirs.objectId);
+            expect(button.disabled).toBe(false);
+            button.onClick();
+            expect(popupStateObservable.peek()).toEqual({popupType: "terminateRent", params: {objectId: theirs.objectId}});
+            expect(terminations).toEqual([]);
         });
 
-        it("is none at someone else's home, at a kiosk whose home the room has no zone of, nor at one that is gone", () => {
+        it("pay back at the fee the rent was paid at, whatever the kiosk asks by now", () => {
+            // As the browser takes in an admin's new fee.
+            const stored = theirs.metadata[ObjectMetadataKeyEnumMap.ZoneRent].str;
+            theirs.metadata[ObjectMetadataKeyEnumMap.ZoneRent] = new EncodableByteString(ZoneRentStateUtil.merge(
+                ZoneRentStateUtil.encodeTerms("Home 2", MAX_HOME_RENT_DOLLARS), stored));
+            ServerClockUtil.sync(NOW + A_DOLLAR_IN);
+            expect(HomeRentUtil.getRefund(theirs.objectId)).toBe(
+                HomeUtil.getRefund(FEE, NOW + HOME_RENT_PERIOD_MS, NOW + A_DOLLAR_IN));
+        });
+
+        it("extend their renter's rent only from the moment that costs a dollar, at the price by the server's clock, "
+            + "under the one that ends it, with small print that shows with it alone", () => {
+            const {terminateButton, extendButton} = HOME_SIGN_WORDS;
+            const notes = () => HomeRentUtil.getButtons(theirs.objectId).map(button => button.note);
+            expect(labels(theirs)).toEqual([terminateButton]);
+            ServerClockUtil.sync(NOW + A_DOLLAR_IN - 1);
+            expect(labels(theirs)).toEqual([terminateButton]);
+            expect(notes()).toEqual([undefined]);
+            ServerClockUtil.sync(NOW + A_DOLLAR_IN);
+            const price = HomeUtil.getPrice(FEE, NOW + HOME_RENT_PERIOD_MS, NOW + A_DOLLAR_IN);
+            expect(labels(theirs)).toEqual([terminateButton, extendButton]);
+            expect(HomeRentUtil.getButtons(theirs.objectId)[1]).toMatchObject({label: extendButton, dollars: price,
+                disabled: false});
+            expect(notes()).toEqual([undefined, EXTEND_RENT_NOTE]);
+            hold(price - 1);
+            expect(HomeRentUtil.getButtons(theirs.objectId).map(button => button.disabled)).toEqual([false, true]);
+            expect(notes()).toEqual([undefined, EXTEND_RENT_NOTE]);
+        });
+
+        it("are none at someone else's home, at a kiosk whose home the room has no zone of, nor at one that is gone", () => {
             const nowhere = addKiosk(room, {zoneName: "Home 9"});
             for (const user of [MEMBER, GUEST])
             {
                 actAs(user);
                 for (const objectId of [someones.objectId, nowhere.objectId, "nothing-by-this-id"])
-                    expect(HomeRentUtil.getButton(objectId)).toBeUndefined();
+                {
+                    expect(HomeRentUtil.getButtons(objectId)).toEqual([]);
+                    expect(HomeRentUtil.getRefund(objectId)).toBeUndefined();
+                }
+            }
+            actAs(GUEST);
+            expect(HomeRentUtil.getButtons(theirs.objectId)).toEqual([]);
+        });
+    });
+
+    describe("the words it shows whoever comes near", () => {
+        it("tell its renter, with the button that ends the rent, how long their rent has left by the server's clock, "
+            + "down to the rent's last second", () => {
+            const rentEndTime = NOW + HOME_RENT_PERIOD_MS;
+            for (const now of [NOW, NOW + A_DOLLAR_IN, rentEndTime - 1])
+            {
+                ServerClockUtil.sync(now);
+                expect(HomeRentUtil.getWords(theirs.objectId))
+                    .toBe(`Rent ends in ${HomeUtil.describeDuration(rentEndTime - now)}`);
+                expect(HomeRentUtil.getButtons(theirs.objectId)[0].label).toBe(HOME_SIGN_WORDS.terminateButton);
+            }
+            expect(HomeRentUtil.getWords(theirs.objectId)).toBe("Rent ends in 0 sec");
+        });
+
+        it("are none for anyone else, nor at a home for rent, at one the room has no zone of, or at a kiosk that is gone",
+            () => {
+            const nowhere = addKiosk(room, {zoneName: "Home 9"});
+            for (const user of [MEMBER, GUEST, makeUser("another-member", UserTypeEnumMap.Member)])
+            {
+                actAs(user);
+                for (const objectId of [forRent.objectId, someones.objectId, nowhere.objectId, "nothing-by-this-id"])
+                    expect(HomeRentUtil.getWords(objectId)).toBe("");
+                if (user != MEMBER)
+                    expect(HomeRentUtil.getWords(theirs.objectId)).toBe("");
             }
         });
     });
@@ -365,7 +441,9 @@ describe("a browser at a kiosk", () => {
         });
 
         it("says why, each refusal in words of its own, spends nothing and lets the user try again", () => {
-            const refusals = Object.values(HomeRentOutcomeEnumMap).filter(outcome => outcome != HomeRentOutcomeEnumMap.Rented);
+            const {Rented, Terminated} = HomeRentOutcomeEnumMap;
+            const refusals = Object.values(HomeRentOutcomeEnumMap).filter(outcome => outcome != Rented
+                && outcome != Terminated);
             const said: string[] = [];
             for (const outcome of refusals)
             {
@@ -400,6 +478,74 @@ describe("a browser at a kiosk", () => {
             answer(forRent, HomeRentOutcomeEnumMap.Rented, FEE);
             expect(spent).toEqual([FEE]);
             expect(onRented).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    describe("ending the rent", () => {
+        const ENDING_TILE = "terminateRentButton";
+        let onTerminated: ReturnType<typeof vi.fn>;
+        const terminate = (kiosk: AddObjectSignal) =>
+            HomeRentUtil.terminate(kiosk.objectId, ENDING_TILE, onTerminated as () => void);
+
+        beforeEach(() => {
+            onTerminated = vi.fn();
+        });
+
+        it("asks the server once, with its room and the kiosk, however often it is pressed meanwhile, and shows the "
+            + "wait on what was pressed", () => {
+            terminate(theirs);
+            terminate(theirs);
+            rent(forRent, FEE);
+            expect(terminations.map(signal => ({...signal}))).toEqual([{roomID: ROOM_ID, objectId: theirs.objectId}]);
+            expect(sent).toEqual([]);
+            expect(pendingPurchaseElementObservable.peek()).toBe(ENDING_TILE);
+            expect(onTerminated).not.toHaveBeenCalled();
+        });
+
+        it("asks nothing at a home that isn't the user's, nor in no room", () => {
+            terminate(forRent);
+            terminate(someones);
+            (App.getCurrentRoom as Mock).mockReturnValue(undefined);
+            terminate(theirs);
+            expect(terminations).toEqual([]);
+            expect(pendingPurchaseElementObservable.peek()).toBeNull();
+        });
+
+        it("shows what was paid back as a gain, nothing as spent, and goes on, once the server says the rent has ended",
+            () => {
+            terminate(theirs);
+            answer(theirs, HomeRentOutcomeEnumMap.Terminated, FEE - 1);
+            expect(gains).toEqual([DOLLAR]);
+            expect(spent).toEqual([]);
+            expect(onTerminated).toHaveBeenCalledTimes(1);
+            expect(pendingPurchaseElementObservable.peek()).toBeNull();
+            expect(notificationMessageObservable.peek()).toBeNull();
+        });
+
+        it("shows no gain where nothing was left to pay back", () => {
+            terminate(theirs);
+            answer(theirs, HomeRentOutcomeEnumMap.Terminated, 0);
+            expect(gains).toEqual([]);
+            expect(onTerminated).toHaveBeenCalledTimes(1);
+        });
+
+        it("says why it was refused, each time in words of its own, and goes on with nothing paid back", () => {
+            const {Unavailable, Failed} = HomeRentOutcomeEnumMap;
+            const said: string[] = [];
+            for (const outcome of [Unavailable, Failed])
+            {
+                notificationMessageObservable.set(null);
+                terminate(theirs);
+                answer(theirs, outcome, 0);
+                said.push(notificationMessageObservable.peek()!);
+                expect(pendingPurchaseElementObservable.peek()).toBeNull();
+            }
+            expect(said[0]).toBe(TERMINATION_UNAVAILABLE_MESSAGE);
+            expect(new Set(said).size).toBe(2);
+            expect(said.every(message => message.length > 0)).toBe(true);
+            expect(terminations).toHaveLength(2);
+            expect(onTerminated).not.toHaveBeenCalled();
+            expect(gains).toEqual([]);
         });
     });
 });

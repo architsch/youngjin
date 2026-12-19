@@ -10,4 +10,7 @@ export default interface ZoneRentState
     renterUserName: string;
     // When the rent runs out, as Date.now() counts. 0 while there is none.
     rentEndTime: number;
+    // The monthly fee the rent was paid at, which what is left of it is paid back at (see HomeUtil.getRefund), whatever
+    // the kiosk asks since. 0 while there is none.
+    paidFee: number;
 }

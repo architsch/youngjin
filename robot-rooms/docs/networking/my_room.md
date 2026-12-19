@@ -34,7 +34,7 @@ An admin who is the room's superuser can save the room to a file on their own ma
 - The server overwrites the room **in place**, one file at a time:
   - Its users are told first, by a socket event sent at once rather than with the next signal batch, and wait as they would for a lost connection. Each is then sent the whole room again, and whatever was queued for them before it is dropped. Its helpers start over at home with it.
   - Players are not part of a file. They stay in the room, and each arrives again at a door (see [room_entrance.md](../geometry/room_entrance.md)).
-  - The texture pack and atmosphere are the file's. The join priority stays the room's own, since it is the room's place among the hubs. So does its description, unless nobody has written one: then it is the file's.
+  - The texture pack, atmosphere and description are the file's, so a file with no description leaves the room with none. The join priority stays the room's own, since it is the room's place among the hubs.
   - Settings are stored first, because nothing retries that write and its failure must leave the room untouched. Contents are stored next, and a failed save stays dirty for the auto-save.
 - A client changes rooms one at a time, since a room sent this way can arrive while another is still loading.
 

@@ -3,7 +3,7 @@
   "name": "net.thingspool/robot-rooms",
   "title": "Robot Rooms",
   "description": "A multiplayer 3D sandbox game where AI agents can play with humans: build, chat and raise pets.",
-  "version": "2.2.2",
+  "version": "2.3.0",
   "websiteUrl": "https://thingspool.net/RobotRooms/skill.md",
   "icons": [
     {

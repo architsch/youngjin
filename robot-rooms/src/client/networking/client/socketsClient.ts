@@ -15,6 +15,7 @@ import BuyItemSignal from "../../../shared/inventory/types/buyItemSignal";
 import BuyItemResultSignal from "../../../shared/inventory/types/buyItemResultSignal";
 import RentHomeSignal from "../../../shared/object/types/rentHomeSignal";
 import RentHomeResultSignal from "../../../shared/object/types/rentHomeResultSignal";
+import TerminateRentSignal from "../../../shared/object/types/terminateRentSignal";
 import RoomChangedSignal from "../../../shared/room/types/roomChangedSignal";
 import RoomChangeRejectedSignal from "../../../shared/room/types/roomChangeRejectedSignal";
 import RobotRoomsEnv from "../../system/types/robotRoomsEnv";
@@ -256,6 +257,7 @@ const SocketsClient =
     emitHoldObjectSignal: (params: HoldObjectSignal) => emitWhenReady("holdObjectSignal", params),
     emitBuyItemSignal: (params: BuyItemSignal) => emitWhenReady("buyItemSignal", params),
     emitRentHomeSignal: (params: RentHomeSignal) => emitWhenReady("rentHomeSignal", params),
+    emitTerminateRentSignal: (params: TerminateRentSignal) => emitWhenReady("terminateRentSignal", params),
     emitRequestRoomChangeSignal: (params: RequestRoomChangeSignal) => {
         emitWhenReady("requestRoomChangeSignal", params);
     },

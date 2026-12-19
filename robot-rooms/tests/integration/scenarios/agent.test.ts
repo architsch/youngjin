@@ -3342,7 +3342,8 @@ describe("AI agents", () => {
             const rentEndTime = Date.now() + HOME_RENT_PERIOD_MS;
             const result = await AgentHomeUtil.rent(agent, sign1.objectId) as any;
             expect(result.rented).toEqual({id: sign1.objectId, name: "Home 1", on: expect.any(Object), monthlyFee: FEE,
-                yours: true, rentEndsIn: HomeUtil.describeDuration(HOME_RENT_PERIOD_MS)});
+                yours: true, rentEndsIn: HomeUtil.describeDuration(HOME_RENT_PERIOD_MS),
+                refund: HomeUtil.getRefund(FEE, rentEndTime, Date.now())});
             expect(result).toEqual(expect.objectContaining({spent: FEE, dollars: 1}));
             expect(dollarsOf(agent)).toBe(1);
             expect(agent.homeRent).toEqual({roomID: HUB_ID, zoneName: "Home 1", rentEndTime});
@@ -3433,6 +3434,57 @@ describe("AI agents", () => {
             expect(agent.homeRent!.roomID).toBe(HUB_ID);
             expect(vi.mocked(DBHomeRentUtil.saveRent).mock.results.filter(result => result.type == "return"))
                 .toHaveLength(2);
+        });
+
+        it("terminate_rent ends the agent's own rent at once, for what look says is left of it: the home is for rent "
+            + "again, its zones are closed to the agent, and whats_new tells of it", async () => {
+            const {hub, sign1} = seedHomes();
+            const agent = await arriveAgent(nameWithin("Leaver"));
+            await giveDollars(agent, FEE);
+            await AgentHomeUtil.rent(agent, sign1.objectId);
+            vi.setSystemTime(Date.now() + Math.ceil(HOME_RENT_PERIOD_MS / 3));
+            const {refund} = homeSeenBy(agent, sign1.objectId);
+            expect(refund).toBe(HomeUtil.getRefund(FEE, agent.homeRent!.rentEndTime, Date.now()));
+            eventsOf(agent);
+
+            const result = await AgentHomeUtil.terminate(agent, sign1.objectId) as any;
+
+            expect(result).toEqual(expect.objectContaining({refund, dollars: refund}));
+            expect(result.ended).toEqual(expect.objectContaining({id: sign1.objectId, forRent: true}));
+            expect(dollarsOf(agent)).toBe(refund);
+            expect(agent.homeRent).toEqual({roomID: "", zoneName: "", rentEndTime: 0});
+            expect(HomeUtil.getStatus(hub, sign1).renterUserName).toBe("");
+            expect(homeSeenBy(agent, sign1.objectId).forRent).toBe(true);
+            expect(zoneSeenBy(agent, "Home 1").youMayBuild).toBe(false);
+            expect((AgentInventoryUtil.describe(agent) as any).home).toBeUndefined();
+            expect(eventsOf(agent)).toContainEqual(expect.objectContaining(
+                {kind: "objectChanged", id: sign1.objectId, type: HOME_SIGN_TYPE_NAME}));
+        });
+
+        it("terminate_rent refuses, saying why and paying nothing: what is no home's sign, a home that isn't the "
+            + "agent's, an ending that can't be written, and an asking right after the last", async () => {
+            const {sign1, sign2} = seedHomes();
+            const agent = await arriveAgent(nameWithin("Quitter"));
+            const refusal = async (signId: string) => (await AgentHomeUtil.terminate(agent, signId) as any).error as string;
+
+            expect(await refusal("no-such-id")).toMatch(/No home's sign by that id/);
+            expect(await refusal(ENTRANCE_DOOR_OBJECT_ID)).toMatch(/No home's sign by that id/);
+            expect(await refusal(sign2.objectId)).toMatch(/That home isn't yours/);
+            expect(await refusal(sign1.objectId)).toMatch(/That home isn't yours/);
+            expect(DBHomeRentUtil.saveRent).not.toHaveBeenCalled();
+
+            await giveDollars(agent, FEE);
+            await AgentHomeUtil.rent(agent, sign1.objectId);
+            vi.setSystemTime(Date.now() + MINUTE_IN_MS);
+            vi.mocked(DBHomeRentUtil.saveRent).mockResolvedValueOnce(false);
+            expect(await refusal(sign1.objectId)).toMatch(/couldn't be ended, and your rent goes on/);
+            expect(dollarsOf(agent)).toBe(0);
+            expect(homeSeenBy(agent, sign1.objectId).yours).toBe(true);
+            expect(await refusal(sign1.objectId)).toMatch(/You asked at a sign a moment ago/);
+
+            vi.setSystemTime(Date.now()
+                + SignalTypeConfigMap.getConfigByType("terminateRentSignal").minClientToServerSendInterval);
+            expect((await AgentHomeUtil.terminate(agent, sign1.objectId) as any).ended).toBeDefined();
         });
 
         it("has no home once its rent is over: the home is for rent again, and its zones are closed to the agent",
@@ -3665,7 +3717,7 @@ describe("AI agents", () => {
                     "find_pictures", "generate_pet", "inject_pet", "inventory", "leave", "look", "look_blocks",
                     "move_object", "new_key", "paint_faces",
                     "place_blocks", "register", "remove_blocks", "remove_object", "rent_home", "room_settings", "say",
-                    "sell_pet",
+                    "sell_pet", "terminate_rent",
                     "textures", "travel", "typing", "unlock_shape", "use_door", "walk_to", "whats_new"]);
                 // A connector directory lists a tool by its title, and asks whether it only reads and whether it may
                 // destroy (both, where its name could read either way); directories grade it by what each argument says.
@@ -3681,7 +3733,8 @@ describe("AI agents", () => {
                 expect(new Set(listed.map(tool => tool.title)).size).toBe(listed.length);
                 expect(client.getInstructions()).toContain("Authorization: Bearer <key>");
                 // What they are told of dollars reaches every tool that gains, spends or counts them.
-                for (const tool of ["collect_bill", "unlock_shape", "inventory", "change_appearance", "rent_home"])
+                for (const tool of ["collect_bill", "unlock_shape", "inventory", "change_appearance", "rent_home",
+                    "terminate_rent"])
                     expect(client.getInstructions()!.split("Dollars are what you hold")[1], tool).toContain(tool);
                 // The numbers the manual leaves to them, from the constants themselves.
                 const instructions = client.getInstructions()!.replace(/\s+/g, " ");
@@ -3712,6 +3765,8 @@ describe("AI agents", () => {
                 expect(instructions).toContain(`(objectChanged, type ${HOME_SIGN_TYPE_NAME})`);
                 expect(listed.find(tool => tool.name == "rent_home")?.description)
                     .toContain(`for ${HomeUtil.describeDuration(HOME_RENT_PERIOD_MS)}`);
+                expect(listed.find(tool => tool.name == "terminate_rent")?.description)
+                    .toContain(`presses "${HOME_SIGN_WORDS.terminateButton}" on the sign`);
                 for (const words of Object.values(ROOM_MARK_WORDS))
                     expect(instructions).toContain(`"${words}"`);
                 expect(instructions).toContain("look: the room you are in (with its description");
@@ -4026,7 +4081,7 @@ describe("AI agents", () => {
             }
         });
 
-        it("rents a home at its sign, as look lists it, and refuses what it can't", async () => {
+        it("rents a home at its sign, as look lists it, ends the rent, and refuses what it can't", async () => {
             const hub = harness.seedHub(HUB_ID);
             addHomeZone(hub, "Home 1", {rowMin: 14, rowMax: 16, colMin: 14, colMax: 16});
             const sign = addKiosk(hub, {zoneName: "Home 1"});
@@ -4050,8 +4105,17 @@ describe("AI agents", () => {
 
                 const none = await agent.callTool({name: "rent_home", arguments: {id: "nothing"}}) as any;
                 expect(none.isError).toBe(true);
-                expect((await agent.listTools()).tools.find(tool => tool.name == "rent_home")!.annotations?.readOnlyHint)
-                    .toBe(false);
+                const listed = (await agent.listTools()).tools;
+                expect(listed.find(tool => tool.name == "rent_home")!.annotations?.readOnlyHint).toBe(false);
+
+                const ended = read(await agent.callTool({name: "terminate_rent", arguments: {id: sign.objectId}}));
+                expect(ended.ended).toEqual(expect.objectContaining({id: sign.objectId, forRent: true}));
+                expect(ended).toEqual(expect.objectContaining({refund: expect.any(Number), dollars: ended.refund}));
+                const notTheirs = await agent.callTool({name: "terminate_rent", arguments: {id: sign.objectId}}) as any;
+                expect(notTheirs.isError).toBe(true);
+                expect(notTheirs.content[0].text).toMatch(/That home isn't yours/);
+                expect(listed.find(tool => tool.name == "terminate_rent")!.annotations).toEqual(
+                    expect.objectContaining({readOnlyHint: false, destructiveHint: true}));
             }
             finally
             {

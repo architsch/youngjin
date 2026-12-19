@@ -1,3 +1,4 @@
+import NumUtil from "../../math/util/numUtil";
 import EncodableByteString from "../../networking/types/encodableByteString";
 import Room from "../../room/types/room";
 import { DAY_IN_MS, HOME_RENT_PERIOD_MS, HOUR_IN_MS, MINUTE_IN_MS } from "../../system/sharedConstants";
@@ -11,10 +12,10 @@ import VolumeObjectTypeConfig from "../types/objectTypeConfig/volumeObjectTypeCo
 import ZoneRentObjectTypeConfig from "../types/objectTypeConfig/zoneRentObjectTypeConfig";
 import ZoneRentStateUtil from "./zoneRentStateUtil";
 
-// What a kiosk's sign and its button say (see HomeKioskLayoutUtil, HomeRentUtil), which guides, pets and agents quote to
+// What a kiosk's sign and its buttons say (see HomeKioskLayoutUtil, HomeRentUtil), which guides, pets and agents quote to
 // say what to look for.
-export const HOME_SIGN_WORDS = {forRent: "Rent this Home!", rentButton: "Rent", homeOf: "Home of", yourHome: "Your Home",
-    extendButton: "Extend Rent", notForRent: "Not for Rent"};
+export const HOME_SIGN_WORDS = {forRent: "Rent this Home!", rentButton: "Rent", homeOf: "Home of",
+    extendButton: "Extend Rent", terminateButton: "Terminate Rent", notForRent: "Not for Rent"};
 
 // Homes (see @docs/gameplay/home.md): all of a room's restricted zones of one name, which a user rents at a kiosk that
 // names them. The rent belongs to the home: every kiosk that names it shows the one rent, whichever of them keeps it.
@@ -27,7 +28,7 @@ const HomeUtil =
         const {zoneName, monthlyFee} = ZoneRentStateUtil.getObjectState(kiosk);
         const rent = ZoneRentStateUtil.getObjectState(HomeUtil.findRentKeeper(room, kiosk) ?? kiosk);
         return {zoneName, exists: HomeUtil.getZones(room, zoneName).length > 0, monthlyFee,
-            renterUserName: rent.renterUserName, rentEndTime: rent.rentEndTime};
+            renterUserName: rent.renterUserName, rentEndTime: rent.rentEndTime, paidFee: rent.paidFee};
     },
     // The kiosk that keeps the rent of the home a kiosk names: of several that keep one (one of them put back by an undo,
     // say), the one whose rent ends last. Undefined while nobody rents it.
@@ -87,6 +88,13 @@ const HomeUtil =
     getPrice: (monthlyFee: number, rentEndTime: number, now: number): number =>
     {
         return Math.floor(monthlyFee * HomeUtil.getTimeAdded(rentEndTime, now) / HOME_RENT_PERIOD_MS);
+    },
+    // What ending a rent now pays back: the fee it was paid at, by the share of a period still left of it, in whole
+    // dollars. Rounded down, so that it is less than the rent cost once any of it has gone by: renting and ending a rent
+    // over and over never pays.
+    getRefund: (paidFee: number, rentEndTime: number, now: number): number =>
+    {
+        return Math.floor(paidFee * NumUtil.clampInRange(rentEndTime - now, 0, HOME_RENT_PERIOD_MS) / HOME_RENT_PERIOD_MS);
     },
     // A stretch of time in the largest unit it fills, to the nearest whole one: a period just paid for reads as a whole
     // period, though an instant of it has passed.

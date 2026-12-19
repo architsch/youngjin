@@ -29,6 +29,7 @@ import HelperAgentUtil from "../../agent/util/helperAgentUtil";
 import SetObjectPathSignal from "../../../shared/object/types/setObjectPathSignal";
 import InjectPetSignal from "../../../shared/object/types/injectPetSignal";
 import RentHomeSignal from "../../../shared/object/types/rentHomeSignal";
+import TerminateRentSignal from "../../../shared/object/types/terminateRentSignal";
 import HomeRentServerUtil from "../../object/util/homeRentServerUtil";
 import PetServerUtil from "../../object/util/petServerUtil";
 import PetPathServerUtil from "../../object/util/petPathServerUtil";
@@ -178,6 +179,12 @@ const handlers: {[signalType: string]: (ctx: UserContext, bufferState: BufferSta
     rentHomeSignal: async (ctx, bufferState) => {
         IdleDepartureUtil.noteAction(ctx);
         await HomeRentServerUtil.onRentHomeSignalReceived(ctx, RentHomeSignal.decode(bufferState) as RentHomeSignal);
+        return true;
+    },
+    terminateRentSignal: async (ctx, bufferState) => {
+        IdleDepartureUtil.noteAction(ctx);
+        await HomeRentServerUtil.onTerminateRentSignalReceived(ctx,
+            TerminateRentSignal.decode(bufferState) as TerminateRentSignal);
         return true;
     },
     setObjectPathSignal: (ctx, bufferState) => {

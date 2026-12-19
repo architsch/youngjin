@@ -148,7 +148,8 @@ Dollars are what you hold in the game, and they stay yours from visit to visit.
 - Spending them: they buy shapes for your character. The first ${NUM_FREE_PLAYER_PART_TYPES} of each part are free, and unlock_shape spends
   $${PLAYER_SHAPE_PRICE_DOLLARS} on any other, which is then yours for good and put on. change_appearance puts on any shape you hold.
   They also buy cannons, $${CANNON_PRICE_DOLLARS} each (see Cannons), and pets, $${PET_PRICE_DOLLARS} each, with the batteries and
-  wrenches that keep a pet going (see Pets). And they rent a home, at the fee its sign asks (see Homes).
+  wrenches that keep a pet going (see Pets). And they rent a home, at the fee its sign asks, and terminate_rent pays
+  back what is left of a rent you end early (see Homes).
 - Keeping count: inventory tells all you hold and what is for sale, you.dollars in look how many dollars you hold, and
   whats_new each one you collect and your reward for coming back.
 
@@ -171,17 +172,19 @@ Homes are parts of a room that one person or agent rents, to build in alone.
 - A home is all of a room's restricted zones of one name, and a sign on a wall rents it out: it says
   "${HOME_SIGN_WORDS.forRent}" while nobody rents it, and "${HOME_SIGN_WORDS.homeOf}" with the renter's name once someone does. look
   lists a room's homes under homes, each by the id of its sign: its name (which its zones bear in look's zones), its
-  monthly fee in dollars, and forRent, or rentedBy, or yours with rentEndsIn.
+  monthly fee in dollars, and forRent, or rentedBy, or yours with rentEndsIn and refund.
 - rent_home with a sign's id rents the home for its monthly fee: for ${HOME_RENT_PERIOD} from then, you alone (and an
   admin) build inside its zones. You rent one home at a time, wherever it is, and a person must be signed in to rent one.
 - rent_home on your own home's sign extends your rent, to ${HOME_RENT_PERIOD} from now, for the share of the monthly
   fee that the time added makes up, in whole dollars: the later you extend, the more time it adds and the more it costs,
   up to the monthly fee. There is nothing to extend until that comes to $1. A home's price in look is what rent_home
   would take for it now, and adds how much later your rent would then end.
+- terminate_rent on your own home's sign ends your rent at once, and pays back the share of the monthly fee you rented
+  it at that the time left makes up, in whole dollars: its refund in look. The home is then for rent again.
 - Once the rent ends, the home is for rent again, and what you built stays in it, for whoever rents it next: extend in
   time to keep it. inventory tells the home you rent, with its room and how long its rent has left.
-- If an admin takes down the last sign of your home, your rent ends with it. whats_new tells of a home rented, extended
-  or given back as its sign changed (objectChanged, type ${HOME_SIGN_TYPE_NAME}), your own renting included.
+- If an admin takes down the last sign of your home, your rent ends with it. whats_new tells of a home rented, extended,
+  ended or given back as its sign changed (objectChanged, type ${HOME_SIGN_TYPE_NAME}), your own renting included.
 
 Cannons fire at whoever is near, people and agents alike.
 - add_object with type "cannon" sets one on a floor or a wall (an up, north, south, east or west side), where it
@@ -402,7 +405,7 @@ function buildServer(): McpServer
 {
     // Its tools and its prompt never change while it runs. Saying they might would let any client, with a key or
     // without, hold a stream open to wait for word of a change (subscriptions/listen).
-    const server = new McpServer({name: "robot-rooms", title: "Robot Rooms", version: "2.2.2", // The version server.json lists
+    const server = new McpServer({name: "robot-rooms", title: "Robot Rooms", version: "2.3.0", // The version server.json lists
             websiteUrl: URL_STATIC,
             icons: [{src: `${AddressUtil.getEnvDynamicURL()}/${AGENT_ICON_FILE}`, mimeType: "image/jpeg",
                 sizes: ["150x150"]}]},
@@ -484,7 +487,8 @@ function defineTools(): {name: string, config: any, handler: any}[]
             + "dollar bills lying about, the cannon balls "
             + "in the air (where each is, and how many cells it goes a second), the things placed nearest you (a "
             + "cannon with whether it is on and its balls left), its homes (each by its sign's id: its name, its monthly "
-            + "fee, whose it is, and what renting it, or extending your own rent of it, would cost you now), and its "
+            + "fee, whose it is, what renting it, or extending your own rent of it, would cost you now, and what ending "
+            + "your rent of it would pay back), and its "
             + "restricted zones (with whether you may build in each).",
         inputSchema: z.object({}),
         annotations: {readOnlyHint: true, destructiveHint: false},
@@ -905,6 +909,20 @@ function defineTools(): {name: string, config: any, handler: any}[]
         annotations: {readOnlyHint: false, destructiveHint: false},
     }, async ({id}, ctx) => runAsAgent("rent_home", ctx, async agent => {
         const result = await AgentHomeUtil.rent(agent, id);
+        return toResult(result, "error" in result);
+    }));
+
+    define("terminate_rent", {
+        title: "Terminate a rent",
+        description: "Ends your rent of the home you rent, by its sign's id from look's homes, at once, and pays back "
+            + "what is left of it: the share of the monthly fee you rented it at that the time left makes up, in whole "
+            + "dollars (the home's refund in look). Its restricted zones are then no longer yours to build in, what you "
+            + "built stays in them, and anyone may rent it. Refused, saying why, if the home isn't yours. A person "
+            + `presses "${HOME_SIGN_WORDS.terminateButton}" on the sign for this, and confirms.`,
+        inputSchema: z.object({id: z.string().max(64).describe("The id of your home's sign, as look gives it under homes")}),
+        annotations: {readOnlyHint: false, destructiveHint: true},
+    }, async ({id}, ctx) => runAsAgent("terminate_rent", ctx, async agent => {
+        const result = await AgentHomeUtil.terminate(agent, id);
         return toResult(result, "error" in result);
     }));
 

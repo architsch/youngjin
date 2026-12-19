@@ -246,7 +246,8 @@ const canvasFrameStyles = (page) => callSandbox(page, "canvasFrameStyles");
  *   addObject({type: "Label", row, col, face: "-z", collisionLayer: 2, metadata: {Label: "Reading Room"}})
  *   addObject({type: "Mirror", row, col, face: "+x", collisionLayer: 4})   // in a frame of its own, seeded by its id
  *   addObject({type: "ZoneRent", row, col, face: "-z", collisionLayer: 4,   // a rent kiosk: its fee, then its home's name,
- *       metadata: {ZoneRent: "30\nHome 1"}})                                // then when a rent ends (ms) and who rents it
+ *       metadata: {ZoneRent: "30\nHome 1"}})                                // then when a rent ends (ms), who rents it
+ *                                                                            // and the fee it was paid at
  *
  * `face` is `-x`, `+x`, `-z` or `+z` for a wall, where `collisionLayer` is the height on it, or `+y` / `-y`
  * for the top / underside of the block on `collisionLayer`; below the lowest layer is the room's floor, above

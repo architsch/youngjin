@@ -374,11 +374,10 @@ const ServerRoomManager =
         if (!ImageMapUtil.getImageMap("VoxelTexturePackImageMap").hasImagePath(roomFile.texturePackPath))
             return false;
 
-        // The file decides how the room looks; where it stands among the hubs stays its own, and so does what it is said
-        // to be, unless nobody has said.
+        // The file decides how the room looks and what it is said to be; where it stands among the hubs stays its own.
         const prefs = RoomPrefsUtil.encode({...RoomPrefsUtil.decode(roomFile.prefs),
             initialJoinPriority: RoomPrefsUtil.decode(room.prefs).initialJoinPriority});
-        const roomDesc = (room.roomDesc.length > 0) ? room.roomDesc : RoomDescUtil.canonicalize(roomFile.roomDesc);
+        const roomDesc = RoomDescUtil.canonicalize(roomFile.roomDesc);
 
         // A Regular room unloads if it empties while a write below is awaited.
         const isStillLoaded = () => roomRuntimeMemories[roomID] == roomRuntimeMemory;

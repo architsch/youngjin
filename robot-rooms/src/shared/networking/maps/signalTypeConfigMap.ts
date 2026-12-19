@@ -10,6 +10,7 @@ import InjectPetSignal from "../../object/types/injectPetSignal";
 import PetChatSignal from "../../object/types/petChatSignal";
 import RentHomeSignal from "../../object/types/rentHomeSignal";
 import RentHomeResultSignal from "../../object/types/rentHomeResultSignal";
+import TerminateRentSignal from "../../object/types/terminateRentSignal";
 import InventorySignal from "../../inventory/types/inventorySignal";
 import LoginRewardSignal from "../../inventory/types/loginRewardSignal";
 import BuyItemSignal from "../../inventory/types/buyItemSignal";
@@ -215,6 +216,13 @@ const signalTypeConfigPairs: [number, SignalTypeConfig][] = [
         // Half the page's own interval, which a report may arrive within, delayed by the network.
         minClientToServerSendInterval: LOW_FRAME_RATE_REPORT_INTERVAL_MS / 2,
         decode: (bufferState: BufferState) => FrameRateReportSignal.decode(bufferState),
+    }],
+    [31, { // Unidirectional (client -> server)
+        // A user asking to end their rent of a home at its kiosk, for what is left of it paid back; answered by
+        // rentHomeResultSignal.
+        signalType: "terminateRentSignal",
+        minClientToServerSendInterval: 500, // This is necessary because this signal may cost a DB transaction each time it gets sent.
+        decode: (bufferState: BufferState) => TerminateRentSignal.decode(bufferState),
     }],
 ];
 

@@ -66,8 +66,8 @@ export const SELECTION_STEP_OBJECT_REACH = 3;
 // How long a notification message stays on screen (in milliseconds).
 export const NOTIFICATION_DURATION_MS = 3000;
 
-// How long a confirm popup's Yes takes no click or key press once the popup comes up (in milliseconds; see
-// ConfirmButtons).
+// How long a popup's confirming button (a Yes, or a rent's Terminate) takes no click or key press once the popup comes up
+// (in milliseconds; see useConfirmArming).
 export const CONFIRM_ARMING_DELAY_MS = 500;
 
 // Whether the image chooser offers its category tabs (see ImageMapThumbnailPanel). False hides them, and every

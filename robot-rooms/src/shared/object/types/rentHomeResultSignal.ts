@@ -5,13 +5,13 @@ import EncodableRaw4ByteNumber from "../../networking/types/encodableRaw4ByteNum
 import EncodableRawByteNumber from "../../networking/types/encodableRawByteNumber";
 import { HomeRentOutcome } from "./homeRentOutcome";
 
-// How a user's asking at a rent kiosk ended (see RentHomeSignal), sent after what the kiosk then says and what they
-// hold.
+// How a user's asking at a rent kiosk ended (see RentHomeSignal, TerminateRentSignal), sent after what the kiosk then
+// says and what they hold.
 export default class RentHomeResultSignal extends EncodableData
 {
     objectId: string;
     outcome: HomeRentOutcome;
-    // What they paid.
+    // What they paid, or were paid back.
     dollars: number;
 
     constructor(objectId: string, outcome: HomeRentOutcome, dollars: number)

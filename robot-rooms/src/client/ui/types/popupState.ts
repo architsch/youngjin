@@ -8,6 +8,7 @@ import PetZodiacProps from "./petZodiacProps";
 import RentHomeProps from "./rentHomeProps";
 import RoomFilePreviewProps from "./roomFilePreviewProps";
 import SignInNeededProps from "./signInNeededProps";
+import TerminateRentProps from "./terminateRentProps";
 import WebPageProps from "./webPageProps";
 
 type PopupState =
@@ -27,5 +28,6 @@ type PopupState =
     | { popupType: "petZodiac"; params: PetZodiacProps }
     | { popupType: "signInNeeded"; params: SignInNeededProps }
     | { popupType: "rentHome"; params: RentHomeProps }
+    | { popupType: "terminateRent"; params: TerminateRentProps }
 
 export default PopupState;
