@@ -1,8 +1,10 @@
+<%_ const description = "Robot Rooms is a free 3D multiplayer sandbox game in your browser. Build with blocks, raise robot pets, and chat with other players online. No download needed."; _%>
+<%_ const maker = { "@type": "Organization", name: "ThingsPool", url: URL_STATIC }; _%>
 <%- include(`${ejsPartialRootPath}/common/header_min.ejs`, {
     includeFullscreenPanel: false,
     useTailwindCSS: true,
     title: "Robot Rooms – Free 3D Multiplayer Sandbox Browser Game",
-    desc: "Robot Rooms is a free 3D multiplayer sandbox game in your browser. Build with blocks, raise robot pets, and chat with other players online. No download needed.",
+    desc: description,
     keywords: "robot rooms, free online game, browser game, multiplayer game, 3d sandbox game, building game, virtual pet game, robot pets, voxel, virtual world, chat, no download",
     // A room is handed around by its own address, so that is the address its preview card has to
     // carry — otherwise every room posted into a chat opens the front door instead. Search engines
@@ -15,6 +17,27 @@
     ogImageWidth: 1200,
     ogImageHeight: 630,
     ogImageAlt: "A fully immersive 3D sandbox metaverse of Robot Rooms, which includes interactive 3D chat rooms, digital art exhibition areas, customizable avatars, and real-time multiplayer gameplay experience.",
+    // What search engines are told the game is, in schema.org's terms. The site's page of the game says the same of
+    // it, under the same "@id" (its entry in the repository's ssg/data/arcadeData.ts; game-page-search.test.ts compares).
+    structuredData: {
+        "@context": "https://schema.org",
+        "@type": ["VideoGame", "WebApplication"],
+        "@id": `${URL_DYNAMIC}/#game`,
+        name: "Robot Rooms",
+        description,
+        url: URL_DYNAMIC,
+        image: `${URL_STATIC}/share_app.jpg`,
+        genre: ["Sandbox", "Building", "Virtual pet"],
+        gamePlatform: "Web browser",
+        applicationCategory: "GameApplication",
+        operatingSystem: "Any",
+        playMode: "https://schema.org/MultiPlayer",
+        isAccessibleForFree: true,
+        offers: { "@type": "Offer", price: 0 },
+        inLanguage: "en",
+        author: maker,
+        publisher: maker,
+    },
     // An agent's camera is one agent's private page, its address a secret (see AgentCameraUtil).
     ogDisabled: !!locals.cameraToken,
     analyticsDisabled: !!locals.cameraToken,

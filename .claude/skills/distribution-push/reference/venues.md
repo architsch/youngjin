@@ -1360,7 +1360,8 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
     kind of audience Bored.com reached. **Fit: medium, reach small; on his yes** (his `gh`, a fork). Its site sends
     a `HEAD` to every listed address from each visitor's browser, and a browser's `HEAD` to the app makes a guest and
     counts an arrival, so the entry links the game's page, whose Play carries the tag. Kit at
-    `temp/distribution/awesome-useless/`. **Verified:** 2026-12-18.
+    `temp/distribution/awesome-useless/`. **Verified:** 2026-12-18. **Listed** that night: #57 was merged six
+    hours after it was opened.
   - **Random Web Game** (randomwebgame.com; a lever over 2,791 free browser games, most from portals): a form (title,
     game URL, a 16:9 cover's address, genre, 40 to 1,500 characters, his email), but "The only price is a link back to
     us from your site", checked when it is sent and kept up ("a game whose link disappears drops out"). Games play in
@@ -1384,7 +1385,10 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
     to the foot of the game's page, published with c27ff9be; verified there the same day, it is "in review"
     (ledger: `posted`). **Listed 2026-12-18**, by its mail that night, at `gamedevdb.com/games/robot-rooms`: titled
     "<name> – GameDevDB", marked `index, follow`, its description for search engines the one-line description, its
-    link to the game's page tagged and `nofollow`; "You can update your listing from your dashboard." **Apex Web Gaming**
+    link to the game's page tagged and `nofollow`; "You can update your listing from your dashboard." **Edited
+    2026-12-19** there (`/app/my-tools/robot-rooms`): one "Short description" of 500 characters, a genre, a price,
+    platforms and a maker, with no tags; "Save changes" is served at once, with no new review, and the link is
+    changed only by writing to the site. **Apex Web Gaming**
     (apexwebgaming.net, games played in pages) and **bbogd.com** (a top list of mafia and RPG games, ranked by votes):
     accounts, and a poor fit.
   - **Not for it:** two small GitHub lists (nonlinearfruit/awesome-games-you-can-play-with, quiet since 2020;
@@ -1487,6 +1491,13 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
   `3d-web-games-directory`, made again that day for PR #56 (the listing's new description), and
   `awesome-useless-websites` (12-18), beside four older ones of this skill's (`ai-agent-registry`,
   `mindpal-awesome-remote-mcp-servers`, `awesome-remote-mcp-servers`, `awesome-open-source-games`) and `writing-push`'s two.
+  Later that day two of the eight are finished: `awesome-useless-websites` (its pull request merged on 12-18) and
+  `awesome-philosophy` (both of its merged, the last on 12-04), neither holding anything of its own. He wrote "feel
+  free to delete obsolete forks", and the two names were put to him before anything went; the other six each have
+  a pull request open, `3d-web-games-directory` among them. At his yes ("let's delete the obsolete forks") both were
+  walked to GitHub's "Confirm access" page at 14:18 KST, each in a tab of its own, and left for his code: the
+  second stopped there too, the first not yet passed. He passed both that afternoon, and both are gone (404), which
+  leaves six, each with a pull request open.
   A commit made through GitHub's API (`gh api -X PUT …/contents/<path>` on a branch of the fork) needs no clone and no
   push, and is unsigned.
 - **The repository's own page:** the README's Play link carries `?ref=github` (his word, 2026-11-17; live once that

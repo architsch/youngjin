@@ -10,7 +10,7 @@ ThingsPool is an independent developer of experimental games and software toys, 
 
 - **[Library](https://thingspool.net/library.html)** — a collection of essays and thought experiments, which cover a wide range of subjects including computer science, game design, logic, philosophy, and art.
 - **[Arcade](https://thingspool.net/arcade.html)** — the games made by ThingsPool.
-- **[Robot Rooms](robot-rooms/)** — one of those games: a world made of virtual rooms, where you can build, explore, and interact with robot pets. Its code, documentation and tests are in [`robot-rooms/`](robot-rooms/). **[Play Now](https://app.thingspool.net/?ref=github)**
+- **[Robot Rooms](robot-rooms/)** — one of those games: a free 3D multiplayer sandbox game in your browser, where you can build with blocks, raise robot pets, and chat with other players. Its code, documentation and tests are in [`robot-rooms/`](robot-rooms/). **[Play Now](https://app.thingspool.net/?ref=github)**
 
 ## Repository layout
 

@@ -166,9 +166,9 @@ online · chat · social · creative · simulation · voxel · virtual world · 
 character customization · mobile. Developers' venues add open source, three.js, webgl; venues at ease
 with AI add ai, ai npc.
 
-The game's own page opens with his sentence (*"Robot Rooms is an interactive space on the web, where you
-can build, explore, and interact with robot pets."*), and that page is his: a listing opens with the
-opening above, not with it.
+The game's own page opens in the opening's words too, since 2026-12-19, when he took them into his page
+source in place of his earlier sentence (*"Robot Rooms is an interactive space on the web, where you can
+build, explore, and interact with robot pets."*). The page is his all the same.
 
 ## The copy, for agents and whoever runs them
 
@@ -238,7 +238,8 @@ publishes at his word.
   game an ordinary followed one, the only such among these four.
 - **GameDevDB** (2026-12-19): the page's title is the name with "GameDevDB", its description for search
   engines the one-line description, and its link to the game's page `nofollow`. A listed game is edited
-  from its maker's dashboard.
+  from its maker's dashboard: one "Short description" of 500 characters, served as the page's description
+  at once, and no tags. It holds the 300-character opening since that day.
 - **Indielisted** (2026-12-19): the page's title is the name with "play it free online & similar sites",
   and its description the curator's own sentence, so a wrong name there costs the page every search for
   the game.
@@ -277,3 +278,45 @@ browser".
   at his word, and he put the 160-character opening and its keywords into his page source himself that
   day. When a title or description no longer holds the head words, that is a finding with the text
   proposed, never an edit made here; his page source is his alone.
+- **What the two pages tell a search engine outright** (since 2026-12-19): each head holds one block of
+  structured data (`application/ld+json`) saying the same of the game under one `@id`: a `VideoGame`
+  co-typed `WebApplication` (Google shows nothing for a game typed `VideoGame` alone), its name,
+  description, address, picture, genre, platform, play mode, price and maker. The app's is written in
+  `mypage.ejs`, and the site page's is built from `structuredData` on the game's entry in
+  `ssg/data/arcadeData.ts`; a test holds the two to the same facts. Every property is a claim, checked like
+  a word of the copy, and the block never holds a rating or a review the game does not have: a star snippet
+  takes real ones. The site page's date in the sitemap and the feeds is the `:l:` line of his page source.
+- **Pings go out by themselves**, at his word (2026-12-19: "let's make the ping step part of the workflow,
+  so that it will happen by itself"). Google has no ping (Search Console is his own routine). The engines
+  that take IndexNow do (Bing, Naver, Yandex, Seznam, Yep, the Internet Archive, Amazon's crawler), and
+  the repository's `.github/workflows/ping-search-engines.yml` tells them, through `ssg/pingSearchEngines.ts`:
+  - after each publish of the site, of the sitemap's pages it added or changed (the new ones alone where
+    it changed a large share of them at once, as a template's change does: IndexNow is for the pages that
+    changed, never a whole site);
+  - after each promotion, of the app's front door, where the game page's templates changed since the
+    promotion before (live reads them as it starts, so a push alone shows nothing there).
+
+  A page is told of only once its host serves the key and the page answers as itself. A run reads how the
+  last pings went, and a failed one is a finding:
+
+  ```bash
+  gh run list --workflow ping-search-engines.yml --limit 5
+  gh run view <run id> --log | grep -E "told|No page|as they were"
+  ```
+
+  It pings by hand only what one of them left untold, in the repository's `ssg/`, a dry run first:
+
+  ```bash
+  npm run ping -- [--dry-run] <address>...
+  ```
+
+  Never a page that has not changed, and never the same one twice within the hour: by IndexNow's own
+  advice a ping spends the site's crawl quota, and a page sent again without a change may be refused. The
+  key is the name of the one 32-character `.txt` file at the root of `public/`; the app's own host answers
+  with the same (`INDEXNOW_KEY` in the game's `serverConstants.ts`).
+
+  Pings made by hand (the workflow's are its runs):
+
+  | Date | Page | Answer |
+  |---|---|---|
+  | 2026-12-19, 14:15 KST | the site's game page (the title, description and keywords published that morning) | `200` |

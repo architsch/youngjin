@@ -267,10 +267,15 @@ Both must answer `200`. Then the judgements that need actual looking:
   and read each one's `<title>`, its description and its `canonical`: the title and the first 155
   characters of the description hold the head words of
   [`reference/search-copy.md`](reference/search-copy.md), nothing tells a search engine to stay out (a
-  `noindex`, a `robots.txt` line), and the game's page is in the site's `sitemap.xml`. A page that falls
-  short is a finding with the text proposed (the app's in `views/page/dynamic/mypage.ejs`; the site
-  page's title in the game's entry in the repository's `ssg/data/arcadeData.ts`, its description and
-  keywords in his page source, which is his alone). It holds no push back.
+  `noindex`, a `robots.txt` line), and the game's page is in the site's `sitemap.xml`. Each head also
+  holds one block of structured data (`application/ld+json`) that parses and says nothing untrue of the
+  game. A page that falls short is a finding with the text proposed (the app's in
+  `views/page/dynamic/mypage.ejs`; the site page's title and structured data in the game's entry in the
+  repository's `ssg/data/arcadeData.ts`, its description, keywords and date in his page source, which is
+  his alone). It holds no push back. A published change to either page is told to the search engines that
+  take pings by a workflow of the repository's, by itself: read how its last runs went, and ping by hand
+  only a page one of them left untold ([`reference/search-copy.md`](reference/search-copy.md), "Keeping it
+  current", has the commands).
 - **Does the shared link preview well?** The Open Graph tags decide what a Reddit or Discord post looks
   like: the app's own address gets them from `views/partial/common/ogTags.ejs`, with what
   `views/page/dynamic/mypage.ejs` gives it, and the game's page on the site from the repository's

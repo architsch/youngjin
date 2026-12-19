@@ -42,6 +42,10 @@
     ogImageAlt: v_ogImageAlt,
 }) -%>
 <link rel="canonical" href="<%= v_canonicalURL %>">
+<%_ if (locals.structuredData != undefined) { _%>
+<%_ /* "<" as its escape: a closing tag anywhere in a script's text would end the script. */ _%>
+<script type="application/ld+json"><%- JSON.stringify(locals.structuredData).replaceAll("<", "\\u003c") %></script>
+<%_ } _%>
 <%_ } _%>
 <%_ if (!locals.analyticsDisabled) { _%>
 <%- include(`${ejsPartialRootPath}/common/googleAnalytics.ejs`) -%>

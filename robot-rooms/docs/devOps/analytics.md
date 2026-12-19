@@ -51,5 +51,18 @@ JSON output.
 - `searchArrivals` reads the server's nginx access log over SSH, read-only, for the game's page loads whose referer is a search engine: by day, engine and what they landed on, over the days the log keeps. Scanners, sign-in returns and bots are left out, and no visitor's address is printed.
 - `searchInterest` reads what people search for (Google's autocomplete, and Google Trends as multiples of an anchor phrase): the evidence behind the listings' copy, which the `distribution-push` skill keeps.
 
+Both of the game's pages tell search engines what the game is as structured data in their heads, the same facts under one `@id`: the game page (`views/page/dynamic/mypage.ejs`) and the site's page of the game (its entry in the repository's `ssg/data/arcadeData.ts`).
+
+Changed pages are told to the search engines that take IndexNow (Bing, Naver, Yandex and others; not Google) by `ping-search-engines.yml`, through the ping script in the repository's `ssg/`:
+- **After a publish of the site**: the sitemap's pages whose files it added or changed. Where it changed a large share of them at once, as a template's change does, only the new ones.
+- **After a promotion**: the game's front door, where the game page's templates changed since the promotion before (see [deployment.md](vps/deployment.md) on when live reads them).
+- A page is told of only once its host serves the key and the page answers as itself, which a closed game's front door does not.
+
+By hand, in the repository's `ssg/`:
+```bash
+npm run ping -- [--dry-run] [--since <commit>] [<address>...]
+```
+An engine checks the key at `/<key>.txt` on the page's own host: the site serves it as a file in `public/`, and the public server answers with `INDEXNOW_KEY`, the same key.
+
 ## Verification
 End-to-end recording is checked during the staging playtest: a `playtest-` ref cohort plus `stagingAdmin.js verify-funnel` (see [workflow.md](../testing/playtest/workflow.md)). `tests/integration/scenarios/acquisition-analytics.test.ts` covers sanitizing, cohort keys and count-once behavior against a mock DB.

@@ -4,7 +4,9 @@ import SourceTextUtil from "../../util/sourceTextUtil.ts";
 import type SitemapBuilder from "../sitemapBuilder.ts";
 import type AtomFeedBuilder from "../atomFeedBuilder.ts";
 import type GameEntry from "../../types/gameEntry.ts";
-import { URL_STATIC } from "../../siteConstants.ts";
+import { GLOBAL_LAST_MOD, URL_STATIC } from "../../siteConstants.ts";
+
+const MAKER = { "@type": "Organization", name: "ThingsPool", url: URL_STATIC };
 
 export default class ArcadeGamePageBuilder
 {
@@ -27,20 +29,30 @@ export default class ArcadeGamePageBuilder
 
         let description = "";
         let keywords = "";
+        let lastmod = entry.lastmod ?? GLOBAL_LAST_MOD;
 
-        if (lines[0].startsWith(":d:"))
-            description = lines[0].substring(3);
-        else
+        // The lines at the top that say something of the page, in any order: its description, keywords and date.
+        let contentStart = 0;
+        for (; contentStart < lines.length; ++contentStart)
+        {
+            const line = lines[contentStart];
+            if (line.startsWith(":d:"))
+                description = line.substring(3);
+            else if (line.startsWith(":k:"))
+                keywords = line.substring(3).toLowerCase().replaceAll("-", " ");
+            else if (line.startsWith(":l:"))
+                lastmod = line.substring(3).trim();
+            else
+                break;
+        }
+        if (description.length == 0)
             console.error(":d: is missing in -> " + entry.title);
-
-        if (lines[1]?.startsWith(":k:"))
-            keywords = lines[1].substring(3).toLowerCase().replaceAll("-", " ");
-        else
+        if (keywords.length == 0)
             console.error(":k: is missing in -> " + entry.title);
 
         const contentLines: string[] = [];
+        const imagePaths: string[] = [];
 
-        let imageIndex = 1;
         const paragraphLinesPending: string[] = [];
 
         const endParagraph = () => {
@@ -51,7 +63,7 @@ export default class ArcadeGamePageBuilder
             }
         };
 
-        for (let i = 2; i < lines.length; ++i)
+        for (let i = contentStart; i < lines.length; ++i)
         {
             let line = lines[i];
             line = line.trim();
@@ -76,7 +88,8 @@ export default class ArcadeGamePageBuilder
                 if (imgName.length > 0)
                 {
                     const imgPath = `${URL_STATIC}/${entry.dirName}/${imgName}.jpg`;
-                    contentLines.push(`<img class="l_image" src="${imgPath}" alt="ThingsPool - ${entry.title} (Screenshot ${imageIndex++})">`);
+                    imagePaths.push(imgPath);
+                    contentLines.push(`<img class="l_image" src="${imgPath}" alt="ThingsPool - ${entry.title} (Screenshot ${imagePaths.length})">`);
                 }
             }
             else // plain text
@@ -90,16 +103,31 @@ export default class ArcadeGamePageBuilder
             contentLines.push(entry.videoTag);
         }
 
+        // The entry's own properties last, so that it can say more exactly what kind of thing the game is.
+        const structuredData = (entry.structuredData == undefined) ? undefined : {
+            "@context": "https://schema.org",
+            "@type": "VideoGame",
+            name: entry.title,
+            description,
+            url: entry.playLinkURL,
+            mainEntityOfPage: `${URL_STATIC}/${relativeURL}`,
+            image: `${URL_STATIC}/${entry.shareImage?.path ?? `${entry.dirName}/entry.jpg`}`,
+            screenshot: (imagePaths.length > 0) ? imagePaths : undefined,
+            author: MAKER,
+            publisher: MAKER,
+            ...entry.structuredData,
+        };
+
         await FileUtil.write(relativeURL, await EJSUtil.createStaticHTMLFromEJS("page/static/arcadeGame.ejs", {
-            entry, relativeURL, description, keywords, playLinkImagePath, content: contentLines.join("\n")
+            entry, relativeURL, description, keywords, playLinkImagePath, structuredData, content: contentLines.join("\n")
         }));
         // An address cut back to the folder (as from a file beside the page) would otherwise find no page.
         await FileUtil.write(`${entry.dirName}/index.html`, await EJSUtil.createStaticHTMLFromEJS("page/static/forward.ejs", {
             title: entry.title, url: `${URL_STATIC}/${relativeURL}`
         }));
 
-        this.sitemapBuilder.addEntry(relativeURL, entry.lastmod);
-        this.atomFeedBuilder.addEntry(`${URL_STATIC}/${relativeURL}`, entry.title, entry.lastmod,
+        this.sitemapBuilder.addEntry(relativeURL, lastmod);
+        this.atomFeedBuilder.addEntry(`${URL_STATIC}/${relativeURL}`, entry.title, lastmod,
             (description.length > 0) ? description : entry.title);
     };
 }

@@ -1,6 +1,6 @@
 # Robot Rooms
 
-Robot Rooms is a 3D sandbox multiplayer world, where you can explore and build your own rooms, chat with people, and interact with robot pets. This is a game by [ThingsPool](https://thingspool.net).
+Robot Rooms is a free 3D multiplayer sandbox game in your browser, where you can build with blocks, raise robot pets, and chat with other players online. It is a building game and a virtual pet game in one, set in a shared world of rooms. No download or sign-up is needed: just open it and play. This is a game by [ThingsPool](https://thingspool.net).
 
 **[Play Now](https://app.thingspool.net/?ref=github)**
 
@@ -8,10 +8,10 @@ Robot Rooms is a 3D sandbox multiplayer world, where you can explore and build y
 
 Robot Rooms is a shared metaverse made up of interconnected **Rooms**, which people and AI agents can explore together. Each Room is a fully immersive 3D sandbox where you can:
 
-- **Build** — Lay down blocks and paint them with textures, hang paintings, place everyday objects, light up lamps, set up fans that blow people around, and turn a room into anything you imagine
+- **Build** — Stack blocks and paint them, furnish and decorate, and turn an empty room into a house, a gallery, a maze, or anything else you imagine
 - **Explore** — Travel across rooms and discover what others have built
 - **Chat** — Meet and talk with both humans and AI agents in real time
-- **Raise Pets** — Raise your own robot pets and make them interact with others
+- **Raise Pets** — Sign in for free and raise a robot pet of your own, which follows you from room to room, talks with you, and plays with other players' pets
 
 People and AI agents build with the same blocks and things, people in a browser and agents through MCP tools, and what anyone builds stays there for others to find.
 
@@ -113,7 +113,7 @@ Robot Rooms doubles as a creative platform. Build a virtual gallery, design an i
 
 ## For Developers
 
-The Robot Rooms source code is open source under the Apache License 2.0. It is built with a modern real-time web stack: Three.js for 3D rendering, Socket.IO for multiplayer networking, a custom physics and voxel engine for game mechanics, and the Model Context Protocol (MCP) for AI agents. If you are building your own multiplayer game, metaverse, or interactive web app, feel free to explore the codebase in `src/`.
+The Robot Rooms source code is open source under the Apache License 2.0. It is built with a modern real-time web stack: Three.js and WebGL for 3D rendering, Socket.IO for multiplayer networking, a custom physics and voxel engine for game mechanics, and the Model Context Protocol (MCP) for AI agents. If you are building your own multiplayer game, metaverse, or interactive web app, feel free to explore the codebase in `src/`.
 
 This folder is the whole project: its npm scripts run here, and the paths in its documents are relative to it. What ThingsPool's site serves for the game (its assets, its error pages and the agents' manual) is in [`public/`](../public), at the repository's root; the site's own pages are built by a generator of their own, in [`ssg/`](../ssg).
 

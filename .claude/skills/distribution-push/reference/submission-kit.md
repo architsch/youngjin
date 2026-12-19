@@ -59,9 +59,9 @@ appears:
 What follows the opening names kinds of things to do, never single objects or how one works (that
 page's rule 3). It promises nobody a room of their own, since nobody is given one (the game's
 `docs/networking/my_room.md`), though whoever has an account may rent a home (`docs/gameplay/home.md`).
-His own pages word the game his way (the game's page opens *"Robot Rooms is an interactive space on the
-web…"*, and its description says *"…explore and build your own rooms…"*): those lines are his, and are
-not reported as a mismatch.
+His own pages may word the game his way (the home page calls it *"A world made of virtual rooms, where
+you can build, explore, and interact with robot pets"*): such lines are his, and are not reported as a
+mismatch.
 
 ThingsPool is the maker's name and his site's, never the game's: where a venue asks who made it, it is
 "Robot Rooms, by ThingsPool".

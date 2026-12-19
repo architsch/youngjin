@@ -25,6 +25,9 @@ devDependencies.
   console or a rare path reads.
 - **A package the server or `bootstrap.js` requires must be in `dependencies`**, or the VPS lacks it.
   One required at startup fails the deploy's check; one required later fails only when reached.
+- **A template is compiled once, when a server first renders it.** A change to one shows on staging with
+  its deploy, and on live at its next start, a promotion's or any other's, with whatever build live then
+  runs: a template counts only on what both builds pass it.
 ```
 ssh root@222.239.251.208
 mkdir -p /root/actions-runner && cd /root/actions-runner
@@ -72,8 +75,9 @@ error_page 502 503 504 /error/deploying.html;
 | `promote-live.yml` | promote staging bundles to live |
 | `rollback-live.yml` | restore the previous live backup |
 | `restart-live.yml` / `restart-staging.yml` | restart in place without building |
+| `ping-search-engines.yml` | after a publish of the site or a promotion, tell search engines which pages changed (see [analytics.md](../analytics.md#search)) |
 
-Workflows share a concurrency group per app, so they queue rather than interleave. No workflow ships the Nginx config: a change to `dev/config/nginx_*.txt` needs `npm run nginx:update` by hand.
+Workflows share a concurrency group per app, so they queue rather than interleave; the ping runs apart from the two it follows, so neither waits on it or fails with it. No workflow ships the Nginx config: a change to `dev/config/nginx_*.txt` needs `npm run nginx:update` by hand.
 
 **The site's assets serve staging and live alike**, and every push publishes them ahead of the live build: an asset a build reads under a name that stays must go on meaning what that build expects until live is promoted. The audio bundle is named by its version for this (see [audio.md](../../audio/audio.md)), and one stays while staging, live or the backup a rollback restores plays it.
 

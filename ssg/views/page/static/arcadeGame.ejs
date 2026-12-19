@@ -14,6 +14,7 @@
     ogImageWidth: entry.shareImage?.width,
     ogImageHeight: entry.shareImage?.height,
     ogImageAlt: entry.shareImage?.alt,
+    structuredData: structuredData,
 }) %>
 <h1><%= entry.title %></h1>
 <%_ /* A store's own badge (playLinkImagePathOverride) is shown as the store made it, without the Play button's glow. */ _%>
@@ -22,7 +23,7 @@
 <%_ } else { _%>
 <a class="noTextDeco" href="<%= entry.playLinkURL %>">
 <%_ } _%>
-<img class="s_image" src="<%= URL_STATIC %>/<%= playLinkImagePath %>" alt="Play">
+<img class="s_image" src="<%= URL_STATIC %>/<%= playLinkImagePath %>" alt="Play <%= entry.title %>">
 </a>
 <div class="zero_row"></div>
 <%- content %>

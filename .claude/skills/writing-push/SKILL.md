@@ -86,8 +86,11 @@ Then sync:
   included, and move the status only to what the venue now shows.
 - In `READERS.md`, add each new reader, restamp whoever was checked, and write into its log what came
   of each person named to him.
-- A library post published or changed since its last IndexNow row is one to ping: compare the
-  `<updated>` dates in `public/feed.atom` with the ledger, and add those posts to step 4's list.
+- IndexNow pings go out by themselves after each publish (step 4): read how the last ones went
+  (`gh run list --workflow ping-search-engines.yml --limit 5`, and a run's lines with
+  `gh run view <run id> --log`). A post whose ping failed joins step 4's list, and so does one published
+  or changed before 2026-12-19, when the pings began, whose `<updated>` date in `public/feed.atom` is
+  later than its last IndexNow row in the ledger.
 - In `VENUES.md`, restamp each route checked. One that has closed or changed its rules is marked so, with
   the date and why, never deleted.
 
@@ -161,16 +164,20 @@ nothing goes out unseen, and approval for one run does not carry to the next.
   assistant brings him what the reply needs.
 - **A call that reviews what is sent to it**, when the post fits one: its deadline, who reads, and what
   it asks about AI. Writing for it is his, and nothing is drafted unasked.
-- **IndexNow, for every new or changed post.** The key file is `public/<key>.txt`, 32 hex characters,
-  containing the key itself. If there is none, adding it is a one-time change he approves and deploys
-  with the site. Once the post is live:
+- **IndexNow: the site pings by itself** (since 2026-12-19, at his word). After each publish, the
+  workflow `.github/workflows/ping-search-engines.yml` tells the engines that take IndexNow (Bing, Naver,
+  Yandex, Seznam, Yep and others) of the sitemap's pages the publish added or changed, through
+  `ssg/pingSearchEngines.ts`. A publish that changes a large share of the pages at once, as a template's
+  change does, tells them of the new ones alone. Google takes no pings; only Search Console, which is his
+  login. So a run pings by hand only a post that step 1 found untold, in `ssg/`, a dry run first:
 
   ```bash
-  curl -s -o /dev/null -w "%{http_code}\n" "https://api.indexnow.org/indexnow?url=<encoded post URL>&key=<key>"
+  npm run ping -- [--dry-run] <post URL>...
   ```
 
-  `200` or `202` means accepted. It reaches Bing, Naver, Yandex, Seznam and Yep. Google takes no pings;
-  only Search Console, which is his login. Ping new or changed pages only.
+  It checks that the site serves the key (the one 32-character `.txt` file at the root of `public/`) and
+  that the page answers, then asks IndexNow, and says what was told. New or changed pages only, and none
+  twice within the hour.
 - **Small-web listings, once per site.** After a listing, the feed brings each new post in by itself.
   Recheck each venue's rules first; the ledger says which are done.
   - Kagi Small Web: a pull request from his GitHub (`gh`) adding `https://thingspool.net/feed.atom` to

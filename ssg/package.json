@@ -18,6 +18,7 @@
 		"check": "node build.ts --check",
 		"preview": "node preview.ts",
 		"postImagePreprocess": "node postImagePreprocess.ts",
+		"ping": "node pingSearchEngines.ts",
 		"test": "node --test",
 		"typecheck": "tsc --noEmit"
 	},

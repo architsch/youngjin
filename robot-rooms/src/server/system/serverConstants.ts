@@ -53,6 +53,9 @@ export const URL_DYNAMIC = process.env.DB_PREFIX == "staging_" ? "https://stagin
 // Only the public site serves share metadata and the analytics tag (staging would duplicate the site in
 // search and pollute analytics; dev is throwaway).
 export const IS_PUBLIC_SITE = process.env.MODE != "dev" && process.env.DB_PREFIX != "staging_";
+// What a search engine checks an IndexNow ping for the game's address against, at /<key>.txt. The site's own key, which
+// it serves the same way (see docs/devOps/analytics.md).
+export const INDEXNOW_KEY = "f931176299e386446b2b8429e192ad99";
 export const AUTH_TOKEN_NAME_BASE = "thingspool_token";
 export const TUTORIAL_FINISHED_COOKIE_NAME_BASE = "thingspool_tutorial_finished";
 export const OAUTH_STATE_COOKIE_NAME_BASE = "thingspool_oauth_state";

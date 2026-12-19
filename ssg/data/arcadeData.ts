@@ -10,7 +10,20 @@ export const ArcadeData: {
             title: "Robot Rooms",
             pageTitle: "Robot Rooms – Free 3D Multiplayer Sandbox Game | ThingsPool",
             playLinkURL: URL_ROBOT_ROOMS,
-            lastmod: "2026-11-18",
+            // The game's own page says the same of it, under the same "@id" (robot-rooms' views/page/dynamic/mypage.ejs;
+            // a test there compares the two).
+            structuredData: {
+                "@type": ["VideoGame", "WebApplication"],
+                "@id": `${URL_ROBOT_ROOMS}/#game`,
+                genre: ["Sandbox", "Building", "Virtual pet"],
+                gamePlatform: "Web browser",
+                applicationCategory: "GameApplication",
+                operatingSystem: "Any",
+                playMode: "https://schema.org/MultiPlayer",
+                isAccessibleForFree: true,
+                offers: { "@type": "Offer", price: 0 },
+                inLanguage: "en",
+            },
             shareImage: {
                 path: "share_app.jpg",
                 width: 1200,

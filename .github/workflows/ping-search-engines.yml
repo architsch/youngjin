@@ -1,0 +1,78 @@
+# Tells the search engines that take IndexNow pings (Bing, Naver, Yandex and others; Google takes none) what has just
+# changed: after a publish of the site, the sitemap's pages it changed, and after a promotion, the game's front door,
+# where the game page changed.
+#
+# A workflow of its own, started by the two it follows, so that neither waits on it or fails with it.
+name: Ping Search Engines
+
+on:
+  workflow_run:
+    workflows: ["Deploy static content to Pages", "Promote to Live"]
+    types: [completed]
+    branches: ["main"]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  ping:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.event.workflow_run.head_sha }}
+        # The ping script, the sitemap and the key file. What a commit changed is read from the names of its files,
+        # so the contents of the rest are never fetched.
+        sparse-checkout-cone-mode: false
+        sparse-checkout: |
+          /ssg/
+          /public/sitemap.xml
+          /public/*.txt
+
+    - name: Use the Node.js the site's generator runs on
+      # ssg/package.json's "engines": it runs TypeScript as it is.
+      uses: actions/setup-node@v4
+      with:
+        node-version: 24
+
+    - name: Fetch the commit of the run before
+      # What was out before this run: the commit of the last run of the same workflow that succeeded before it.
+      # Comparing with that, not with the push before, covers a run that failed or was skipped in between.
+      id: before
+      env:
+        GH_TOKEN: ${{ github.token }}
+        RUNS: repos/${{ github.repository }}/actions/workflows/${{ github.event.workflow_run.workflow_id }}/runs
+        RUN_ID: ${{ github.event.workflow_run.id }}
+      run: |
+        sha=$(gh api "$RUNS?branch=main&status=success&per_page=30" --jq "[.workflow_runs[] | select(.id < $RUN_ID)][0].head_sha // empty")
+        if [ -z "$sha" ]; then
+          echo "No earlier run to compare with."
+          exit 1
+        fi
+        git fetch --quiet --depth=1 --filter=blob:none origin "$sha"
+        echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+    - name: Tell them of the site's changed pages
+      if: github.event.workflow_run.name == 'Deploy static content to Pages'
+      env:
+        BEFORE: ${{ steps.before.outputs.sha }}
+      run: node ssg/pingSearchEngines.ts --since "$BEFORE"
+
+    - name: Tell them of the game's front door, where the game page changed
+      # The live server reads the game page's templates as it starts, so a promotion is when a change to them shows.
+      if: github.event.workflow_run.name == 'Promote to Live'
+      env:
+        BEFORE: ${{ steps.before.outputs.sha }}
+      run: |
+        changed=$(git diff --name-only "$BEFORE" HEAD -- robot-rooms/views/)
+        if [ -z "$changed" ]; then
+          echo "The game page's templates are as they were at the last promotion: the search engines are told nothing."
+        else
+          echo "Changed since the last promotion:"
+          echo "$changed"
+          node ssg/pingSearchEngines.ts https://app.thingspool.net/
+        fi

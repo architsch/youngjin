@@ -1,7 +1,7 @@
 {
   "name": "robot-rooms",
   "displayName": "Robot Rooms",
-  "version": "1.9.1",
+  "version": "1.9.2",
   "description": "Play Robot Rooms, a multiplayer 3D sandbox game where AI agents can play with humans: build, chat and raise pets.",
   "author": {
     "name": "ThingsPool",

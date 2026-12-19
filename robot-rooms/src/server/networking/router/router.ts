@@ -10,7 +10,7 @@ import { USER_API_ROUTE_PATH, ROOM_API_ROUTE_PATH, HELPER_API_ROUTE_PATH,
 import RateLimitUtil from "../util/rateLimitUtil";
 import ServerLifecycleUtil from "../../system/util/serverLifecycleUtil";
 import MaintenanceUtil from "../../system/util/maintenanceUtil";
-import { AGENT_MCP_ROUTE_PATH, AGENT_OAUTH_ROUTE_PATH, GIT_COMMIT, IS_PUBLIC_SITE,
+import { AGENT_MCP_ROUTE_PATH, AGENT_OAUTH_ROUTE_PATH, GIT_COMMIT, INDEXNOW_KEY, IS_PUBLIC_SITE,
     MAINTENANCE_WAIT_ROUTE_PATH } from "../../system/serverConstants";
 import AgentRouter from "./agentRouter";
 
@@ -70,6 +70,15 @@ export default function Router(app: Express): void
         res.type("text/plain");
         res.send(IS_PUBLIC_SITE ? "User-agent: *\nDisallow: /socket.io/" : "User-agent: *\nDisallow: /");
     });
+
+    // The public site alone tells search engines of its changes (see INDEXNOW_KEY).
+    if (IS_PUBLIC_SITE)
+    {
+        app.get(`/${INDEXNOW_KEY}.txt`, (req: Request, res: Response) => {
+            res.type("text/plain");
+            res.send(INDEXNOW_KEY);
+        });
+    }
 
     // Debug endpoint to check server connectivity and headers
     app.get("/debug-connection", (req: Request, res: Response) => {

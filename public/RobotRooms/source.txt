@@ -1,6 +1,8 @@
 :d:Robot Rooms is a free 3D multiplayer sandbox game in your browser. Build with blocks, raise robot pets, and chat with other players online. No download needed.
 :k:Robot Rooms, ThingsPool, Free Online Game, Browser Game, Multiplayer Game, 3D Sandbox Game, Building Game, Virtual Pet Game, Robot Pets, Voxel, Virtual World, Metaverse, AI Agents, MCP Server
-Robot Rooms is an interactive space on the web, where you can build, explore, and interact with robot pets. Click {%a href="https://app.thingspool.net"%}Play{%/a%} to join!
+:l:2026-12-19
+
+Robot Rooms is a free 3D multiplayer sandbox game in your browser, where you can build with blocks, raise robot pets, and chat with other players online. Click {%a href="https://app.thingspool.net"%}Play{%/a%} to join!
 
 <1>
 

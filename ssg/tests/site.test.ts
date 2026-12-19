@@ -87,7 +87,7 @@ describe("the site's data", () => {
     it("groups Robot Rooms' Play button with its paragraph: beside it on a wide screen, under it on a tall one", async () => {
         const page = await EJSUtil.createStaticHTMLFromEJS("page/static/index.ejs");
         assert.match(page, new RegExp(`<div class="imageButtonGroup">\\s*<p>[^]*?</p>\\s*`
-            + `<a class="noTextDeco imageButton" href="${URL_ROBOT_ROOMS}" ontouchstart="">\\s*<img [^>]*alt="Play">\\s*</a>\\s*</div>`));
+            + `<a class="noTextDeco imageButton" href="${URL_ROBOT_ROOMS}" ontouchstart="">\\s*<img [^>]*alt="Play Robot Rooms">\\s*</a>\\s*</div>`));
 
         const [shared, landscape, portrait] = styleDictionary.split(/@media \(orientation: (?:landscape|portrait)\) \{/);
         const groupStyle = (styles: string) => styles.match(/\n\.imageButtonGroup \{([^}]*)\}/)?.[1] ?? "";
@@ -129,9 +129,9 @@ describe("an arcade game's page", () => {
         assert.ok(page.includes(`<meta name="description" content="A game about &lt;things&gt; &amp; such.">`));
         assert.ok(page.includes(`<meta name="keywords" content="free game, browser game">`));
         assert.ok(page.includes(`<h1>${entry.title}</h1>`));
-        // The Play button leads there in the tab the page is in.
+        // The Play button leads there in the tab the page is in, a link whose words name the game.
         assert.ok(page.includes(`<a class="noTextDeco imageButton" href="${entry.playLinkURL}" ontouchstart="">`));
-        assert.ok(page.includes(`src="${URL_STATIC}/play.png"`));
+        assert.ok(page.includes(`src="${URL_STATIC}/play.png" alt="Play ${entry.title}"`));
         assert.ok(page.includes(`<p>First line, with a <a href="https://example.com">link</a> and a &lt;tag&gt;.<br>`
             + `<span class="tag">Second</span> line of the same paragraph.</p>`));
         assert.ok(page.includes(`<img class="l_image" src="${URL_STATIC}/${entry.dirName}/1.jpg" alt="ThingsPool - ${entry.title} (Screenshot 1)">`));
@@ -140,6 +140,7 @@ describe("an arcade game's page", () => {
         // Previewed with the site's own picture, since the game names none.
         assert.ok(page.includes(`<meta property="og:image" content="${URL_STATIC}/share.jpg"/>`));
         assert.ok(!page.includes("listingLinks"));
+        assert.ok(!page.includes("application/ld+json"));
 
         const relativeURL = `${entry.dirName}/page.html`;
         assert.deepEqual(sitemap, [[relativeURL, entry.lastmod]]);
@@ -175,6 +176,67 @@ describe("an arcade game's page", () => {
         assert.ok(page.includes(`<meta property="og:image" content="${URL_STATIC}/share_game.jpg"/>`));
         assert.ok(page.includes(`<meta property="og:image:alt" content="The game, being played.">`));
         assert.ok(page.includes(`<meta name="twitter:card" content="summary_large_image">`));
+    });
+
+    it("takes its date from its source, where a line at the top names one, and shows none of those lines", async () => {
+        const dir = makeSite(entry.dirName, ":l:2026-03-04\n:k:Game\n:d:A game.\n\nText.");
+        const {sitemap, feed, sitemapBuilder, atomFeedBuilder} = makeIndexes();
+
+        await new ArcadeGamePageBuilder(sitemapBuilder, atomFeedBuilder).build(entry);
+
+        const page = fs.readFileSync(path.join(dir, entry.dirName, "page.html"), "utf8");
+        assert.ok(page.includes(`<meta name="description" content="A game.">`));
+        assert.ok(page.includes(`<meta name="keywords" content="game">`));
+        assert.ok(page.includes(`<div class="zero_row"></div>\n<p>Text.</p>`));
+        assert.deepEqual(sitemap, [[`${entry.dirName}/page.html`, "2026-03-04"]]);
+        assert.deepEqual(feed.map(item => item.lastmod), ["2026-03-04"]);
+    });
+
+    it("takes the site's oldest date where neither its source nor its entry names one", async () => {
+        makeSite(entry.dirName, ":d:A game.\n:k:Game\nText.");
+        const {sitemap, feed, sitemapBuilder, atomFeedBuilder} = makeIndexes();
+
+        await new ArcadeGamePageBuilder(sitemapBuilder, atomFeedBuilder).build({...entry, lastmod: undefined});
+
+        assert.deepEqual(sitemap, [[`${entry.dirName}/page.html`, GLOBAL_LAST_MOD]]);
+        assert.deepEqual(feed.map(item => item.lastmod), [GLOBAL_LAST_MOD]);
+    });
+
+    it("tells search engines what the game is, as structured data, where its entry says so", async () => {
+        const structuredData = {"@type": ["VideoGame", "WebApplication"], genre: ["Puzzle"], isAccessibleForFree: true};
+        const maker = {"@type": "Organization", name: "ThingsPool", url: URL_STATIC};
+        const pageURL = `${URL_STATIC}/${entry.dirName}/page.html`;
+        const dir = makeSite(entry.dirName, ":d:A game of <things> & \"such\".\n:k:Game\nText.");
+        const {sitemapBuilder, atomFeedBuilder} = makeIndexes();
+        const builder = new ArcadeGamePageBuilder(sitemapBuilder, atomFeedBuilder);
+
+        // What the page's one block of structured data says, which no "<" in it could cut short.
+        const read = (): object => {
+            const page = fs.readFileSync(path.join(dir, entry.dirName, "page.html"), "utf8");
+            const blocks = [...page.matchAll(/<script type="application\/ld\+json">([^]*?)<\/script>/g)].map(match => match[1]);
+            assert.equal(blocks.length, 1);
+            assert.ok(!blocks[0].includes("<"));
+            return JSON.parse(blocks[0]);
+        };
+
+        // With no picture but its banner.
+        await builder.build({...entry, structuredData});
+        assert.deepEqual(read(), {
+            "@context": "https://schema.org", ...structuredData, name: entry.title, description: "A game of <things> & \"such\".",
+            url: entry.playLinkURL, mainEntityOfPage: pageURL, image: `${URL_STATIC}/${entry.dirName}/entry.jpg`,
+            author: maker, publisher: maker,
+        });
+
+        // With a picture to preview it with, and those its page shows.
+        fs.writeFileSync(path.join(dir, entry.dirName, SOURCE_FILE_NAME), ":d:A game.\n:k:Game\n<1>\nText.\n<2>");
+        await builder.build({...entry, structuredData: {genre: ["Puzzle"]},
+            shareImage: {path: "share_game.jpg", width: 1200, height: 630, alt: "The game, being played."}});
+        assert.deepEqual(read(), {
+            "@context": "https://schema.org", "@type": "VideoGame", genre: ["Puzzle"], name: entry.title, description: "A game.",
+            url: entry.playLinkURL, mainEntityOfPage: pageURL, image: `${URL_STATIC}/share_game.jpg`,
+            screenshot: [`${URL_STATIC}/${entry.dirName}/1.jpg`, `${URL_STATIC}/${entry.dirName}/2.jpg`],
+            author: maker, publisher: maker,
+        });
     });
 
     it("is where its folder's own address leads, with what followed that address, and no index lists the page that forwards", async () => {
