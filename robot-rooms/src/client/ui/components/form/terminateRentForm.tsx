@@ -10,6 +10,7 @@ import PopupUtil from "../../util/popupUtil";
 import useConfirmArming from "../../util/confirmArming";
 import HomeRentUtil, { TERMINATION_UNAVAILABLE_MESSAGE } from "../../../inventory/util/homeRentUtil";
 import { notificationMessageObservable, pendingPurchaseElementObservable } from "../../../system/clientObservables";
+import { TERMINATE_RENT_ARMING_DELAY_MS } from "../../../system/clientConstants";
 
 const LISTENER_KEY = "ui.terminateRentForm";
 const TERMINATE_BUTTON_ID = "terminateRentButton";
@@ -29,7 +30,7 @@ export default function TerminateRentForm({objectId}: TerminateRentProps)
             pendingPurchaseElementObservable.removeListener(LISTENER_KEY);
         };
     }, []);
-    const armed = useConfirmArming();
+    const armed = useConfirmArming(TERMINATE_RENT_ARMING_DELAY_MS);
 
     const waiting = pendingPurchaseElementObservable.peek() == TERMINATE_BUTTON_ID;
     const refund = HomeRentUtil.getRefund(objectId);
@@ -57,18 +58,12 @@ export default function TerminateRentForm({objectId}: TerminateRentProps)
         <Text size="lg" content="Do you really want to terminate your rent?"/>
         <Text size="sm" align="center" content="You will no longer be able to edit your home!"/>
         <Spacer size="sm"/>
-        <div className="flex flex-row justify-center gap-2">
-            <Button id={TERMINATE_BUTTON_ID} name="Terminate" size="md" color="red" onClick={() => {
-                if (armed())
-                    HomeRentUtil.terminate(objectId, TERMINATE_BUTTON_ID, close);
-            }}>
-                {waiting ? <div className="size-5 text-white"><SpinnerIcon/></div>
-                    : <PriceTag dollars={shownRefund.current} gain={true} inButton={true}/>}
-            </Button>
-            <Button name="Cancel" size="md" onClick={() => {
-                if (!waiting)
-                    close();
-            }}/>
-        </div>
+        <Button id={TERMINATE_BUTTON_ID} name="Terminate" size="md" color="red" onClick={() => {
+            if (armed())
+                HomeRentUtil.terminate(objectId, TERMINATE_BUTTON_ID, close);
+        }}>
+            {waiting ? <div className="size-5 text-white"><SpinnerIcon/></div>
+                : <PriceTag dollars={shownRefund.current} gain={true} inButton={true}/>}
+        </Button>
     </Form>
 }
