@@ -32,6 +32,19 @@ const DRESSING = /^[\s*`>•-]+|[\s*`]+$/g;
 // tag of it alone: never words, nor any line inside it.
 const TOOL_TAG = String.raw`(?:[\w-]+:)?(?:function_calls|function_results|invoke|parameter)\b`;
 const TOOL_CALL = new RegExp(String.raw`<(${TOOL_TAG})[^>]*>[\s\S]*?<\/\1\s*>|<\/?${TOOL_TAG}[^>]*>`, "gi");
+// What a model now and then writes about its words, around them or on a line of its own, which is never said: a label
+// before them ("Line:") and their length after them ("count: about 37 chars", "(37 chars)"). The words it meant, often
+// in quotes then, are kept.
+const WORDS_LABEL = /^\**\s*(?:line|reply|words|answer|response|speech|bubble)\s*\**\s*:\s*\**\s*/i;
+const LENGTH = String.raw`(?:about\s+|around\s+|roughly\s+|~\s*)?\d+`;
+const CHARS = String.raw`(?:chars?|characters?)\b`;
+const COUNTED = String.raw`(?:char(?:acter)?s?(?:\s*(?:count|length))?|count|length)\s*[:=]\s*${LENGTH}(?:\s*${CHARS})?`;
+const LENGTH_NOTE = new RegExp(String.raw`\s*(?:[(\[]\s*(?:${LENGTH}\s*${CHARS}|${COUNTED})[^)\]]*[)\]]|${COUNTED}`
+    + String.raw`|[—–-]+\s*${LENGTH}\s*${CHARS})[\s.]*$`, "i");
+const QUOTED = /^(?:"([^"]*)"|“([^”]*)”|'(.*)'|‘(.*)’)$/;
+// The talk's own terms for whoever a reply is for, which a model thinking aloud writes ("The user (Bob? no — the
+// speaker is ...") and no character says: it says "you".
+const THINKING_ALOUD = /\bthe (?:user|speaker)\b/i;
 const REMOVAL = /^(?:[-–—]+|remove|removed|delete|deleted|none)?$/i;
 // The words right after which a name is a call to its bearer even with no comma between ("Hi Sam!").
 const CALLED_AFTER = "hi|hello|hey|howdy|welcome(?: back)?|thanks|thank you|bye|goodbye|sure|okay|ok|yes|oh|ah|well|sorry"
@@ -153,7 +166,7 @@ const ChatReplyUtil =
             else if (done != undefined)
             {
                 action = action ?? {kind: DO_WORDS[done[1]], index: (done[2] == undefined) ? undefined : Number(done[2]),
-                    remark: (done[3] ?? "").trim()};
+                    remark: toWords((done[3] ?? "").trim())};
             }
             else if (noted != undefined)
             {
@@ -169,7 +182,11 @@ const ChatReplyUtil =
             }
             // What only dressed a line of either kind, left on a line of its own, is no words.
             else if (bare.length > 0 && !MARKED_LINE.test(bare))
-                speech.push(line.trim());
+            {
+                const words = toWords(line.trim());
+                if (words.length > 0)
+                    speech.push(words);
+            }
         }
         const signedLine = isPet ? speech.find(line => SIGNED_LINE.test(line)) : undefined;
         return {speech: (signedLine ?? speech.join(" ")).replace(/\s+/g, " "), face: isPet ? face : undefined, action, edits};
@@ -210,6 +227,21 @@ const ChatReplyUtil =
     {
         return text.search(EMAIL) >= 0;
     },
+}
+
+// A line of words as it is said: without a note of the model's about it (see WORDS_LABEL), and with a pet's sign before
+// it still. Empty for one that was nothing else, or that thinks aloud.
+function toWords(line: string): string
+{
+    if (THINKING_ALOUD.test(line))
+        return "";
+    const [, sign, rest] = /^([+=\-−–]?)\s*([^]*)$/.exec(line)!;
+    const bare = rest.replace(WORDS_LABEL, "").replace(LENGTH_NOTE, "").trim();
+    if (bare == rest)
+        return line;
+    const quoted = QUOTED.exec(bare);
+    const words = (quoted == undefined) ? bare : (quoted.slice(1).find(each => each != undefined) ?? "").trim();
+    return (words.length == 0 || SIGNED_LINE.test(words)) ? words : `${sign}${words}`;
 }
 
 export default ChatReplyUtil;

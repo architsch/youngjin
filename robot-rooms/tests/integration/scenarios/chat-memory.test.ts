@@ -426,8 +426,8 @@ describe("chat memory", () => {
             }
         });
 
-        it("tells a guest's name as one the game gave them, with no email address, and an admin and an agent as what "
-            + "they are", async () => {
+        it("tells a guest's name as one the game gave them, with no email address, an admin as a member, and an agent as "
+            + "what it is", async () => {
             const guest = await connect("Guest-1a2b", UserTypeEnumMap.Guest);
             const told = ChatVisitorUtil.describe(guest.user.id, true);
             expect(lineOf(told, "Account")).toMatch(/^- Account: a guest, who has not signed in\b/);
@@ -442,8 +442,11 @@ describe("chat memory", () => {
             expect(noteBeside(told, "Guest-1a2b")).not.toBe(ofAlice);
 
             const admin = await connect("Boss", UserTypeEnumMap.Admin);
-            expect(lineOf(ChatVisitorUtil.describe(admin.user.id, true), "Account"))
-                .toMatch(/^- Account: an admin of the game, signed in\b/);
+            for (const toHelper of [true, false])
+            {
+                expect(lineOf(ChatVisitorUtil.describe(admin.user.id, toHelper), "Account"))
+                    .toBe(lineOf(ChatVisitorUtil.describe(alice.user.id, toHelper), "Account"));
+            }
             const agent = await connect("Robo", UserTypeEnumMap.Agent);
             expect(lineOf(ChatVisitorUtil.describe(agent.user.id, true), "Account"))
                 .toMatch(/^- Account: an AI agent, not a person\b/);
@@ -460,7 +463,7 @@ describe("chat memory", () => {
 
             const boss = await connect("Boss", UserTypeEnumMap.Admin);
             const robo = await connect("Robo", UserTypeEnumMap.Agent);
-            for (const [{user}, kind] of [[alice, "a member, signed in"], [boss, "an admin of the game, signed in"],
+            for (const [{user}, kind] of [[alice, "a member, signed in"], [boss, "a member, signed in"],
                 [robo, "an AI agent, not a person"]] as const)
             {
                 const toHelper = ChatVisitorUtil.describe(user.id, true);
@@ -470,16 +473,15 @@ describe("chat memory", () => {
             }
         });
 
-        it("tells a helper of a member and an agent with no pet that they have none yet, and of an admin that theirs are the "
-            + "rooms', but nothing of a guest's, nor where what their row keeps of them isn't known, and a pet of nobody's",
-            async () => {
+        it("tells a helper of a member, an admin and an agent with no pet that they have none yet, but nothing of a guest's, "
+            + "nor where what their row keeps of them isn't known, and a pet of nobody's", async () => {
             const petsOf = (userID: string) => lineOf(ChatVisitorUtil.describe(userID, true), "Their pets");
             const robo = await connect("Robo", UserTypeEnumMap.Agent);
             const boss = await connect("Boss", UserTypeEnumMap.Admin);
             const guest = await connect("Guest-1a2b", UserTypeEnumMap.Guest);
             expect(petsOf(alice.user.id)).toBe("- Their pets: none yet");
             expect(petsOf(robo.user.id)).toBe("- Their pets: none yet");
-            expect(petsOf(boss.user.id)).toMatch(/^- Their pets: none, .*\broom\b/);
+            expect(petsOf(boss.user.id)).toBe("- Their pets: none yet");
             expect(petsOf(guest.user.id)).toBeUndefined();
             for (const {user} of [alice, robo, boss, guest])
                 expect(lineOf(ChatVisitorUtil.describe(user.id, false), "Their pets")).toBeUndefined();

@@ -37,6 +37,10 @@ const DEFAULT_WIDTH_IN_CHARS = 18;
 const LINK_BUTTON_EXTRA_CHARS = 4;
 const BUTTON_EXTRA_CHARS = 2;
 const PRICE_EXTRA_CHARS = 3;
+// The small print under the bubble's own button: its size against the bubble's words, and its color (Tailwind's
+// gray-300).
+const BUTTON_NOTE_SCALE = 0.7;
+const BUTTON_NOTE_COLOR = "oklch(87.2% 0.01 258.338)";
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 // What a speaker shows in place of its words (see SpeakerActivityUtil.replacesWords): editing in the mode switch's green
 // for Edit (Tailwind's green-300), reading a page over the game in a pale sky blue (its sky-300), away behind another tab
@@ -228,7 +232,7 @@ export default class SpeechBubble extends GameObjectComponent
         const shown = this.button;
         this.button = button;
         if (shown?.id !== button?.id || shown?.label !== button?.label || shown?.dollars !== button?.dollars
-            || shown?.disabled !== button?.disabled)
+            || shown?.disabled !== button?.disabled || shown?.note !== button?.note)
             this.refresh();
     }
 
@@ -324,6 +328,8 @@ export default class SpeechBubble extends GameObjectComponent
             if (this.bubbleElement!.childNodes.length > 0)
                 this.bubbleElement!.appendChild(document.createElement("br"));
             this.bubbleElement!.appendChild(createButton(this.button, () => this.pressButton()));
+            if (this.button.note != undefined)
+                this.bubbleElement!.appendChild(createButtonNote(this.button.note));
         }
 
         if (animate && saying)
@@ -340,31 +346,20 @@ export default class SpeechBubble extends GameObjectComponent
     // In characters, as many as the message needs to take no more than MAX_LINES_AT_TYPE_WIDTH lines however its words
     // wrap: a line falls short of the width by less than the longest word. A line may break on either side of a wide
     // character, as at a space, and of a link or a picture, which is a word as wide as it is drawn. The bubble's own
-    // button, on a line of its own, is such a word too.
+    // button, on a line of its own, is such a word too, and its small print, on lines of its own, is held to as many.
     private getMaxWidth(segments: MessageSegment[]): string
     {
         const typeWidth = this.componentConfig.widthInChars ?? DEFAULT_WIDTH_IN_CHARS;
         let messageWidth = 0;
-        let wordWidth = 0;
         let longestWordWidth = 0;
         for (const segment of segments)
         {
-            if (segment.kind != "text")
-            {
-                const drawnWidth = (segment.kind == "link") ? Array.from(segment.label).length + LINK_BUTTON_EXTRA_CHARS
-                    : ScreenControlPictureUtil.getWidthInChars(segment.control);
-                messageWidth += drawnWidth;
-                wordWidth = 0;
-                longestWordWidth = Math.max(longestWordWidth, drawnWidth);
-                continue;
-            }
-            for (const char of segment.text)
-            {
-                const wide = WIDE_CHARACTER.test(char);
-                messageWidth += wide ? 2 : 1;
-                wordWidth = (wide || /\s/.test(char)) ? 0 : wordWidth + 1;
-                longestWordWidth = Math.max(longestWordWidth, wide ? 2 : wordWidth);
-            }
+            const drawnWidth = (segment.kind == "link") ? Array.from(segment.label).length + LINK_BUTTON_EXTRA_CHARS
+                : (segment.kind == "control") ? ScreenControlPictureUtil.getWidthInChars(segment.control) : 0;
+            const words = (segment.kind == "text") ? measureWords(segment.text)
+                : {width: drawnWidth, longestWordWidth: drawnWidth};
+            messageWidth += words.width;
+            longestWordWidth = Math.max(longestWordWidth, words.longestWordWidth);
         }
         if (this.button != undefined)
         {
@@ -372,8 +367,14 @@ export default class SpeechBubble extends GameObjectComponent
             longestWordWidth = Math.max(longestWordWidth, Array.from(label).length + BUTTON_EXTRA_CHARS
                 + ((dollars != undefined) ? `${dollars}`.length + PRICE_EXTRA_CHARS : 0));
         }
-        const width = Math.min(MAX_WIDENING * typeWidth,
-            Math.max(typeWidth, Math.ceil(messageWidth / MAX_LINES_AT_TYPE_WIDTH) + longestWordWidth));
+        let width = Math.max(typeWidth, Math.ceil(messageWidth / MAX_LINES_AT_TYPE_WIDTH) + longestWordWidth);
+        if (this.button?.note != undefined)
+        {
+            const note = measureWords(this.button.note);
+            width = Math.max(width,
+                Math.ceil(BUTTON_NOTE_SCALE * (note.width / MAX_LINES_AT_TYPE_WIDTH + note.longestWordWidth)));
+        }
+        width = Math.min(MAX_WIDENING * typeWidth, width);
         return `min(${width}ch, calc(100vw - ${2 * VIEW_MARGIN_PX}px - ${2 * PADDING_X_REM}rem))`;
     }
 
@@ -466,6 +467,31 @@ function createButton({id, label, dollars, disabled}: SpeechBubbleButton, press:
     }
     OverlayClickTargetUtil.makeClickable(button, press);
     return button;
+}
+
+function createButtonNote(note: string): HTMLElement
+{
+    const element = document.createElement("div");
+    element.style = `font-size:${BUTTON_NOTE_SCALE}em; line-height:1.3; margin:0.3em 0 0.1em; color:${BUTTON_NOTE_COLOR};`;
+    element.textContent = note;
+    return element;
+}
+
+// How wide text runs, in characters of the bubble's font (a wide one counting two), and its longest word, which a line
+// breaks on either side of, as at a space.
+function measureWords(text: string): {width: number, longestWordWidth: number}
+{
+    let width = 0;
+    let wordWidth = 0;
+    let longestWordWidth = 0;
+    for (const char of text)
+    {
+        const wide = WIDE_CHARACTER.test(char);
+        width += wide ? 2 : 1;
+        wordWidth = (wide || /\s/.test(char)) ? 0 : wordWidth + 1;
+        longestWordWidth = Math.max(longestWordWidth, wide ? 2 : wordWidth);
+    }
+    return {width, longestWordWidth};
 }
 
 // A word and its dots, which come one by one and go together, each at a step rather than a fade. Dots not yet come keep

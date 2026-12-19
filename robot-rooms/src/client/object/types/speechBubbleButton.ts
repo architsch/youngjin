@@ -9,5 +9,7 @@ export default interface SpeechBubbleButton
     dollars?: number;
     // Shown, but taking no press.
     disabled: boolean;
+    // Small print under it, if any.
+    note?: string;
     onClick: () => void;
 }

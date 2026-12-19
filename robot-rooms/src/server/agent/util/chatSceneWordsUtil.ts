@@ -71,8 +71,8 @@ const PLACES: {[place in ChatPlaceKind]: string} = {
 const MOVERS: {[objectType: string]: string} = {Pet: "a pet", Npc: "a guide", Player: "a person", Agent: "an AI agent"};
 // Whose a pet or a home is, by its tie; {owner} is the name of whoever else owns or rents it.
 const TIES: {[tie in ChatSceneTie]?: string} = {roomsPet: "the room's pet", theirPet: "their pet",
-    yourHumansPet: "your human's pet", othersPet: "{owner}'s pet", theirHome: "their own home, which they rent",
-    yourHumansHome: "your human's home", othersHome: "{owner}'s home"};
+    yourHumansPet: "your owner's pet", othersPet: "{owner}'s pet", theirHome: "their own home, which they rent",
+    yourHumansHome: "your owner's home", othersHome: "{owner}'s home"};
 // A thing no remark could name (see HelperRemarkUtil.describe), by its type.
 const UNNAMED_THINGS: {[objectType: string]: string} = {Canvas: "a picture on the wall", Prop: "a small thing on show"};
 // What it is about, by the kind of task; {who} is whoever asked.
@@ -95,6 +95,10 @@ export const STAYS_IN_ROOM_NOTE = "You never leave this room: you can't go throu
     + "other room. Asked to come with someone to another room, or to take them there, say you can't go in with them:";
 const TO_THE_DOOR = {walks: "you can take them as far as the door that leads there, if they like",
     keepsPost: "tell them where the door that leads there is"};
+// Beside each door that leads somewhere, for one that never leaves its room or a user's pet asked by anyone but its
+// owner: told only in their rules, they promised to come along through it.
+export const NEVER_THROUGH_DOOR = "which you never go through";
+export const THROUGH_DOOR_WITH_OWNER = "which you go through only with your owner";
 
 // Where a helper or a pet is, what is in its room and what it is doing, in the words its reply is told them in (see
 // ChatSceneUtil, which finds what is in its room, and ChatReplyUtil, whose DO lines name what is within its reach by
@@ -251,20 +255,22 @@ function getHubKind(roomID: string): ChatRoomKind | undefined
 
 // Those within its reach by their numbers, and the rest after them, which no answer may send it to; for one that keeps
 // to its post, all of them so.
-function describeAround({around, keepsPost}: ChatSceneSetting): string
+function describeAround({around, keepsPost, staysInRoom, goesWithAnother}: ChatSceneSetting): string
 {
     const withinReach = keepsPost ? [] : numbered(around).filter(({subject}) => !subject.outOfReach);
     const others = around.filter(subject => keepsPost || subject.outOfReach);
+    const doorMark = staysInRoom ? NEVER_THROUGH_DOOR : goesWithAnother ? THROUGH_DOOR_WITH_OWNER : "";
     const parts = [keepsPost ? KEEPS_POST_NOTE
         : (withinReach.length == 0) ? "Around you now there is nothing a DO line could name by number."
         : ["Around you now, each with the number a DO line names it by, which is never said aloud (whoever you answer is "
             + "none of these):",
-            ...withinReach.map(({subject, number}) => `${number}. ${nameOf(subject)}: ${whereOf(subject)}`)].join("\n")];
+            ...withinReach.map(({subject, number}) => `${number}. ${nameOf(subject, doorMark)}: ${whereOf(subject)}`)]
+            .join("\n")];
     if (others.length > 0)
     {
         parts.push([keepsPost ? "In this room now (whoever you answer is none of these):"
             : "Also in this room, which no DO line names:",
-            ...others.map(subject => `- ${nameOf(subject)}: ${whereOf(subject)}`)].join("\n"));
+            ...others.map(subject => `- ${nameOf(subject, doorMark)}: ${whereOf(subject)}`)].join("\n"));
     }
     return parts.join("\n");
 }
@@ -277,7 +283,7 @@ function describeDoing(kind: ChatTaskKind | undefined, forThem: boolean, brokeOf
             + " (DO STOP gives it up).";
 }
 
-function nameOf(subject: ChatSceneSubject): string
+function nameOf(subject: ChatSceneSubject, doorMark: string): string
 {
     if (subject.objectType == "Place")
     {
@@ -291,11 +297,15 @@ function nameOf(subject: ChatSceneSubject): string
     const mover = MOVERS[subject.objectType];
     if (mover != undefined)
     {
-        const what = (subject.tie == "yourHuman") ? `your human, ${mover}` : whose ?? mover;
+        const what = (subject.tie == "yourHuman") ? `your owner, ${mover}` : whose ?? mover;
         return ((subject.name ?? "").length > 0) ? `${subject.name}, ${what}` : what;
     }
     const thing = describeThing(subject);
-    return (subject.objectType == "Door") ? `${thing}, ${describeDestination(subject.leadsTo ?? "")}` : thing;
+    if (subject.objectType != "Door")
+        return thing;
+    const leadsTo = subject.leadsTo ?? "";
+    const mark = (doorMark.length > 0 && leadsTo.length > 0) ? `, ${doorMark}` : "";
+    return `${thing}, ${describeDestination(leadsTo)}${mark}`;
 }
 
 function describeThing(subject: ChatSceneSubject): string

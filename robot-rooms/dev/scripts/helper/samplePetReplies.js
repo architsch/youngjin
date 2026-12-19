@@ -127,7 +127,7 @@ export { PetUpsetEnumMap } from "./src/shared/object/types/petUpset";`);
             hasHome});
         return {entries, setting: {room, roomDesc: roomDescOf(m, roomArgs, room), onSecondFloor,
             around: entries.map(entry => entry.subject), keepsPost: false, staysInRoom: keptByRoom,
-            asker: m.ChatVisitorUtil.getAsker(speaker.userID)}};
+            goesWithAnother: !keptByRoom && speaker != OWNER, asker: m.ChatVisitorUtil.getAsker(speaker.userID)}};
     });
     const petTypeIndex = m.ObjectTypeConfigMap.getIndexByType(keptByRoom ? "ServerPet" : "Pet");
     // The level (from 1) of the kept values nearest one, for a pet the room keeps; none (0) for any other.

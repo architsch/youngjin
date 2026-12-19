@@ -11,9 +11,12 @@ import HomeRentUtil from "../../../inventory/util/homeRentUtil";
 import { dollarsInFlightObservable, inventoryObservable, notificationMessageObservable,
     pendingPurchaseElementObservable } from "../../../system/clientObservables";
 import HomeUtil from "../../../../shared/object/util/homeUtil";
+import { HOME_RENT_PERIOD_MS } from "../../../../shared/system/sharedConstants";
 
 const LISTENER_KEY = "ui.rentHomeForm";
 const RENT_BUTTON_ID = "rentHomeButton";
+const NEW_RENT_WARNING = `Warning: Your rent will last for ${HomeUtil.describeDuration(HOME_RENT_PERIOD_MS)}. `
+    + "Extend it before it expires, or someone else may take over your home.";
 // How often the offer is read anew: its price and the time it adds run on, and someone else may take the home up.
 const REFRESH_MS = 500;
 
@@ -61,6 +64,7 @@ export default function RentHomeForm({objectId}: RentHomeProps)
     return <Form id="rentHomeForm">
         <Text size="lg" content={extending
             ? `Want to extend this rent by ${HomeUtil.describeDuration(shown.current.timeAdded)}?` : "Want to rent this home?"}/>
+        {!extending && <Text size="sm" align="center" content={NEW_RENT_WARNING} additionalClassNames="max-w-xs self-center"/>}
         <Spacer size="sm"/>
         <Button id={RENT_BUTTON_ID} name={extending ? "Extend" : "Rent"} size="md" color="green"
             disabled={!waiting && !HomeRentUtil.canAfford(shown.current.price)}

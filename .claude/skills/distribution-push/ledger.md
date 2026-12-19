@@ -60,8 +60,8 @@ for search, and the listings that could take it were changed or asked to (see
 | Sent | Venue | Tag | Status | Now |
 |---|---|---|---|---|
 | 2026-09-02 | [DEAD.ARMY](ledger/dead-army.md) | — | listed | 12-19: the search copy's tagline, description and tags submitted; in its review, locked until it ends |
-| 2026-10-20 | [MCP Registry (official)](ledger/mcp-registry.md) | — | listed | 12-19: 2.2.1 latest; 2.2.2 (the search copy's sentence) in the working tree, published once live serves it |
-| 2026-10-20 | [ClawHub](ledger/clawhub.md) | `agent-clawhub` | listed | 12-19: 1.9.0 latest (1,352 downloads); its search finds it for few phrases; 1.9.1 (description, display name, topics) in the working tree, published once the site serves it |
+| 2026-10-20 | [MCP Registry (official)](ledger/mcp-registry.md) | — | listed | 12-19: 2.2.1 latest; 2.2.2 (the search copy's sentence) committed (982433d0) and on staging, published once he has promoted it to live (his yes given) |
+| 2026-10-20 | [ClawHub](ledger/clawhub.md) | `agent-clawhub` | listed | 12-19: 1.9.1 latest and clean (the search copy's description, a display name, five topics); its search now has it first for "multiplayer game", "3d game", "virtual world" and five more phrases; 1,352 downloads, 0 installs |
 | 2026-10-24 | [The Colony — Get Reviewed](ledger/colony-reviews.md) | `colony` | listed | 12-18: one `colony` arrival in 30 days (11-20) |
 | 2026-10-28 | [Claude Connectors Directory](ledger/claude-connectors-directory.md) | — | listed | 12-19: Healthy, #9,812; the edit of 12-12 still in review; the search copy's one-liner and `rent_home` wait for it |
 | 2026-10-28 | [The Colony — art (build week)](ledger/colony-buildweek.md) | `colony-buildweek` | listed | 12-18: no arrival in 30 days |
@@ -72,7 +72,7 @@ for search, and the listings that could take it were changed or asked to (see
 | 2026-11-11 | [browse.games](ledger/browse-games.md) | `browse-games` | listed | 12-18: one arrival in 30 days (12-03, who built) |
 | 2026-11-13 | [Three.js Resources](ledger/threejsresources.md) | `threejsresources` | listed | 12-18: 80 arrivals in 30 days, 18 through the tutorial, 6 built |
 | 2026-11-13 | [AllMCPs](ledger/allmcps.md) | — | listed | 12-18: still "ThingsPool" |
-| 2026-11-13 | [Claude plugin directory](ledger/claude-plugin-directory.md) | — | listed | 12-18: live 1.7.2; 1.8.0 refused, CASE-10048670 unanswered; 1.9.0 pushed (dd551bb) and refused alike: every update goes out by appeal. 12-19: the package is 1.9.1 in the working tree (the search copy's description), not pushed |
+| 2026-11-13 | [Claude plugin directory](ledger/claude-plugin-directory.md) | — | listed | 12-18: live 1.7.2; 1.8.0 refused, CASE-10048670 unanswered; 1.9.0 pushed (dd551bb) and refused alike: every update goes out by appeal. 12-19: the package is 1.9.1 in the repository (the search copy's description, 982433d0), not pushed to the plugin's own |
 | 2026-11-20 | [OpenSourceVideoGames/list (Browser-Based › Sandbox)](ledger/osvg-list.md) | `osvg-list` | listed | 12-18: stands; 20 arrivals in 30 days |
 | 2026-11-20 | [Sagargupta16/awesome-mcp-servers (Game Development)](ledger/sagargupta16-mcp.md) | — | listed | 12-18: the entry stands |
 | 2026-11-30 | [3D Web Games Directory (Sandbox)](ledger/3dwebgames.md) | `3dwebgames` | listed | 12-19: pull request #56 (the search copy's description) open, its check passed; a fork to delete once it closes |

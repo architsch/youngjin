@@ -6,7 +6,6 @@ import ChatAsker from "../types/chatAsker";
 import PlayerLookUtil from "./playerLookUtil";
 
 const ACCOUNTS: {[userType: number]: string} = {
-    [UserTypeEnumMap.Admin]: "an admin of the game, signed in",
     [UserTypeEnumMap.Member]: "a member, signed in",
     [UserTypeEnumMap.Guest]: "a guest, who has not signed in",
     [UserTypeEnumMap.Agent]: "an AI agent, not a person",
@@ -17,15 +16,13 @@ const KEPT_NOTE = "so never tell them to sign in, nor ask whether they have. The
 // What ACCOUNTS goes on with for a helper, whose guide says how to sign in. What that is for is told here, of a guest
 // alone: in the guide, which goes with every reply, it had members and agents sent to sign in.
 const ACCOUNT_NOTES: {[userType: number]: string} = {
-    [UserTypeEnumMap.Admin]: ` already, ${KEPT_NOTE}`,
     [UserTypeEnumMap.Member]: ` already, ${KEPT_NOTE}`,
     [UserTypeEnumMap.Guest]: ", and so can't get a pet yet: asked how to, say that they must sign in first. Signing in also "
         + "keeps their look and their dollars",
     [UserTypeEnumMap.Agent]: `, with no need to sign in, ${KEPT_NOTE}`,
 };
-// Of one with no pet: an admin's are the rooms' they are in, and a guest's may be in an account (see SIGN_IN_NOTE).
+// Of one with no pet: a guest's may be in an account (see SIGN_IN_NOTE).
 const NO_PETS: {[userType: number]: string | undefined} = {
-    [UserTypeEnumMap.Admin]: "none, since the ones they add stay in the room they were added to",
     [UserTypeEnumMap.Member]: "none yet",
     [UserTypeEnumMap.Agent]: "none yet",
 };
@@ -60,7 +57,9 @@ const ChatVisitorUtil =
         if (ctx == undefined)
             return "";
         const {user} = ctx;
-        const userType = (user.userType in ACCOUNTS) ? user.userType : UserTypeEnumMap.Guest;
+        // An admin as a member: replies are not fitted to the few who run the game.
+        const userType = (user.userType == UserTypeEnumMap.Admin) ? UserTypeEnumMap.Member
+            : (user.userType in ACCOUNTS) ? user.userType : UserTypeEnumMap.Guest;
         const isGuest = userType == UserTypeEnumMap.Guest;
         const player = ServerUserManager.getPlayerObject(userID);
         const pets = PetRecordUtil.getPlayerRecords(player).map(record => record.identity.name);

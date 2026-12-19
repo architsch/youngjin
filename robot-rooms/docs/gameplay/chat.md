@@ -38,5 +38,5 @@ What a player or NPC says is its `SentMessage`, shown in a speech bubble over it
 - A [pet](pet.md)'s words for what it needs picture the control that gives it.
 
 ## A bubble's button
-- A bubble can show a button of the browser's own under its words (`SpeechBubbleButton`), which nobody else sees, and shows for it alone where its object says nothing. Its object keeps it current; a disabled one still shows. A [rent kiosk](home.md#on-screen)'s is one.
+- A bubble can show a button of the browser's own under its words (`SpeechBubbleButton`), which nobody else sees, with small print of its own under it, if any, and shows for it alone where its object says nothing. Its object keeps it current; a disabled one still shows. A [rent kiosk](home.md#on-screen)'s is one.
 - A bubble may hang from its object's point instead of standing on it, so it never covers what is above.

@@ -2489,16 +2489,16 @@ describe("how a pet behaves", () => {
         }
     });
 
-    it("kept by a room, nobody's, says nothing that presumes a human of its own or of whoever hears it, nor joins a chat "
+    it("kept by a room, nobody's, says nothing that presumes an owner of its own or of whoever hears it, nor joins a chat "
         + "that does; and now and then tells anyone the room is its home, which a pet with an owner never does", () => {
-        // Each line that speaks of a pet's human, or a listener's, is marked as presuming one (see PetLine), but for a
-        // pet's words to its own human, which only it says.
-        const humanOf = /\b(my|your) human\b/i;
+        // Each line that speaks of a pet's owner, or a listener's, is marked as presuming one (see PetLine), but for a
+        // pet's words to its own owner, which only it says.
+        const ownerOf = /\b(my|your) owner\b/i;
         const lines = [...PET_LINES.talks.flat(), ...PET_LINES.readingTalks.flat(),
             ...Object.values(PET_LINES.objectRemarks).flat(), ...Object.values(PET_LINES.readingObjectRemarks).flat(),
             ...Object.values(PET_LINES.editRemarks).flat(), ...(PET_LINES.cheers ?? []), ...PET_LINES.strangerRemarks,
             ...PET_LINES.readingPersonRemarks, ...(PET_LINES.residentRemarks ?? [])];
-        for (const line of lines.filter(line => humanOf.test(line.text)))
+        for (const line of lines.filter(line => ownerOf.test(line.text)))
             expect(line.owned, line.text).toBe(true);
         expect(PET_LINES.residentRemarks?.length).toBeGreaterThan(0);
         expect(PET_LINES.residentRemarks!.some(line => line.owned)).toBe(false);
@@ -2521,11 +2521,20 @@ describe("how a pet behaves", () => {
             saidToAnyoneByOwnedPet.push(PetLineMap.pickPersonRemark(false, name, true)!.text);
             ownedTalks += PetLineMap.getSmallTalk(PetLineMap.pickSmallTalk(true)!).some(line => line.owned) ? 1 : 0;
         }
-        expect(saidByRoomsPet.filter(text => humanOf.test(text))).toEqual([]);
+        expect(saidByRoomsPet.filter(text => ownerOf.test(text))).toEqual([]);
         expect(saidByRoomsPet.some(isOfHome)).toBe(true);
         expect(saidToAnyoneByOwnedPet.some(isOfHome)).toBe(false);
-        // Pets that each have a human still chat of them.
+        // Pets that each have an owner still chat of them.
         expect(ownedTalks).toBeGreaterThan(0);
+    });
+
+    it("calls a pet's owner its owner in every line it says, never its human, which sounds robotic", () => {
+        const lines = [...PET_LINES.talks.flat(), ...PET_LINES.readingTalks.flat(),
+            ...Object.values(PET_LINES.objectRemarks).flat(), ...Object.values(PET_LINES.readingObjectRemarks).flat(),
+            ...Object.values(PET_LINES.editRemarks).flat(), ...(PET_LINES.cheers ?? []), ...PET_LINES.ownerRemarks,
+            ...PET_LINES.strangerRemarks, ...PET_LINES.readingPersonRemarks, ...(PET_LINES.residentRemarks ?? [])];
+        expect(lines.map(line => line.text).filter(text => /\b(my|your|its|their)( \w+)? humans?\b/i.test(text)))
+            .toEqual([]);
     });
 
     it("chats in what browsers fetch, as the server has it, which the client's bundle carries none of", () => {

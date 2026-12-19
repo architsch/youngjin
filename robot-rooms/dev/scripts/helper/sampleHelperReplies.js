@@ -124,7 +124,7 @@ export { default as NpcObjectTypeConfig } from "./src/shared/object/types/object
             {
                 const memory = await m.ChatMemoryUtil.open(VISITOR_ID, helper.key, now, true);
                 const about = m.ChatSceneWordsUtil.compose(memory.text, {room, roomDesc, onSecondFloor,
-                    around: entries.map(entry => entry.subject), keepsPost, staysInRoom: true,
+                    around: entries.map(entry => entry.subject), keepsPost, staysInRoom: true, goesWithAnother: false,
                     asker: m.ChatVisitorUtil.getAsker(VISITOR_ID)}, doing, true);
                 const reply = await m.HelperChatUtil.reply(helper, `${VISITOR_ID}-${personality}-${day}`,
                     `${speaker} ${line}`, about, (isGuest ? GUEST : MEMBER).userName);

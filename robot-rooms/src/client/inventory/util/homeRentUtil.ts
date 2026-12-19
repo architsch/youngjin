@@ -18,6 +18,7 @@ import PurchaseWaitUtil from "./purchaseWaitUtil";
 const PURCHASE = "homeRent";
 // A kiosk's button's id, after which comes the kiosk's.
 export const KIOSK_BUTTON_ID_PREFIX = "kioskButton.";
+export const EXTEND_RENT_NOTE = "Extend your rent at any time. Once it expires, someone else may take over your home!";
 
 const REFUSAL_MESSAGES: {[outcome: HomeRentOutcome]: string} = {
     [HomeRentOutcomeEnumMap.Unavailable]: "This home can't be rented now.",
@@ -36,8 +37,8 @@ let asked: {objectId: string, onRented: () => void} | undefined = undefined;
 const HomeRentUtil =
 {
     // The button a kiosk shows the user near it (see ZoneRentGameObject): for what it offers them, at what that costs by
-    // now, and to be pressed only by one who can pay that, or by a guest, who is then told to sign in first. None, where it
-    // offers nothing.
+    // now, and to be pressed only by one who can pay that, or by a guest, who is then told to sign in first. An extension
+    // warns under it that a rent let run out may go to someone else. None, where it offers nothing.
     getButton: (objectId: string): SpeechBubbleButton | undefined =>
     {
         const {offer, price} = HomeRentUtil.getOffer(objectId);
@@ -48,6 +49,7 @@ const HomeRentUtil =
             label: (offer == "rent") ? HOME_SIGN_WORDS.rentButton : HOME_SIGN_WORDS.extendButton,
             dollars: price,
             disabled: App.getUser().userType != UserTypeEnumMap.Guest && !HomeRentUtil.canAfford(price),
+            note: (offer == "extend") ? EXTEND_RENT_NOTE : undefined,
             onClick: () => HomeRentUtil.open(objectId),
         };
     },

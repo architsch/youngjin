@@ -2,7 +2,8 @@
  * Integration tests: what a helper or a pet writes besides its words (see ChatReplyUtil): the line for the face a pet
  * says them with, the line for what it then does and the lines for what is to be remembered, as the server reads them
  * however a model writes them, never said aloud; the same lines as a talk keeps them; and what is taken out of the words
- * themselves (an email address, the name of whoever is spoken to, a tool's call a model writes by mistake).
+ * themselves (an email address, the name of whoever is spoken to, a tool's call a model writes by mistake, its notes on
+ * its words and its thinking aloud).
  */
 import { describe, it, expect } from "vitest";
 import ChatReplyUtil, { CHAT_FACE_WORDS, CHAT_PROTOCOL, CHAT_REMINDER, CHAT_REPLY_MAX_NOTES }
@@ -136,6 +137,47 @@ describe("what a helper or a pet writes besides its words", () => {
         // The words' own markup stays.
         const marked = `Try <control name="addPet"/>, or <link href="https://thingspool.net">read it</link>.`;
         expect(ChatReplyUtil.parse(marked).speech).toBe(marked);
+    });
+
+    it("never says a model's note on its words, a label before them or their length after them or on a line of its "
+        + "own, but the words it meant, out of the quotes it then puts them in, with a pet's sign", () => {
+        const meant = "-Fine, but I lead. Keep up, slowpoke!";
+        // As one pet wrote it, and as a model writes such notes otherwise.
+        for (const written of [`-Line: "${meant}" count: about 37 chars.`, `Line: "${meant}" count: about 37 chars.`,
+            `${meant} (37 chars)`, `${meant} [37 characters]`, `${meant} — 37 chars`, `"${meant}" (~37 chars, under 60)`,
+            `**Line:** "${meant}"`, `Line:\n${meant}\n(37 chars)`, `${meant}\nCharacter count: 37`])
+        {
+            expect(ChatReplyUtil.parse(`${written}\nFACE ANGRY\nDO LEAD 4`, true), written).toEqual({speech: meant,
+                face: CHAT_FACE_WORDS.ANGRY, action: {kind: K.Lead, index: 4, remark: ""}, edits: []});
+        }
+        // The sign before the label, where the words in quotes have none; a helper's words, which have none; and what it
+        // says on getting where it goes.
+        expect(ChatReplyUtil.parse(`+Line: "Hi there!" (9 chars)`, true).speech).toBe("+Hi there!");
+        expect(ChatReplyUtil.parse("Reply: Hello there!\nLength: 12 characters").speech).toBe("Hello there!");
+        expect(actionOf("DO LEAD 3 | Here we are! (12 chars)")?.remark).toBe("Here we are!");
+        // A note alone is no words.
+        expect(ChatReplyUtil.parse(`(37 chars)\n${NO_MARKS}`, true).speech).toBe("");
+        // Words that only look alike are words.
+        for (const kept of [`+My owner says "hi" to everyone!`, "=Line up behind me, everyone!",
+            "A tweet once held 140 characters.", "My name has 3 letters (R, e, x).", `"Hello!" is my favorite word.`,
+            "-I count: one, two, three!"])
+        {
+            expect(ChatReplyUtil.parse(kept, true).speech, kept).toBe(kept);
+        }
+    });
+
+    it("never says a line in which a model thinks aloud about whoever it answers, in the talk's own terms, which no "
+        + "character uses", () => {
+        // As one pet wrote it, which left it no words.
+        expect(ChatReplyUtil.parse(`=The user (Bob? no — the speaker is "someone else", i.e. not my owner)\n${NO_MARKS}`,
+            true).speech).toBe("");
+        expect(ChatReplyUtil.parse("The speaker is new here.\n+Hi! Nice to meet you.", true).speech)
+            .toBe("+Hi! Nice to meet you.");
+        expect(ChatReplyUtil.parse("Welcome to the hub!\nThe user seems lost, so I'll show the way.").speech)
+            .toBe("Welcome to the hub!");
+        expect(actionOf("DO LEAD 3 | The user should like this.")?.remark).toBe("");
+        // People in general are words.
+        expect(ChatReplyUtil.parse("The users of this room build a lot.").speech).toBe("The users of this room build a lot.");
     });
 
     it("reads a line written after the words on their own line, or dressed as a list or in emphasis", () => {

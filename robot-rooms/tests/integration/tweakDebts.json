@@ -273,16 +273,6 @@
    }
   },
   {
-   "constant": "SHARED_PROMPT_MAX_LENGTH",
-   "file": "src/server/agent/util/helperChatUtil.ts",
-   "written": "29_500",
-   "tests": {
-    "helper.test.ts": [
-     "helpers > tells helpers of the game in outline only, and mostly of ThingsPool's maker and his writings: a guide no longer than 3200 characters, a knowledge several times as long, and all that every helper shares within what it may run to"
-    ]
-   }
-  },
-  {
    "constant": "HUE_COLORS",
    "file": "src/server/agent/util/helperRemarkUtil.ts",
    "written": "[{upTo: 15, interest: \"red\"}, {upTo: 45, interest: \"orange\"}, {upTo: 70, interest: \"yellow\"}, {upTo: 165, interest: \"green\"}, {upTo: 255, interest: \"blue\"}, {upTo: 285, interest: \"purple\"}, {upTo: 345, interest: \"pink\"}, {upTo: 360, interest: \"red\"}]",

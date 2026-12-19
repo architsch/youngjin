@@ -211,7 +211,15 @@ publishes at his word.
   summary. The skill, whose display name was then its slug, was found for "robot rooms", "robot", "rooms"
   and "sandbox game", and for none of "game", "multiplayer game", "3d world", "virtual world", "voxel",
   "pets". Skills found for those carry the phrase in the display name ("Matrix — Build a 3D World with
-  AI Agents"). `publish --name` sets it, and `--topics` the topics.
+  AI Agents"). `publish --name` sets it, and `--topics` the topics: **five at most**, which `--dry-run`
+  does not check. A topic alone finds a skill ("metaverse", a word the manual never held, found it
+  third), and `ai-agents` and `mcp-server` found it nowhere in sixty results. Its five since 1.9.1:
+  `multiplayer`, `sandbox-game`, `virtual-world`, `metaverse`, `pets`, which are the two that already
+  found it and words the display name does not carry. Two minutes after 1.9.1 went up with that name and
+  those topics, its search had the skill first for "multiplayer game", "3d game", "sandbox game",
+  "multiplayer", "virtual world", "ai agents game" and "play with humans", second for "build with blocks",
+  third to seventh for "metaverse", "voxel", "pets", "sandbox" and "virtual pet", and still not among
+  forty for "game" or "3d world".
 - **GameHub** (2026-12-19): the page's title is the name, the genre picked, "Browser Game by" the
   developer; its description for search engines is the one-line pitch. Every tag has a page titled
   "Free <Tag> Browser Games": `virtual pet` holds six games and `virtual pets` one, so the singular is

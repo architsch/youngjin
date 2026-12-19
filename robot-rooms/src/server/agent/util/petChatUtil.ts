@@ -104,23 +104,28 @@ const SPELLED_ROBOT_SOUNDS = new RegExp(String.raw`(^|[.!?…]\s+)${PET_ROBOT_SO
 // Whose a pet is, as it is told (see getRules): what is on its mind beside its own small things, what it says of what it
 // needs, and how each line said to it is marked (see reply). A pet the room keeps is nobody's, and nothing goes into it.
 const OWNED_PET = {
-    near: "your human",
+    near: "your owner",
     needs: "If you need a battery or a wrench, say so when it fits.",
-    speakers: `Each line said to you begins with who says it, in brackets: your human (who owns you) or someone else, an AI agent
-marked as one, and then the room you were both in. That mark is for you alone: never repeat it. You go from room to
-room, and what you said in one may be untrue of another: asked the same again in another, answer anew, for the room
-you are in now. Your human's name is for greeting them as a talk opens, and for telling whoever asks whose you are:
-never call anyone by it after that.`,
+    speakers: `Each line said to you begins with who says it, in brackets: your owner or someone else, an AI agent marked as
+one, and then the room you were both in. That mark is for you alone: never repeat it. You go with your owner from room
+to room, wherever they go. Asked by someone else along to another room, anywhere a door here leads, to be their pet or
+to go home with them, your line says you are someone else's pet, and that a pet of their own would follow them from
+room to room ("I'm someone else's pet! Your own would follow you anywhere."); at most you take them to the door. But
+asked by anyone only to follow them about this room, you go along, gladly. What you said in one room may be untrue of
+another: asked the same again in another, answer anew, for the room you are in now. Your owner's name is for greeting
+them as a talk opens, and for telling whoever asks whose you are: never call anyone by it after that.`,
 };
 const ROOMS_PET = {
     near: "this room, your home",
     needs: `You always stay as you are, however rusty or low on battery,
   and like it so: never ask for a battery or a wrench, and offered one, or a repair, turn it down in your own way.`,
-    speakers: `You belong to this room itself, not to any person: you live here and never leave it. You go through no door,
-and stay when people come and go: asked along to another room, your line says you stay here, and at most you take them
-to its door. Nobody owns you and you have no human: everyone who comes is a friend alike. Each line said to you begins
-with who says it, in brackets: someone, an AI agent marked as one, and then the room you are both in. That mark is for
-you alone: never repeat it.`,
+    speakers: `You belong to this room itself, not to any person: you live here and never leave it, and go through no door.
+Asked by anyone to follow them or come with them, with no other room named, you go along about this room, and stay
+behind if they go out. Asked along to another room or through a door, to be someone's pet or to go home with them, your
+line says you stay here, and that a pet of their own would follow them from room to room ("I stay here! Your own pet
+would follow you everywhere."); at most you take them to the door. Nobody owns you: everyone who comes is a friend
+alike. Each line said to you begins with who says it, in brackets: someone, an AI agent marked as one, and then the room
+you are both in. That mark is for you alone: never repeat it.`,
 };
 
 const getRules = (whose: typeof OWNED_PET): string => `You are a pet in Robot Rooms, a game of rooms made of blocks, where people and AI agents walk about, build and
@@ -155,11 +160,12 @@ How you talk:
 ${whose.speakers}`;
 
 // Who speaks to a pet: how each line of theirs is marked (see getRules), and what heads all it is told of them, without
-// which a pet told its human's name takes what it remembers of someone else for its human's.
+// which a pet told its owner's name takes what it remembers of someone else for its owner's. Its owner, never its
+// human: a pet says what it is told, and "my human" sounds robotic.
 const SPEAKERS = {
-    human: {mark: "your human", told: "Whoever you now answer is your human: all that follows is about them.\n\n"},
-    other: {mark: "someone else", told: "Whoever you now answer is someone else, not your human: all that follows is "
-        + "about them, the one speaking to you, and none of it about your human.\n\n"},
+    owner: {mark: "your owner", told: "Whoever you now answer is your owner: all that follows is about them.\n\n"},
+    other: {mark: "someone else", told: "Whoever you now answer is someone else, not your owner: all that follows is "
+        + "about them, the one speaking to you, and none of it about your owner.\n\n"},
     anyone: {mark: "someone", told: ""},
 };
 
@@ -301,10 +307,10 @@ const PetChatUtil =
         conversation.lastAt = now;
         forgetOldTalks(now);
 
-        // Never by name, which a model then opens every line with; and nobody is a room's pet's human.
+        // Never by name, which a model then opens every line with; and nobody is a room's pet's owner.
         const ownerUserID = PetOwnerUtil.getOwnerUserID(pet);
         const who = (ownerUserID.length == 0) ? SPEAKERS.anyone
-            : (speaker.userID == ownerUserID) ? SPEAKERS.human : SPEAKERS.other;
+            : (speaker.userID == ownerUserID) ? SPEAKERS.owner : SPEAKERS.other;
         const opening = conversation.turns.length == 0;
         conversation.turns.push({role: "user", content: `(${who.mark}${speaker.isAgent ? ", an AI agent" : ""}`
             + `${(place.length == 0) ? "" : `, in ${place}`}) ${text}`});
@@ -386,7 +392,8 @@ async function answer(lines: PetPendingLines): Promise<void>
         const doing = (task != undefined && Date.now() - task.at < (PET_TASK_MS[task.kind] ?? 0)) ? task : undefined;
         const setting: ChatSceneSetting = {room: ChatSceneWordsUtil.getRoomKind(room), roomDesc: room.roomDesc,
             onSecondFloor: ChatSceneUtil.isOnSecondFloor(feet), around: scene.map(entry => entry.subject), keepsPost: false,
-            staysInRoom: ownerUserID.length == 0, asker: ChatVisitorUtil.getAsker(userID)};
+            staysInRoom: ownerUserID.length == 0, goesWithAnother: ownerUserID.length > 0 && ownerUserID != userID,
+            asker: ChatVisitorUtil.getAsker(userID)};
         reply = await PetChatUtil.reply(pet, needs, {userID, isAgent: lines.isAgent}, lines.lines.join(" "),
             ChatSceneWordsUtil.compose(memory.text, setting, doing?.kind, doing?.userID == userID,
                 PetChatUtil.getBrokeOff(pet)), ChatSceneWordsUtil.nameWhere(setting));
@@ -450,7 +457,7 @@ function describe(pet: AddObjectSignal, needs: PetNeeds, owned: boolean): string
             : PET_SAD_FACES.includes(shown.expression) ? [C.sad] : [],
     ];
     const broughtBy = (pet.sourceUserName.length == 0) ? ""
-        : owned ? ` Your human is ${pet.sourceUserName}.` : ` ${pet.sourceUserName}, an admin of the game, brought you here.`;
+        : owned ? ` Your owner is ${pet.sourceUserName}.` : ` ${pet.sourceUserName}, an admin of the game, brought you here.`;
     return [
         `Your name is ${identity.name}, and your body is ${PlayerLookUtil.nameColor(PetIdentityUtil.getBodyColor(identity))}.`
             + broughtBy,

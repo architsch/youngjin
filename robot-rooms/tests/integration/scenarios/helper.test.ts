@@ -368,7 +368,8 @@ const GUEST: ChatAsker = {isGuest: true, homeRoomID: ""};
 function doingTold(kind?: ChatTaskKind, forThem: boolean = true, brokeOff: string = ""): string
 {
     return ChatSceneWordsUtil.compose("", {room: "players", roomDesc: "", onSecondFloor: false, around: [],
-        keepsPost: false, staysInRoom: false, asker: GUEST}, kind, forThem, brokeOff).split("\n\n").at(-1)!;
+        keepsPost: false, staysInRoom: false, goesWithAnother: false, asker: GUEST}, kind, forThem, brokeOff)
+        .split("\n\n").at(-1)!;
 }
 
 // What a reply to a guest is told of where it is, in a room with no door to the Main Hub around: by a helper, or else by
@@ -377,7 +378,7 @@ function whereTold(room: ChatRoomKind, roomDesc: string, onSecondFloor: boolean 
     staysInRoom: boolean = true): string
 {
     return ChatSceneWordsUtil.compose("", {room, roomDesc, onSecondFloor, around: [], keepsPost: false, staysInRoom,
-        asker: GUEST}, undefined, false).split("\n\n")[0];
+        goesWithAnother: false, asker: GUEST}, undefined, false).split("\n\n")[0];
 }
 
 // What a helper standing as this NPC is told of itself, beside its name, place and character.
@@ -3546,7 +3547,7 @@ describe("helpers", () => {
                     remark: "Here we are."}}});
             expect(aboutIn(claude.requests[0].body)).toContain(ChatSceneWordsUtil.compose("",
                 {room: "singlePlayer", roomDesc: "", onSecondFloor: false, around, keepsPost: false, staysInRoom: true,
-                    asker: GUEST}, undefined, true));
+                    goesWithAnother: false, asker: GUEST}, undefined, true));
             expect(ownLinesIn(await rememberedOf(alice.user.id), `${SANDBOX_SINGLE_PLAYER_MODE}/${pip.objectId}`))
                 .toEqual(["Asked the way"]);
 
@@ -3616,7 +3617,7 @@ describe("helpers", () => {
             {role: string, content: string}
         {
             const where = ChatSceneWordsUtil.nameWhere({room, roomDesc: "", onSecondFloor, around: [], keepsPost: false,
-                staysInRoom: false, asker: GUEST});
+                staysInRoom: false, goesWithAnother: false, asker: GUEST});
             return {role: "user", content: `(${who}, in ${where}) ${text}`};
         }
 
@@ -3692,7 +3693,7 @@ describe("helpers", () => {
             expect(claude.requests).toHaveLength(1);
             const {body} = claude.requests[0];
             expect(body.model).toBe(HELPER_MODEL);
-            expect(toldIn(body)).toMatch(/Your name is Rex, and your body is [^.]+\. Your human is Alice\./);
+            expect(toldIn(body)).toMatch(/Your name is Rex, and your body is [^.]+\. Your owner is Alice\./);
             expect(body.messages).toEqual([lineTo("someone else", "hello there")]);
             // Never by name, in what is said to it: only its human's, in what it is told of itself.
             expect(JSON.stringify(body.messages)).not.toContain("Bob");
@@ -3711,7 +3712,7 @@ describe("helpers", () => {
             await talk(alice, "did you miss me?");
             await live(PET_ANSWER_SECONDS);
             expect(claude.requests).toHaveLength(2);
-            expect(claude.requests[1].body.messages).toEqual([lineTo("your human", "did you miss me?")]);
+            expect(claude.requests[1].body.messages).toEqual([lineTo("your owner", "did you miss me?")]);
             expect(toldOf("petAAAA1").at(-1)).toMatchObject({text: "I missed you.", mood: -1});
             claude.answers.push("=Bob again.");
             await talk(bob, "me again");
@@ -3722,9 +3723,9 @@ describe("helpers", () => {
                     edits: []})}`},
                 lineTo("someone else", "me again")]);
             // Told its human's name every time, which it calls nobody by once a talk has opened.
-            expect(toldIn(claude.requests[1].body)).toContain("Your human is Alice.");
+            expect(toldIn(claude.requests[1].body)).toContain("Your owner is Alice.");
             expect(toldIn(claude.requests[2].body)).toContain("Your name is Rex,");
-            expect(toldIn(claude.requests[2].body)).toContain("Your human is Alice.");
+            expect(toldIn(claude.requests[2].body)).toContain("Your owner is Alice.");
             claude.answers.push("+Yes, Alice!");
             await talk(alice, "are you happy?");
             await live(PET_ANSWER_SECONDS);
@@ -3758,8 +3759,8 @@ describe("helpers", () => {
                 expect(aboutPetIn(body)).not.toContain(STAYS_IN_ROOM_NOTE);
             const question = "Rex, where can I build?";
             expect(overMainHub.messages.filter((turn: {role: string}) => turn.role == "user")).toEqual([
-                lineTo("your human", question, "guestRoom"), lineTo("your human", question, "mainHub"),
-                lineTo("your human", question, "mainHub", true)]);
+                lineTo("your owner", question, "guestRoom"), lineTo("your owner", question, "mainHub"),
+                lineTo("your owner", question, "mainHub", true)]);
         });
 
         it("has a pet hear only who speaks near it on its floor, charged, asleep, fighting or frightened alike, or whoever "
@@ -4175,16 +4176,16 @@ describe("helpers", () => {
             await turnToward(admin, petFloor);
             claude.answers.push("=Nobody's! I belong to this room.");
 
-            await talk(admin, "am I your human?");
+            await talk(admin, "am I your owner?");
             await live(PET_ANSWER_SECONDS + TURN_SECONDS);
             expect(claude.requests).toHaveLength(1);
             const {body} = claude.requests[0];
-            expect(body.messages).toEqual([lineTo("someone", "am I your human?")]);
+            expect(body.messages).toEqual([lineTo("someone", "am I your owner?")]);
             expect(toldIn(body)).toContain("You belong to this room itself");
             expect(PET_CHARACTER.roomDependence.filter(trait => toldIn(body).includes(trait))).toHaveLength(1);
             expect(PET_CHARACTER.dependence.filter(trait => toldIn(body).includes(trait))).toHaveLength(0);
             expect(toldIn(body)).toContain(`${admin.user.userName}, an admin of the game, brought you here.`);
-            expect(toldIn(body)).not.toMatch(/your human/);
+            expect(toldIn(body)).not.toMatch(/your owner/);
             expect(toldIn(body).split(admin.user.userName)).toHaveLength(2);
             expect(saidBy("petAAAA1")).toContain("Nobody's! I belong to this room.");
         });
@@ -4270,7 +4271,7 @@ describe("helpers", () => {
             const colorOf = (obj: AddObjectSignal) =>
                 PlayerLookUtil.nameColor(PetIdentityUtil.getBodyColor(PetIdentityUtil.getObjectIdentity(obj)));
             const told = PetChatUtil.getInstructions(pet, PetNeedsUtil.getFresh());
-            expect(told).toContain(`Your name is Rex, and your body is ${colorOf(pet)}. Your human is Alice.`);
+            expect(told).toContain(`Your name is Rex, and your body is ${colorOf(pet)}. Your owner is Alice.`);
             // Every color a pet's body can have is told in plain words.
             const colorNames = Array.from({length: ColorUtil.getPaletteSize(PET_COLOR_PALETTE_NAME)}, (_, colorIndex) =>
                 PlayerLookUtil.nameColor(PetIdentityUtil.getBodyColor({...PetIdentityUtil.getObjectIdentity(pet),
@@ -4289,9 +4290,9 @@ describe("helpers", () => {
                 expect(words.filter(trait => told.includes(trait))).toHaveLength(1);
             for (let sign = 0; sign < NUM_ZODIAC_SIGNS; ++sign)
                 expect(told).not.toContain(PetZodiacUtil.getName(sign));
-            expect(told).toContain("your human (who owns you)");
+            expect(told).toContain("your owner or someone else");
             expect(told).not.toContain("You belong to this room");
-            // One the room keeps is nobody's: it belongs to the room and is told of no human, only of the admin who
+            // One the room keeps is nobody's: it belongs to the room and is told of no owner, only of the admin who
             // brought it.
             const toldRoomPet = PetChatUtil.getInstructions(petSignal(ROOM_KEEPER, "petAAAA2", "Bolt",
                 inFrontOfEntrance(FIRST_HUB_ID, 6), SERVER_PET_TYPE_INDEX), PetNeedsUtil.getFresh());
@@ -4299,7 +4300,10 @@ describe("helpers", () => {
             expect(PET_CHARACTER.roomDependence.filter(trait => toldRoomPet.includes(trait))).toHaveLength(1);
             expect(PET_CHARACTER.dependence.filter(trait => toldRoomPet.includes(trait))).toHaveLength(0);
             expect(toldRoomPet).toContain(`${ROOM_KEEPER.userName}, an admin of the game, brought you here.`);
-            expect(toldRoomPet).not.toMatch(/your human/);
+            expect(toldRoomPet).not.toMatch(/your owner/);
+            // Neither is told of a human: a pet says what it is told, and "my human" sounds robotic.
+            for (const text of [told, toldRoomPet])
+                expect(text).not.toMatch(/\bhumans?\b/i);
             // Nothing goes into one the room keeps, so it is told to ask for nothing, where any other says what it needs.
             const saysItsNeeds = "If you need a battery or a wrench, say so";
             expect(told).toContain(saysItsNeeds);

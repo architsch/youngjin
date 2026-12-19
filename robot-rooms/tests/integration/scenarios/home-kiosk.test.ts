@@ -13,7 +13,7 @@ vi.mock("../../../src/client/networking/client/socketsClient", () => ({ default:
 
 import App from "../../../src/client/app";
 import ClientInventoryManager from "../../../src/client/inventory/clientInventoryManager";
-import HomeRentUtil, { KIOSK_BUTTON_ID_PREFIX } from "../../../src/client/inventory/util/homeRentUtil";
+import HomeRentUtil, { EXTEND_RENT_NOTE, KIOSK_BUTTON_ID_PREFIX } from "../../../src/client/inventory/util/homeRentUtil";
 import PurchaseWaitUtil from "../../../src/client/inventory/util/purchaseWaitUtil";
 import SocketsClient from "../../../src/client/networking/client/socketsClient";
 import HomeKioskLayoutUtil, { GAP, MARGIN } from "../../../src/client/object/util/homeKioskLayoutUtil";
@@ -245,7 +245,7 @@ describe("a browser at a kiosk", () => {
             ServerClockUtil.sync(NOW + A_DOLLAR_IN);
             const price = HomeUtil.getPrice(FEE, NOW + HOME_RENT_PERIOD_MS, NOW + A_DOLLAR_IN);
             expect(HomeRentUtil.getButton(theirs.objectId)).toMatchObject({label: HOME_SIGN_WORDS.extendButton,
-                dollars: price, disabled: false});
+                dollars: price, disabled: false, note: EXTEND_RENT_NOTE});
             hold(price - 1);
             expect(HomeRentUtil.getButton(theirs.objectId)!.disabled).toBe(true);
         });

@@ -34,7 +34,7 @@ const API_BASE_URL = process.env.ANTHROPIC_BASE_URL || "https://api.anthropic.co
 const API_VERSION = "2023-06-01";
 // The most the part every helper shares (the rules, the guide and the knowledge) may run to, in characters: about
 // 10,000 tokens, at under three characters a token for its many links and pictures of controls (a test holds it).
-export const SHARED_PROMPT_MAX_LENGTH = 29_500;
+export const SHARED_PROMPT_MAX_LENGTH = 30_000;
 // One bubble (see HelperAgentUtil), and the few lines after it for what it does and what is remembered.
 const MAX_OUTPUT_TOKENS = 320;
 const MAX_REPLY_CHARS = NPC_MESSAGE_MAX_LENGTH;

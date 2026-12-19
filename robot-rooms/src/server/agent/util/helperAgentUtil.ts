@@ -292,7 +292,8 @@ const HelperAgentUtil =
         const memory = await ChatMemoryUtil.open(userID, identity.key, Date.now(), true);
         const reply = await HelperChatUtil.reply(identity, userID, `(${tag}) ${text}`, ChatSceneWordsUtil.compose(
             memory.text, {room: "singlePlayer", roomDesc: "", onSecondFloor: false, around: around.subjects,
-                keepsPost: !around.walksOff, staysInRoom: true, asker: ChatVisitorUtil.getAsker(userID)}, around.doing, true),
+                keepsPost: !around.walksOff, staysInRoom: true, goesWithAnother: false,
+                asker: ChatVisitorUtil.getAsker(userID)}, around.doing, true),
             ctx.user.userName);
         if (reply == undefined)
             return {reply: "", task: undefined};
@@ -752,7 +753,8 @@ async function answer(helper: HelperState, userID: string, pending: HelperPendin
     const reply = await HelperChatUtil.reply(identity, userID, line, ChatSceneWordsUtil.compose(memory.text,
         {room: roomKind, roomDesc: room?.roomDesc ?? "", onSecondFloor: ChatSceneUtil.isOnSecondFloor(helper.at),
             around: scene.map(entry => entry.subject), keepsPost: !HelperBehaviorUtil.walksOff(helper),
-            staysInRoom: true, asker: ChatVisitorUtil.getAsker(userID)}, doing?.kind, doing?.userID == userID),
+            staysInRoom: true, goesWithAnother: false, asker: ChatVisitorUtil.getAsker(userID)}, doing?.kind,
+            doing?.userID == userID),
         ctx?.user.userName);
     if (reply == undefined || !helpers.has(`${helper.roomID}/${helper.objectId}`))
         return;

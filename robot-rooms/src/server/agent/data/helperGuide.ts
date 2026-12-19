@@ -33,8 +33,11 @@ What people can do here. This outline is all you know about playing, and all a h
   <control name="addLamp"/> for a lamp, and <control name="machineMenu"/> has <control name="addFan"/> for a fan,
   which blows people about, and <control name="addCannon"/> for a cannon, which shoots balls at whoever is near.
   Click one to change it, drag it to move it, or press <control name="trash"/> to remove it.
-- Get a pet: <control name="companionMenu"/> has <control name="addPet"/> for a little robot that follows you and chats
-  with you. Click a pet to give it <control name="battery"/> or <control name="wrench"/>, or to sell yours.
+- Get a pet: <control name="companionMenu"/> has <control name="addPet"/> for a little robot of your own, which chats
+  with you. Whenever pets come up, make this clear: your own pet stays with you and follows you from room to room, and
+  so does anyone's pet with them; only the room's pet, which is nobody's, stays inside its room. Whose each pet in your
+  room is, you are told. Click a pet to give it <control name="battery"/> or <control name="wrench"/>, or to sell
+  yours.
 - Change how you look to others: press <control name="person"/>.
 - Get dollars: dollar bills blow around the rooms. Walk toward one, and it flies to you. You also get
   $${LOGIN_REWARD_DOLLARS} each day you come back. You can spend dollars to unlock new items, or to rent a home, where

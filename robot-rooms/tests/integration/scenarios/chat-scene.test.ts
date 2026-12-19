@@ -13,8 +13,8 @@ import ChatSceneUtil, { CHAT_DOOR_TO_WEB_PAGE, CHAT_SCENE_CORNER_WALLS, CHAT_SCE
     CHAT_SCENE_MAX_MOVERS_ELSEWHERE, CHAT_SCENE_MAX_THINGS, CHAT_SCENE_MIN_PLACE_DISTANCE, CHAT_SCENE_NOOK_WALLS,
     CHAT_SCENE_WALL_REACH } from "../../../src/shared/object/util/chatSceneUtil";
 import { HOME_SIGN_WORDS } from "../../../src/shared/object/util/homeUtil";
-import ChatSceneWordsUtil, { CHAT_SCENE_FAR, CHAT_SCENE_NEARNESS,
-    KEEPS_POST_NOTE, STAYS_IN_ROOM_NOTE } from "../../../src/server/agent/util/chatSceneWordsUtil";
+import ChatSceneWordsUtil, { CHAT_SCENE_FAR, CHAT_SCENE_NEARNESS, KEEPS_POST_NOTE, NEVER_THROUGH_DOOR,
+    STAYS_IN_ROOM_NOTE, THROUGH_DOOR_WITH_OWNER } from "../../../src/server/agent/util/chatSceneWordsUtil";
 import ChatAsker from "../../../src/server/agent/types/chatAsker";
 import { CHAT_ROOM_KINDS, ChatRoomKind } from "../../../src/server/agent/types/chatRoomKind";
 import HelperRemarkUtil from "../../../src/server/agent/util/helperRemarkUtil";
@@ -700,15 +700,16 @@ describe("the words a reply is told where it is and what is around it in", () =>
     const MEMBER: ChatAsker = {isGuest: false, homeRoomID: ""};
 
     // All a reply is told of the moment, in a room a player made unless another kind is given, by one that may leave it
-    // (a user's pet) unless it is said to stay.
+    // (a user's pet, answering its human) unless it is said to stay, or to go with someone else.
     function tell(around: ChatSceneSubject[], options: {room?: ChatRoomKind, roomDesc?: string, onSecondFloor?: boolean,
-        keepsPost?: boolean, staysInRoom?: boolean, asker?: Partial<ChatAsker>, remembered?: string, doing?: ChatTaskKind,
-        forThem?: boolean} = {}): string
+        keepsPost?: boolean, staysInRoom?: boolean, goesWithAnother?: boolean, asker?: Partial<ChatAsker>,
+        remembered?: string, doing?: ChatTaskKind, forThem?: boolean} = {}): string
     {
         return ChatSceneWordsUtil.compose(options.remembered ?? "", {room: options.room ?? "players",
             roomDesc: options.roomDesc ?? "", onSecondFloor: options.onSecondFloor ?? false, around,
             keepsPost: options.keepsPost ?? false, staysInRoom: options.staysInRoom ?? false,
-            asker: {...MEMBER, ...options.asker}}, options.doing, options.forThem ?? false);
+            goesWithAnother: options.goesWithAnother ?? false, asker: {...MEMBER, ...options.asker}}, options.doing,
+            options.forThem ?? false);
     }
 
     // The lines of a text that name something by number.
@@ -841,16 +842,16 @@ describe("the words a reply is told where it is and what is around it in", () =>
         expect(kept.split("\n").filter(line => line.startsWith("- "))).toHaveLength(around.length);
     });
 
-    it("tells whose each pet is, someone else's by their name, and its own human as such", () => {
+    it("tells whose each pet is, someone else's by their name, and its own owner as such", () => {
         const ties = (["roomsPet", "theirPet", "yourHumansPet"] as const)
             .map(tie => lineOf({objectType: "Pet", name: "Rex", tie}));
         const others = lineOf({objectType: "Pet", name: "Rex", tie: "othersPet", ownerName: "Bo"});
         const untied = lineOf({objectType: "Pet", name: "Rex"});
         expect(new Set([...ties, others, untied]).size).toBe(ties.length + 2);
         expect(others).toContain("Bo");
-        const human = lineOf({objectType: "Player", name: "", tie: "yourHuman"});
-        expect(human).toContain("your human");
-        expect(human).not.toBe(lineOf({objectType: "Player", name: ""}));
+        const owner = lineOf({objectType: "Player", name: "", tie: "yourHuman"});
+        expect(owner).toContain("your owner");
+        expect(owner).not.toBe(lineOf({objectType: "Player", name: ""}));
     });
 
     it("tells whose each home is, someone else's by their name, and one nobody rents as for rent", () => {
@@ -881,6 +882,45 @@ describe("the words a reply is told where it is and what is around it in", () =>
             // From any room, the Main Hub too: a hub is a guest room or an apartment room only where an admin says so.
             expect(lines.filter(line => line.includes("guest room"))).toEqual([leadingTo(GUEST_HUB_ID)]);
             expect(lines.filter(line => line.includes("apartment room"))).toEqual([leadingTo(APARTMENT_HUB_ID)]);
+        }
+    }));
+
+    it("marks each door around that leads somewhere, just after where it leads, as one it never goes through to one that "
+        + "never leaves its room, and as one it goes through only with its owner to a user's pet that someone else asks, "
+        + "and tells that pet nothing else otherwise", () => withHubs(() => {
+        const leadsTos = [MAIN_HUB_ID, GUEST_HUB_ID, PLAYERS_ROOM_ID, TUTORIAL_SINGLE_PLAYER_MODE, HUB_ROOM_ID_KEYWORD,
+            CHAT_DOOR_TO_WEB_PAGE, ""];
+        const doorNames = leadsTos.map((_, i) => `Exit ${i + 1}`);
+        const around = [...leadsTos.map((leadsTo, i) => subject({objectType: "Door", text: doorNames[i], leadsTo})),
+            subject({objectType: "Player", name: "Bob"}), subject({objectType: "Pet", name: "Rex"})];
+        const leadingSomewhere = doorNames.filter((_, i) => leadsTos[i].length > 0).map(name => `'${name}' door`);
+        // What is around it, after where it is.
+        const aroundTold = (options: Parameters<typeof tell>[1]) => tell(around, options).split("\n\n")[1].split("\n");
+        for (const room of CHAT_ROOM_KINDS)
+        {
+            for (const keepsPost of [false, true])
+            {
+                const plain = aroundTold({room, keepsPost});
+                expect(tell(around, {room, keepsPost, goesWithAnother: true}).split("\n\n")[0])
+                    .toBe(tell(around, {room, keepsPost}).split("\n\n")[0]);
+                for (const [options, mark] of [[{staysInRoom: true}, NEVER_THROUGH_DOOR],
+                    [{goesWithAnother: true}, THROUGH_DOOR_WITH_OWNER]] as const)
+                {
+                    const marked = aroundTold({room, keepsPost, ...options});
+                    expect(marked.length).toBe(plain.length);
+                    for (const [i, line] of plain.entries())
+                    {
+                        if (!leadingSomewhere.some(door => line.includes(door)))
+                        {
+                            expect(marked[i]).toBe(line);
+                            continue;
+                        }
+                        const at = marked[i].lastIndexOf(`, ${mark}: `);
+                        expect(at).toBeGreaterThan(0);
+                        expect(marked[i].slice(0, at) + marked[i].slice(at + `, ${mark}`.length)).toBe(line);
+                    }
+                }
+            }
         }
     }));
 
@@ -1096,7 +1136,7 @@ describe("the words a reply is told where it is and what is around it in", () =>
         it("names where it is in a few words, the same for every room of a kind, and of the Main Hub the floor too", () => {
             const nameWhere = (room: ChatRoomKind, onSecondFloor: boolean) =>
                 ChatSceneWordsUtil.nameWhere({room, roomDesc: MAZE_DESC, onSecondFloor, around: [], keepsPost: false,
-                    staysInRoom: false, asker: MEMBER});
+                    staysInRoom: false, goesWithAnother: false, asker: MEMBER});
             expect(new Set(CHAT_ROOM_KINDS.map(room => nameWhere(room, false))).size).toBe(CHAT_ROOM_KINDS.length);
             for (const room of CHAT_ROOM_KINDS)
             {

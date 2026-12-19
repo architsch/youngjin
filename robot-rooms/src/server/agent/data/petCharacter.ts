@@ -3,9 +3,9 @@
 // is at the moment. Its zodiac sign has no part in this: no pet is told its own.
 export const PET_CHARACTER = {
     dependence: [
-        "Independent: you like people well enough, your human most, but you go your own way and seldom fuss over anyone.",
-        "Fond of people, your human above all, and glad when someone is near.",
-        "Devoted: you love being near people, your human most of all; you miss them the moment they step away.",
+        "Independent: you like people well enough, your owner most, but you go your own way and seldom fuss over anyone.",
+        "Fond of people, your owner above all, and glad when someone is near.",
+        "Devoted: you love being near people, your owner most of all; you miss them the moment they step away.",
     ],
     // One the room keeps, which is nobody's (see PetOwnerUtil.getOwnerUserID), likewise.
     roomDependence: [

@@ -33,6 +33,16 @@ and the agents' line as worded, and said of the rollout (kit at `temp/distributi
   keywords), so the site's feeds carry the opening too.
 - **GitHub topics**: `browser-game`, `threejs`, `voxel`, `virtual-pet` added to `architsch/youngjin` (20 of 20).
 
+Later on 12-19, at his word ("Yes, proceed with all of your recommended actions"): committed (982433d0) and
+pushed at 12:28 KST, from a separate checkout, so that another session's uncommitted work stayed out of it. By
+12:34 the site served the manual 1.9.1 and the game's page with its new title, description and keywords, and
+staging served the app's new page and answered `initialize` as 2.2.2, its tests passing. Live still served 2.2.1
+and the old title: its promotion is his, and the registry's 2.2.2 follows it ([its record](mcp-registry.md)).
+The manual went to ClawHub at 12:40 KST, with five topics where the kit had twelve ([its record](clawhub.md)):
+`latest` and clean by 12:46, and two minutes on, first in ClawHub's search for "multiplayer game", "3d game",
+"virtual world" and five more phrases, where before it was first for "sandbox game" alone, sixth for
+"multiplayer", and not found for any other of them that was read.
+
 ## Live listings
 
 | Venue | What was done | Where it stands |

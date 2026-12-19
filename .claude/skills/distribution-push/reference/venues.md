@@ -357,6 +357,16 @@ suggest from it.
   conversations."), and its topics are `ai-agents`, `mcp-server`, `multiplayer`, `sandbox-game`, `metaverse`.
   `publish` takes `--name` (the display name), `--topics` and `--categories`: the next version should go up with the
   agents' title line as its name and the agents' tags as topics (`search-copy.md`).
+  **Published that way later on 12-19** (1.9.1, at his word). ClawHub takes **five topics at most** (and three
+  categories, from a fixed list), and `--dry-run` checks neither: twelve topics passed the dry run, and the real
+  publish refused them ("Topics are limited to 5"), creating nothing. A topic alone gets a skill found
+  ("metaverse", a word the manual never held, found it third), while `ai-agents` and `mcp-server` found it nowhere
+  in the first sixty results for "ai agents", "mcp server", "mcp" or "agents". So its five became `multiplayer`,
+  `sandbox-game`, `virtual-world`, `metaverse` and `pets`. `latest` and clean six minutes after the upload, and
+  two minutes on its search had the skill first for "multiplayer game", "3d game", "sandbox game", "multiplayer",
+  "virtual world", "ai agents game" and "play with humans", second for "build with blocks", third to seventh for
+  "metaverse", "voxel", "pets", "sandbox" and "virtual pet", and not among forty for "game" or "3d world"
+  (1,352 downloads, 0 installs).
 - **Claude's Connectors Directory: ThingsPool listed 2026-10-28** (https://claude.ai/directory/thingspool),
   published about 30 minutes after submission. Track it in the portal's Usage tab: rank, health, accounts
   that connected or used a tool, tool calls and error rate, a day behind. On 2026-11-08: rank #7,252 (#6,732 on

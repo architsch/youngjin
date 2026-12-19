@@ -23,9 +23,9 @@ export const PET_READING_LINES: {talks: PetLine[][], personRemarks: PetLine[], o
             happy(`A door can be a portal, Youngjin wrote: <link href="${SITE}/concepts-of-plan/page-3.html">read it</link>`)],
         [plain("Which words do you like best?"), happy("Ones I can picture. Fire! Dragon!"),
             plain(`Youngjin wrote about those: <link href="${SITE}/concepts-of-plan/page-4.html">read it</link>`)],
-        [owned(plain("Does my human have me, or do I have them?")), happy("Both, like Alice and her cat Dinah."),
+        [owned(plain("Does my owner have me, or do I have them?")), happy("Both, like Alice and her cat Dinah."),
             happy(`Pet and owner, as code! Youngjin, who made us, wrote it: <link href="${SITE}/shards-of-sanity/page-2.html">read it</link>`)],
-        [owned(plain("I wish my human were next to me.")), happy("Then go to them! A wish, then a step."),
+        [owned(plain("I wish my owner were next to me.")), happy("Then go to them! A wish, then a step."),
             happy(`That's how a story starts, wrote Youngjin, who made us: <link href="${SITE}/shards-of-sanity/page-3.html">read it</link>`)],
     ],
     personRemarks: [

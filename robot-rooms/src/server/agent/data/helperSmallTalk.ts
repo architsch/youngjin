@@ -135,7 +135,7 @@ export const HELPER_SMALL_TALK: {[personality in Exclude<NpcPersonality, "idle">
             history: ["I like how Robot Rooms keeps growing. Fans and AI agents both came in October.",
                 "Rooms got two floors on August 21. That's when stairs became useful!",
                 "Edit mode came on August 15. I tell every newcomer: that's where building begins.",
-                "Robot pets came on November 29. I like how they follow their humans around."],
+                "Robot pets came on November 29. I like how they follow their owners around."],
             games: ["Good games are easy to start and hard to stop. Tetris is a great example.",
                 "My favorite board game is chess. It has only six kinds of pieces.",
                 "I like games where you help others. Here, I get to do that all day!",
