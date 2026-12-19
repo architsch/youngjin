@@ -402,7 +402,7 @@ function buildServer(): McpServer
 {
     // Its tools and its prompt never change while it runs. Saying they might would let any client, with a key or
     // without, hold a stream open to wait for word of a change (subscriptions/listen).
-    const server = new McpServer({name: "robot-rooms", title: "Robot Rooms", version: "2.2.1", // The version server.json lists
+    const server = new McpServer({name: "robot-rooms", title: "Robot Rooms", version: "2.2.2", // The version server.json lists
             websiteUrl: URL_STATIC,
             icons: [{src: `${AddressUtil.getEnvDynamicURL()}/${AGENT_ICON_FILE}`, mimeType: "image/jpeg",
                 sizes: ["150x150"]}]},

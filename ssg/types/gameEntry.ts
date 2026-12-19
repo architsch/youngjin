@@ -2,6 +2,8 @@ export default interface GameEntry
 {
     dirName: string;
     title: string;
+    // What its page's <title> says, in place of "ThingsPool - " and its title: the words people search by.
+    pageTitle?: string;
     playLinkImagePathOverride?: string;
     playLinkURL: string;
     videoTag?: string;

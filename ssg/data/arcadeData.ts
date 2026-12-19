@@ -8,6 +8,7 @@ export const ArcadeData: {
         {
             dirName: "RobotRooms",
             title: "Robot Rooms",
+            pageTitle: "Robot Rooms – Free 3D Multiplayer Sandbox Game | ThingsPool",
             playLinkURL: URL_ROBOT_ROOMS,
             lastmod: "2026-11-18",
             shareImage: {

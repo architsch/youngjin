@@ -1,5 +1,5 @@
 <%- include(`${ejsPartialRootPath}/common/header.ejs`, {
-    title: "ThingsPool - " + entry.title,
+    title: entry.pageTitle ?? ("ThingsPool - " + entry.title),
     desc: description,
     keywords: keywords,
     url: `${URL_STATIC}/${relativeURL}`,

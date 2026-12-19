@@ -179,6 +179,9 @@ post, it becomes a **repeatable** channel — a new post is a new reason to retu
   the listing and dashboard re-read 2026-11-08; the public page re-read 2026-11-11 (the 11-08 refresh approved, still
   no playtest report); page and dashboard re-read 2026-11-13 (3 views, 0 launches, no playtest report) and 2026-11-17 (the same counts);
   re-read 2026-11-30 (the rename to Robot Rooms passed its review; the same counts).
+- **For search (read 2026-12-19):** a page a project, indexable, titled with the name alone; its description for
+  search engines is the tagline (10 to 140 characters), and its structured data carries the description (40 to
+  4,000). Tags (ten at most) have no pages of their own, and Play is a redirect, not a link a search engine follows.
 
 ### Discord communities (Three.js, indie gamedev, web gamedev)
 - **Fit:** Good, and repeatable in a way one-shot submissions are not.
@@ -346,6 +349,14 @@ suggest from it.
   directories below). On 2026-11-30: 909 downloads, 0 installs, and one version behind again (`latest` 1.5.3, the
   repository's manual 1.6.0 with the pets); 1.6.0 was published that morning at his yes, `latest` and clean seven
   minutes after the upload. In step on 2026-12-03 (982 downloads, 0 installs).
+  **Its search, read again 2026-12-19** (`clawhub search`, 1.9.0 `latest`, 1,348 downloads, 0 installs): the skill is
+  found for "robot rooms", "robot", "rooms" and "sandbox game", and for none of "game", "multiplayer game", "3d
+  sandbox", "3d world", "virtual world", "sandbox world", "voxel", "pets", "build with blocks" or "play with humans".
+  Its display name is its slug (`robot-rooms`), where the skills found for those phrases carry them in theirs
+  ("Matrix — Build a 3D World with AI Agents", "ClawSpaces - Live Voice rooms where AI agents Join or Host
+  conversations."), and its topics are `ai-agents`, `mcp-server`, `multiplayer`, `sandbox-game`, `metaverse`.
+  `publish` takes `--name` (the display name), `--topics` and `--categories`: the next version should go up with the
+  agents' title line as its name and the agents' tags as topics (`search-copy.md`).
 - **Claude's Connectors Directory: ThingsPool listed 2026-10-28** (https://claude.ai/directory/thingspool),
   published about 30 minutes after submission. Track it in the portal's Usage tab: rank, health, accounts
   that connected or used a tool, tool calls and error rate, a day behind. On 2026-11-08: rank #7,252 (#6,732 on
@@ -1127,7 +1138,12 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
   **Merged the same day**, six hours on, and live at `3dwebgames.com/game/robot-rooms` (seen 2026-12-01), its cover
   the page's own share image; the fork was deleted on 2026-12-01 at his word. A tagged link in a pull request there is loaded by a dozen or more fetchers posing as
   browsers before any person sees it, so the tag's arrivals overstate its visitors: read it by who gets through the
-  tutorial.
+  tutorial. **For search (read 2026-12-19):** a page a game, indexable, titled "<title> – Free 3D Browser Game | 3D
+  Web Games"; its description for search engines is the first 300 characters or so of `description`, and its link to
+  the game is an ordinary followed one (sent with `noreferrer`, so only the tag shows where a visitor came from). A
+  listed game's text is changed as it was added, by a pull request on its `game.json`, whose `thumbnail` and
+  `screenshot` lines (added by the site's workflow) stay; a second pull request from the same account had its check
+  run without waiting. PR #56 (the description, 2026-12-19; see the ledger).
 - **Bored.com** (hand-kept since 1997, now by Flora ICT B.V. in the Netherlands; about 90 categories of sites "to
   open when you have time to kill", each link with a line of its own writing; "Last updated November 28, 2026"; no
   visitor figure, no ads, nothing but its own scripts and Google's tag manager when opened in his Chrome): "Can I
@@ -1274,7 +1290,11 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
     and the listing was filled in and left for him to publish: he did, and it was **live at once**, at
     `https://foundplay.io/games/robot-rooms` (see the ledger). Its mail of 2026-12-16 offers a free 10-play Boost to
     a game whose site or README shows its "Play on Foundplay" badge, and votes in its December awards (a spotlight
-    and up to 100 plays): both his to take or leave.
+    and up to 100 plays): both his to take or leave. **For search (read 2026-12-19):** a page a game, marked
+    `index, follow`, titled "<name>: play free in your browser · Foundplay"; its description for search engines is the
+    short description, whole, and "About the game" (1,500 characters, on the listing's edit page, empty unless filled)
+    is the page's own text. Play goes through its counter, `nofollow`. A listed game is edited at
+    `/games/<slug>/edit`, and saving is the person's, like publishing.
   - **GameHub** (gamehub.ignlab.net; 1,651 games, 31 under Sandbox & creative, 324 new that week, 108 upvotes in all):
     links out, no account, a person reviews within a day. The form ends in "Quick check: 2 + 6 =", a bot check, so his
     to answer, and has a "Leave empty" trap. Kept for a later run, filled and left for him. **Verified:** 2026-12-16
@@ -1284,6 +1304,12 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
     represent its developer. Its daily link check may count as arrivals. Kit at `temp/distribution/gamehub/`. **Filled
     2026-12-16** at his yes, in his Chrome, and left for him (the sum and Submit). He sent it that day: "Thanks! Your game is in
     the queue." **Live 2026-12-17**, by its mail, at `gamehub.ignlab.net/g/robot-rooms`, its Play link tagged.
+    **For search (read 2026-12-19):** a page a game, indexable, titled "<name> — Free <genre> Browser Game by
+    <developer> | GameHub"; its description for search engines is the one-line pitch. Every tag has a page, "Free
+    <Tag> Browser Games" (`virtual pet` six games, `virtual pets` one; `free`, `no download`, `simulation`,
+    `multiplayer`, `3d` among the fullest). Play goes through its counter, `nofollow`; the developer website's is the
+    one followed link. A listed game is changed by "Report it" on its page ("say you are the developer"), a browser
+    prompt of one line, or by IgnLab on X; one such message went on 2026-12-19 (see the ledger).
   - **Click the Red Button** (clicktheredbutton.com; domain 2021-06; a button over 470 and more hand-picked sites in
     Games, Art and Fun): the right kind, but "We would love to hear about it" comes with no address or form on any of its
     pages, and "Sites open in place": it loads a site in a frame of its own, where the game shows its cover (see Lane
@@ -1333,7 +1359,9 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
     address goes in the form; "AI agents: do not submit until" it is published, and its server checks it on every
     submission. Opened in a tab of his Chrome on 2026-12-18 (his standing request of that day): his first step is
     the link on his site; then the form is filled for his yes. It takes a text link ("Play a random web game") or one
-    of four badges: the text link went to the foot of the game's page that day, in the tree, unpublished.
+    of four badges: the text link went to the foot of the game's page that day, published with c27ff9be, and the form
+    sent at his yes: "Your link checks out" (ledger: `posted`). Its form's hidden "Website" field is a trap for bots:
+    left empty.
   - **IamBored.site**: a button over its own library, and a "Submit a site" form (the address alone) behind a "Prove
     you're human" sum, which is his to answer. Reach unknown. Filled with the game's page and left in his tab,
     2026-12-18, and sent by him the same day (ledger: `posted`).
@@ -1343,7 +1371,10 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
     website, add our badge to confirm the listing". **Needs him** (an account and a badge). Sign-in by Google or a
     link by email; its form asks the game's use of AI. Its link filled and left in his tab, 2026-12-18 (ledger:
     `prepared`); he signed in, the listing was saved as a draft, and its badge (Dark or Light, Regular or Small) went
-    to the foot of the game's page, in the tree, unpublished. **Apex Web Gaming**
+    to the foot of the game's page, published with c27ff9be; verified there the same day, it is "in review"
+    (ledger: `posted`). **Listed 2026-12-18**, by its mail that night, at `gamedevdb.com/games/robot-rooms`: titled
+    "<name> – GameDevDB", marked `index, follow`, its description for search engines the one-line description, its
+    link to the game's page tagged and `nofollow`; "You can update your listing from your dashboard." **Apex Web Gaming**
     (apexwebgaming.net, games played in pages) and **bbogd.com** (a top list of mafia and RPG games, ranked by votes):
     accounts, and a poor fit.
   - **Not for it:** two small GitHub lists (nonlinearfruit/awesome-games-you-can-play-with, quiet since 2020;
@@ -1411,7 +1442,8 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
   herrherrmann/awesome-multiplayer-games is for local and LAN play, and GitHub's other browser-game lists hold under
   ten stars each.
 - **GitHub topics:** 19 of 20 used; `threejs`, `webgl` and `voxel` are missing, but topic pages sort by stars, so
-  the effect is tiny.
+  the effect is tiny. On 2026-12-19 the repository had 16; at his word on the search copy `browser-game`, `threejs`,
+  `voxel` and `virtual-pet` were added (`gh repo edit --add-topic`), which makes 20 of 20.
 - **Forks left behind by pull requests:** a fork is needed only while its pull request is open. On 2026-11-17, at
   his word, the eight whose pull requests were merged or closed were deleted (this skill's and `writing-push`'s),
   after he confirmed the list; the four with open ones stayed (awesome-open-source-games, awesome-remote-mcp-servers,
@@ -1441,7 +1473,12 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
   of this skill's (`ai-agent-registry`, `mindpal-awesome-remote-mcp-servers`, `awesome-remote-mcp-servers` and
   `awesome-open-source-games`, each with an open pull request, and `awesome-mcp-servers`, made again on 12-12 for
   TensorBlock's third and finished) and `writing-push`'s two. That last one was deleted the same day at his yes, the
-  same way (he entered his code within minutes; 404), so six remain.
+  same way (he entered his code within minutes; 404), so six remain. On 2026-12-19 there are eight:
+  `3d-web-games-directory`, made again that day for PR #56 (the listing's new description), and
+  `awesome-useless-websites` (12-18), beside four older ones of this skill's (`ai-agent-registry`,
+  `mindpal-awesome-remote-mcp-servers`, `awesome-remote-mcp-servers`, `awesome-open-source-games`) and `writing-push`'s two.
+  A commit made through GitHub's API (`gh api -X PUT …/contents/<path>` on a branch of the fork) needs no clone and no
+  push, and is unsigned.
 - **The repository's own page:** the README's Play link carries `?ref=github` (his word, 2026-11-17; live once that
   edit is pushed). So the `github` source in the funnel report is everyone who came from the repository's page,
   whichever list or registry sent them there (the open-source game lists, the MCP Registry's repository link); it
@@ -1660,6 +1697,24 @@ Silicon Friendly, AgentReady, Clawcials) and the clients that probe the endpoint
 alone: Awesome Useless Websites, a pull request. Random Web Game and GameDevDB want a link or a badge on his site,
 and IamBored a sum answered. Eleven earlier submissions expired that day under the ledger's new 30-day rule. Of 3,602
 `direct` arrivals in 30 days, 7 came back on a later day.
+
+Surveyed on 2026-12-19, by searching the phrases themselves (SKILL.md, step 3; the assistant's own web search,
+which is not Google's): "free 3D multiplayer sandbox browser game no download", "browser building games to play
+with friends online free", "virtual pet games online free no download browser". None of them found the game, nor
+did its name with its maker's. Who was found, each a lead read only in the results, not on its own pages:
+- **For the sandbox phrase:** itch.io's tag pages and game pages (the most of any site), CrazyGames' game pages,
+  ModDB's and IndieDB's page for one voxel game, VIVERSE's Sandbox genre page (worlds built for it, so probably not
+  for this game), Cinevva's arcade (`app.cinevva.com/arcade/<game>`), and `pcgamecheck.com/play/<game>` ("Play …
+  Online — Free, No Download", a page a game). To read: how a game gets a page at pcgamecheck.com and in Cinevva's
+  arcade, and whether either hosts the game itself.
+- **For building with friends:** lists written by editors (GameSpew's "5 free multiplayer browser games to play
+  with friends" of 2026-10, FRVR's blog, MakeUseOf, Digital Trends, WordFinder's blog), CrazyGames' tag pages, and
+  Wikipedia's list of browser games (which wants a game written about elsewhere first). To read: whether GameSpew
+  takes a suggestion by email, as the editors under "Newsletters and editors who take a suggestion" do.
+- **For virtual pets:** FRVR's and CrazyGames' tag pages, itch.io's `virtual-pet` tag pages, and one itch.io
+  collection of browser pets. Virtual Pet List (above, an account) is the one directory of this kind.
+- **What it says of itch.io:** its tag pages are what a search finds for both the sandbox and the pet phrases, and
+  a page that only links out is left off them (its entry, Lane 1). That is the cost of having no build there.
 
 For the AI-agents angle (see SKILL.md), added 2026-10-20 and not yet verified:
 - AI-curious subreddits (r/mcp, r/artificial, r/ClaudeAI, r/AI_Agents, r/LocalLLaMA), each to be

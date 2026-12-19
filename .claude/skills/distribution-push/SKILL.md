@@ -1,6 +1,6 @@
 ---
 name: distribution-push
-description: Find where Robot Rooms (ThingsPool's game) can be published or promoted on the web and get it in front of players there — review where every earlier submission and listing stands and bring the ledger, the registry and the live listings back in step with the game, re-verify candidate venues against their current rules and research new ones that widen the audience, check the game is ready to spend a first impression on one, build the copy each venue asks for plus a brief for the images the user supplies, submit in his name where his part is only a yes, and record every submission and what came of it. Use when asked to promote, advertise, market, distribute, publish or launch the app, to find places to post it, to reach more players, or to work out why nobody is playing.
+description: Find where Robot Rooms (ThingsPool's game) can be published or promoted on the web and get it in front of players there — review where every earlier submission and listing stands and bring the ledger, the registry and the live listings back in step with the game, re-verify candidate venues against their current rules and research new ones that widen the audience, check the game is ready to spend a first impression on one, build the copy each venue asks for from the words people search by, plus a brief for the images the user supplies, submit in his name where his part is only a yes, and record every submission and what came of it. Use when asked to promote, advertise, market, distribute, publish or launch the app, to find places to post it, to reach more players, to make its listings easier to find by search (SEO), or to work out why nobody is playing.
 ---
 
 # Distribution Push
@@ -17,7 +17,10 @@ it to the user. Essays and the rest of the library's writing are promoted by `wr
 
 What this skill does write is the copy each venue asks for — a title, a one-liner, a body at that
 venue's length. That copy obeys the same house style as everything else published in the user's
-name: [`../../writing-style.md`](../../writing-style.md), read before drafting.
+name: [`../../writing-style.md`](../../writing-style.md), read before drafting. A listing is found
+before it is read, so its copy is built from the words people search by:
+[`reference/search-copy.md`](reference/search-copy.md) holds those words, what they were measured to be
+worth, and the texts every kit is cut from.
 
 Those posts are not only a source of copy. **A published dev-log page is itself something worth
 linking to**, and for a good number of venues it is the better thing to link to — see below.
@@ -39,6 +42,10 @@ repository's root, as is the site's generator with its templates, named here as 
 - [`ledger.md`](ledger.md) — the index of every submission made, a line each saying where it stands,
   and [`ledger/`](ledger/), the record of each: everything learned of it, dated.
 - `reference/venues.md` — what is currently known about each candidate venue.
+- `reference/search-copy.md` — the words people search for a game like this one by, measured with
+  `dev/scripts/analytics/searchInterest.js`, and the game's copy built from them: the opening at every
+  length, the body's paragraphs, the title lines and the tags; and where the game was seen in search,
+  run by run, with what search sent it (`dev/scripts/analytics/searchArrivals.js`).
 - The submission kits it builds, under `temp/distribution/`.
 
 It does **not** edit `src/`, `docs/`, `tests/`, the repository's `ssg/`, either `CLAUDE.md` or either
@@ -150,6 +157,27 @@ games can say that, so it is a strong hook, but it suits some audiences far bett
   under `agent-<that tag>` sources. People who open a room link an agent passed on count under
   `via-agent`.
 
+## Search, in every step
+
+His standing word (2026-12-19): "all venue-search, game description/keyword design, and other
+distribution/promotion processes will take SEO into consideration." A listing is found by a search (a
+search engine's, the venue's own, an assistant's) before anyone reads it, and a page that is found goes
+on sending people long after the day it was posted. So every step asks what it does for being found:
+
+| Step | What search asks of it |
+|---|---|
+| 1, the review | A listing whose text is older than the search copy is behind, like one with a stale version. |
+| 2, the gate | The game's two pages, where every link lands, say what it is in the head words, and a search engine may index them. |
+| 3, the registry | A venue is read for what a listing becomes there, and new venues are looked for by searching the phrases themselves. |
+| 4, the choice | A place on a page people find by search is ahead of an equal one they don't. |
+| 5, the kit | Every text is cut from the search copy, and every field a search weighs is filled. |
+| 7, the measure | What a listing does in search is read apart from what its venue's own visitors do. |
+
+[`reference/search-copy.md`](reference/search-copy.md) is the one place the words, their numbers and the
+texts are kept. Search is served by saying plainly what the game is, in the words people use, where each
+venue weighs words. It is never served by a trick (see the boundaries), and Search Console is his own
+routine: no step proposes it or reminds him of it.
+
 ## Step 1 — Review where everything stands, and sync it
 
 Read the ledger's index, [`ledger.md`](ledger.md), and the record in [`ledger/`](ledger/) of every
@@ -196,7 +224,9 @@ Then sync what was found:
 - **The listings.** A live listing that has fallen behind the game is brought back in step: a version
   of the endpoint or the manual that the repo holds but the MCP Registry or ClawHub does not yet, a
   mirror (Glama, PulseMCP) still behind the registry, a name or a description a change has made
-  untrue, a hand-kept tool list missing a tool. Each update is proposed beside step 4's list, outside its count,
+  untrue, a hand-kept tool list missing a tool, a text older than the search copy (one that opens
+  without its head words, names single objects, or leaves tags unused; see
+  [`reference/search-copy.md`](reference/search-copy.md)). Each update is proposed beside step 4's list, outside its count,
   and made on his yes through the venue's own CLI, his `gh` or his signed-in Chrome (Lane B). One only
   he can make is named in the report. Text the repo carries (`server.json`, the manual) changes only
   under the agents-keep-up rule (see the boundaries below).
@@ -231,6 +261,16 @@ Both must answer `200`. Then the judgements that need actual looking:
 - **Does the game's page explain the game to a stranger?** The link lands somebody who has never
   heard of it. Check that `https://thingspool.net/RobotRooms/page.html` answers "what is this and why
   would I click play" above the fold.
+- **Do the game's two pages say what it is in the words people search by?** Every venue's link lands on
+  one of them, a venue that takes an address alone copies its title and description, and they are what a
+  search engine shows for the game itself. Fetch both (the app's with the link-check command in step 5)
+  and read each one's `<title>`, its description and its `canonical`: the title and the first 155
+  characters of the description hold the head words of
+  [`reference/search-copy.md`](reference/search-copy.md), nothing tells a search engine to stay out (a
+  `noindex`, a `robots.txt` line), and the game's page is in the site's `sitemap.xml`. A page that falls
+  short is a finding with the text proposed (the app's in `views/page/dynamic/mypage.ejs`; the site
+  page's title in the game's entry in the repository's `ssg/data/arcadeData.ts`, its description and
+  keywords in his page source, which is his alone). It holds no push back.
 - **Does the shared link preview well?** The Open Graph tags decide what a Reddit or Discord post looks
   like: the app's own address gets them from `views/partial/common/ogTags.ejs`, with what
   `views/page/dynamic/mypage.ejs` gives it, and the game's page on the site from the repository's
@@ -264,6 +304,16 @@ For every venue this run intends to use, fetch its actual submission or rules pa
   format, under what maximum size, and which one becomes the thumbnail. This is the material the
   image brief is built from, and it is the detail most often left as "a screenshot or two" — which
   is what produces a rejected listing or a cover image cropped through the middle of the subject.
+- **What a listing's fields become there**, read from the page of a game it already lists: which field
+  makes the page's title, which its description for search engines and its card, and which categories
+  and tags have pages of their own. The search copy is fitted to that
+  ([`reference/search-copy.md`](reference/search-copy.md)).
+- **What a search engine gets from it**: whether a game has a page of its own there that may be indexed
+  (its text in the HTML as served, no `noindex`, no sign-in in front), and whether the link to the game
+  is an ordinary followed one (no `nofollow`, `ugc` or `sponsored` in its `rel`, no redirect or script in
+  between). A listing with both goes on being found, and tells a search engine that the game's page is
+  one worth showing; a card inside a script-drawn list, or a link behind a click counter, is worth only
+  the visitors the venue has today. Record both in the entry.
 - What are the community's own rules — self-promotion ratios, flair requirements, dedicated
   promotion threads, minimum account age?
 
@@ -285,6 +335,15 @@ creative-building communities, lists of MCP servers and of games agents play, an
 to other lists. Following where comparable projects got themselves listed is often the quickest way
 to the next one.
 
+**Search the phrases themselves, too.** Type what a player would (the phrases of
+[`reference/search-copy.md`](reference/search-copy.md), three or four a run, the longer ones first: "free
+3d multiplayer sandbox browser game", "browser building games with friends", "virtual pet games online
+no download") and read who is found: a directory, a list or a "best of" page on the first page of
+results is where the people searching for a game like this one already land, so a place on it is worth
+more than one on a larger site nobody reaches that way. Each such page is a lead: who keeps it, and how
+a game gets onto it. Record the phrase it was found by in its entry. A comparable game found there is a
+lead as well: search its name, and see which sites list it.
+
 Check each find against its own pages, as above, and record it in the right lane with the date,
 whatever the verdict. A find that Lane B can work, where his part is only a yes, goes on to step 4's
 shortlist. A find that waits only on a first step of his (an account he lacks, a sign-in only he can
@@ -295,7 +354,10 @@ a launch day) is recorded with what it would need, and not worked.
 ## Step 4 — Choose what this run will do
 
 Rank the candidates by reach × audience fit, divided by effort, with the link-out lane preferred, and
-an audience the ledger has not reached yet ahead of one it has.
+an audience the ledger has not reached yet ahead of one it has. Reach is what a venue sends today plus
+what its listing goes on being found for: of two venues alike in visitors, the one that gives the game
+an indexable page with its words in the title and a followed link comes first, and so does one that was
+found by searching a phrase of the search copy (step 3).
 Then propose to the user a short, ordered list — **two or three venues, not ten**.
 
 Only venues that Lane B (step 6) can work make the list: his part is a yes. Those that wait only on a
@@ -315,8 +377,13 @@ One kit per venue, under `temp/distribution/<venue-slug>/`. Full specification i
 exactly the lengths that venue asks for, the brief for the images the user will supply, and the
 tagged link.
 
-Three rules that do not bend:
+Four rules that do not bend:
 
+- **Search.** A listing's texts are cut from [`reference/search-copy.md`](reference/search-copy.md),
+  never written afresh: its opening, the same in every venue, with the head words inside the first 155
+  characters; the body's paragraphs the venue's readers came for; the category by fit, and every tag
+  the venue allows. Copy that introduces the game names kinds of things to do, in the words people
+  search by, and never a single object (a cannon, a lamp, a dollar bill) or how one works.
 - **Style.** Every line of every kit follows [`../../writing-style.md`](../../writing-style.md) —
   common words, ordinary sentences, open-ended lists that suggest more than they name, and no
   account of how anything works. `reference/submission-kit.md` names the venue adjustments,
@@ -459,6 +526,22 @@ Three things to hold onto when reading it:
 Also check the venue itself — comments, votes, whether the post was removed — because the report
 cannot see any of that. Then record the outcome in the ledger.
 
+**Search is measured apart.** Whoever finds the game by a search carries no tag, so the funnel counts
+them under `direct`. Three things a run can read by itself:
+
+- **What search sends the app:** `node dev/scripts/analytics/searchArrivals.js` reads the server's access
+  log (read-only, over SSH; the days the log keeps) for the game's page loads whose referer is a search
+  engine, by day, engine and what they landed on, with scanners, sign-ins and bots left out.
+- **Where the game stands:** search its name, then the phrases under "Seen in search" in
+  [`reference/search-copy.md`](reference/search-copy.md), the same ones every time, and note where the
+  game's two pages and each listing's page come: on the first page, later, or not at all.
+- **Which listings a search engine has taken in:** search a venue's domain for the game's name. A listing
+  still absent weeks after it went live sits on a page that is not indexed: say so in its entry (step 3).
+
+Add each reading, dated, to "Seen in search". A changed text shows in search weeks later, if at all, so
+these are read as a trend across runs, never as what this run did. What the site's own pages get from
+search is in his Search Console, which he reads himself.
+
 **This is the step that makes the second run better than the first.** A ledger of what was posted
 with no record of what came of it is a diary; a ledger with outcomes is a strategy. Where a venue
 produced nothing, write down that it produced nothing, so the next run spends the effort elsewhere.
@@ -476,6 +559,9 @@ produced nothing, write down that it produced nothing, so the next run spends th
   once he has.
 - What the registry learned this run — venues newly verified, newly found by step 3's search (or
   that it found none), newly dead.
+- What the search copy gained this run, if anything: numbers measured again, a cluster added, a text
+  reworded. And what search showed (step 7): the arrivals it sent, and where the game stood for the
+  phrases, beside the reading before.
 - What you deliberately did not do, and why.
 
 Keep the first two apart from each other. "Prepared" and "posted" are different states, and a report
@@ -488,6 +574,11 @@ that blurs them leaves the user believing the work is finished when it is sittin
 - **Never post the same link to the same venue twice** without a genuinely new reason, a real
   interval, and a ledger row explaining both.
 - **Two or three venues per run.** A wider push is not a faster one; it is a spam pattern.
+- **Search by plain words, never by a trick.** No list of keywords dressed as a sentence, no phrase
+  repeated to weigh more, no word for a kind of game this is not, no text shown to a search engine and
+  hidden from people, no link bought or traded for (a badge a venue itself asks for is its own term,
+  and his to place). A search engine that catches one of these marks the game's own pages down, and a
+  reader who catches one leaves.
 - **No edits to `src/`, `docs/`, `tests/`, the repository's `ssg/`, either `CLAUDE.md` or either
   `README.md`.** Findings only. What agents read
   (`server.json`, the manual and its ClawHub copy) changes only under the agents-keep-up rule: both

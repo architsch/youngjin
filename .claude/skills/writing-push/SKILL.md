@@ -127,6 +127,14 @@ they don't reach yet:
 - curators, newsletters and link roundups whose own page invites suggestions, on subjects the post's
   argument fits.
 
+Search counts in a route's worth: his standing word (2026-12-19) is that every venue search and promotion
+process take SEO into consideration. Of two routes alike in readers, the one that gives the site or the
+post a page a search engine indexes, with an ordinary followed link to it, comes first: it goes on being
+found, and tells a search engine the post is worth showing. Note both in the route's row. Look for
+routes by search as well: type what a reader of the post would, in the words of his own title and
+description, and read which lists, directories and roundups are found. None of this reaches his words:
+a post's title, description and keywords are his, and no step proposes another.
+
 Keep the search small: the session's own reading, and no fan of research agents unless he asks for
 research. A page read through a tool that summarizes it has not been read: whatever goes in front of
 him is read again from the page itself.

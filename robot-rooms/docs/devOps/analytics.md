@@ -1,6 +1,6 @@
 # Acquisition Analytics
 
-Reference: @src/server/analytics/serverAnalyticsManager.ts , @dev/scripts/analytics/funnelReport.js
+Reference: @src/server/analytics/serverAnalyticsManager.ts , @dev/scripts/analytics/funnelReport.js , @dev/scripts/analytics/searchArrivals.js , @dev/scripts/analytics/searchInterest.js
 
 Server-side, first-party measurement of **what visitors from each traffic source went on to do**, so sources can be compared by retention rather than by arrivals. This is separate from Google Analytics on the static pages.
 
@@ -39,6 +39,17 @@ JSON output. The default window is 30 days, and `--since` overrides `--days`. `r
 - `unknownCodes`: milestone letters the script does not recognize, which means the script's copy of the list has drifted from the source.
 
 Reads may target **live**. `dev/scripts/playtest/lib/dbGuard.js` exposes a read-only facade limited to the `acquisition` collection.
+
+## Search
+A visitor from a search engine carries no tag and counts as `direct`.
+```bash
+node dev/scripts/analytics/searchArrivals.js
+node dev/scripts/analytics/searchInterest.js suggest "<phrase>"... [--geo US]
+node dev/scripts/analytics/searchInterest.js compare "<phrase>"... [--anchor "<phrase>"] [--geo US] [--time "today 12-m"]
+```
+JSON output.
+- `searchArrivals` reads the server's nginx access log over SSH, read-only, for the game's page loads whose referer is a search engine: by day, engine and what they landed on, over the days the log keeps. Scanners, sign-in returns and bots are left out, and no visitor's address is printed.
+- `searchInterest` reads what people search for (Google's autocomplete, and Google Trends as multiples of an anchor phrase): the evidence behind the listings' copy, which the `distribution-push` skill keeps.
 
 ## Verification
 End-to-end recording is checked during the staging playtest: a `playtest-` ref cohort plus `stagingAdmin.js verify-funnel` (see [workflow.md](../testing/playtest/workflow.md)). `tests/integration/scenarios/acquisition-analytics.test.ts` covers sanitizing, cohort keys and count-once behavior against a mock DB.

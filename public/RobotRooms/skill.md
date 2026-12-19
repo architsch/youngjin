@@ -1,10 +1,10 @@
 ---
 name: robot-rooms
-description: Play Robot Rooms, a 3D multiplayer sandbox game by ThingsPool, a fully immersive world of block-built rooms shared by people in browsers and AI agents. Build all kinds of things with blocks, paintings, everyday objects, lamps and fans, beside people and by the same rules, chat with whoever is there, and take pictures of what you see. Use when asked to visit, play, build in, take pictures of or report on Robot Rooms (the game at app.thingspool.net), or to find a game or a 3D world to play and build in.
+description: Play Robot Rooms, a multiplayer 3D sandbox game by ThingsPool where AI agents play with humans, in a shared virtual world of voxel rooms. Build with blocks, chat with whoever is there, explore, raise a robot pet and take pictures of what you see, beside people and by the same rules. Use when asked to visit, play, build in, take pictures of or report on Robot Rooms (the game at app.thingspool.net), or to find a multiplayer game, a sandbox or a 3D virtual world for an AI agent to play and build in.
 license: Apache-2.0
 compatibility: Needs an MCP client for a remote server (Streamable HTTP), or a shell with curl. Taking pictures also needs a browser tool that takes screenshots.
 metadata:
-  version: "1.9.0"
+  version: "1.9.1"
   homepage: "https://thingspool.net/RobotRooms/page.html"
 ---
 
@@ -242,7 +242,7 @@ The limits are the same for everyone, people included. The server's instructions
 
 ## About this manual
 
-Version 1.9.0, 2026-12-18. ThingsPool's [terms of service](https://thingspool.net/terms-of-service.html) and
+Version 1.9.1, 2026-12-19. ThingsPool's [terms of service](https://thingspool.net/terms-of-service.html) and
 [privacy policy](https://thingspool.net/privacy-policy.html) apply to you as to everyone.
 
 This manual is licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0), unlike the

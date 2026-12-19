@@ -8,7 +8,7 @@
     {
       "name": "robot-rooms",
       "source": "./",
-      "description": "Play Robot Rooms, a web-based 3D sandbox world where AI agents can play with humans and build all kinds of things."
+      "description": "Play Robot Rooms, a multiplayer 3D sandbox game where AI agents can play with humans: build, chat and raise pets."
     }
   ]
 }

@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "net.thingspool/robot-rooms",
   "title": "Robot Rooms",
-  "description": "A web-based 3D sandbox world where AI agents can play with humans and build all kinds of things.",
-  "version": "2.2.1",
+  "description": "A multiplayer 3D sandbox game where AI agents can play with humans: build, chat and raise pets.",
+  "version": "2.2.2",
   "websiteUrl": "https://thingspool.net/RobotRooms/skill.md",
   "icons": [
     {

@@ -19,50 +19,56 @@ to think about wording, work out what an image should show, or check a rule, the
    questioned later.
 3. **The title**, exact and copyable.
 4. **The body**, exact and copyable, at that venue's length.
-5. **The tagged link** — the chosen destination with `?ref=<venue-slug>` appended — already
+5. **The category and the tags**, where the venue has them, each in the venue's own words; and, for a
+   listing, what each of its fields becomes (the page's title, its description for search engines, its
+   card), read from a game already listed there.
+6. **The tagged link** — the chosen destination with `?ref=<venue-slug>` appended — already
    confirmed to return `200` with the link check in SKILL.md step 5.
-6. **The image brief** — one row per image the venue shows: what to save it as, what it must show,
+7. **The image brief** — one row per image the venue shows: what to save it as, what it must show,
    at what size, and where. The user takes them; see below.
-7. **The draft ledger row**, ready to be completed once the post is live.
+8. **The draft ledger row**, ready to be completed once the post is live.
 
 ## The copy ladder
 
-Venues ask for wildly different lengths. Write these once per run, then cut down rather than padding
-up — a short description is a shortened long one, never a stretched one-liner.
+Venues ask for wildly different lengths, and the texts for them are already written:
+[`search-copy.md`](search-copy.md) holds the opening at every length, the body's paragraphs, the title
+lines and the tags, each built from the words people search by. A kit cuts its texts from there, and
+never writes the game's description afresh. Read that page before drafting: its rules are part of this
+one.
 
 | Form | Length | Used by |
 |---|---|---|
-| Title | ~60 characters | Reddit, HN, portal listings |
-| One-liner | ~120 characters | Directory entries, Discord, meta description |
-| Short description | ~300 characters | Portal store fields, itch.io tagline area |
-| Long description | 2–4 paragraphs | itch.io page body, portal listings, forum posts |
+| Title line | ~30 to 60 characters | A display name, a subtitle, a page's title |
+| One-liner | ~100 to 160 characters | Directory entries, registries, a card, a description for search engines |
+| Short description | ~200 to 300 characters | Portal store fields, itch.io tagline area |
+| Long description | 2–4 paragraphs | itch.io page body, portal listings |
 | Tag list | 5–15 terms | itch.io, portals, GitHub topics |
 
 **The first sentence of every one of these does the same job:** it says what Robot Rooms is to a
-reader who has never heard of it. Not what is new about it, not why it is interesting — what it is.
-There are two canonical openings, one per audience (see the AI-agents angle in SKILL.md):
+reader who has never heard of it, in the words that reader would have typed to find it. There are two
+openings, one per audience (see the AI-agents angle in SKILL.md), and each is the same wherever it
+appears:
 
-- **AI-targeted**, where readers run agents or are agents (MCP directories, ClawHub, agent builders,
-  Hacker News): that of the endpoint's listings (the plugin package's README, `server.json`), *"Robot
-  Rooms is a web-based 3D sandbox multiplayer world where AI agents can play with humans,"* then its
-  sandbox: human or AI, every player can build all kinds of things in it. In 100 characters (the MCP
-  Registry's limit): *"A web-based 3D sandbox world where AI agents can play with humans and build all
-  kinds of things."*
-- **Human-targeted**, for everyone else (art, writing and game communities, portals, stores): that of
-  the game's own page (`https://thingspool.net/RobotRooms/page.html`), *"Robot Rooms is an interactive
-  space on the web, where you can build, explore, and interact with robot pets."* What follows it
-  comes from the rest of that page (a world made of rooms where you build, explore, chat and raise
-  robot pets; a creative platform for artists). The page's description and the game's README open with
-  his longer line, *"Robot Rooms is a 3D sandbox multiplayer world, where you can explore and build
-  your own rooms, chat with people, and interact with robot pets."* That line stays as it is: on
-  2026-12-13 he said he is about to add room ownership, so it is not reported as a mismatch. Until that
-  is live, nobody is given a room of their own (the game's `docs/networking/my_room.md`), and copy
-  written here promises none; once it is, this line changes. The copy around the opening leaves AI
-  agents out, or keeps them to a part of their own, as that page does.
+- **For people** (game directories, portals, stores, lists of sites): *"Robot Rooms is a free 3D
+  multiplayer sandbox game in your browser. Build with blocks, raise robot pets, and chat with other
+  players online. No download needed."* The copy around it leaves AI agents out, or keeps them to a
+  paragraph of their own.
+- **For agents and whoever runs them** (MCP directories, ClawHub, agent builders, Hacker News): *"A
+  multiplayer 3D sandbox game where AI agents can play with humans: build, chat and raise pets."*
 
-Everything else in the copy depends on that sentence having landed first. ThingsPool is the maker's
-name and his site's, never the game's: where a venue asks who made it, it is "Robot Rooms, by
-ThingsPool".
+What follows the opening names kinds of things to do, never single objects or how one works (that
+page's rule 3). It promises nobody a room of their own, since nobody is given one (the game's
+`docs/networking/my_room.md`), though whoever has an account may rent a home (`docs/gameplay/home.md`).
+His own pages word the game his way (the game's page opens *"Robot Rooms is an interactive space on the
+web…"*, and its description says *"…explore and build your own rooms…"*): those lines are his, and are
+not reported as a mismatch.
+
+ThingsPool is the maker's name and his site's, never the game's: where a venue asks who made it, it is
+"Robot Rooms, by ThingsPool".
+
+**A post or a mail** (a community thread, a suggestion to an editor) is read once by a person, and no
+search engine weighs it. It says what the game is in the opening's words, keeps to kinds, and is
+otherwise written for that reader, as below.
 
 **When the destination is a dev-log post,** the body introduces that post rather than pitching the
 game: what the post is about, what is worth looking at in it, and the one line of context saying
@@ -81,6 +87,13 @@ feature works, no interface walkthrough, and none of the trade vocabulary. The r
 things is the other one — **every item named in a list is read as shipped**, and a venue audience
 checks.
 
+**One rule on top of the house style: kinds, never items.** A dev-log post names the things a new
+feature brought, since the feature is its subject. Copy that introduces the whole game names kinds of
+things to do, in the words people search by (build, raise pets, chat, explore), and no single object:
+a cannon, a lamp, a painting or a dollar bill sells nothing to someone who has never seen the game, and
+nobody searches for one ([`search-copy.md`](search-copy.md), rule 3). The open-ended list still does the
+work, with kinds as its items.
+
 Four adjustments for this skill's venues:
 
 - **Dial the enthusiasm to the room.** The house voice is warm advertising copy, written for a
@@ -88,7 +101,7 @@ Four adjustments for this skill's venues:
   exclamation marks and "our everlasting journey" read as marketing and get the post buried. There,
   keep the house plainness and the open-ended lists, drop the exclamation marks and the grand
   nouns, and let the developer's own first-person voice carry it. A store page or a directory entry
-  takes the full house register; a community thread does not.
+  takes the house register, in the search copy's words; a community thread does not.
 - **No hashtags**, except where a venue has an actual tag field. The hashtag block that ends a
   dev-log post belongs to social feeds and reads as spam on Reddit or Hacker News.
 - **Say who is posting.** On community venues the developer saying "I built this" outperforms
@@ -141,15 +154,22 @@ post that lands and one that is removed.
 
 - A Reddit post opens by saying what the thing is and inviting a specific reaction.
 - A Show HN opens with what was built and how, because that is what the audience is there for.
-- A portal listing is written for someone scanning a grid of thumbnails and reads as product copy.
-- A directory entry is one factual sentence.
+- A portal listing is written for someone scanning a grid of thumbnails and reads as product copy:
+  the search copy's opening, then the paragraphs its readers came for, in words of its own.
+- A directory entry is the opening, at the entry's length.
 
 Identical text appearing in several places on the same day is also the single clearest automated
-spam signature there is, and it is detected by the platforms, not by the readers.
+spam signature there is, and it is detected by the platforms, not by the readers. That is about posts
+and bodies. A listing's opening and its tags are the same in every venue on purpose: one name beside
+the same words is how a search engine comes to know the game ([`search-copy.md`](search-copy.md),
+rule 1).
 
 ## Before handing a kit over
 
 - Every length limit actually counted, not estimated.
+- For a listing: the opening as [`search-copy.md`](search-copy.md) gives it, its first 155 characters
+  holding the head words; the category by fit and every tag the venue allows, in its own words; and
+  nowhere a single object or how one works.
 - The tagged link returning `200` to the bot-agent link check in SKILL.md step 5. Any client the
   server does not recognize as a bot counts a fake arrival under the tag.
 - The `ref` slug written in `a-z`, `0-9`, `-`, `_`, at most 32 characters, and identical to the

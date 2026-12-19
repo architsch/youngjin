@@ -1,6 +1,6 @@
 {
 	"name": "robot-rooms",
-	"description": "A web-based 3D sandbox world where AI agents can play with humans and build all kinds of things.",
+	"description": "A multiplayer 3D sandbox game where AI agents can play with humans: build, chat and raise pets.",
 	"homepage": "https://thingspool.net/RobotRooms/page.html",
 	"repository": {
 		"type": "git",
