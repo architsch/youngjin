@@ -19,7 +19,6 @@ import PhysicsSphereUtil from "../../../shared/physics/util/physicsSphereUtil";
 import PetOwnerUtil from "../../../shared/object/util/petOwnerUtil";
 import Room from "../../../shared/room/types/room";
 import RoomRuntimeMemory from "../../../shared/room/types/roomRuntimeMemory";
-import ErrorUtil from "../../../shared/system/util/errorUtil";
 import ServerRoomManager from "../../room/serverRoomManager";
 import ServerLifecycleUtil from "../../system/util/serverLifecycleUtil";
 import ServerUserManager from "../../user/serverUserManager";
@@ -56,18 +55,10 @@ const CannonUtil =
     {
         if (ServerLifecycleUtil.isShuttingDown())
             return;
-        for (const memory of Object.values(ServerRoomManager.roomRuntimeMemories))
-        {
-            try
-            {
-                if (Object.keys(memory.participantUserNameByID).length > 0)
-                    stepRoom(memory, seconds);
-            }
-            catch (err)
-            {
-                console.error(`CannonUtil.stepAll :: (roomID = ${memory.room.id}) Error: ${ErrorUtil.getErrorMessage(err)}`);
-            }
-        }
+        ServerRoomManager.stepRooms("CannonUtil.stepAll", memory => {
+            if (Object.keys(memory.participantUserNameByID).length > 0)
+                stepRoom(memory, seconds);
+        });
     },
     // Ahead of the shutdown's save, which takes only rooms marked as changed: each room whose cannons were played.
     markRoomsToSave: (): void =>

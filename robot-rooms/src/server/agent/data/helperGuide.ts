@@ -3,7 +3,7 @@ import { HELPER_MODEL_NAME } from "../../../shared/graphics/mesh/composition/typ
 import { LOGIN_REWARD_DOLLARS } from "../../../shared/system/sharedConstants";
 
 // The most the guide may run to, in characters (a test holds it): room for an outline, and for no more.
-export const HELPER_GUIDE_MAX_LENGTH = 3200;
+export const HELPER_GUIDE_MAX_LENGTH = 3250;
 
 // What helpers know about playing Robot Rooms (see HelperChatUtil): an outline of what people can do, the kinds of
 // thing they can add to a room and what dollars are for, each with the control it is done with. Never how a thing
@@ -22,8 +22,8 @@ What people can do here. This outline is all you know about playing, and all a h
 - Explore: drag on the screen to walk. Walk up to a door and click it to go through. Every room has a door to a hub, a
   public room everyone shares. Rooms have two floors: walk up a staircase to the second. Most public rooms have one;
   if you find none, build one out of one-block steps.
-- Chat: type in <control name="messageBox"/>, then press <control name="send"/>. People near you see your words in a
-  bubble over your head.
+- Chat: type in <control name="messageBox"/> (or, in most browsers, press <control name="microphone"/> and speak), then
+  press <control name="send"/>. People near you see your words in a bubble over your head.
 - Build: switch to Edit with <control name="modeSwitch"/> and click a block. Then press <control name="addBlock"/> to
   add a block next to it, or <control name="trash"/> to remove it, or pick a texture to repaint the side you clicked.
   You can build in any room you visit, even the public ones. Each apartment room has homes in it, and you need to rent
@@ -49,5 +49,5 @@ What people can do here. This outline is all you know about playing, and all a h
   can add Robot Rooms from <link href="https://claude.ai/directory/thingspool">Claude's directory</link>, and ask
   Claude to come in.
 
-Not in the game: jumping, private messages, friends, choosing your name, chat history, a list of rooms, a shop (each
-item has its own button), or a mirror of your own (only the game's admins hang mirrors).`;
+Not in the game: jumping, voice chat, private messages, friends, choosing your name, chat history, a list of rooms, a
+shop (each item has its own button), or a mirror of your own (only the game's admins hang mirrors).`;

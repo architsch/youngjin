@@ -11,6 +11,7 @@ import ClientProcess from "./types/clientProcess";
 import GameMode from "./types/gameMode";
 import PopupState from "../ui/types/popupState";
 import CoachMark from "../ui/types/coachMark";
+import { ChatVoiceState } from "../ui/types/chatVoiceState";
 import CameraMode from "../graphics/types/cameraMode";
 import { FeatureFlag } from "../../shared/system/types/featureFlag";
 import AddObjectSignal from "../../shared/object/types/addObjectSignal";
@@ -206,6 +207,9 @@ export const popupStateObservable = new Observable<PopupState>({ popupType: "non
 // Number of popups on screen; 0 means none stands between the user and the room.
 export const numOpenPopupsObservable = new Observable<number>(0);
 
+// Number of closable panels open (see ClosablePanelUtil).
+export const numOpenPanelsObservable = new Observable<number>(0);
+
 // How much of the screen's bottom the 2D UI stands along (the selection tools, the chat), in CSS px, as UIRoot
 // measures it: the room shows clear of it only above.
 export const bottomUIHeightObservable = new Observable<number>(0);
@@ -253,6 +257,9 @@ export const chatTextInputObservable = new Observable<string>("");
 
 // Whether the user is typing a line in the chat (see ChatTypingUtil).
 export const chatTypingObservable = new Observable<boolean>(false);
+
+// Whether the chat's microphone listens, or is left out (see ChatVoiceUtil).
+export const chatVoiceObservable = new Observable<ChatVoiceState>("unavailable");
 
 // Whether a page of the website is shown over the game (see WebPageForm).
 export const webPageOpenObservable = new Observable<boolean>(false);

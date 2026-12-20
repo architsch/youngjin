@@ -368,3 +368,39 @@ As you continue chatting with your pets, therefore, you will gradually build up 
 #RobotRooms #PetGame #PetSimulator #RobotPets #VirtualPets #Tamagotchi #ElectronicPet #AIPet #AgenticPet #AIMemory
 
 @@<a class="noTextDeco imageButton" href="https://app.thingspool.net" ontouchstart=""><img class="s_image" src="https://thingspool.net/play.png" alt="Play"></a>
+
+
+
+
+
+
+
+:d:Robot Rooms, a network of multiplayer sandbox rooms on the web, now has apartment units (real estate) you can rent on a monthly basis!
+:k:Robot Rooms, Dev Log, Sandbox, Browser Game, Virtual Apartment, Virtual Real Estate, Metaverse
+:l:2026-12-21
+
+[Apartment (12.21)] December 21, 2026
+
+@@<h3>New here? Start with <a class="inlineButton" href="https://thingspool.net/RobotRooms/page.html">What is Robot Rooms?</a></h3>
+
+Robot Rooms, a network of multiplayer sandbox rooms on the web, now has apartment units (real estate) you can rent on a monthly basis!
+
+<20261220-apartment-1>
+
+Inside the main hub's second floor, players can now enter a new room called "Apartment". This is a private room which lets you rent your own space (aka "home").
+
+<20261220-apartment-2>*
+
+Once you have reserved your home, you will be the only person who can build or destroy things in it. So, if you want to create your own special area which nobody else can touch, come to the apartment!
+
+<20261220-apartment-3>
+
+Feel free to furnish your own private space, while exploring what other people have built in theirs.
+
+<20261220-apartment-4>
+
+<20261220-apartment-5>
+
+#VirtualApartment #BrowserGame #VirtualRealEstate #VirtualHome #Metaverse #WebRealEstate #Sims #ApartmentLease
+
+@@<a class="noTextDeco imageButton" href="https://app.thingspool.net" ontouchstart=""><img class="s_image" src="https://thingspool.net/play.png" alt="Play"></a>

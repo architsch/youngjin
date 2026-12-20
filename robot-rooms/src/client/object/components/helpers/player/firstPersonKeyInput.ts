@@ -1,5 +1,6 @@
 import { numActiveInputElementsObservable } from "../../../../system/clientObservables";
 import KeyPressUtil from "../../../../ui/util/keyPressUtil";
+import ChatFocusUtil from "../../../../ui/util/chatFocusUtil";
 import PlayerController from "../../playerController";
 
 export default class FirstPersonKeyInput
@@ -61,26 +62,28 @@ export default class FirstPersonKeyInput
 
     private processKey(ev: KeyboardEvent, keyDown: boolean)
     {
-        if (numActiveInputElementsObservable.peek() > 0)
+        const direction = KeyPressUtil.getDirection(ev);
+        if (direction == undefined || !KeyPressUtil.isArrow(ev))
+            return;
+        // A release always counts, so that no key is left held once a field has taken the keys meanwhile.
+        if (keyDown)
         {
-            return; // User is using an input element (UI) which may require keyboard inputs, so don't process an alphabet key as a control key.
+            if (!arrowsWalk())
+                return;
+            ev.preventDefault();
         }
-        switch (KeyPressUtil.getDirection(ev))
+        switch (direction)
         {
             case "up":
-                ev.preventDefault();
                 this.upKeyPressed = keyDown;
                 break;
             case "down":
-                ev.preventDefault();
                 this.downKeyPressed = keyDown;
                 break;
             case "left":
-                ev.preventDefault();
                 this.leftKeyPressed = keyDown;
                 break;
             case "right":
-                ev.preventDefault();
                 this.rightKeyPressed = keyDown;
                 break;
         }
@@ -95,4 +98,10 @@ export default class FirstPersonKeyInput
         this.keyVelocityX = 0;
         this.keyVelocityY = 0;
     }
+}
+
+// A focused UI input takes the keys for itself, but the chat's lets the arrows through (see ChatFocusUtil).
+function arrowsWalk(): boolean
+{
+    return numActiveInputElementsObservable.peek() == 0 || ChatFocusUtil.passesArrowKeys();
 }

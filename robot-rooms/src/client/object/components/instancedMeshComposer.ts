@@ -202,17 +202,6 @@ export default class InstancedMeshComposer extends GameObjectComponent
     {
         return this.instancedMeshComposition.codecType;
     }
-    // The first part drawn in the given material, for objects that place their own drawing by a part.
-    getPartWithMaterial(materialId: string): InstancedMeshCompositionPart | undefined
-    {
-        const parts = this.instancedMeshComposition.parts;
-        for (let i = 0; i < parts.length; ++i)
-        {
-            if (parts[i].materialId == materialId)
-                return parts[i];
-        }
-        return undefined;
-    }
     // Also for objects whose appearance is derived (e.g. a lamp's, from its light; see LampGameObject),
     // which recompose when that source changes.
     rebuildParts()

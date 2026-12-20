@@ -11,9 +11,10 @@ import { describe, it, expect } from "vitest";
 import { evenDraws, holdDraw, seedRandom } from "../helpers/randomDraws";
 import HelperBehaviorUtil, { APPROACH_FROM, ARRIVED_WITHIN, AVOID_DISTANCE, AVOID_KEEP, BLOCKED_GIVE_UP_MS, BUBBLE_CLEARED_AFTER_MS,
     BUBBLE_MS_PER_CHAR, BUBBLE_NOTICE_MS, FACE_GAP, FIRST_SMALL_TALK_MS, FOLLOW_EXCUSES, FOLLOW_SLACK, FOLLOW_SPEED,
+    HEARING_DISTANCE,
     HELPER_SPACE, HOP_HEIGHT, HOP_MS, JOIN_DISTANCE, KEPT_FROM_HELPER, KEPT_FROM_PERSON, LEAD_ARRIVALS,
     LEAD_CALL_INTERVAL_MS, LEAD_CALLS, LEAD_GLANCE_INTERVAL_MS, LEAD_RESUME_DISTANCE, LEAD_SPEED, LEAD_WAIT_DISTANCE,
-    MAX_ASIDE_LANES, MIN_BUBBLE_MS, MOST_FAILED_PLANS, MOST_VIEW_DEGREES_OFF, PERSONAL_SPACE, PLANNED_SPACE,
+    MAX_ASIDE_LANES, MIN_BUBBLE_MS, MIN_WANDER_SHARE, MOST_FAILED_PLANS, MOST_VIEW_DEGREES_OFF, PERSONAL_SPACE, PLANNED_SPACE,
     REPICK_DISTANCE, RUN_RADIUS,
     RUN_SPEED, SAME_FLOOR_HEIGHT, SMALL_TALK_DISTANCE, SMALL_TALK_INTERVAL_MS, STAY_AFTER_TALK_MS, TASK_AFTER_MS,
     TASK_HOPS, TASK_MS, TASK_PLAN_INTERVAL_MS, TASK_QUIET_MS, VIEW_DISTANCE, VIEW_DISTANCE_PER_SIZE, VISIT_REPLIES, WALK_SPEED,
@@ -39,7 +40,7 @@ import EncodableByteString from "../../../src/shared/networking/types/encodableB
 import VoxelGrid from "../../../src/shared/voxel/types/voxelGrid";
 import Voxel from "../../../src/shared/voxel/types/voxel";
 import VoxelPathUtil from "../../../src/shared/voxel/util/voxelPathUtil";
-import NpcFacingUtil from "../../../src/shared/object/util/npcFacingUtil";
+import NpcFacingUtil, { VIEW_DEGREES, WAITING_VIEW_SLACK } from "../../../src/shared/object/util/npcFacingUtil";
 import Vec3 from "../../../src/shared/math/types/vec3";
 import { MAX_ROOM_X, MAX_ROOM_Z, NUM_VOXEL_COLS, VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
 
@@ -1067,11 +1068,15 @@ describe("helpers waiting on someone typing them a line", () => {
         return now;
     }
 
-    it.skipIf(PERSONAL_SPACE + 1 > APPROACH_FROM)("stops where it is on its way, faces whoever types it a line, and "
-        + "stands there until they stop, and a while after, as after a talk", () => {
+    // (Its wander takes it farther than a second's walk, which it is stopped after, still in her earshot.)
+    const TYPED_WANDER_RADIUS = 15;
+    it.skipIf(PERSONAL_SPACE + 1 > APPROACH_FROM || PERSONAL_SPACE + 1 + WALK_SPEED > HEARING_DISTANCE
+        || MIN_WANDER_SHARE >= 1 || MIN_WANDER_SHARE * TYPED_WANDER_RADIUS <= WALK_SPEED + VOXEL_CELL_SIZE)("stops where "
+        + "it is on its way, faces whoever types it a line, and stands there until they stop, turn away or walk off, "
+        + "then goes back at once to what it was doing, with no stay as after a talk", () => {
         seedRandom(5);
         const surroundings = withPeople(openGrid());
-        const helper = helperAt(HOME, {wanderRadius: 15});
+        const helper = helperAt(HOME, {wanderRadius: TYPED_WANDER_RADIUS});
         wanderNow(helper, surroundings, 0);
         let now = 0;
         for (let flush = 0; flush < 5; ++flush)
@@ -1088,20 +1093,22 @@ describe("helpers waiting on someone typing them a line", () => {
         expect(seen.every(at => HelperBehaviorUtil.isSamePlace(at, stopped))).toBe(true);
         expect(faces(helper, ALICE)).toBe(true);
 
-        // Once she stops, it stays, still facing her; then heads home, as it does a while after each wander.
+        // Waiting on her no longer (whoever plays it finds her gone, see pickWaitedOn), it heads home at once, as it
+        // would have after its wander.
         const after: Vec3[] = [];
-        now = liveTypedTo(helper, surroundings, now, STAY_AFTER_TALK_MS / 1000 - 5, undefined, after);
-        expect(after.every(at => HelperBehaviorUtil.isSamePlace(at, stopped))).toBe(true);
-        expect(faces(helper, ALICE)).toBe(true);
-        liveTypedTo(helper, surroundings, now, STAY_AFTER_TALK_MS / 1000, undefined, after);
+        liveTypedTo(helper, surroundings, now, Math.ceil(across(stopped, HOME) / WALK_SPEED) + 3, undefined, after);
+        expect(helper.waitingFor).toBeUndefined();
         expect(after.some(at => HelperBehaviorUtil.isSamePlace(at, HOME))).toBe(true);
     });
 
-    it("breaks off a chat with another helper for someone typing it a line, turning to them, and while they type starts "
-        + "no other, nor goes to look at anything", () => {
+    // (The two stand this far apart.)
+    const CHATTERS_APART = 3;
+    it.skipIf(CHATTERS_APART > SMALL_TALK_DISTANCE)("breaks off a chat with another helper for someone typing it a "
+        + "line, turning to them, and while they type starts no other, nor goes to look at anything, free to as soon as "
+        + "they stop", () => {
         const voxels = openGrid();
         const a = helperAt({x: 15, y: 0, z: 16}, {wanderRadius: 6});
-        const b = helperAt({x: 18, y: 0, z: 16}, {wanderRadius: 6});
+        const b = helperAt({x: 15 + CHATTERS_APART, y: 0, z: 16}, {wanderRadius: 6});
         const surroundings = withPeople(voxels, [b]);
         let now = FIRST_SMALL_TALK_MS[1] + 10_000;
         HelperBehaviorUtil.startSmallTalk([a, b], [{by: 0, text: "Hey Bo!"}, {by: 1, text: "Hello!"}], now);
@@ -1122,8 +1129,8 @@ describe("helpers waiting on someone typing them a line", () => {
         b.nextSmallTalkAt = 0;
         expect(HelperBehaviorUtil.findSmallTalkPair([a, b], voxels, now)).toBeUndefined();
         expect(HelperBehaviorUtil.isDueForSight(a, surroundings, now)).toBe(false);
+        // A line begun and never said is no talk, to stay a while after.
         HelperBehaviorUtil.waitFor(a, undefined, now);
-        a.lastTalkAt = -Infinity;
         expect(HelperBehaviorUtil.findSmallTalkPair([a, b], voxels, now)).toEqual([a, b]);
         expect(HelperBehaviorUtil.isDueForSight(a, surroundings, now)).toBe(true);
     });
@@ -1150,6 +1157,33 @@ describe("helpers waiting on someone typing them a line", () => {
         HelperBehaviorUtil.waitFor(helper, undefined, now);
         HelperBehaviorUtil.meet(helper, surroundings, "bob", now);
         expect(helper.path.length).toBeGreaterThan(0);
+    });
+
+    // (Each way faced lies this far inside or outside an edge, in whole degrees as facings are told.)
+    it.skipIf(WAITING_VIEW_SLACK < 4 || VIEW_DEGREES + WAITING_VIEW_SLACK + 4 > 180)("is held by someone typing in its "
+        + "earshot only while they face it, the one already waiting on them a little past the edge of their view too",
+        () => {
+        const helper = helperAt(HOME, {wanderRadius: 0});
+        const typist: Vec3 = {x: ALICE.x, y: ALICE.y + 0.5 * PLAYER_HEIGHT, z: ALICE.z};
+        const noPets = {named: undefined, hearing: [], waiting: undefined};
+        // Whom she holds, facing so many degrees clockwise off the way to it.
+        const heldAt = (degrees: number) => HelperBehaviorUtil.pickWaitedOn([helper], "alice", typist,
+            NpcFacingUtil.getDir(NpcFacingUtil.getDegrees({x: HOME.x - typist.x, y: 0, z: HOME.z - typist.z}) + degrees),
+            noPets).helper;
+
+        for (const degrees of [0, VIEW_DEGREES - 2, -VIEW_DEGREES + 2])
+            expect(heldAt(degrees), `${degrees}`).toBe(helper);
+        for (const degrees of [VIEW_DEGREES + WAITING_VIEW_SLACK / 2, -VIEW_DEGREES - WAITING_VIEW_SLACK / 2, 180])
+            expect(heldAt(degrees), `${degrees}`).toBeUndefined();
+        HelperBehaviorUtil.waitFor(helper, "alice", 0);
+        for (const degrees of [VIEW_DEGREES + WAITING_VIEW_SLACK / 2, -VIEW_DEGREES - WAITING_VIEW_SLACK / 2])
+            expect(heldAt(degrees), `${degrees}`).toBe(helper);
+        for (const degrees of [VIEW_DEGREES + WAITING_VIEW_SLACK + 4, -VIEW_DEGREES - WAITING_VIEW_SLACK - 4])
+            expect(heldAt(degrees), `${degrees}`).toBeUndefined();
+        // Facing it from out of its earshot, nobody.
+        const far: Vec3 = {x: HOME.x, y: typist.y, z: HOME.z + HEARING_DISTANCE + 1};
+        expect(HelperBehaviorUtil.pickWaitedOn([helper], "alice", far, {x: 0, y: 0, z: -1}, noPets).helper)
+            .toBeUndefined();
     });
 });
 

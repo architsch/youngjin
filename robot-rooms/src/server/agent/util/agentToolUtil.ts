@@ -24,7 +24,8 @@ import { COLLISION_LAYER_HEIGHT, HELPER_AGENT_NAME, HUB_ROOM_ID_KEYWORD, MAX_ROO
     OBJECT_MESSAGE_MAX_LENGTH, VOXEL_CELL_SIZE } from "../../../shared/system/sharedConstants";
 import { HEARING_DISTANCE } from "../../../shared/object/util/helperBehaviorUtil";
 import PetBehaviorUtil from "../../../shared/object/util/petBehaviorUtil";
-import PetListenerUtil, { PET_VIEW_DEGREES } from "../../../shared/object/util/petListenerUtil";
+import { VIEW_DEGREES } from "../../../shared/object/util/npcFacingUtil";
+import PetListenerUtil from "../../../shared/object/util/petListenerUtil";
 import ServerRoomManager from "../../room/serverRoomManager";
 import HubRoomUtil from "../../room/util/hubRoomUtil";
 import { AGENT_LOOK_MAX_PEOPLE, AGENT_TYPING_EXPIRATION_MS } from "../../system/serverConstants";
@@ -476,7 +477,7 @@ function describeHearing(ctx: AgentUserContext, room: Room, me: AddObjectSignal,
     if (unfaced != undefined)
     {
         return {note: `${unfaced.name} didn't hear you: a pet hears only someone who faces it, no more than `
-            + `${PET_VIEW_DEGREES} degrees off the way they face. Turn to it with face, and say it again`
+            + `${VIEW_DEGREES} degrees off the way they face. Turn to it with face, and say it again`
             + `${PetBehaviorUtil.mentions(text, unfaced.name) ? " once it is in front of you: called by its name, it "
                 + "comes to you" : ""}.`};
     }

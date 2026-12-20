@@ -139,11 +139,6 @@ export default class PetGameObject extends GameObject
         return PetIdentityUtil.getObjectIdentity(this.params).name;
     }
 
-    getShownState(): PetShownState
-    {
-        return this.shown;
-    }
-
     // Its body's own, on a pet this browser plays.
     getRigidbody(): Rigidbody | undefined
     {

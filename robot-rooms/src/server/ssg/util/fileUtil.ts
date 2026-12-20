@@ -14,7 +14,6 @@ const FileUtil =
     {
         try {
             const absoluteFilePath = FileUtil.getAbsoluteFilePath(relativeFilePath, rootDir);
-            //console.log(`Reading ---> ${absoluteFilePath}`);
             const data = await fs.readFile(absoluteFilePath, {encoding: 'utf8'});
             return data;
         }
@@ -27,7 +26,6 @@ const FileUtil =
     {
         try {
             const absoluteFilePath = FileUtil.getAbsoluteFilePath(relativeFilePath, rootDir);
-            //console.log(`Writing ---> ${absoluteFilePath}`);
             await fs.writeFile(absoluteFilePath, content);
         }
         catch (err) {

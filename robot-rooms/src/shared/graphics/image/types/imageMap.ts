@@ -106,6 +106,7 @@ export default class ImageMap
     {
         return this.imageMetadataByPath[path];
     }
+    // coords = {subfolderName},{col},{row} (subfolderName is "" without subfolders).
     getImageMetadataByCoords(coords: string): ImageMetadata
     {
         return this.imageMetadataByCoords[coords];
@@ -168,16 +169,6 @@ export default class ImageMap
         if (path.length <= 0)
             return "";
         return `${assetsURL}/${this.rootDirName}/${path}${pathSuffix}.webp`;
-    }
-    // coords = {subfolderName},{col},{row} (subfolderName is "" without subfolders).
-    getImageURLByCoords(assetsURL: string, coords: string): string
-    {
-        const imageMetadata = this.getImageMetadataByCoords(coords);
-        return this.getImageURLByPath(assetsURL, imageMetadata.path);
-    }
-    getImageURLByRawCoords(assetsURL: string, subfolderName: string, col: number, row: number): string
-    {
-        return this.getImageURLByCoords(assetsURL, `${subfolderName},${col},${row}`);
     }
 
     getGridImageURL(assetsURL: string, subfolderName: string): string

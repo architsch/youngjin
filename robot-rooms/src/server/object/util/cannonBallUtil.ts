@@ -21,7 +21,6 @@ import PhysicsSphereUtil from "../../../shared/physics/util/physicsSphereUtil";
 import Room from "../../../shared/room/types/room";
 import RoomRuntimeMemory from "../../../shared/room/types/roomRuntimeMemory";
 import { MAX_ROOM_X, MAX_ROOM_Y, MAX_ROOM_Z, UNIT_VEC3 } from "../../../shared/system/sharedConstants";
-import ErrorUtil from "../../../shared/system/util/errorUtil";
 import User from "../../../shared/user/types/user";
 import { UserTypeEnumMap } from "../../../shared/user/types/userType";
 import AgentUserContext from "../../agent/types/agentUserContext";
@@ -63,18 +62,10 @@ const CannonBallUtil =
     {
         if (ServerLifecycleUtil.isShuttingDown())
             return;
-        for (const memory of Object.values(ServerRoomManager.roomRuntimeMemories))
-        {
-            try
-            {
-                if (Object.keys(memory.participantUserNameByID).length > 0)
-                    stepRoom(memory, seconds);
-            }
-            catch (err)
-            {
-                console.error(`CannonBallUtil.stepAll :: (roomID = ${memory.room.id}) Error: ${ErrorUtil.getErrorMessage(err)}`);
-            }
-        }
+        ServerRoomManager.stepRooms("CannonBallUtil.stepAll", memory => {
+            if (Object.keys(memory.participantUserNameByID).length > 0)
+                stepRoom(memory, seconds);
+        });
     },
     // Puts a ball in the air at a place, going at a velocity: whether the room had room for one more.
     launch: (room: Room, pos: Vec3, vel: Vec3): boolean =>

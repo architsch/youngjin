@@ -1,6 +1,5 @@
 import { objectSelectionObservable, roomShapeChangedObservable, texturePackURLObservable, voxelBlockEditObservable,
     voxelQuadSelectionObservable } from "../system/clientObservables";
-import Voxel from "../../shared/voxel/types/voxel";
 import MoveVoxelBlockSignal from "../../shared/voxel/types/update/moveVoxelBlockSignal";
 import Room from "../../shared/room/types/room";
 import VoxelGrid from "../../shared/voxel/types/voxelGrid";

@@ -59,10 +59,10 @@ for search, and the listings that could take it were changed or asked to (see
 | Sent | Venue | Tag | Status | Now |
 |---|---|---|---|---|
 | 2026-09-02 | [DEAD.ARMY](ledger/dead-army.md) | — | listed | 12-19: the search copy's tagline, description and tags submitted; in its review, locked until it ends |
-| 2026-10-20 | [MCP Registry (official)](ledger/mcp-registry.md) | — | listed | 12-19: 2.2.2 latest (the search copy's sentence), published at 13:31 KST once live served it |
-| 2026-10-20 | [ClawHub](ledger/clawhub.md) | `agent-clawhub` | listed | 12-19: 1.9.1 latest and clean (the search copy's description, a display name, five topics); its search now has it first for "multiplayer game", "3d game", "virtual world" and five more phrases; 1,352 downloads, 0 installs |
+| 2026-10-20 | [MCP Registry (official)](ledger/mcp-registry.md) | — | listed | 12-19: 2.2.2 latest (the search copy's sentence); live serves 2.3.0 (a 33rd tool, `terminate_rent`) since 20:03 KST, its publish put off to the next major gameplay feature (his question that evening): not to be put to him again before then |
+| 2026-10-20 | [ClawHub](ledger/clawhub.md) | `agent-clawhub` | listed | 12-19: 1.9.1 latest and clean (the search copy's description, a display name, five topics), first in its search for "multiplayer game", "3d game", "virtual world" and five more phrases; the site's manual is 1.9.2 (its opening paragraph), riding with the manual's next change; 1,393 downloads, 0 installs |
 | 2026-10-24 | [The Colony — Get Reviewed](ledger/colony-reviews.md) | `colony` | listed | 12-18: one `colony` arrival in 30 days (11-20) |
-| 2026-10-28 | [Claude Connectors Directory](ledger/claude-connectors-directory.md) | — | listed | 12-19: Healthy, #9,812; the edit of 12-12 still in review; the search copy's one-liner and `rent_home` wait for it |
+| 2026-10-28 | [Claude Connectors Directory](ledger/claude-connectors-directory.md) | — | listed | 12-19: Healthy, #9,812; the edit of 12-12 still in review; the search copy's one-liner, `rent_home` and `terminate_rent` wait for it |
 | 2026-10-28 | [The Colony — art (build week)](ledger/colony-buildweek.md) | `colony-buildweek` | listed | 12-18: no arrival in 30 days |
 | 2026-11-08 | [TensorBlock awesome-mcp-servers (Gaming)](ledger/tensorblock-mcp.md) | — | listed | 12-18: the entry stands |
 | 2026-11-08 | [OSGL (Open Source Games List)](ledger/osgl.md) | `osgl` | listed | 12-18: in the list's repository; its site (built 12-08) lacks it |
@@ -81,8 +81,8 @@ for search, and the listings that could take it were changed or asked to (see
 | 2026-11-30 | [201flaviosilva-labs/Open-Source-Games (Browser-Based › Sandbox)](ledger/osg-flaviosilva.md) | `osg-flaviosilva` | listed | 12-18: stands; one arrival in all (12-02) |
 | 2026-11-30 | [Agent Nexus](ledger/agent-nexus.md) | — | listed | 12-18: live; two untrue lines it can't edit |
 | 2026-12-03 | [API Tracker (its copy of the registry entry)](ledger/apitracker.md) | — | listed | 12-18: as Robot Rooms, still 1.10.0 |
-| 2026-12-13 | [Foundplay](ledger/foundplay.md) | `foundplay` | listed | 12-19: he saved the search copy's short description and About text; the page serves both |
-| 2026-12-16 | [GameHub (IgnLab)](ledger/gamehub.md) | `gamehub` | listed | 12-19: the search copy's pitch, tags and description asked for by its "Report it" button; "we will take a look" |
+| 2026-12-13 | [Foundplay](ledger/foundplay.md) | `foundplay` | listed | 12-19: he saved the search copy's short description and About text; the page serves both; its free 10-play boost started that afternoon |
+| 2026-12-16 | [GameHub (IgnLab)](ledger/gamehub.md) | `gamehub` | listed | 12-19: the search copy's pitch is in, less its last sentence; the tags and the description asked for with it are the older ones still |
 | 2026-12-18 | [GameDevDB](ledger/gamedevdb.md) | `gamedevdb` | listed | 12-19: live since 12-18; the search copy's description (295) saved in his dashboard at his yes, served at once |
 | 2026-12-18 | [Awesome Useless Websites](ledger/awesome-useless.md) | `awesome-useless` | listed | 12-19: #57 merged on 12-18 and the line stands; its fork deleted that day |
 

@@ -1,13 +1,15 @@
 import Vec3 from "../../math/types/vec3";
+import Vector3DUtil from "../../math/util/vector3DUtil";
 import Room from "../../room/types/room";
 import VoxelPathUtil from "../../voxel/util/voxelPathUtil";
 import ObjectTypeConfigMap from "../maps/objectTypeConfigMap";
 import AddObjectSignal from "../types/addObjectSignal";
 import { PetActionEnumMap } from "../types/petAction";
+import PetBehavior from "../types/petBehavior";
 import PetListener from "../types/petListener";
 import PetListeners from "../types/petListeners";
 import { SpeakerActivityEnumMap } from "../types/speakerActivity";
-import NpcFacingUtil from "./npcFacingUtil";
+import NpcFacingUtil, { VIEW_DEGREES, WAITING_VIEW_SLACK } from "./npcFacingUtil";
 import PetBehaviorUtil from "./petBehaviorUtil";
 import PetBodyUtil from "./petBodyUtil";
 import PetIdentityUtil from "./petIdentityUtil";
@@ -21,9 +23,6 @@ export const PET_HEARING_DISTANCE = 5;
 // telling reaches it and it stops.
 export const PET_WAITING_HEARING_SLACK = 1.5;
 const SAME_FLOOR_HEIGHT = 1;
-// A line is for a pet only where whoever says it faces it, within this many degrees across the floor: about half the
-// width of a first-person view in a wide window (see GraphicsManager's camera).
-export const PET_VIEW_DEGREES = 45;
 
 const A = PetActionEnumMap;
 
@@ -36,13 +35,29 @@ const A = PetActionEnumMap;
 const PetListenerUtil =
 {
     // speaker: where whoever says the line stands, at their middle, and the way they face. waitingPetId: the pet that
-    // stood waiting on them as they typed it, if whoever asks knows of one (see HelperAgentUtil): faced as they began,
-    // it hears them wherever it had got to before it stopped and turned to them, even a little past earshot.
+    // stood waiting on them as they typed it, if whoever asks knows of one (see HelperAgentUtil): it hears them a little
+    // farther off, and a little farther off the way they face, than any other, since it walked on before it stopped.
     find: (room: Room, text: string, speaker: Vec3, facing: Vec3, waitingPetId?: string): PetListeners =>
     {
         const listeners = collect(room, text, speaker,
-            pet => pet.objectId == waitingPetId || isFaced(speaker, facing, pet), waitingPetId);
+            pet => isFaced(speaker, facing, pet, pet.objectId == waitingPetId), waitingPetId);
         return {...listeners, waiting: listeners.hearing.find(pet => pet.objectId == waitingPetId)};
+    },
+    // A pet waiting on someone typing it a line (see PetBehaviorUtil.waitFor) waits only while their player shows them
+    // typing it and it would still hear that line, as find has it: once they stop, turn away or walk off, it goes back to
+    // whatever it was at.
+    heedTypist: (room: Room, pet: AddObjectSignal, b: PetBehavior, now: number): void =>
+    {
+        const typistId = PetBehaviorUtil.getTypist(b);
+        if (typistId == undefined)
+            return;
+        const typist = room.objectById[typistId];
+        if (typist == undefined || SpeakerActivityUtil.get(typist) != SpeakerActivityEnumMap.Typing
+            || !hears(pet, typist.transform.pos, true)
+            || !isFaced(typist.transform.pos, Vector3DUtil.scale(typist.transform.dir, -1), pet, true))
+        {
+            PetBehaviorUtil.letGo(b, now);
+        }
     },
     // The nearest pet the line would have been for, had whoever said it faced it; undefined for none.
     findUnfaced: (room: Room, text: string, speaker: Vec3, facing: Vec3): PetListener | undefined =>
@@ -57,7 +72,6 @@ const PetListenerUtil =
 function collect(room: Room, text: string, speaker: Vec3, passes: (pet: AddObjectSignal) => boolean,
     waitingPetId?: string): PetListeners
 {
-    const feet = VoxelPathUtil.feetOf(speaker);
     const listeners: PetListeners = {named: undefined, hearing: [], waiting: undefined};
     const awayUserIDs = findAwayUserIDs(room);
     for (const objectId in room.objectById)
@@ -71,15 +85,20 @@ function collect(room: Room, text: string, speaker: Vec3, passes: (pet: AddObjec
         const listener = toListener(pet);
         if (listener.name.length > 0 && PetBehaviorUtil.mentions(text, listener.name))
             listeners.named ??= listener;
-        const {pos} = pet.transform;
-        const reach = PET_HEARING_DISTANCE + ((objectId == waitingPetId) ? PET_WAITING_HEARING_SLACK : 0);
-        if (Math.hypot(pos.x - speaker.x, pos.z - speaker.z) <= reach
-            && Math.abs(PetBodyUtil.getFeet(pos).y - feet.y) <= SAME_FLOOR_HEIGHT)
-        {
+        if (hears(pet, speaker, objectId == waitingPetId))
             listeners.hearing.push(listener);
-        }
     }
     return listeners;
+}
+
+// Whether a pet is near enough on its own floor to hear whoever speaks from there (at their middle): a little farther
+// off for the one waiting on them.
+function hears(pet: AddObjectSignal, speaker: Vec3, waiting: boolean): boolean
+{
+    const {pos} = pet.transform;
+    const reach = PET_HEARING_DISTANCE + (waiting ? PET_WAITING_HEARING_SLACK : 0);
+    return Math.hypot(pos.x - speaker.x, pos.z - speaker.z) <= reach
+        && Math.abs(PetBodyUtil.getFeet(pos).y - VoxelPathUtil.feetOf(speaker).y) <= SAME_FLOOR_HEIGHT;
 }
 
 // Those in a room whose page is hidden or whose connection dropped, as their player shows (see PlayerActivityUtil).
@@ -97,9 +116,10 @@ function isPlayed(pet: AddObjectSignal, awayUserIDs: Set<string>): boolean
     return pet.objectTypeIndex != ObjectTypeConfigMap.getIndexByType("Pet") || !awayUserIDs.has(pet.sourceUserID);
 }
 
-function isFaced(speaker: Vec3, facing: Vec3, pet: AddObjectSignal): boolean
+function isFaced(speaker: Vec3, facing: Vec3, pet: AddObjectSignal, waiting: boolean = false): boolean
 {
-    return NpcFacingUtil.getDegreesOff(speaker, facing, pet.transform.pos) <= PET_VIEW_DEGREES;
+    return NpcFacingUtil.getDegreesOff(speaker, facing, pet.transform.pos)
+        <= VIEW_DEGREES + (waiting ? WAITING_VIEW_SLACK : 0);
 }
 
 function toListener(pet: AddObjectSignal): PetListener

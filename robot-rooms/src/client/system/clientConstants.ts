@@ -5,6 +5,9 @@ import { MINUTE_IN_MS } from "../../shared/system/sharedConstants";
 // The camera's field of view, top to bottom, in degrees.
 export const CAMERA_FOV_DEGREES = 60;
 
+// The most frames a second a room is played and drawn at, on a screen that shows more (see FrameRateCapUtil).
+export const MAX_FRAMES_PER_SECOND = 60;
+
 // Pointer interaction
 
 // Max pointer travel (CSS px) for a click rather than a drag. Touch gets a larger allowance, since
@@ -78,6 +81,12 @@ export const IMAGE_CATEGORY_TABS_ENABLED = true;
 // How long a finger holds a tile still before it is lifted, to be rearranged (in milliseconds; see useGridReorder).
 // A quicker drag scrolls its grid instead, and a quicker release is a click.
 export const REORDER_HOLD_MS = 300;
+
+// The most lines the panel over the chat field shows the user's sent message in at full size, and how far its text
+// shrinks to fit their height, as a share of that size, before what is left over is cut with an ellipsis (see
+// ChatSentMessage).
+export const SENT_MESSAGE_MAX_LINES = 2;
+export const SENT_MESSAGE_MIN_TEXT_SCALE = 0.5;
 
 // Networking
 

@@ -7,7 +7,7 @@ import { ATMOSPHERE_COLOR_PALETTE_NAME, LIGHT_COLOR_PALETTE_NAME, MAX_ROOM_X, MA
 import LightBlockMap from "./light/maps/lightBlockMap";
 import { getLightLuminance } from "./light/util/lightBlockPropagationUtil";
 import RoomPrefs from "../../shared/room/types/roomPrefs";
-import RoomPrefsUtil, { MAX_FOG_DISTANCE, MAX_ROOM_PREFS_STEP } from "../../shared/room/util/roomPrefsUtil";
+import RoomPrefsUtil, { MAX_FOG_DISTANCE } from "../../shared/room/util/roomPrefsUtil";
 import HeadLightUtil from "../../shared/graphics/light/util/headLightUtil";
 import ColorUtil from "../../shared/math/util/colorUtil";
 import NumUtil from "../../shared/math/util/numUtil";
@@ -222,8 +222,18 @@ const GraphicsManager =
         // Before the room: the glass shows what this draws.
         MirrorReflectionUtil.render(gameRenderer, scene, camera, pointLight,
             fullResolutionHeld ? 1 : reflectionDensity);
-        gameRenderer.render(scene, camera);
-        overlayRenderer.render(scene, camera);
+        // Each renderer would walk the whole scene's matrices for itself: one walk serves both.
+        scene.updateMatrixWorld();
+        scene.matrixWorldAutoUpdate = false;
+        try
+        {
+            gameRenderer.render(scene, camera);
+            overlayRenderer.render(scene, camera);
+        }
+        finally
+        {
+            scene.matrixWorldAutoUpdate = true;
+        }
     },
     // Compiles shaders ahead of the first frame that needs them, which would stall on them: what is in the scene, and
     // stand-ins for materials that may appear later (see ShaderPrecompileUtil), against the real scene so the programs
@@ -302,8 +312,9 @@ const GraphicsManager =
         updateRenderSizes();
         graphicsInitialized = true;
     },
-    // Runs the callback every frame from here on, which plays the room and draws it (see update). Only once the room is
-    // loaded and its shaders are compiled: a frame drawn sooner would stall on them.
+    // Runs the callback every frame from here on, which plays the room and draws it (see update) unless the frame rate
+    // cap skips the frame. Only once the room is loaded and its shaders are compiled: a frame drawn sooner would stall
+    // on them.
     startLoop: (updateCallback: XRFrameRequestCallback) =>
     {
         window.addEventListener("resize", onResize);
@@ -334,9 +345,8 @@ function restCamera()
     scene.add(camera);
 }
 
-// Adaptive resolution. Timed here rather than from the app loop's delta, because the loop may tick
-// without drawing on high-refresh displays. It only saves fragment cost, so a stutter that persists
-// at the floor points at the CPU.
+// Adaptive resolution. Timed here, from draw to draw, rather than by the app loop's step, which is capped. It only
+// saves fragment cost, so a stutter that persists at the floor points at the CPU.
 function updatePixelRatio()
 {
     if (fullResolutionHeld)

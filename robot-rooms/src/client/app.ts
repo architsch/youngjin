@@ -41,17 +41,13 @@ import WatchedPlayerCameraUtil from "./object/util/watchedPlayerCameraUtil";
 import AudioManager from "./audio/audioManager";
 import RoomResumeUtil from "./system/util/roomResumeUtil";
 import FrameRateReportUtil from "./system/util/frameRateReportUtil";
+import FrameRateCapUtil from "./system/util/frameRateCapUtil";
 
 const minFramesPerSecond = 20;
-const maxFramesPerSecond = 60;
-
-const minSecondsPerFrame = 1 / maxFramesPerSecond;
 const maxSecondsPerFrame = 1 / minFramesPerSecond;
 
 let env: RobotRoomsEnv;
 let user: User;
-let prevTime: number;
-let deltaTimePending: number;
 let currentRoom: Room | undefined;
 // The room change under way, which the next one waits for (see onRoomChangedSignalReceived), as does what the server
 // says of a room meanwhile (see whenInRoom).
@@ -213,8 +209,7 @@ async function changeRoom(roomChangedSignal: RoomChangedSignal, rejoin: boolean)
     }
 
     // Its first callback plays and draws a frame, so the loading screen uncovers the room itself.
-    prevTime = performance.now() * 0.001;
-    deltaTimePending = minSecondsPerFrame;
+    FrameRateCapUtil.restart();
     GraphicsManager.startLoop(update);
     FrameRateReportUtil.restart();
     endClientProcess("roomChange");
@@ -319,34 +314,31 @@ async function unloadCurrentRoom()
     currentRoom = undefined;
 }
 
-function update()
+// Called at each of the screen's frames with the frame's time (in milliseconds), which comes more evenly than the
+// time the call is made at. Plays and draws the room at those the frame rate cap lets through (see FrameRateCapUtil).
+function update(frameTime: number)
 {
-    const currTime = performance.now() * 0.001;
-    const deltaTime = Math.min(maxSecondsPerFrame, currTime - prevTime);
-    deltaTimePending += deltaTime;
+    const startedAt = performance.now();
+    const secondsSincePlayed = FrameRateCapUtil.takeFrame(frameTime * 0.001);
+    if (secondsSincePlayed == undefined)
+        return;
+    const deltaTime = Math.min(maxSecondsPerFrame, secondsSincePlayed);
 
-    if (deltaTimePending >= minSecondsPerFrame) // Tick
-    {
-        deltaTimePending -= deltaTime;
+    ClientObjectManager.update(deltaTime);
+    // After the watched player has moved this frame.
+    WatchedPlayerCameraUtil.update(deltaTime);
+    DollarBillGameObject.updateFlying(deltaTime);
+    PlayerGameObject.updateWalkingIn(deltaTime);
+    ParticleSystem.update(deltaTime);
+    GraphicsManager.update();
+    AudioManager.update();
+    SinglePlayerManager.update(deltaTime);
+    updateObservable.set(deltaTime);
 
-        ClientObjectManager.update(deltaTime);
-        // After the watched player has moved this frame.
-        WatchedPlayerCameraUtil.update(deltaTime);
-        DollarBillGameObject.updateFlying(deltaTime);
-        PlayerGameObject.updateWalkingIn(deltaTime);
-        ParticleSystem.update(deltaTime);
-        GraphicsManager.update();
-        AudioManager.update();
-        SinglePlayerManager.update(deltaTime);
-        updateObservable.set(deltaTime);
-
-        tickTimeQueue.push(currTime);
-        while (tickTimeQueue[0] < currTime - 1)
-            tickTimeQueue.shift();
-        FrameRateReportUtil.noteFrame(currTime * 1000, performance.now());
-    }
-
-    prevTime = currTime;
+    tickTimeQueue.push(startedAt);
+    while (tickTimeQueue[0] <= startedAt - 1000)
+        tickTimeQueue.shift();
+    FrameRateReportUtil.noteFrame(startedAt, performance.now());
 }
 
 export default App;

@@ -31,10 +31,9 @@ import BufferState from "../types/bufferState";
 import SignalTypeConfig from "../types/signalTypeConfig";
 
 // Signal routing requirements:
-// - client -> server: an "emit..." method in socketsClient.ts and an "onReceivedSignalFromUser" handler
-//   in socketsServer.ts.
+// - client -> server: an "emit..." method in socketsClient.ts and a handler in UserSignalDispatchUtil.
 // - server -> client: unicastSignal/multicastSignal (socketRoomContext.ts) or
-//   addPendingSignalToUser/tryUpdateLatestPendingSignalToUser (socketUserContext.ts).
+//   addPendingSignalToUser (socketUserContext.ts).
 
 const signalTypeConfigPairs: [number, SignalTypeConfig][] = [
     // Room Signals
@@ -256,12 +255,6 @@ const SignalTypeConfigMap =
         if (signalTypeIndex == undefined)
             console.error(`getIndexByType :: Invalid signal type (signalType = ${signalType})`);
         return signalTypeIndex;
-    },
-    getMaxIndex: (): number =>
-    {
-        return signalTypeConfigPairs
-            .map(pair => pair[0])
-            .reduce((prev, curr) => curr >= prev ? curr : prev);
     },
 }
 

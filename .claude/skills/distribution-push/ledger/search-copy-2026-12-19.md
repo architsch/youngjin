@@ -140,3 +140,34 @@ game's page and the five older games' pages), and refused the app's front door, 
 yet; the workflow's steps ran in a scratch checkout made the way the workflow makes its own, against the publish
 of 12-11. Its first real runs are at his next push and promotion. The promotion is needed this once in any case:
 it brings live the key and the game page's structured data.
+
+## The first runs, that evening
+
+He committed all of it with work of his own (4a13e852), pushed at 17:40 KST with a change of his (07c7fc94) and
+again at 19:53 (f095b2e9), and promoted to live at 20:03. The ping workflow ran after each, all three green:
+
+- **After the 17:40 publish**: told of seven of the site's pages, the ones the dry run had named (the home page,
+  the game's page and the five older games' pages).
+- **After the 19:53 publish**: "No page to tell the search engines of." It changed none of the sitemap's pages.
+- **After the promotion**: `mypage.ejs` and `header_min.ejs` had changed since the promotion before (bc38f287),
+  and the app's front door was told of.
+
+Read at 20:10 KST: live serves the key at its root (staging answers 404, as it should: it is not the public site),
+and its page under the new title and description, with one structured-data block that says the same of the game
+as the site's page's, but for the properties each page keeps as its own. The site serves the game's page with his
+new first paragraph, its structured data and "Play Robot Rooms" as the Play picture's alt text; the sitemap dates
+it 2026-12-19; the manual there is 1.9.2.
+
+Each run carried GitHub's notice that `actions/checkout@v4` and `actions/setup-node@v4` target Node.js 20 and "are
+being forced to run on Node.js 24". Every workflow of the repository uses the two (their latest are v7), so it is
+no fault of this one's: put to him as upkeep of its own.
+
+What his change of that evening left behind is in the records: the registry lists 2.2.2 where live serves 2.3.0
+([its record](mcp-registry.md)), and Claude's connector directory will lack a second tool
+([its record](claude-connectors-directory.md)). GameHub had taken the pitch by then ([its record](gamehub.md)),
+and Foundplay's free boost had started ([its record](foundplay.md)).
+
+He asked of both whether they were urgent, and neither is. The registry's 2.3.0 waits for the next major gameplay
+feature ([its record](mcp-registry.md)). The actions wait for the next run of the `vps-maintenance` skill, which
+has a step for them since that evening (its Step 5): GitHub took Node.js 20 off its runners on 2026-09-23 and has
+run those actions on Node.js 24 since, and the runner on the VPS keeps itself current (2.338.2 that day).

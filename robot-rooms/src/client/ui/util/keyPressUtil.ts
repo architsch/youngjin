@@ -9,6 +9,12 @@ const KeyPressUtil =
     {
         return DIRECTION_BY_KEY_CODE.get(ev.code);
     },
+    // Whether a keydown is of an arrow key: the only movement keys that walk, since W, A, S and D are letters, which
+    // the chat's field types (see FirstPersonKeyInput).
+    isArrow: (ev: KeyboardEvent): boolean =>
+    {
+        return ARROW_KEY_CODES.includes(ev.code);
+    },
     // One press of a key by itself: a held key repeats, and a chord belongs to the browser or the system.
     isPlain: (ev: KeyboardEvent): boolean =>
     {
@@ -56,6 +62,8 @@ const DIRECTION_BY_KEY_CODE = new Map<string, ScreenDirection>([
     ["ArrowLeft", "left"], ["KeyA", "left"],
     ["ArrowRight", "right"], ["KeyD", "right"],
 ]);
+
+const ARROW_KEY_CODES = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
 
 // The <input> types that take no typing.
 const NON_TEXT_INPUT_TYPES = ["button", "checkbox", "color", "file", "hidden", "image", "radio", "range", "reset",

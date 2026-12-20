@@ -114,6 +114,13 @@ const ChatInputEditUtil =
         if (last != null)
             placeCaretAfter(last);
     },
+    // The caret after all the editor holds, as typing on from a line drawn anew needs it.
+    placeCaretAtEnd: (editor: HTMLElement): void =>
+    {
+        const last = editor.lastChild;
+        if (last != null)
+            placeCaretAfter(last);
+    },
     // Text typed at the caret, as a paste puts it there.
     insertText: (editor: HTMLElement, text: string): void =>
     {

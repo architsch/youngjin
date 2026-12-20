@@ -1,6 +1,6 @@
 import Room from "../../../room/types/room";
 import RoomValidationUtil from "../../../room/util/roomValidationUtil";
-import { OBJECT_MESSAGE_MAX_LENGTH, PET_PRICE_DOLLARS } from "../../../system/sharedConstants";
+import { PET_MESSAGE_MAX_LENGTH, PET_PRICE_DOLLARS } from "../../../system/sharedConstants";
 import User from "../../../user/types/user";
 import { UserTypeEnumMap } from "../../../user/types/userType";
 import AddObjectSignal from "../addObjectSignal";
@@ -69,7 +69,7 @@ const PetObjectTypeConfig =
         if (obj.sourceUserID != user.id)
             return false;
         if (signal.metadataKey == ObjectMetadataKeyEnumMap.SentMessage)
-            return MessageLinkUtil.getVisibleLength(signal.metadataValue.trim()) <= OBJECT_MESSAGE_MAX_LENGTH;
+            return MessageLinkUtil.getVisibleLength(signal.metadataValue.trim()) <= PET_MESSAGE_MAX_LENGTH;
         return signal.metadataKey == ObjectMetadataKeyEnumMap.PetState
             || PetTypeConfigUtil.isIdentityOfNewObject(room, obj, signal.metadataKey);
     },

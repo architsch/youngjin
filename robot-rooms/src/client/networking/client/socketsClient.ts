@@ -331,7 +331,6 @@ function receiveSignalBatch(readBatch: () => Uint8Array)
 {
     try {
         const bufferState = new BufferState(readBatch());
-        //console.log(`signalBatch received - length = ${bufferState.view.byteLength}`);
         while (bufferState.byteIndex < bufferState.view.byteLength)
         {
             const signalTypeIndex = (EncodableRawByteNumber.decode(bufferState) as EncodableRawByteNumber).n;

@@ -19,7 +19,6 @@ import Vector3DUtil from "../../../../shared/math/util/vector3DUtil";
 import PlayModeClickCallbackMap from "../../maps/playModeClickCallbackMap";
 import PlayModeSelectionUtil from "../../../graphics/util/playModeSelectionUtil";
 
-const cameraPosTemp = new THREE.Vector3();
 const positionTemp = new THREE.Vector3();
 const quaternionTemp = new THREE.Quaternion();
 

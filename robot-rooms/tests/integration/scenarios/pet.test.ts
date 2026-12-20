@@ -134,7 +134,7 @@ import { PET_BODY_HEIGHT, PET_BODY_WIDTH, PET_CLIMB_LAYERS, PET_DEFAULT_WIDTH_SC
 import PhysicsManager from "../../../src/shared/physics/physicsManager";
 import Vec3 from "../../../src/shared/math/types/vec3";
 import Room from "../../../src/shared/room/types/room";
-import { COLLISION_LAYER_HEIGHT, GRAVITY_SPEED, HOUR_IN_MS, INSTANCED_TIN_MATERIAL_ID, OBJECT_MESSAGE_MAX_LENGTH,
+import { COLLISION_LAYER_HEIGHT, GRAVITY_SPEED, HOUR_IN_MS, INSTANCED_TIN_MATERIAL_ID, PET_MESSAGE_MAX_LENGTH,
     PET_BATTERY_PRICE_DOLLARS, PET_PRICE_DOLLARS, PET_SALE_PRICE_DOLLARS, PET_WRENCH_PRICE_DOLLARS,
     PLAYER_MESSAGE_EXPIRATION_MS, ROOM_ALMOST_FULL_MARGIN,
     SIGNAL_BATCH_SEND_INTERVAL, SITE_URL, STOREY_FLOOR_COLLISION_LAYER, UNIT_VEC3,
@@ -2428,11 +2428,11 @@ describe("how a pet behaves", () => {
             const controls = [...line.text.matchAll(/<control name="(\w+)"\/>/g)].map(match => match[1]);
             expect(controls.every(control => control == "battery" || control == "wrench"), line.text).toBe(true);
             expect(line.text).not.toMatch(/\$\d/);
-            expect(MessageLinkUtil.getVisibleLength(line.text), line.text).toBeLessThanOrEqual(OBJECT_MESSAGE_MAX_LENGTH);
+            expect(MessageLinkUtil.getVisibleLength(line.text), line.text).toBeLessThanOrEqual(PET_MESSAGE_MAX_LENGTH);
             for (let i = 0; i < 20; ++i)
             {
                 const said = PetLineMap.vary(line);
-                expect(MessageLinkUtil.getVisibleLength(said.text), said.text).toBeLessThanOrEqual(OBJECT_MESSAGE_MAX_LENGTH);
+                expect(MessageLinkUtil.getVisibleLength(said.text), said.text).toBeLessThanOrEqual(PET_MESSAGE_MAX_LENGTH);
                 expect(said.mood).toBe(line.mood);
             }
         }

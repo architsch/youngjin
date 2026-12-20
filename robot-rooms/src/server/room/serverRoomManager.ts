@@ -39,6 +39,7 @@ import HomeRentServerUtil from "../object/util/homeRentServerUtil";
 import PetPathServerUtil from "../object/util/petPathServerUtil";
 import PetPlayUtil from "../object/util/petPlayUtil";
 import { GIT_COMMIT } from "../system/serverConstants";
+import ErrorUtil from "../../shared/system/util/errorUtil";
 
 // How many times a row that fails to be read is asked for as its user comes into a room.
 const PLAYER_METADATA_READ_ATTEMPTS = 3;
@@ -55,6 +56,21 @@ const ServerRoomManager =
     roomRuntimeMemories,
     socketRoomContexts,
     currentRoomIDByUserID,
+    // Runs a step on every room in memory. One that throws is logged under the label, and the rest still take theirs.
+    stepRooms: (label: string, step: (memory: RoomRuntimeMemory) => void): void =>
+    {
+        for (const memory of Object.values(ServerRoomManager.roomRuntimeMemories))
+        {
+            try
+            {
+                step(memory);
+            }
+            catch (err)
+            {
+                console.error(`${label} :: (roomID = ${memory.room.id}) Error: ${ErrorUtil.getErrorMessage(err)}`);
+            }
+        }
+    },
     loadRoom: async (roomID: string): Promise<RoomRuntimeMemory | null> =>
     {
         console.log(`ServerRoomManager.loadRoom :: roomID = ${roomID}`);

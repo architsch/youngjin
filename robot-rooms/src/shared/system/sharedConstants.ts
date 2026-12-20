@@ -50,7 +50,10 @@ export const LOW_FRAME_RATE_REPORT_INTERVAL_MS = MINUTE_IN_MS;
 // ThingsPool's website, whose pages a link someone says opens over the game (see MessageLinkOpenUtil).
 export const SITE_URL = "https://thingspool.net";
 // What a message shows, in code points, a link counting as its label (see MessageLinkUtil).
-export const OBJECT_MESSAGE_MAX_LENGTH = 72;
+export const OBJECT_MESSAGE_MAX_LENGTH = 140;
+// What a pet says, counted the same way: a short line of its own, whether written for it or by Claude (see PetLineMap,
+// PetChatUtil).
+export const PET_MESSAGE_MAX_LENGTH = 72;
 // How long a player's message stays up: from when it is said, or from when its player arrives in a room still saying it
 // (see PlayerMessageExpiryUtil).
 export const PLAYER_MESSAGE_EXPIRATION_MS = 20 * 1000;

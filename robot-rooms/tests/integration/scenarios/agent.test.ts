@@ -63,7 +63,7 @@ import { encodePlayerComposition, decodePlayerComposition } from "../helpers/com
 import AgentBodyUtil from "../../../src/server/agent/util/agentBodyUtil";
 import HelperAgentUtil from "../../../src/server/agent/util/helperAgentUtil";
 import SetObjectTransformSignal from "../../../src/shared/object/types/setObjectTransformSignal";
-import NpcFacingUtil from "../../../src/shared/object/util/npcFacingUtil";
+import NpcFacingUtil, { VIEW_DEGREES } from "../../../src/shared/object/util/npcFacingUtil";
 import DBUserUtil from "../../../src/server/db/util/dbUserUtil";
 import DBInventoryUtil from "../../../src/server/db/util/dbInventoryUtil";
 import ServerInventoryManager from "../../../src/server/inventory/serverInventoryManager";
@@ -144,7 +144,6 @@ import PetLineMap from "../../../src/shared/object/maps/petLineMap";
 import "../../../src/server/agent/data/petLines";
 import PetBehaviorUtil, { PET_ENTERING_TIMEOUT_MS, PET_REACTION_MS } from "../../../src/shared/object/util/petBehaviorUtil";
 import { PET_ENTRANCE_PATIENCE_MS } from "../../../src/shared/object/util/petEntranceUtil";
-import { PET_VIEW_DEGREES } from "../../../src/shared/object/util/petListenerUtil";
 import PetPlayUtil from "../../../src/server/object/util/petPlayUtil";
 import PetShareServerUtil from "../../../src/server/object/util/petShareServerUtil";
 import PetObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/petObjectTypeConfig";
@@ -911,6 +910,27 @@ describe("AI agents", () => {
             vi.setSystemTime(Date.now() + AGENT_TYPING_EXPIRATION_MS);
             AgentTypingUtil.expireAll();
             expect(mira().waitingFor).toBeUndefined();
+        });
+
+        it("stand still for an agent typing one a line only while it faces the guide, which it lets go by turning away, "
+            + "though it types on", async () => {
+            await standHelper("Mira");
+            const agent = await arriveAgent("Typist");
+            const watcher = await arriveAgent("Watcher");
+            const mira = () => (AgentToolUtil.look(watcher) as any).people.find((person: any) => person.name == "Mira");
+            const helperAt = HelperAgentUtil.getHelpers(HUB_ID)[0].at;
+
+            await flushUntil(AgentToolUtil.face(agent, {person: "mira"}));
+            await AgentToolUtil.typing(agent, true);
+            expect(mira()).toMatchObject({waitingFor: "Typist"});
+            const away = AgentGridUtil.getHeading({x: positionOf(agent).x - helperAt.x, y: 0,
+                z: positionOf(agent).z - helperAt.z});
+            await flushUntil(AgentToolUtil.face(agent, {direction: away}));
+            await HelperAgentUtil.tick();
+            expect(mira().waitingFor).toBeUndefined();
+            await flushUntil(AgentToolUtil.face(agent, {person: "mira"}));
+            await HelperAgentUtil.tick();
+            expect(mira()).toMatchObject({waitingFor: "Typist"});
         });
 
         it("can be walked up to by name", async () => {
@@ -1834,7 +1854,7 @@ describe("AI agents", () => {
             expect((AgentToolUtil.look(agent) as any).pets.find((pet: any) => pet.id == id)).toBeDefined();
         });
 
-        it(`say tells which pet missed it for not being faced, ${PET_VIEW_DEGREES} degrees off at most, and how to be `
+        it(`say tells which pet missed it for not being faced, ${VIEW_DEGREES} degrees off at most, and how to be `
             + "heard", async () => {
             const agent = await arriveAgent("Keeper");
             agent.inventory[DOLLAR] = PET_PRICE_DOLLARS;
@@ -1851,7 +1871,7 @@ describe("AI agents", () => {
             const unheard = await AgentToolUtil.say(agent, "Rex, hello") as any;
             expect(unheard.heardBy).toBeUndefined();
             expect(unheard.note).toContain("Rex didn't hear you");
-            expect(unheard.note).toContain(`no more than ${PET_VIEW_DEGREES} degrees off`);
+            expect(unheard.note).toContain(`no more than ${VIEW_DEGREES} degrees off`);
             expect(unheard.note).toContain("comes to you");
 
             await flushUntil(AgentToolUtil.face(agent, {direction: headingTo(1)}));
@@ -3747,6 +3767,7 @@ describe("AI agents", () => {
                     `The first ${NUM_FREE_PLAYER_PART_TYPES} of each part are free`,
                     `unlock_shape spends $${PLAYER_SHAPE_PRICE_DOLLARS} on any other`,
                     `hears you within ${HEARING_DISTANCE / VOXEL_CELL_SIZE} cells on its own floor`,
+                    `while you face it, no more than ${VIEW_DEGREES} degrees off the way you face, within its hearing`,
                     `Requests: ${AGENT_REQUESTS_PER_MINUTE} a minute from one address`])
                     expect(instructions).toContain(number);
                 // No account is deleted for being away, and they are told so.

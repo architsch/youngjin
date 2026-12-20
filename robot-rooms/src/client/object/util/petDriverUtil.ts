@@ -31,6 +31,7 @@ import PetBodyUtil from "../../../shared/object/util/petBodyUtil";
 import PetEntranceUtil from "../../../shared/object/util/petEntranceUtil";
 import PetFrightUtil from "../../../shared/object/util/petFrightUtil";
 import PetIdentityUtil from "../../../shared/object/util/petIdentityUtil";
+import PetListenerUtil from "../../../shared/object/util/petListenerUtil";
 import PetNeedsUtil from "../../../shared/object/util/petNeedsUtil";
 import PetPathSyncUtil from "../../../shared/object/util/petPathSyncUtil";
 import PetRecordUtil from "../../../shared/object/util/petRecordUtil";
@@ -437,6 +438,7 @@ function beatPet(room: Room, pet: AddObjectSignal, drive: PetDrive, surroundings
 {
     const b = drive.behavior;
     b.at = PetBodyUtil.getFeet(pet.transform.pos);
+    PetListenerUtil.heedTypist(room, pet, b, surroundings.now);
     PetBehaviorUtil.update(b, surroundings, seconds);
     needsByPetId.set(pet.objectId, b.needs);
 

@@ -1,5 +1,12 @@
 import Vec3 from "../../math/types/vec3";
 
+// Someone faces a helper or a pet within this many degrees across the floor of the way they face: about half the width
+// of a first-person view in a wide window (see GraphicsManager's camera).
+export const VIEW_DEGREES = 45;
+// How much farther off that the one waiting on someone typing it a line may get before it stops waiting (see
+// HelperBehaviorUtil.pickWaitedOn): it neither flickers at the edge nor loses them as it comes to a stop.
+export const WAITING_VIEW_SLACK = 15;
+
 // An NPC's Facing: which way across the floor a helper faces as the server plays it (see HelperAgentUtil), shown to its
 // room and never kept. Whole degrees clockwise from north (-z, toward row 0) as seen from above. Decoding is total (a
 // value that isn't a number reads as none), so the value needs no validation beyond canonicalize.

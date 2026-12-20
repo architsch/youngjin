@@ -39,28 +39,6 @@ export default class SocketSignalQueue
             this.runs.push({typeIndex, signals: [signalData]});
     }
 
-    // Changes the latest one queued of that type; false if there is none.
-    updateLatest(signalType: string, signalDataUpdateMethod: (signal: EncodableData) => void): boolean
-    {
-        const typeIndex = SignalTypeConfigMap.getIndexByType(signalType);
-        if (typeIndex == undefined)
-        {
-            console.error(`Failed to add the incoming signal. The signal's type is unknown (signalType = ${signalType})`);
-            return false;
-        }
-
-        for (let i = this.runs.length - 1; i >= 0; --i)
-        {
-            const run = this.runs[i];
-            if (run.typeIndex == typeIndex)
-            {
-                signalDataUpdateMethod(run.signals[run.signals.length - 1]);
-                return true;
-            }
-        }
-        return false;
-    }
-
     clear(): void
     {
         this.runs.length = 0;
@@ -81,7 +59,6 @@ export default class SocketSignalQueue
         const subBuffer = EncodingUtil.endEncoding(bufferState);
         if (bufferState.byteIndex > 0)
         {
-            //console.log(`signalBatch sent :: ${bufferState.byteIndex}`);
             // A long batch (a whole room, or a crowd's movements) goes out deflated. The fastest level,
             // since everyone in a room may be sent it in one flush.
             if (subBuffer.byteLength >= SIGNAL_BATCH_DEFLATE_MIN_BYTES)

@@ -71,15 +71,6 @@ export default class InstancedMeshGraphics extends GameObjectComponent
         return bindingMap[instancedMeshId] != undefined;
     }
 
-    reserveInstance(instancedMeshId: string, instanceId: number)
-    {
-        bindingMap[instancedMeshId].reserveInstance(this.gameObject, instanceId);
-    }
-    unreserveInstance(instancedMeshId: string, instanceId: number)
-    {
-        bindingMap[instancedMeshId].unreserveInstance(this.gameObject, instanceId);
-    }
-
     // Undefined when the pool is exhausted (see MeshFactory.rentInstanceId).
     rentInstanceFromPool(instancedMeshId: string): number | undefined
     {

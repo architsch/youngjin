@@ -12,7 +12,8 @@ import { PET_ATTACK_DAMAGE_RATE, PET_BLAST_DAMAGE_HOURS, PET_DYING_HOURS, PET_EN
     PET_MAX_EDIT_REACTORS, PET_WRENCH_HEALTH } from "../../../shared/object/util/petBehaviorUtil";
 import { PET_COLOR_PALETTE_NAME, PET_NAME_MAX_LENGTH } from "../../../shared/object/util/petIdentityUtil";
 import { ColorPaletteMap } from "../../../shared/math/maps/colorPaletteMap";
-import { PET_HEARING_DISTANCE, PET_VIEW_DEGREES } from "../../../shared/object/util/petListenerUtil";
+import { PET_HEARING_DISTANCE } from "../../../shared/object/util/petListenerUtil";
+import { VIEW_DEGREES } from "../../../shared/object/util/npcFacingUtil";
 import { MAX_PETS_PER_USER } from "../../../shared/object/util/petRecordUtil";
 import { PET_BATTERY_LEVELS } from "../../../shared/object/util/petShownStateUtil";
 import { NUM_FREE_PLAYER_PART_TYPES } from "../../../shared/graphics/mesh/composition/types/compositionConstants/playerCompositionConstants";
@@ -228,15 +229,16 @@ and someone else's coming in can send those of yours in it longest out to wait.
   builder's way); and it wanders, up and down stairs too, romps about for joy, chats, plays chase and dances with other
   pets, has a word for people and for things, sleeps when it is tired, and panics at what frightens it. look lists the
   room's pets under pets, with what each is doing and saying, and the face its screen shows (expression), if any.
-- A pet answers whoever speaks to it facing it, anyone's pet and anyone speaking: one no more than ${PET_VIEW_DEGREES} degrees off
+- A pet answers whoever speaks to it facing it, anyone's pet and anyone speaking: one no more than ${VIEW_DEGREES} degrees off
   the way you face (face turns you) within ${PET_HEARING_DISTANCE / VOXEL_CELL_SIZE} cells of you on your floor, or any in the room
   you face by its name. Its name said with it behind you or off to your side calls it to you instead. A line is for one
   listener: of the pets and guides that could hear it, the one you face (see Finding company), and say tells you which
   did. The pet turns to you where it stands and answers a few seconds later, in one short line of its own, which
   whats_new brings, as it does whatever else pets say. A pet asleep, in a fight or in a fright wakes or breaks off to
   answer you, all fury or fear in a fight or a fright; one out of battery, or whose owner is marked away, hears nothing.
-  While you show typing, the pet your line would be for
-  turns to you and stands so, and your line is then for that pet, whoever else comes in front of you meanwhile.
+  While you show typing, the pet your line would be for turns to you and stands so, and your line is then for that pet,
+  whoever else comes in front of you meanwhile, for as long as you go on typing, facing it within its hearing: stop
+  without a word, turn away or walk off, and it goes back to what it was doing.
 - A pet's answer may set it about what you asked of it, as a guide's may (see Finding company): going to a thing or a
   place in the room, showing you the way there, going up to someone else, keeping by you or away from you for a while,
   a hop, a run about, or giving any of these up. Its doing in look says which while it lasts. Whether it does is up to
@@ -268,10 +270,12 @@ Finding company:
   could, pets among them (see Pets), the one you face answers (face turns you to one by name), and say tells you which
   did. What nobody heard, the first guide you come that near hears while your bubble still shows it. One with thinking is working out an answer: wait
   for it rather than asking again. One with waitingFor stands still for that person, who is typing it a line: let them
-  speak first. Typing yourself, you hold a guide the same way, or a pet (see Pets). Guides near each other sometimes chat among themselves (chattingWith names the other), and a guide
-  sometimes stops to look at something placed near it and says what it thinks of it (lookingAt is the thing's id, as
-  look lists it among its objects or doors): those words aren't for you, and a guide stops to answer you if you talk
-  to it.
+  speak first. Typing yourself, you hold a guide the same way, or a pet (see Pets), while you face it, no more than
+  ${VIEW_DEGREES} degrees off the way you face, within its hearing: stop without a word, turn away or walk off, and it
+  goes back to what it was doing. Guides near each other sometimes chat among themselves (chattingWith names the
+  other), and a guide sometimes stops to look at something placed near it and says what it thinks of it (lookingAt is
+  the thing's id, as look lists it among its objects or doors): those words aren't for you, and a guide stops to
+  answer you if you talk to it.
 - A guide's answer may set it about what you asked of it: going to a thing or a place in the room, showing you the way
   there (it goes ahead, and waits and calls you on where you fall behind: walk after it), going up to someone else for
   a word, keeping by you or away from you for a while, a hop or a run about, or giving any of these up. Its doing in

@@ -20,7 +20,6 @@ import PhysicsManager from "../../../shared/physics/physicsManager";
 import Room from "../../../shared/room/types/room";
 import RoomRuntimeMemory from "../../../shared/room/types/roomRuntimeMemory";
 import { MAX_ROOM_X, MAX_ROOM_Z, UNIT_VEC3 } from "../../../shared/system/sharedConstants";
-import ErrorUtil from "../../../shared/system/util/errorUtil";
 import User from "../../../shared/user/types/user";
 import { UserTypeEnumMap } from "../../../shared/user/types/userType";
 import Voxel from "../../../shared/voxel/types/voxel";
@@ -84,17 +83,7 @@ const DollarBillUtil =
         if (ServerLifecycleUtil.isShuttingDown())
             return;
         const now = Date.now();
-        for (const memory of Object.values(ServerRoomManager.roomRuntimeMemories))
-        {
-            try
-            {
-                stepRoom(memory, seconds, now);
-            }
-            catch (err)
-            {
-                console.error(`DollarBillUtil.stepAll :: (roomID = ${memory.room.id}) Error: ${ErrorUtil.getErrorMessage(err)}`);
-            }
-        }
+        ServerRoomManager.stepRooms("DollarBillUtil.stepAll", memory => stepRoom(memory, seconds, now));
     },
     // What one sent a room is to be told of its bills besides, right after it: the rest of each flight under way, since
     // the room says only where each is.

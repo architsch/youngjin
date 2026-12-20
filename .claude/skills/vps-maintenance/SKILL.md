@@ -150,6 +150,33 @@ Set aside what says nothing of the game, and say how much of it there was rather
 A finding here is a lead to a room or a build, not a fix. Report it with its evidence, and leave the
 change to a session that works on the game.
 
+## Step 5 — The actions the workflows are built from
+
+Every workflow in `.github/workflows` is put together from ready-made actions (`actions/checkout`,
+`actions/setup-node` and others), each named at a major version, and those fall behind as packages
+do. Nothing fails when they do: a run only says so, in a notice at its end. The runner on this
+machine is the other half, since a newer action can ask for a newer runner; it updates itself, and
+each run's log says what it is at.
+
+```
+gh run list --limit 15
+gh run view <run id> --log | grep -E "##\[warning\]|Current runner version"
+grep -n "uses:" ../.github/workflows/*.yml
+gh api repos/actions/checkout/releases/latest --jq .tag_name    # and so for each action named
+```
+
+Read the latest run of each workflow, and compare every `uses:` line with its action's latest
+release. Where one is a major version or more behind:
+
+- **Read before changing.** The release notes of each major in between say what it changed in what
+  the action does or asks for: a runner version, an input, a default.
+- **Change the `uses:` lines alone**, in the working tree, for the user's commit.
+  `ping-search-engines.yml` leans on its checkout being sparse and without file contents, and on its
+  later `git fetch` of an earlier commit: both still have to work.
+- **No workflow can be tried from here.** A push tries the site's publish, the staging deploy and the
+  e2e run; a promotion, a rollback and a restart are the user's alone to start. The report says which
+  changed workflow the next push proves, and which only its own next run.
+
 ## Boundaries
 
 - **Never reboot the machine, and never propose doing so as part of an automated run.** The script
@@ -189,6 +216,8 @@ Lead with severity, and separate the machine's condition from what you changed:
    commits is a fact worth surfacing even when nothing is wrong.
 5. **Frame rates** — what Step 4 found: each pattern that points at the game, with its room, build,
    devices and GPUs, then what was set aside and why. Say plainly when no page reported.
+6. **Workflow actions** — what Step 5 found: each action that was behind, what changed in the working
+   tree, and what proves each changed workflow. Say plainly when none was behind.
 
 Quote `checkedAt` and note that `audit` did not refresh the package index unless `--refresh` was
 passed — an upgradable list read from a stale index is a stale list.

@@ -15,7 +15,7 @@ Only the user's own player has a `PlayerController`. It reads input, steers the 
   - Click: a press that did not move, raycast through `CameraUtil` to find the clicked object. In play mode, where it hit a voxel quad or object is also handed to the camera for the next frame.
   - A second finger that counts toward a pinch cancels the drag, and any finger lifting ends it.
 - A wheel rolled up or down over a strip that only scrolls sideways scrolls it, in either mode and inside popups (`ScrollAreaUtil`); where something around the pointer scrolls up and down, the roll is the browser's.
-- `FirstPersonKeyInput`: smoothed movement keys, ignored while a UI input has focus. In edit mode a press of one steps the selection instead (see [game_mode.md](../gameplay/game_mode.md#selection)).
+- `FirstPersonKeyInput`: smoothed arrow keys, ignored while a UI input has focus, but for the chat's empty field (see [chat.md](../gameplay/chat.md#messages)). W, A, S and D never walk, wherever the chat is: they are letters, which its field types. A release always counts. In edit mode a movement key, W, A, S and D among them, steps the selection instead (see [game_mode.md](../gameplay/game_mode.md#selection)).
 - **Steering**: in first person, horizontal input yaws the player and vertical input sets forward velocity. In orbit, the player stands still and a drag orbits the camera.
 
 ## Camera modes

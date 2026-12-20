@@ -4,7 +4,6 @@ import GraphicsManager from "../../graphics/graphicsManager";
 import CameraUtil from "../../graphics/util/cameraUtil";
 import PointerCoordUtil from "../../graphics/util/pointerCoordUtil";
 import SelectionEditGizmoUtil from "../../graphics/util/selectionEditGizmoUtil";
-import WorldSpaceSelectionUtil from "../../graphics/util/worldSpaceSelectionUtil";
 import ClientObjectManager from "../../object/clientObjectManager";
 import GameObject from "../../object/types/gameObject/gameObject";
 import NpcGameObject from "../../object/types/gameObject/npcGameObject";

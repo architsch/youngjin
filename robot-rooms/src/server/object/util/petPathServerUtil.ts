@@ -8,7 +8,6 @@ import PetPathSyncUtil, { PET_WAY_MAX_WAYPOINTS } from "../../../shared/object/u
 import PetShownStateUtil from "../../../shared/object/util/petShownStateUtil";
 import PhysicsManager from "../../../shared/physics/physicsManager";
 import RoomRuntimeMemory from "../../../shared/room/types/roomRuntimeMemory";
-import ErrorUtil from "../../../shared/system/util/errorUtil";
 import ServerRoomManager from "../../room/serverRoomManager";
 import UserContext from "../../sockets/types/userContext";
 
@@ -43,17 +42,7 @@ const PetPathServerUtil =
     // Every room's pets on a way, as time passes. From SocketsServer's flush.
     stepAll: (seconds: number): void =>
     {
-        for (const memory of Object.values(ServerRoomManager.roomRuntimeMemories))
-        {
-            try
-            {
-                stepRoom(memory, seconds);
-            }
-            catch (err)
-            {
-                console.error(`PetPathServerUtil.stepAll :: (roomID = ${memory.room.id}) Error: ${ErrorUtil.getErrorMessage(err)}`);
-            }
-        }
+        ServerRoomManager.stepRooms("PetPathServerUtil.stepAll", memory => stepRoom(memory, seconds));
     },
     // A user just sent the room they come into (see ServerRoomManager.changeUserRoom): the rest of each way, from where
     // the room has its pet.

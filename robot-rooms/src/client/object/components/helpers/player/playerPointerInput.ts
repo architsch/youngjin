@@ -111,7 +111,7 @@ export default class PlayerPointerInput
 
     private onPointerPress(ev: PointerEvent): void
     {
-        // Capture so the gesture continues over CSS2D overlays (e.g. WorldSpaceArrow click targets).
+        // Capture so the gesture continues over CSS2D overlays (e.g. speech bubbles).
         const canvas = GraphicsManager.getGameCanvas();
         canvas.setPointerCapture(ev.pointerId);
 

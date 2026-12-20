@@ -5,7 +5,8 @@ import { ScreenControl } from "../types/screenControl";
 // message's length.
 const words: {[control in ScreenControl]: string} = {
     modeSwitch: "Play/Edit switch",
-    messageBox: "Your Message box",
+    messageBox: "My Message box",
+    microphone: "microphone button",
     send: "Send button",
     clear: "X button",
     addBlock: "cube button",

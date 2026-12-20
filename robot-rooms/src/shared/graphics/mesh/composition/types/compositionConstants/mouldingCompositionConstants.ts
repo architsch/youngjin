@@ -10,7 +10,6 @@ const MOULDING_THICKNESS_STEP = 0.02;
 const MouldingCompositionConstants = {
     minMouldingThickness: MIN_MOULDING_THICKNESS,
     maxMouldingThickness: MAX_MOULDING_THICKNESS,
-    mouldingThicknessStep: MOULDING_THICKNESS_STEP,
     numThicknessSteps: Math.round(
         (MAX_MOULDING_THICKNESS - MIN_MOULDING_THICKNESS) / MOULDING_THICKNESS_STEP) + 1,
 

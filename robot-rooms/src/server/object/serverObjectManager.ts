@@ -6,7 +6,6 @@ import UserContext from "../sockets/types/userContext";
 import ServerRoomManager from "../room/serverRoomManager";
 import SetObjectTransformSignal from "../../shared/object/types/setObjectTransformSignal";
 import ObjectTransform from "../../shared/object/types/objectTransform";
-import { RoomTypeEnumMap } from "../../shared/room/types/roomType";
 import Room from "../../shared/room/types/room";
 import User from "../../shared/user/types/user";
 import { UserTypeEnumMap } from "../../shared/user/types/userType";

@@ -166,6 +166,9 @@ type PetBehavior = {
     // until it is too late to say.
     heard: {personObjectId: string, from: number, until: number, wait: number} | undefined,
     reply: {personObjectId: string, line: PetLine, task: ChatTask | undefined, until: number} | undefined,
+    // Whoever it is waiting on as they type it a line, by their player's object, while it owes them no answer (see
+    // PetBehaviorUtil.getTypist).
+    typist: string | undefined,
     // Turned to someone, until when nothing else takes it from them (Infinity while it owes them an answer or waits on
     // their line, then till its answer has been read); and the most pressing of the fight, the fright or the sleep that
     // talk keeps it from, if any.

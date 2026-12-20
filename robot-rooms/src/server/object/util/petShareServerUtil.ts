@@ -5,7 +5,6 @@ import PetObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/p
 import RemoveObjectSignal from "../../../shared/object/types/removeObjectSignal";
 import PetShareUtil from "../../../shared/object/util/petShareUtil";
 import RoomRuntimeMemory from "../../../shared/room/types/roomRuntimeMemory";
-import ErrorUtil from "../../../shared/system/util/errorUtil";
 import ServerRoomManager from "../../room/serverRoomManager";
 import ServerUserManager from "../../user/serverUserManager";
 import ServerObjectManager from "../serverObjectManager";
@@ -26,17 +25,7 @@ const PetShareServerUtil =
     stepAll: (): void =>
     {
         const now = Date.now();
-        for (const memory of Object.values(ServerRoomManager.roomRuntimeMemories))
-        {
-            try
-            {
-                sendOutExcess(memory, now);
-            }
-            catch (err)
-            {
-                console.error(`PetShareServerUtil.stepAll :: (roomID = ${memory.room.id}) Error: ${ErrorUtil.getErrorMessage(err)}`);
-            }
-        }
+        ServerRoomManager.stepRooms("PetShareServerUtil.stepAll", memory => sendOutExcess(memory, now));
     },
 }
 

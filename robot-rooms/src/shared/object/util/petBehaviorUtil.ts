@@ -508,8 +508,8 @@ const PetBehaviorUtil =
             companion: undefined, strayed: false, editSites: {}, watch: undefined, gleeUntil: 0, rompFrom: undefined,
             game: undefined, playInvitation: undefined, playedWith: "", playedWithUntil: 0,
             visited: [{...at}], pendingEdit: undefined, editVisit: undefined, calledBy: undefined, stayUntil: 0,
-            heard: undefined, reply: undefined, talkHeldUntil: 0, heldFrom: undefined, upset: PetUpsetEnumMap.None,
-            task: undefined, chatReach: CHAT_BREAK_DISTANCE, asksForBatteryNext: true,
+            heard: undefined, reply: undefined, typist: undefined, talkHeldUntil: 0, heldFrom: undefined,
+            upset: PetUpsetEnumMap.None, task: undefined, chatReach: CHAT_BREAK_DISTANCE, asksForBatteryNext: true,
         };
         keepFixedNeeds(b);
         return b;
@@ -759,6 +759,7 @@ const PetBehaviorUtil =
         const userID = s.people.find(person => person.objectId == personObjectId)?.userID;
         if (userID != undefined && b.calledBy?.userID == userID)
             b.calledBy = undefined;
+        b.typist = undefined;
         if (b.action == A.Come && b.targetId == personObjectId)
             endAction(b, s.now);
         if (b.action == A.Chat && b.targetId == personObjectId)
@@ -777,9 +778,9 @@ const PetBehaviorUtil =
     },
     // Someone is typing a line that would be for it, were it said now, as whoever finds whom a line is for tells whoever
     // plays it, again and again while they go on (see PetChatUtil): it stands turned to them from its next beat, as a
-    // helper does, lest it walk on out of earshot, and stands so until it has not been told for a moment. It leaves a
-    // fight or a fright for that as for their line, but nobody else it is turned to, nor its way to them at their call,
-    // nor its sleep.
+    // helper does, lest it walk on out of earshot, and stands so until they stop, turn away or walk off (see letGo), or
+    // it has not been told for a moment. It leaves a fight or a fright for that as for their line, but nobody else it is
+    // turned to, nor its way to them at their call, nor its sleep.
     waitFor: (b: PetBehavior, s: PetSurroundings, personObjectId: string): void =>
     {
         if (b.dead || PetBehaviorUtil.isPowerless(b) || b.action == A.Sleep
@@ -789,13 +790,36 @@ const PetBehaviorUtil =
         }
         if (b.action == A.Chat)
         {
+            // (Its answer already said, it owes them none.)
+            if (b.typist == personObjectId || b.talkHeldUntil != Infinity)
+                b.typist = personObjectId;
             b.actionUntil = Math.max(b.actionUntil, s.now + PET_TYPING_WAIT_MS);
             b.talkHeldUntil = Infinity;
         }
         else if (b.heard == undefined)
+        {
             b.heard = {personObjectId, from: s.now, until: s.now + HEARD_HEED_MS, wait: PET_TYPING_WAIT_MS};
+            b.typist = personObjectId;
+        }
         else
             b.heard.from = Math.min(b.heard.from, s.now);
+    },
+    // Whoever it is waiting on as they type it a line, by their player's object, while it owes them no answer: about to
+    // turn to them, or turned to them.
+    getTypist: (b: PetBehavior): string | undefined =>
+    {
+        return (b.typist != undefined && isTurningTo(b, b.typist)) ? b.typist : undefined;
+    },
+    // Whoever it is waiting on as they type it a line has stopped, turned away from it or walked off (see
+    // PetListenerUtil.heedTypist): it goes back to whatever it was at.
+    letGo: (b: PetBehavior, now: number): void =>
+    {
+        const typist = PetBehaviorUtil.getTypist(b);
+        b.typist = undefined;
+        if (b.heard?.personObjectId == typist)
+            b.heard = undefined;
+        if (b.action == A.Chat && b.targetId == typist)
+            b.actionUntil = now;
     },
     // Its answer to someone who spoke to it, as Claude wrote it (see PetChatUtil), with what that sets it about for a
     // while, if anything (see takeTask): said once it is turned to them, if that is soon, which it means to be for as

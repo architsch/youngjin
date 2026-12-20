@@ -5,7 +5,6 @@ import VoxelQuadUpdateUtil from "./voxelQuadUpdateUtil";
 import VoxelQueryUtil from "./voxelQueryUtil";
 import Voxel from "../types/voxel";
 import ObjectAttachmentUtil from "../../object/util/objectAttachmentUtil";
-import RoomValidationUtil from "../../room/util/roomValidationUtil";
 import RestrictedZoneUtil from "./restrictedZoneUtil";
 
 // Validates externally supplied quadIndex values. The index arithmetic accepts any number, so this gives

@@ -170,8 +170,8 @@ function isSaying(room: Room, text: string): boolean
     return said == ObjectMetadataEntryMap.preprocess(ObjectMetadataKeyEnumMap.SentMessage, text);
 }
 
-// The helper a line the user is typing would be for, if they said it now, stands waiting on them meanwhile, as a
-// multiplayer room's would (see HelperBehaviorUtil.waitFor); every other waits on nobody.
+// The helper a line the user is typing would be for, if they said it now, stands waiting on them meanwhile, while they
+// face it, as a multiplayer room's would (see HelperBehaviorUtil.pickWaitedOn); every other waits on nobody.
 function waitOnTypist(now: number): void
 {
     const user = App.getUser();
@@ -179,8 +179,8 @@ function waitOnTypist(now: number): void
     const me = getMyPosition();
     const facing = getMyFacing();
     const listener = (user == undefined || room == undefined || me == undefined || !chatTypingObservable.peek()) ? undefined
-        : HelperBehaviorUtil.pickListener([...helpers.values()], "", me, facing, PetListenerUtil.find(room, "", me, facing))
-            .helper;
+        : HelperBehaviorUtil.pickWaitedOn([...helpers.values()], user.id, me, facing,
+            PetListenerUtil.find(room, "", me, facing)).helper;
     for (const helper of helpers.values())
         HelperBehaviorUtil.waitFor(helper, (helper === listener) ? user?.id : undefined, now);
 }

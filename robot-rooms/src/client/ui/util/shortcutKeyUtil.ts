@@ -41,9 +41,7 @@ const ShortcutKeyUtil =
         // A keydown the browser fires as it autofills a field names no key.
         if (ev.key == undefined || !KeyPressUtil.isPlain(ev))
             return undefined;
-        if (ev.key == "Enter" || ev.key == "Delete")
-            return ev.key;
-        return KeyPressUtil.typesLetter(ev, "m") ? "M" : undefined;
+        return (ev.key == "Enter" || ev.key == "Delete") ? ev.key : undefined;
     },
 }
 

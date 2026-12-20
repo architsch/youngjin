@@ -40,7 +40,6 @@ import IdleDepartureUtil from "../user/util/idleDepartureUtil";
 import UserContext from "./types/userContext";
 
 let io: socketIO.Server;
-let signalProcessingInterval: ReturnType<typeof setInterval>;
 const staleSocketFirstDetectedAt: {[userID: string]: number} = {};
 const RECENT_DISCONNECT_METADATA_TTL_MS = 30000;
 
@@ -144,7 +143,7 @@ const SocketsServer =
         // ahead of the helpers they bounce off, which browsers fly them past where each was last shown), and homes' rents,
         // messages and agents' typing whose time is up are ended, so that their moves and ends go out with it.
         let lastFlushAt = Date.now();
-        signalProcessingInterval = setInterval(() => {
+        setInterval(() => {
             const now = Date.now();
             AgentBodyUtil.stepAll((now - lastFlushAt) / 1000);
             PetShareServerUtil.stepAll();
@@ -204,7 +203,7 @@ const SocketsServer =
     {
         await ServerRoomManager.saveAllUsersPlayerMetadata(ServerUserManager.socketUserContexts);
 
-        for (const [userID, socketUserContext] of Object.entries(ServerUserManager.socketUserContexts))
+        for (const socketUserContext of Object.values(ServerUserManager.socketUserContexts))
         {
             await ServerRoomManager.changeUserRoom(socketUserContext, undefined, false, false, false);
             EditRateLogUtil.flush(socketUserContext.user);

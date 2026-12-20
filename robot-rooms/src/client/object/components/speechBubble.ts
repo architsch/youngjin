@@ -65,6 +65,9 @@ const WIDE_CHARACTER = /[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦]/;
 const anchorTemp = new THREE.Vector3();
 const viewSizeTemp = new THREE.Vector2();
 let instanceCount = 0;
+// Every bubble there is by its root element, for the one observer that tells each its size (see SpeechBubble.measure).
+const bubbleByElement = new Map<Element, SpeechBubble>();
+let sizeObserver: ResizeObserver | undefined;
 
 export default class SpeechBubble extends GameObjectComponent
 {
@@ -98,6 +101,12 @@ export default class SpeechBubble extends GameObjectComponent
     // How far the bubble is lowered to keep its top in view, and moved sideways to keep its sides in view.
     private lowered: number = 0;
     private shifted: number = 0;
+    // Its size as the page last laid it out (see measure), none while it isn't drawn, and where in the view its speaker
+    // was at the last frame (see keepInView).
+    private width: number = 0;
+    private height: number = 0;
+    private anchorX: number = 0;
+    private anchorY: number = 0;
     private readonly viewListenerKey = `speechBubble${++instanceCount}`;
     private keepingInView: boolean = false;
 
@@ -138,7 +147,7 @@ export default class SpeechBubble extends GameObjectComponent
         {
             if (this.hidden)
             {
-                this.textElement.hidden = true;
+                this.setElementHidden(true);
                 return;
             }
 
@@ -154,13 +163,20 @@ export default class SpeechBubble extends GameObjectComponent
                 const scaleFactor = Math.max(0.1, 1.5 - 0.12 * dist);
                 const scaleFactorStr = `${scaleFactor.toFixed(3)}rem`;
                 this.textElement.style.fontSize = scaleFactorStr;
-                this.textElement.hidden = false;
+                this.setElementHidden(false);
             }
             else
             {
-                this.textElement.hidden = true;
+                this.setElementHidden(true);
             }
         }
+    }
+
+    // Written only as it changes: set again to what it was, it still has the browser work the page's styles out anew.
+    private setElementHidden(hidden: boolean): void
+    {
+        if (this.textElement!.hidden != hidden)
+            this.textElement!.hidden = hidden;
     }
 
     setHidden(hidden: boolean)
@@ -261,21 +277,37 @@ export default class SpeechBubble extends GameObjectComponent
             this.refresh();
     }
 
+    // Places the bubble for where its speaker is in the view at this frame (see place).
+    private keepInView(): void
+    {
+        // Off the screen: the overlay takes a bubble behind the camera off it.
+        if (!this.textElement || this.textElement.hidden || this.textElement.style.display == "none")
+            return;
+        this.speechBubbleHotspot.getWorldPosition(anchorTemp).project(GraphicsManager.getCamera());
+        this.anchorX = anchorTemp.x;
+        this.anchorY = anchorTemp.y;
+        this.place();
+    }
+
+    // Read only when the page has just laid it out (see observeSize): a read once a frame has moved it would have the
+    // whole page laid out then and there.
+    private measure(): void
+    {
+        this.width = this.textElement?.offsetWidth ?? 0;
+        this.height = this.textElement?.offsetHeight ?? 0;
+    }
+
     // A long message from a speaker close by would rise past the top of the view: it is lowered over the speaker instead,
     // so that it reads from its first line, and bounces from its top. One from a speaker near a side of the view, which
     // would run past it, is moved in from that side (from the left, where it is wider than the view).
-    private keepInView(): void
+    private place(): void
     {
-        if (!this.textElement || !this.bubbleElement || this.textElement.hidden)
+        if (!this.bubbleElement || this.height == 0) // Not drawn, or not laid out yet: it is placed once it is.
             return;
-        const width = this.textElement.offsetWidth;
-        const height = this.textElement.offsetHeight;
-        if (height == 0) // Not drawn, as behind the camera.
-            return;
-        this.speechBubbleHotspot.getWorldPosition(anchorTemp).project(GraphicsManager.getCamera());
+        const width = this.width;
         GraphicsManager.getGameRenderer().getSize(viewSizeTemp);
-        const top = (1 - anchorTemp.y) / 2 * viewSizeTemp.y - (this.componentConfig.hangs ? 0 : height);
-        const left = (1 + anchorTemp.x) / 2 * viewSizeTemp.x - 0.5 * width;
+        const top = (1 - this.anchorY) / 2 * viewSizeTemp.y - (this.componentConfig.hangs ? 0 : this.height);
+        const left = (1 + this.anchorX) / 2 * viewSizeTemp.x - 0.5 * width;
         const lowered = Math.max(0, Math.round(VIEW_MARGIN_PX - top));
         const shifted = Math.round((left < VIEW_MARGIN_PX) ? VIEW_MARGIN_PX - left
             : Math.min(0, viewSizeTemp.x - VIEW_MARGIN_PX - (left + width)));
@@ -449,9 +481,12 @@ export default class SpeechBubble extends GameObjectComponent
             this.bubbleElement.style = `position:relative; margin:auto auto; box-sizing:content-box; padding:0.2rem ${PADDING_X_REM}rem; color:white; background-color:rgba(0, 0, 0, 0.75); border-radius:0.4rem; text-align:center; white-space:normal;`;
             this.lowered = 0;
             this.shifted = 0;
+            this.width = 0;
+            this.height = 0;
             OverlayClickTargetUtil.makeClickable(this.bubbleElement, () => this.onBubbleClick?.());
             this.applyClickable();
             this.textElement.appendChild(this.bubbleElement);
+            this.observeSize(this.textElement);
 
             this.textCSS2DObject = new CSS2DObject(this.textElement);
             this.speechBubbleHotspot.add(this.textCSS2DObject);
@@ -469,10 +504,37 @@ export default class SpeechBubble extends GameObjectComponent
         this.bubbleElement.style.cursor = (this.onBubbleClick != undefined) ? "pointer" : "";
     }
 
+    // Has the page tell the bubble whenever it lays it out at another size, whatever changed it (its words, how far it
+    // is seen from, the view), before that frame is shown.
+    private observeSize(element: HTMLElement): void
+    {
+        sizeObserver ??= new ResizeObserver(SpeechBubble.onSizesChanged);
+        bubbleByElement.set(element, this);
+        sizeObserver.observe(element);
+    }
+
+    // Every size is read before any bubble is moved, so that no read has the page laid out again.
+    private static onSizesChanged(entries: ResizeObserverEntry[]): void
+    {
+        const resized: SpeechBubble[] = [];
+        for (const entry of entries)
+        {
+            const bubble = bubbleByElement.get(entry.target);
+            if (bubble == undefined)
+                continue;
+            bubble.measure();
+            resized.push(bubble);
+        }
+        for (const bubble of resized)
+            bubble.place();
+    }
+
     private hideSpeechBubble(): void
     {
         if (this.textElement)
         {
+            sizeObserver?.unobserve(this.textElement);
+            bubbleByElement.delete(this.textElement);
             this.textElement?.remove();
             this.textElement = undefined;
             this.bubbleElement = undefined;

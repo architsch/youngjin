@@ -464,7 +464,7 @@ async function runPlan(plan)
                     break;
 
                 case "walk":
-                    await Interact.walk(page, action.keys || "KeyW", action.ms || 500);
+                    await Interact.walk(page, action.keys || "ArrowUp", action.ms || 500);
                     break;
 
                 // Priming, not playing: start positions are set directly (see dev/scripts/lib/setup.js);

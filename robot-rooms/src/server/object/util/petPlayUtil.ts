@@ -25,6 +25,7 @@ import PetBodyUtil from "../../../shared/object/util/petBodyUtil";
 import PetEntranceUtil from "../../../shared/object/util/petEntranceUtil";
 import PetFrightUtil from "../../../shared/object/util/petFrightUtil";
 import PetIdentityUtil from "../../../shared/object/util/petIdentityUtil";
+import PetListenerUtil from "../../../shared/object/util/petListenerUtil";
 import PetNeedsUtil from "../../../shared/object/util/petNeedsUtil";
 import PetOwnerUtil from "../../../shared/object/util/petOwnerUtil";
 import PetPathSyncUtil from "../../../shared/object/util/petPathSyncUtil";
@@ -38,7 +39,6 @@ import Room from "../../../shared/room/types/room";
 import RoomRuntimeMemory from "../../../shared/room/types/roomRuntimeMemory";
 import { RoomTypeEnumMap } from "../../../shared/room/types/roomType";
 import { UNIT_VEC3 } from "../../../shared/system/sharedConstants";
-import ErrorUtil from "../../../shared/system/util/errorUtil";
 import User from "../../../shared/user/types/user";
 import { UserTypeEnumMap } from "../../../shared/user/types/userType";
 import VoxelQueryUtil from "../../../shared/voxel/util/voxelQueryUtil";
@@ -81,18 +81,10 @@ const PetPlayUtil =
         if (ServerLifecycleUtil.isShuttingDown())
             return;
         const now = Date.now();
-        for (const memory of Object.values(ServerRoomManager.roomRuntimeMemories))
-        {
-            try
-            {
-                if (memory.room.roomType != RoomTypeEnumMap.SinglePlayer && Object.keys(memory.participantUserNameByID).length > 0)
-                    stepRoom(memory, seconds, now);
-            }
-            catch (err)
-            {
-                console.error(`PetPlayUtil.stepAll :: (roomID = ${memory.room.id}) Error: ${ErrorUtil.getErrorMessage(err)}`);
-            }
-        }
+        ServerRoomManager.stepRooms("PetPlayUtil.stepAll", memory => {
+            if (memory.room.roomType != RoomTypeEnumMap.SinglePlayer && Object.keys(memory.participantUserNameByID).length > 0)
+                stepRoom(memory, seconds, now);
+        });
     },
     // A cannon ball's blast reaching a body (see CannonBallUtil): whether it is a pet played here, which is then thrown
     // as a browser throws its own, and the worse for it.
@@ -423,6 +415,7 @@ function stepPet(room: Room, pet: AddObjectSignal, play: PetPlay, surroundings: 
     const b = play.behavior;
     const pushed = PhysicsManager.isPushed(room.id, pet.objectId);
     const pos = stepBody(room, pet, play, surroundings, seconds, pushed);
+    PetListenerUtil.heedTypist(room, pet, b, now);
     PetBehaviorUtil.update(b, surroundings, seconds);
 
     const state = PetShownStateUtil.encode(PetBehaviorUtil.getShownState(b));

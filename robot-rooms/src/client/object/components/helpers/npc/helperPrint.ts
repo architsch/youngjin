@@ -48,7 +48,6 @@ const atlas = new TextureAtlas("the helper print atlas", NUM_ATLAS_COLS, NUM_ATL
 // helper's game object owns one, and tells it when the body has been drawn again: moved, turned, recolored or hidden.
 export default class HelperPrint
 {
-    private readonly gameObject: GameObject;
     private readonly graphics: InstancedMeshGraphics;
     private readonly composer: InstancedMeshComposer;
     private readonly key: string;
@@ -64,7 +63,6 @@ export default class HelperPrint
 
     constructor(gameObject: GameObject, graphics: InstancedMeshGraphics, composer: InstancedMeshComposer)
     {
-        this.gameObject = gameObject;
         this.graphics = graphics;
         this.composer = composer;
         this.key = `print:${gameObject.params.objectId}`;

@@ -261,8 +261,9 @@ async function zoom(page, deltaY, options = {})
     await sleep(150);
 }
 
-// Holds movement keys ("KeyW", "ArrowLeft", …); several at once walk diagonally. In edit mode nobody walks:
-// each key's press steps the selection once instead, the way the key points on screen.
+// Holds arrow keys ("ArrowUp", "ArrowLeft", …); several at once walk diagonally. Only the arrows walk (W, A, S and D
+// type into the chat), and only while the chat's field holds nothing (see ChatFocusUtil). In edit mode nobody walks:
+// each movement key's press, W, A, S and D's too, steps the selection once instead, the way the key points on screen.
 async function walk(page, keys, durationMs = 500)
 {
     const held = Array.isArray(keys) ? keys : [keys];
@@ -354,7 +355,7 @@ async function approach(page, target, options = {})
                 // Too far or occluded: walk, steering to keep the target ahead.
                 if (Math.abs(offsetFromCentre) > canvas.width * 0.15)
                     await orbit(page, steerDrag(offsetFromCentre), 0);
-                await walk(page, "KeyW", options.walkMs ?? 700);
+                await walk(page, "ArrowUp", options.walkMs ?? 700);
                 report = await find(page, target);
                 note("steer + walk");
                 continue;
@@ -489,11 +490,11 @@ async function clickSurface(page, options = {})
 const DEFAULT_SEARCH_MOVES = [
     async (page) => { await zoom(page, -400); },
     async (page) => { await orbit(page, 0, 150); },
-    async (page) => { await walk(page, "KeyW", 1200); },
+    async (page) => { await walk(page, "ArrowUp", 1200); },
     async (page) => { await orbit(page, 700, 0); },
-    async (page) => { await walk(page, "KeyA", 1200); },
+    async (page) => { await walk(page, "ArrowLeft", 1200); },
     async (page) => { await orbit(page, 700, -150); },
-    async (page) => { await walk(page, "KeyW", 1600); },
+    async (page) => { await walk(page, "ArrowUp", 1600); },
     async (page) => { await orbit(page, 700, 150); },
 ];
 

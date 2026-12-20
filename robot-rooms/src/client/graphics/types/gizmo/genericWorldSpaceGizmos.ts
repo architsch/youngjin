@@ -57,7 +57,7 @@ function ensureInitialized(): Promise<void>
             navArrow.addToParent(scene);
             navArrow.setVisible(false);
 
-            downArrow = await WorldSpaceArrow.create("-y", GIZMO_COLOR, DOWN_SCALE, false);
+            downArrow = await WorldSpaceArrow.create("-y", GIZMO_COLOR, DOWN_SCALE);
             downArrow.addToParent(scene);
             downArrow.setVisible(false);
 

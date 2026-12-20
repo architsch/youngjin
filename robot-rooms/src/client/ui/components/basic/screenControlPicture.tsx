@@ -7,6 +7,7 @@ import AddBlockIcon from "../../svg/icons/addBlockIcon";
 import RotateClockwiseIcon from "../../svg/icons/rotateClockwiseIcon";
 import CloseIcon from "../../svg/icons/closeIcon";
 import PersonIcon from "../../svg/icons/personIcon";
+import MicrophoneIcon from "../../svg/icons/microphoneIcon";
 import ButtonMarkIcon from "../../svg/icons/buttonMarkIcon";
 
 // A still copy of a control on the screen, standing in a line of text for its name (see MessageLinkUtil): drawn as the
@@ -33,9 +34,15 @@ function draw(control: ScreenControl): ReactNode
                 <span className="text-[0.7em] text-gray-400">Edit</span>
             </span>;
         case "messageBox":
-            // Empty, showing its placeholder (see ChatTextInput).
-            return <span className="flex items-center h-[1.5em] px-[0.4em] rounded-[0.25em] bg-gray-200 text-gray-500 yj-surface-concave">
-                <span className="text-[0.85em]">Your Message</span>
+            // Empty, showing its placeholder, with its microphone (see ChatTextInput).
+            return <span className="flex items-center gap-[0.3em] h-[1.5em] pl-[0.4em] pr-[0.2em] rounded-[0.25em] bg-gray-200 text-gray-400 yj-surface-concave">
+                <span className="text-[0.85em]">My Message</span>
+                <span className="size-[1.1em] text-gray-600"><MicrophoneIcon/></span>
+            </span>;
+        case "microphone":
+            // On a patch of the field it sits on, without which a bubble's dark would hide it (see ChatVoiceButton).
+            return <span className="flex items-center justify-center size-[1.5em] p-[0.2em] rounded-[0.25em] bg-gray-200 text-gray-600 yj-surface-concave pointer-events-none">
+                <MicrophoneIcon/>
             </span>;
         case "send":
             return textButton("yj-panel-green", "Send");

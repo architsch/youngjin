@@ -10,6 +10,7 @@ import TextInput from "../../input/textInput";
 import GraphicsManager from "../../../../graphics/graphicsManager";
 import ParticleSystem from "../../../../graphics/particle/particleSystem";
 import DebugCommandUtil from "../../../../system/util/debugCommandUtil";
+import FrameRateCapUtil from "../../../../system/util/frameRateCapUtil";
 import ClosablePanelUtil from "../../../util/closablePanelUtil";
 
 // The debug panel, which shows nothing until it is opened (see DebugPanelUtil).
@@ -58,7 +59,9 @@ export default function DebugStats({env}: Props)
         if (!display)
             return;
         const interval = setInterval(() => { // start the clock
-            const fpsDesc = App.getFPS().toString();
+            // Beside the screen's own rate, once measured, which tells a capped room from a slow one.
+            const screenFPS = Math.round(FrameRateCapUtil.getScreenFramesPerSecond());
+            const fpsDesc = (screenFPS > 0) ? `${App.getFPS()} of ${screenFPS}` : App.getFPS().toString();
 
             const myPlayer = ClientObjectManager.getMyPlayer();
             let x = "?", y = "?", z = "?";

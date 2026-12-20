@@ -23,7 +23,7 @@ import PetNeedsUtil from "../../../shared/object/util/petNeedsUtil";
 import PetOwnerUtil from "../../../shared/object/util/petOwnerUtil";
 import PetShownStateUtil, { PET_BATTERY_LEVELS } from "../../../shared/object/util/petShownStateUtil";
 import Room from "../../../shared/room/types/room";
-import { MINUTE_IN_MS, OBJECT_MESSAGE_MAX_LENGTH } from "../../../shared/system/sharedConstants";
+import { MINUTE_IN_MS, PET_MESSAGE_MAX_LENGTH } from "../../../shared/system/sharedConstants";
 import PetPlayUtil from "../../object/util/petPlayUtil";
 import ServerRoomManager from "../../room/serverRoomManager";
 import UserContext from "../../sockets/types/userContext";
@@ -56,7 +56,7 @@ import PlayerLookUtil from "./playerLookUtil";
 export const PET_ANSWER_PAUSE_MS = 1000;
 const UNANSWERED_LINES_TTL_MS = 30_000;
 // One bubble (see PetObjectTypeConfig), and what is left of that for the words once the model is asked to be brief.
-const MAX_REPLY_CHARS = OBJECT_MESSAGE_MAX_LENGTH;
+const MAX_REPLY_CHARS = PET_MESSAGE_MAX_LENGTH;
 const ASKED_REPLY_CHARS = MAX_REPLY_CHARS - 12;
 // The line, and the few after it for what it does and what is remembered.
 const MAX_OUTPUT_TOKENS = 240;

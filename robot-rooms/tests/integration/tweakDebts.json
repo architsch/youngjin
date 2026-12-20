@@ -1196,22 +1196,22 @@
    }
   },
   {
-   "constant": "OBJECT_MESSAGE_MAX_LENGTH",
-   "file": "src/shared/system/sharedConstants.ts",
-   "written": "72",
-   "tests": {
-    "pet.test.ts": [
-     "how a pet behaves > says nothing longer than a bubble takes, however it says it, and pictures no control but a battery and a wrench"
-    ]
-   }
-  },
-  {
    "constant": "OBJECT_TAGS_MAX_LENGTH",
    "file": "src/shared/system/sharedConstants.ts",
    "written": "64",
    "tests": {
     "label.test.ts": [
      "a room full of the longest text > fits the encoding buffer with every category at its cap"
+    ]
+   }
+  },
+  {
+   "constant": "PET_MESSAGE_MAX_LENGTH",
+   "file": "src/shared/system/sharedConstants.ts",
+   "written": "72",
+   "tests": {
+    "pet.test.ts": [
+     "how a pet behaves > says nothing longer than a bubble takes, however it says it, and pictures no control but a battery and a wrench"
     ]
    }
   },
@@ -3113,7 +3113,6 @@
      "helpers > hears someone far off only when they name it, or call for a helper",
      "helpers > hears, of what someone said that no helper heard, only what is still up as they come near, and that once",
      "helpers > is heard, of the helpers in earshot, as the one the speaker faces, though another is nearer, and of two about as much in front, as the nearer",
-     "helpers > stands still for whoever near it types it a line, wherever it was going, facing them, and goes on a while after they stop",
      "helpers > turns to face whoever it greets, whichever way that is, and keeps them in view as they move",
      "helpers > waits, of the helpers near someone typing, on the one their line would be for, the one they face, and never on one out of earshot, a ghost or one gone"
     ]
@@ -3136,7 +3135,6 @@
    "tests": {
     "helper-behavior.test.ts": [
      "helpers chatting > takes turns, each once the other's last words have been read, facing each other, and walks on after",
-     "helpers waiting on someone typing them a line > stops where it is on its way, faces whoever types it a line, and stands there until they stop, and a while after, as after a talk",
      "how a helper wanders > gives up a way a block has come to stand in, and wanders off somewhere else instead",
      "how a helper wanders > goes home after each place it wanders to when anchored there, and wanders on from place to place when not",
      "how a helper wanders > goes on where it was headed once whoever stood in its way steps aside in time",
@@ -3145,8 +3143,7 @@
      "how a helper wanders > picks somewhere else at once, far from where it was headed, once someone has stood in its way a while"
     ],
     "helper.test.ts": [
-     "helpers > stands still a while at the home an admin moves it to, then wanders near it now and then",
-     "helpers > stands still for whoever near it types it a line, wherever it was going, facing them, and goes on a while after they stop"
+     "helpers > stands still a while at the home an admin moves it to, then wanders near it now and then"
     ]
    }
   },
@@ -3238,8 +3235,7 @@
     "helper-behavior.test.ts": [
      "helpers chatting > finds two to chat only near each other on one floor, in sight, not lately talking with someone, and not again too soon",
      "helpers chatting > skips a chat that comes due with nobody about to see it, rather than saving it up for whoever comes next",
-     "helpers looking at things > chats with no other helper while it looks at something",
-     "helpers waiting on someone typing them a line > breaks off a chat with another helper for someone typing it a line, turning to them, and while they type starts no other, nor goes to look at anything"
+     "helpers looking at things > chats with no other helper while it looks at something"
     ],
     "helper.test.ts": [
      "helpers > breaks off a chat with another helper for whoever comes near, greeting them, and answers them first",
@@ -3279,6 +3275,20 @@
    "tests": {
     "helper-behavior.test.ts": [
      "helpers looking at things > walks to a place in front of what it was given to look at, faces it, says its remark once it has looked a moment, and stays there a while once its words have been read"
+    ]
+   }
+  },
+  {
+   "constant": "VIEW_DEGREES",
+   "file": "src/shared/object/util/npcFacingUtil.ts",
+   "written": "45",
+   "tests": {
+    "agent.test.ts": [
+     "AI agents > pets > say tells which pet heard it, and whats_new brings what the pet answers, as a pet's words",
+     "AI agents > pets > say tells which pet missed it for not being faced, 15 degrees off at most, and how to be heard"
+    ],
+    "helper.test.ts": [
+     "helpers > with pets in the room, which answer through Claude too > has one listener answer a line, helper or pet: the one it names, or else the one the speaker faces"
     ]
    }
   },
@@ -3412,9 +3422,6 @@
    "file": "src/shared/object/util/petIdentityUtil.ts",
    "written": "3",
    "tests": {
-    "helper.test.ts": [
-     "helpers > with pets in the room, which answer through Claude too > has a pet the room keeps take nobody for its human, the admin who generated it neither: it belongs to the room"
-    ],
     "pet.test.ts": [
      "room pets among the people in their room, played by the server > come to someone who comes in, but for the least dependent, however far off they were, behind a wall or upstairs, each setting off in its own time, but soon",
      "where a pet can go > the more curious wanders the farther off, the less curious the nearer",
@@ -3429,20 +3436,6 @@
    "tests": {
     "agent.test.ts": [
      "AI agents > pets > typing holds the pet the agent faces, which look shows turned to it, and its line is then for that pet"
-    ],
-    "helper.test.ts": [
-     "helpers > with pets in the room, which answer through Claude too > has one listener answer a line, helper or pet: the one it names, or else the one the speaker faces"
-    ]
-   }
-  },
-  {
-   "constant": "PET_VIEW_DEGREES",
-   "file": "src/shared/object/util/petListenerUtil.ts",
-   "written": "45",
-   "tests": {
-    "agent.test.ts": [
-     "AI agents > pets > say tells which pet heard it, and whats_new brings what the pet answers, as a pet's words",
-     "AI agents > pets > say tells which pet missed it for not being faced, 15 degrees off at most, and how to be heard"
     ],
     "helper.test.ts": [
      "helpers > with pets in the room, which answer through Claude too > has one listener answer a line, helper or pet: the one it names, or else the one the speaker faces"
@@ -3589,27 +3582,20 @@
      "connection scenarios > a player's message counts a link as its label: an address past the length is taken, as a link"
     ],
     "helper.test.ts": [
-     "helpers > answers a person near it through Claude: the rules, guide and knowledge cached, then its name, place and character, and that person's own lines, in one bubble",
      "helpers > asks once more for a fuller reply where the first only says what it can't do or doesn't know, and says the first if that one is no better",
      "helpers > has a character to play for every personality an admin is offered that is played, each greeting a crowd in one bubble",
-     "helpers > names no keyboard key in anything a helper is told or says, since many play on phones, and tells the basics in one bubble in every played character's words",
-     "helpers > says each reply whole in one bubble, links and all, longer than a person's, and gives it time to be read before the next"
+     "helpers > names no keyboard key in anything a helper is told or says, since many play on phones, and tells the basics in one bubble in every played character's words"
     ]
    }
   },
   {
    "constant": "OBJECT_MESSAGE_MAX_LENGTH",
    "file": "src/shared/system/sharedConstants.ts",
-   "written": "72",
+   "written": "140",
    "tests": {
     "agent.test.ts": [
      "AI agents > the MCP endpoint > refuses input a tool doesn't take",
      "AI agents > tools > say gives a web address as a link, which counts as its label, and says when what it shows is too long"
-    ],
-    "helper.test.ts": [
-     "helpers > says each reply whole in one bubble, links and all, longer than a person's, and gives it time to be read before the next",
-     "helpers > with pets in the room, which answer through Claude too > has a pet the room keeps take nobody for its human, the admin who generated it neither: it belongs to the room",
-     "helpers > with pets in the room, which answer through Claude too > reads a pet's line without a robot's sounds spelled out as words of their own, which its voice makes"
     ]
    }
   },

@@ -1,11 +1,8 @@
-import * as THREE from "three";
 import GameObject from "./gameObject";
-import ClientObjectManager from "../../clientObjectManager";
 import VoxelQuadSelection from "../../../graphics/types/gizmo/voxelQuadSelection";
 import Voxel from "../../../../shared/voxel/types/voxel";
 import InstancedMeshGraphics from "../../components/instancedMeshGraphics";
 import VoxelQuadChange from "../../../../shared/voxel/types/voxelQuadChange";
-import App from "../../../app";
 import InstancedTexturePackMaterialParams from "../../../../shared/graphics/material/types/instancedTexturePackMaterialParams";
 import VoxelQueryUtil from "../../../../shared/voxel/util/voxelQueryUtil";
 import VoxelQuadTransformDimensions from "../../../../shared/voxel/types/voxelQuadTransformDimensions";
@@ -18,15 +15,11 @@ import { NUM_VOXEL_QUADS_PER_VOXEL, MAX_VISIBLE_VOXEL_QUADS_PER_ROOM, VOXEL_TEXT
     MAX_ROOM_X } from "../../../../shared/system/sharedConstants";
 import { VOXEL_GAME_OBJECT_SIZE_XZ } from "../../../system/clientConstants";
 import AddObjectSignal from "../../../../shared/object/types/addObjectSignal";
-import { gameModeObservable, notificationMessageObservable, texturePackURLObservable } from "../../../system/clientObservables";
-import GraphicsManager from "../../../graphics/graphicsManager";
-import WorldSpaceSelectionUtil from "../../../graphics/util/worldSpaceSelectionUtil";
-import RoomValidationUtil from "../../../../shared/room/util/roomValidationUtil";
+import { texturePackURLObservable } from "../../../system/clientObservables";
 import RestrictedZoneOutlineUtil, { RESTRICTED_ZONE_OUTLINE_COLOR } from "../../../voxel/util/restrictedZoneOutlineUtil";
 import GameModeUtil from "../../../system/util/gameModeUtil";
 
 let debugEnabled: boolean = false;
-const vector3Temp = new THREE.Vector3();
 const texelsTemp: TexelRect = {x: 0, y: 0, width: 0, height: 0};
 
 // Draws the quads of the voxels in one square patch of the floor plan (see VOXEL_GAME_OBJECT_SIZE_XZ).

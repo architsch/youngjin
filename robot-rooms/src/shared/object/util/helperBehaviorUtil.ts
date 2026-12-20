@@ -29,7 +29,7 @@ import CannonStateUtil from "./cannonStateUtil";
 import { HOME_SIGN_WORDS } from "./homeUtil";
 import LabelTextUtil from "./labelTextUtil";
 import MessageLinkUtil from "./messageLinkUtil";
-import NpcFacingUtil from "./npcFacingUtil";
+import NpcFacingUtil, { VIEW_DEGREES, WAITING_VIEW_SLACK } from "./npcFacingUtil";
 import ObjectObstacleUtil from "./objectObstacleUtil";
 import ObjectScaleUtil from "./objectScaleUtil";
 import PetBodyUtil from "./petBodyUtil";
@@ -349,6 +349,16 @@ const HelperBehaviorUtil =
             .sort((a, b) => distanceAcross(speaker, a.at) - distanceAcross(speaker, b.at))[0];
         return {helper: picked?.helper, pet: picked?.pet};
     },
+    // Whom someone typing a line holds: the one it would be for, were it said now (see pickListener), where they face
+    // it. The one already waiting on them is faced a little farther off the way they face (see WAITING_VIEW_SLACK).
+    pickWaitedOn: <T extends HelperBehavior>(helpers: T[], userID: string, speaker: Vec3, facing: Vec3,
+        pets: PetListeners): {helper: T | undefined, pet: PetListener | undefined} =>
+    {
+        const picked = HelperBehaviorUtil.pickListener(helpers, "", speaker, facing, pets);
+        const view = VIEW_DEGREES + ((picked.helper?.waitingFor == userID) ? WAITING_VIEW_SLACK : 0);
+        return (picked.helper != undefined && NpcFacingUtil.getDegreesOff(speaker, facing, picked.helper.at) > view)
+            ? {helper: undefined, pet: undefined} : picked;
+    },
     // A line for it, once whoever plays it has kept it to answer: it turns to whoever said it, unless it is still
     // speaking to someone else, and is shown thinking of an answer at once. A chat with another helper ends for it, as
     // does a look at something.
@@ -362,9 +372,9 @@ const HelperBehaviorUtil =
             HelperBehaviorUtil.talkWith(behavior, [userID], now);
         showThinking(behavior, surroundings);
     },
-    // Someone typing it a line, as whoever plays it finds (the one it would be for, see pickListener), or nobody: it
-    // stands where it is, turning to them as it would to a line, until they say it or stop, and stays a while after, as
-    // after a talk. A chat with another helper ends for it, as does a look at something.
+    // Someone typing it a line, as whoever plays it finds (see pickWaitedOn), or nobody: it stands where it is, turning
+    // to them as it would to a line, until they say it; should they stop, turn away or walk off instead, it goes back at
+    // once to what it was doing. A chat with another helper ends for it, as does a look at something.
     waitFor: (behavior: HelperBehavior, userID: string | undefined, now: number): void =>
     {
         const started = userID != undefined && userID != behavior.waitingFor;
@@ -378,8 +388,6 @@ const HelperBehaviorUtil =
             dropSight(behavior);
             behavior.path = [];
         }
-        behavior.lastTalkAt = now;
-        behavior.returnHomeAt = now + STAY_AFTER_TALK_MS;
         if (chatting || !HelperBehaviorUtil.isSpeaking(behavior, now))
             HelperBehaviorUtil.talkWith(behavior, [userID], now);
     },
@@ -1693,7 +1701,7 @@ function look(behavior: HelperBehavior, surroundings: HelperSurroundings, now: n
 
 // Where whom it talks with stand: the helper it chats with; those it speaks to, or is about to answer, wherever they are
 // in its room, each in turn for a moment when they are several; once it is done speaking, the nearest of them still in
-// earshot, until it has been quiet a while.
+// earshot, while it waits on someone typing it a line, and until it has been quiet a while.
 function getGazeTarget(behavior: HelperBehavior, surroundings: HelperSurroundings, now: number): Vec3 | undefined
 {
     const partner = HelperBehaviorUtil.getSmallTalkPartner(behavior);
@@ -1705,7 +1713,7 @@ function getGazeTarget(behavior: HelperBehavior, surroundings: HelperSurrounding
         return undefined;
     if (HelperBehaviorUtil.isSpeaking(behavior, now))
         return present[Math.floor((now - behavior.talkingSince) / GLANCE_MS) % present.length];
-    if (now - behavior.lastTalkAt >= STAY_AFTER_TALK_MS)
+    if (behavior.waitingFor == undefined && now - behavior.lastTalkAt >= STAY_AFTER_TALK_MS)
         return undefined;
     return present.filter(pos => HelperBehaviorUtil.isInEarshot(behavior, pos))
         .sort((a, b) => distanceAcross(a, behavior.at) - distanceAcross(b, behavior.at))[0];

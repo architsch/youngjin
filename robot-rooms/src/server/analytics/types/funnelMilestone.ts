@@ -24,17 +24,3 @@ export const FunnelMilestoneEnumMap: Record<string, FunnelMilestone> =
     // Came back again, on a third distinct occasion. Separates a one-off return from a habit.
     RetainedRepeat: "d",
 };
-
-// Report order; forces each new milestone to be placed.
-export const FUNNEL_MILESTONE_ORDER: FunnelMilestone[] =
-[
-    FunnelMilestoneEnumMap.Arrived,
-    FunnelMilestoneEnumMap.TutorialDone,
-    FunnelMilestoneEnumMap.EnteredRoom,
-    FunnelMilestoneEnumMap.Built,
-    FunnelMilestoneEnumMap.Chatted,
-    FunnelMilestoneEnumMap.OwnedRoom,
-    FunnelMilestoneEnumMap.SignedUp,
-    FunnelMilestoneEnumMap.Returned,
-    FunnelMilestoneEnumMap.RetainedRepeat,
-];

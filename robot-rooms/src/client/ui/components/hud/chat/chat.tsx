@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ChatTextInput from "./chatTextInput";
 import ChatSendButton from "./chatSendButton";
 import ChatSentMessage from "./chatSentMessage";
 import ClientObjectManager from "../../../../object/clientObjectManager";
 import SpeechBubble from "../../../../object/components/speechBubble";
 import { ObjectMetadataKeyEnumMap } from "../../../../../shared/object/types/objectMetadataKey";
-import { chatLineObservable, clientFeatureFlagsObservable, roomChangedObservable, singlePlayerChatLineObservable }
-    from "../../../../system/clientObservables";
+import { chatLineObservable, clientFeatureFlagsObservable, gameModeObservable, roomChangedObservable,
+    singlePlayerChatLineObservable } from "../../../../system/clientObservables";
+import GameMode from "../../../../system/types/gameMode";
 import App from "../../../../app";
 import RoomRuntimeMemory from "../../../../../shared/room/types/roomRuntimeMemory";
 import AsyncUtil from "../../../../../shared/system/util/asyncUtil";
@@ -15,11 +16,14 @@ import { RoomTypeEnumMap } from "../../../../../shared/room/types/roomType";
 import GameObject from "../../../../object/types/gameObject/gameObject";
 import HelperThinkingUtil from "../../../../object/util/helperThinkingUtil";
 import DebugPanelUtil from "../../../../system/util/debugPanelUtil";
+import ChatVoiceUtil from "../../../util/chatVoiceUtil";
 import { PLAYER_MESSAGE_EXPIRATION_MS } from "../../../../../shared/system/sharedConstants";
 
 export default function Chat({hide}: Props)
 {
     const [state, setState] = useState<ChatState>({textInput: "", sentMessage: "", sentMessageSince: 0});
+    // The field's message as last set, which spoken words go after before the state has caught up (see ChatVoiceUtil).
+    const textInputRef = useRef("");
 
     useEffect(() => {
         roomChangedObservable.addListener("ui_chat", async (roomRuntimeMemory: RoomRuntimeMemory) => {
@@ -45,7 +49,16 @@ export default function Chat({hide}: Props)
             const metadataValue = metadata ? metadata.str : "";
             setState(prev => ({...prev, sentMessage: metadataValue, sentMessageSince: Date.now()}));
         });
-        return () => { roomChangedObservable.removeListener("ui_chat"); };
+        // Entering edit mode empties the field, so that back in play mode the arrows walk rather than move through a
+        // line left half written (see ChatFocusUtil).
+        gameModeObservable.addListener("ui_chat", (mode: GameMode) => {
+            if (mode == "edit")
+                setTextInput("");
+        });
+        return () => {
+            roomChangedObservable.removeListener("ui_chat");
+            gameModeObservable.removeListener("ui_chat");
+        };
     }, []);
 
     // The sent message clears itself once its time is up, here as on the server, which clears it for the rest of the
@@ -63,8 +76,17 @@ export default function Chat({hide}: Props)
     }, [state.sentMessage, state.sentMessageSince]);
 
     const setTextInput = (textInput: string) => {
+        textInputRef.current = textInput;
         setState(prev => ({...prev, textInput}));
     };
+
+    useEffect(() => {
+        if (hide)
+            return;
+        const target = {read: () => textInputRef.current, write: setTextInput};
+        ChatVoiceUtil.attach(target);
+        return () => ChatVoiceUtil.detach(target);
+    }, [hide]);
 
     const sendMessage = (str: string) => {
         if (clientFeatureFlagsObservable.has(FeatureFlag.DisableChatSend))
@@ -81,7 +103,7 @@ export default function Chat({hide}: Props)
 
         if (DebugPanelUtil.tryOpenByChat(message))
         {
-            setState(prev => ({...prev, textInput: ""}));
+            setTextInput("");
             return;
         }
 
@@ -93,6 +115,7 @@ export default function Chat({hide}: Props)
         }
 
         setMyPlayerSentMessage(player, message);
+        textInputRef.current = "";
         setState({textInput: "", sentMessage: message, sentMessageSince: Date.now()});
     };
 

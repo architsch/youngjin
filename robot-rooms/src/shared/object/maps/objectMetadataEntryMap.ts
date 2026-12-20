@@ -164,10 +164,6 @@ const entries: {[key: number]: ObjectMetadataEntry} = {
 
 const ObjectMetadataEntryMap =
 {
-    getEntry: (metadataKey: number): ObjectMetadataEntry | undefined =>
-    {
-        return entries[metadataKey];
-    },
     // currentValue: what the object holds under the key as the value is set; absent as it is added.
     preprocess: (metadataKey: number, rawValue: string, currentValue?: string): string =>
     {

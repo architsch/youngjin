@@ -29,7 +29,8 @@ vi.mock("../../../src/server/db/util/dbHelperSpendingUtil", () => ({ default: {
 
 import { harness, ConnectedUser } from "../helpers/serverHarness";
 import HomeRentServerUtil from "../../../src/server/object/util/homeRentServerUtil";
-import HelperAgentUtil, { REFUSAL_RETOLD_AFTER_MS, TASK_WORDS } from "../../../src/server/agent/util/helperAgentUtil";
+import HelperAgentUtil, { REFUSAL_RETOLD_AFTER_MS, TASK_WORDS, TICK_MS }
+    from "../../../src/server/agent/util/helperAgentUtil";
 import HelperChatUtil, { SAVE_INTERVAL_MS, SHARED_PROMPT_MAX_LENGTH, TOPICS_PER_TALK }
     from "../../../src/server/agent/util/helperChatUtil";
 import PetChatUtil, { FELT_AT, PET_ANSWER_PAUSE_MS, PET_GLAD_FACES, PET_REPLY_FORM,
@@ -61,8 +62,7 @@ import PetBodyUtil from "../../../src/shared/object/util/petBodyUtil";
 import PetIdentityUtil, { PET_COLOR_PALETTE_NAME, PET_FIXED_ENERGIES, PET_FIXED_HEALTHS,
     PET_TRAIT_LEVELS } from "../../../src/shared/object/util/petIdentityUtil";
 import ColorUtil from "../../../src/shared/math/util/colorUtil";
-import { PET_HEARING_DISTANCE, PET_VIEW_DEGREES, PET_WAITING_HEARING_SLACK }
-    from "../../../src/shared/object/util/petListenerUtil";
+import { PET_HEARING_DISTANCE, PET_WAITING_HEARING_SLACK } from "../../../src/shared/object/util/petListenerUtil";
 import PetNeedsUtil from "../../../src/shared/object/util/petNeedsUtil";
 import PetShownStateUtil, { PET_BATTERY_LEVELS } from "../../../src/shared/object/util/petShownStateUtil";
 import PetZodiacUtil, { NUM_ZODIAC_SIGNS } from "../../../src/shared/object/util/petZodiacUtil";
@@ -104,7 +104,8 @@ import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfi
 import ObjectGroup from "../../../src/shared/object/types/objectGroup";
 import RoomFile from "../../../src/shared/room/types/roomFile";
 import SignalTypeConfigMap from "../../../src/shared/networking/maps/signalTypeConfigMap";
-import DoorObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/doorObjectTypeConfig";
+import DoorObjectTypeConfig, { SPAWN_DIST_BEHIND_DOOR }
+    from "../../../src/shared/object/types/objectTypeConfig/doorObjectTypeConfig";
 import { DoorTypeEnumMap } from "../../../src/shared/object/types/doorType";
 import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
 import { PLAYER_HEIGHT, PLAYER_RADIUS_XZ } from "../../../src/shared/object/types/objectTypeConfig/playerObjectTypeConfig";
@@ -115,15 +116,16 @@ import Geometry3DUtil from "../../../src/shared/math/util/geometry3DUtil";
 import { SpeakerActivityEnumMap } from "../../../src/shared/object/types/speakerActivity";
 import { FaceExpressionEnumMap } from "../../../src/shared/object/types/faceExpression";
 import QuarterTurnsUtil from "../../../src/shared/object/util/quarterTurnsUtil";
-import NpcFacingUtil from "../../../src/shared/object/util/npcFacingUtil";
+import NpcFacingUtil, { VIEW_DEGREES, WAITING_VIEW_SLACK } from "../../../src/shared/object/util/npcFacingUtil";
 import HoldObjectSignal from "../../../src/shared/object/types/holdObjectSignal";
 import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 import NpcPersonalityMap from "../../../src/shared/object/maps/npcPersonalityMap";
 import { NpcPersonality } from "../../../src/shared/object/types/npcPersonality";
 import HelperBehaviorUtil, { ANSWER_PAUSE_MS, BUBBLE_MS_PER_CHAR, BUBBLE_NOTICE_MS, FIRST_SMALL_TALK_MS, GLANCE_MS,
-    HEARING_DISTANCE, MAX_SIGHTS, MEETING_DISTANCE, MIN_BUBBLE_MS, PERSONAL_SPACE, STAY_AFTER_TALK_MS, TASK_MS,
-    VIEW_DISTANCE, VIEW_DISTANCE_PER_SIZE, VISIT_REPLIES } from "../../../src/shared/object/util/helperBehaviorUtil";
+    HEARING_DISTANCE, MAX_SIGHTS, MEETING_DISTANCE, MIN_BUBBLE_MS, MIN_WANDER_SHARE, PERSONAL_SPACE, PLANNED_SPACE,
+    STAY_AFTER_TALK_MS, TASK_MS, VIEW_DISTANCE, VIEW_DISTANCE_PER_SIZE, VISIT_REPLIES,
+    WANDER_STAY_MS } from "../../../src/shared/object/util/helperBehaviorUtil";
 import ObjectScaleUtil from "../../../src/shared/object/util/objectScaleUtil";
 import AdminPrefsUtil from "../../../src/shared/object/util/adminPrefsUtil";
 import BehaviorPrefsUtil, { DEFAULT_WANDER_RADIUS } from "../../../src/shared/object/util/behaviorPrefsUtil";
@@ -141,10 +143,11 @@ import DBUserUtil from "../../../src/server/db/util/dbUserUtil";
 import { FTUEElementCodeEnumMap } from "../../../src/shared/user/types/ftueElementCode";
 import FTUEElementUtil from "../../../src/shared/user/util/ftueElementUtil";
 import MessageLinkUtil, { CUT_MARK } from "../../../src/shared/object/util/messageLinkUtil";
-import { COLLISION_LAYER_HEIGHT, DAY_IN_MS, DOCUMENT_ID_MAX_LENGTH, LOGIN_REWARD_DOLLARS, MAX_ROOM_X, MAX_ROOM_Z,
+import { COLLISION_LAYER_HEIGHT, DAY_IN_MS, DOCUMENT_ID_MAX_LENGTH, GENERATED_WALL_THICKNESS, LOGIN_REWARD_DOLLARS,
+    MAX_ROOM_X, MAX_ROOM_Z,
     NPC_DESC_MAX_LENGTH, NPC_MESSAGE_MAX_LENGTH, NUM_VOXEL_COLS,
     OBJECT_LABEL_MAX_LENGTH, OBJECT_MESSAGE_MAX_LENGTH, OBJECT_NAME_MAX_LENGTH, OBJECT_USER_NAME_MAX_LENGTH,
-    PLAYER_MESSAGE_EXPIRATION_MS,
+    PET_MESSAGE_MAX_LENGTH, PLAYER_MESSAGE_EXPIRATION_MS,
     ROOM_EDITOR_SINGLE_PLAYER_MODE, SANDBOX_SINGLE_PLAYER_MODE, STOREY_FLOOR_COLLISION_LAYER, TUTORIAL_SINGLE_PLAYER_MODE,
     VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
 import { HELPER_DAILY_BUDGET_DOLLARS, HELPER_MAX_REPLIES_PER_AGENT_PER_HOUR, HELPER_MAX_REPLIES_PER_PERSON_PER_HOUR,
@@ -162,6 +165,9 @@ const npcComposer = NpcObjectTypeConfig.components.spawnedByAny.instancedMeshCom
 const UP: Vec3 = {x: 0, y: 1, z: 0};
 // A helper's walk ends on the grid vertex nearest where it was headed, at most half a cell's diagonal off.
 const PATH_END_SLACK = 0.36;
+// Whether whoever joins arrives within the entrance's wall, whence they can step out into the room (see
+// GENERATED_WALL_THICKNESS).
+const ARRIVES_IN_WALL = SPAWN_DIST_BEHIND_DOOR < GENERATED_WALL_THICKNESS * VOXEL_CELL_SIZE;
 
 // How long a bubble of a text stays up before the next is shown (see HelperBehaviorUtil).
 const bubbleSecondsOf = (text: string): number => Math.max(MIN_BUBBLE_MS,
@@ -1602,34 +1608,47 @@ describe("helpers", () => {
         expect(heardBy(claude.requests.at(-1)!.body)).toBe("Cy");
     });
 
-    it("stands still for whoever near it types it a line, wherever it was going, facing them, and goes on a while after "
-        + "they stop", async () => {
-        const home = inFrontOfEntrance(FIRST_HUB_ID, 4);
+    // How far in front of the entrance Mira's home is, and Alice stands (and how far to one side): in earshot of anywhere
+    // Mira wanders, and far enough off that Mira's ways, which keep clear of her (see PLANNED_SPACE), still reach home.
+    const TYPED_HOME_AHEAD = 4;
+    const TYPIST_AHEAD = 8;
+    const TYPIST_SIDE = 2;
+    const TYPIST_FROM_HOME = Math.hypot(TYPIST_AHEAD - TYPED_HOME_AHEAD, TYPIST_SIDE);
+    it.skipIf(!ARRIVES_IN_WALL || MIN_WANDER_SHARE >= 1
+        || TYPIST_FROM_HOME + DEFAULT_WANDER_RADIUS + PATH_END_SLACK > HEARING_DISTANCE
+        || TYPIST_FROM_HOME - VOXEL_CELL_SIZE < PLANNED_SPACE)("stands still for whoever near it types it a line, "
+        + "wherever it was going, facing them, and goes on as soon as they stop, with no stay as after a talk",
+        async () => {
+        const home = inFrontOfEntrance(FIRST_HUB_ID, TYPED_HOME_AHEAD);
         const mira = standNpc(FIRST_HUB_ID, "Mira", home, 0, behaviorPrefs({minIdleTime: 1, maxIdleTime: 1}));
         await live(1);
         const alice = await joinPerson("Alice", "an");
-        await walkIn(alice, 8, 2);
+        await walkIn(alice, TYPIST_AHEAD, TYPIST_SIDE);
         const moves = () => shown.filter(({signalType, signal}) => signalType == "setObjectTransformSignal"
             && signal.objectId == mira).length;
         // Greeted, and then left to wander off once quiet a while, as it soon does.
         await live(STAY_AFTER_TALK_MS / 1000 + 10);
         expect(saidBy(mira)).toEqual([expect.stringMatching(/^Hi Alice, welcome/)]);
         expect(moves()).toBeGreaterThan(0);
+        // Away from home, where it goes to look at nothing (see HelperBehaviorUtil.isDueForSight).
+        const awayFromHome = () => !HelperBehaviorUtil.isSamePlace(helperIn(FIRST_HUB_ID, mira).at, home);
+        await liveUntil(awayFromHome, LONG_WAIT_SECONDS);
+        expect(awayFromHome()).toBe(true);
 
+        await turnToward(alice, helperIn(FIRST_HUB_ID, mira).at);
         await setTyping(alice, true);
         const typedAt = moves();
-        await live(STAY_AFTER_TALK_MS / 1000 + 10);
+        // Past any stay it might have had there, after a talk or a wander.
+        await live(Math.max(STAY_AFTER_TALK_MS, WANDER_STAY_MS[1]) / 1000 + 10);
         expect(moves()).toBe(typedAt);
         expect(helperIn(FIRST_HUB_ID, mira).waitingFor).toBe("Alice");
         expect(offFrom(lastFacingOf(mira), helperIn(FIRST_HUB_ID, mira).at, playerOf(alice.user.id).transform.pos))
             .toBeLessThan(3);
 
-        // Stopped without a word, she is no longer waited on: it stays a while, as after a talk, then goes on.
+        // Stopped without a word, she is no longer waited on, and it heads home at once.
         await setTyping(alice, false);
         expect(helperIn(FIRST_HUB_ID, mira).waitingFor).toBeUndefined();
-        await live(STAY_AFTER_TALK_MS / 1000 - 5);
-        expect(moves()).toBe(typedAt);
-        await live(STAY_AFTER_TALK_MS / 1000);
+        await live(3);
         expect(moves()).toBeGreaterThan(typedAt);
     });
 
@@ -1685,6 +1704,72 @@ describe("helpers", () => {
         await harness.disconnectUser(alice);
         await live(1);
         expect(waitingFor()).toEqual([undefined, undefined]);
+    });
+
+    // (Each way faced lies this far inside or outside an edge, in whole degrees as facings are told.)
+    it.skipIf(!ARRIVES_IN_WALL || WAITING_VIEW_SLACK < 4 || VIEW_DEGREES + WAITING_VIEW_SLACK + 4 > 180
+        || 4 + HEARING_DISTANCE + 2 > MAX_ROOM_Z)("waits on someone typing it a line only while they face it, a little "
+        + "past the edge of their view once it waits, and turns back the way it was put at once when they stop without a "
+        + "word, or turn farther away or walk off though they type on", async () => {
+        const home = inFrontOfEntrance(FIRST_HUB_ID, 4);
+        const mira = standNpc(FIRST_HUB_ID, "Mira", home, 0, behaviorPrefs({wanderRadius: 0}));
+        await live(1);
+        // Beside the way it was put, so that turned to her it is turned well away from that.
+        const way = NpcFacingUtil.getDir(facingPut(0) + 90);
+        const beside = {x: home.x + 3 * way.x, y: home.y, z: home.z + 3 * way.z};
+        const alice = await joinPerson("Alice");
+        await walkIn(alice, 1);
+        await moveTo(alice, beside);
+        expect(across(playerOf(alice.user.id).transform.pos, beside)).toBeLessThan(VOXEL_CELL_SIZE);
+        // Greeted, and long since quiet.
+        await live(STAY_AFTER_TALK_MS / 1000 + 10);
+        expect(saidBy(mira)).toEqual([expect.stringMatching(/^Hi Alice, welcome/)]);
+        const waitingFor = () => helperIn(FIRST_HUB_ID, mira).waitingFor;
+        const turnedToHer = () => offFrom(lastFacingOf(mira), home, playerOf(alice.user.id).transform.pos) < 3;
+        // A floor point to face from where she stands, so many degrees clockwise off the way to Mira.
+        const off = (degrees: number): Vec3 => {
+            const {pos} = playerOf(alice.user.id).transform;
+            const toward = NpcFacingUtil.getDir(degreesToward(pos, home) + degrees);
+            return {x: pos.x + 3 * toward.x, y: home.y, z: pos.z + 3 * toward.z};
+        };
+
+        // Facing past the edge of her view as she begins, she holds nobody; facing Mira, she holds her.
+        await turnToward(alice, off(VIEW_DEGREES + WAITING_VIEW_SLACK / 2));
+        await setTyping(alice, true);
+        expect(waitingFor()).toBeUndefined();
+        await turnToward(alice, home);
+        await live(2);
+        expect(waitingFor()).toBe("Alice");
+        expect(turnedToHer()).toBe(true);
+        // Turned as far the other way, still; farther, no longer, and Mira turns back the way it was put.
+        await turnToward(alice, off(-VIEW_DEGREES - WAITING_VIEW_SLACK / 2));
+        await live(1);
+        expect(waitingFor()).toBe("Alice");
+        await turnToward(alice, off(-VIEW_DEGREES - WAITING_VIEW_SLACK - 4));
+        await live(2);
+        expect(waitingFor()).toBeUndefined();
+        expect(lastFacingOf(mira)).toBe(facingPut(0));
+
+        // Facing it again, she holds it again; stopped without a word, facing it still, no longer, and likewise.
+        await turnToward(alice, home);
+        await live(2);
+        expect(waitingFor()).toBe("Alice");
+        expect(turnedToHer()).toBe(true);
+        await setTyping(alice, false);
+        await live(2);
+        expect(waitingFor()).toBeUndefined();
+        expect(lastFacingOf(mira)).toBe(facingPut(0));
+
+        // Typing again, she holds it again; walked out of its earshot facing it, no longer, and likewise.
+        await setTyping(alice, true);
+        await live(2);
+        expect(waitingFor()).toBe("Alice");
+        expect(turnedToHer()).toBe(true);
+        await moveTo(alice, inFrontOfEntrance(FIRST_HUB_ID, 4 + HEARING_DISTANCE + 1));
+        await turnToward(alice, home);
+        await live(2);
+        expect(waitingFor()).toBeUndefined();
+        expect(lastFacingOf(mira)).toBe(facingPut(0));
     });
 
     it("is heard, called for from anywhere in the room, as the helper the caller faces, though another is nearer",
@@ -2322,7 +2407,10 @@ describe("helpers", () => {
         expect(claude.requests).toEqual([]);
     });
 
-    it("says each reply whole in one bubble, links and all, longer than a person's, and gives it time to be read before "
+    // A reply a sentence longer than a person's message may be, which a helper's must still hold whole.
+    const MORE_WORDS = " It can join right away.";
+    it.skipIf(OBJECT_MESSAGE_MAX_LENGTH + MORE_WORDS.length > NPC_MESSAGE_MAX_LENGTH)(
+        "says each reply whole in one bubble, links and all, longer than a person's, and gives it time to be read before "
         + "the next", async () => {
         const mira = standNpc(FIRST_HUB_ID, "Mira");
         await live(1);
@@ -2333,9 +2421,10 @@ describe("helpers", () => {
         expect(saidBy(mira)).toHaveLength(1);
 
         // Read at the pace of what it shows, its link's label and not its address.
-        const toAlice = "AI agents play here by the same rules as people, and build beside them. If you run one, just give it "
-            + "<link href=\"https://thingspool.net/RobotRooms/skill.md\">the manual</link> and it can join right away.";
-        expect(MessageLinkUtil.getVisibleLength(toAlice)).toBeGreaterThan(OBJECT_MESSAGE_MAX_LENGTH);
+        let toAlice = "AI agents play here by the same rules as people. If you run one, just give it "
+            + "<link href=\"https://thingspool.net/RobotRooms/skill.md\">the manual</link>.";
+        while (MessageLinkUtil.getVisibleLength(toAlice) <= OBJECT_MESSAGE_MAX_LENGTH)
+            toAlice += MORE_WORDS;
         claude.answers.push(toAlice, "Hi to you too!");
         await talk(alice, "can AIs play?");
         await live(ANSWER_SECONDS);
@@ -3834,10 +3923,10 @@ describe("helpers", () => {
 
         // The ways off the way to a pet that it hears nothing from, each tried with a line, beside the three lines more
         // the scene says: all in a breath, so no more than a person's speech budget holds.
-        const UNHEARD_DEGREES = [180, 90, -90, PET_VIEW_DEGREES + 2, -PET_VIEW_DEGREES - 2];
+        const UNHEARD_DEGREES = [180, 90, -90, VIEW_DEGREES + 2, -VIEW_DEGREES - 2];
 
         it.skipIf(USER_BUDGETS.speech.capacity < UNHEARD_DEGREES.length + 3)("has a pet hear only someone who faces it, "
-            + `no more than ${PET_VIEW_DEGREES} degrees off: behind them or off to their side, it hears nothing, its name `
+            + `no more than ${VIEW_DEGREES} degrees off: behind them or off to their side, it hears nothing, its name `
             + "included", async () => {
             const alice = await joinPerson("Alice");
             await walkIn(alice, 4);
@@ -3858,10 +3947,10 @@ describe("helpers", () => {
                 await talk(alice, `Rex, hello ${degrees}`);
             }
             expect(toldOf("petAAAA1")).toEqual([]);
-            await turnToward(alice, off(PET_VIEW_DEGREES - 2));
+            await turnToward(alice, off(VIEW_DEGREES - 2));
             await talk(alice, "hello there");
             expect(toldOf("petAAAA1")).toHaveLength(1);
-            await turnToward(alice, off(-PET_VIEW_DEGREES + 2));
+            await turnToward(alice, off(-VIEW_DEGREES + 2));
             await talk(alice, "Rex, hello");
             expect(toldOf("petAAAA1")).toHaveLength(2);
         });
@@ -3942,8 +4031,10 @@ describe("helpers", () => {
             expect(Math.hypot(at.x - place.x, at.y - place.y, at.z - place.z)).toBeLessThan(0.01);
         });
 
-        it("has the pet that stands waiting on someone typing a line be the one it is for, wherever near them it has got "
-            + "to and whoever else comes in front of them meanwhile, while it still hears them", async () => {
+        // (Its stop past the edge of their view lies this far inside the slack, in whole degrees as facings are told.)
+        it.skipIf(WAITING_VIEW_SLACK < 4)("has the pet that stands waiting on someone typing a line be the one it is for, "
+            + "wherever it has got to a little past the edge of their view, and whoever else comes in front of them "
+            + "meanwhile, while it still hears them", async () => {
             const alice = await joinPerson("Alice");
             const bob = await joinPerson("Bob");
             await walkIn(alice, 4, OWNER_BESIDE);
@@ -3954,6 +4045,13 @@ describe("helpers", () => {
             const rexFloor = byBob(0.6, 0.2);
             standPet(alice, "petAAAA1", "Rex", rexFloor);
             await turnToward(bob, rexFloor);
+            // A point so many shares of how far a pet hears from Bob, so many degrees clockwise off the way he faces.
+            const bobAt = byBob(0, 0);
+            const offBob = (share: number, degrees: number): Vec3 => {
+                const way = NpcFacingUtil.getDir(degreesToward(bobAt, rexFloor) + degrees);
+                return {x: bobAt.x + share * PET_HEARING_DISTANCE * way.x, y: bobAt.y,
+                    z: bobAt.z + share * PET_HEARING_DISTANCE * way.z};
+            };
             shown.length = 0;
             const answeredBy = async (line: string): Promise<string> => {
                 const before = claude.requests.length;
@@ -3965,11 +4063,13 @@ describe("helpers", () => {
             const lastToldTyping = () => shown.filter(({signalType, signal}) => signalType == "petChatSignal"
                 && signal.typing).at(-1)?.signal.objectId;
 
-            // As they type to Rex, it comes to a stop off to their side, and Max comes to stand right in front of them.
+            // As they type to Rex, it comes to a stop a little past the edge of their view, and Max comes to stand right
+            // in front of them.
             await setTyping(bob, true);
             const room = ServerRoomManager.roomRuntimeMemories[FIRST_HUB_ID].room;
             const rex = room.objectById["petAAAA1"];
-            Object.assign(rex.transform.pos, PetBodyUtil.getStandingPos(byBob(0, -0.5)));
+            Object.assign(rex.transform.pos, PetBodyUtil.getStandingPos(offBob(0.6,
+                -VIEW_DEGREES - WAITING_VIEW_SLACK / 2)));
             standPet(alice, "petAAAA2", "Max", byBob(0.3, 0.1));
             await live(2);
             expect(typingToldOf("petAAAA2")).toEqual([]);
@@ -4093,8 +4193,10 @@ describe("helpers", () => {
             expect(saidBy("petAAAA2")).toContain("I live here.");
         });
 
-        it("has a pet the room keeps stand turned to whoever types it a line, for as long as they type and a moment more, "
-            + "shown thinking of nothing", async () => {
+        // (Told again at each of the helpers' ticks, it stands on only while a telling outlasts the time to the next.)
+        it.skipIf(!ARRIVES_IN_WALL || PET_TYPING_WAIT_MS <= TICK_MS)("has a pet the room keeps stand turned to whoever "
+            + "types it a line, for as long as they type, shown thinking of nothing, and go back to what it was at at its "
+            + "next step once they stop without a word", async () => {
             const alice = await joinPerson("Alice");
             await walkIn(alice, 4);
             const room = ServerRoomManager.roomRuntimeMemories[FIRST_HUB_ID].room;
@@ -4120,9 +4222,74 @@ describe("helpers", () => {
             expect(activityOf("petAAAA1")).toBeUndefined();
             expect(claude.requests).toHaveLength(0);
 
+            // Told a moment ago, it lets her go all the same.
             await setTyping(alice, false);
-            await live(Math.ceil(PET_TYPING_WAIT_MS / 1000) + 1);
+            vi.setSystemTime(Date.now() + 200);
+            PetPlayUtil.stepAll(0.2);
             expect(stateOf().action).not.toBe(PetActionEnumMap.Chat);
+
+            // Her line said as she stops, it stands on for its answer.
+            await setTyping(alice, true);
+            await live(TURN_SECONDS);
+            expect(stateOf()).toMatchObject({action: PetActionEnumMap.Chat, targetId: playerOf(alice.user.id).objectId});
+            await sayTyped(alice, "who are you?");
+            vi.setSystemTime(Date.now() + 200);
+            PetPlayUtil.stepAll(0.2);
+            expect(stateOf()).toMatchObject({action: PetActionEnumMap.Chat, targetId: playerOf(alice.user.id).objectId});
+        });
+
+        // (The way she turns lies this far past the edge, in whole degrees as facings are told.)
+        it.skipIf(VIEW_DEGREES + WAITING_VIEW_SLACK + 4 > 180
+            || 6 + PET_HEARING_DISTANCE + PET_WAITING_HEARING_SLACK + 2 > MAX_ROOM_Z)("has a pet the room keeps that "
+            + "stands turned to whoever types it a line go back to what it was at at its next step once they turn away or "
+            + "walk off, though they type on", async () => {
+            const alice = await joinPerson("Alice");
+            await walkIn(alice, 4);
+            const room = ServerRoomManager.roomRuntimeMemories[FIRST_HUB_ID].room;
+            expect(ServerObjectManager.addObjectAsServer(room, ROOM_KEEPER, petSignal(ROOM_KEEPER, "petAAAA1", "Bolt",
+                inFrontOfEntrance(FIRST_HUB_ID, 6), SERVER_PET_TYPE_INDEX))).toBe(true);
+            await live(1);
+            const pet = room.objectById["petAAAA1"];
+            const feet = () => PetBodyUtil.getFeet(pet.transform.pos);
+            const turnedToHer = () => {
+                const state = PetShownStateUtil.getObjectState(pet);
+                return state.action == PetActionEnumMap.Chat && state.targetId == playerOf(alice.user.id).objectId;
+            };
+            // One step of the pets alone, far sooner than a telling stops keeping it.
+            const step = () => {
+                vi.setSystemTime(Date.now() + 200);
+                PetPlayUtil.stepAll(0.2);
+            };
+            await turnToward(alice, feet());
+            await setTyping(alice, true);
+            await live(TURN_SECONDS);
+            expect(turnedToHer()).toBe(true);
+
+            // Turned away from it.
+            const {pos} = playerOf(alice.user.id).transform;
+            const away = NpcFacingUtil.getDir(degreesToward(pos, feet()) + VIEW_DEGREES + WAITING_VIEW_SLACK + 4);
+            await turnToward(alice, {x: pos.x + 3 * away.x, y: feet().y, z: pos.z + 3 * away.z});
+            step();
+            expect(turnedToHer()).toBe(false);
+            // Nor is it told again that she types to it.
+            shown.length = 0;
+            await live(2);
+            expect(typingToldOf("petAAAA1")).toEqual([]);
+            expect(turnedToHer()).toBe(false);
+            // Facing it again, as she types on, she holds it again.
+            await turnToward(alice, feet());
+            await live(2);
+            expect(turnedToHer()).toBe(true);
+            // Walked off past where it hears her, facing it still.
+            await moveTo(alice, inFrontOfEntrance(FIRST_HUB_ID,
+                6 + PET_HEARING_DISTANCE + PET_WAITING_HEARING_SLACK + 1));
+            await turnToward(alice, feet());
+            step();
+            expect(turnedToHer()).toBe(false);
+            shown.length = 0;
+            await live(2);
+            expect(typingToldOf("petAAAA1")).toEqual([]);
+            expect(turnedToHer()).toBe(false);
         });
 
         it("has a pet the room keeps answer by itself, turned to whoever spoke to it", async () => {
@@ -4241,8 +4408,8 @@ describe("helpers", () => {
             expect(PetChatUtil.readLine("=Give me <control name=\"battery\"/> soon")?.text).toBe("Give me soon");
             expect(PetChatUtil.readLine("+")).toBeUndefined();
             expect(PetChatUtil.readLine("   ")).toBeUndefined();
-            const long = PetChatUtil.readLine(`+${"Roll on. ".repeat(20)}`)!;
-            expect(MessageLinkUtil.getVisibleLength(long.text)).toBeLessThanOrEqual(OBJECT_MESSAGE_MAX_LENGTH);
+            const long = PetChatUtil.readLine(`+${"Roll on. ".repeat(PET_MESSAGE_MAX_LENGTH)}`)!;
+            expect(MessageLinkUtil.getVisibleLength(long.text)).toBeLessThanOrEqual(PET_MESSAGE_MAX_LENGTH);
             expect(MessageLinkUtil.getVisibleLength(long.text)).toBeGreaterThan(0);
         });
 

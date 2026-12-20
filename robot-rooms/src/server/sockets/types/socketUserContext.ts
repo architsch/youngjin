@@ -93,11 +93,6 @@ export default class SocketUserContext implements UserContext
     {
     }
 
-    tryUpdateLatestPendingSignalToUser(signalType: string, signalDataUpdateMethod: (signal: EncodableData) => void): boolean
-    {
-        return this.pendingSignalsToUser.updateLatest(signalType, signalDataUpdateMethod);
-    }
-
     clearAllPendingSignalsToUser()
     {
         this.pendingSignalsToUser.clear();

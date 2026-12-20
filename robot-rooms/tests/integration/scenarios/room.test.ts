@@ -1,6 +1,7 @@
 /**
  * Scenario tests: room lifecycle — joining loaded, unloaded and nonexistent rooms, rapid switching,
- * cross-user visibility, per-room state, saving on switch, unloading on last leave, graceful shutdown.
+ * cross-user visibility, per-room state, saving on switch, a step over every room, unloading on last leave,
+ * graceful shutdown.
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { runScenario } from "../helpers/scenarioRunner";
@@ -142,6 +143,32 @@ describe("room scenarios", () => {
                 const flushed = harness.savedPlayerMetadataRecords.find(s => s.userID === users[0].user.id);
                 expect(flushed).toBeDefined();
                 expect(flushed!.playerMetadata["0"]).toBe("from-A");
+            },
+        });
+    });
+
+    it("a step over every room carries on past a room whose step throws, and logs it", async () => {
+        await runScenario({
+            name: "stepRooms past a throw",
+            rooms: [regularRoom("step-A"), regularRoom("step-B")],
+            users: [userAt(10, 10, "step-A"), userAt(20, 20, "step-B")],
+            assertions: () => {
+                const errorSpy = vi.mocked(console.error);
+                errorSpy.mockClear();
+                const stepped: string[] = [];
+                ServerRoomManager.stepRooms("RoomTest.stepAll", memory => {
+                    stepped.push(memory.room.id);
+                    if (stepped.length == 1)
+                        throw new Error("the first room's step failed");
+                });
+
+                expect(stepped).toEqual(Object.keys(ServerRoomManager.roomRuntimeMemories));
+                expect(stepped).toEqual(expect.arrayContaining(["step-A", "step-B"]));
+                expect(errorSpy).toHaveBeenCalledTimes(1);
+                const line = String(errorSpy.mock.calls[0][0]);
+                expect(line).toContain("RoomTest.stepAll");
+                expect(line).toContain(`roomID = ${stepped[0]}`);
+                expect(line).toContain("the first room's step failed");
             },
         });
     });

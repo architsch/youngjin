@@ -7,7 +7,6 @@ import EncodableRawByteNumber from "../../networking/types/encodableRawByteNumbe
 import AddObjectSignal from "./addObjectSignal";
 import { ObjectCategory } from "./objectCategory";
 import { ObjectMetadata } from "./objectMetadata";
-import ObjectTransform from "./objectTransform";
 import ObjectTypeConfigMap from "../maps/objectTypeConfigMap";
 import ObjectGroupVersionMigration, { CURRENT_ERA_VOXEL_GRID_VERSION }
     from "../versionMigration/objectGroupVersionMigration";

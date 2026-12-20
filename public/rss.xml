@@ -4,8 +4,15 @@
 <title>ThingsPool</title>
 <link>https://thingspool.net/library.html</link>
 <description>A collection of essays and thought experiments, which cover a wide range of subjects including computer science, game design, logic, philosophy, and art.</description>
-<lastBuildDate>Sat, 19 Dec 2026 00:00:00 GMT</lastBuildDate>
+<lastBuildDate>Mon, 21 Dec 2026 00:00:00 GMT</lastBuildDate>
 <atom:link href="https://thingspool.net/rss.xml" rel="self" type="application/rss+xml"/>
+<item>
+  <title>Apartment (12.21)</title>
+  <link>https://thingspool.net/devlog-2026/page-13.html</link>
+  <guid isPermaLink="true">https://thingspool.net/devlog-2026/page-13.html</guid>
+  <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+  <description>Robot Rooms, a network of multiplayer sandbox rooms on the web, now has apartment units (real estate) you can rent on a monthly basis!</description>
+</item>
 <item>
   <title>Robot Rooms</title>
   <link>https://thingspool.net/RobotRooms/page.html</link>

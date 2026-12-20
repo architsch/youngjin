@@ -46,17 +46,6 @@ vi.mock("../../../src/client/graphics/types/gizmo/generic/worldSpaceOutlineRect"
     },
 }));
 
-vi.mock("../../../src/client/graphics/types/gizmo/generic/worldSpaceOutlineArrow", () => ({
-    default: class WorldSpaceOutlineArrowStub
-    {
-        addToParent() {}
-        setPosition() {}
-        setVisible() {}
-        faceViewer() {}
-        dispose() {}
-    },
-}));
-
 // Imported by the modules under test; nothing here needs a running game.
 vi.mock("../../../src/client/object/clientObjectManager", () => ({
     default: { getMyPlayer: vi.fn(), getObjectById: vi.fn() },

@@ -15,14 +15,14 @@ const stage = vi.hoisted(() => ({
     // What was done, in order.
     events: [] as string[],
     // What a frame of the running loop does.
-    frame: undefined as (() => void) | undefined,
+    frame: undefined as ((time: number) => void) | undefined,
     compile: async (): Promise<void> => {},
 }));
 
 vi.mock("../../../src/client/graphics/graphicsManager", () => ({
     default: {
         initialize() { stage.events.push("graphics"); },
-        startLoop(frame: () => void) { stage.events.push("loop starts"); stage.frame = frame; },
+        startLoop(frame: (time: number) => void) { stage.events.push("loop starts"); stage.frame = frame; },
         stopLoop() { stage.events.push("loop stops"); stage.frame = undefined; },
         update() { stage.events.push("frame"); },
         precompileSceneShaders() { stage.events.push("compiling"); return stage.compile(); },
@@ -79,10 +79,12 @@ import InstancedMeshGraphics from "../../../src/client/object/components/instanc
 import LabelText from "../../../src/client/object/components/labelText";
 import GameObject from "../../../src/client/object/types/gameObject/gameObject";
 import ClientObjectUtil from "../../../src/client/object/util/clientObjectUtil";
+import { MAX_FRAMES_PER_SECOND } from "../../../src/client/system/clientConstants";
 import { texturePackURLObservable } from "../../../src/client/system/clientObservables";
 import { endClientProcess, ongoingClientProcessExists,
     tryStartClientProcess } from "../../../src/client/system/types/clientProcess";
 import FirstRoomPreparationUtil from "../../../src/client/system/util/firstRoomPreparationUtil";
+import { SCREEN_FRAME_SAMPLE_COUNT } from "../../../src/client/system/util/frameRateCapUtil";
 import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfigMap";
 import EncodableByteString from "../../../src/shared/networking/types/encodableByteString";
 import AddObjectSignal from "../../../src/shared/object/types/addObjectSignal";
@@ -306,8 +308,38 @@ describe("a room on its way onto the screen", () => {
         imageOf(DEFAULT_TEXTURE_PACK_PATH).come();
         await arriving;
         expect(stage.events).not.toContain("frame");
-        stage.frame!();
+        stage.frame!(performance.now());
         expect(stage.events[stage.events.length - 1]).toBe("frame");
+    });
+
+    it("is played and drawn at one frame in three of a screen three times as fast as the frame rate cap", async () => {
+        const arriving = arrive(makeRoom("capped", DEFAULT_TEXTURE_PACK_PATH));
+        await settle();
+        imageOf(DEFAULT_TEXTURE_PACK_PATH).come();
+        await arriving;
+        const timesTheCap = 3;
+        const frameMs = 1000 / (MAX_FRAMES_PER_SECOND * timesTheCap);
+        const framesDrawn = () => stage.events.filter(event => event == "frame").length;
+        // Until the screen's rate has been measured, every frame is drawn (see FrameRateCapUtil).
+        let frame = 0;
+        for (; frame <= SCREEN_FRAME_SAMPLE_COUNT; ++frame)
+            stage.frame!(frame * frameMs);
+        const drawnBefore = framesDrawn();
+        const rounds = 20;
+        for (let i = 0; i < rounds * timesTheCap; ++i, ++frame)
+            stage.frame!(frame * frameMs);
+        expect(framesDrawn() - drawnBefore).toBe(rounds);
+
+        // The next room's first frame is drawn all the same, though it is the screen's next after one drawn.
+        for (let drawn = framesDrawn(); framesDrawn() == drawn; ++frame)
+            stage.frame!(frame * frameMs);
+        const arrivingNext = arrive(makeRoom("next", DEFAULT_TEXTURE_PACK_PATH));
+        await settle();
+        letImagesCome();
+        await arrivingNext;
+        const drawnInFirstRoom = framesDrawn();
+        stage.frame!(frame * frameMs);
+        expect(framesDrawn()).toBe(drawnInFirstRoom + 1);
     });
 
     it("stops being drawn as it is left, and the next is drawn only once it has loaded", async () => {

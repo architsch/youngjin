@@ -25,15 +25,6 @@ const NumUtil =
         return (min <= max) ? [min, max] : null;
     },
     // Returns NULL if there is no gap between the ranges.
-    getGapBetweenRealNumberRanges: (range1: [number, number], range2: [number, number]): [number, number] | null =>
-    {
-        if (range1[1] < range2[0])
-            return [range1[1], range2[0]];
-        if (range2[1] < range1[0])
-            return [range2[1], range1[0]];
-        return null;
-    },
-    // Returns NULL if there is no gap between the ranges.
     getGapBetweenIntegerRanges: (range1: [number, number], range2: [number, number]): [number, number] | null =>
     {
         if (range1[1] < range2[0] - 1)

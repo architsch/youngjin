@@ -6,6 +6,7 @@ import MaterialParams from "../../../shared/graphics/material/types/materialPara
 import InstancedTexturePackMaterialParams from "../../../shared/graphics/material/types/instancedTexturePackMaterialParams";
 import { INSTANCE_COLORED_MATERIAL_IDS } from "../../../shared/system/sharedConstants";
 import GraphicsManager from "../graphicsManager";
+import InstancedMeshRaycastUtil from "../util/instancedMeshRaycastUtil";
 import { MIRRORED_LAYER } from "../../system/clientConstants";
 
 // Over everything but the gizmos that are drawn over the room themselves.
@@ -246,6 +247,8 @@ async function createInstancedMesh(meshId: string, geometryId: string, materialP
 {
     const newMesh = await buildInstancedMesh(geometryId, materialParams, maxNumInstances);
     newMesh.name = meshId;
+    // The same hits as three.js's own finds, far sooner: line-of-sight tests cast through these every frame.
+    newMesh.raycast = (raycaster, intersects) => InstancedMeshRaycastUtil.raycast(newMesh, raycaster, intersects);
     if ((materialParams as InstancedTexturePackMaterialParams).overRoom)
         newMesh.renderOrder = OVER_ROOM_RENDER_ORDER;
     else // The room's own meshes, which a mirror shows (see MirrorReflectionUtil).

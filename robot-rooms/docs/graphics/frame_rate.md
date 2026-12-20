@@ -1,13 +1,16 @@
 # Frame Rate
 
-Reference: @src/client/app.ts , @src/client/graphics/graphicsManager.ts , @src/client/system/util/frameRateReportUtil.ts , @src/server/user/util/frameRateLogUtil.ts , @src/shared/user/types/frameRateReportSignal.ts
+Reference: @src/client/app.ts , @src/client/system/util/frameRateCapUtil.ts , @src/client/graphics/graphicsManager.ts , @src/client/system/util/frameRateReportUtil.ts , @src/server/user/util/frameRateLogUtil.ts , @src/shared/user/types/frameRateReportSignal.ts
 
 The page plays and draws its room in one loop, which starts once a room is loaded and its shaders are compiled (see [materials_and_shaders.md](materials_and_shaders.md#precompiling)) and stops as the room is left.
 
 ## The loop
-- One tick a frame drawn: the room is played, then drawn, up to a capped rate.
+- One tick a frame drawn: the room is played, then drawn, by the time since the last tick.
+- **The rate is capped in whole frames of the screen** (`FrameRateCapUtil`, `MAX_FRAMES_PER_SECOND`): a tick at every Nth, N the most that still gives the cap's rate, so ticks stay evenly apart. A screen under twice the cap is played at its own rate.
+- The screen's rate is measured from the gaps between its frames' times: the mean of the short ones, since a frame the page was too busy for only makes a gap longer. Until it is measured, every frame is a tick.
+- A tick is due by the screen's frames gone by, not by the calls made: after a tick that overran, the frames skipped are not waited out again.
 - A tick's step is capped too, so frames slower than that slow the room down rather than let things leap.
-- The `:debug` chat line shows the frame rate and what a frame draws.
+- The `:debug` chat line shows the frame rate, beside the screen's, and what a frame draws.
 
 ## Adaptive resolution
 - `GraphicsManager` lowers the drawing buffer's resolution when frames come slowly and raises it again, slowly, when they come fast, steered by the smoothed frame time within a band so it settles instead of oscillating.

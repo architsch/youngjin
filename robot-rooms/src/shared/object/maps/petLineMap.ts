@@ -1,4 +1,4 @@
-import { OBJECT_MESSAGE_MAX_LENGTH } from "../../system/sharedConstants";
+import { PET_MESSAGE_MAX_LENGTH } from "../../system/sharedConstants";
 import { PetCue } from "../types/petCue";
 import { PetEditKind } from "../types/petEditKind";
 import PetLine from "../types/petLine";
@@ -238,7 +238,7 @@ function pickFresh(pool: string, fits: boolean[]): number | undefined
 
 function fitOrKeep(text: string, varied: string): string
 {
-    return (MessageLinkUtil.getVisibleLength(varied) <= OBJECT_MESSAGE_MAX_LENGTH) ? varied : text;
+    return (MessageLinkUtil.getVisibleLength(varied) <= PET_MESSAGE_MAX_LENGTH) ? varied : text;
 }
 
 function pickOne<T>(items: T[]): T

@@ -34,7 +34,6 @@ const mat4Temp: THREE.Matrix4 = new THREE.Matrix4();
 const vec3Temp: THREE.Vector3 = new THREE.Vector3();
 const axisX = new THREE.Vector3(1, 0, 0);
 const axisY = new THREE.Vector3(0, 1, 0);
-const axisZ = new THREE.Vector3(0, 0, 1);
 
 function makeGeometry(): THREE.BufferGeometry
 {
@@ -111,12 +110,6 @@ function translate(numRecentlyAddedVerticesToTransform: number, x: number, y: nu
 function rotate(numRecentlyAddedVerticesToTransform: number, axis: THREE.Vector3, angleInDeg: number)
 {
     mat4Temp.makeRotationAxis(axis, angleInDeg * 0.01745329);
-    transformVertices(numRecentlyAddedVerticesToTransform);
-}
-
-function scale(numRecentlyAddedVerticesToTransform: number, x: number, y: number, z: number)
-{
-    mat4Temp.makeScale(x, y, z);
     transformVertices(numRecentlyAddedVerticesToTransform);
 }
 

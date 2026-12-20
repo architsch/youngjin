@@ -11,7 +11,6 @@ import VoxelGameObject from "../types/gameObject/voxelGameObject";
 
 const playerTypeIndex = ObjectTypeConfigMap.getIndexByType("Player");
 const voxelTypeIndex = ObjectTypeConfigMap.getIndexByType("Voxel");
-const doorTypeIndex = ObjectTypeConfigMap.getIndexByType("Door");
 
 const ClientObjectUtil =
 {

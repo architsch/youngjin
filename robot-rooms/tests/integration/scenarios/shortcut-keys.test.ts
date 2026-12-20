@@ -1,7 +1,7 @@
 /**
- * Scenario tests: shortcut keys (see ShortcutKeyUtil, KeyPressUtil) — which keydown presses one, on
- * layouts that type no Latin letters too; the control a press goes to; the open panels that keep the
- * selection tools' key from them (see ClosablePanelUtil); the way a movement key points; the chords that
+ * Scenario tests: shortcut keys (see ShortcutKeyUtil, KeyPressUtil) — which keydown presses one, never a
+ * letter's; the control a press goes to; the open panels that keep the
+ * selection tools' key from them (see ClosablePanelUtil); the way a movement key points, and which walk; the chords that
  * undo and redo; and Backspace standing in for Escape everywhere but in a text field. Focus is read
  * through stand-ins for the DOM's own classes.
  */
@@ -37,23 +37,11 @@ describe("the shortcut key a keydown presses", () => {
         expect(ShortcutKeyUtil.fromKeyDown(keyDown("Delete", "NumpadDecimal"))).toBe("Delete");
     });
 
-    it("is M by the letter typed, in either case", () => {
-        expect(ShortcutKeyUtil.fromKeyDown(keyDown("m", "KeyM"))).toBe("M");
-        expect(ShortcutKeyUtil.fromKeyDown(keyDown("M", "KeyM", {shiftKey: true}))).toBe("M");
-        // AZERTY keeps its M where QWERTY has the semicolon, and a comma where QWERTY has M.
-        expect(ShortcutKeyUtil.fromKeyDown(keyDown("m", "Semicolon"))).toBe("M");
-        expect(ShortcutKeyUtil.fromKeyDown(keyDown(",", "KeyM"))).toBeUndefined();
-    });
-
-    it("is M by the key's place on a layout that types no Latin letters", () => {
-        for (const typed of ["ㅡ", "ь", "μ", "צ"])
-            expect(ShortcutKeyUtil.fromKeyDown(keyDown(typed, "KeyM"))).toBe("M");
-        expect(ShortcutKeyUtil.fromKeyDown(keyDown("ㅜ", "KeyN"))).toBeUndefined();
-    });
-
-    it("is none for any other key", () => {
-        for (const key of ["a", "n", " ", "Escape", "Backspace", "Tab", "Shift", "ArrowUp"])
+    it("is none for any other key, a letter's above all, which the chat's field may be typing", () => {
+        for (const key of ["a", "m", "n", " ", "Escape", "Backspace", "Tab", "Shift", "ArrowUp"])
             expect(ShortcutKeyUtil.fromKeyDown(keyDown(key))).toBeUndefined();
+        for (const typed of ["m", "M", "ㅡ", "ь"])
+            expect(ShortcutKeyUtil.fromKeyDown(keyDown(typed, "KeyM"))).toBeUndefined();
     });
 
     it("is none for a keydown that names no key, as a browser's autofill fires", () => {
@@ -65,7 +53,7 @@ describe("the shortcut key a keydown presses", () => {
     it("is none for a held key repeating, a chord, or a key an IME is composing with", () => {
         for (const more of NOT_PLAIN)
         {
-            for (const [key, code] of [["Enter", "Enter"], ["Delete", "Delete"], ["m", "KeyM"]])
+            for (const [key, code] of [["Enter", "Enter"], ["Delete", "Delete"]])
                 expect(ShortcutKeyUtil.fromKeyDown(keyDown(key, code, more))).toBeUndefined();
         }
     });
@@ -92,15 +80,18 @@ describe("the control a shortcut key's press goes to", () => {
     it("is never a control of another key", () => {
         const clicked: string[] = [];
         const remove = ShortcutKeyUtil.register("Delete", () => clicked.push("remove"));
-        const mode = ShortcutKeyUtil.register("M", () => clicked.push("mode"));
 
         ShortcutKeyUtil.press("Enter");
         expect(clicked).toEqual([]);
+
+        const answer = ShortcutKeyUtil.register("Enter", () => clicked.push("answer"));
         ShortcutKeyUtil.press("Delete");
         expect(clicked).toEqual(["remove"]);
+        ShortcutKeyUtil.press("Enter");
+        expect(clicked).toEqual(["remove", "answer"]);
 
         ShortcutKeyUtil.unregister(remove);
-        ShortcutKeyUtil.unregister(mode);
+        ShortcutKeyUtil.unregister(answer);
     });
 });
 
@@ -160,6 +151,14 @@ describe("the way a movement key points", () => {
         for (const [key, code] of [["m", "KeyM"], ["Enter", "Enter"], [" ", "Space"], ["Delete", "Delete"]])
             expect(KeyPressUtil.getDirection(keyDown(key, code))).toBeUndefined();
         expect(KeyPressUtil.getDirection({} as KeyboardEvent)).toBeUndefined();
+    });
+
+    it("walks only for an arrow, W, A, S and D being letters, which the chat's field types", () => {
+        for (const code of ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"])
+            expect(KeyPressUtil.isArrow(keyDown(code))).toBe(true);
+        for (const [key, code] of [["w", "KeyW"], ["a", "KeyA"], ["s", "KeyS"], ["d", "KeyD"], ["z", "KeyW"]])
+            expect(KeyPressUtil.isArrow(keyDown(key, code))).toBe(false);
+        expect(KeyPressUtil.isArrow({} as KeyboardEvent)).toBe(false);
     });
 });
 
