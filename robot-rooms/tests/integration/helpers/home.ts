@@ -11,9 +11,13 @@ import ZoneRentState from "../../../src/shared/object/types/zoneRentState";
 import ZoneRentStateUtil from "../../../src/shared/object/util/zoneRentStateUtil";
 import Vec3 from "../../../src/shared/math/types/vec3";
 import Room from "../../../src/shared/room/types/room";
-import { DEFAULT_HOME_RENT_DOLLARS } from "../../../src/shared/system/sharedConstants";
+import { DEFAULT_HOME_RENT_DOLLARS, HOME_RENT_EXTENSION_INTERVAL_MS, HOME_RENT_PERIOD_MS }
+    from "../../../src/shared/system/sharedConstants";
 import { restrictedZonesChangedObservable } from "../../../src/shared/system/sharedObservables";
 import { makeZoneSignal, NO_ONE, ZoneBlocks } from "./restrictedZone";
+
+/** Whether a rent can be extended at all while it runs: where none can, the scenes of extending one are skipped. */
+export const RENT_IS_EXTENDABLE = HOME_RENT_EXTENSION_INTERVAL_MS < HOME_RENT_PERIOD_MS;
 
 let numKiosksMade = 0;
 
@@ -27,21 +31,16 @@ export function addHomeZone(room: Room, zoneName: string, blocks: ZoneBlocks, us
     return zone;
 }
 
-/**
- * A kiosk as an admin would put it up, not yet in any room: for rent at the default fee, unless it says otherwise. A rent
- * it is given was paid at its fee, unless it says otherwise.
- */
+/** A kiosk as an admin would put it up, not yet in any room: for rent at the default fee, unless it says otherwise. */
 export function makeKiosk(roomID: string, state: Partial<ZoneRentState>,
     {objectId = `kiosk-${++numKiosksMade}`, pos = {x: 16, y: 2, z: 16}, dir = {x: 0, y: 0, z: 1}, sourceUserID = "admin",
         sourceUserName = "Admin"}: {objectId?: string, pos?: Vec3, dir?: Vec3, sourceUserID?: string,
         sourceUserName?: string} = {}): AddObjectSignal
 {
-    const {paidFee, ...given} = state;
-    const terms = {zoneName: "", monthlyFee: DEFAULT_HOME_RENT_DOLLARS, renterUserName: "", rentEndTime: 0, ...given};
     return new AddObjectSignal(roomID, sourceUserID, sourceUserName, ObjectTypeConfigMap.getIndexByType("ZoneRent"),
         objectId, new ObjectTransform({...pos}, {...dir}, {x: 1.5, y: 1, z: 1}),
-        {[ObjectMetadataKeyEnumMap.ZoneRent]: new EncodableByteString(ZoneRentStateUtil.encode({...terms,
-            paidFee: paidFee ?? ((terms.renterUserName.length > 0) ? terms.monthlyFee : 0)}))});
+        {[ObjectMetadataKeyEnumMap.ZoneRent]: new EncodableByteString(ZoneRentStateUtil.encode({zoneName: "",
+            monthlyFee: DEFAULT_HOME_RENT_DOLLARS, renterUserName: "", rentEndTime: 0, ...state}))});
 }
 
 /** Puts such a kiosk straight into a room. */

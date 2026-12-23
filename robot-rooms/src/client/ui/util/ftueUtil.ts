@@ -6,7 +6,11 @@ import { RoomTypeEnumMap } from "../../../shared/room/types/roomType";
 import { MINUTE_IN_MS } from "../../../shared/system/sharedConstants";
 import App from "../../app";
 import SocketsClient from "../../networking/client/socketsClient";
-import { screenCoachMarksObservable } from "../../system/clientObservables";
+import { chatLineObservable, chatTypingObservable, screenCoachMarksObservable } from "../../system/clientObservables";
+import ChatFocusUtil from "./chatFocusUtil";
+
+const LISTENER_KEY = "ftueUtil";
+export const ENTER_KEY_COACH_MARK_DURATION_MS = 5_000;
 
 const FTUEUtil =
 {
@@ -53,6 +57,15 @@ const FTUEUtil =
             MINUTE_IN_MS, 2 * MINUTE_IN_MS);
         showCoachMarkLater(FTUEElementCodeEnumMap.OwnIdentity, "userIdentityButton", "Customize Yourself",
             3 * MINUTE_IN_MS, 2 * MINUTE_IN_MS);
+        // Typed, pasted or spoken (see ChatTypingUtil).
+        chatTypingObservable.addListener(LISTENER_KEY, typing => {
+            if (typing)
+                tryShowEnterKeyCoachMark();
+        });
+        chatLineObservable.addListener(LISTENER_KEY, line => {
+            if (line.userID == App.getUser().id)
+                FTUEUtil.hideCoachMark(FTUEElementCodeEnumMap.SendByEnterKey);
+        });
     },
 }
 
@@ -65,6 +78,19 @@ function showCoachMarkLater(ftueElementCode: FTUEElementCode, targetElementId: s
         FTUEUtil.tryShowCoachMark(ftueElementCode, targetElementId, text);
         setTimeout(() => FTUEUtil.hideCoachMark(ftueElementCode), durationMs);
     }, delayMs);
+}
+
+// Not on a touch screen, whose own keyboard shows the key that sends. Recorded as it shows, so that it shows only once,
+// whatever the user does then.
+function tryShowEnterKeyCoachMark(): void
+{
+    const ftueElementCode = FTUEElementCodeEnumMap.SendByEnterKey;
+    if (!ChatFocusUtil.keepsFocus() || FTUEUtil.hasFTUEElement(ftueElementCode))
+        return;
+    FTUEUtil.tryAddFTUEElement(ftueElementCode);
+    screenCoachMarksObservable.change(coachMarks => [...coachMarks,
+        {ftueElementCode, targetElementId: "chatTextInput", text: "You can press the **Enter** key to send"}]);
+    setTimeout(() => FTUEUtil.hideCoachMark(ftueElementCode), ENTER_KEY_COACH_MARK_DURATION_MS);
 }
 
 export default FTUEUtil;

@@ -21,10 +21,6 @@ import UserContext from "../../sockets/types/userContext";
 import ServerObjectManager from "../serverObjectManager";
 import HomeRent from "../types/homeRent";
 
-// How long ago the price a user was shown may have been right: an extension's goes up with time (see HomeUtil.getPrice),
-// and their asking takes a while to arrive.
-export const SHOWN_PRICE_MAX_AGE_MS = 10000;
-
 // What a user's row keeps once they rent no home, as a new row does.
 const NO_HOME_RENT: HomeRent = {roomID: "", zoneName: "", rentEndTime: 0};
 
@@ -33,8 +29,7 @@ let lastAnswer: Promise<void> = Promise.resolve();
 
 // The server's part in homes (see HomeUtil): who rents each, and until when, which is the server's alone to say. A rent is
 // paid for in the user's row, which keeps it with the dollars it cost (see DBHomeRentUtil), and held by the home's kiosk,
-// which everyone reads it off, whoever may build in the home included (see RestrictedZoneUtil), with the fee it was paid
-// at, which it is paid back at if its renter ends it early.
+// which everyone reads it off, whoever may build in the home included (see RestrictedZoneUtil).
 const HomeRentServerUtil =
 {
     // A user's asking to rent a home, or to extend their rent of it (see RentHomeSignal), and the answer. One at a time,
@@ -49,26 +44,21 @@ const HomeRentServerUtil =
     {
         return answerInTurn(ctx, signal.objectId, () => terminateRent(ctx, signal));
     },
-    // Has the kiosks of a room say what a user last paid for: the home's may have been put up anew, or the server may have
+    // Has the kiosks of a room say what a user's row holds: the home's may have been put up anew, or the server may have
     // stopped before the room was stored. Not if someone else rents it by now. One that names them for any other rent (a
     // home given up since, which an undo brought back) is let go: their row says what they rent. (Asked as they come into
-    // the room.) paidFee: the fee a rent just paid for was paid at; else a kiosk keeps the one it has for their rent, or
-    // takes what it asks.
-    showPaidRent: (ctx: UserContext, room: Room, paidFee?: number): void =>
+    // the room.)
+    showPaidRent: (ctx: UserContext, room: Room): void =>
     {
         const rent = ctx.homeRent;
         if (rent == undefined)
             return;
         const kiosk = findKioskOfPaidHome(room, ctx);
         for (const outdated of HomeUtil.getKiosksRentedBy(room, ctx.user.userName).filter(other => other != kiosk))
-            setRent(room, outdated, "", 0, 0);
-        if (kiosk == undefined)
+            setRent(room, outdated, "", 0);
+        if (kiosk == undefined || ZoneRentStateUtil.getObjectState(kiosk).rentEndTime >= rent.rentEndTime)
             return;
-        const shown = ZoneRentStateUtil.getObjectState(kiosk);
-        if (shown.rentEndTime >= rent.rentEndTime)
-            return;
-        setRent(room, kiosk, ctx.user.userName, rent.rentEndTime,
-            paidFee ?? ((shown.renterUserName == ctx.user.userName) ? shown.paidFee : shown.monthlyFee));
+        setRent(room, kiosk, ctx.user.userName, rent.rentEndTime);
         // Stored with the next round of saves, rather than once the room is due one.
         ServerRoomManager.roomRuntimeMemories[room.id].lastSavedTimeInMillis = 0;
     },
@@ -81,7 +71,7 @@ const HomeRentServerUtil =
         {
             const {renterUserName, rentEndTime} = ZoneRentStateUtil.getObjectState(kiosk);
             if (renterUserName.length > 0 && (rentEndTime <= now || HomeUtil.findRentKeeper(room, kiosk) != kiosk))
-                setRent(room, kiosk, "", 0, 0);
+                setRent(room, kiosk, "", 0);
         }
     },
     endAllExpiredRents: (): void =>
@@ -98,11 +88,11 @@ const HomeRentServerUtil =
     // Each goes to a kiosk of the home it was of, if there is one left, and none of them says so already.
     giveBackRents: (room: Room, rents: ZoneRentState[]): void =>
     {
-        for (const {zoneName, renterUserName, rentEndTime, paidFee} of rents)
+        for (const {zoneName, renterUserName, rentEndTime} of rents)
         {
             const kiosk = findKiosk(room, zoneName);
             if (kiosk != undefined && HomeUtil.getStatus(room, kiosk).rentEndTime < rentEndTime)
-                setRent(room, kiosk, renterUserName, rentEndTime, paidFee);
+                setRent(room, kiosk, renterUserName, rentEndTime);
         }
     },
     // As an object is taken out of a room: the rent a kiosk kept goes on at another of its home. With the last one, the
@@ -125,8 +115,8 @@ function answerInTurn(ctx: UserContext, objectId: string, ask: () => Promise<[Ho
     return answer;
 }
 
-// Rents the home a kiosk names to a user, or extends their rent of it: until a whole period from now, either way. How it
-// ended, and what it cost them.
+// Rents the home a kiosk names to a user, or extends their rent of it, for nothing: until a whole period from now, either
+// way. How it ended, and what it cost them.
 async function rentHome(ctx: UserContext, signal: RentHomeSignal): Promise<[HomeRentOutcome, number]>
 {
     const {Rented, Unavailable, RentsAnother, TooFewDollars, PriceChanged, Failed} = HomeRentOutcomeEnumMap;
@@ -143,43 +133,39 @@ async function rentHome(ctx: UserContext, signal: RentHomeSignal): Promise<[Home
     }
     HomeRentServerUtil.showPaidRent(ctx, room);
 
-    const {zoneName, exists, monthlyFee, renterUserName, rentEndTime, paidFee} = HomeUtil.getStatus(room, kiosk);
-    const theirs = renterUserName == ctx.user.userName;
-    if (!exists || (renterUserName.length > 0 && !theirs))
-        return [Unavailable, 0];
-    if (rentsElsewhere || (!theirs && HomeUtil.getKiosksRentedBy(room, ctx.user.userName).length > 0))
-        return [RentsAnother, 0];
-
     const now = Date.now();
-    if (signal.dollars < HomeUtil.getPrice(monthlyFee, rentEndTime, now - SHOWN_PRICE_MAX_AGE_MS))
+    const status = HomeUtil.getStatus(room, kiosk);
+    const offer = HomeUtil.getOffer(status, ctx.user, now);
+    if (offer == "none")
+        return [Unavailable, 0];
+    if (rentsElsewhere || (offer == "rent" && HomeUtil.getKiosksRentedBy(room, ctx.user.userName).length > 0))
+        return [RentsAnother, 0];
+    const price = HomeUtil.getPrice(status, offer);
+    if (signal.dollars < price)
         return [PriceChanged, 0];
-    const price = Math.min(signal.dollars, HomeUtil.getPrice(monthlyFee, rentEndTime, now));
-    // Theirs already, with nothing to extend yet (see HomeUtil.getOffer).
-    if (price < 1)
-        return [Rented, 0];
 
     // Taken at once, so that nothing else is bought with them meanwhile.
     if (!ServerInventoryManager.spendDollars(ctx, price, false))
         return [TooFewDollars, 0];
-    const homeRent = {roomID: room.id, zoneName, rentEndTime: now + HOME_RENT_PERIOD_MS};
+    const homeRent = {roomID: room.id, zoneName: status.zoneName, rentEndTime: now + HOME_RENT_PERIOD_MS};
     if (!await DBHomeRentUtil.saveRent(ctx.user.id, homeRent, -price, ctx.homeRent))
     {
         ServerInventoryManager.addItem(ctx, InventoryItemTypeEnumMap.Dollar, price, false);
         return [Failed, 0];
     }
     ctx.homeRent = homeRent;
-    LogUtil.log("A home was rented", {userID: ctx.user.id, homeRent, price}, "low", "info");
+    LogUtil.log((offer == "rent") ? "A home was rented" : "A home's rent was extended",
+        {userID: ctx.user.id, homeRent, price}, "low", "info");
 
-    // The room may have emptied and gone meanwhile, and be read again since: it is shown as they come back into it. An
-    // extension keeps the fee the rent was paid at; a new rent was paid a whole period's fee.
+    // The room may have emptied and gone meanwhile, and be read again since: it is shown as they come back into it.
     const roomNow = ServerRoomManager.roomRuntimeMemories[room.id]?.room;
     if (roomNow != undefined)
-        HomeRentServerUtil.showPaidRent(ctx, roomNow, theirs ? paidFee : price);
+        HomeRentServerUtil.showPaidRent(ctx, roomNow);
     return [Rented, price];
 }
 
-// Ends a user's rent of the home a kiosk names, at once, and pays back what is left of it (see HomeUtil.getRefund): how
-// it ended, and what they got back. Only the rent their row says they paid for, so that none is paid back twice.
+// Ends a user's rent of the home a kiosk names, at once, with nothing paid back for what was left of it. Only the rent
+// their row holds.
 async function terminateRent(ctx: UserContext, signal: TerminateRentSignal): Promise<[HomeRentOutcome, number]>
 {
     const {Terminated, Unavailable, Failed} = HomeRentOutcomeEnumMap;
@@ -190,21 +176,20 @@ async function terminateRent(ctx: UserContext, signal: TerminateRentSignal): Pro
         return [Unavailable, 0];
     HomeRentServerUtil.showPaidRent(ctx, room);
 
-    const {renterUserName, rentEndTime, paidFee} = HomeUtil.getStatus(room, kiosk);
+    const {renterUserName, rentEndTime} = HomeUtil.getStatus(room, kiosk);
     const rent = ctx.homeRent;
     if (renterUserName != ctx.user.userName || rent == undefined || rent.roomID != room.id
         || rent.rentEndTime != rentEndTime)
     {
         return [Unavailable, 0];
     }
-    const refund = HomeUtil.getRefund(paidFee, rentEndTime, Date.now());
 
     // Ended at once, so that nothing is built in it meanwhile, and put back if that can't be written.
     const ended = HomeUtil.getKiosksOfHome(room, kiosk).map(other => ({objectId: other.objectId,
         ...ZoneRentStateUtil.getObjectState(other)})).filter(state => state.renterUserName == ctx.user.userName);
     for (const {objectId} of ended)
-        setRent(room, room.objectById[objectId], "", 0, 0);
-    if (!await DBHomeRentUtil.saveRent(ctx.user.id, NO_HOME_RENT, refund, rent))
+        setRent(room, room.objectById[objectId], "", 0);
+    if (!await DBHomeRentUtil.saveRent(ctx.user.id, NO_HOME_RENT, 0, rent))
     {
         // In the room as it is now, which may have been stored and read again meanwhile.
         const roomNow = ServerRoomManager.roomRuntimeMemories[room.id]?.room;
@@ -214,20 +199,19 @@ async function terminateRent(ctx: UserContext, signal: TerminateRentSignal): Pro
             if (roomNow != undefined && kioskNow != undefined
                 && ZoneRentStateUtil.getObjectState(kioskNow).renterUserName.length == 0)
             {
-                setRent(roomNow, kioskNow, state.renterUserName, state.rentEndTime, state.paidFee);
+                setRent(roomNow, kioskNow, state.renterUserName, state.rentEndTime);
             }
         }
         return [Failed, 0];
     }
     ctx.homeRent = NO_HOME_RENT;
-    ServerInventoryManager.addItem(ctx, InventoryItemTypeEnumMap.Dollar, refund, false);
-    LogUtil.log("A home's rent was ended", {userID: ctx.user.id, homeRent: rent, refund}, "low", "info");
+    LogUtil.log("A home's rent was ended", {userID: ctx.user.id, homeRent: rent}, "low", "info");
 
     // Stored with the next round of saves, so that a restart doesn't bring the rent back.
     const roomNow = ServerRoomManager.roomRuntimeMemories[room.id];
     if (roomNow != undefined)
         roomNow.lastSavedTimeInMillis = 0;
-    return [Terminated, refund];
+    return [Terminated, 0];
 }
 
 // The room a user asks at a kiosk of, if they are in it.
@@ -274,10 +258,10 @@ function findKiosk(room: Room, zoneName: string): AddObjectSignal | undefined
 }
 
 // Nobody's, for no name.
-function setRent(room: Room, kiosk: AddObjectSignal, renterUserName: string, rentEndTime: number, paidFee: number): void
+function setRent(room: Room, kiosk: AddObjectSignal, renterUserName: string, rentEndTime: number): void
 {
     ServerObjectManager.setObjectMetadataAsServer(room, kiosk, ObjectMetadataKeyEnumMap.ZoneRent,
-        ZoneRentStateUtil.encodeRent(renterUserName, rentEndTime, paidFee));
+        ZoneRentStateUtil.encodeRent(renterUserName, rentEndTime));
 }
 
 export default HomeRentServerUtil;

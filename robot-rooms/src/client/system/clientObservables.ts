@@ -90,6 +90,10 @@ export const petInjectedObservable = new Observable<{injection: number, position
 // what. Never peek() it: it holds the last line.
 export const chatLineObservable = new Observable<{userID: string, text: string}>();
 
+// Fires as a helper's or a pet's answer to a line of the user's own comes up in its bubble (see SpeechBubble): with the
+// object that says it, by id. Never peek() it.
+export const answerShownObservable = new Observable<string>();
+
 // A pet striking the one it attacks: where the two meet (see PetGameObject).
 export const petStrikeObservable = new Observable<{position: Vec3}>();
 

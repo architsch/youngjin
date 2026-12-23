@@ -1,22 +1,21 @@
 /**
- * Integration tests: how a helper wanders and chats wherever it is played (HelperBehaviorUtil), driven directly over a
- * grid built for each case, with whoever plays it stood in for: where it wanders to (only where it can walk to, on the
- * floor of home unless it may climb), home after each place or on from place to place, how long it idles between, what
- * it does when kept from where it is going, how it passes other helpers, two helpers chatting in turn, where it goes to
- * look at something, and when, how it stands waiting on someone typing it a line, and what an answer of its own sets
- * it about for a while (going somewhere, leading or following someone, going up to someone, keeping away, hopping,
- * running about).
+ * Integration tests: how a helper wanders wherever it is played (HelperBehaviorUtil), driven directly over a grid built
+ * for each case, with whoever plays it stood in for: where it wanders to (only where it can walk to, on the floor of
+ * home unless it may climb), home after each place or on from place to place, how long it idles between, what it does
+ * when kept from where it is going, how it passes other helpers, how it stands waiting on someone typing it a line, whom
+ * a player talks with instead of any helper or pet (FacedPlayerUtil), and what an answer of its own sets it about for a
+ * while (going somewhere, leading or following someone, going up to someone, keeping away, hopping, running about).
  */
 import { describe, it, expect } from "vitest";
 import { evenDraws, holdDraw, seedRandom } from "../helpers/randomDraws";
-import HelperBehaviorUtil, { APPROACH_FROM, ARRIVED_WITHIN, AVOID_DISTANCE, AVOID_KEEP, BLOCKED_GIVE_UP_MS, BUBBLE_CLEARED_AFTER_MS,
-    BUBBLE_MS_PER_CHAR, BUBBLE_NOTICE_MS, FACE_GAP, FIRST_SMALL_TALK_MS, FOLLOW_EXCUSES, FOLLOW_SLACK, FOLLOW_SPEED,
+import HelperBehaviorUtil, { APPROACH_FROM, ARRIVED_WITHIN, AVOID_DISTANCE, AVOID_KEEP, BLOCKED_GIVE_UP_MS,
+    BUBBLE_MS_PER_CHAR, BUBBLE_NOTICE_MS, FACE_GAP, FOLLOW_EXCUSES, FOLLOW_SLACK, FOLLOW_SPEED,
     HEARING_DISTANCE,
     HELPER_SPACE, HOP_HEIGHT, HOP_MS, JOIN_DISTANCE, KEPT_FROM_HELPER, KEPT_FROM_PERSON, LEAD_ARRIVALS,
     LEAD_CALL_INTERVAL_MS, LEAD_CALLS, LEAD_GLANCE_INTERVAL_MS, LEAD_RESUME_DISTANCE, LEAD_SPEED, LEAD_WAIT_DISTANCE,
     MAX_ASIDE_LANES, MIN_BUBBLE_MS, MIN_WANDER_SHARE, MOST_FAILED_PLANS, MOST_VIEW_DEGREES_OFF, PERSONAL_SPACE, PLANNED_SPACE,
     REPICK_DISTANCE, RUN_RADIUS,
-    RUN_SPEED, SAME_FLOOR_HEIGHT, SMALL_TALK_DISTANCE, SMALL_TALK_INTERVAL_MS, STAY_AFTER_TALK_MS, TASK_AFTER_MS,
+    RUN_SPEED, SAME_FLOOR_HEIGHT, TASK_AFTER_MS,
     TASK_HOPS, TASK_MS, TASK_PLAN_INTERVAL_MS, TASK_QUIET_MS, VIEW_DISTANCE, VIEW_DISTANCE_PER_SIZE, VISIT_REPLIES, WALK_SPEED,
     WANDER_STAY_MS } from "../../../src/shared/object/util/helperBehaviorUtil";
 import ChatTask from "../../../src/shared/object/types/chatTask";
@@ -28,18 +27,19 @@ import BehaviorPrefs from "../../../src/shared/object/types/behaviorPrefs";
 import HelperBehavior from "../../../src/shared/object/types/helperBehavior";
 import HelperSurroundings from "../../../src/shared/object/types/helperSurroundings";
 import AddObjectSignal from "../../../src/shared/object/types/addObjectSignal";
-import { CannonPhaseEnumMap } from "../../../src/shared/object/types/cannonPhase";
-import CannonState from "../../../src/shared/object/types/cannonState";
-import CannonStateUtil from "../../../src/shared/object/util/cannonStateUtil";
 import ObjectTransform from "../../../src/shared/object/types/objectTransform";
 import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfigMap";
 import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
+import { SpeakerActivity, SpeakerActivityEnumMap } from "../../../src/shared/object/types/speakerActivity";
 import { PLAYER_HEIGHT,
     PLAYER_RADIUS_XZ } from "../../../src/shared/object/types/objectTypeConfig/playerObjectTypeConfig";
 import EncodableByteString from "../../../src/shared/networking/types/encodableByteString";
 import VoxelGrid from "../../../src/shared/voxel/types/voxelGrid";
 import Voxel from "../../../src/shared/voxel/types/voxel";
 import VoxelPathUtil from "../../../src/shared/voxel/util/voxelPathUtil";
+import AdminPrefsUtil from "../../../src/shared/object/util/adminPrefsUtil";
+import FacedPlayerUtil, { FACED_PLAYER_DEGREES,
+    FACED_PLAYER_DISTANCE } from "../../../src/shared/object/util/facedPlayerUtil";
 import NpcFacingUtil, { VIEW_DEGREES, WAITING_VIEW_SLACK } from "../../../src/shared/object/util/npcFacingUtil";
 import Vec3 from "../../../src/shared/math/types/vec3";
 import { MAX_ROOM_X, MAX_ROOM_Z, NUM_VOXEL_COLS, VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
@@ -658,167 +658,6 @@ describe("how a helper wanders", () => {
     });
 });
 
-describe("helpers chatting", () => {
-    const LINES = [{by: 0, text: "Hey Bo! Why did the block go to school?"}, {by: 1, text: "To build is to think."},
-        {by: 0, text: "Ha! I'll steal that one."}];
-    // Someone far off, so that someone is about to see them.
-    const SOMEONE: Vec3[] = [{x: 4, y: 0, z: 4}];
-
-    // Two helpers a few steps apart on an open floor, each free to chat.
-    function twoHelpers(): {a: HelperBehavior, b: HelperBehavior, voxels: Voxel[]}
-    {
-        const a = helperAt({x: 15, y: 0, z: 16}, {wanderRadius: 6});
-        const b = helperAt({x: 18, y: 0, z: 16}, {wanderRadius: 6});
-        a.nextSmallTalkAt = b.nextSmallTalkAt = 0;
-        return {a, b, voxels: openGrid()};
-    }
-
-    it("finds two to chat only near each other on one floor, in sight, not lately talking with someone, and not again "
-        + "too soon", () => {
-        const {a, b, voxels} = twoHelpers();
-        const now = 100_000;
-        expect(HelperBehaviorUtil.findSmallTalkPair([a, b], voxels, now)).toEqual([a, b]);
-
-        // Farther apart.
-        b.at = {x: a.at.x + SMALL_TALK_DISTANCE + 1, y: 0, z: 16};
-        expect(HelperBehaviorUtil.findSmallTalkPair([a, b], voxels, now)).toBeUndefined();
-        b.at = {x: 18, y: 0, z: 16};
-        // A wall between them, taller than they are.
-        const wall = openGrid();
-        fill(wall, [28, 36], [33, 33], [0, 7]);
-        expect(HelperBehaviorUtil.findSmallTalkPair([a, b], wall, now)).toBeUndefined();
-        // A counter between them is no wall.
-        const counter = openGrid();
-        fill(counter, [28, 36], [33, 33], [0, 1]);
-        expect(HelperBehaviorUtil.findSmallTalkPair([a, b], counter, now)).toEqual([a, b]);
-        // One on another floor.
-        b.at = {x: 18, y: 4, z: 16};
-        expect(HelperBehaviorUtil.findSmallTalkPair([a, b], voxels, now)).toBeUndefined();
-        b.at = {x: 18, y: 0, z: 16};
-        // One that has just talked with someone.
-        HelperBehaviorUtil.say(a, "Hi Alice!", ["alice"], now);
-        HelperBehaviorUtil.beat(a, around(voxels, SOMEONE), now, false);
-        const stayedAfterTalk = now + STAY_AFTER_TALK_MS + 10_000;
-        expect(HelperBehaviorUtil.findSmallTalkPair([a, b], voxels, now + STAY_AFTER_TALK_MS / 3)).toBeUndefined();
-        expect(HelperBehaviorUtil.findSmallTalkPair([a, b], voxels, stayedAfterTalk)).toEqual([a, b]);
-        // Once they have chatted, not again for a while.
-        HelperBehaviorUtil.startSmallTalk([a, b], [], stayedAfterTalk);
-        expect(HelperBehaviorUtil.findSmallTalkPair([a, b], voxels, stayedAfterTalk + 10_000)).toBeUndefined();
-        expect(HelperBehaviorUtil.findSmallTalkPair([a, b], voxels, now + 400_000)).toEqual([a, b]);
-    });
-
-    it("takes turns, each once the other's last words have been read, facing each other, and walks on after", () => {
-        seedRandom(21);
-        const {a, b, voxels} = twoHelpers();
-        let now = 100_000;
-        // One of them is on its way somewhere.
-        const goal = wanderNow(a, around(voxels, SOMEONE, [b]), now)!;
-        expect(goal).toBeDefined();
-        const [aAround, bAround] = [around(voxels, SOMEONE, [b]), around(voxels, SOMEONE, [a])];
-        HelperBehaviorUtil.startSmallTalk([a, b], LINES, now);
-        expect(HelperBehaviorUtil.getSmallTalkPartner(a)).toBe(b);
-
-        const said: {who: string, text: string, at: number}[] = [];
-        const lastSaid = {a: "", b: ""};
-        const startedAt = {...a.at};
-        const seen: Vec3[] = [];
-        // Seconds in a row both bubbles were up: the one before is taken down within a beat of the answer.
-        let bothUp = 0;
-        let mostBothUp = 0;
-        for (let second = 0; second < 30; ++second)
-        {
-            // Its last words still up, a beat before they would be taken down.
-            if (a.saying.length > 0 && now + 1000 >= a.nextBubbleAt + BUBBLE_CLEARED_AFTER_MS)
-                break;
-            for (let flush = 0; flush < 5; ++flush)
-            {
-                now += 200;
-                HelperBehaviorUtil.act(a, aAround, 0.2, now);
-                HelperBehaviorUtil.act(b, bAround, 0.2, now);
-            }
-            HelperBehaviorUtil.beat(a, aAround, now, false);
-            HelperBehaviorUtil.beat(b, bAround, now, false);
-            seen.push({...a.at});
-            for (const [who, helper] of [["a", a], ["b", b]] as [keyof typeof lastSaid, HelperBehavior][])
-            {
-                if (helper.saying != lastSaid[who] && helper.saying.length > 0)
-                    said.push({who, text: helper.saying, at: now});
-                lastSaid[who] = helper.saying;
-            }
-            bothUp = (a.saying.length > 0 && b.saying.length > 0) ? bothUp + 1 : 0;
-            mostBothUp = Math.max(mostBothUp, bothUp);
-            if (a.smallTalk != undefined)
-            {
-                // Standing where it was, its way kept, and the two looking at each other.
-                expect(a.at).toEqual(startedAt);
-                expect(a.path[a.path.length - 1]).toEqual(goal);
-                if (second > 0)
-                {
-                    expect(a.facing).toBe(90);
-                    expect(b.facing).toBe(270);
-                }
-            }
-        }
-        expect(said.map(({who, text}) => ({who, text}))).toEqual([{who: "a", text: LINES[0].text},
-            {who: "b", text: LINES[1].text}, {who: "a", text: LINES[2].text}]);
-        // Each waits until the words before have been up long enough to read, a few seconds at least.
-        expect(said[1].at - said[0].at).toBeGreaterThanOrEqual(3000);
-        expect(said[2].at - said[1].at).toBeGreaterThanOrEqual(3000);
-        // One bubble at a time, but for the beat an answer takes to bring the line before down.
-        expect(mostBothUp).toBe(1);
-        expect(b.saying).toBe("");
-        expect(a.saying).toBe(LINES[2].text);
-        expect(a.smallTalk).toBeUndefined();
-        expect(b.smallTalk).toBeUndefined();
-        // Then on to where it was headed, though it may be home again by the end.
-        expect(seen.some(at => HelperBehaviorUtil.isSamePlace(at, goal))).toBe(true);
-    });
-
-    it("ends a chat for both the moment someone talks to either, turning to them", () => {
-        const {a, b, voxels} = twoHelpers();
-        let now = 100_000;
-        const surroundings = around(voxels);
-        HelperBehaviorUtil.startSmallTalk([a, b], LINES, now);
-        HelperBehaviorUtil.beat(a, surroundings, now, false);
-        expect(a.saying).toBe(LINES[0].text);
-
-        now += 1000;
-        HelperBehaviorUtil.hear(b, surroundings, "alice", now);
-        expect(a.smallTalk).toBeUndefined();
-        expect(b.smallTalk).toBeUndefined();
-        expect(b.talkingWith).toEqual(["alice"]);
-        for (let second = 0; second < 20; ++second)
-        {
-            now += 1000;
-            HelperBehaviorUtil.beat(a, surroundings, now, false);
-            HelperBehaviorUtil.beat(b, surroundings, now, true);
-        }
-        expect(b.saying).toBe("");
-    });
-
-    it("skips a chat that comes due with nobody about to see it, rather than saving it up for whoever comes next", () => {
-        const {a, b, voxels} = twoHelpers();
-        const now = 100_000;
-        HelperBehaviorUtil.beat(a, around(voxels, [], [b]), now, false);
-        HelperBehaviorUtil.beat(b, around(voxels, [], [a]), now, false);
-        // As someone comes: no chat yet, but one as long after as after a chat.
-        expect(HelperBehaviorUtil.findSmallTalkPair([a, b], voxels, now + 1000)).toBeUndefined();
-        expect(HelperBehaviorUtil.findSmallTalkPair([a, b], voxels, now + SMALL_TALK_INTERVAL_MS[1])).toEqual([a, b]);
-    });
-
-    it("starts no chat it is no longer free for, and none in no words", () => {
-        const {a, b} = twoHelpers();
-        const now = 100_000;
-        HelperBehaviorUtil.startSmallTalk([a, b], [], now);
-        expect(a.smallTalk).toBeUndefined();
-        a.nextSmallTalkAt = b.nextSmallTalkAt = 0;
-        HelperBehaviorUtil.startAnswering(a, around(openGrid()), "alice", now);
-        HelperBehaviorUtil.startSmallTalk([a, b], LINES, now);
-        expect(a.smallTalk).toBeUndefined();
-        expect(b.smallTalk).toBeUndefined();
-    });
-});
-
 const CANVAS_TYPE_INDEX = ObjectTypeConfigMap.getIndexByType("Canvas");
 
 // A wall running east and west from x = 10 to x = 22, from z = 20 to z = 21, taller than anyone.
@@ -844,192 +683,70 @@ function faces(helper: HelperBehavior, feet: Vec3): boolean
         NpcFacingUtil.getDegrees({x: feet.x - helper.at.x, y: 0, z: feet.z - helper.at.z}))) < 2;
 }
 
-describe("helpers looking at things", () => {
-    // Someone far off, so that someone is about to see it.
-    const SOMEONE: Vec3[] = [{x: 4, y: 0, z: 4}];
-    const REMARK = "What a lovely picture!";
+// (Each place lies this far inside or outside an edge, in whole degrees as facings are told.)
+describe.skipIf(FACED_PLAYER_DISTANCE - 0.1 < PLAYER_RADIUS_XZ || FACED_PLAYER_DEGREES < 2 || FACED_PLAYER_DEGREES + 2 > 180)(
+    "whom a player talks with, no helper or pet taking their words for its own", () => {
+    const AT: Vec3 = {x: 16, y: 0.5 * PLAYER_HEIGHT, z: 16};
+    const FACING_DEGREES = 70;
+    const NEAR = FACED_PLAYER_DISTANCE - 0.1;
 
-    // A helper at home with nothing to do, just as it would wander off.
-    function dueHelper(home: Vec3, prefs: Partial<BehaviorPrefs> = {}): HelperBehavior
+    function objectAt(objectId: string, type: string, pos: Vec3, ghostMode: boolean = false,
+        activity: SpeakerActivity = SpeakerActivityEnumMap.None): AddObjectSignal
     {
-        const helper = helperAt(home, {wanderRadius: 3, ...prefs});
-        helper.nextSightAt = 0;
-        helper.nextWanderAt = 0;
-        return helper;
+        // A player's transform points behind it.
+        const facing = NpcFacingUtil.getDir(FACING_DEGREES);
+        return new AddObjectSignal("a-room", objectId, objectId, ObjectTypeConfigMap.getIndexByType(type), objectId,
+            new ObjectTransform({...pos}, {x: -facing.x, y: 0, z: -facing.z}, {x: 1, y: 1, z: 1}),
+            {[ObjectMetadataKeyEnumMap.AdminPrefs]: new EncodableByteString(AdminPrefsUtil.encode({ghostMode})),
+                [ObjectMetadataKeyEnumMap.Activity]: new EncodableByteString(activity)});
     }
 
-    it("finds things to look at only from where it may stand in front of them, in sight of them, and only as it would "
-        + "wander off, with someone about to see it", () => {
-        const voxels = wallGrid();
-        const helper = dueHelper({x: 16, y: 0, z: 17});
-        const surroundings = around(voxels, SOMEONE, [], [canvasAt(16)]);
-        const now = 100_000;
-        expect(HelperBehaviorUtil.isDueForSight(helper, surroundings, now)).toBe(true);
-        expect(HelperBehaviorUtil.findSights(helper, surroundings))
-            .toEqual([{objectId: "canvas", subject: {objectType: "Canvas", picture: "1/3"}}]);
-        // Not with nobody about, nor before it would wander off, nor if it never wanders.
-        expect(HelperBehaviorUtil.isDueForSight(helper, around(voxels, [], [], [canvasAt(16)]), now)).toBe(false);
-        helper.nextWanderAt = now + 1000;
-        expect(HelperBehaviorUtil.isDueForSight(helper, surroundings, now)).toBe(false);
-        expect(HelperBehaviorUtil.isDueForSight(dueHelper({x: 16, y: 0, z: 17}, {wanderRadius: 0}), surroundings, now))
-            .toBe(false);
-        // None on the wall's far side, none seen only from far off to one side (past the wall's end, though nothing
-        // stands between), none beyond where it may go, and none with a screen between.
-        expect(HelperBehaviorUtil.findSights(helper, around(voxels, SOMEONE, [], [canvasAt(16, "south")]))).toEqual([]);
-        expect(HelperBehaviorUtil.findSights(dueHelper({x: 26, y: 0, z: 20.5}),
-            around(voxels, SOMEONE, [], [canvasAt(21)]))).toEqual([]);
-        expect(HelperBehaviorUtil.findSights(dueHelper({x: 16, y: 0, z: 10}), surroundings)).toEqual([]);
-        const screened = wallGrid();
-        fill(screened, [38, 38], [24, 40], [0, 7]);
-        expect(HelperBehaviorUtil.findSights(helper, around(screened, SOMEONE, [], [canvasAt(16)]))).toEqual([]);
-    });
+    // A place this far from the speaker, so many degrees clockwise off the way they face, and so much higher.
+    function placeOff(distance: number, degrees: number, higher: number = 0): Vec3
+    {
+        const way = NpcFacingUtil.getDir(FACING_DEGREES + degrees);
+        return {x: AT.x + distance * way.x, y: AT.y + higher, z: AT.z + distance * way.z};
+    }
 
-    it("finds a cannon near it worth a look, but none that is scrap", () => {
-        const cannon = (state: Partial<CannonState>) => new AddObjectSignal("room", "admin", "Admin",
-            ObjectTypeConfigMap.getIndexByType("Cannon"), "cannon",
-            new ObjectTransform({x: 16.5, y: 0, z: 19.5}, {x: 0, y: 1, z: 0}, {x: 1, y: 1, z: 1}),
-            {[ObjectMetadataKeyEnumMap.CannonState]: new EncodableByteString(
-                CannonStateUtil.encode({...CannonStateUtil.decode(""), ...state}))});
-        const helper = dueHelper({x: 16, y: 0, z: 17});
-        expect(HelperBehaviorUtil.findSights(helper, around(openGrid(), SOMEONE, [], [cannon({on: false})])))
-            .toEqual([{objectId: "cannon", subject: {objectType: "Cannon"}}]);
-        expect(HelperBehaviorUtil.findSights(helper, around(openGrid(), SOMEONE, [],
-            [cannon({phase: CannonPhaseEnumMap.Scrap, ballsLeft: 0})]))).toEqual([]);
-    });
+    function findAmong(...others: AddObjectSignal[]): string | undefined
+    {
+        const all = [objectAt("speaker", "Player", AT), ...others];
+        return FacedPlayerUtil.find(Object.fromEntries(all.map(obj => [obj.objectId, obj])), "speaker")?.objectId;
+    }
 
-    it("walks to a place in front of what it was given to look at, faces it, says its remark once it has looked a moment, "
-        + "and stays there a while once its words have been read", () => {
-        const voxels = wallGrid();
-        // One that roams, which stays there a while as anywhere it wanders to (one anchored to home heads home).
-        const helper = dueHelper({x: 16, y: 0, z: 14}, {wanderRadius: 4, anchoredToHome: false});
-        const surroundings = around(voxels, SOMEONE, [], [canvasAt(16)]);
-        let now = 100_000;
-        const [sight] = HelperBehaviorUtil.findSights(helper, surroundings);
-        HelperBehaviorUtil.startSight(helper, surroundings, sight, REMARK, now);
-        // Somewhere in front of the painting, as far off as suits one its size.
-        const point: Vec3 = {x: 16, y: 1.5, z: 19.9};
-        const end = helper.path[helper.path.length - 1];
-        expect(across(end, point)).toBeGreaterThanOrEqual(VIEW_DISTANCE[0]);
-        expect(across(end, point)).toBeLessThanOrEqual(VIEW_DISTANCE[1]);
-        expect(point.z - end.z)
-            .toBeGreaterThanOrEqual(Math.cos(MOST_VIEW_DEGREES_OFF * Math.PI / 180) * across(end, point));
-        expect(HelperBehaviorUtil.getLookedAt(helper)).toBeUndefined();
-
-        let arrivedAt: number | undefined = undefined;
-        let saidAt: number | undefined = undefined;
-        let doneAt: number | undefined = undefined;
-        for (let second = 0; second < 20; ++second)
+    it("is another player close by in front of them, a few steps up or down too", () => {
+        for (const place of [placeOff(NEAR, 0), placeOff(NEAR, FACED_PLAYER_DEGREES - 2),
+            placeOff(NEAR, -FACED_PLAYER_DEGREES + 2), placeOff(NEAR, 0, PLAYER_HEIGHT - 0.1),
+            placeOff(NEAR, 0, 0.1 - PLAYER_HEIGHT)])
         {
-            for (let flush = 0; flush < 5; ++flush)
-            {
-                now += 200;
-                HelperBehaviorUtil.act(helper, surroundings, 0.2, now);
-                if (arrivedAt == undefined && helper.sight?.saysAt != undefined)
-                {
-                    arrivedAt = now;
-                    // Turned away, it turns back to look.
-                    helper.facing = (helper.facing + 180) % 360;
-                }
-            }
-            HelperBehaviorUtil.beat(helper, surroundings, now, false);
-            if (saidAt == undefined && helper.saying == REMARK)
-            {
-                saidAt = now;
-                expect(HelperBehaviorUtil.getLookedAt(helper)).toBe("canvas");
-                expect(helper.at).toEqual(end);
-            }
-            if (saidAt != undefined && doneAt == undefined && helper.sight == undefined)
-                doneAt = now;
-            // Facing it, from when it is there until it is done.
-            if (helper.sight?.saysAt != undefined && now > helper.sight.saysAt)
-            {
-                const toward = NpcFacingUtil.getDegrees({x: point.x - helper.at.x, y: 0, z: point.z - helper.at.z});
-                expect(Math.abs(NpcFacingUtil.getTurn(helper.facing, toward))).toBeLessThan(2);
-            }
+            expect(findAmong(objectAt("other", "Player", place)), JSON.stringify(place)).toBe("other");
         }
-        expect(saidAt! - arrivedAt!).toBeGreaterThanOrEqual(1500);
-        // Up as long as any bubble before it goes on, and a moment more.
-        expect(doneAt! - saidAt!).toBeGreaterThanOrEqual(4000);
-        expect(helper.at).toEqual(end);
-        expect(helper.nextWanderAt).toBeGreaterThan(doneAt!);
     });
 
-    it("stops looking the moment someone talks to it, types it a line or it greets someone, and once the thing is taken "
-        + "away or moved", () => {
-        const voxels = wallGrid();
-        const start = () => {
-            const helper = dueHelper({x: 16, y: 0, z: 17});
-            const surroundings = around(voxels, SOMEONE, [], [canvasAt(16)]);
-            const [sight] = HelperBehaviorUtil.findSights(helper, surroundings);
-            HelperBehaviorUtil.startSight(helper, surroundings, sight, REMARK, 100_000);
-            expect(helper.sight).toBeDefined();
-            return {helper, surroundings};
-        };
-        let {helper, surroundings} = start();
-        HelperBehaviorUtil.hear(helper, surroundings, "alice", 100_500);
-        expect(helper.sight).toBeUndefined();
-        ({helper, surroundings} = start());
-        HelperBehaviorUtil.waitFor(helper, "alice", 100_500);
-        expect(helper.sight).toBeUndefined();
-        expect(helper.path).toEqual([]);
-        ({helper, surroundings} = start());
-        HelperBehaviorUtil.say(helper, "Hi Alice!", ["alice"], 100_500);
-        expect(helper.sight).toBeUndefined();
-        ({helper, surroundings} = start());
-        delete surroundings.objectById["canvas"];
-        HelperBehaviorUtil.beat(helper, surroundings, 101_000, false);
-        expect(helper.sight).toBeUndefined();
-        ({helper, surroundings} = start());
-        surroundings.objectById["canvas"] = canvasAt(14);
-        HelperBehaviorUtil.beat(helper, surroundings, 101_000, false);
-        expect(helper.sight).toBeUndefined();
+    it("is nobody farther off, off to their side, behind them, on another storey or standing where they stand, nor a "
+        + "ghost or an NPC", () => {
+        expect(findAmong()).toBeUndefined();
+        for (const place of [placeOff(FACED_PLAYER_DISTANCE + 0.1, 0), placeOff(NEAR, FACED_PLAYER_DEGREES + 2),
+            placeOff(NEAR, -FACED_PLAYER_DEGREES - 2), placeOff(NEAR, 180), placeOff(NEAR, 0, PLAYER_HEIGHT + 0.1), AT])
+        {
+            expect(findAmong(objectAt("other", "Player", place)), JSON.stringify(place)).toBeUndefined();
+        }
+        expect(findAmong(objectAt("ghost", "Player", placeOff(NEAR, 0), true))).toBeUndefined();
+        expect(findAmong(objectAt("npc", "Npc", placeOff(NEAR, 0)))).toBeUndefined();
     });
 
-    it("goes to look at nothing without words for it, or once it is no longer free to, and looks for nothing else a "
-        + "while, a shorter while when there was nothing to look at", () => {
-        const surroundings = around(wallGrid(), SOMEONE, [], [canvasAt(16)]);
-        const helper = dueHelper({x: 16, y: 0, z: 17});
-        const now = 100_000;
-        const [sight] = HelperBehaviorUtil.findSights(helper, surroundings);
-        // However the whiles fall, one after nothing to look at is shorter than any after a look.
-        const whiles = (given: typeof sight | undefined) => Array.from({length: 10}, () => {
-            helper.nextSightAt = 0;
-            HelperBehaviorUtil.startSight(helper, surroundings, given, "", now);
-            expect(helper.sight).toBeUndefined();
-            return helper.nextSightAt - now;
-        });
-        expect(Math.min(...whiles(undefined))).toBeGreaterThan(0);
-        expect(Math.max(...whiles(undefined))).toBeLessThan(Math.min(...whiles(sight)));
-        helper.nextSightAt = 0;
-        HelperBehaviorUtil.startAnswering(helper, surroundings, "alice", now);
-        HelperBehaviorUtil.startSight(helper, surroundings, sight, REMARK, now);
-        expect(helper.sight).toBeUndefined();
+    it("is nobody who is editing, reading or away, though one typing is somebody", () => {
+        const doing = (activity: SpeakerActivity) => objectAt("other", "Player", placeOff(NEAR, 0), false, activity);
+        for (const activity of [SpeakerActivityEnumMap.Editing, SpeakerActivityEnumMap.Reading, SpeakerActivityEnumMap.Away])
+            expect(findAmong(doing(activity)), activity).toBeUndefined();
+        expect(findAmong(doing(SpeakerActivityEnumMap.Typing))).toBe("other");
     });
 
-    it("skips a look that comes due with nobody about to see it, rather than saving it up for whoever comes next", () => {
-        const voxels = wallGrid();
-        const helper = dueHelper({x: 16, y: 0, z: 17});
-        const now = 100_000;
-        HelperBehaviorUtil.beat(helper, around(voxels, [], [], [canvasAt(16)]), now, false);
-        // Home again, just as it would wander off, as someone comes: no look yet, but one as long after as after a look.
-        Object.assign(helper, {path: [], at: {...helper.home}, nextWanderAt: 0});
-        const watched = around(voxels, SOMEONE, [], [canvasAt(16)]);
-        expect(HelperBehaviorUtil.isDueForSight(helper, watched, now + 1000)).toBe(false);
-        expect(HelperBehaviorUtil.isDueForSight(helper, watched, now + 600_000)).toBe(true);
-    });
-
-    it("chats with no other helper while it looks at something", () => {
-        const voxels = wallGrid();
-        const a = dueHelper({x: 15, y: 0, z: 17});
-        const b = helperAt({x: 18, y: 0, z: 17}, {wanderRadius: 6});
-        a.nextSmallTalkAt = b.nextSmallTalkAt = 0;
-        const now = 100_000;
-        expect(HelperBehaviorUtil.findSmallTalkPair([a, b], voxels, now)).toEqual([a, b]);
-        const surroundings = around(voxels, SOMEONE, [b], [canvasAt(16)]);
-        const [sight] = HelperBehaviorUtil.findSights(a, surroundings);
-        HelperBehaviorUtil.startSight(a, surroundings, sight, REMARK, now);
-        expect(a.sight).toBeDefined();
-        expect(HelperBehaviorUtil.findSmallTalkPair([a, b], voxels, now)).toBeUndefined();
+    it("is the nearest of several", () => {
+        const far = objectAt("far", "Player", placeOff(NEAR, 0));
+        const near = objectAt("near", "Player", placeOff(0.5 * (NEAR + PLAYER_RADIUS_XZ), FACED_PLAYER_DEGREES - 2));
+        expect(findAmong(far, near)).toBe("near");
+        expect(findAmong(near, far)).toBe("near");
     });
 });
 
@@ -1099,40 +816,6 @@ describe("helpers waiting on someone typing them a line", () => {
         liveTypedTo(helper, surroundings, now, Math.ceil(across(stopped, HOME) / WALK_SPEED) + 3, undefined, after);
         expect(helper.waitingFor).toBeUndefined();
         expect(after.some(at => HelperBehaviorUtil.isSamePlace(at, HOME))).toBe(true);
-    });
-
-    // (The two stand this far apart.)
-    const CHATTERS_APART = 3;
-    it.skipIf(CHATTERS_APART > SMALL_TALK_DISTANCE)("breaks off a chat with another helper for someone typing it a "
-        + "line, turning to them, and while they type starts no other, nor goes to look at anything, free to as soon as "
-        + "they stop", () => {
-        const voxels = openGrid();
-        const a = helperAt({x: 15, y: 0, z: 16}, {wanderRadius: 6});
-        const b = helperAt({x: 15 + CHATTERS_APART, y: 0, z: 16}, {wanderRadius: 6});
-        const surroundings = withPeople(voxels, [b]);
-        let now = FIRST_SMALL_TALK_MS[1] + 10_000;
-        HelperBehaviorUtil.startSmallTalk([a, b], [{by: 0, text: "Hey Bo!"}, {by: 1, text: "Hello!"}], now);
-        HelperBehaviorUtil.beat(a, surroundings, now, false);
-        expect(a.saying).toBe("Hey Bo!");
-
-        HelperBehaviorUtil.waitFor(a, "alice", now + 500);
-        expect(a.smallTalk).toBeUndefined();
-        expect(b.smallTalk).toBeUndefined();
-        HelperBehaviorUtil.act(a, surroundings, 0.2, now + 700);
-        expect(faces(a, ALICE)).toBe(true);
-
-        // Long after, when both would be free to chat again, and it to go and look at something as it would wander off,
-        // had nobody talked to it lately: not while she types.
-        now += 1_000_000;
-        HelperBehaviorUtil.waitFor(a, "alice", now);
-        Object.assign(a, {nextSmallTalkAt: 0, nextSightAt: 0, nextWanderAt: 0, lastTalkAt: -Infinity});
-        b.nextSmallTalkAt = 0;
-        expect(HelperBehaviorUtil.findSmallTalkPair([a, b], voxels, now)).toBeUndefined();
-        expect(HelperBehaviorUtil.isDueForSight(a, surroundings, now)).toBe(false);
-        // A line begun and never said is no talk, to stay a while after.
-        HelperBehaviorUtil.waitFor(a, undefined, now);
-        expect(HelperBehaviorUtil.findSmallTalkPair([a, b], voxels, now)).toEqual([a, b]);
-        expect(HelperBehaviorUtil.isDueForSight(a, surroundings, now)).toBe(true);
     });
 
     it("turns to someone typing it a line only once its words to someone else have been read, and walks up to nobody "
@@ -1322,8 +1005,8 @@ describe("helpers about what an answer of theirs set them on", () => {
         expect(HelperBehaviorUtil.isSamePlace(helper.at, HOME)).toBe(true);
     });
 
-    it("goes to a thing to stand where it would to look at it, though too far from home for a look of its own, and "
-        + "says its word facing it", () => {
+    it("goes to a thing, though farther from home than it wanders, to stand where it looks at it, and says its word "
+        + "facing it", () => {
         seedRandom(4);
         let now = 100_000;
         const home: Vec3 = {x: 16, y: 0, z: 4};
@@ -1332,7 +1015,6 @@ describe("helpers about what an answer of theirs set them on", () => {
         const {pos} = canvas.transform;
         const {surroundings} = sceneOf(helper, {[ASKER]: {x: home.x - (PERSONAL_SPACE + 1), y: 0, z: home.z}},
             wallGrid(), [], [canvas]);
-        expect(HelperBehaviorUtil.findSights(helper, surroundings)).toEqual([]);
         answerWith(helper, surroundings, {kind: K.Go, targetId: canvas.objectId, at: {...pos}, remark: REMARK}, now);
         expect(HelperBehaviorUtil.getTask(helper)?.targetId).toBe(canvas.objectId);
         now = liveWhile(helper, surroundings, now, secondsToGo(across(home, pos), WALK_SPEED) + secondsToSpeak(),

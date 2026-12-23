@@ -3,13 +3,14 @@ import UserCommandSignal from "../../../shared/user/types/userCommandSignal";
 import User from "../../../shared/user/types/user";
 import { UserTypeEnumMap } from "../../../shared/user/types/userType";
 import { InventoryItemTypeEnumMap } from "../../../shared/inventory/types/inventoryItemType";
-import { CHEAT_DOLLARS, CHEAT_PETS } from "../../../shared/system/sharedConstants";
+import { CHEAT_DOLLARS, TEST_ENV_SEED_PATTERN } from "../../../shared/system/sharedConstants";
 import EncodableRaw4ByteNumber from "../../../shared/networking/types/encodableRaw4ByteNumber";
-import { IS_PUBLIC_SITE } from "../../system/serverConstants";
+import { IS_DEV_SERVER, IS_PUBLIC_SITE } from "../../system/serverConstants";
 import DBInventoryUtil from "../../db/util/dbInventoryUtil";
 import DBUserUtil from "../../db/util/dbUserUtil";
 import ServerInventoryManager from "../../inventory/serverInventoryManager";
 import PetCheatUtil from "../../object/util/petCheatUtil";
+import TestEnvUtil from "../../room/util/testEnvUtil";
 import UserContext from "../../sockets/types/userContext";
 
 const UserCommandUtil =
@@ -39,8 +40,8 @@ const UserCommandUtil =
             case "grantCheatDollars":
                 handleGrantCheatDollars(ctx, words, params);
                 break;
-            case "spawnRandomPets":
-                handleSpawnRandomPets(ctx, words, params);
+            case "openTestEnv":
+                await handleOpenTestEnv(ctx, words, params);
                 break;
             case "despawnPets":
                 handleDespawnPets(ctx, params);
@@ -116,25 +117,25 @@ function handleGrantCheatDollars(ctx: UserContext, words: string[], params: User
     ServerInventoryManager.addItem(ctx, InventoryItemTypeEnumMap.Dollar, dollars);
 }
 
-// The cheat codes for pets, likewise a dev server's and staging's alone, for whoever types them there: pets of random
-// natures put down around them, as many as its word says (CHEAT_PETS, given none), and all of theirs taken away again
-// (see PetCheatUtil).
-function handleSpawnRandomPets(ctx: UserContext, words: string[], params: UserCommandSignal): void
+// The cheat code for the test room, a dev server's alone, for whoever types it there: the room built anew from the seed
+// its word gives, and whoever asks taken into it, among pets and fake players (see TestEnvUtil).
+async function handleOpenTestEnv(ctx: UserContext, words: string[], params: UserCommandSignal): Promise<void>
 {
-    if (IS_PUBLIC_SITE)
+    if (!IS_DEV_SERVER)
     {
-        LogUtil.log("Cheats are not for the live server", {params, userID: ctx.user.id}, "high", "error");
+        LogUtil.log("The test room is a dev server's alone", {params, userID: ctx.user.id}, "high", "error");
         return;
     }
-    const count = (words[1] == undefined) ? CHEAT_PETS : (/^\d+$/.test(words[1]) ? Number(words[1]) : 0);
-    if (count < 1)
+    if (words[1] == undefined || !TEST_ENV_SEED_PATTERN.test(words[1]))
     {
-        LogUtil.log("Cheat pets are not properly specified", {params, userID: ctx.user.id}, "high", "error");
+        LogUtil.log("The test room's seed is not properly specified", {params, userID: ctx.user.id}, "high", "error");
         return;
     }
-    PetCheatUtil.spawn(ctx, count);
+    if (!await TestEnvUtil.open(ctx, Number(words[1])))
+        LogUtil.log("The test room couldn't be opened", {params, userID: ctx.user.id}, "high", "error");
 }
 
+// The cheat code that takes away all the pets of whoever types it, a dev server's and staging's alone (see PetCheatUtil).
 function handleDespawnPets(ctx: UserContext, params: UserCommandSignal): void
 {
     if (IS_PUBLIC_SITE)

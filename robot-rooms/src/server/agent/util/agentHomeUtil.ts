@@ -9,7 +9,7 @@ import HomeUtil from "../../../shared/object/util/homeUtil";
 import ObjectAttachmentUtil from "../../../shared/object/util/objectAttachmentUtil";
 import ZoneRentStateUtil from "../../../shared/object/util/zoneRentStateUtil";
 import Room from "../../../shared/room/types/room";
-import { VOXEL_CELL_SIZE } from "../../../shared/system/sharedConstants";
+import { HOME_RENT_EXTENSION_INTERVAL_MS, VOXEL_CELL_SIZE } from "../../../shared/system/sharedConstants";
 import User from "../../../shared/user/types/user";
 import AgentUserContext from "../types/agentUserContext";
 import AgentGridUtil from "./agentGridUtil";
@@ -58,7 +58,7 @@ const AgentHomeUtil =
         const state = (sign != undefined) ? ZoneRentStateUtil.getObjectState(sign) : undefined;
         return (state != undefined) ? describe(state.zoneName, state.rentEndTime) : undefined;
     },
-    // Rents the home a sign of the agent's room names, or extends the agent's own rent of it, at what it costs now.
+    // Rents the home a sign of the agent's room names, at its fee, or extends the agent's own rent of it, for nothing.
     rent: async (ctx: AgentUserContext, signId: string): Promise<object> =>
     {
         const room = AgentRoomUtil.getCurrentRoom(ctx);
@@ -75,15 +75,15 @@ const AgentHomeUtil =
             return {error: "That sign rents out no home just now: the room has no restricted zone under its home's name."};
         if (status.renterUserName.length > 0 && !theirs)
             return {error: `That home is ${status.renterUserName}'s. look marks the homes nobody rents with forRent.`};
-        if (theirs && HomeUtil.getOffer(status, user, now) != "extend")
+        const untilExtendable = HomeUtil.getTimeUntilExtendable(status.rentEndTime, now);
+        if (theirs && untilExtendable > 0)
         {
-            return {error: `It is yours already, for another ${HomeUtil.describeDuration(status.rentEndTime - now)}. `
-                + "Extending it costs the share of its monthly fee that the time added makes up, which doesn't come to $1 "
-                + "yet: try again later."};
+            return {error: `It is yours already, for another ${HomeUtil.describeDuration(status.rentEndTime - now)}, and it is `
+                + `too soon to extend its rent: ask again in ${HomeUtil.describeDuration(untilExtendable)}.`};
         }
         if (!theirs && HomeUtil.getKiosksRentedBy(room, user.userName).length > 0)
             return {error: `You rent a home in this room already: ${ONE_HOME_AT_A_TIME}`};
-        const price = HomeUtil.getPrice(status.monthlyFee, status.rentEndTime, now);
+        const price = HomeUtil.getPrice(status, HomeUtil.getOffer(status, user, now));
         if (getDollars(ctx) < price)
             return {error: `It costs $${price}, and you hold $${getDollars(ctx)}. ${GET_DOLLARS_NOTE}`};
         if (asking.has(user.id))
@@ -103,7 +103,8 @@ const AgentHomeUtil =
                     return {[theirs ? "extended" : "rented"]: describeHome(room, user, room.objectById[signId] ?? sign, Date.now()),
                         spent: answer?.dollars, dollars: getDollars(ctx),
                         note: "Its restricted zones (look's zones of its name) are yours alone to build in until the rent "
-                            + "ends. Calling rent_home on it again later extends the rent."};
+                            + "ends. Calling rent_home on it again before then extends the rent, for free, no sooner than "
+                            + `${HomeUtil.describeDuration(HOME_RENT_EXTENSION_INTERVAL_MS)} from now.`};
                 case RentsAnother:
                     return {error: `You rent a home already: ${ONE_HOME_AT_A_TIME}`};
                 case TooFewDollars:
@@ -114,7 +115,8 @@ const AgentHomeUtil =
                     return {error: "It isn't for rent any more, and no dollars were spent: look lists the homes as they "
                         + "are now."};
                 default:
-                    return {error: "It couldn't be paid for, and no dollars were spent. Try again later."};
+                    return {error: theirs ? "It couldn't be extended, and your rent goes on as it was. Try again later."
+                        : "It couldn't be paid for, and no dollars were spent. Try again later."};
             }
         }
         finally
@@ -122,7 +124,7 @@ const AgentHomeUtil =
             asking.delete(user.id);
         }
     },
-    // Ends the agent's rent of the home a sign of its room names, at once, for what is left of it.
+    // Ends the agent's rent of the home a sign of its room names, at once.
     terminate: async (ctx: AgentUserContext, signId: string): Promise<object> =>
     {
         const room = AgentRoomUtil.getCurrentRoom(ctx);
@@ -149,7 +151,6 @@ const AgentHomeUtil =
             {
                 case Terminated:
                     return {ended: describeHome(room, user, room.objectById[signId] ?? sign, Date.now()),
-                        refund: answer?.dollars, dollars: getDollars(ctx),
                         note: "Its restricted zones are no longer yours to build in, and what you built stays in them, "
                             + "for whoever rents it next."};
                 case Unavailable:
@@ -165,9 +166,8 @@ const AgentHomeUtil =
     },
 }
 
-// A home as its sign shows it to this user: whose it is, with how long their own rent has left and what ending it would
-// pay back; and what the sign's button would cost them now, where it shows one, with how much later their rent would then
-// end.
+// A home as its sign shows it to this user: whose it is, with how long their own rent has left; and what renting or
+// extending it there would cost them now, where they may, with how much later their rent would then end.
 function describeHome(room: Room, user: User, sign: AddObjectSignal, now: number): object
 {
     const status = HomeUtil.getStatus(room, sign);
@@ -184,8 +184,7 @@ function describeHome(room: Room, user: User, sign: AddObjectSignal, now: number
         rentedBy: (rented && !yours) ? status.renterUserName : undefined,
         yours: yours ? true : undefined,
         rentEndsIn: yours ? HomeUtil.describeDuration(status.rentEndTime - now) : undefined,
-        refund: yours ? HomeUtil.getRefund(status.paidFee, status.rentEndTime, now) : undefined,
-        price: (offer != "none") ? HomeUtil.getPrice(status.monthlyFee, status.rentEndTime, now) : undefined,
+        price: (offer != "none") ? HomeUtil.getPrice(status, offer) : undefined,
         adds: (offer == "extend") ? HomeUtil.describeDuration(HomeUtil.getTimeAdded(status.rentEndTime, now)) : undefined,
     };
 }

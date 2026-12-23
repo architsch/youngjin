@@ -25,11 +25,12 @@ import GroundSection, { GROUND_BUTTON_ID } from "./section/groundSection";
 import InitialJoinPrioritySection, { INITIAL_JOIN_PRIORITY_BUTTON_ID } from "./section/initialJoinPrioritySection";
 import RoomDescSection, { ROOM_DESC_BUTTON_ID } from "./section/roomDescSection";
 import RoomFileSection, { ROOM_FILE_BUTTON_ID } from "./section/roomFileSection";
+import BlacklistSection from "./section/blacklistSection";
 
 // Room settings (texture pack, restricted zones, lighting, and a hub's join priority). A panel, not a
 // popup, so the room stays visible while edits apply immediately. The row only names settings; each
-// opens its own panel hung from its toggle (see ScrollPanel), one at a time. An admin's row ends with
-// the room's description and the room file's entry. Access is decided by TopBarMenu and the server.
+// opens its own panel hung from its toggle (see ScrollPanel), one at a time. An admin's row also has the
+// room's description, the room file and the blacklist. Access is decided by TopBarMenu and the server.
 
 export default function CustomizeRoomPanel({ onClose }: Props)
 {
@@ -68,6 +69,8 @@ export default function CustomizeRoomPanel({ onClose }: Props)
                 <div className={DIVIDER_CLASS_NAMES}/>
                 <RoomFileSection open={openButtonId == ROOM_FILE_BUTTON_ID}
                     onToggle={() => toggleSubPanel(ROOM_FILE_BUTTON_ID)}/>
+                <div className={DIVIDER_CLASS_NAMES}/>
+                <BlacklistSection/>
             </>}
             <div className={DIVIDER_CLASS_NAMES}/>
             <AmbientLightSection open={openButtonId == AMBIENT_LIGHT_BUTTON_ID}

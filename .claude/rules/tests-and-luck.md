@@ -48,8 +48,9 @@ ones at other seeds, and names each that fails in some of the runs.
   [`tests-and-constants.md`](tests-and-constants.md)): by its name, or the whole file where that is quick. `--times`
   asks less of a slow one.
 - **It also lists the numbers compared that changed from run to run**, the nearest to failing first, where luck too rare
-  to fail a test in those runs shows. For each, either the code itself keeps it from failing, however near it comes, or
-  its odds are worked out (see *Where the line falls*).
+  to fail a test in those runs shows. For each that a new or changed test compares, either the code itself keeps it
+  from failing, however near it comes, or its odds are worked out (see *Where the line falls*). Those of older tests
+  run along with it are not that change's to settle.
 - It cannot see everything: a test that only a busier machine or another day brings down passes it, and so, mostly, does
   one that fails 1 run in 5,000 over anything but a number. So the test is read as well as run, for the three things
   above.
@@ -58,8 +59,9 @@ ones at other seeds, and names each that fails in some of the runs.
 
 A test that failed and passes when run again has been caught, not cleared.
 
-- It is mended in the session that saw it, whoever wrote it, or told to the maker with what was seen. It is never just
-  run again, and never given a retry, a skip, more samples or a wider margin.
+- It is mended in the session that saw it where that session's change wrote or touched it. Otherwise it is told to the
+  maker with what was seen, for a session of its own (see [`work-fits-the-change.md`](work-fits-the-change.md)). It is
+  never just run again, and never given a retry, a skip, more samples or a wider margin.
 - First find what is left to luck: the test, or the game. A race the test is right about is a bug to fix in `src/`.
 - The check shows how often it fails, and that the mended one no longer does.
 - The mended test still has to notice what it is there for: break the code it covers, in a scratch copy, and see it

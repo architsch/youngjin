@@ -1,21 +1,21 @@
 // How a user's asking at a rent kiosk ended: to rent its home, to extend their rent of it, or to end it (see
-// HomeRentServerUtil). Only renting and extending cost them anything, and only ending pays anything back.
+// HomeRentServerUtil). Only renting costs them anything, and nothing pays anything back.
 export type HomeRentOutcome = number;
 
 export const HomeRentOutcomeEnumMap: Record<string, number> =
 {
-    // The home is theirs until the time its kiosk now says (for nothing, where it was theirs with nothing to extend yet).
+    // The home is theirs until the time its kiosk now says.
     Rented: 0,
-    // Someone else rents it, or the kiosk rents out no home (any more), or the user is a guest; or, to end a rent, it
-    // isn't theirs.
+    // Someone else rents it, or the kiosk rents out no home (any more), or the user is a guest; or, to extend a rent, it is
+    // too soon; or, to end one, it isn't theirs.
     Unavailable: 1,
     // They rent another home already.
     RentsAnother: 2,
     TooFewDollars: 3,
-    // It costs more by now than they were shown.
+    // It costs more by now than they were shown, as an extension does once their rent has run out.
     PriceChanged: 4,
-    // Their payment, or the end of their rent, couldn't be written.
+    // Their rent, or its end, couldn't be written.
     Failed: 5,
-    // Their rent has ended, and what was left of it paid back.
+    // Their rent has ended.
     Terminated: 6,
 }

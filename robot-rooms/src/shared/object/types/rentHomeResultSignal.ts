@@ -11,7 +11,7 @@ export default class RentHomeResultSignal extends EncodableData
 {
     objectId: string;
     outcome: HomeRentOutcome;
-    // What they paid, or were paid back.
+    // What they paid.
     dollars: number;
 
     constructor(objectId: string, outcome: HomeRentOutcome, dollars: number)

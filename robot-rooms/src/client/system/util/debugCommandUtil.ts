@@ -14,7 +14,7 @@ import AdminPrefsUtil from "../../../shared/object/util/adminPrefsUtil";
 import { RoomTypeEnumMap } from "../../../shared/room/types/roomType";
 import ParticleDebugUtil from "../../graphics/particle/util/particleDebugUtil";
 import RoomValidationUtil from "../../../shared/room/util/roomValidationUtil";
-import { CHEAT_DOLLARS, CHEAT_PETS } from "../../../shared/system/sharedConstants";
+import { CHEAT_DOLLARS, TEST_ENV_NUM_SEEDS, TEST_ENV_SEED_PATTERN } from "../../../shared/system/sharedConstants";
 import RoomEditorUtil from "../../singlePlayer/util/roomEditorUtil";
 import ClientInventoryManager from "../../inventory/clientInventoryManager";
 import PetDriverUtil from "../../object/util/petDriverUtil";
@@ -25,17 +25,19 @@ import EncodableRaw4ByteNumber from "../../../shared/networking/types/encodableR
 
 // The cheat code: "rosebud", or "rosebud N" for N times its dollars.
 const CHEAT_COMMAND_PATTERN = /^rosebud(?:\s+(\d+))?$/;
-// "pets H B [A [R [F]]]": the user's pets in the room are at once at H percent of their health and B percent of their
-// battery, and, where given, at A percent of their anger, R of their horror and F of their fatigue.
-const PET_NEEDS_COMMAND_PATTERN = /^pets\s+(\d+)\s+(\d+)(?:\s+(\d+))?(?:\s+(\d+))?(?:\s+(\d+))?$/;
-const PET_NEED_NAMES: (keyof PetNeeds)[] = ["health", "energy", "anger", "horror", "fatigue"];
+// "pets H B [A [R [F [S]]]]": the user's pets in the room are at once at H percent of their health and B percent of
+// their battery, and, where given, at A percent of their anger, R of their horror, F of their fatigue and S of their
+// sadness.
+const PET_NEEDS_COMMAND_PATTERN = /^pets\s+(\d+)\s+(\d+)(?:\s+(\d+))?(?:\s+(\d+))?(?:\s+(\d+))?(?:\s+(\d+))?$/;
+const PET_NEED_NAMES: (keyof PetNeeds)[] = ["health", "energy", "anger", "horror", "fatigue", "sadness"];
 // "petscale NAME P": the pets of that name, whatever its case, are drawn P percent as wide from side to side, held to
 // this range (see petDrawnWidthsObservable).
 const PET_WIDTH_COMMAND_PATTERN = /^petscale\s+(.+?)\s+(\d+(?:\.\d+)?)$/;
 export const PET_WIDTH_PERCENT_RANGE = [1, 1000];
-// "spawn pets", or "spawn pets N": pets of random natures put down around the user for nothing, CHEAT_PETS of them or N;
-// and "despawn pets": all of theirs taken away again (see PetCheatUtil).
-const SPAWN_PETS_COMMAND_PATTERN = /^spawn pets(?:\s+(\d+))?$/;
+// "test env", or "test env N": a dev server's test room built anew, at random or from the seed N again, and the user
+// taken into it from wherever else they are (see TestEnvUtil).
+const TEST_ENV_COMMAND_PATTERN = /^test env(?:\s+(\S+))?$/;
+// "despawn pets": all of the user's pets taken away, the one that room gave them too (see PetCheatUtil).
 const DESPAWN_PETS_COMMAND = "despawn pets";
 
 // The debug panel's commands (see DebugStats), each run by the text typed for it.
@@ -66,17 +68,17 @@ const DebugCommandUtil =
                 .map(([name, share]) => `${name} ${Math.round(100 * share)}%`).join(", ") + ".");
             return;
         }
-        // Likewise: pets for trying what they do among many, which the server puts down and takes away.
-        const numPetsToSpawn = getNumPetsToSpawn(command);
-        if (numPetsToSpawn != undefined && !App.isPublicSite())
+        // A dev server's alone: the test room, which the server builds anew and takes the user into.
+        const testEnv = TEST_ENV_COMMAND_PATTERN.exec(command);
+        if (testEnv != null && App.isDevServer())
         {
-            sendPetCheat(`spawnRandomPets ${numPetsToSpawn}`,
-                `Spawn pets: up to ${numPetsToSpawn} of random natures around you.`);
+            openTestEnv(testEnv[1]);
             return;
         }
+        // Off the live server alone, as the cheat code is: the server takes the user's pets away.
         if (command == DESPAWN_PETS_COMMAND && !App.isPublicSite())
         {
-            sendPetCheat("despawnPets", "Despawn pets: all of yours taken away.");
+            despawnPets();
             return;
         }
         // Anywhere: it changes only what this browser draws.
@@ -145,19 +147,32 @@ function grantCheatDollars(multiplier: number): void
     notificationMessageObservable.set(`Rosebud: +$${dollars}.`);
 }
 
-// N in "spawn pets N", CHEAT_PETS for a bare "spawn pets", undefined for anything else, N being a whole number from 1 up.
-function getNumPetsToSpawn(command: string): number | undefined
+// "test env" debug command: the server's to carry out (refused there too off a dev server), from a multiplayer room, as
+// a door is gone through. typedSeed: what was typed for the seed, if anything; one is drawn where nothing was, and
+// told, so that the same room can be built again.
+function openTestEnv(typedSeed: string | undefined): void
 {
-    const match = SPAWN_PETS_COMMAND_PATTERN.exec(command);
-    if (!match)
-        return undefined;
-    const count = (match[1] == undefined) ? CHEAT_PETS : Number(match[1]);
-    return (count >= 1) ? count : undefined;
+    const room = App.getCurrentRoom();
+    if (room == undefined || room.roomType == RoomTypeEnumMap.SinglePlayer)
+    {
+        notificationMessageObservable.set("Test env: it is entered from a multiplayer room.");
+        return;
+    }
+    const seed = typedSeed ?? String(Math.floor(Math.random() * TEST_ENV_NUM_SEEDS));
+    if (!TEST_ENV_SEED_PATTERN.test(seed))
+    {
+        notificationMessageObservable.set("Test env: a seed is a whole number of up to nine digits.");
+        return;
+    }
+    SocketsClient.emitUserCommandSignal(new UserCommandSignal(`openTestEnv ${Number(seed)}`));
+    const notice = `Test env: building room ${Number(seed)} ("test env ${Number(seed)}" builds it again).`;
+    console.log(notice);
+    notificationMessageObservable.set(notice);
 }
 
-// "spawn pets" and "despawn pets" debug commands: the server's to carry out (refused there on the live server too), in a
-// multiplayer room, which pets live in alone.
-function sendPetCheat(message: string, notice: string): void
+// "despawn pets" debug command: the server's to carry out (refused there on the live server too), in a multiplayer room,
+// which pets live in alone.
+function despawnPets(): void
 {
     const room = App.getCurrentRoom();
     if (room == undefined || room.roomType == RoomTypeEnumMap.SinglePlayer)
@@ -165,8 +180,8 @@ function sendPetCheat(message: string, notice: string): void
         notificationMessageObservable.set("Pets live only in multiplayer rooms.");
         return;
     }
-    SocketsClient.emitUserCommandSignal(new UserCommandSignal(message));
-    notificationMessageObservable.set(notice);
+    SocketsClient.emitUserCommandSignal(new UserCommandSignal("despawnPets"));
+    notificationMessageObservable.set("Despawn pets: all of yours taken away.");
 }
 
 // "petscale" debug command: kept by the name, for pets of it that come in later too.

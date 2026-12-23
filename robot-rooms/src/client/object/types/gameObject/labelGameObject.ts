@@ -12,7 +12,7 @@ import ObjectScaleUtil from "../../../../shared/object/util/objectScaleUtil";
 export default class LabelGameObject extends GameObject
 {
     protected readonly labelText: LabelText;
-    private instancedMeshComposer: InstancedMeshComposer;
+    protected readonly instancedMeshComposer: InstancedMeshComposer;
 
     constructor(params: AddObjectSignal)
     {

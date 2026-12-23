@@ -7,6 +7,7 @@ import { cameraModeObservable, myPlayerHiddenObservable,
     objectSelectionObservable } from "../../../system/clientObservables";
 import InstancedMeshComposer from "../../components/instancedMeshComposer";
 import SpeechBubble from "../../components/speechBubble";
+import SpeechLineEffect from "../speechLineEffect";
 import AddObjectSignal from "../../../../shared/object/types/addObjectSignal";
 import ObjectWaypoint from "../../../../shared/object/types/objectWaypoint";
 import { PLAYER_HEIGHT, PLAYER_MAX_TURN_INPUT, PLAYER_RADIUS_XZ,
@@ -90,6 +91,11 @@ export default class PlayerGameObject extends GameObject
     {
         this.tooCloseToCamera = false;
         this.refreshOtherPlayerVisibility();
+    }
+
+    getLineEffect(): SpeechLineEffect
+    {
+        return "pop";
     }
 
     onSetMetadata(key: ObjectMetadataKey, value: string)

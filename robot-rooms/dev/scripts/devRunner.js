@@ -30,6 +30,7 @@ Env Variables in DevRunner:
     SKIP_CLIENT_COMPILE: ${process.env.SKIP_CLIENT_COMPILE}
     SKIP_SERVER_COMPILE: ${process.env.SKIP_SERVER_COMPILE}
     SKIP_AI_REPLIES: ${process.env.SKIP_AI_REPLIES}
+    SKIP_TEST_ENV: ${process.env.SKIP_TEST_ENV}
 ========================================`);
 
     if (process.env.MODE == "dev")

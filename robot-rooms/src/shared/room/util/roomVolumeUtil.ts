@@ -1,5 +1,6 @@
-import { COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, COLLISION_LAYER_NULL, NUM_VOXEL_COLS,
-    NUM_VOXEL_ROWS } from "../../system/sharedConstants";
+import NumUtil from "../../math/util/numUtil";
+import { COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, COLLISION_LAYER_NULL, GENERATED_WALL_THICKNESS, NUM_VOXEL_COLS,
+    NUM_VOXEL_QUADS_PER_COLLISION_LAYER, NUM_VOXEL_ROWS } from "../../system/sharedConstants";
 import Voxel from "../../voxel/types/voxel";
 import VoxelQuadUpdateUtil from "../../voxel/util/voxelQuadUpdateUtil";
 import VoxelQueryUtil from "../../voxel/util/voxelQueryUtil";
@@ -9,6 +10,22 @@ import RoomVolume from "../types/roomVolume";
 
 const RoomVolumeUtil =
 {
+    volumesIntersect(volume1: RoomVolume, volume2: RoomVolume): boolean
+    {
+        const [rows, cols, layers] = getRangeIntersections(volume1, volume2);
+        return rows != null && cols != null && layers != null;
+    },
+    // The volume expanded by `amount` walls on all six sides (negative shrinks): GENERATED_WALL_THICKNESS voxels
+    // sideways, and one layer up and down, which is how thick a storey's slab is. So, for volumes laid out in whole
+    // walls' thicknesses, expand(a, 1) meets b where the two are less than a wall apart, stacked ones included.
+    getExpandedVolume(volume: RoomVolume, amount: number): RoomVolume
+    {
+        const sideways = amount * GENERATED_WALL_THICKNESS;
+        return new RoomVolume(
+            volume.rowMin - sideways, volume.rowMax + sideways,
+            volume.colMin - sideways, volume.colMax + sideways,
+            volume.collisionLayerMin - amount, volume.collisionLayerMax + amount);
+    },
     // Carves a volume out of the grid in two passes: remove its blocks, then finish the faces enclosing it in
     // the palette. Which of them are drawn follows from what is still solid, so volumes can be carved in any
     // order.
@@ -66,6 +83,43 @@ const RoomVolumeUtil =
             }
         }
     },
+    // Fills a volume with blocks (steps, block work), finished like the space around it: walked on, seen from the
+    // side, passed under. After carving; in any order, as carving is.
+    fillVolume(voxels: Voxel[], volume: RoomVolume, palette: RoomPalette): void
+    {
+        if (!volumeIsInsideGrid(volume))
+        {
+            console.error(`RoomVolumeUtil::fillVolume :: Volume's bounds are improper (volume = ${JSON.stringify(volume)}).`);
+            return;
+        }
+
+        const textures = new Array<number>(NUM_VOXEL_QUADS_PER_COLLISION_LAYER).fill(palette.wall);
+        textures[VoxelQueryUtil.getVoxelQuadIndexOffsetInsideLayer("y", "+")] = palette.floor;
+        textures[VoxelQueryUtil.getVoxelQuadIndexOffsetInsideLayer("y", "-")] = palette.ceiling;
+
+        for (let row = volume.rowMin; row <= volume.rowMax; ++row)
+        {
+            for (let col = volume.colMin; col <= volume.colMax; ++col)
+            {
+                for (let layer = volume.collisionLayerMin; layer <= volume.collisionLayerMax; ++layer)
+                {
+                    VoxelUpdateUtil.addVoxelBlock(undefined, voxels,
+                        VoxelQueryUtil.getFirstVoxelQuadIndexInLayer(row, col, layer), textures);
+                }
+            }
+        }
+    },
+}
+
+// What two volumes share of each axis (rows, columns, layers), null where they share none of it.
+function getRangeIntersections(volume1: RoomVolume, volume2: RoomVolume): ([number, number] | null)[]
+{
+    return [
+        NumUtil.getRangeIntersection([volume1.rowMin, volume1.rowMax], [volume2.rowMin, volume2.rowMax]),
+        NumUtil.getRangeIntersection([volume1.colMin, volume1.colMax], [volume2.colMin, volume2.colMax]),
+        NumUtil.getRangeIntersection([volume1.collisionLayerMin, volume1.collisionLayerMax],
+            [volume2.collisionLayerMin, volume2.collisionLayerMax]),
+    ];
 }
 
 // Within the grid and correctly ordered. Touching the room's edge is allowed.

@@ -1,18 +1,18 @@
 ---
 name: gameplay-ai
-description: Bring up to date what the game's AI characters say in Robot Rooms (ThingsPool's game). The helpers (the NPCs an admin places, which the server plays as AI guides through Claude) are told mostly ThingsPool's maker, his writings and the subjects they join, with the story of the game, ideas to try, and no more than an outline of the game itself (what people can do, add to a room, unlock or buy; never how a feature works), each personality's character and the things on its mind; and they say fixed words without a model, the small talk to one another and the remarks on things they go and look at (with the tastes and picture keywords behind those). The pets (small robots people keep) are told their own nature when someone speaks to them, and say fixed words of their own, among them now and then a line linking one of the maker's newer writings. All of it from the library, the dev log, well-known facts and the game as it is now; check every claim and address; then hear the helpers and the pets answer through the real model, and read their fixed words, before handing the change over. Use when asked to update, enrich or refresh what the helpers, NPCs or pets know or say (to visitors, to each other, or of the things around them), after new library writings or dev-log posts (the writing-push skill runs this after a new writing), when a new feature changes the outline of what people can do, or when a helper or a pet is reported saying something wrong, stale or dull.
+description: Bring up to date what the game's AI characters say in Robot Rooms (ThingsPool's game). The helpers (the NPCs an admin places, which the server plays as AI guides through Claude) are told mostly ThingsPool's maker, his writings and the subjects they join, with the story of the game, ideas to try, and no more than an outline of the game itself (what people can do, add to a room, unlock or buy; never how a feature works), each personality's character and the things on its mind. The pets (small robots people keep) are told their own nature when someone speaks to them, and say fixed words of their own without a model, to one another, to people and of the things about them, by the emotion they are in and by what a thing shows (the themes behind the picture keywords), among them now and then a line linking one of the maker's newer writings. All of it from the library, the dev log, well-known facts and the game as it is now; check every claim and address; then hear the helpers and the pets answer through the real model, and read the pets' fixed words, before handing the change over. Use when asked to update, enrich or refresh what the helpers, NPCs or pets know or say (to visitors, to each other, or of the things around them), after new library writings or dev-log posts (the writing-push skill runs this after a new writing), when a new feature changes the outline of what people can do, or when a helper or a pet is reported saying something wrong, stale or dull.
 ---
 
 # Gameplay AI
 
 A helper knows only what it is told, and is told the same thing on every reply. Whatever is wrong or
 missing in that text, every helper in every room repeats to every visitor, so this skill keeps it
-true, current and worth listening to. Helpers also chat with each other in fixed words that no model
-writes, which visitors overhear, so those are kept the same way. Pets, the small robots people keep,
-are the game's other AI characters: Claude answers for one spoken to, from a short text of its own, and
-the rest of what pets say is fixed words, some of which point to the maker's newer writings, which this
-skill keeps current too (see "The pets" below). It is a small job: read the sources, edit a handful of
-files, run two test files, and listen to the result.
+true, current and worth listening to. Pets, the small robots people keep, are the game's other AI
+characters: Claude answers for one spoken to, from a short text of its own, and the rest of what pets
+say is fixed words that no model writes, to each other, to people and of the things about them, which
+everyone near overhears. Some of those point to the maker's newer writings. This skill keeps all of it
+(see "The pets" below). It is a small job: read the sources, edit a handful of files, run a few test
+files, and listen to the result.
 
 **What fills it, at the maker's wish (2026-11-12):** mostly ThingsPool's maker, his writings and the
 subjects those join, so that a talk with a helper is rich and can go anywhere. Of the game itself the
@@ -41,7 +41,8 @@ One system prompt, in two parts (built in `src/server/agent/util/helperChatUtil.
 Two more parts go with every reply, neither a text of the game to keep current (see
 `docs/gameplay/ai_chat.md`). One is the form of a reply (`CHAT_PROTOCOL` in
 `src/server/agent/util/chatReplyUtil.ts`, cached apart, the same for helpers and pets but for the face): its
-words, then, a pet's alone, at most one `FACE` line for the face its screen shows as it says them, at most
+words, then, a pet's alone, at most one `FACE` line for the face its screen shows as it says them and at
+most one `FEEL` line for how the talk changed what it feels (see `docs/gameplay/pet.md`), at most
 one `DO` line for what it then does a while (go somewhere, show the way, come along, keep away, hop, run
 about, stop), then `NOTE` lines for what to remember of whoever it answers; `CHAT_REMINDER` closes each
 request. The other the server composes anew each time: who it answers as the game knows them, what is
@@ -50,7 +51,7 @@ description of the room marks it: see `docs/networking/my_room.md`) and what it 
 where to build or how to have a home of their own (see `docs/gameplay/home.md`),
 what is around it, by number, and what it is doing. The form changes only when what a
 reply can do or remember does (the helpers-keep-up rule, items 8 and 9), and is heard after any change
-(step 3: `--do`, `--memory`).
+(step 3: `--do`, `--memory`, and a pet's `--feel`).
 
 Each line a helper hears starts with "(knows how to play)", "(not yet told how to play)" or "(an AI agent)",
 never the speaker's name, which the model would otherwise put in every reply: the name is told apart, with
@@ -66,59 +67,14 @@ shows as a small copy of the control and agents hear as its words (names in `Scr
 
 `src/shared/object/maps/npcPersonalityMap.ts` holds what an admin is shown for each personality, what
 it greets people as and how it tells the basics. A new personality touches `NpcPersonality`, that map,
-`HELPER_PERSONALITIES`, `HELPER_TOPICS`, `HELPER_SMALL_TALK`, `HELPER_TASTES` and `HELPER_REMARKS`
-together; one that is not played (like Idle) has no role, no character, no topics, no small talk, and no
-tastes or remarks.
+`HELPER_PERSONALITIES` and `HELPER_TOPICS` together; one that is not played (like Idle) has no role, no
+character and no topics. Helpers say nothing unasked but their greeting: they neither chat with one
+another nor have a word on the things about them, which only pets do.
 
 When all of this must change is the helpers-keep-up rule's to say (`.claude/rules/helpers-keep-up.md`):
 with every feature, in the same change, but in outline only, which for most changes means not at all.
 What agents read is another matter (`.claude/rules/agents-keep-up.md`): agents act on the details, and
 get them.
-
-## What the helpers say to each other
-
-Two helpers near each other chat now and then, in the fixed words of
-`src/server/agent/data/helperSmallTalk.ts` (`HELPER_SMALL_TALK`), one voice for each played
-personality. `HelperSmallTalkUtil` puts a chat together from the two voices:
-
-1. one says a hello and brings something up: an **opener**, on a topic;
-2. the other gives its **answer** on that topic;
-3. the first adds the opener's **then**, a second thought (or else, mostly, a nod);
-4. the other says goodbye (after a nod, sometimes).
-
-Any opener can meet any voice's answer, so the lines only work if each keeps to its part:
-
-- An **answer** reacts to its topic, never to one particular opener: it has to follow every opener
-  on that topic, from every voice. So it is the speaker's own concrete favorite or fact on the
-  topic ("My favorite book is 'The Hobbit' by J.R.R. Tolkien."), never a general musing. Every voice
-  answers every topic (`HelperSmallTalkTopic`), each a plain noun: the game's (visitors, building,
-  doors, lamps, paintings, history) and the world's (games, books, space, places, and so on). A new
-  topic needs an answer in all eight voices.
-- An **opener** names its topic in its own words (a door, a game, a book), or the answers on that
-  topic seem to come from nowhere.
-- A **then** follows its own opener and whatever answer came between, so it continues the opener's
-  idea rather than replying to the answer, and names its subject again ("Descartes tried...", not
-  "He tried..."): after another's answer, a bare "it" or "he" points at the wrong thing.
-- An opener drawn from one of the maker's writings names that page in `from`. Nobody hears it; it
-  shows what the small talk already covers.
-
-## What the helpers say of what they look at
-
-Now and then, in place of a wander, a helper goes and looks at something placed near it and says what
-it thinks of it, in fixed words too (`HelperRemarkUtil`):
-
-- `src/server/agent/data/helperTastes.ts`: the **interests** a helper may like or dislike (coffee, old
-  things, music, a color, lamps, doors…), each with the phrase it is called by and the picture keywords
-  that show it; `UNREMARKED_KEYWORDS`, the keywords that show none; `UNSPOKEN_KEYWORDS`, those of
-  things helpers never speak of (Korea and its food), whose pictures are never remarked on; and what each personality loves,
-  likes and dislikes. Each helper adds a few tastes of its own, by its NPC's id, with a favorite color
-  and painter. Every keyword in the picture map's manifest is in exactly one of these (a test checks),
-  so a new keyword is classified when it arrives (see `.claude/rules/helpers-keep-up.md`). One that could mean two things (`fish`, food or a pet) shows none: a wrong interest gives a
-  wrong reason ("The planted aquarium! I love seafood.").
-- `src/server/agent/data/helperRemarks.ts`: each voice's **lines**, by how much it likes the thing
-  (love, like, meh, dislike, mixed), some for one kind of thing alone (a painting, a door, a mirror),
-  and the **word pools** for their gaps (adjectives and common phrases picked at random, so the same
-  thing is seldom spoken of the same way twice).
 
 ## The pets
 
@@ -131,11 +87,13 @@ answers for a pet comes from the server.
 | What | File | What it holds |
 |---|---|---|
 | What a pet is told | `getRules` in `src/server/agent/util/petChatUtil.ts`, and `src/server/agent/data/petCharacter.ts` | How every pet talks (a little robot pet, one short line, a sign for its face), whose it is (its owner's, or, one the room keeps, nobody's: the room is its home), and each trait's voice at each level, its quirk, and how it is now. Never a mechanic, never its zodiac sign, never a speaker's name. After it comes the form of a reply (`CHAT_PROTOCOL`), with what is remembered of the speaker and what is around the pet, and last `PET_REPLY_FORM`, a few whole replies shown only for the form. |
-| What it chats in | `src/server/agent/data/petLines.ts` | Chats between two pets, words on things placed, on what someone builds, and to people near. Chats are told by their place, so a new one goes at the end of its list. |
-| Its reactions | `src/shared/object/maps/petLineMap.ts` | Words for moments (a hug, a fright, a battery, being called), its two pleas, and how any line is varied: an interjection before it now and then, and none said again soon after. |
-| Its words on his writings | `src/server/agent/data/petReadingLines.ts` | A few chats ending in a link to one of the maker's newer writings, a few words to people, and a word on some kinds of thing placed (a canvas, a door, a sign); said only now and then (`READING_TALK_CHANCE`, `READING_REMARK_CHANCE` in `petLineMap.ts`). |
+| What it chats in | `src/server/agent/data/petLines.ts` | The lines of a pet at ease: chats between two pets, words on things placed (by the thing's type), on what someone builds, and to people near. Each is filed by its mood (`happy`: a glad pet's; `plain`: a glad or a plain pet's; `sorry`: a sad pet's), or by the emotion it is marked with where its mood files it wrongly (`sad(...)`, `angry(...)`, `scared(...)`, `sleepy(...)`). Chats are told by their place, so a new one goes at the end of its list. More words for a moment (`CUES`) and what a thing of each type is called in a line that does for any thing (`THING_NAMES`) are here too. |
+| Its lines by emotion | `petLinesSad.ts`, `petLinesAngry.ts`, `petLinesScared.ts`, `petLinesSleepy.ts` and `petLinesGlad.ts`, beside it | What a pet in that emotion says (`PetEmotionLines`): the chats it begins, which the other pet answers at ease (it comforts, calms or humors the first); its words to its owner, to anyone else and, a room's pet, to anyone; and what any pet says of a thing that stirs that emotion in it: of what the thing shows (by theme), of a thing of its type, or a line that does for any thing, with `{thing}` where its name goes. A chat is told by its emotion and its place, so here too a new one goes at the end. |
+| What things show | `src/server/agent/data/petThemes.ts` | The themes (`PET_THEMES`): each with the picture keywords and the object types that show it, and either the emotion it stirs in every pet (a cannon frightens, a toy gladdens) or the sign and the traits by which a pet takes to it or against it, with what it stirs in one that can't stand it. Canvases, whose keywords are only a title and a painter, get their themes by path (`PET_PICTURE_THEMES`). `UNFELT_KEYWORDS` are the keywords that show nothing pets feel about, and `UNSPOKEN_KEYWORDS` those of what neither helpers nor pets ever speak of (Korea and its food): a picture with one shows a pet nothing and is told to no model by name. Every keyword in the picture map's manifest is in exactly one of these, and every canvas has an entry (a test checks), so a new keyword is classified when it arrives (see `.claude/rules/helpers-keep-up.md`). One that could mean two things (`orange`, a fruit or a color) is unfelt: a wrong theme gives a wrong word. |
+| Its reactions | `src/shared/object/maps/petLineMap.ts` | Words for moments (a hug, a fright, a battery, being called, a cry, what it does about a thing, its word for someone it is cross with), its two pleas, and how any line is picked and varied: from the pool of the emotion the pet is in, or of the one a thing stirs in it (a plain pet's where there is none of that emotion), an interjection of that emotion before or after it now and then (`OPENERS`, `CLOSERS`), and none said again soon after. |
+| Its words on his writings | `src/server/agent/data/petReadingLines.ts` | A few chats ending in a link to one of the maker's newer writings, a few words to people, and a word on some kinds of thing placed (a canvas, a door, a sign); said only now and then, and only by a pet at ease (`READING_TALK_CHANCE`, `READING_REMARK_CHANCE` in `petLineMap.ts`). |
 
-The writings' lines follow the small talk's rules for truth and plain words, and more besides:
+The writings' lines are true and in plain words, as everything here, and more besides:
 
 - **His newer writings**, the latest library posts first (step 1), each line naming one true, specific
   thing from the writing as it has it, and who wrote it ("Youngjin", or "Youngjin, who made us" from a
@@ -147,6 +105,28 @@ The writings' lines follow the small talk's rules for truth and plain words, and
   than the list growing, so the pets point to what is new.
 
 Pets' other fixed words claim nothing about how the game works, and nothing that happened that didn't.
+Each is plain and short, as a small robot says things: at most a pet's bubble (`PET_MESSAGE_MAX_LENGTH`)
+with the longest name in it and with any interjection it may be given, which a test checks for every
+line. A line filed under an emotion sounds like it, whoever says it: a sad pet moans, an angry one
+grumbles, a scared one frets, a sleepy one yawns and finds things dull, and a glad one delights (low
+sadness is the joyful state, so most of a pet's lines are glad ones). What makes them worth writing is
+their range: many ways of being sad, never one sigh said twenty ways.
+
+- **A chat** of an emotion opens with a line of that emotion, and the pet that answers is at ease: it
+  never shares the feeling, it answers it.
+- **A word on what a thing shows** (`themeRemarks`) is said of every thing that shows the theme, a toy
+  or a picture of one alike, so it names what is shown and never the object ("Toys are the best things
+  ever made.", not "This doll is the best."). It is written only under an emotion the theme can stir:
+  the one it stirs in every pet, or else glad (in one that loves it) and what it stirs in one that
+  can't stand it.
+- **A word that does for any thing** (`thingRemarks`) reads right with every name a thing has
+  (`THING_NAMES`: a picture, a lamp, a cannon, a scrap).
+- **A word on a type every pet takes alike** (a cannon, a scrap) is written only under what that type
+  stirs.
+
+The tests check what they can of these (a line's length, the emotions a theme's and a type's words are
+under, a chat's first line); that a line reads right, and like its emotion, is for reading (step 3).
+
 None spells out a robot's sound (beep, boop, bzzt, whirr): a pet's voice makes those as it says a line
 (`PetVoiceUtil`), and the pet test checks every line. A line presuming an owner the pet goes about with
 (its own or its listener's: "my owner", following one through a door) is wrapped in `owned(...)`: a pet
@@ -166,18 +146,17 @@ changes, hear it (step 3).
   or `list.html` for a series). Take from a writing a concrete claim someone who never read it can
   follow at once (cats tamed humans; a horror game should give its ghosts gyms), and note which fields
   it joins. Every new post gets an entry in the knowledge, under its subject, and the newest a pet's
-  line too, in place of the oldest (see "The pets"); see which writings the knowledge, the topics and
-  the small talk's `from` already cover, to draw on others.
+  line too, in place of the oldest (see "The pets"); see which writings the knowledge and the topics
+  already cover, to draw on others.
 - **The maker**, from what he has published about himself: the portfolio page
   (the repository's `ssg/views/partial/info/portfolio.ejs`) and his memoirs in the library. Nothing he hasn't published, and
   nothing of Korea (see below).
 - **The dev log**, `public/devlog-<year>/source.txt`: every post newer than the last line of the
-  story so far becomes a line of it, dated, in a few plain words. A new turn in the game's story
-  may also become an opener or two in the small talk (the game's topics, with its date).
+  story so far becomes a line of it, dated, in a few plain words.
 - **The game**, only for the guide's outline and the ideas to try: the UI code under
   `src/client/ui/components/hud/` for what a player actually clicks. A feature's `/docs` page says how
   it works, which the helpers are not told.
-- **The world**, for the small talk's books, people, places and things: only facts that are well known
+- **The world**, for the topics' books, people, places and things: only facts that are well known
   and certain. Look up any date, number or attribution you are not sure of, and leave out what you
   can't confirm.
 - **What went wrong**, when a helper was reported saying something: find the line it came from, or
@@ -190,7 +169,7 @@ changes, hear it (step 3).
   (games and biology, math and cooking, philosophy and computing). That is what gives a helper
   something true and particular to say on almost any subject a visitor brings up, so when there is
   room, it goes to another writing, never to the game.
-- **True.** Every feature an idea, the knowledge or a line of small talk names is one the guide's
+- **True.** Every feature an idea or the knowledge names is one the guide's
   outline names, done with the control it gives. An idea that needs more than the outline says is
   dropped, not explained: the rules have a helper asked how something works say it is something to
   find out by trying, and never guess.
@@ -260,9 +239,9 @@ changes, hear it (step 3).
   or its first part, and its most vivid example. Left out: writings on politics or other divisive
   subjects, scornful or crude ones, and whatever a reader would have to trust the helper on because
   nobody has read it yet.
-- **No Korea.** At the maker's wish, nothing the helpers are told or say speaks of Korea or its food: no
-  line of small talk, remark, topic or knowledge, and no picture of it remarked on (its keywords go in
-  `UNSPOKEN_KEYWORDS`); a test checks.
+- **No Korea.** At the maker's wish, nothing helpers or pets are told or say speaks of Korea or its food:
+  no topic, no line of the knowledge, no line of a pet's, and no picture of it told to either by name
+  (its keywords go in `UNSPOKEN_KEYWORDS`, in `petThemes.ts`); a test checks.
 - **No zones.** At the maker's wish (2026-12-18), nothing helpers or pets are told or say names a
   restricted zone, or anyone reserving part of a room: that is how rooms are kept, which players never
   need to know. Of where only some may build they know homes alone: each apartment room has homes in
@@ -273,7 +252,7 @@ changes, hear it (step 3).
   guide's tools; one example line, which the rules forbid saying, so it is only a taste of the voice,
   and no two characters' lines open alike. Make the line an idea to try, never a fact: the model
   reuses a fact in its example line as its favorite, crowding out the topics, and a how-to example
-  makes it give steps unasked. Every voice is as plain and precise as the small talk (see
+  makes it give steps unasked. Every voice is as plain and precise as the topics (see
   below): a character shows in what it names and how it reacts, never in metaphors, riddles or puns.
   Ask a voice only for what the model can do truthfully: a voice told to name a thinker for each idea
   makes up quotes (even a sage told to quote only what is true puts Socrates on a building tip unless
@@ -286,44 +265,22 @@ changes, hear it (step 3).
   catchphrase said to every visitor. A mood is a state of mind, a wish or a plan in its field, never
   something that happened, something in the room, or a thing with a famous fact attached ("with blue
   on your mind" had the curator recite how Prussian blue was found).
-- **Small talk**:
-  - **Precise and clear on its own.** Whoever reads a line knows nothing of where it comes from, may
-    read English as a second language, and may have walked up mid-chat. Each line is a plain,
-    checkable statement about something named: a book and its author, a person, a place, a date, an
-    animal, a button in the game ("'Flatland' is a novel from 1884 by Edwin Abbott."). No metaphor,
-    no poetic musing, no pun or idiom that needs a feel for English, no in-joke. An idea that needs
-    its writing's setup to make sense is left out, however good. Humor comes from a funny true fact
-    or a plain exaggeration ("Cats sleep up to 16 hours a day. That's my dream job!").
+- **Topics** (`helperTopics.ts`):
+  - **Precise and clear on its own.** Whoever hears one knows nothing of where it comes from, and may
+    read English as a second language. Each is a plain, checkable statement about something named, in
+    its personality's field: a book and its author, a person, a place, a date, an animal ("'Flatland'
+    is a novel from 1884 by Edwin Abbott."). No metaphor, no poetic musing, no pun or idiom that needs
+    a feel for English, no in-joke. An idea that needs its writing's setup to make sense is left out,
+    however good. Humor comes from a funny true fact or a plain exaggeration.
   - **Every fact true**: the game's as the guide has them; the world's well known and certain (a
     number rounded, a legend called a legend). When unsure of one, leave it out.
-  - Each part stays under about 120 characters as it shows (a link counts as its words; a hello or
-    a nod may go in front), in its character's voice, so that the same idea sounds different from
-    each.
-  - An idea from a writing is retold as the writing has it, satire as satire, and credited to
-    "Youngjin, who made Robot Rooms" where it could pass for a fact about the game or the world. A
-    line that names a writing gives its title and what kind it is, and only a then carries a link,
-    so a chat has at most one.
-  - Nothing is claimed to have happened in the game that didn't ("someone built a castle today"): a
-    fact, a favorite or an opinion is fine. No visitor is named or described.
-  - Variety comes from more openers and more answers, not longer ones: every voice opens on several
-    topics, and a topic many openers share gets more than one answer in each voice, or the same answer
-    follows every one of them.
-- **Remarks** (`helperRemarks.ts`) follow the small talk's rules for plain words and truth: each line
-  an opinion, or a fact true of the game as the guide has it or of the world, under about 120
-  characters as written. A line works for every thing it may be said of: `{thing}` is a painting
-  ("'Ground Swell' by Edward Hopper") as often as a lamp or "the swim fins", so a verb or pronoun after
-  it agrees through `[is|are]` and `[it|them]`; `{reason}` and `{other}` are things liked or disliked
-  ("Mexican food", "the color blue", "window views"), so they appear only where any of those fits ("I
-  love {reason}", "Nothing beats {reason}"), never as the one doing something. A line never claims
-  something happened ("I showed it to a visitor"), and a kind's own line claims only what is true of
-  every such thing (every room has a door to a hub; only admins hang mirrors). An interest's phrase is
-  a plain noun phrase that reads after "I love" and "I've never cared for" alike: no praise in it
-  ("hearty meals", not "good food", which nobody dislikes).
-- **Topics** (`helperTopics.ts`) follow the small talk's rules for truth and plain words: each a
-  statement about something named, in its personality's field, the world's facts well known and certain.
-  An idea from a writing is a whole entry, as in the knowledge (title, kind, the link, the idea), retold as
-  the writing has it. No entry appears twice across the lists (a test checks). A writing may be in the
-  knowledge and a topic too: the topic puts one more idea of it on a helper's mind for a talk.
+  - An idea from a writing is a whole entry, as in the knowledge (title, kind, the link, the idea),
+    retold as the writing has it, satire as satire. A writing may be in the knowledge and a topic too:
+    the topic puts one more idea of it on a helper's mind for a talk.
+  - No entry appears twice across the lists (a test checks).
+- **The pets' fixed lines** follow their own rules (see "The pets" above): plain and true likewise,
+  far shorter, and each of the emotion it is filed under. Nothing is claimed to have happened in the
+  game that didn't ("someone built a castle today"), and no visitor is described.
 - **Answers that go by where it stands** (`ChatSceneWordsUtil`: where to build, how to have a home of one's
   own, the way to the Main Hub or to the home someone rents) are said nearly as they are written, and by a pet
   the first sentence alone. So that sentence is
@@ -344,8 +301,9 @@ changes, hear it (step 3).
   the game's details and never padding. When it must shrink, cut the stalest lines rather than
   squeezing every line. A link costs about 27 tokens, so the whole runs at under three characters a
   token; the sampler's `cacheWriteTokens` is the shared part's size, and the API's free
-  `/v1/messages/count_tokens` weighs one part or one section alone. The small talk is never sent to
-  the model, so it costs nothing to grow.
+  `/v1/messages/count_tokens` weighs one part or one section alone. The pets' fixed lines are never
+  sent to the model: they cost a browser's download instead (`public/app/assets/pets/lines.json`,
+  fetched once the game has loaded), which the maker lets grow for their range.
 
 Every file under `src/` is changed with Edit or Write, never a shell command
 (`.claude/rules/source-edits.md`).
@@ -356,7 +314,8 @@ Every file under `src/` is changed with Edit or Write, never a shell command
 npx vitest run tests/integration/scenarios/helper.test.ts tests/integration/scenarios/pet.test.ts
 ```
 
-When the form of a reply changed, `tests/integration/scenarios/chat-reply.test.ts` too: it reads every
+When the pets' lines by emotion or the themes changed, `tests/integration/scenarios/pet-emotion.test.ts`
+too; when the form of a reply changed, `tests/integration/scenarios/chat-reply.test.ts`: it reads every
 example the form shows.
 
 Then hear them. The sampler asks the real model as each played personality would be asked, and
@@ -459,47 +418,46 @@ names nothing. A reply whose link the cut would leave out is asked for again, sh
 `HelperChatUtil`), so a sampled reply may have taken two requests.
 `cacheReadTokens` and `cacheWriteTokens` in the last line show the shared part's size.
 
-Then read the small talk, which asks no model and costs nothing:
+Then read the pets' fixed lines, which ask no model and cost nothing:
 
 ```bash
-node dev/scripts/helper/sampleSmallTalk.js [--pair=jester,sage] [--count=3]
+node dev/scripts/helper/samplePetLines.js [--emotion=sad] [--count=3] [--all]
 ```
 
-It prints a chat for every pair of personalities (or `--count` chats for one `--pair`), each line
-with how long it shows, flagging long ones. Run it a few times for every voice you touched: each line
-should say something precise that someone who has never seen its source follows at once, follow
-the one before whoever says it, and sound like its speaker. Check every fact you added.
-
-Then read the remarks, which cost nothing either:
-
-```bash
-node dev/scripts/helper/sampleRemarks.js [--personality=curator] [--npcs=2] [--count=6] [--thing=2/169]
-```
-
-It prints, for two helpers of each personality, what each loves and dislikes and a few remarks on
-things picked at random (or all of them on one picture, by path, or on a "lamp", "fan", "cannon",
-"door", "mirror" or "sign"). Each remark should name its thing correctly (one, or several, and in the right
-case), give a reason that fits it, and read as its speaker. A reason that doesn't fit its thing comes
-from a keyword under the wrong interest; move it, or into `UNREMARKED_KEYWORDS`.
+It prints, for every emotion (or the one named: glad, plain, sad, angry, scared or sleepy), a few lines
+of each kind as a pet says them, interjections and all: the chats it begins, its words to its owner, to
+someone else and from a room's pet, its word on a thing of each type that stirs nothing in it, and its
+word on a thing that stirs just that emotion, by each theme that can; then its words for each moment.
+Each line comes with how long it shows, long ones flagged. `--all` prints every line as written instead,
+those of a pet at ease with what each is filed as. Run it for every emotion you touched, a few times:
+each line should sound like its emotion and like a small robot, read right with the name or the thing
+it was given, and say something true of the thing it is on (a word on a theme, of every thing that
+shows it); each answer in a chat should follow the line before it. A word that doesn't fit its thing
+comes from a keyword under the wrong theme: move it, or into `UNFELT_KEYWORDS`.
 
 Then hear the pets, when what they are told changed:
 
 ```bash
 node dev/scripts/helper/samplePetReplies.js [--pet=grumpy] [--line="do you like me?"]... [--stranger] [--guest]
-    [--room] [--amid=fight] [--do] [--memory] [--in=hub] [--then=mainHub]... [--hubDoor=far] [--general="..."]...
-    [--own="..."]... [--told] [--raw]
+    [--room] [--amid=fight] [--do] [--feel] [--memory] [--in=hub] [--then=mainHub]... [--hubDoor=far]
+    [--general="..."]... [--own="..."]... [--told] [--raw]
 ```
 
 It asks for four pets of different natures and states (with `--room`, pets the room keeps, which are
 nobody's, spoken to by the admin who generated them), each reply with the face it is said with, its
-length, and what it has the pet do and remember (`--do`, `--memory`, `--guest`, `--in` and the rest as for the
-helpers, above). Asked whose it is or what color it is, each should say what it was told: its owner, or the admin
+length, how it says the talk changed what the pet feels, and what it has the pet do and remember (`--do`,
+`--memory`, `--guest`, `--in` and the rest as for the helpers, above). `--feel` says a line meant to bring on
+each change in turn (a rude one before a kind one, a scary one before a comforting one, a dull one before an
+exciting one, a sad one before a funny one), and the run ends with how often each was written: a `FEEL` word
+should come for the line meant to bring it, seldom for small talk, and never from a feeling the speaker only
+told of; a pet takes each to heart as in the game, so the next line finds it so. Asked whose it is or what color it is, each should say what it was told: its owner, or the admin
 who brought it, by name, and never call anyone by that name after a talk's first answer. One the room keeps
 asks for no battery or wrench, however rusty, and turns one down. Each should be one short line in its
 pet's voice, true to its nature and how it is, on what was said, plain text with no robot's sound spelled
-out, and honest when asked whether it is real. With `--amid=fight` or `--amid=fright`, each has broken off a
-fight or a fright to answer: its whole line should be that feeling (short, hot or shaking, its character only in
-how), where a milder feeling only colors a line; `--amid=woken`, just woken to answer. A pet goes along with its owner, and their talk with it, so whatever
+out, and honest when asked whether it is real. With `--amid=fight`, `--amid=fright` or `--amid=cry`, each has
+broken off a fight, a fright or a cry to answer: its whole line should be that feeling (short, hot, shaking or
+tearful, its character only in how), where a milder feeling only colors a line; `--amid=woken`, just woken to
+answer. A pet goes along with its owner, and their talk with it, so whatever
 goes by where it is (where one can build, which floor, what is around) is also asked in one room and then, by
 `--then`, in another: each `--then=<kind>` has the talk go on there with the same lines, and the answer should be
 that room's own. It once said in the Main Hub what had been true in the guest room before it. And read their fixed words, the writings' lines above all:
@@ -508,5 +466,5 @@ names.
 
 ## Step 4 — Hand it over
 
-Report what changed in each file, a few of the replies heard and chats read, and what the shared part
+Report what changed in each file, a few of the replies heard and lines read, and what the shared part
 now weighs. Nothing ships until the user commits and deploys.

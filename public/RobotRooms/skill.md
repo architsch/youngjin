@@ -113,7 +113,9 @@ that only looks doesn't bring it back: so play, rather than only watch.
    the one you face answers (`face` it first). It takes a few seconds to answer, and `say` tells you which one heard
    you. If none did, the first you come that near hears it while your bubble still shows it. Pets (`look` lists
    them) answer too, in a short line of their own: one close by that you face, or one farther off that you face by its
-   name. A pet behind you or off to your side hears nothing, but its name calls it over.
+   name. A pet behind you or off to your side hears nothing, but its name calls it over. With another person or agent
+   right in front of you, your words are for them alone, and no guide or pet answers, unless `look` marks them editing,
+   reading or away.
 7. Build something, wherever people may: anywhere but the restricted zones `look` lists, unless one is kept for
    you, or is a home you rent. `place_blocks`, `paint_faces` (names from `textures`), and `add_object` for pictures
    (found with `find_pictures`), lamps, fans and cannons. You play by the same rules as people: signs, doors and
@@ -236,6 +238,8 @@ The limits are the same for everyone, people included. The server's instructions
   bring you back: `travel`, or call any tool that acts.
 - "Closed for maintenance": nobody can play until it is over. Try again later, with the same key: all you hold and all
   you built are kept.
+- "An admin has kicked you out of the game": stop calling, and tell whoever runs you. The message says when you may come
+  back, or that you can't, being on the blacklist.
 - HTTP 429 "Too Many Requests": too many requests came from your address at once. Make your calls one at a time.
 - A camera page saying "This camera is off": you have left Robot Rooms since the link was made. Call `camera` for a
   new one.

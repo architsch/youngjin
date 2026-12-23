@@ -198,7 +198,7 @@ const signalTypeConfigPairs: [number, SignalTypeConfig][] = [
         decode: (bufferState: BufferState) => UserInputSignal.decode(bufferState),
     }],
     [28, { // Unidirectional (client -> server)
-        // A user asking to rent a home at a rent kiosk, for dollars, or to extend their rent of it.
+        // A user asking to rent a home at a rent kiosk, for dollars, or to extend their rent of it, for nothing.
         signalType: "rentHomeSignal",
         minClientToServerSendInterval: 500, // This is necessary because this signal may cost a DB transaction each time it gets sent.
         decode: (bufferState: BufferState) => RentHomeSignal.decode(bufferState),
@@ -217,8 +217,7 @@ const signalTypeConfigPairs: [number, SignalTypeConfig][] = [
         decode: (bufferState: BufferState) => FrameRateReportSignal.decode(bufferState),
     }],
     [31, { // Unidirectional (client -> server)
-        // A user asking to end their rent of a home at its kiosk, for what is left of it paid back; answered by
-        // rentHomeResultSignal.
+        // A user asking to end their rent of a home at its kiosk; answered by rentHomeResultSignal.
         signalType: "terminateRentSignal",
         minClientToServerSendInterval: 500, // This is necessary because this signal may cost a DB transaction each time it gets sent.
         decode: (bufferState: BufferState) => TerminateRentSignal.decode(bufferState),

@@ -38,12 +38,13 @@ const NpcObjectTypeConfig =
         standsOut: true,
         stepsAside: true,
     },
-    // What a helper says, the way it faces and whether it is thinking are shown to its room as it is played (see
-    // HelperBehaviorUtil), and no one may set them.
+    // What a helper says, whose line that answers, the way it faces and whether it is thinking are shown to its room as
+    // it is played (see HelperBehaviorUtil), and no one may set them.
     shownMetadataKeys: [
         ObjectMetadataKeyEnumMap.SentMessage,
         ObjectMetadataKeyEnumMap.Facing,
         ObjectMetadataKeyEnumMap.Activity,
+        ObjectMetadataKeyEnumMap.AnswerTo,
     ],
     canUserAddObject: (user: User, room: Room, obj: AddObjectSignal) => {
         if (!RoomValidationUtil.userIsAdmin(user))

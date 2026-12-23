@@ -6,6 +6,7 @@ import CookieUtil from "../../networking/util/cookieUtil";
 import DBUserUtil from "../../db/util/dbUserUtil";
 import DBSearchUtil from "../../db/util/dbSearchUtil";
 import GuestCreationLimitUtil from "./guestCreationLimitUtil";
+import KickOutUtil from "./kickOutUtil";
 import BotDetectionUtil from "../../networking/util/botDetectionUtil";
 import LogUtil from "../../../shared/system/util/logUtil";
 import DevUserSeedUtil from "./devUserSeedUtil";
@@ -55,6 +56,12 @@ async function identifyUserFromReq(req: Request, res: Response,
     try
     {
         const user = await getUserFromReq(req, res, admitsAnonymousVisitors);
+        const userID = user?.id ?? UserTokenUtil.getUserIdFromRequest(req);
+        if (userID != undefined && !KickOutUtil.admits(userID, user?.userType))
+        {
+            KickOutUtil.turnAway(req, res);
+            return false;
+        }
         if (!MaintenanceUtil.admits(user))
         {
             MaintenanceUtil.turnAway(req, res);
@@ -148,32 +155,30 @@ async function getUserFromReq(req: Request, res: Response, admitsAnonymousVisito
         return new User(created.data[0].id, userName, userType, email, SANDBOX_SINGLE_PLAYER_MODE);
     }
 
-    const token = req.cookies[CookieUtil.getAuthTokenName()];
-
-    if (token)
+    const userId = UserTokenUtil.getUserIdFromRequest(req);
+    if (userId)
     {
-        const userId = UserTokenUtil.getUserIdFromToken(token as string);
-        if (userId)
+        const lookUpResult = await DBUserUtil.lookUpUserById(userId);
+
+        // A failed lookup must not mint a guest: that would overwrite the browser's only token.
+        // Fail the request and leave the cookie.
+        if (!lookUpResult.success)
         {
-            const lookUpResult = await DBUserUtil.lookUpUserById(userId);
-
-            // A failed lookup must not mint a guest: that would overwrite the browser's only token.
-            // Fail the request and leave the cookie.
-            if (!lookUpResult.success)
-            {
-                LogUtil.log("User lookup failed for a valid token — refusing to replace the session",
-                    { userId }, "high", "error");
-                return undefined;
-            }
-
-            const dbUser = lookUpResult.data[0];
-            if (dbUser)
-            {
-                if (admitsAnonymousVisitors)
-                    DBUserUtil.updateLastLogin(userId, dbUser.lastLoginAt);
-                return DBUserUtil.fromDBType(dbUser);
-            }
+            LogUtil.log("User lookup failed for a valid token — refusing to replace the session",
+                { userId }, "high", "error");
+            return undefined;
         }
+
+        const dbUser = lookUpResult.data[0];
+        if (dbUser)
+        {
+            if (admitsAnonymousVisitors)
+                DBUserUtil.updateLastLogin(userId, dbUser.lastLoginAt);
+            return DBUserUtil.fromDBType(dbUser);
+        }
+        // A new guest would be a way past the blacklist.
+        if (!KickOutUtil.admits(userId, undefined))
+            return undefined;
     }
 
     // No resumable account (missing/invalid token or a deleted guest): mint a guest, only on routes that

@@ -22,6 +22,7 @@ import NpcFacingUtil from "../../../../shared/object/util/npcFacingUtil";
 import { RoomTypeEnumMap } from "../../../../shared/room/types/roomType";
 import SinglePlayerModeConfigMap from "../../../../shared/singlePlayer/maps/singlePlayerModeConfigMap";
 import ObjectPoseUtil from "../../util/objectPoseUtil";
+import SpeechLineEffect from "../speechLineEffect";
 
 // A helper's steps (see HelperBehaviorUtil) come as often as the server sends a batch of signals, so each is glided over
 // in about that long. A longer move is a jump, as an admin's placing it.
@@ -202,6 +203,17 @@ export default class NpcGameObject extends GameObject
         super.onSetMetadata(key, value);
         if (key === ObjectMetadataKeyEnumMap.Label)
             this.speechBubble.refresh();
+    }
+
+    // Only its answer to someone's line comes up with anything: its greetings and its words about a task are its own.
+    getLineEffect(): SpeechLineEffect
+    {
+        return (this.getAnsweredId().length > 0) ? "pop" : "none";
+    }
+
+    getAnsweredId(): string
+    {
+        return this.params.metadata[ObjectMetadataKeyEnumMap.AnswerTo]?.str ?? "";
     }
 
     private updateGlide(deltaTime: number)

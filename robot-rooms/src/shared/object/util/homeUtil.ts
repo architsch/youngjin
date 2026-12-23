@@ -1,7 +1,7 @@
-import NumUtil from "../../math/util/numUtil";
 import EncodableByteString from "../../networking/types/encodableByteString";
 import Room from "../../room/types/room";
-import { DAY_IN_MS, HOME_RENT_PERIOD_MS, HOUR_IN_MS, MINUTE_IN_MS } from "../../system/sharedConstants";
+import { DAY_IN_MS, HOME_RENT_EXTENSION_INTERVAL_MS, HOME_RENT_PERIOD_MS, HOUR_IN_MS, MINUTE_IN_MS }
+    from "../../system/sharedConstants";
 import User from "../../user/types/user";
 import RestrictedZoneUtil from "../../voxel/util/restrictedZoneUtil";
 import AddObjectSignal from "../types/addObjectSignal";
@@ -28,7 +28,7 @@ const HomeUtil =
         const {zoneName, monthlyFee} = ZoneRentStateUtil.getObjectState(kiosk);
         const rent = ZoneRentStateUtil.getObjectState(HomeUtil.findRentKeeper(room, kiosk) ?? kiosk);
         return {zoneName, exists: HomeUtil.getZones(room, zoneName).length > 0, monthlyFee,
-            renterUserName: rent.renterUserName, rentEndTime: rent.rentEndTime, paidFee: rent.paidFee};
+            renterUserName: rent.renterUserName, rentEndTime: rent.rentEndTime};
     },
     // The kiosk that keeps the rent of the home a kiosk names: of several that keep one (one of them put back by an undo,
     // say), the one whose rent ends last. Undefined while nobody rents it.
@@ -66,35 +66,31 @@ const HomeUtil =
             obj.transform, {...obj.metadata, [ObjectMetadataKeyEnumMap.ZoneRent]:
                 new EncodableByteString(ZoneRentStateUtil.encodeTerms(zoneName, monthlyFee))});
     },
-    // What a kiosk's button does for a user: rents a home nobody rents, or extends their own rent, once that costs a
-    // dollar.
+    // What a kiosk's button does for a user: rents a home nobody rents, or extends their own rent while it runs, once it
+    // can be (see getTimeUntilExtendable).
     getOffer: (status: HomeStatus, user: User, now: number): HomeOffer =>
     {
         if (!status.exists)
             return "none";
         if (status.renterUserName.length == 0)
             return "rent";
-        return (status.renterUserName == user.userName
-            && HomeUtil.getPrice(status.monthlyFee, status.rentEndTime, now) >= 1) ? "extend" : "none";
+        return (status.renterUserName == user.userName && status.rentEndTime > now
+            && HomeUtil.getTimeUntilExtendable(status.rentEndTime, now) == 0) ? "extend" : "none";
     },
-    // How much later a rent would end, if it were paid for now: a whole period from now (none of it, for a home nobody
-    // rents).
+    // How long until a rent can be extended, which began or was last extended a whole period before it ends. 0 once it can.
+    getTimeUntilExtendable: (rentEndTime: number, now: number): number =>
+    {
+        return Math.max(0, rentEndTime - HOME_RENT_PERIOD_MS + HOME_RENT_EXTENSION_INTERVAL_MS - now);
+    },
+    // What taking that up costs, in dollars: the home's monthly fee, to rent it, and nothing, to extend a rent.
+    getPrice: (status: HomeStatus, offer: HomeOffer): number =>
+    {
+        return (offer == "rent") ? status.monthlyFee : 0;
+    },
+    // How much later a rent under way would end, extended now: a whole period from now.
     getTimeAdded: (rentEndTime: number, now: number): number =>
     {
-        return Math.max(0, HOME_RENT_PERIOD_MS - Math.max(0, rentEndTime - now));
-    },
-    // What that costs, in whole dollars: the monthly fee, by the share of a period it adds. What is left over from the
-    // last whole dollar isn't asked.
-    getPrice: (monthlyFee: number, rentEndTime: number, now: number): number =>
-    {
-        return Math.floor(monthlyFee * HomeUtil.getTimeAdded(rentEndTime, now) / HOME_RENT_PERIOD_MS);
-    },
-    // What ending a rent now pays back: the fee it was paid at, by the share of a period still left of it, in whole
-    // dollars. Rounded down, so that it is less than the rent cost once any of it has gone by: renting and ending a rent
-    // over and over never pays.
-    getRefund: (paidFee: number, rentEndTime: number, now: number): number =>
-    {
-        return Math.floor(paidFee * NumUtil.clampInRange(rentEndTime - now, 0, HOME_RENT_PERIOD_MS) / HOME_RENT_PERIOD_MS);
+        return Math.max(0, HOME_RENT_PERIOD_MS - (rentEndTime - now));
     },
     // A stretch of time in the largest unit it fills, to the nearest whole one: a period just paid for reads as a whole
     // period, though an instant of it has passed.

@@ -762,9 +762,26 @@ describe("tutorial step graph", () => {
                 }
             }
         };
+        // What the walls hold at first: their boxes, less any window cut through one.
         const walls = [layout.wall1, layout.wall2];
+        let numBlocksOfWalls = 0;
         for (const wall of walls)
-            forEachPointOf(wall, (x, layer, z) => expect(standsAt(x, layer, z), `(${x}, ${layer}, ${z}) at first`).toBe(true));
+        {
+            let numBlocks = 0;
+            for (let row = wall.rowMin; row <= wall.rowMax; ++row)
+            {
+                for (let col = wall.colMin; col <= wall.colMax; ++col)
+                {
+                    for (let layer = wall.collisionLayerMin; layer <= wall.collisionLayerMax; ++layer)
+                    {
+                        if (VoxelQueryUtil.isVoxelBlockPresentAt(voxelGrid.voxels, row, col, layer))
+                            ++numBlocks;
+                    }
+                }
+            }
+            expect(numBlocks, "a wall the steps take down holds no block").toBeGreaterThan(0);
+            numBlocksOfWalls += numBlocks;
+        }
 
         const removals = Object.values(steps).flatMap(step => [...step.actionsOnStart, ...step.actionsOnEnd])
             .filter((action): action is Extract<SinglePlayerAction, {type: "remove_voxel_blocks"}> =>
@@ -781,8 +798,10 @@ describe("tutorial step graph", () => {
                 {
                     for (let layer = volume!.collisionLayerMin; layer <= volume!.collisionLayerMax; ++layer)
                     {
+                        // (Removing reports success on a cell with no block in it too.)
+                        const held = VoxelQueryUtil.isVoxelBlockPresentAt(voxelGrid.voxels, row, col, layer);
                         if (VoxelUpdateUtil.removeVoxelBlock(undefined, voxelGrid.voxels,
-                            VoxelQueryUtil.getVoxelQuadIndex(row, col, "y", "+", layer)))
+                            VoxelQueryUtil.getVoxelQuadIndex(row, col, "y", "+", layer)) && held)
                         {
                             ++numBlocksRemoved;
                         }
@@ -792,12 +811,9 @@ describe("tutorial step graph", () => {
         }
 
         // Nothing of either wall is left, and nothing but the walls was taken: as many blocks as they held.
-        let numBlocksOfWalls = 0;
         for (const wall of walls)
         {
             forEachPointOf(wall, (x, layer, z) => expect(standsAt(x, layer, z), `(${x}, ${layer}, ${z}) afterwards`).toBe(false));
-            numBlocksOfWalls += (wall.rowMax - wall.rowMin + 1) * (wall.colMax - wall.colMin + 1) *
-                (wall.collisionLayerMax - wall.collisionLayerMin + 1);
             // The slab over the wall still caps the room.
             expect(standsAt(worldAt(wall.colMin) + 0.125, wall.collisionLayerMax + 1, worldAt(wall.rowMin) + 0.125))
                 .toBe(true);

@@ -32,6 +32,7 @@
 		"devclient": "SKIP_SERVER_COMPILE=true SKIP_SSG=true npm run dev",
 		"devserver": "SKIP_CSS_COMPILE=true SKIP_CLIENT_COMPILE=true SKIP_SSG=true npm run dev",
 		"devnossg": "SKIP_SSG=true npm run dev",
+		"devplain": "SKIP_TEST_ENV=true npm run dev",
 		"stop": "pm2 stop all && pm2 delete all",
 		"compositionEditor": "node dev/scripts/compositionEditor/server.js",
 		"imageMapEditor": "node dev/scripts/imageMapEditor/server.js",
@@ -58,6 +59,7 @@
 		"test:integration:watch": "npx vitest",
 		"test:integration:ui": "npx vitest --ui",
 		"test:integration:db": "firebase emulators:exec --only firestore \"npx vitest run tests/integration/scenarios/db.test.ts\"",
+		"test:change": "node ./dev/scripts/checkChange.js",
 		"test:tweaks": "node ./dev/scripts/tweakCheck/tweakCheck.js",
 		"test:repeat": "node ./dev/scripts/tweakCheck/tweakCheck.js --repeat",
 		"test:types": "tsc -p tests/tsconfig.json"

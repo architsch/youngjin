@@ -66,14 +66,17 @@ to reverse — rules about *how* to write belong in the style page, rules about 
 piece must contain belong in the skill that owns it.
 
 `.claude/rules/` holds the project invariants that the two `CLAUDE.md` files state in short and delegate
-the reasoning for: the repository's in the root one (the license files, source edits, page sources, the
-code comment guidelines), the game's in its own (room generation, plan documents, agents and helpers
-keeping up with every feature, the documentation guidelines). They are instructions like any
+the reasoning for: the repository's in the root one, the game's in its own. They are instructions like any
 other file here, and they make the same checkable claims (module and type names, paths, which files
 a rule reaches), so they drift the same way. Two extra checks for these: the summary of each rule
 in its `CLAUDE.md` must still say the same thing as the page it links to — a rule that has been sharpened
 in one place and not the other is worse than one written down once — and every link between
-that file and `.claude/rules/` must resolve in both directions.
+that file and `.claude/rules/` must resolve in both directions. A third, for their size, since every step
+of every session carries them: a `CLAUDE.md` says where things are and states each rule in a line, and a
+rule page is its lists with a few lines of why. What has grown past that (a folder's line listing its
+modules, a rule's reasoning told twice, a how-to that a skill or a docs page already holds) is cut. The
+pages carry no `paths:` front matter: a rule loaded by path is dropped when the context runs out, and comes
+back only when a matching file is opened with the Read or Edit tools, never by a shell command.
 
 The **dev scripts and the guideline pages** are the same job in a different register. The scripts are
 what a session actually runs — the dev server launcher, the local sandbox runner, the playtest and

@@ -1,6 +1,6 @@
 # User State Management Flows
 
-Reference: @src/server/db/types/row/dbUser.ts , @src/server/db/types/row/dbRoom.ts , @src/server/sockets/socketsServer.ts , @src/server/room/serverRoomManager.ts , @src/server/user/serverUserManager.ts , @src/server/sockets/types/userContext.ts , @src/server/sockets/types/socketUserContext.ts , @src/server/user/util/userSessionUtil.ts , @src/server/user/util/seatHoldUtil.ts , @src/server/system/util/maintenanceUtil.ts , @src/server/user/util/idleDepartureUtil.ts , @src/client/app.ts , @src/client/system/util/firstRoomPreparationUtil.ts , @src/client/system/util/roomResumeUtil.ts
+Reference: @src/server/db/types/row/dbUser.ts , @src/server/db/types/row/dbRoom.ts , @src/server/sockets/socketsServer.ts , @src/server/room/serverRoomManager.ts , @src/server/user/serverUserManager.ts , @src/server/sockets/types/userContext.ts , @src/server/sockets/types/socketUserContext.ts , @src/server/user/util/userSessionUtil.ts , @src/server/user/util/seatHoldUtil.ts , @src/server/system/util/maintenanceUtil.ts , @src/server/user/util/kickOutUtil.ts , @src/server/user/util/blacklistUtil.ts , @src/server/user/util/idleDepartureUtil.ts , @src/client/app.ts , @src/client/system/util/firstRoomPreparationUtil.ts , @src/client/system/util/roomResumeUtil.ts
 
 Single-player rooms differ from these flows (see [single_player_mode.md](single_player_mode.md)). Room capacity rules are in [room_population.md](room_population.md). A user is a `UserContext`: a browser's socket, or an agent's requests (`AgentUserContext`), both arriving and leaving through `UserSessionUtil`, so these flows hold for agents too (see [agents.md](agents.md#presence)).
 
@@ -58,6 +58,15 @@ An admin closes the game to everyone but admins with the debug command `shutdown
 - **The waiting page** (`views/page/dynamic/maintenance.ejs`) is the server's own, unlike the one Nginx shows while the process is down (see [deployment.md](../devOps/vps/deployment.md#the-deployment-window)). It keeps the address a visit was for, and asks the server whether the game is open again. The server holds the question until it is (or for a while, after which the page asks anew), so everyone waiting goes back at that moment.
 - **Admins are reminded** by a label under the top bar (`MaintenanceReminder`), since the game looks the same to them. Every page let in is told whether the game is closed, as it connects and at each change.
 - **It outlasts the process**: stored in Firestore, and read before the server listens, however long that takes, so a restart or a deploy never opens a closed game. It takes effect even when it can't be stored, which the admin is told.
+
+## Kicking out and the blacklist
+An admin kicks a user out of the game from their character, selected in edit mode (`KickOutUtil`), and keeps the blacklist of users who can't come back, by their names (`BlacklistUtil`).
+
+- **Asked about wherever the shutdown is**, and before it: whoever is kept out is sent to the kicked-out page (`views/page/dynamic/kickedOut.ejs`), an API call of theirs is refused, and every tool tells an agent so.
+- **Kicked out alone**, a user is free to come back: a person by opening the game anew once the page has been shown to them (until then, their old page reconnecting or reloading gets them no further), an agent after a while. Going back from that page, or reloading, doesn't count as opening the game: the game's page sends such a visit to the kicked-out page again.
+- **Blacklisted**, a user in the game is kicked out at once, and kept out until an admin takes them off the list. No admin is ever put on it, and a user made an admin since is let in whatever it says.
+- **The list is of accounts**, stored as one document apart from their rows, so it still holds a guest whose row has been cleaned up. A browser that has lost its cookie comes as a new guest, whom it doesn't know.
+- **It outlasts the process** as the shutdown does: held in memory, stored in Firestore, and read before the server listens.
 
 ## Server upkeep
 - **Stale connections**: a periodic check releases, after a grace period, a browser whose disconnect never fired and an agent that has gone quiet, but never a held place, which has a wait of its own (see [A dropped connection](#a-dropped-connection)). The same loop evicts expired buffer entries. A join that finishes after its connection ended is refused, since that connection's release found no room to leave.

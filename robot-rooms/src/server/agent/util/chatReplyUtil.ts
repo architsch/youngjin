@@ -1,31 +1,44 @@
 import { ChatTaskKind, ChatTaskKindEnumMap } from "../../../shared/object/types/chatTaskKind";
 import ChatReplyAction from "../../../shared/object/types/chatReplyAction";
 import { FaceExpression, FaceExpressionEnumMap } from "../../../shared/object/types/faceExpression";
+import { PetEmotionShift, PetEmotionShiftEnumMap } from "../../../shared/object/types/petEmotionShift";
 import ChatMemoryEdit from "../types/chatMemoryEdit";
 import ChatReply from "../types/chatReply";
 
 const K = ChatTaskKindEnumMap;
 const F = FaceExpressionEnumMap;
+const S = PetEmotionShiftEnumMap;
 // The word each thing to do is written with, after DO.
 const DO_WORDS: {[word: string]: ChatTaskKind} = {FOLLOW: K.Follow, AWAY: K.Avoid, HOP: K.Hop, RUN: K.RunAbout,
-    STOP: K.Stop, GO: K.Go, LEAD: K.Lead, JOIN: K.Join};
+    STOP: K.Stop, GO: K.Go, LEAD: K.Lead, JOIN: K.Join, HUG: K.Hug};
 const DO_WORD = Object.keys(DO_WORDS).join("|");
+// The things to do that are a pet's alone: a helper is told of none of them, and one it writes is not read.
+export const CHAT_PET_TASKS: ChatTaskKind[] = [K.Hug];
 // The word each face is written with, after FACE.
 export const CHAT_FACE_WORDS: {[word: string]: FaceExpression} = {HAPPY: F.Happy, LAUGH: F.Laughing, LOVE: F.Loving,
     EXCITED: F.Excited, SHY: F.Shy, WINK: F.Winking, SURPRISED: F.Surprised, CONFUSED: F.Confused, THINK: F.Thinking,
     SAD: F.Sad, CRY: F.Crying, SCARED: F.Scared, ANGRY: F.Angry};
-// A line of each kind: "FACE HAPPY" (its word in either case), "DO GO 3 | words said there", and "NOTE G+ a new line",
-// "NOTE Y2 line 2 anew", "NOTE Y2 -" (a new line's plus sign may be missing, or a minus sign, which a model puts before
-// something unkind).
+// The word each change in what a pet feels is written with, after FEEL, and the most of them read from one reply.
+export const CHAT_FEEL_WORDS: {[word: string]: PetEmotionShift} = {ANNOYED: S.Annoyed, SOOTHED: S.Soothed,
+    SPOOKED: S.Spooked, REASSURED: S.Reassured, BORED: S.Bored, THRILLED: S.Thrilled, SADDENED: S.Saddened,
+    CHEERED: S.Cheered};
+export const CHAT_REPLY_MAX_FEELS = 2;
+const FEEL_WORD = Object.keys(CHAT_FEEL_WORDS).join("|");
+// A line of each kind: "FACE HAPPY" (its word in either case), "FEEL ANNOYED SADDENED" (likewise), "DO GO 3 | words said
+// there", and "NOTE G+ a new line", "NOTE Y2 line 2 anew", "NOTE Y2 -" (a new line's plus sign may be missing, or a
+// minus sign, which a model puts before something unkind).
 const FACE_LINE = /^FACE[:\s]+([A-Za-z]+)\b/;
+const FEEL_LINE = /^FEELS?[:\s]+(.*)$/;
 const DO_LINE = new RegExp(String.raw`^DO[:\s]+(${DO_WORD})\b[\s#:]*(\d+)?[^|]*(?:\|\s*(.*))?$`);
 const NOTE_LINE = /^NOTES?[:\s]+([GY])(?:\s*(\+|\d+)|\s*[-−–](?=\s*\w)|(?=\s*[:=\s]))[\s:=]*(.*)$/;
 // A line begun as any kind, however it goes on ("DO: none"): one that can't be read is left out, never said.
-const MARKED_LINE = /^(?:FACE|DO|NOTES?)(?::|\s|$)/;
+const MARKED_LINE = /^(?:FACE|FEELS?|DO|NOTES?)(?::|\s|$)/;
 // The sign a pet's line opens with, for the face it is said with (see PetChatUtil).
 const SIGNED_LINE = /^[+=\-−–]/;
-// Any kind begun in the middle of a line, which is read as a line of its own.
-const INLINE_MARK = /[ \t]+(?=(?:FACE|DO|NOTES?)(?::|[ \t]+(?:[A-Z]{2,}\b|[GY]\s*(?:\+|\d)|none\b|nothing\b)))/g;
+// Any kind begun in the middle of a line, which is read as a line of its own: a FEEL only before one of its own words,
+// which words said aloud may well hold after it otherwise ("I FEEL GREAT").
+const INLINE_MARK = new RegExp(String.raw`[ \t]+(?=(?:FACE|DO|NOTES?)(?::|[ \t]+(?:[A-Z]{2,}\b|[GY]\s*(?:\+|\d)|none\b|`
+    + String.raw`nothing\b))|FEELS?(?::|[ \t]+(?:${FEEL_WORD}|none|nothing)\b))`, "g");
 // What a line may be dressed in (a list's dash, emphasis, a code mark), which is not part of it.
 const DRESSING = /^[\s*`>•-]+|[\s*`]+$/g;
 // A tool's call, which a model now and then writes as if its reply were one (<invoke name="none"></invoke>), whole or a
@@ -65,12 +78,29 @@ has you do: you may hop with a happy face, or keep away with a sad one.
   FACE LOVE
 
 `;
+// Its part on how a talk changes what a pet feels (see PetEmotionShift): each word with what brings it on, and a line
+// of as many as one reply is read for.
+const SEVERAL_FEELS = ["SADDENED", "SPOOKED", "ANNOYED"].slice(0, CHAT_REPLY_MAX_FEELS).join(" ");
+const FEEL_FORM = `FEEL: only when what was just said to you, and what you answer, changes how you feel: the word for how.
+  FEEL ANNOYED      rude or annoying: they insult you, order you about or keep pestering you
+  FEEL SOOTHED      kind: they are gentle with you, make it up to you or say sorry
+  FEEL SPOOKED      scary or eerie
+  FEEL REASSURED    comforting: you feel safe again
+  FEEL BORED        dull or tiresome: they drone on, repeat themselves or tell you what anyone knows
+  FEEL THRILLED     exciting: something you want to know more of
+  FEEL SADDENED     sad or gloomy
+  FEEL CHEERED      fun or hopeful
+At most ${CHAT_REPLY_MAX_FEELS} of them on the line, the stronger first: FEEL ${SEVERAL_FEELS}. You feel it from then on, and your face shows
+it as you answer, unless a FACE line says otherwise. None when the talk leaves you as you were, as most ordinary
+talk does.
 
-const getProtocol = (hasFace: boolean): string => `What you write has ${hasFace ? "four" : "three"} parts, each on lines of its own. First your words, as above: they alone are shown, in your
-speech bubble. Then, ${hasFace ? `when they show a feeling, one line beginning with FACE, for the face your screen shows as you say
-them. Then, ` : ""}only when it is called for, one line beginning with DO, for something you then do for a while. Last,
+`;
+
+const getProtocol = (isPet: boolean): string => `What you write has ${isPet ? "five" : "three"} parts, each on lines of its own. First your words, as above: they alone are shown, in your
+speech bubble. Then, ${isPet ? `when they show a feeling, one line beginning with FACE, for the face your screen shows as you say
+them. Then, when the talk has changed how you feel, one line beginning with FEEL. Then, ` : ""}only when it is called for, one line beginning with DO, for something you then do for a while. Last,
 always, what is to be remembered of whoever you answer, on lines beginning with NOTE: the one line ${NO_NOTE} when
-there is nothing new. Nobody sees the ${hasFace ? "FACE, " : ""}DO and NOTE lines themselves. Your earlier replies are shown to you as you
+there is nothing new. Nobody sees the ${isPet ? "FACE, FEEL, " : ""}DO and NOTE lines themselves. Your earlier replies are shown to you as you
 wrote them: the numbers in them were of what was around you, and of what was remembered, then.
 
 Below you are told about whoever you now answer: who they are as the game knows them; what is remembered of them from
@@ -87,22 +117,22 @@ number); where you are, and what is in your room; and what you are doing.
   nearest, in a crowd), and the things near you. Speak of nothing else in it, and go to nothing that has no number.
   Whoever you answer is never among what is listed there.
 
-${hasFace ? FACE_FORM : ""}DO: only when whoever you answer asks you to go somewhere, come along, show the way, keep away, hop, run about or
+${isPet ? FACE_FORM + FEEL_FORM : ""}DO: only when whoever you answer asks you to go somewhere, come along, show the way, keep away, hop, run about${isPet ? ", hug them" : ""} or
 stop, and only if you, in your character and as you feel about them, would do that for them now: you may say no in
 your words, and then you write no DO line. A chat, a question, a worry or a goodbye is no reason for one; unasked, at
-most DO HOP, when something delights you. Whenever your words say that you will go, come along, show the way, hop, run
+most DO HOP, when something delights you. Whenever your words say that you will go, come along, show the way, hop, run${isPet ? ", hug them" : ""}
 or keep away, the DO line that does it must follow them, or nothing happens. At most one, which takes the place of
 what you are doing.
   DO FOLLOW    go along with whoever you answer, for a while
   DO AWAY      keep away from them, for a while
   DO HOP       hop where you stand
   DO RUN       run about
-  DO GO 3      go to number 3 of what is around you
+${isPet ? "  DO HUG       go up to whoever you answer and press up against them for a moment: a hug\n" : ""}  DO GO 3      go to number 3 of what is around you
   DO LEAD 3    walk there as their guide, with whoever you answer coming after you: your words ask them to follow you
   DO JOIN 5    go up to number 5, someone else (a person, a pet, a guide), and keep them company
   DO STOP      give up what you are doing
 The number is one of those numbered around you now, never another. After GO, LEAD and JOIN you may add, after a bar,
-what you will say on getting there, and after FOLLOW your excuse for leaving them in the end:
+what you will say on getting there, ${isPet ? "after HUG what you will say as you press up against them, " : ""}and after FOLLOW your excuse for leaving them in the end:
   DO LEAD 3 | Here we are. Look at these colors!
 
 NOTE: whenever they tell you something of themselves, or treat you in a way you won't forget (a gift, a kindness, an
@@ -126,8 +156,9 @@ or the like.
 What is remembered is changed or forgotten by its own mark and number, as listed below. Where much is remembered
 already, do that rather than add to it: once it is full, something new takes the place of the oldest.`;
 
-const getReminder = (hasFace: boolean): string => "Now your reply. Your words; then "
-    + (hasFace ? "a FACE line, if they show a feeling of your own, never one they told you of; then " : "")
+const getReminder = (isPet: boolean): string => "Now your reply. Your words; then "
+    + (isPet ? "a FACE line, if they show a feeling of your own, never one they told you of; then a FEEL line, only if "
+        + "this talk has just changed how you feel; then " : "")
     + "a DO line, only if they just asked you to do something you will do. Then the NOTE part, written with the same care "
     + "whatever your character and your mood: one NOTE line for each of these that is in what they just said and not yet remembered above: what they are like, or "
     + "like, dislike or want (G); something of their life or their day (Y); a gift, praise or other kindness to you, "
@@ -136,22 +167,24 @@ const getReminder = (hasFace: boolean): string => "Now your reply. Your words; t
 
 // How a helper or a pet writes what it does after its words, and what is to be remembered of whoever it answers, and
 // what it is told for both (see ChatMemoryUtil and ChatSceneWordsUtil): told to each after its own rules. A pet, whose
-// screen shows a face, writes the one it says its words with too.
+// screen shows a face, writes the one it says its words with too, and how the talk changed what it feels.
 export const CHAT_PROTOCOL = {helper: getProtocol(false), pet: getProtocol(true)};
 // The last thing a reply is told, after all it is told of whoever it answers: a model heeds best what it read last.
 export const CHAT_REMINDER = {helper: getReminder(false), pet: getReminder(true)};
 
-// What a helper or a pet writes besides its words (see CHAT_PROTOCOL), as the server reads it: whatever is no FACE, DO
-// or NOTE line, nor a tool's call, is its words. A reader that takes anything: a line of any kind that it can't make out
-// is nothing, and never words.
+// What a helper or a pet writes besides its words (see CHAT_PROTOCOL), as the server reads it: whatever is no FACE,
+// FEEL, DO or NOTE line, nor a tool's call, is its words. A reader that takes anything: a line of any kind that it can't
+// make out is nothing, and never words.
 const ChatReplyUtil =
 {
-    // isPet: a pet's words open with a sign, and it alone has a face to say them with. Of several lines of its words,
-    // the first that opens so is its words alone, since whatever else a model wrote beside it was not for saying.
+    // isPet: a pet's words open with a sign, and it alone has a face to say them with, and feelings a talk changes (each
+    // read once, in the order written). Of several lines of its words, the first that opens so is its words alone,
+    // since whatever else a model wrote beside it was not for saying.
     parse: (written: string, isPet: boolean = false): ChatReply =>
     {
         const speech: string[] = [];
         const edits: ChatMemoryEdit[] = [];
+        const feels: PetEmotionShift[] = [];
         let action: ChatReplyAction | undefined = undefined;
         let face: FaceExpression | undefined = undefined;
         const lines = written.replace(/\r\n?/g, "\n").replace(TOOL_CALL, " ").replace(INLINE_MARK, "\n").split("\n");
@@ -159,11 +192,21 @@ const ChatReplyUtil =
         {
             const bare = line.replace(DRESSING, "");
             const faced = FACE_LINE.exec(bare);
+            const felt = FEEL_LINE.exec(bare);
             const done = DO_LINE.exec(bare);
             const noted = (done == undefined) ? NOTE_LINE.exec(bare) : undefined;
             if (faced != undefined)
                 face = face ?? CHAT_FACE_WORDS[faced[1].toUpperCase()];
-            else if (done != undefined)
+            else if (felt != undefined)
+            {
+                for (const word of felt[1].toUpperCase().split(/[^A-Z]+/))
+                {
+                    const feel = CHAT_FEEL_WORDS[word];
+                    if (feel != undefined && !feels.includes(feel) && feels.length < CHAT_REPLY_MAX_FEELS)
+                        feels.push(feel);
+                }
+            }
+            else if (done != undefined && (isPet || !CHAT_PET_TASKS.includes(DO_WORDS[done[1]])))
             {
                 action = action ?? {kind: DO_WORDS[done[1]], index: (done[2] == undefined) ? undefined : Number(done[2]),
                     remark: toWords((done[3] ?? "").trim())};
@@ -189,14 +232,18 @@ const ChatReplyUtil =
             }
         }
         const signedLine = isPet ? speech.find(line => SIGNED_LINE.test(line)) : undefined;
-        return {speech: (signedLine ?? speech.join(" ")).replace(/\s+/g, " "), face: isPet ? face : undefined, action, edits};
+        return {speech: (signedLine ?? speech.join(" ")).replace(/\s+/g, " "), face: isPet ? face : undefined,
+            feels: isPet ? feels : [], action, edits};
     },
     // The lines of a reply after its words, as they are written: for its speaker to read among its earlier replies,
     // which show it the form.
-    writeMarks: ({face, action, edits}: Omit<ChatReply, "speech">): string =>
+    writeMarks: ({face, feels, action, edits}: Omit<ChatReply, "speech">): string =>
     {
         const faceWord = Object.keys(CHAT_FACE_WORDS).find(each => CHAT_FACE_WORDS[each] == face);
-        const faced = (faceWord == undefined) ? [] : [`FACE ${faceWord}`];
+        const feelWords = feels.map(feel => Object.keys(CHAT_FEEL_WORDS).find(each => CHAT_FEEL_WORDS[each] == feel))
+            .filter(each => each != undefined);
+        const faced = [...(faceWord == undefined) ? [] : [`FACE ${faceWord}`],
+            ...(feelWords.length == 0) ? [] : [`FEEL ${feelWords.join(" ")}`]];
         const word = Object.keys(DO_WORDS).find(each => DO_WORDS[each] == action?.kind);
         const done = (action == undefined) ? [] : [`DO ${word}${(action.index == undefined) ? "" : ` ${action.index}`}`
             + `${(action.remark.length > 0) ? ` | ${action.remark}` : ""}`];

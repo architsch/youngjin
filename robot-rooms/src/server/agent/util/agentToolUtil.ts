@@ -25,7 +25,9 @@ import { COLLISION_LAYER_HEIGHT, HELPER_AGENT_NAME, HUB_ROOM_ID_KEYWORD, MAX_ROO
 import { HEARING_DISTANCE } from "../../../shared/object/util/helperBehaviorUtil";
 import PetBehaviorUtil from "../../../shared/object/util/petBehaviorUtil";
 import { VIEW_DEGREES } from "../../../shared/object/util/npcFacingUtil";
+import FacedPlayerUtil from "../../../shared/object/util/facedPlayerUtil";
 import PetListenerUtil from "../../../shared/object/util/petListenerUtil";
+import PetOwnerUtil from "../../../shared/object/util/petOwnerUtil";
 import ServerRoomManager from "../../room/serverRoomManager";
 import HubRoomUtil from "../../room/util/hubRoomUtil";
 import { AGENT_LOOK_MAX_PEOPLE, AGENT_TYPING_EXPIRATION_MS } from "../../system/serverConstants";
@@ -115,9 +117,7 @@ const AgentToolUtil =
             distance: Math.round(10 * distanceInVoxels(myFeet, helper.at)) / 10,
             saying: helper.saying.length > 0 ? MessageLinkUtil.withControlsInWords(helper.saying) : undefined,
             thinking: helper.thinking ? true : undefined,
-            chattingWith: helper.chattingWith,
             waitingFor: helper.waitingFor,
-            lookingAt: helper.lookingAt,
             doing: helper.doing,
         }));
         const people = [...players, ...guides]
@@ -460,7 +460,7 @@ function getSpeech(obj: AddObjectSignal): string | undefined
 }
 
 // Whether a guide or a pet in the room heard a line, which an agent can't otherwise tell from one slow to answer, and
-// why none did, where facing a pet would have made it hear.
+// why none did, where facing a pet would have made it hear, or facing no other player (see FacedPlayerUtil).
 function describeHearing(ctx: AgentUserContext, room: Room, me: AddObjectSignal, text: string): object
 {
     if (text.trim().length == 0)
@@ -472,6 +472,14 @@ function describeHearing(ctx: AgentUserContext, room: Room, me: AddObjectSignal,
     if (listener != undefined)
         return {heardBy: listener.name, note: "It answers in a few seconds: look shows it thinking until then, and "
             + "whats_new brings its answer."};
+    const guides = HelperAgentUtil.getHelpers(room.id);
+    const faced = FacedPlayerUtil.find(room.objectById, me.objectId);
+    if (faced != undefined)
+    {
+        return (guides.length == 0 && !Object.values(room.objectById).some(PetOwnerUtil.isPet)) ? {}
+            : {note: `Your line is for ${faced.sourceUserName}, right in front of you: no guide or pet takes it for its `
+                + `own. To speak to one, face it from where nobody else stands in front of you.`};
+    }
     const myPos = me.transform.pos;
     const unfaced = PetListenerUtil.findUnfaced(room, text.trim(), myPos, Vector3DUtil.scale(me.transform.dir, -1));
     if (unfaced != undefined)
@@ -481,7 +489,6 @@ function describeHearing(ctx: AgentUserContext, room: Room, me: AddObjectSignal,
             + `${PetBehaviorUtil.mentions(text, unfaced.name) ? " once it is in front of you: called by its name, it "
                 + "comes to you" : ""}.`};
     }
-    const guides = HelperAgentUtil.getHelpers(room.id);
     if (guides.length == 0)
         return {};
     const myFeet = VoxelPathUtil.feetOf(myPos);

@@ -73,8 +73,9 @@ commit. At the recorded value it runs and fails like any other.
   then tries every listed test with nothing excused, and takes off each that no longer fails.
 - **A constant changed since** leaves its tests skipped where they fail at the new value. The same command
   records the new value for a constant whose tests all hold at it, so that they guard it again.
-- A session that changes a listed test, or the code it covers, pays that test's debt in the same change
-  where it can, and says so in the hand-over.
+- A session that rewrites a listed test pays its debt in the same change, and says so in the hand-over. A debt
+  the change does not rewrite waits for a session of its own (see
+  [`work-fits-the-change.md`](work-fits-the-change.md)).
 
 ## The check
 
@@ -82,9 +83,15 @@ commit. At the recorded value it runs and fails like any other.
 [`workflow.md`](../../robot-rooms/docs/testing/integration/workflow.md)) gives the constants a test file loads
 other values in memory, runs the file, and names each constant that fails a test alone, with the tests.
 
-- **Every new or changed test file is run through it before the hand-over**: `npm run test:tweaks -- --tests <name>`.
-- A change that adds constants to `src/` runs it on the test files that load them.
-- A failure is fixed in the test, as above. It is never answered by putting the constant back.
+- **Every new or changed test is run through it before the hand-over**, by its name:
+  `npm run test:tweaks -- --tests <file> -t "<name>"`, or the whole file where that is quick.
+- A change that adds constants to `src/` runs it for those constants alone (`--name <constant>`), on the test
+  files that load them.
+- **At the usual change only.** A wider one (`--factor 3`) is run at the maker's word: what it finds is owed
+  nothing yet (the `wide` list above).
+- A failure is fixed in the test, as above, where the change wrote the test or caused the failure; any other is
+  told in the hand-over (see [`work-fits-the-change.md`](work-fits-the-change.md)). It is never answered by
+  putting the constant back.
 
 It cannot see everything. Two settings that a test compares pass while the change keeps their order, it
 changes numbers only (not texts, not how many entries a list has), and it runs only the integration suite.

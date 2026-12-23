@@ -86,6 +86,11 @@ const InstancedPartUtil =
             values[0] = EMISSIVE_KIND_BATTERY;
             values[7] = glyph.level;
         }
+        else if (glyph?.kind == "glass")
+        {
+            values[4] = glyph.frequency;
+            values[5] = glyph.amplitude;
+        }
 
         const offset = 4 * instanceId;
         let changed = false;

@@ -41,7 +41,10 @@ export default function ScreenCoachMark({coachMark}: {coachMark: CoachMark})
         <div className={`absolute -z-10 size-3 -ml-1.5 rotate-45 ${color}`}
             style={showBelowTarget ? { left: pointerLeft, top: -4 } : { left: pointerLeft, bottom: -4 }}/>
         {button && <><span className="yj-link-button" onClick={button.onClick}>{button.label}</span>{" "}</>}
-        {text}
+        {/* Every other part is bold: outlined, as the UI's monospace has no weight above the rest's semibold. */}
+        {text.split("**").map((part, i) => (i % 2 == 1)
+            ? <b key={i} className="[-webkit-text-stroke:0.5px]">{part}</b>
+            : part)}
         {/* The icon's cross is half its width, in a corner, with room around it for a finger. */}
         {onDismiss && <span className="absolute -top-2 -right-2 size-10 p-2 cursor-pointer pointer-events-auto" onClick={onDismiss}>
             <CloseIcon/>

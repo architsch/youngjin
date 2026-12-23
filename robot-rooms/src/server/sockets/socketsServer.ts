@@ -23,6 +23,7 @@ import SeatHoldUtil from "../user/util/seatHoldUtil";
 import EditRateLogUtil from "../user/util/editRateLogUtil";
 import PlayerMessageExpiryUtil from "../user/util/playerMessageExpiryUtil";
 import AgentBodyUtil from "../agent/util/agentBodyUtil";
+import FakePlayerUtil from "../agent/util/fakePlayerUtil";
 import AgentPresenceUtil from "../agent/util/agentPresenceUtil";
 import HelperAgentUtil from "../agent/util/helperAgentUtil";
 import PetChatUtil from "../agent/util/petChatUtil";
@@ -37,6 +38,7 @@ import PetPathServerUtil from "../object/util/petPathServerUtil";
 import PetPlayUtil from "../object/util/petPlayUtil";
 import PetShareServerUtil from "../object/util/petShareServerUtil";
 import IdleDepartureUtil from "../user/util/idleDepartureUtil";
+import KickOutUtil from "../user/util/kickOutUtil";
 import UserContext from "./types/userContext";
 
 let io: socketIO.Server;
@@ -145,6 +147,7 @@ const SocketsServer =
         let lastFlushAt = Date.now();
         setInterval(() => {
             const now = Date.now();
+            FakePlayerUtil.stepAll((now - lastFlushAt) / 1000);
             AgentBodyUtil.stepAll((now - lastFlushAt) / 1000);
             PetShareServerUtil.stepAll();
             PetPathServerUtil.stepAll((now - lastFlushAt) / 1000);
@@ -234,6 +237,16 @@ const SocketsServer =
             sendOut(ctx, IdleDepartureUtil.getPageURL(roomID));
         }
     },
+    // Sends out one user, at an admin's word (see KickOutUtil). Whether they were in the game.
+    kickOut: (userID: string): boolean =>
+    {
+        const ctx = ServerUserManager.getSocketUserContext(userID);
+        if (ctx == undefined)
+            return false;
+        KickOutUtil.note(ctx);
+        sendOut(ctx, KickOutUtil.getPageURL());
+        return true;
+    },
 }
 
 // Ends a visit as the server's own doing, saved as any departure is: an agent leaves (a later request brings it back), a
@@ -292,6 +305,11 @@ function makeAuthMiddleware(passCondition: (user: User) => Boolean): SocketMiddl
             }
 
             const dbUser = await DBUserUtil.findUserById(userId);
+            if (!KickOutUtil.admits(userId, dbUser?.userType))
+            {
+                next(new Error(KickOutUtil.getPageURL()));
+                return;
+            }
             if (!dbUser)
             {
                 next(new Error(AddressUtil.getErrorPageURL("auth-failure")));

@@ -9,6 +9,7 @@ import PetBehavior from "../types/petBehavior";
 import PetListener from "../types/petListener";
 import PetListeners from "../types/petListeners";
 import { SpeakerActivityEnumMap } from "../types/speakerActivity";
+import FacedPlayerUtil from "./facedPlayerUtil";
 import NpcFacingUtil, { VIEW_DEGREES, WAITING_VIEW_SLACK } from "./npcFacingUtil";
 import PetBehaviorUtil from "./petBehaviorUtil";
 import PetBodyUtil from "./petBodyUtil";
@@ -44,8 +45,8 @@ const PetListenerUtil =
         return {...listeners, waiting: listeners.hearing.find(pet => pet.objectId == waitingPetId)};
     },
     // A pet waiting on someone typing it a line (see PetBehaviorUtil.waitFor) waits only while their player shows them
-    // typing it and it would still hear that line, as find has it: once they stop, turn away or walk off, it goes back to
-    // whatever it was at.
+    // typing it and it would still hear that line, as find has it: once they stop, turn away (to another player, say: see
+    // FacedPlayerUtil) or walk off, it goes back to whatever it was at.
     heedTypist: (room: Room, pet: AddObjectSignal, b: PetBehavior, now: number): void =>
     {
         const typistId = PetBehaviorUtil.getTypist(b);
@@ -53,6 +54,7 @@ const PetListenerUtil =
             return;
         const typist = room.objectById[typistId];
         if (typist == undefined || SpeakerActivityUtil.get(typist) != SpeakerActivityEnumMap.Typing
+            || FacedPlayerUtil.find(room.objectById, typistId) != undefined
             || !hears(pet, typist.transform.pos, true)
             || !isFaced(typist.transform.pos, Vector3DUtil.scale(typist.transform.dir, -1), pet, true))
         {

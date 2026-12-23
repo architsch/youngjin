@@ -38,8 +38,8 @@ const DBHomeRentUtil =
                     throw new Error("The user's row holds another rent than the one they are known to have");
                 if (migrated != undefined)
                     transaction.set(doc, DBRowIdentityUtil.forStorage(migrated), {merge: false});
-                transaction.update(doc, {homeRent: {...homeRent},
-                    [`inventory.${InventoryItemTypeEnumMap.Dollar}`]: FieldValue.increment(dollarsChange)});
+                transaction.update(doc, {homeRent: {...homeRent}, ...((dollarsChange == 0) ? {}
+                    : {[`inventory.${InventoryItemTypeEnumMap.Dollar}`]: FieldValue.increment(dollarsChange)})});
             });
             DBCacheUtil.invalidate(COLLECTION_USERS, userID);
             return true;

@@ -11,6 +11,7 @@ import ObjectWaypoint from "../../../../shared/object/types/objectWaypoint";
 import Vec3 from "../../../../shared/math/types/vec3";
 import ObjectPoseUtil from "../../util/objectPoseUtil";
 import ObjectTypeClientConfigMap from "../../maps/objectTypeClientConfigMap";
+import SpeechLineEffect from "../speechLineEffect";
 import ObjectSelection from "../../../graphics/types/gizmo/objectSelection";
 import WorldSpaceSelectionUtil from "../../../graphics/util/worldSpaceSelectionUtil";
 import GameModeUtil from "../../../system/util/gameModeUtil";
@@ -183,6 +184,18 @@ export default abstract class GameObject
     getSpeakerName(): string
     {
         return this.params.sourceUserName;
+    }
+
+    // How a line newly shown in its speech bubble comes up.
+    getLineEffect(): SpeechLineEffect
+    {
+        return "bounce";
+    }
+
+    // Whose line the words it now says answer, by their player's object: "" for words that answer nobody's.
+    getAnsweredId(): string
+    {
+        return "";
     }
 
     // What visualObj hangs from, for what is placed about the object's body rather than drawn as it (e.g. a speech

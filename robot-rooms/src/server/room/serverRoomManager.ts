@@ -25,12 +25,14 @@ import VoxelGrid from "../../shared/voxel/types/voxelGrid";
 import VoxelQuadsRuntimeMemory from "../../shared/voxel/types/voxelQuadsRuntimeMemory";
 import ObjectGroup from "../../shared/object/types/objectGroup";
 import AddObjectSignal from "../../shared/object/types/addObjectSignal";
+import ObjectTransform from "../../shared/object/types/objectTransform";
 import ObjectTypeConfigMap from "../../shared/object/maps/objectTypeConfigMap";
 import DoorObjectTypeConfig from "../../shared/object/types/objectTypeConfig/doorObjectTypeConfig";
 import RoomFile from "../../shared/room/types/roomFile";
 import UserRoomChangeResult from "./types/userRoomChangeResult";
 import RoomPickerUtil from "./util/roomPickerUtil";
 import HubRoomUtil from "./util/hubRoomUtil";
+import TestEnvUtil from "./util/testEnvUtil";
 import RoomValidationUtil from "../../shared/room/util/roomValidationUtil";
 import HelperAgentUtil from "../agent/util/helperAgentUtil";
 import DollarBillUtil from "../inventory/util/dollarBillUtil";
@@ -166,10 +168,11 @@ const ServerRoomManager =
         await DBUserUtil.saveMultipleUsersPlayerMetadata(updates);
     },
     // destinationDoorLabel: the arrival door, when travelling through a door that names one; exitDoorId: the door gone
-    // through (see ServerUserManager.removeUserFromRoom).
+    // through (see ServerUserManager.removeUserFromRoom); arrivalTransform: where the player is put down instead of
+    // behind a door, for one that comes in by none (see FakePlayerUtil).
     changeUserRoom: async (socketUserContext: UserContext, roomID: string | undefined, prevRoomShouldExist: boolean,
-        savePlayerMetadata: boolean, allowFallback: boolean,
-        destinationDoorLabel: string = "", exitDoorId: string = ""): Promise<UserRoomChangeResult> =>
+        savePlayerMetadata: boolean, allowFallback: boolean, destinationDoorLabel: string = "", exitDoorId: string = "",
+        arrivalTransform?: ObjectTransform): Promise<UserRoomChangeResult> =>
     {
         const user = socketUserContext.user;
         console.log(`ServerRoomManager.changeUserRoom :: roomID = ${roomID}, userID = ${user.id}`);
@@ -243,7 +246,7 @@ const ServerRoomManager =
         // is live at registration (see addUserToRoom).
         socketUserContext.singlePlayerMode = "";
         const joinedRoomRuntimeMemory = await ServerUserManager.addUserToRoom(socketUserContext, roomRuntimeMemory, user.id,
-            SpawnHotspotUtil.pickSpawnTransform(roomRuntimeMemory.room, destinationDoorLabel),
+            arrivalTransform ?? SpawnHotspotUtil.pickSpawnTransform(roomRuntimeMemory.room, destinationDoorLabel),
             playerMetadata
         );
         if (!joinedRoomRuntimeMemory)
@@ -262,6 +265,7 @@ const ServerRoomManager =
         tellWhatIsUnderWay(roomID, user.id);
         HomeRentServerUtil.showPaidRent(socketUserContext, joinedRoomRuntimeMemory.room);
         void ServerInventoryManager.giveWelcomeReward(socketUserContext);
+        TestEnvUtil.receive(socketUserContext, joinedRoomRuntimeMemory.room);
         return {type: "success", newRoomID: roomID};
     },
     // The room the user is in, sent whole to a page of theirs that connected again without leaving it (see

@@ -250,12 +250,13 @@ describe("a pet's babble", () => {
 });
 
 describe("what a pet feels with no words", () => {
-    it("is its battery running down, a start, a fright, a temper or dropping off to sleep, the most sudden first", () => {
+    it("is its battery running down, a start, a fright, a temper, tears or dropping off to sleep, the most sudden first", () => {
         expect(PetVoiceUtil.getFeeling(shows(), shows({powerless: true}))).toBe("powerDown");
         expect(PetVoiceUtil.getFeeling(shows(), shows({expression: E.Surprised}))).toBe("surprise");
         expect(PetVoiceUtil.getFeeling(shows(), shows({action: A.Flee}))).toBe("fright");
         expect(PetVoiceUtil.getFeeling(shows(), shows({action: A.Panic, expression: E.Panicked}))).toBe("fright");
         expect(PetVoiceUtil.getFeeling(shows(), shows({expression: E.Angry}))).toBe("anger");
+        expect(PetVoiceUtil.getFeeling(shows(), shows({action: A.Cry, expression: E.Crying}))).toBe("cry");
         expect(PetVoiceUtil.getFeeling(shows(), shows({action: A.Sleep, expression: E.Asleep}))).toBe("sleep");
         expect(PetVoiceUtil.getFeeling(shows(), shows({powerless: true, expression: E.Surprised}))).toBe("powerDown");
         expect(PetVoiceUtil.getFeeling(shows(), shows({action: A.Flee, expression: E.Surprised}))).toBe("surprise");
@@ -267,6 +268,9 @@ describe("what a pet feels with no words", () => {
         expect(PetVoiceUtil.getFeeling(shows({expression: E.Angry}), shows({expression: E.Angry, action: A.Attack})))
             .toBeUndefined();
         expect(PetVoiceUtil.getFeeling(shows({action: A.Sleep}), shows({action: A.Sleep}))).toBeUndefined();
+        expect(PetVoiceUtil.getFeeling(shows(), shows({expression: E.Crying}))).toBeUndefined();
+        expect(PetVoiceUtil.getFeeling(shows({action: A.Cry}), shows({action: A.Cry, expression: E.Crying})))
+            .toBeUndefined();
         expect(PetVoiceUtil.getFeeling(shows({powerless: true}), shows({powerless: true, expression: E.Sad})))
             .toBeUndefined();
         expect(PetVoiceUtil.getFeeling(shows(), shows({action: A.Dead, expression: E.Off, powerless: true})))

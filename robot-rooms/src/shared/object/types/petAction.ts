@@ -9,7 +9,8 @@ export const PetActionEnumMap: Record<string, PetAction> =
     Wander: 1,
     // A chat with another pet, by the object id it shows.
     SmallTalk: 2,
-    // A word on something placed near it, and one on what someone has just built or changed.
+    // A word on something placed near it; and one on what someone has just built, which no pet is at any longer (it
+    // watches them, see Watch).
     ObjectRemark: 3,
     EditRemark: 4,
     // Charging at another pet, by the object id it shows, again and again.
@@ -39,7 +40,8 @@ export const PetActionEnumMap: Record<string, PetAction> =
     Dance: 18,
     // What an answer of its own set it about (see ChatTask): keeping to whoever asked, or away from them, by their
     // player's object id; going somewhere, by the object id of the thing there, if any; leading whoever asked somewhere,
-    // by their player's object id; and going up to someone else to have a word, by their object's id.
+    // by their player's object id; and going up to someone else to have a word, by their object's id. Following
+    // someone about, it may also be at of its own accord.
     Follow: 19,
     Avoid: 20,
     Visit: 21,
@@ -47,4 +49,10 @@ export const PetActionEnumMap: Record<string, PetAction> =
     Seek: 23,
     // Shying away from a fright too slight to run from: turned to where it came from, backing off a little.
     Shy: 24,
+    // In tears: by itself, or to someone or another pet, by the object id it shows.
+    Cry: 25,
+    // What its word on a thing may lead to, by the thing's object id: setting on one it can't stand, again and again,
+    // and pressing up to one it loves.
+    Strike: 26,
+    Cuddle: 27,
 }

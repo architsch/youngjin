@@ -11,6 +11,7 @@ import ObjectTransform from "../../../shared/object/types/objectTransform";
 import PetObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/petObjectTypeConfig";
 import ServerPetObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/serverPetObjectTypeConfig";
 import { PetActionEnumMap } from "../../../shared/object/types/petAction";
+import { PetEmotionEnumMap } from "../../../shared/object/types/petEmotion";
 import { FaceExpressionEnumMap } from "../../../shared/object/types/faceExpression";
 import FaceExpressionUtil from "../../../shared/object/util/faceExpressionUtil";
 import { PetInjection, PetInjectionEnumMap } from "../../../shared/object/types/petInjection";
@@ -20,6 +21,7 @@ import NpcFacingUtil from "../../../shared/object/util/npcFacingUtil";
 import ObjectIdUtil from "../../../shared/object/util/objectIdUtil";
 import ObjectUpdateUtil from "../../../shared/object/util/objectUpdateUtil";
 import PetBodyUtil from "../../../shared/object/util/petBodyUtil";
+import PetEmotionUtil from "../../../shared/object/util/petEmotionUtil";
 import PetIdentityUtil, { PET_COLOR_PALETTE_NAME, PET_NAME_MAX_LENGTH,
     PET_TRAIT_LEVELS } from "../../../shared/object/util/petIdentityUtil";
 import PetInjectionUtil from "../../../shared/object/util/petInjectionUtil";
@@ -62,10 +64,14 @@ const ACTION_WORDS: {[action: number]: string} = {
     [A.Dead]: "dead", [A.PersonRemark]: "talking to someone", [A.Chat]: "turned to someone speaking to it",
     [A.Watch]: "watching someone build", [A.Romp]: "romping about for joy", [A.Chase]: "chasing a pet in play",
     [A.Evade]: "running from a pet in play", [A.Dance]: "dancing with a pet",
-    [A.Follow]: "following someone who asked it to", [A.Avoid]: "keeping away from someone who asked it to",
+    [A.Follow]: "following someone", [A.Avoid]: "keeping away from someone who asked it to",
     [A.Visit]: "going somewhere it said it would", [A.Lead]: "leading someone somewhere",
-    [A.Seek]: "going up to someone it said it would", [A.Shy]: "shying away from a fright",
+    [A.Seek]: "going up to someone it said it would", [A.Shy]: "shying away from a fright", [A.Cry]: "crying",
+    [A.Strike]: "striking at a thing it can't stand", [A.Cuddle]: "pressing up to a thing it loves",
 };
+// How a pet feels, as look tells it: nothing of one that feels nothing in particular.
+const FEELING_WORDS = Object.values(PetEmotionEnumMap).filter(emotion => emotion != PetEmotionEnumMap.Plain)
+    .map(emotion => PetEmotionUtil.getName(emotion));
 
 // An agent's pets, and the pets around it (see PetObjectTypeConfig): generating one, putting a battery or a wrench
 // into any, and selling its own, each by the signal a browser sends for a person's, so that it passes the same
@@ -75,6 +81,7 @@ const AgentPetUtil =
 {
     traitLevels: TRAIT_LEVELS,
     items: Object.keys(INJECTIONS),
+    feelings: FEELING_WORDS,
 
     // The room's pets, nearest a point first.
     describePets: (room: Room, user: User, from: Vec3): object[] =>
@@ -212,6 +219,8 @@ function describePet(room: Room, user: User, pet: AddObjectSignal): object
         saying: (saying.length > 0) ? MessageLinkUtil.withControlsInWords(saying) : undefined,
         thinking: PetChatUtil.isThinking(room.id, pet.objectId) ? true : undefined,
         expression: blank ? undefined : FaceExpressionUtil.getName(shown.expression),
+        feeling: (shown.emotion == PetEmotionEnumMap.Plain || shown.action == A.Dead) ? undefined
+            : PetEmotionUtil.getName(shown.emotion),
         battery: `${shown.batteryLevel}/${PET_BATTERY_LEVELS}`,
         rust: `${shown.rust}/${PET_RUST_LEVELS}`,
         takesBattery: PetInjectionUtil.canInject(pet, PetInjectionEnumMap.Battery),

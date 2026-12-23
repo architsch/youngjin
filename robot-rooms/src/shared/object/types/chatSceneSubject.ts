@@ -1,12 +1,12 @@
 import { ChatPlaceKind } from "./chatPlaceKind";
 import { ChatSceneTie } from "./chatSceneTie";
-import HelperRemarkSubject from "./helperRemarkSubject";
+import ChatThingSubject from "./chatThingSubject";
 
 // Something in the room of a helper or a pet as someone speaks to it (see ChatSceneUtil), as whoever plays it describes
-// it to what finds its words (see ChatSceneWordsUtil): a thing placed in the room, as a remark's subject is; a pet
+// it to what finds its words (see ChatSceneWordsUtil): a thing placed in the room (see ChatThingSubject); a pet
 // ("Pet"), a helper ("Npc"), a person ("Player") or an AI agent ("Agent"), by name; or a place with no thing of its own
 // ("Place"), by its kind. With how far off it is, in world units, and how many floors up (down, if negative).
-type ChatSceneSubject = HelperRemarkSubject & {
+type ChatSceneSubject = ChatThingSubject & {
     name?: string,
     // A pet's, and its owner's name where it is someone else's; the answering pet's own human (who goes unnamed); or a
     // home's (a "ZoneRent", by the kiosk it is rented at), and its renter's name likewise, with none for one for rent.

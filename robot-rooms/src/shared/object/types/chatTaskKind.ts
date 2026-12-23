@@ -18,4 +18,6 @@ export const ChatTaskKindEnumMap: Record<string, ChatTaskKind> =
     RunAbout: 7,
     // Giving up whatever an answer before had set it about.
     Stop: 8,
+    // Going up to whoever asked and pressing up against them for a moment: a pet's alone.
+    Hug: 9,
 }

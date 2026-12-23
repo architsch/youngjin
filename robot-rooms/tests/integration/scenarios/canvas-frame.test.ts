@@ -42,7 +42,7 @@ import { FIXTURE_PICTURES, useFixturePictures } from "../helpers/pictureFixture"
 import QuarterTurnsUtil from "../../../src/shared/object/util/quarterTurnsUtil";
 import ObjectMetadataEntryMap from "../../../src/shared/object/maps/objectMetadataEntryMap";
 import { COMPOSITION_PALETTE_NAME_BY_MATERIAL_ID, GEOMETRY_CODE_BY_ID, INSTANCE_COLORED_MATERIAL_IDS,
-    INSTANCED_COLOR_MATERIAL_ID, INSTANCED_WOOD_MATERIAL_ID, MATERIAL_CODE_BY_ID,
+    INSTANCED_COLOR_MATERIAL_ID, INSTANCED_EMISSIVE_MATERIAL_ID, INSTANCED_WOOD_MATERIAL_ID, MATERIAL_CODE_BY_ID,
     RELIEF_STEP, UNIT_VEC3 } from "../../../src/shared/system/sharedConstants";
 
 const COMPOSITION_KEY = ObjectMetadataKeyEnumMap.InstancedMeshComposition;
@@ -155,26 +155,26 @@ function expectMoulded(part: InstancedMeshCompositionPart): void
     }
 }
 
-// A drawable panel: one moulded board, with room inside its band for the picture, or no parts at all
-// when there is no frame.
+// A drawable panel: one moulded board, with room inside its band for the picture, or none when there is no frame, and
+// over it one glow, when it is lit.
 function expectDrawablePanel(params: InstancedMeshCompositionParams, parts: InstancedMeshCompositionPart[]): void
 {
     expect(params.mouldingThickness).toBeGreaterThanOrEqual(MouldingCompositionConstants.minMouldingThickness);
-    if (!params.framed)
+    expect(parts.map(part => part.materialId)).toEqual([...(params.framed ? [INSTANCED_WOOD_MATERIAL_ID] : []),
+        ...(params.lit ? [INSTANCED_EMISSIVE_MATERIAL_ID] : [])]);
+    for (const part of parts)
     {
-        expect(parts).toHaveLength(0);
-        return;
+        expect(part.geometryId).toBe("Square");
+        for (const vec of [part.offset, part.dir, part.scale])
+            for (const axis of ["x", "y", "z"] as const)
+                expect(Number.isFinite(vec[axis])).toBe(true);
     }
-    expect(parts).toHaveLength(1);
+    if (!params.framed)
+        return;
     const [board] = parts;
-    expect(board.geometryId).toBe("Square");
-    expect(board.materialId).toBe(INSTANCED_WOOD_MATERIAL_ID);
     expectMoulded(board);
     expect(board.mouldingThickness).toBeGreaterThanOrEqual(MouldingCompositionConstants.minMouldingThickness);
     expect(board.mouldingThickness).toBeLessThanOrEqual(MouldingCompositionConstants.maxMouldingThickness);
-    for (const vec of [board.offset, board.dir, board.scale])
-        for (const axis of ["x", "y", "z"] as const)
-            expect(Number.isFinite(vec[axis])).toBe(true);
     // The picture covers the surface inside the band (see CanvasGameObject).
     const pictureSize = Math.min(board.scale.x, board.scale.y) - 2 * board.mouldingThickness;
     expect(pictureSize).toBeGreaterThan(0);
@@ -313,11 +313,13 @@ describe("framed panel composition", () => {
         inner: fc.integer({min: 0, max: paletteSize - 1}),
         thicknessStep: fc.integer({min: 0, max: MouldingCompositionConstants.numThicknessSteps - 1}),
         convex: fc.boolean(),
-    }).map(({frame, inner, thicknessStep, convex}) => ({
+        lit: fc.boolean(),
+    }).map(({frame, inner, thicknessStep, convex, lit}) => ({
         colors: {frame: ColorUtil.paletteIndexToRGB("Timber", frame), inner: ColorUtil.paletteIndexToRGB("Timber", inner)},
         mouldingThickness: MouldingCompositionConstants.fromThicknessStep(thicknessStep),
         mouldingIsConvex: convex,
         framed: true,
+        lit,
     }));
 
     // Any size a canvas can be resized to.
@@ -344,11 +346,11 @@ describe("framed panel composition", () => {
         }), {numRuns: 200});
     });
 
-    it("a panel without a frame composes no parts", () => {
+    it("a panel without a frame composes no board: only its glow, where it is lit", () => {
         fc.assert(fc.property(anyFinish, (finish) => {
             const {params, parts} = decodePanel(encodePanel({...finish, framed: false}));
             expect(params.framed).toBe(false);
-            expect(parts).toHaveLength(0);
+            expect(parts.map(part => part.materialId)).toEqual(finish.lit ? [INSTANCED_EMISSIVE_MATERIAL_ID] : []);
         }), {numRuns: 100});
     });
 

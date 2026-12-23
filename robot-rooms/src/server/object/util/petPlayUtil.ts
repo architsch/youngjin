@@ -12,6 +12,7 @@ import ObjectTransform from "../../../shared/object/types/objectTransform";
 import PetObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/petObjectTypeConfig";
 import ServerPetObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/serverPetObjectTypeConfig";
 import { PetEditKind } from "../../../shared/object/types/petEditKind";
+import { PetEmotionShift } from "../../../shared/object/types/petEmotionShift";
 import { PetInjection } from "../../../shared/object/types/petInjection";
 import PetLine from "../../../shared/object/types/petLine";
 import PetNeeds from "../../../shared/object/types/petNeeds";
@@ -147,15 +148,16 @@ const PetPlayUtil =
             PetBehaviorUtil.attend(play.behavior, observeFor(room, petObjectId), speakerObjectId);
         return play != undefined;
     },
-    answer: (room: Room, petObjectId: string, speakerObjectId: string, line: PetLine, task?: ChatTask): boolean =>
+    answer: (room: Room, petObjectId: string, speakerObjectId: string, line: PetLine, task?: ChatTask,
+        feels: PetEmotionShift[] = []): boolean =>
     {
         const play = findPlays(room)?.pets.get(petObjectId);
         if (play != undefined)
-            PetBehaviorUtil.answer(play.behavior, observeFor(room, petObjectId), speakerObjectId, line, task);
+            PetBehaviorUtil.answer(play.behavior, observeFor(room, petObjectId), speakerObjectId, line, task, feels);
         return play != undefined;
     },
-    // Something a user has just built or changed in their room, which a pet played here may have a word for: a block,
-    // by one of its faces, or an object the room holds as this is called.
+    // Something a user has just built, taken away or changed in their room, which a pet played here near it watches: a
+    // block, by one of its faces, or an object the room holds as this is called.
     noteBlockEdit: (userID: string, kind: PetEditKind, quadIndex: number): void =>
     {
         if (!VoxelQueryUtil.isValidVoxelQuadIndex(quadIndex))

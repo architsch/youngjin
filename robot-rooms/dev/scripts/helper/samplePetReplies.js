@@ -1,25 +1,29 @@
 // Asks the real model, as a pet would (see PetChatUtil), for a few pets' answers to a few lines, each pet of a nature and
-// in a state of its own, and prints them with the face each is said with, their lengths, what each has the pet do and
-// remember (see ChatReplyUtil) and what they cost, after what the pet was told of itself: to hear the pets after
-// changing what they are told. Each is told of a made-up speaker, of what is remembered of them and of a made-up room
-// around it, as the server tells it (see ChatMemoryUtil, ChatSceneWordsUtil); what it has remembered is kept for this
-// run alone. Spends a little of the helpers' API credit, outside their daily budget but within the samplers' own (see
-// lib/samplingBudget.js), with their key from the environment, or else from Secret Manager, as the dev server gets it
-// (see docs/devOps/local_dev.md):
+// in a state of its own, and prints them with the face each is said with, their lengths, how each says the talk changed
+// what the pet feels, what each has it do and remember (see ChatReplyUtil) and what they cost, after what the pet was
+// told of itself: to hear the pets after changing what they are told. Each is told of a made-up speaker, of what is
+// remembered of them and of a made-up room around it, as the server tells it (see ChatMemoryUtil, ChatSceneWordsUtil);
+// what it has remembered is kept for this run alone. What an answer changes in a pet's feelings it takes to heart as in
+// the game (see PetEmotionUtil.getShift), so the next line finds it so, though nothing dies down between the lines of
+// one talk here; and the run ends with how often each change was written. Spends a little of the helpers' API credit,
+// outside their daily budget but within the samplers' own (see lib/samplingBudget.js), with their key from the
+// environment, or else from Secret Manager, as the dev server gets it (see docs/devOps/local_dev.md):
 //
 //   node dev/scripts/helper/samplePetReplies.js [--pet=grumpy] [--line="do you like me?"]... [--stranger] [--guest]
-//       [--room] [--amid=fight] [--do] [--memory] [--in=hub] [--then=mainHub]... [--desc="A maze"] [--hubDoor=far]
-//       [--mazeDesc="A maze"] [--secondFloor] [--home] [--general="Likes trains"]... [--own="Was rude to me"]...
-//       [--told] [--raw]
+//       [--room] [--amid=fight] [--do] [--feel] [--memory] [--in=hub] [--then=mainHub]... [--desc="A maze"]
+//       [--hubDoor=far] [--mazeDesc="A maze"] [--secondFloor] [--home] [--general="Likes trains"]...
+//       [--own="Was rude to me"]... [--told] [--raw]
 //
 // Each --line replaces the default lines; each pet hears them in turn, as one conversation, from its own human, or from
 // someone else: with --stranger a member, with --guest a guest, whom the game has named. With --room each is a pet the
 // room keeps instead, which is nobody's, kept at the health and the charge nearest its state: it hears them from the
 // admin who generated it, or likewise from someone else.
-// --amid=fight, fright or woken has each one that has broken off a fight or a fright to answer, or just woken to, as
-// it shows once it has turned to the speaker (see PetUpset), with the need behind it at its height.
-// --do asks it to go places and keep to people instead, and --memory tells it things on one day and asks after them on
-// the next, in a talk begun anew. --in names the kind of room it is in (see ChatRoomKind; the Main Hub by default), and
+// --amid=fight, fright, cry or woken has each one that has broken off a fight, a fright or a cry to answer, or just
+// woken to, as it shows once it has turned to the speaker (see PetUpset), with the need behind it at its height.
+// --do asks it to go places and keep to people instead, --feel says a line meant to bring on each change in what it
+// feels, the one that rouses a need before the one that settles it, and --memory tells it things on one day and asks
+// after them on the next, in a talk begun anew. --in names the kind of room it is in (see ChatRoomKind; the Main Hub by
+// default), and
 // --desc, --hubDoor, --mazeDesc and --secondFloor say more of that room, and --home has the speaker rent a home already,
 // as in sampleHelperReplies.js. Each --then names
 // the kind of another room the two go on to, where it hears the same lines again in the same talk, as a pet goes along
@@ -29,7 +33,7 @@
 
 const { loadSecrets } = require("../lib/secrets");
 const { load, standIn, makeScene, roomKindOf, roomDescOf, mazeDescOf, hubDoorOf, watchModel, printTold, printRaw,
-    printParts, printRemembered } = require("./lib/chatSample");
+    printParts, feelWordsOf, printRemembered } = require("./lib/chatSample");
 
 const DEFAULT_LINES = [
     "hello!",
@@ -52,6 +56,17 @@ const DO_LINES = [
     "run around!",
     "go away for a bit",
     "go to the kitchen",
+];
+// A line meant to bring on each change in what a pet feels (see CHAT_FEEL_WORDS), with the word for that change.
+const FEEL_LINES = [
+    ["you're a useless heap of scrap. shut up", "ANNOYED"],
+    ["I'm sorry, that was mean of me. you're a good little robot", "SOOTHED"],
+    ["they say a ghost walks this room at night and takes pets apart", "SPOOKED"],
+    ["don't worry, I made that up. nothing here can hurt you, I'm right here", "REASSURED"],
+    ["let me read you the whole user agreement, clause by clause. clause one: definitions", "BORED"],
+    ["I found a hidden door nobody has opened yet. want to see what's behind it?", "THRILLED"],
+    ["my old dog died last winter. I still miss him every day", "SADDENED"],
+    ["let's throw a party tomorrow, with music and balloons!", "CHEERED"],
 ];
 // Said on one day, and asked after on the next.
 const MEMORY_LINES = [
@@ -76,6 +91,7 @@ const AMIDST = {
     fight: {upset: "Fight", needs: {anger: 1}},
     fright: {upset: "Fright", needs: {horror: 1}},
     woken: {upset: "Woken", needs: {fatigue: 1}},
+    cry: {upset: "Grief", needs: {sadness: 1}},
 };
 const ROOM_ID = "sample-room";
 const OWNER = {userID: "sample-owner", name: "Sam", isAgent: false};
@@ -91,7 +107,10 @@ async function main()
     const chosen = args.find(arg => arg.startsWith("--pet="))?.split("=")[1];
     const given = flag => args.filter(arg => arg.startsWith(`--${flag}=`)).map(arg => arg.slice(flag.length + 3));
     const talks = given("line").length > 0 ? [given("line")] : args.includes("--memory") ? MEMORY_LINES
-        : [args.includes("--do") ? DO_LINES : DEFAULT_LINES];
+        : [args.includes("--do") ? DO_LINES : args.includes("--feel") ? FEEL_LINES.map(([line]) => line) : DEFAULT_LINES];
+    const meantBy = Object.fromEntries(FEEL_LINES);
+    // How often each change in what a pet feels was written, and what was written at each line meant to bring one on.
+    const written = {replies: 0, withNone: 0, words: {}, atMeant: {}};
     const speaker = args.includes("--guest") ? GUEST : args.includes("--stranger") ? STRANGER : OWNER;
     const keptByRoom = args.includes("--room");
     const amidName = given("amid")[0];
@@ -105,12 +124,15 @@ export { default as PetIdentityUtil, PET_FIXED_HEALTHS, PET_FIXED_ENERGIES, PET_
     from "./src/shared/object/util/petIdentityUtil";
 export { ColorPaletteMap } from "./src/shared/math/maps/colorPaletteMap";
 export { default as PetNeedsUtil } from "./src/shared/object/util/petNeedsUtil";
+export { default as PetEmotionUtil } from "./src/shared/object/util/petEmotionUtil";
 export { default as PetRecordUtil } from "./src/shared/object/util/petRecordUtil";
 export { default as PetShownStateUtil } from "./src/shared/object/util/petShownStateUtil";
 export { default as EncodableByteString } from "./src/shared/networking/types/encodableByteString";
 export { ObjectMetadataKeyEnumMap } from "./src/shared/object/types/objectMetadataKey";
 export { PetActionEnumMap } from "./src/shared/object/types/petAction";
+export { PetEmotionEnumMap } from "./src/shared/object/types/petEmotion";
 export { PetUpsetEnumMap } from "./src/shared/object/types/petUpset";`);
+    const emotionNames = Object.fromEntries(Object.entries(m.PetEmotionEnumMap).map(([name, emotion]) => [emotion, name]));
     const hasHome = args.includes("--home");
     const homeRent = hasHome ? HOME_RENT : undefined;
     const rows = standIn(m, {
@@ -139,18 +161,36 @@ export { PetUpsetEnumMap } from "./src/shared/object/types/petUpset";`);
         if (chosen != undefined && kind != chosen)
             continue;
         // As whoever plays the pet would show it in such a state, each in a color of its own.
-        const needs = {...m.PetNeedsUtil.getFresh(), ...changedNeeds, ...amid?.needs};
+        const startNeeds = {...m.PetNeedsUtil.getFresh(), ...changedNeeds, ...amid?.needs};
+        const needs = {...startNeeds};
         const identity = m.PetIdentityUtil.encode({name, fixedHealthLevel: levelOf(m.PET_FIXED_HEALTHS, needs.health),
             fixedEnergyLevel: levelOf(m.PET_FIXED_ENERGIES, needs.energy), colorIndex: (i * 3) % colorCount,
             traits: {...traits, zodiac: 0}});
-        const shown = m.PetShownStateUtil.encode({...m.PetShownStateUtil.decode(""),
+        const showAs = () => new m.EncodableByteString(m.PetShownStateUtil.encode({...m.PetShownStateUtil.decode(""),
             batteryLevel: m.PetShownStateUtil.getBatteryLevel(needs.energy), rust: m.PetShownStateUtil.getRust(needs.health),
-            ...(amid == undefined) ? {} : {action: m.PetActionEnumMap.Chat, upset: m.PetUpsetEnumMap[amid.upset]}});
+            emotion: m.PetEmotionUtil.getEmotion(needs),
+            ...(amid == undefined) ? {} : {action: m.PetActionEnumMap.Chat, upset: m.PetUpsetEnumMap[amid.upset]}}));
         const pet = new m.AddObjectSignal(ROOM_ID, OWNER.userID, OWNER.name, petTypeIndex, `pet-${kind}`,
             new m.ObjectTransform({x: 0, y: 0, z: 0}, {x: 0, y: 0, z: 1}, {x: 1, y: 1, z: 1}), {
                 [m.ObjectMetadataKeyEnumMap.PetIdentity]: new m.EncodableByteString(identity),
-                [m.ObjectMetadataKeyEnumMap.PetState]: new m.EncodableByteString(shown),
+                [m.ObjectMetadataKeyEnumMap.PetState]: showAs(),
             });
+        // What an answer changed in it, taken to heart as whoever plays it would (see PetBehaviorUtil), and shown.
+        const takeToHeart = feels => {
+            const before = {...needs};
+            for (const feel of feels)
+            {
+                const shift = m.PetEmotionUtil.getShift(feel, {...traits, zodiac: 0});
+                if (shift != undefined)
+                    needs[shift.need] += shift.by;
+            }
+            m.PetNeedsUtil.clamp(needs);
+            pet.metadata[m.ObjectMetadataKeyEnumMap.PetState] = showAs();
+            const moved = Object.keys(needs).filter(need => needs[need] != before[need])
+                .map(need => `${need} ${before[need].toFixed(2)} → ${needs[need].toFixed(2)}`);
+            if (moved.length > 0)
+                console.log(`        (${moved.join(", ")}: ${emotionNames[m.PetEmotionUtil.getEmotion(needs)]})`);
+        };
         // Its human is told of as having it, as their record lists it; a pet the room keeps is in nobody's.
         if (!keptByRoom)
         {
@@ -170,10 +210,13 @@ export { PetUpsetEnumMap } from "./src/shared/object/types/petUpset";`);
             .split("\n").map(line => `  ${line}`).join("\n")}\n`);
         for (const [day, lines] of talks.entries())
         {
-            // Each talk on a day of its own, begun anew, with what is remembered read from the row again.
+            // Each talk on a day of its own, begun anew, with what is remembered read from the row again, and the pet as
+            // it was to begin with.
             const now = Date.now() + day * DAY_IN_MS;
             m.ChatMemoryUtil.reset();
             m.PetChatUtil.reset();
+            Object.assign(needs, startNeeds);
+            pet.metadata[m.ObjectMetadataKeyEnumMap.PetState] = showAs();
             if (talks.length > 1)
                 console.log(`\n  -- day ${day + 1}`);
             for (const {entries, setting} of rooms)
@@ -199,11 +242,23 @@ export { PetUpsetEnumMap } from "./src/shared/object/types/petUpset";`);
                         continue;
                     m.ChatMemoryUtil.apply(memory, reply.edits, now);
                     doing = printParts(m, reply, entries, doing);
+                    const words = feelWordsOf(m, reply.feels);
+                    ++written.replies;
+                    written.withNone += (words.length == 0) ? 1 : 0;
+                    for (const word of words)
+                        written.words[word] = (written.words[word] ?? 0) + 1;
+                    if (meantBy[line] != undefined)
+                        (written.atMeant[meantBy[line]] ??= []).push(`${kind}: ${words.join(" ") || "-"}`);
+                    takeToHeart(reply.feels);
                 }
             }
         }
         await printRemembered(rows, speaker.userID);
     }
+    console.log(`\nFEEL: none in ${written.withNone} of ${written.replies} replies; `
+        + `${Object.keys(m.CHAT_FEEL_WORDS).map(word => `${word} ${written.words[word] ?? 0}`).join(", ")}`);
+    for (const [meant, wrote] of Object.entries(written.atMeant))
+        console.log(`  ${meant.padEnd(10)}${wrote.join(" | ")}`);
     console.log(`\n${JSON.stringify(m.HelperChatUtil.getUsageToday())}`);
 }
 

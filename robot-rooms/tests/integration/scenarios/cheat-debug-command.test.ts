@@ -2,10 +2,13 @@
  * Integration tests: the cheat codes, a dev server's and staging's alone (see App.isPublicSite, IS_PUBLIC_SITE). The one
  * that gives dollars (see DebugCommandUtil, UserCommandUtil), "rosebud" or "rosebud N" for N times as many, from what is
  * typed to the server adding them to what the user holds, for whoever asks there, whatever a browser sends, never past
- * what the count can be sent with; the one that puts the user's pets in a state, "pets H B [A [R [F]]]" (see
- * PetDriverUtil), which their browser alone plays; and "spawn pets [N]" and "despawn pets", from what is typed to what
- * the server is asked to do (see PetCheatUtil, whose pets the pet suite checks). On the live server each is no command
- * at all, and the server refuses the dollars and the pets however they are asked for. What it writes is the DB suite's.
+ * what the count can be sent with; the one that puts the user's pets in a state, "pets H B [A [R [F [S]]]]" (see
+ * PetDriverUtil), which their browser alone plays; and "despawn pets", from what is typed to what the server is asked
+ * to do (see PetCheatUtil, whose pets the pet suite checks). On the live server each is no command at all, and the
+ * server refuses the dollars and the pets however they are asked for. What it writes is the DB suite's. And the one of
+ * a dev server alone (see App.isDevServer, IS_DEV_SERVER), "test env" or "test env N" for the seed N, from what is
+ * typed to the server being asked for the test room (see TestEnvUtil, whose room the test room's suite checks):
+ * staging and the live server have no such command, and refuse it however it is asked for.
  */
 import { describe, it, expect, beforeEach, vi, Mock } from "vitest";
 
@@ -15,13 +18,15 @@ vi.mock("../../../src/client/graphics/graphicsManager", async () => {
     return { default: { getScene: () => scene } };
 });
 
-vi.mock("../../../src/client/app", () => ({ default: { getUser: vi.fn(), getCurrentRoom: vi.fn(), isPublicSite: vi.fn() } }));
+vi.mock("../../../src/client/app", () => ({ default: { getUser: vi.fn(), getCurrentRoom: vi.fn(), isPublicSite: vi.fn(),
+    isDevServer: vi.fn() } }));
 
-// Whether the server is the live one (see IS_PUBLIC_SITE), for a test to set.
-const server = vi.hoisted(() => ({isLive: false}));
+// Whether the server is the live one, or a developer's own (see IS_PUBLIC_SITE, IS_DEV_SERVER), for a test to set.
+const server = vi.hoisted(() => ({isLive: false, isDev: false}));
 vi.mock("../../../src/server/system/serverConstants", async (importOriginal) => ({
     ...(await importOriginal<Record<string, unknown>>()),
     get IS_PUBLIC_SITE() { return server.isLive; },
+    get IS_DEV_SERVER() { return server.isDev; },
 }));
 
 vi.mock("../../../src/client/networking/client/socketsClient", () => ({ default: { emitUserCommandSignal: vi.fn() } }));
@@ -35,22 +40,28 @@ import { inventoryObservable, notificationMessageObservable } from "../../../src
 import DebugCommandUtil from "../../../src/client/system/util/debugCommandUtil";
 import DBInventoryUtil from "../../../src/server/db/util/dbInventoryUtil";
 import PetCheatUtil from "../../../src/server/object/util/petCheatUtil";
+import TestEnvUtil from "../../../src/server/room/util/testEnvUtil";
 import UserContext from "../../../src/server/sockets/types/userContext";
 import UserCommandUtil from "../../../src/server/user/util/userCommandUtil";
 import { InventoryItemTypeEnumMap } from "../../../src/shared/inventory/types/inventoryItemType";
 import EncodableRaw4ByteNumber from "../../../src/shared/networking/types/encodableRaw4ByteNumber";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
-import { CHEAT_DOLLARS, CHEAT_PETS } from "../../../src/shared/system/sharedConstants";
+import { CHEAT_DOLLARS, TEST_ENV_NUM_SEEDS, TEST_ENV_SEED_PATTERN } from "../../../src/shared/system/sharedConstants";
 import User from "../../../src/shared/user/types/user";
 import UserCommandSignal from "../../../src/shared/user/types/userCommandSignal";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
+import { holdDraw } from "../helpers/randomDraws";
 
 const COMMAND = "rosebud";
 const SIGNAL = "grantCheatDollars";
+const TEST_ENV_SIGNAL = "openTestEnv";
 const DOLLAR = InventoryItemTypeEnumMap.Dollar;
 const HELD = 3;
 // The most times over that one holding HELD dollars may ask for, past which the count could not be sent.
 const MOST_TIMES = Math.floor((EncodableRaw4ByteNumber.MAX_VALUE - HELD) / CHEAT_DOLLARS);
+// The longest seed the test room is built from, and one a digit too long.
+const LONGEST_SEED = Array.from({length: 20}, (_, i) => "9".repeat(i + 1)).filter(seed => TEST_ENV_SEED_PATTERN.test(seed)).pop()!;
+const TOO_LONG_SEED = `${LONGEST_SEED}9`;
 
 // A connection holding a few dollars already, which hears what the server tells it.
 function contextOf(userType: number): UserContext & {told: string[]}
@@ -189,6 +200,14 @@ describe("the cheat code that puts the user's pets in a state", () => {
         DebugCommandUtil.run(" PETS 50 100 20 ");
         expect(setNeeds).toHaveBeenCalledExactlyOnceWith({health: 0.5, energy: 1, anger: 0.2});
         expect(notificationMessageObservable.peek()).toBe("Pets: 0 set to health 50%, energy 100%, anger 20%.");
+        // Every share it takes, the last their sadness; one more is no command.
+        DebugCommandUtil.run("pets 50 100 20 30 40 90");
+        expect(setNeeds).toHaveBeenLastCalledWith({health: 0.5, energy: 1, anger: 0.2, horror: 0.3, fatigue: 0.4,
+            sadness: 0.9});
+        setNeeds.mockClear();
+        DebugCommandUtil.run("pets 50 100 20 30 40 90 10");
+        expect(setNeeds).not.toHaveBeenCalled();
+        expect(notificationMessageObservable.peek()).toBe("Unknown debug command.");
     });
 
     it("is no command on the live server", () => {
@@ -199,93 +218,178 @@ describe("the cheat code that puts the user's pets in a state", () => {
     });
 });
 
-describe("the cheat codes that spawn pets of random natures and despawn them", () => {
+describe("the cheat code that opens the test room", () => {
     const emit = () => SocketsClient.emitUserCommandSignal as Mock;
-    const spawn = vi.spyOn(PetCheatUtil, "spawn");
-    const despawn = vi.spyOn(PetCheatUtil, "despawn");
+    const open = vi.spyOn(TestEnvUtil, "open");
+    const sent = () => (emit().mock.lastCall![0] as UserCommandSignal).message;
 
-    // Off the live server, the page and the server both, in a multiplayer room, unless a test says otherwise.
+    // On a dev server, the page and the server both, in a multiplayer room, unless a test says otherwise.
     beforeEach(() => {
         emit().mockClear();
-        spawn.mockReset().mockReturnValue(0);
-        despawn.mockReset().mockReturnValue(0);
+        open.mockReset().mockResolvedValue(true);
         notificationMessageObservable.set("");
         (App.isPublicSite as Mock).mockReturnValue(false);
+        (App.isDevServer as Mock).mockReturnValue(true);
         (App.getCurrentRoom as Mock).mockReturnValue({roomType: RoomTypeEnumMap.Hub});
         server.isLive = false;
+        server.isDev = true;
         vi.spyOn(console, "error").mockImplementation(() => {});
+        vi.spyOn(console, "log").mockImplementation(() => {});
     });
 
-    it(`spawns off the live server, in any case, ${CHEAT_PETS} unless told how many, and says so`, async () => {
-        for (const [typed, count] of [[" SPAWN PETS ", CHEAT_PETS], ["spawn pets 3", 3], ["Spawn Pets  20", 20]] as const)
+    it("has a dev server build the room from the seed typed after it, in any case, for whoever types it", async () => {
+        for (const [typed, seed] of [["test env 7", 7], [" TEST ENV  0042 ", 42],
+            [`Test Env ${LONGEST_SEED}`, Number(LONGEST_SEED)]] as const)
         {
             emit().mockClear();
             DebugCommandUtil.run(typed);
             expect(emit(), typed).toHaveBeenCalledTimes(1);
-            const signal = emit().mock.lastCall![0] as UserCommandSignal;
-            expect(signal.message).toBe(`spawnRandomPets ${count}`);
-            expect(notificationMessageObservable.peek()).toBe(`Spawn pets: up to ${count} of random natures around you.`);
-            const ctx = contextOf(UserTypeEnumMap.Guest);
-            await UserCommandUtil.onUserCommandSignalReceived(ctx, signal);
-            expect(spawn).toHaveBeenLastCalledWith(ctx, count);
+            expect(sent()).toBe(`${TEST_ENV_SIGNAL} ${seed}`);
+            for (const userType of [UserTypeEnumMap.Guest, UserTypeEnumMap.Member, UserTypeEnumMap.Admin])
+            {
+                const ctx = contextOf(userType);
+                await UserCommandUtil.onUserCommandSignalReceived(ctx, emit().mock.lastCall![0] as UserCommandSignal);
+                expect(open).toHaveBeenLastCalledWith(ctx, seed);
+            }
         }
     });
 
-    it("despawns all of the user's pets off the live server, and says so", async () => {
-        DebugCommandUtil.run(" Despawn Pets ");
-        expect(emit()).toHaveBeenCalledTimes(1);
-        const signal = emit().mock.lastCall![0] as UserCommandSignal;
-        expect(signal.message).toBe("despawnPets");
-        expect(notificationMessageObservable.peek()).toBe("Despawn pets: all of yours taken away.");
-        const ctx = contextOf(UserTypeEnumMap.Member);
-        await UserCommandUtil.onUserCommandSignalReceived(ctx, signal);
-        expect(despawn).toHaveBeenCalledExactlyOnceWith(ctx);
+    it("draws a seed where none is typed, one the server takes, and tells it, for the same room to be built again", () => {
+        for (const draw of [0, 0.5, 0.999999])
+        {
+            emit().mockClear();
+            holdDraw(draw, () => DebugCommandUtil.run("test env"));
+            expect(emit()).toHaveBeenCalledTimes(1);
+            const seed = Math.floor(draw * TEST_ENV_NUM_SEEDS);
+            expect(sent()).toBe(`${TEST_ENV_SIGNAL} ${seed}`);
+            expect(TEST_ENV_SEED_PATTERN.test(`${seed}`), `${seed}`).toBe(true);
+            expect(notificationMessageObservable.peek()).toContain(`"test env ${seed}"`);
+        }
     });
 
-    it("is no command with anything but a whole number from 1 up after it, nor on the live server, and sends nothing", () => {
-        for (const typed of ["spawn pets 0", "spawn pets -1", "spawn pets 1.5", "spawn pets x", "spawn pets 2 3", "spawnpets",
-            "spawn pet", "despawn pets 3"])
+    it("is no command off a dev server, nor in any other form, and sends nothing", () => {
+        for (const typed of ["test env 2 3", "testenv", "test envs", "test", "spawn pets", "spawn pets 3"])
+        {
+            notificationMessageObservable.set("");
+            DebugCommandUtil.run(typed);
+            expect(notificationMessageObservable.peek(), typed).toBe("Unknown debug command.");
+        }
+        // Staging and the live server.
+        (App.isDevServer as Mock).mockReturnValue(false);
+        for (const isLive of [false, true])
+        {
+            (App.isPublicSite as Mock).mockReturnValue(isLive);
+            for (const typed of ["test env", "test env 7"])
+            {
+                notificationMessageObservable.set("");
+                DebugCommandUtil.run(typed);
+                expect(notificationMessageObservable.peek(), typed).toBe("Unknown debug command.");
+            }
+        }
+        expect(emit()).not.toHaveBeenCalled();
+    });
+
+    it("says what a seed is for anything else typed after it, and sends nothing", () => {
+        for (const word of ["x", "-1", "1.5", "1e3", TOO_LONG_SEED])
+        {
+            notificationMessageObservable.set("");
+            DebugCommandUtil.run(`test env ${word}`);
+            expect(notificationMessageObservable.peek(), word).toMatch(/^Test env: a seed is /);
+        }
+        expect(emit()).not.toHaveBeenCalled();
+    });
+
+    it("says it is entered from a multiplayer room outside one, and sends nothing", () => {
+        for (const room of [{roomType: RoomTypeEnumMap.SinglePlayer}, undefined])
+        {
+            (App.getCurrentRoom as Mock).mockReturnValue(room);
+            notificationMessageObservable.set("");
+            DebugCommandUtil.run("test env");
+            expect(notificationMessageObservable.peek()).toBe("Test env: it is entered from a multiplayer room.");
+        }
+        expect(emit()).not.toHaveBeenCalled();
+    });
+
+    it("is refused by any server but a dev one whatever a browser sends, and by a dev one for any word but a seed", async () => {
+        server.isDev = false;
+        for (const isLive of [false, true])
+        {
+            server.isLive = isLive;
+            for (const message of [TEST_ENV_SIGNAL, `${TEST_ENV_SIGNAL} 7`])
+                await UserCommandUtil.onUserCommandSignalReceived(contextOf(UserTypeEnumMap.Admin), new UserCommandSignal(message));
+        }
+        server.isLive = false;
+        server.isDev = true;
+        for (const word of ["", "-1", "1.5", "1e3", "x", TOO_LONG_SEED])
+        {
+            await UserCommandUtil.onUserCommandSignalReceived(contextOf(UserTypeEnumMap.Admin),
+                new UserCommandSignal(`${TEST_ENV_SIGNAL} ${word}`));
+        }
+        expect(open).not.toHaveBeenCalled();
+    });
+});
+
+describe("the cheat code that despawns the user's pets", () => {
+    const emit = () => SocketsClient.emitUserCommandSignal as Mock;
+    const despawn = vi.spyOn(PetCheatUtil, "despawn");
+
+    // On staging, the page and the server both, in a multiplayer room, unless a test says otherwise.
+    beforeEach(() => {
+        emit().mockClear();
+        despawn.mockReset().mockReturnValue(0);
+        notificationMessageObservable.set("");
+        (App.isPublicSite as Mock).mockReturnValue(false);
+        (App.isDevServer as Mock).mockReturnValue(false);
+        (App.getCurrentRoom as Mock).mockReturnValue({roomType: RoomTypeEnumMap.Hub});
+        server.isLive = false;
+        server.isDev = false;
+        vi.spyOn(console, "error").mockImplementation(() => {});
+    });
+
+    it("despawns all of them off the live server, on staging as on a dev server, and says so", async () => {
+        for (const isDev of [false, true])
+        {
+            (App.isDevServer as Mock).mockReturnValue(isDev);
+            server.isDev = isDev;
+            emit().mockClear();
+            despawn.mockClear();
+            DebugCommandUtil.run(" Despawn Pets ");
+            expect(emit()).toHaveBeenCalledTimes(1);
+            const signal = emit().mock.lastCall![0] as UserCommandSignal;
+            expect(signal.message).toBe("despawnPets");
+            expect(notificationMessageObservable.peek()).toBe("Despawn pets: all of yours taken away.");
+            const ctx = contextOf(UserTypeEnumMap.Member);
+            await UserCommandUtil.onUserCommandSignalReceived(ctx, signal);
+            expect(despawn).toHaveBeenCalledExactlyOnceWith(ctx);
+        }
+    });
+
+    it("is no command with anything after it, nor on the live server, which refuses it whatever a browser sends", async () => {
+        for (const typed of ["despawn pets 3", "despawnpets", "despawn pet"])
         {
             notificationMessageObservable.set("");
             DebugCommandUtil.run(typed);
             expect(notificationMessageObservable.peek(), typed).toBe("Unknown debug command.");
         }
         (App.isPublicSite as Mock).mockReturnValue(true);
-        for (const typed of ["spawn pets", "spawn pets 3", "despawn pets"])
-        {
-            notificationMessageObservable.set("");
-            DebugCommandUtil.run(typed);
-            expect(notificationMessageObservable.peek(), typed).toBe("Unknown debug command.");
-        }
+        notificationMessageObservable.set("");
+        DebugCommandUtil.run("despawn pets");
+        expect(notificationMessageObservable.peek()).toBe("Unknown debug command.");
         expect(emit()).not.toHaveBeenCalled();
+
+        server.isLive = true;
+        await UserCommandUtil.onUserCommandSignalReceived(contextOf(UserTypeEnumMap.Admin), new UserCommandSignal("despawnPets"));
+        expect(despawn).not.toHaveBeenCalled();
     });
 
     it("says pets live only in multiplayer rooms outside one, and sends nothing", () => {
         for (const room of [{roomType: RoomTypeEnumMap.SinglePlayer}, undefined])
         {
             (App.getCurrentRoom as Mock).mockReturnValue(room);
-            for (const typed of ["spawn pets", "despawn pets"])
-            {
-                notificationMessageObservable.set("");
-                DebugCommandUtil.run(typed);
-                expect(notificationMessageObservable.peek(), typed).toBe("Pets live only in multiplayer rooms.");
-            }
+            notificationMessageObservable.set("");
+            DebugCommandUtil.run("despawn pets");
+            expect(notificationMessageObservable.peek()).toBe("Pets live only in multiplayer rooms.");
         }
         expect(emit()).not.toHaveBeenCalled();
-    });
-
-    it("is refused by the live server whatever a browser sends, and off it for any word but a whole number from 1 up",
-        async () => {
-        server.isLive = true;
-        for (const message of ["spawnRandomPets", "spawnRandomPets 3", "despawnPets"])
-            await UserCommandUtil.onUserCommandSignalReceived(contextOf(UserTypeEnumMap.Admin), new UserCommandSignal(message));
-        server.isLive = false;
-        for (const word of ["0", "-1", "1.5", "1e3", "x", ""])
-        {
-            await UserCommandUtil.onUserCommandSignalReceived(contextOf(UserTypeEnumMap.Admin),
-                new UserCommandSignal(`spawnRandomPets ${word}`));
-        }
-        expect(spawn).not.toHaveBeenCalled();
-        expect(despawn).not.toHaveBeenCalled();
     });
 });

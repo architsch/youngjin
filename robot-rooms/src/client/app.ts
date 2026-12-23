@@ -74,6 +74,11 @@ const App =
     {
         return env.mode != "dev" && env.serverType != "Staging";
     },
+    // A dev server's client (see IS_DEV_SERVER).
+    isDevServer: (): boolean =>
+    {
+        return env.mode == "dev";
+    },
     getUser: (): User =>
     {
         return user;

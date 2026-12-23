@@ -4,8 +4,9 @@ Each file here is a plan for `runPlan.js`. They are written against **staging**,
 harder case: no `baseURL` (the runner defaults to staging) and no `devUser`, because staging runs in
 production mode and mints only guests.
 
-To run one against the local dev server instead, add `"baseURL": "http://127.0.0.1:3000"` and — for
-the admin scenarios — `"devUser": 4`, then drop the promotion step below. Locally the seeded
+To run one against the local dev server instead (started with `npm run devplain`, so that its hub is
+the plain room the plans are written for, not the test room), add `"baseURL": "http://127.0.0.1:3000"`
+and — for the admin scenarios — `"devUser": 4`, then drop the promotion step below. Locally the seeded
 `DevAdmin` is reachable directly, which is what `?devuser=N` exists for.
 
 ## The admin scenarios

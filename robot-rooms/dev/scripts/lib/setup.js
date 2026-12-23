@@ -56,7 +56,10 @@ const standingSpots = (page, options) => call(page, "standingSpots", options || 
 
 // ─── Putting it where the shot needs it ─────────────────────────────────
 
-/** Stands the player at a point, optionally facing another. Returns the pose actually reached (assert on that). */
+/**
+ * Stands the player at a point, optionally turned to a heading (`faceX`, `faceZ`: a direction, not a point to
+ * face, which `face` and `vantage` take). Returns the pose actually reached (assert on that).
+ */
 async function place(page, x, z, options = {})
 {
     const {faceX, faceZ, collisionLayer} = options;
@@ -81,20 +84,37 @@ async function faceDeg(page, headingDeg, options = {})
     return result;
 }
 
+// The layer between the two storeys (the game's STOREY_FLOOR_COLLISION_LAYER).
+const STOREY_FLOOR_LAYER = 7;
+
+const isUpstairs = (collisionLayer) => collisionLayer >= STOREY_FLOOR_LAYER;
+
 /**
  * Stands the player on the standable spot nearest a ring `distance` from a point, facing it (the usual
- * shot setup: the subject is rarely standable, and a subject in a corner still gets a vantage).
+ * shot setup: the subject is rarely standable, and a subject in a corner still gets a vantage). The distance
+ * is measured on the plan, and the player keeps to the storey he is on unless given a `collisionLayer`.
  */
 async function vantage(page, target, options = {})
 {
     const distance = options.distance === undefined ? 4 : options.distance;
-    const spots = await standingSpots(page, {
+    // The whole room's: they come nearest first, so any limit could stop short of the ring.
+    let spots = await standingSpots(page, {
         near: {x: target.x, z: target.z},
         collisionLayer: options.collisionLayer,
-        limit: 200,
+        limit: Infinity,
     });
+    if (options.collisionLayer == undefined)
+    {
+        const upstairs = isUpstairs((await pose(page)).collisionLayer);
+        spots = spots.filter(spot => isUpstairs(spot.collisionLayer) == upstairs);
+    }
     if (spots.length == 0)
-        throw new Error(`Nowhere to stand anywhere near (${target.x}, ${target.z}).`);
+    {
+        throw new Error(`Nowhere to stand for a view of (${target.x}, ${target.z}) on ` +
+            (options.collisionLayer == undefined
+                ? `the player's storey (give a collisionLayer for the other one).`
+                : `layer ${options.collisionLayer}.`));
+    }
 
     // Nearest to the ring, not the subject: standing on it isn't a view of it.
     let best = spots[0];
@@ -107,8 +127,8 @@ async function vantage(page, target, options = {})
 
     return place(page, best.x, best.z, {
         collisionLayer: best.collisionLayer,
-        faceX: target.x,
-        faceZ: target.z,
+        faceX: target.x - best.x,
+        faceZ: target.z - best.z,
         settleMs: options.settleMs,
     });
 }
@@ -246,8 +266,7 @@ const canvasFrameStyles = (page) => callSandbox(page, "canvasFrameStyles");
  *   addObject({type: "Label", row, col, face: "-z", collisionLayer: 2, metadata: {Label: "Reading Room"}})
  *   addObject({type: "Mirror", row, col, face: "+x", collisionLayer: 4})   // in a frame of its own, seeded by its id
  *   addObject({type: "ZoneRent", row, col, face: "-z", collisionLayer: 4,   // a rent kiosk: its fee, then its home's name,
- *       metadata: {ZoneRent: "30\nHome 1"}})                                // then when a rent ends (ms), who rents it
- *                                                                            // and the fee it was paid at
+ *       metadata: {ZoneRent: "30\nHome 1"}})                                // then when a rent ends (ms) and who rents it
  *
  * `face` is `-x`, `+x`, `-z` or `+z` for a wall, where `collisionLayer` is the height on it, or `+y` / `-y`
  * for the top / underside of the block on `collisionLayer`; below the lowest layer is the room's floor, above

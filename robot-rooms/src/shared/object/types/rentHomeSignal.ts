@@ -9,7 +9,7 @@ export default class RentHomeSignal extends EncodableData
 {
     roomID: string;
     objectId: string;
-    // What they were shown it costs, and the most they are charged.
+    // What they were shown it costs (nothing, to extend a rent), and the most they are charged.
     dollars: number;
 
     constructor(roomID: string, objectId: string, dollars: number)

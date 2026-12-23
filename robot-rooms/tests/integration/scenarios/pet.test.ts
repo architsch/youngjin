@@ -4,6 +4,8 @@
  * a pet sells for and what goes into one; how one behaves (running down, out of battery, failing, kept at a fixed
  * health and charge, called by name, held still, panicking and calming down, blasted, attacked, frightened from afar,
  * shying away from a slight fright, held up by a fan's wind (by its stream's edge too) and getting out of it, wandering within its leash, noticing its owner's edits above a stranger's and going to speak of one in front of it,
+ * stopping to look at what anyone begins to build near it, a doing of its own left for that or to go after whoever it
+ * keeps to, looking again soon for someone to hug with nobody near,
  * reacting only a moment after, turning to its way before it goes, going up to someone (to hug them, or at their call)
  * straight for a little way off where they are now and round a wall between, and keeping that far off them, setting off on
  * any way from where it stands, its way told a stretch at a time and down as it falls, its body told as where it has been once physics has it
@@ -29,6 +31,7 @@ import path from "path";
 import { isDeepStrictEqual } from "util";
 import { harness, ConnectedUser } from "../helpers/serverHarness";
 import { getPendingSignals } from "../helpers/invariants";
+import { PET_RECORDS_KEEP_NATURES } from "../helpers/petRecords";
 import { drawsAbout, evenDraws, holdDraw } from "../helpers/randomDraws";
 import DBPetUtil from "../../../src/server/db/util/dbPetUtil";
 import DBUserUtil from "../../../src/server/db/util/dbUserUtil";
@@ -43,13 +46,15 @@ import ServerRoomManager from "../../../src/server/room/serverRoomManager";
 import ServerUserManager from "../../../src/server/user/serverUserManager";
 import UserBudgetUtil from "../../../src/server/user/util/userBudgetUtil";
 import UserSignalDispatchUtil from "../../../src/server/user/util/userSignalDispatchUtil";
+import ServerVoxelManager from "../../../src/server/voxel/serverVoxelManager";
 import { InventoryItemTypeEnumMap } from "../../../src/shared/inventory/types/inventoryItemType";
 import BufferState from "../../../src/shared/networking/types/bufferState";
 import EncodableByteString from "../../../src/shared/networking/types/encodableByteString";
 import EncodingUtil from "../../../src/shared/networking/util/encodingUtil";
 import ObjectCategoryConfigMap from "../../../src/shared/object/maps/objectCategoryConfigMap";
 import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfigMap";
-import PetLineMap, { PET_LINES_ASSET_PATH, PET_NAME_SLOT } from "../../../src/shared/object/maps/petLineMap";
+import PetLineMap, { LINES_BETWEEN_REPEATS, PET_LINES_ASSET_PATH, PET_NAME_SLOT, READING_REMARK_CHANCE,
+    READING_TALK_CHANCE } from "../../../src/shared/object/maps/petLineMap";
 // What pets chat in, as the server has it (a browser fetches it instead).
 import { PET_LINES } from "../../../src/server/agent/data/petLines";
 import PetChatUtil, { PET_ROBOT_SOUND } from "../../../src/server/agent/util/petChatUtil";
@@ -64,6 +69,7 @@ import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objec
 import ObjectTransform from "../../../src/shared/object/types/objectTransform";
 import ObjectWaypoint from "../../../src/shared/object/types/objectWaypoint";
 import CannonObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/cannonObjectTypeConfig";
+import { ENTRANCE_DOOR_OBJECT_ID } from "../../../src/shared/object/types/objectTypeConfig/doorObjectTypeConfig";
 import FanObjectTypeConfig, { FAN_SETTINGS } from "../../../src/shared/object/types/objectTypeConfig/fanObjectTypeConfig";
 import PetObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/petObjectTypeConfig";
 import PetScrapObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/petScrapObjectTypeConfig";
@@ -73,6 +79,7 @@ import { CAMERA_FOV_DEGREES } from "../../../src/client/system/clientConstants";
 import ServerPetObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/serverPetObjectTypeConfig";
 import { PetActionEnumMap } from "../../../src/shared/object/types/petAction";
 import PetBehavior from "../../../src/shared/object/types/petBehavior";
+import { PetEmotionEnumMap } from "../../../src/shared/object/types/petEmotion";
 import { FaceExpressionEnumMap } from "../../../src/shared/object/types/faceExpression";
 import PetIdentity from "../../../src/shared/object/types/petIdentity";
 import { PetInjectionEnumMap } from "../../../src/shared/object/types/petInjection";
@@ -89,13 +96,16 @@ import AdminPrefsUtil from "../../../src/shared/object/util/adminPrefsUtil";
 import CannonAimUtil from "../../../src/shared/object/util/cannonAimUtil";
 import CannonStateUtil from "../../../src/shared/object/util/cannonStateUtil";
 import ObjectUpdateUtil from "../../../src/shared/object/util/objectUpdateUtil";
-import PetBehaviorUtil, { ATTACK_ANGER, FLEE_HORROR, PET_ANSWER_WAIT_MS, PET_APPROACH_DISTANCE, PET_APPROACH_SLACK,
+import PetBehaviorUtil, { ATTACK_ANGER, ATTACK_SIGHT, BACK_OFF_DISTANCE, BACK_OFF_MS, BUBBLE_READS, CHAT_STAY_MS,
+    COUNTER_CHANCE_BY_AGGRESSIVENESS, CRY_SADNESS, EDIT_NOTICE_DISTANCE, FOLLOW_RUN_SPEED, FOLLOW_SPEED, HIT_DISTANCE,
+    PET_AFFECTION_BREAK_DISTANCE, PET_AFFECTION_INTERVAL_MS_BY_DEPENDENCE, PET_AFFECTION_MS, PET_AFFECTION_RETRY_MS,
+    PET_AFFECTION_SIGHT, PET_ANSWER_WAIT_MS, PET_APPROACH_DISTANCE, PET_APPROACH_SLACK,
     PET_ATTACK_DAMAGE_RATE, PET_ATTACK_FRIGHT, PET_ATTACK_REACH, PET_BLAST_DAMAGE_HOURS,
-    PET_BLAST_FRIGHT, PET_BOUNCE_FRIGHT, PET_BOUNCE_FRIGHT_SHARE,
+    PERSON_REMARK_DISTANCE, PET_BLAST_FRIGHT, PET_BOUNCE_FRIGHT, PET_BOUNCE_FRIGHT_SHARE,
     PET_CHARGE_STOP_DISTANCE, PET_CURIOSITY_PULL, PET_DYING_HOURS, PET_DYING_LEASH, PET_EDIT_KEEP_OFF,
-    PET_EDIT_SITE_LAPSE_MS, PET_EDIT_VIEW_DISTANCE, PET_ENERGY_HOURS, PET_ENTERING_TIMEOUT_MS, PET_FOLLOW_STAGGER_MS,
-    PET_FRIGHT_RADIUS_BY_BRAVERY, PET_GUST_FRIGHT,
-    PET_HEALTH_HOURS, PET_HUG_INTERVAL_MS, PET_HURRIED_TURN_RATE, PET_JOY_HOP_CHANCE_BY_SOCIABILITY,
+    PET_EDIT_REACTION_MS, PET_EDIT_SITE_LAPSE_MS, PET_EDIT_VIEW_DISTANCE, PET_ENERGY_HOURS, PET_ENTERING_TIMEOUT_MS,
+    PET_FOLLOW_RUN_DISTANCE, PET_FOLLOW_STAGGER_MS, PET_FRIGHT_RADIUS_BY_BRAVERY, PET_GUST_FRIGHT,
+    PET_HEALTH_HOURS, PET_HUG_SHARE_BY_DEPENDENCE, PET_HURRIED_TURN_RATE, PET_JOY_HOP_CHANCE_BY_SOCIABILITY,
     PET_LEASH_BY_DEPENDENCE, PET_LEASH_SLACK, PET_MAX_DEGREES_OFF_WAY, PET_MOOD_LINGER_MS,
     PET_OTHER_FLOOR_CHANCE_BY_CURIOSITY, PET_OWNER_PREFERENCE, PET_PANIC_START, PET_PANIC_STOP,
     PET_PLAY_JOIN_CHANCE_BY_SOCIABILITY, PET_POWERLESS_PACE,
@@ -103,8 +113,9 @@ import PetBehaviorUtil, { ATTACK_ANGER, FLEE_HORROR, PET_ANSWER_WAIT_MS, PET_APP
     PET_SIGHT_LINE_DEGREES, PET_START_MS,
     PET_TAG_DISTANCE, PET_TALK_MIN_SPACE, PET_TALK_SPACE, PET_TURN_RATE, PET_TYPING_WAIT_MS,
     PET_WIND_BOUNCE_MS, PET_WIND_BOUNCES, PET_WRENCH_HEALTH, REACHED_DISTANCE,
-    SLEEP_AT } from "../../../src/shared/object/util/petBehaviorUtil";
+    SLEEP_AT, WATCH_SHARES } from "../../../src/shared/object/util/petBehaviorUtil";
 import MessageLinkUtil from "../../../src/shared/object/util/messageLinkUtil";
+import { FACED_PLAYER_DISTANCE } from "../../../src/shared/object/util/facedPlayerUtil";
 import NpcFacingUtil from "../../../src/shared/object/util/npcFacingUtil";
 import PetLine from "../../../src/shared/object/types/petLine";
 import PetCompositionUtil from "../../../src/shared/graphics/mesh/composition/util/petCompositionUtil";
@@ -112,6 +123,7 @@ import PetCompositionConstants from "../../../src/shared/graphics/mesh/compositi
 import PetPathSyncUtil, { TRAIL_STEP_SECONDS } from "../../../src/shared/object/util/petPathSyncUtil";
 import DoorEntranceUtil from "../../../src/shared/object/util/doorEntranceUtil";
 import PetBodyUtil, { PET_WALKER } from "../../../src/shared/object/util/petBodyUtil";
+import { FLEE_HORROR } from "../../../src/shared/object/util/petEmotionUtil";
 import PetEntranceUtil, { PET_ENTRANCE_PATIENCE_MS } from "../../../src/shared/object/util/petEntranceUtil";
 import PetIdentityUtil, { PET_COLOR_PALETTE_NAME, PET_FIXED_ENERGIES, PET_FIXED_HEALTHS, PET_NAME_MAX_LENGTH,
     PET_TRAIT_LEVELS } from "../../../src/shared/object/util/petIdentityUtil";
@@ -141,6 +153,8 @@ import { COLLISION_LAYER_HEIGHT, GRAVITY_SPEED, HOUR_IN_MS, INSTANCED_TIN_MATERI
     VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
 import User from "../../../src/shared/user/types/user";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
+import AddVoxelBlockSignal from "../../../src/shared/voxel/types/update/addVoxelBlockSignal";
+import SetVoxelQuadTextureSignal from "../../../src/shared/voxel/types/update/setVoxelQuadTextureSignal";
 import VoxelPathUtil, { PLAYER_WALKER } from "../../../src/shared/voxel/util/voxelPathUtil";
 import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
 
@@ -292,11 +306,15 @@ function forget(user: ConnectedUser): void
     (user.socketUserContext as any).pendingSignalsToUser.runs.length = 0;
 }
 
-// A pet as whoever plays it has it, standing on a floor of the hub.
+// A pet as whoever plays it has it, standing on a floor of the hub. It goes up to nobody to follow or hug them until a
+// scene says when (nextAffectionAt): the people of most scenes stand near enough for that.
 function behave(who: PetIdentity = identity(), needs: Partial<PetNeeds> = {}, ownerUserID: string = "an-owner",
     floor: Vec3 = PET_FLOOR, objectId: string = "petAAAA1"): PetBehavior
 {
-    return PetBehaviorUtil.create(objectId, ownerUserID, who, {...PetNeedsUtil.getFresh(), ...needs}, {...floor}, 0, Date.now());
+    const b = PetBehaviorUtil.create(objectId, ownerUserID, who, {...PetNeedsUtil.getFresh(), ...needs}, {...floor}, 0,
+        Date.now());
+    b.nextAffectionAt = Infinity;
+    return b;
 }
 
 function surroundings(): PetSurroundings
@@ -318,6 +336,21 @@ function takeIn(b: PetBehavior): void
 {
     vi.setSystemTime(Date.now() + PET_START_MS[1]);
     PetBehaviorUtil.update(b, surroundings(), 0);
+}
+
+// Every line pets say in an emotion beside those of a pet at ease (see PetEmotionLines), with or without their words to
+// their own owners.
+function emotionLines(toOwners: boolean): PetLine[]
+{
+    return Object.values(PET_LINES.emotions ?? {}).flatMap(of => [...(of.talks ?? []).flat(), ...(of.thingRemarks ?? []),
+        ...Object.values(of.objectRemarks ?? {}).flat(), ...Object.values(of.themeRemarks ?? {}).flat(),
+        ...(toOwners ? of.ownerRemarks ?? [] : []), ...(of.strangerRemarks ?? []), ...(of.residentRemarks ?? [])]);
+}
+
+// A line every way it may come to be said, by a pet in each emotion and by one whose emotion is not told.
+function saidEveryWay(line: PetLine): string[]
+{
+    return [undefined, ...Object.values(PetEmotionEnumMap)].flatMap(own => PetLineMap.getVariations(line, own));
 }
 
 // Horror from which any fright, however slight, makes a pet run but not panic, where there is any such (see CAN_FLEE).
@@ -504,6 +537,7 @@ describe("what a pet shows of itself, and how it is", () => {
             {nil: undefined}),
         targetId: fc.constantFrom("", "petAAAA2", "@17"),
         upset: fc.constantFrom(...Object.values(PetUpsetEnumMap)),
+        emotion: fc.constantFrom(...Object.values(PetEmotionEnumMap)),
     });
     const levelArb = fc.integer({min: 0, max: 1000}).map(n => n / 1000);
 
@@ -518,14 +552,19 @@ describe("what a pet shows of itself, and how it is", () => {
         expect(fresh.powerless).toBe(false);
     });
 
-    it("keeps how it is through its encoding, its health and its battery the finer", () => {
+    it("keeps how it is through its encoding, its health and its battery the finer, but for its sadness, which is "
+        + "kept nowhere", () => {
         fc.assert(fc.property(fc.record({health: levelArb, energy: levelArb, anger: levelArb, horror: levelArb,
-            fatigue: levelArb}), needs => {
-            const decoded = PetNeedsUtil.decode(PetNeedsUtil.encode(needs));
+            fatigue: levelArb, sadness: levelArb}), needs => {
+            const encoded = PetNeedsUtil.encode(needs);
+            const decoded = PetNeedsUtil.decode(encoded);
             expect(Math.abs(decoded.health - needs.health)).toBeLessThan(FINE_STEP);
             expect(Math.abs(decoded.energy - needs.energy)).toBeLessThan(FINE_STEP);
             for (const key of ["anger", "horror", "fatigue"] as const)
                 expect(Math.abs(decoded[key] - needs[key])).toBeLessThan(COARSE_STEP);
+            // (A record keeps who a pet is right after its needs, so their encoding never grows by a character.)
+            expect(encoded).toBe(PetNeedsUtil.encode({...needs, sadness: 0}));
+            expect(decoded.sadness).toBe(0);
         }));
         expect(PetNeedsUtil.decode("")).toEqual(PetNeedsUtil.getFresh());
     });
@@ -803,27 +842,54 @@ describe("how a pet behaves", () => {
         }
     });
 
-    it("charging a pet that charges it back, strikes it again and again without running through it", () => {
-        // Two that hate each other, whatever else their signs would make of it.
-        const fierce = {sociability: 0, aggressiveness: TOP_LEVEL};
-        const one = identity("Grr", {...fierce, zodiac: 0});
-        const other = Array.from({length: NUM_ZODIAC_SIGNS}, (_, zodiac) => identity("Arf", {...fierce, zodiac})).find(who =>
-            PetAffinityUtil.hates("petAAAA1", one.traits, "petAAAA2", who.traits)
-            && PetAffinityUtil.hates("petAAAA2", who.traits, "petAAAA1", one.traits))!;
-        expect(other).toBeDefined();
+    // Two fierce pets that hate each other, where any two of some signs do; and how far apart they stand as one sets on
+    // the other, within its sight.
+    const FIERCE = {sociability: 0, aggressiveness: TOP_LEVEL};
+    const GRR = identity("Grr", {...FIERCE, zodiac: 0});
+    const ARF = Array.from({length: NUM_ZODIAC_SIGNS}, (_, zodiac) => identity("Arf", {...FIERCE, zodiac})).find(who =>
+        PetAffinityUtil.hates("petAAAA1", GRR.traits, "petAAAA2", who.traits)
+        && PetAffinityUtil.hates("petAAAA2", who.traits, "petAAAA1", GRR.traits));
+    const FOES_APART = 0.6 * ATTACK_SIGHT;
 
-        const a = behave(one, {anger: 1}, "an-owner", PET_FLOOR, "petAAAA1");
-        const b = behave(other, {anger: 1}, "someone", {...PET_FLOOR, x: PET_FLOOR.x + 3.5}, "petAAAA2");
+    // (A pet can be angry enough to set on one; the one set on fights back, by the draw held low for it; they start
+    // farther apart than a charge stops; a strike lands from where one stops; and backing off takes one out of reach.)
+    it.skipIf(ARF == undefined || ATTACK_ANGER > 1 || !(COUNTER_CHANCE_BY_AGGRESSIVENESS[TOP_LEVEL] > 0)
+        || FOES_APART <= PET_CHARGE_STOP_DISTANCE || HIT_DISTANCE < PET_CHARGE_STOP_DISTANCE + REACHED_DISTANCE
+        || PET_CHARGE_STOP_DISTANCE + BACK_OFF_DISTANCE <= HIT_DISTANCE)("goes by "
+        + "turns at a pet that fights it back: each strike of either passes the go to the other, which charges in its turn "
+        + "once the first has backed off, so that the two never close in at once, nor come nearer than a charge stops", () => {
+        // The one angry, the other at peace.
+        const a = behave(GRR, {anger: 1}, "an-owner", PET_FLOOR, "petAAAA1");
+        const b = behave(ARF!, {}, "someone", {...PET_FLOOR, x: PET_FLOOR.x + FOES_APART}, "petAAAA2");
+        keepToItself(b);
         const seenAs = (pet: PetBehavior) => ({objectId: pet.objectId, ownerUserID: pet.ownerUserID, identity: pet.identity,
             at: {...pet.at}, shown: PetBehaviorUtil.getShownState(pet)});
-        const BEAT_SECONDS = 0.2, STEPS_A_BEAT = 12;
+        const isClosingIn = (pet: PetBehavior): boolean => pet.charging && pet.path.length > 0;
+        const BEAT_SECONDS = 0.2, STEPS_A_BEAT = 12, STRIKES = 6;
+        // Who struck, in turn, once both were at each other: when, and how far east each stood.
+        const strikes: {by: string, at: number, a: number, b: number}[] = [];
         let leastGap = Infinity;
-        for (let seconds = 0; seconds < 5; seconds += BEAT_SECONDS)
+        let closedInAtOnce = false;
+        // (Played one after the other, as the server plays a room's: the second sees what the first has just come to
+        // show, and the first still where it stood before it last moved.)
+        let firstStood = {...a.at};
+        for (let beat = 0; beat < 300 && strikes.length < STRIKES; ++beat)
         {
             vi.setSystemTime(Date.now() + 1000 * BEAT_SECONDS);
-            const [seenA, seenB] = [seenAs(a), seenAs(b)];
-            PetBehaviorUtil.update(a, {...surroundings(), pets: [seenB]}, BEAT_SECONDS);
-            PetBehaviorUtil.update(b, {...surroundings(), pets: [seenA]}, BEAT_SECONDS);
+            const fighting = a.action == A.Attack && b.action == A.Attack;
+            for (const pet of [a, b])
+            {
+                const seen = (pet == a) ? seenAs(b) : {...seenAs(a), at: firstStood};
+                const hits = pet.hits;
+                holdDraw(0, () => PetBehaviorUtil.update(pet, {...surroundings(), pets: [seen]}, BEAT_SECONDS));
+                // (The fight lasts for as long as the scene.)
+                if (pet.action == A.Attack)
+                    pet.actionUntil = Infinity;
+                if (fighting && pet.hits != hits)
+                    strikes.push({by: pet.objectId, at: Date.now(), a: a.at.x, b: b.at.x});
+            }
+            closedInAtOnce ||= isClosingIn(a) && isClosingIn(b);
+            firstStood = {...a.at};
             for (let step = 0; step < STEPS_A_BEAT; ++step)
             {
                 for (const pet of [a, b])
@@ -835,11 +901,18 @@ describe("how a pet behaves", () => {
                 leastGap = Math.min(leastGap, b.at.x - a.at.x);
             }
         }
-        expect(a.action).toBe(A.Attack);
-        expect(b.action).toBe(A.Attack);
-        expect(a.hits).toBeGreaterThanOrEqual(2);
-        expect(b.hits).toBeGreaterThanOrEqual(2);
-        expect(leastGap).toBeGreaterThanOrEqual(PET_BODY_WIDTH);
+        expect([a.action, b.action]).toEqual([A.Attack, A.Attack]);
+        expect(strikes).toHaveLength(STRIKES);
+        expect(strikes.filter((strike, i) => strike.by == strikes[i - 1]?.by)).toEqual([]);
+        // Each went in for its strike from where the other's had found it, and no sooner than that one backs off for.
+        for (let i = 1; i < strikes.length; ++i)
+        {
+            const [last, strike] = [strikes[i - 1], strikes[i]];
+            expect(strike.at - last.at, `strike ${i}`).toBeGreaterThanOrEqual(BACK_OFF_MS);
+            expect((strike.by == a.objectId) ? strike.a - last.a : last.b - strike.b, `strike ${i}`).toBeGreaterThan(0);
+        }
+        expect(closedInAtOnce).toBe(false);
+        expect(leastGap).toBeGreaterThanOrEqual(PET_CHARGE_STOP_DISTANCE - 1e-6);
     });
 
     it("chatting with a pet that stands right against it, backs off from it, facing it still, until the two stand apart", () => {
@@ -906,7 +979,7 @@ describe("how a pet behaves", () => {
             for (let i = 0; i < 1500; ++i)
             {
                 const b = behave(one, {}, "an-owner", PET_FLOOR, "petAAAA1");
-                b.nextWanderAt = b.nextRemarkAt = b.nextPersonRemarkAt = b.nextHugAt = Infinity;
+                b.nextWanderAt = b.nextRemarkAt = b.nextPersonRemarkAt = b.nextAffectionAt = Infinity;
                 b.nextTalkAt = s.now;
                 PetBehaviorUtil.update(b, s, 0.2);
                 expect(b.action).toBe(A.SmallTalk);
@@ -928,7 +1001,7 @@ describe("how a pet behaves", () => {
             for (let i = 0; i < 400; ++i)
             {
                 const b = behave(one, {energy: 0.5});
-                b.nextWanderAt = b.nextRemarkAt = b.nextPersonRemarkAt = b.nextHugAt = b.nextTalkAt = Infinity;
+                b.nextWanderAt = b.nextRemarkAt = b.nextPersonRemarkAt = b.nextAffectionAt = b.nextTalkAt = Infinity;
                 PetBehaviorUtil.inject(b, surroundings(), PetInjectionEnumMap.Battery);
                 vi.setSystemTime(Date.now() + PET_REACTION_MS[1] + 1);
                 PetBehaviorUtil.update(b, surroundings(), 0.2);
@@ -992,6 +1065,22 @@ describe("how a pet behaves", () => {
         expect(b.calledBy?.userID).toBe(caller.user.id);
     });
 
+    it("goes to nobody at its name in a line said to another player, whom the speaker faces close by", async () => {
+        const caller = await join("a-caller", {x: PET_FLOOR.x + 5, y: STANDING_Y, z: PET_FLOOR.z});
+        const {pos, dir} = harness.getPlayerObject(caller.user.id)!.transform;
+        // A player's transform points behind it.
+        const listener = await join("a-listener", {x: pos.x - 0.5 * FACED_PLAYER_DISTANCE * dir.x, y: pos.y,
+            z: pos.z - 0.5 * FACED_PLAYER_DISTANCE * dir.z});
+        const b = behave(identity("Rex"));
+        PetBehaviorUtil.hear(b, surroundings(), caller.user.id, "Look at Rex!");
+        expect(b.calledBy).toBeUndefined();
+
+        moveTo(listener, {x: pos.x + 0.5 * FACED_PLAYER_DISTANCE * dir.x, y: pos.y,
+            z: pos.z + 0.5 * FACED_PLAYER_DISTANCE * dir.z});
+        PetBehaviorUtil.hear(b, surroundings(), caller.user.id, "Look at Rex!");
+        expect(b.calledBy?.userID).toBe(caller.user.id);
+    });
+
     it("takes what happens to it at once, and reacts to it only a moment later", async () => {
         const owner = await join("an-owner", OWNER_SPOT);
         const E = FaceExpressionEnumMap;
@@ -1021,23 +1110,15 @@ describe("how a pet behaves", () => {
         expect(charged.saying).toBe("");
         expect(live(charged, REACTION_SECONDS)).toHaveLength(1);
 
-        // Something someone builds near it is remarked on after; and whoever it keeps to building, it watches them after.
-        const passing = behave(identity("Rex"), {}, owner.user.id);
-        for (let i = 0; i < 200 && passing.pendingEdit == undefined; ++i)
-            PetBehaviorUtil.noticeEdit(passing, surroundings(), "blockAdded", {x: PET_FLOOR.x + 2, y: 0.25, z: PET_FLOOR.z}, "a-stranger");
-        expect(passing.pendingEdit).toBeDefined();
-        PetBehaviorUtil.update(passing, surroundings(), 0.001);
-        expect(passing.action).not.toBe(A.EditRemark);
-        live(passing, REACTION_SECONDS);
-        expect(passing.action).toBe(A.EditRemark);
+        // What someone builds near it, it turns to watch at once; it starts at it after.
         const watching = behave(identity("Rex"), {}, owner.user.id);
-        PetBehaviorUtil.update(watching, surroundings(), 0.001);
         PetBehaviorUtil.noticeEdit(watching, surroundings(), "blockAdded", {x: PET_FLOOR.x + 2, y: 0.25, z: PET_FLOOR.z},
-            owner.user.id);
-        PetBehaviorUtil.update(watching, surroundings(), 0.001);
-        expect(watching.action).not.toBe(A.Watch);
-        live(watching, REACTION_SECONDS);
+            "a-stranger");
         expect(watching.action).toBe(A.Watch);
+        PetBehaviorUtil.update(watching, surroundings(), 0.001);
+        expect(watching.expression).not.toBe(E.Surprised);
+        live(watching, START_SECONDS);
+        expect(watching.expression).toBe(E.Surprised);
 
         // Set on by another pet, it starts, and fights back or runs, after.
         const victim = behave();
@@ -1084,15 +1165,19 @@ describe("how a pet behaves", () => {
         expect(Math.abs(180 - b.facing)).toBeLessThanOrEqual(PET_MAX_DEGREES_OFF_WAY);
     });
 
-    // The most dependent, east of its owner and a little off the grid's points, with a hug due.
+    // The most dependent, east of its owner and a little off the grid's points, about to go up to them: to hug them, by
+    // a draw held low (see HUGS).
+    const HUGGER_OFF = {x: 5.87, z: 0.11};
     function hugger(): PetBehavior
     {
         const b = behave(identity("Rex", {dependence: TOP_LEVEL}), {}, "an-owner",
-            {x: OWNER_SPOT.x + 5.87, y: 0, z: OWNER_SPOT.z + 0.11});
+            {x: OWNER_SPOT.x + HUGGER_OFF.x, y: 0, z: OWNER_SPOT.z + HUGGER_OFF.z});
         b.nextWanderAt = b.nextTalkAt = b.nextRemarkAt = b.nextPersonRemarkAt = Infinity;
-        b.nextHugAt = Date.now();
+        b.nextAffectionAt = Date.now();
         return b;
     }
+    // Whether such a pet sees its owner from there, and may make what it goes up to them for a hug.
+    const HUGS = PET_HUG_SHARE_BY_DEPENDENCE[TOP_LEVEL] > 0 && Math.hypot(HUGGER_OFF.x, HUGGER_OFF.z) <= PET_AFFECTION_SIGHT;
 
     // Where a pet standing at one place stops on its way up to someone at another: a little way off them, on the line
     // from them to it.
@@ -1103,7 +1188,8 @@ describe("how a pet behaves", () => {
             z: to.z + (from.z - to.z) / distance * PET_APPROACH_DISTANCE};
     }
 
-    it("goes to hug someone straight at a little way off where they are now, wherever they walk, never turning away from them", async () => {
+    it.skipIf(!HUGS)("goes to hug someone straight at a little way off where they are now, wherever they walk, never "
+        + "turning away from them", async () => {
         const owner = await join("an-owner");
         const b = hugger();
         let setOff = false;
@@ -1113,7 +1199,7 @@ describe("how a pet behaves", () => {
             moveTo(owner, {x: OWNER_SPOT.x, y: STANDING_Y, z: OWNER_SPOT.z - 0.1 * beat});
             const ownerAt = surroundings().people.find(person => person.userID == "an-owner")!.at;
             const from = {...b.at};
-            liveMoving(b, 0.2);
+            holdDraw(0, () => liveMoving(b, 0.2));
             expect(b.action).toBe(A.Hug);
             if (b.pressUntil > 0)
                 break;
@@ -1134,7 +1220,8 @@ describe("how a pet behaves", () => {
         expect(b.pressUntil).toBeGreaterThan(0);
     });
 
-    it(`hugging someone, keeps ${PET_APPROACH_DISTANCE} units off them, turned to them: after them as they go, and back from them as they come`, async () => {
+    it.skipIf(!HUGS)(`hugging someone, keeps ${PET_APPROACH_DISTANCE} units off them, turned to them: after them as they `
+        + "go, and back from them as they come", async () => {
         const owner = await join("an-owner");
         const b = hugger();
         const ownerFeet = (): Vec3 => surroundings().people.find(person => person.userID == "an-owner")!.at;
@@ -1148,9 +1235,10 @@ describe("how a pet behaves", () => {
         let nearest = Infinity;
         for (let beat = 0; beat < 150 && b.pressUntil == 0; ++beat)
         {
-            liveMoving(b, 0.2);
+            holdDraw(0, () => liveMoving(b, 0.2));
             nearest = Math.min(nearest, apart());
         }
+        expect(b.action).toBe(A.Hug);
         expect(b.pressUntil).toBeGreaterThan(0);
         // Long enough for all it does here.
         b.pressUntil = Date.now() + 60_000;
@@ -1200,7 +1288,7 @@ describe("how a pet behaves", () => {
         const callerFeet = surroundings().people.find(person => person.userID == caller.user.id)!.at;
         const apart = (b: PetBehavior) => Math.hypot(b.at.x - callerFeet.x, b.at.z - callerFeet.z);
         const b = behave(identity("Rex"));
-        b.nextWanderAt = b.nextTalkAt = b.nextRemarkAt = b.nextHugAt = b.nextPersonRemarkAt = Infinity;
+        b.nextWanderAt = b.nextTalkAt = b.nextRemarkAt = b.nextAffectionAt = b.nextPersonRemarkAt = Infinity;
         PetBehaviorUtil.hear(b, surroundings(), caller.user.id, "Rex!");
         let nearest = Infinity;
         for (let beat = 0; beat < 50 && (b.stayUntil == 0 || b.path.length > 0); ++beat)
@@ -1218,7 +1306,8 @@ describe("how a pet behaves", () => {
             NpcFacingUtil.getDegrees({x: callerFeet.x - b.at.x, y: 0, z: callerFeet.z - b.at.z})))).toBeLessThan(5);
     });
 
-    it("goes round a wall between it and whoever it hugs, setting off from where it stands, never through it", async () => {
+    it.skipIf(!HUGS)("goes round a wall between it and whoever it hugs, setting off from where it stands, never through "
+        + "it", async () => {
         const voxels = getRoom().voxelGrid.voxels;
         const wallCol = VoxelQueryUtil.getVoxelColFromWorldX(OWNER_SPOT.x + 3.25);
         for (let row = VoxelQueryUtil.getVoxelRowFromWorldZ(OWNER_SPOT.z - 3.5);
@@ -1230,7 +1319,7 @@ describe("how a pet behaves", () => {
         await join("an-owner");
         const b = hugger();
         b.facing = 270;
-        live(b, 0.2);
+        holdDraw(0, () => live(b, 0.2));
         expect(b.action).toBe(A.Hug);
         // Off for the wall's end, straight to the farthest point of its way it can walk straight to, not first to the
         // point of the grid nearest it.
@@ -1470,7 +1559,7 @@ describe("how a pet behaves", () => {
         const owner = await join("an-owner", {x: PET_FLOOR.x + 2, y: STANDING_Y, z: PET_FLOOR.z});
         const b = behave(identity("Rex", {sociability: 0}), {}, owner.user.id);
         b.nextPersonRemarkAt = 0;
-        b.nextWanderAt = b.nextTalkAt = b.nextRemarkAt = b.nextHugAt = Infinity;
+        b.nextWanderAt = b.nextTalkAt = b.nextRemarkAt = b.nextAffectionAt = Infinity;
         PetBehaviorUtil.update(b, surroundings(), 0.2);
         expect(b.action).toBe(A.PersonRemark);
         expect(b.standFacing).toBe(90);
@@ -1491,6 +1580,11 @@ describe("how a pet behaves", () => {
         expect(b.action).toBe(A.PersonRemark);
     });
 
+    // An answer, how long it takes to read, and how long it is up (see PetBehaviorUtil's speak).
+    const ANSWER = "Hello there!";
+    const ANSWER_READ_MS = PetBehaviorUtil.getReadTime(ANSWER);
+    const ANSWER_UP_MS = Math.max(BUBBLE_READS * ANSWER_READ_MS, PLAYER_MESSAGE_EXPIRATION_MS);
+
     it("spoken to, turns to them a moment later, says its answer once it has one, and stays turned to them a while", async () => {
         const speaker = await join("a-speaker", {x: PET_FLOOR.x + 2, y: STANDING_Y, z: PET_FLOOR.z});
         const speakerObjectId = harness.getPlayerObject(speaker.user.id)!.objectId;
@@ -1504,35 +1598,55 @@ describe("how a pet behaves", () => {
         expect(b.standFacing).toBe(90);
         expect(b.path).toEqual([]);
 
-        PetBehaviorUtil.answer(b, surroundings(), speakerObjectId, {text: "Hello there!", mood: 1});
-        expect(live(b, 0.4)).toEqual([{text: "Hello there!", tone: PetSpeechToneEnumMap.Normal}]);
+        // Its answer is shown as one, to whoever it answers.
+        PetBehaviorUtil.answer(b, surroundings(), speakerObjectId, {text: ANSWER, mood: 1});
+        expect(live(b, 0.2)).toEqual([{text: ANSWER, tone: PetSpeechToneEnumMap.Answer}]);
+        const said = Date.now();
+        expect(PetBehaviorUtil.getShownState(b).targetId).toBe(speakerObjectId);
         expect(b.expression).toBe(FaceExpressionEnumMap.Happy);
         // (A romp for joy it may go on after a glad talk is another matter: see below.)
         b.gleeUntil = 0;
         moveTo(speaker, {x: PET_FLOOR.x, y: STANDING_Y, z: PET_FLOOR.z + 2});
         live(b, 0.2);
         expect(b.standFacing).toBe(180);
-        // Left alone, it waits no longer than it does for an answer, and goes back to its own doings.
-        live(b, PET_ANSWER_WAIT_MS / 1000);
-        expect(b.action).not.toBe(A.Chat);
-        // Its answer still up, it stays turned to them wherever they go.
-        expect(b.saying).toBe("Hello there!");
-        moveTo(speaker, {x: PET_FLOOR.x - 2, y: STANDING_Y, z: PET_FLOOR.z});
+        // Left alone, it stays so a while after its answer has been read, and then goes back to its own doings.
+        live(b, (said + ANSWER_READ_MS + CHAT_STAY_MS - Date.now()) / 1000 - 0.2);
+        expect(b.action).toBe(A.Chat);
         live(b, 0.2);
-        expect(b.standFacing).toBe(270);
-        expect(PetBehaviorUtil.getShownState(b).facing).toBe(270);
+        expect(b.action).not.toBe(A.Chat);
 
         // An answer that comes before it has turned to them is said once it has.
         const quick = behave();
         PetBehaviorUtil.answer(quick, surroundings(), speakerObjectId, {text: "Hi.", mood: 0});
         expect(quick.saying).toBe("");
-        expect(live(quick, REACTION_SECONDS)).toContainEqual({text: "Hi.", tone: PetSpeechToneEnumMap.Normal});
+        expect(live(quick, REACTION_SECONDS)).toContainEqual({text: "Hi.", tone: PetSpeechToneEnumMap.Answer});
         expect(quick.action).toBe(A.Chat);
 
         // Out of battery, nothing reaches it.
         const flat = behave(identity(), {energy: 0});
         PetBehaviorUtil.attend(flat, surroundings(), speakerObjectId);
         expect(flat.heard).toBeUndefined();
+    });
+
+    // (Two beats: the one its talk ends in, and one to turn in.)
+    it.skipIf(ANSWER_UP_MS < ANSWER_READ_MS + CHAT_STAY_MS + 400)("its answer still up once it is back to its own doings, "
+        + "stays turned to whoever it answered, wherever they go", async () => {
+        const speaker = await join("a-speaker", {x: PET_FLOOR.x + 2, y: STANDING_Y, z: PET_FLOOR.z});
+        const speakerObjectId = harness.getPlayerObject(speaker.user.id)!.objectId;
+        const b = behave();
+        b.nextWanderAt = b.nextTalkAt = b.nextRemarkAt = b.nextAffectionAt = b.nextPersonRemarkAt = Infinity;
+        b.nextRompAt = b.nextPlayAt = Infinity;
+        PetBehaviorUtil.attend(b, surroundings(), speakerObjectId);
+        live(b, REACTION_SECONDS);
+        PetBehaviorUtil.answer(b, surroundings(), speakerObjectId, {text: ANSWER, mood: 0});
+        expect(live(b, 0.2)).toEqual([{text: ANSWER, tone: PetSpeechToneEnumMap.Answer}]);
+        live(b, (ANSWER_READ_MS + CHAT_STAY_MS) / 1000);
+        expect(b.action).not.toBe(A.Chat);
+        expect(b.saying).toBe(ANSWER);
+        moveTo(speaker, {x: PET_FLOOR.x - 2, y: STANDING_Y, z: PET_FLOOR.z});
+        live(b, 0.2);
+        expect(b.standFacing).toBe(270);
+        expect(PetBehaviorUtil.getShownState(b).facing).toBe(270);
     });
 
     it.skipIf(SLEEP_AT > 1)("asleep, wakes to answer whoever speaks to it, and shows it was woken while they talk", async () => {
@@ -1547,7 +1661,7 @@ describe("how a pet behaves", () => {
         expect(asleep.targetId).toBe(speakerObjectId);
         expect(PetBehaviorUtil.getShownState(asleep).upset).toBe(PetUpsetEnumMap.Woken);
         PetBehaviorUtil.answer(asleep, surroundings(), speakerObjectId, {text: "Mm, hello.", mood: 0});
-        expect(live(asleep, 0.2)).toEqual([{text: "Mm, hello.", tone: PetSpeechToneEnumMap.Normal}]);
+        expect(live(asleep, 0.2)).toEqual([{text: "Mm, hello.", tone: PetSpeechToneEnumMap.Answer}]);
         expect(asleep.action).toBe(A.Chat);
     });
 
@@ -1558,7 +1672,7 @@ describe("how a pet behaves", () => {
         const TYPING_WAIT_SECONDS = PET_TYPING_WAIT_MS / 1000;
         // On a stroll as they begin.
         const b = behave();
-        b.nextTalkAt = b.nextRemarkAt = b.nextHugAt = b.nextPersonRemarkAt = b.nextRompAt = b.nextPlayAt = Infinity;
+        b.nextTalkAt = b.nextRemarkAt = b.nextAffectionAt = b.nextPersonRemarkAt = b.nextRompAt = b.nextPlayAt = Infinity;
         b.nextWanderAt = Date.now();
         holdDraw(0.5, () => PetBehaviorUtil.update(b, surroundings(), 0.2));
         expect(b.action).toBe(A.Wander);
@@ -1584,7 +1698,7 @@ describe("how a pet behaves", () => {
         PetBehaviorUtil.attend(b, surroundings(), typistObjectId);
         expect(b.actionUntil).toBe(Date.now() + PET_ANSWER_WAIT_MS);
         PetBehaviorUtil.answer(b, surroundings(), typistObjectId, {text: "Hello there!", mood: 1});
-        expect(live(b, 0.4)).toEqual([{text: "Hello there!", tone: PetSpeechToneEnumMap.Normal}]);
+        expect(live(b, 0.4)).toEqual([{text: "Hello there!", tone: PetSpeechToneEnumMap.Answer}]);
 
         // Told no more, it stands only a moment longer.
         const left = behave();
@@ -1865,7 +1979,7 @@ describe("how a pet behaves", () => {
         live(coming, REACTION_SECONDS);
         expect(coming.action).toBe(A.Come);
         PetBehaviorUtil.answer(coming, surroundings(), callerObjectId, {text: "Yes?", mood: 0});
-        expect(live(coming, REACTION_SECONDS)).toContainEqual({text: "Yes?", tone: PetSpeechToneEnumMap.Normal});
+        expect(live(coming, REACTION_SECONDS)).toContainEqual({text: "Yes?", tone: PetSpeechToneEnumMap.Answer});
         expect(coming.action).toBe(A.Chat);
         expect(coming.path).toEqual([]);
     });
@@ -1880,7 +1994,7 @@ describe("how a pet behaves", () => {
         expect(b.action).toBe(A.Chat);
         expect(b.standFacing).toBe(90);
         PetBehaviorUtil.answer(b, surroundings(), callerObjectId, {text: "Never better!", mood: 1});
-        expect(live(b, 2)).toEqual([{text: "Never better!", tone: PetSpeechToneEnumMap.Normal}]);
+        expect(live(b, 2)).toEqual([{text: "Never better!", tone: PetSpeechToneEnumMap.Answer}]);
         expect(b.action).toBe(A.Chat);
         expect(b.at).toEqual(PET_FLOOR);
     });
@@ -1893,7 +2007,7 @@ describe("how a pet behaves", () => {
         // Back within its leash, give or take what it lets slip before it goes after them.
         const near = (at: Vec3, to: Vec3) => Math.hypot(at.x - to.x, at.z - to.z) <= PET_DYING_LEASH + 2;
         const start = {x: OWNER_SPOT.x + 7, y: 0, z: OWNER_SPOT.z};
-        const quiet = (b: PetBehavior) => { b.nextTalkAt = b.nextRemarkAt = b.nextHugAt = b.nextPersonRemarkAt = Infinity; };
+        const quiet = (b: PetBehavior) => { b.nextTalkAt = b.nextRemarkAt = b.nextAffectionAt = b.nextPersonRemarkAt = Infinity; };
 
         const b = behave(identity("Rex", {dependence: 0}), {health: dying}, owner.user.id, start);
         quiet(b);
@@ -1921,7 +2035,7 @@ describe("how a pet behaves", () => {
             const b = behave(who, {}, ownerUserID, from);
             b.nextWanderAt = 0;
             // Nothing else on its mind.
-            b.nextTalkAt = b.nextRemarkAt = b.nextHugAt = b.nextPersonRemarkAt = b.nextRompAt = b.nextPlayAt = Infinity;
+            b.nextTalkAt = b.nextRemarkAt = b.nextAffectionAt = b.nextPersonRemarkAt = b.nextRompAt = b.nextPlayAt = Infinity;
             holdDraw(draw, () => PetBehaviorUtil.update(b, surroundings(), 0.2));
             if (b.action != A.Wander || b.path.length == 0)
                 continue;
@@ -1995,11 +2109,18 @@ describe("how a pet behaves", () => {
         expect(keptTo(draws)).toEqual(draws.map(() => owner.user.id));
     });
 
-    it("goes after whoever it keeps to as they walk off, to somewhere within its leash of them, at one pace however far off "
-        + "they are, and keeps near them once there", async () => {
+    // How far off someone has got past the leash of the pet that keeps closest to people, and well past it; and how far
+    // they then go all at once, to be past it again wherever within it the pet had got to.
+    const PAST_LEASH = PET_LEASH_BY_DEPENDENCE[TOP_LEVEL] + PET_LEASH_SLACK;
+    const WALKED_OFF = PAST_LEASH + 3;
+    const FAR_OFF = 2 * PAST_LEASH + 1;
+
+    // (The room holds them that far north of where the pet starts.)
+    it.skipIf(!(FAR_OFF <= PET_FLOOR.z - 2))("goes after whoever it keeps to as they walk off, to somewhere within its "
+        + "leash of them, at one pace however far off they are, and keeps near them once there", async () => {
         const stranger = await join("a-stranger", {x: PET_FLOOR.x + 2, y: STANDING_Y, z: PET_FLOOR.z});
         const b = behave(identity("Rex", {dependence: TOP_LEVEL, curiosity: 0, sociability: 0}), {}, "an-owner");
-        b.nextTalkAt = b.nextRemarkAt = b.nextHugAt = b.nextPersonRemarkAt = b.nextRompAt = b.nextPlayAt = Infinity;
+        b.nextTalkAt = b.nextRemarkAt = b.nextAffectionAt = b.nextPersonRemarkAt = b.nextRompAt = b.nextPlayAt = Infinity;
         liveMoving(b, 0.2);
         expect(b.companion?.userID).toBe(stranger.user.id);
         const leash = PetBehaviorUtil.getLeash(b.identity.traits);
@@ -2008,7 +2129,7 @@ describe("how a pet behaves", () => {
             return Math.hypot(b.at.x - feet.x, b.at.z - feet.z);
         };
         // They walk off east, a little past its leash, which it lets them get past by a little before it goes after them.
-        for (let x = PET_FLOOR.x + 2; x <= PET_FLOOR.x + 8; x += 0.5)
+        for (let x = PET_FLOOR.x + 2; x <= PET_FLOOR.x + WALKED_OFF; x += 0.5)
         {
             moveTo(stranger, {x, y: STANDING_Y, z: PET_FLOOR.z});
             liveMoving(b, 0.2);
@@ -2024,7 +2145,7 @@ describe("how a pet behaves", () => {
         // They are far off all at once, one way and then back: it goes after them as it did before, a while later the
         // longer the farther they are.
         evenDraws(8).forEach((draw, i) => {
-            const to = {x: PET_FLOOR.x + 8, y: STANDING_Y, z: PET_FLOOR.z - (i % 2 == 0 ? 11 : 0)};
+            const to = {x: PET_FLOOR.x + WALKED_OFF, y: STANDING_Y, z: PET_FLOOR.z - (i % 2 == 0 ? FAR_OFF : 0)};
             moveTo(stranger, to);
             let farPace = 0;
             let end: Vec3 | undefined;
@@ -2043,62 +2164,517 @@ describe("how a pet behaves", () => {
         });
     });
 
-    it("means to say a word on what anyone builds near it alike, but not from afar, nor on what whoever it keeps to builds, "
-        + "whom it watches build instead", async () => {
-        const owner = await join("an-owner", OWNER_SPOT);
-        const count = (byUserID: string, at: Vec3, keepsToOwner: boolean = false): number => {
-            let noticed = 0;
-            for (const draw of evenDraws(400))
+    // (The room holds them that far east of where the pet starts.)
+    it.skipIf(!(PET_FLOOR.x + FAR_OFF <= 30))("on its way after whoever it keeps to, begins nothing of its own that is "
+        + "due and turns to nothing built by it, until it is near them again", async () => {
+        const stranger = await join("a-stranger", {x: PET_FLOOR.x + 2, y: STANDING_Y, z: PET_FLOOR.z});
+        const b = behave(identity("Rex", {dependence: TOP_LEVEL, curiosity: 0, sociability: 0}), {}, "an-owner");
+        liveMoving(b, 0.2);
+        expect(b.companion?.userID).toBe(stranger.user.id);
+        moveTo(stranger, {x: PET_FLOOR.x + FAR_OFF, y: STANDING_Y, z: PET_FLOOR.z});
+        const isOnItsWay = (): boolean => b.action == A.Wander && b.path.length > 0;
+        for (let elapsed = 0; !isOnItsWay() && elapsed < REACTION_SECONDS + PET_FOLLOW_STAGGER_MS / 1000 + 0.4; elapsed += 0.2)
+            liveMoving(b, 0.2);
+        expect(isOnItsWay()).toBe(true);
+        // All of its own due at every beat, and a block put down right by it by someone else.
+        let beats = 0;
+        for (; isOnItsWay() && beats < 300; ++beats)
+        {
+            b.nextTalkAt = b.nextRemarkAt = b.nextAffectionAt = b.nextPersonRemarkAt = b.nextRompAt = b.nextPlayAt
+                = b.nextEmotionActAt = Date.now();
+            b.quietUntil = 0;
+            PetBehaviorUtil.noticeEdit(b, surroundings(), "blockAdded", {...b.at}, "another");
+            liveMoving(b, 0.2);
+            expect(b.action).toBe(A.Wander);
+        }
+        expect(beats).toBeGreaterThan(1);
+        expect(isOnItsWay()).toBe(false);
+        // Near them, it stops; and turns to the next block put down by it.
+        b.nextAffectionAt = Infinity;
+        liveMoving(b, 0.2);
+        expect(b.action).toBe(A.Idle);
+        PetBehaviorUtil.noticeEdit(b, surroundings(), "blockAdded", {...b.at}, "another");
+        expect(b.action).toBe(A.Watch);
+    });
+
+    // Where something is built in these scenes: west of where the pet stands, on its floor, just within how far off a
+    // pet notices a thing built from, or just beyond that; and the way a pet there turns to look at it.
+    const BUILT: Vec3 = {x: PET_FLOOR.x - 0.999 * EDIT_NOTICE_DISTANCE, y: PET_FLOOR.y, z: PET_FLOOR.z};
+    const BUILT_BEYOND: Vec3 = {...BUILT, x: PET_FLOOR.x - 1.001 * EDIT_NOTICE_DISTANCE};
+    const TO_BUILT = NpcFacingUtil.getDegrees({x: -1, y: 0, z: 0});
+    // A word to someone that takes a good while to read.
+    const LONG_WORD = {text: "Rex! Look at me roll, all the way round the room and back again.", mood: 1};
+    // Whether it is about to start at something.
+    const isToStart = (b: PetBehavior): boolean => b.notices.some(notice => notice.kind == "start");
+    // Whether the tables a pet is made by hold an entry for a level of dependence (the leash's is one of them).
+    const isMade = (dependence: number): boolean => dependence >= 0 && dependence < PET_LEASH_BY_DEPENDENCE.length;
+    // Someone by the pet, east or west of it: near enough for it to have a word for them or to go up to them, and within
+    // the leash of the pet that keeps closest to people.
+    const BY = 0.5 * Math.min(PERSON_REMARK_DISTANCE, PET_AFFECTION_SIGHT, ...PET_LEASH_BY_DEPENDENCE);
+    const EAST_BY: Vec3 = {x: PET_FLOOR.x + BY, y: STANDING_Y, z: PET_FLOOR.z};
+    const WEST_BY: Vec3 = {x: PET_FLOOR.x - BY, y: STANDING_Y, z: PET_FLOOR.z};
+
+    // A pet that one of such a nature hates, itself at PET_FLOOR under the usual id: of whichever sign and id makes it
+    // so, standing right against it; none where it hates no such pet.
+    function foeOf(one: PetIdentity)
+    {
+        return Array.from({length: 100}, (_, i) => `petB${String(i).padStart(4, "0")}`).flatMap(objectId =>
+            Array.from({length: NUM_ZODIAC_SIGNS}, (_, zodiac) => ({objectId, ownerUserID: "someone",
+                identity: identity("Arf", {sociability: 0, zodiac}),
+                at: {...PET_FLOOR, x: PET_FLOOR.x + PET_CHARGE_STOP_DISTANCE}, shown: PetShownStateUtil.decode("")})))
+            .find(pet => PetAffinityUtil.hates("petAAAA1", one.traits, pet.objectId, pet.identity.traits));
+    }
+    // A gruff pet, and one that depends on people most besides, each with a pet it hates.
+    const GRUFF = identity("Grr", {sociability: 0, zodiac: 0});
+    const GRUFF_FOE = foeOf(GRUFF);
+    const CLINGING_GRUFF = identity("Grr", {sociability: 0, zodiac: 0, dependence: TOP_LEVEL});
+    const CLINGING_GRUFF_FOE = foeOf(CLINGING_GRUFF);
+
+    it("turns to watch whatever anyone does to the room near it, at once: whatever its nature, whoever they are and "
+        + "whatever they did, with a start a moment later; but nothing done farther off than pets notice it from", () => {
+        const kinds = Object.keys(PET_LINES.editRemarks) as (keyof typeof PET_LINES.editRemarks)[];
+        for (let dependence = 0; dependence < PET_TRAIT_LEVELS && isMade(dependence); ++dependence)
+        {
+            for (const kind of kinds)
             {
-                const b = behave(identity(), {}, owner.user.id);
-                if (keepsToOwner)
-                    PetBehaviorUtil.update(b, surroundings(), 0.001);
-                else
-                    b.companion = undefined;
-                // (The same draws for whoever builds.)
-                holdDraw(draw, () =>
-                    PetBehaviorUtil.noticeEdit(b, surroundings(), "blockAdded", at, byUserID));
-                noticed += (b.pendingEdit != undefined) ? 1 : 0;
+                for (const byUserID of ["an-owner", "a-stranger"])
+                {
+                    const label = `dependence ${dependence}, ${kind} by ${byUserID}`;
+                    const near = behave(identity("Rex", {dependence}));
+                    PetBehaviorUtil.noticeEdit(near, surroundings(), kind, BUILT, byUserID);
+                    expect([near.action, near.watch?.userID, near.standFacing, isToStart(near)], label)
+                        .toEqual([A.Watch, byUserID, TO_BUILT, true]);
+                    const far = behave(identity("Rex", {dependence}));
+                    PetBehaviorUtil.noticeEdit(far, surroundings(), kind, BUILT_BEYOND, byUserID);
+                    expect([far.action, far.standFacing, isToStart(far)], label).toEqual([A.Idle, undefined, false]);
+                }
             }
-            return noticed;
+        }
+    });
+
+    // (What someone builds stays known to a pet for as long as it would watch it.)
+    it.skipIf(PET_EDIT_SITE_LAPSE_MS < PET_EDIT_REACTION_MS[1])("goes on watching what someone does near it until they "
+        + "have done nothing that near it for a while, beginning nothing of its own that is due meanwhile, and then goes "
+        + "back to that", async () => {
+        // One that goes where it likes, and so keeps to nobody who builds; someone by it to go up to or have a word for,
+        // both due all the while, and a stroll.
+        await join("a-stranger", EAST_BY);
+        const b = behave(identity("Rex", {dependence: 0}));
+        b.nextWanderAt = b.nextPersonRemarkAt = b.nextAffectionAt = Date.now();
+        const build = (at: Vec3): number => {
+            PetBehaviorUtil.noticeEdit(b, surroundings(), "blockAdded", at, "a-builder");
+            return Date.now();
         };
-        const near = {x: PET_FLOOR.x + 2, y: 0.25, z: PET_FLOOR.z};
-        const strangersEdits = count("a-stranger", near);
-        expect(strangersEdits).toBeGreaterThan(0);
-        expect(count(owner.user.id, near)).toBe(strangersEdits);
-        expect(count(owner.user.id, {x: PET_FLOOR.x + 15, y: 0.25, z: PET_FLOOR.z})).toBe(0);
-        expect(count(owner.user.id, near, true)).toBe(0);
+        // Watching still, up to the soonest it may have had enough of a thing built then.
+        const watchOn = (built: number): void => {
+            while (Date.now() + 200 < built + PET_EDIT_REACTION_MS[0])
+            {
+                live(b, 0.2);
+                expect(b.action).toBe(A.Watch);
+            }
+        };
+        watchOn(build(BUILT));
+        // More built there starts that time anew; more built farther off does not.
+        const last = build(BUILT);
+        watchOn(last);
+        build(BUILT_BEYOND);
+        while (b.action == A.Watch && Date.now() < last + PET_EDIT_REACTION_MS[1])
+            live(b, 0.2);
+        expect([A.Hug, A.Follow]).toContain(b.action);
+    });
+
+    it.skipIf(SLEEP_AT > 1 || CRY_SADNESS > 1 || ATTACK_ANGER > 1 || !isMade(TOP_LEVEL) || GRUFF_FOE == undefined)(
+        "leaves whatever it is at of its own to watch what someone builds near it: a word to someone, a stroll, its sleep, "
+        + "a cry, a pet it has set on", async () => {
+        const owner = await join("an-owner", EAST_BY);
+        vi.spyOn(PetLineMap, "pickPersonRemark").mockReturnValue(LONG_WORD);
+        const quiet = (needs: Partial<PetNeeds> = {}, who: PetIdentity = identity("Rex", {dependence: TOP_LEVEL})):
+            PetBehavior => {
+            const b = behave(who, needs, owner.user.id);
+            keepToItself(b);
+            return b;
+        };
+        const expectToWatch = (b: PetBehavior, s: PetSurroundings = surroundings()): void => {
+            PetBehaviorUtil.noticeEdit(b, s, "blockAdded", BUILT, "a-builder");
+            expect([b.action, b.path, b.standFacing, isToStart(b)]).toEqual([A.Watch, [], TO_BUILT, true]);
+        };
+
+        const talking = quiet();
+        talking.nextPersonRemarkAt = Date.now();
+        live(talking, 0.2);
+        expect([talking.action, talking.saying]).toEqual([A.PersonRemark, LONG_WORD.text]);
+        expectToWatch(talking);
+        expect(talking.saying).toBe("");
+
+        const strolling = quiet();
+        strolling.nextWanderAt = Date.now();
+        holdDraw(0.5, () => PetBehaviorUtil.update(strolling, surroundings(), 0.2));
+        expect(strolling.action).toBe(A.Wander);
+        expectToWatch(strolling);
+
+        const asleep = quiet({fatigue: 1});
+        live(asleep, 0.2);
+        expect(asleep.action).toBe(A.Sleep);
+        expectToWatch(asleep);
+
+        const crying = quiet({sadness: 1});
+        live(crying, 0.2);
+        expect(crying.action).toBe(A.Cry);
+        expectToWatch(crying);
+
+        const foe = GRUFF_FOE!;
+        const fighting = quiet({anger: 1}, GRUFF);
+        PetBehaviorUtil.update(fighting, {...surroundings(), pets: [foe]}, 0.2);
+        expect(fighting.action).toBe(A.Attack);
+        expectToWatch(fighting, {...surroundings(), pets: [foe]});
+    });
+
+    it.skipIf(!CAN_FLEE || PET_PANIC_START >= 1 || !isMade(TOP_LEVEL))("leaves for it neither a fright it runs from or "
+        + "panics at, nor a pet that has set on it, nor someone it hugs, follows or talks with; and over a fright, watches "
+        + "the next thing they build", async () => {
+        const owner = await join("an-owner", EAST_BY);
+        const ownerObjectId = harness.getPlayerObject(owner.user.id)!.objectId;
+        const quiet = (needs: Partial<PetNeeds> = {}): PetBehavior => {
+            const b = behave(identity("Rex", {dependence: TOP_LEVEL}), needs, owner.user.id);
+            keepToItself(b);
+            return b;
+        };
+        // Something built near it, which it leaves be: at what it was at still, with no start to come.
+        const expectToStay = (b: PetBehavior, action: number, s: PetSurroundings = surroundings()): void => {
+            PetBehaviorUtil.noticeEdit(b, s, "blockAdded", BUILT, "a-builder");
+            expect([b.action, b.watch, isToStart(b)]).toEqual([action, undefined, false]);
+        };
+
+        const panicking = quiet({horror: 1});
+        PetBehaviorUtil.update(panicking, surroundings(), 0.001);
+        expect(panicking.action).toBe(A.Panic);
+        expectToStay(panicking, A.Panic);
+
+        // (Set on a moment ago, and yet to fight back or run.)
+        const setOn = quiet();
+        const attacker = {objectId: "petAAAA3", ownerUserID: "someone", identity: identity("Grr"),
+            at: {x: PET_FLOOR.x + 0.5 * PET_ATTACK_REACH, y: 0, z: PET_FLOOR.z},
+            shown: {...PetShownStateUtil.decode(""), action: A.Attack, targetId: setOn.objectId}};
+        PetBehaviorUtil.update(setOn, {...surroundings(), pets: [attacker]}, 0.001);
+        expectToStay(setOn, A.Idle, {...surroundings(), pets: [attacker]});
+
+        const share = PET_HUG_SHARE_BY_DEPENDENCE[TOP_LEVEL];
+        for (const draw of drawsAbout(share))
+        {
+            const withThem = quiet();
+            withThem.nextAffectionAt = Date.now();
+            holdDraw(draw, () => live(withThem, 0.2));
+            expect(withThem.action, `draw ${draw}`).toBe((draw < share) ? A.Hug : A.Follow);
+            expectToStay(withThem, withThem.action);
+        }
+
+        const talking = quiet();
+        PetBehaviorUtil.attend(talking, surroundings(), ownerObjectId);
+        live(talking, REACTION_SECONDS);
+        expect(talking.action).toBe(A.Chat);
+        expectToStay(talking, A.Chat);
+
+        // (Running from a fright, then over it.)
+        const fleeing = quiet({horror: FLEEING_HORROR});
+        PetBehaviorUtil.expose(fleeing, surroundings(), {...PET_FLOOR, x: PET_FLOOR.x + 1}, SLIGHT_FRIGHT);
+        takeIn(fleeing);
+        expect(fleeing.action).toBe(A.Flee);
+        expectToStay(fleeing, A.Flee);
+        fleeing.needs.horror = 0;
+        vi.setSystemTime(Math.ceil(fleeing.actionUntil));
+        PetBehaviorUtil.update(fleeing, surroundings(), 0);
+        expect(fleeing.action).toBe(A.Idle);
+        PetBehaviorUtil.noticeEdit(fleeing, surroundings(), "blockAdded", BUILT, "a-builder");
+        expect([fleeing.action, fleeing.standFacing, isToStart(fleeing)]).toEqual([A.Watch, TO_BUILT, true]);
+    });
+
+    it("watching one person build, turns to what another builds only where that is the nearer to it", () => {
+        const b = behave();
+        const off = (share: number): Vec3 => ({...BUILT, x: PET_FLOOR.x + share * EDIT_NOTICE_DISTANCE});
+        PetBehaviorUtil.noticeEdit(b, surroundings(), "blockAdded", off(-0.5), "a-builder");
+        PetBehaviorUtil.noticeEdit(b, surroundings(), "blockAdded", off(0.75), "another");
+        expect([b.action, b.watch?.userID, b.standFacing]).toEqual([A.Watch, "a-builder", TO_BUILT]);
+        PetBehaviorUtil.noticeEdit(b, surroundings(), "blockAdded", off(0.25), "another");
+        expect([b.action, b.watch?.userID, b.standFacing])
+            .toEqual([A.Watch, "another", NpcFacingUtil.getDegrees({x: 1, y: 0, z: 0})]);
+    });
+
+    it.skipIf(ATTACK_ANGER > 1 || CRY_SADNESS > 1 || !isMade(TOP_LEVEL) || CLINGING_GRUFF_FOE == undefined)("with "
+        + "someone it hugs or follows, or watching someone build, begins no fight and has no cry until that is over, and at "
+        + "a slight fright only starts", async () => {
+        const owner = await join("an-owner", EAST_BY);
+        const fierce = CLINGING_GRUFF;
+        const foe = CLINGING_GRUFF_FOE!;
+        const share = PET_HUG_SHARE_BY_DEPENDENCE[TOP_LEVEL];
+        // Each of them begun at peace, with how long it lasts at the least and at the most.
+        const scenes: {begin: (b: PetBehavior) => void, lasts: number[]}[] = [
+            ...drawsAbout(share).map(draw => ({lasts: PET_AFFECTION_MS, begin: (b: PetBehavior): void => {
+                b.nextAffectionAt = Date.now();
+                holdDraw(draw, () => live(b, 0.2));
+                expect(b.action, `draw ${draw}`).toBe((draw < share) ? A.Hug : A.Follow);
+            }})),
+            {lasts: PET_EDIT_REACTION_MS, begin: (b: PetBehavior): void => {
+                PetBehaviorUtil.noticeEdit(b, surroundings(), "blockAdded", BUILT, "a-builder");
+                expect(b.action).toBe(A.Watch);
+            }}];
+        for (const {begin, lasts} of scenes)
+        {
+            const begun = (): PetBehavior => {
+                const b = behave(fierce, {}, owner.user.id);
+                keepToItself(b);
+                begin(b);
+                return b;
+            };
+            // Furious and in tears, a pet it hates right by it: a beat of that.
+            const b = begun();
+            const action = b.action;
+            const since = Date.now();
+            const beat = (): void => {
+                b.needs.anger = b.needs.sadness = 1;
+                vi.setSystemTime(Date.now() + 200);
+                PetBehaviorUtil.update(b, {...surroundings(), pets: [foe]}, 0.2);
+            };
+            while (Date.now() + 200 < since + lasts[0])
+            {
+                beat();
+                expect(b.action).toBe(action);
+            }
+            // Over, it turns on that pet.
+            while (b.action == action && Date.now() < since + lasts[1])
+                beat();
+            beat();
+            expect(b.action).toBe(A.Attack);
+
+            const startled = begun();
+            frighten(startled, -0.1 * PET_FRIGHT_RADIUS_BY_BRAVERY[MIDDLE_LEVEL], SLIGHT_FRIGHT);
+            takeIn(startled);
+            expect([startled.action, startled.expression]).toEqual([action, FaceExpressionEnumMap.Surprised]);
+        }
+    });
+
+    it.skipIf(PetBehaviorUtil.getReadTime(LONG_WORD.text) <= PET_REACTION_MS[0] + 1000 || !(FAR_OFF <= PET_FLOOR.z - 2)
+        || !isMade(TOP_LEVEL))("leaves a word of its own to go after whoever it keeps to, once it has taken in that they "
+        + "have got too far off; and with that still to do, begins none", async () => {
+        const owner = await join("an-owner", EAST_BY);
+        await join("a-stranger", WEST_BY);
+        vi.spyOn(PetLineMap, "pickPersonRemark").mockReturnValue(LONG_WORD);
+        const farOff = {...EAST_BY, z: PET_FLOOR.z - FAR_OFF};
+        const keeper = (): PetBehavior => {
+            const b = behave(identity("Rex", {dependence: TOP_LEVEL}), {}, owner.user.id);
+            keepToItself(b);
+            // (Its owner, whom it keeps to before anyone, with the draw that chooses held low.)
+            holdDraw(0, () => PetBehaviorUtil.update(b, surroundings(), 0));
+            expect(b.companion?.userID).toBe(owner.user.id);
+            return b;
+        };
+        // Whether it is on its way to somewhere within its leash of where they now are.
+        const isAfterThem = (b: PetBehavior): boolean => {
+            const end = b.path[b.path.length - 1];
+            return b.action == A.Wander && end != undefined
+                && Math.hypot(end.x - farOff.x, end.z - farOff.z) <= PetBehaviorUtil.getLeash(b.identity.traits) + 0.001;
+        };
+
+        // (The draws held at which it takes that in soonest.)
+        const talking = keeper();
+        talking.nextPersonRemarkAt = Date.now();
+        holdDraw(0, () => live(talking, 0.2));
+        expect(talking.action).toBe(A.PersonRemark);
+        const read = talking.actionUntil;
+        moveTo(owner, farOff);
+        while (talking.action == A.PersonRemark && Date.now() < read)
+            holdDraw(0, () => liveMoving(talking, 0.2));
+        expect(Date.now()).toBeLessThan(read - 400);
+        expect(isAfterThem(talking)).toBe(true);
+
+        // (And latest: a word to the one still by it due all the while.)
+        moveTo(owner, EAST_BY);
+        const idle = keeper();
+        moveTo(owner, farOff);
+        idle.nextPersonRemarkAt = Date.now();
+        const actions = new Set<number>();
+        const latest = (PET_REACTION_MS[1] + PET_FOLLOW_STAGGER_MS) / 1000 + 0.4;
+        for (let elapsed = 0; elapsed < latest && !isAfterThem(idle); elapsed += 0.2)
+        {
+            holdDraw(0.999, () => liveMoving(idle, 0.2));
+            actions.add(idle.action);
+        }
+        expect(isAfterThem(idle)).toBe(true);
+        expect(actions.has(A.PersonRemark)).toBe(false);
     });
 
     // Its own doings, all but those a scene sets going, put off for good.
     function keepToItself(b: PetBehavior): void
     {
-        b.nextWanderAt = b.nextTalkAt = b.nextRemarkAt = b.nextHugAt = b.nextPersonRemarkAt = b.nextRompAt = b.nextPlayAt
-            = Infinity;
+        b.nextWanderAt = b.nextTalkAt = b.nextRemarkAt = b.nextAffectionAt = b.nextPersonRemarkAt = b.nextRompAt = b.nextPlayAt
+            = b.nextEmotionActAt = Infinity;
     }
 
-    it("hugs whoever it keeps to now and then, only if it depends on people most; and nobody out of play", async () => {
-        const stranger = await join("a-stranger", {x: PET_FLOOR.x + 3, y: STANDING_Y, z: PET_FLOOR.z});
-        const strangerObjectId = harness.getPlayerObject(stranger.user.id)!.objectId;
-        const hugDue = (dependence: number) => {
-            const b = behave(identity("Rex", {dependence}), {}, "an-owner");
-            keepToItself(b);
-            b.nextHugAt = Date.now();
+    // Whether it is with someone it went up to: in a hug, or following them.
+    const isWith = (b: PetBehavior): boolean => b.action == A.Hug || b.action == A.Follow;
+    // A pet about to go up to someone, with nothing else of its own to do; and the draw at which it follows them, where
+    // one of its nature may (see FOLLOWS).
+    function affectionate(dependence: number = MIDDLE_LEVEL, ownerUserID: string = "an-owner"): PetBehavior
+    {
+        const b = behave(identity("Rex", {dependence}), {}, ownerUserID);
+        keepToItself(b);
+        b.nextAffectionAt = Date.now();
+        return b;
+    }
+    const FOLLOW_DRAW = 0.999;
+    const FOLLOWS = PET_HUG_SHARE_BY_DEPENDENCE[MIDDLE_LEVEL] <= FOLLOW_DRAW;
+    // Someone as far east of the pet as it comes up to anyone, so that it is by them where it stands; whom it sees.
+    const EAST_IN_REACH: Vec3 = {x: PET_FLOOR.x + PET_APPROACH_DISTANCE, y: STANDING_Y, z: PET_FLOOR.z};
+    const SEES_IN_REACH = PET_APPROACH_DISTANCE <= PET_AFFECTION_SIGHT;
+
+    it("goes up to its owner where they are within its sight, and else to whoever plays nearest it on its floor; and "
+        + "with nobody such, looks again soon", async () => {
+        const upstairs = (STOREY_FLOOR_COLLISION_LAYER + 1) * COLLISION_LAYER_HEIGHT;
+        const spot = (east: number, south: number, floorY: number = 0): Vec3 => ({x: PET_FLOOR.x + east * PET_AFFECTION_SIGHT,
+            y: floorY + STANDING_Y, z: PET_FLOOR.z + south * PET_AFFECTION_SIGHT});
+        const owner = await join("an-owner", spot(0.9, 0));
+        const stranger = await join("a-stranger", spot(-0.5, 0));
+        const nearest = await join("another", spot(0, 0.25));
+        const gone = (): PetBehavior => {
+            const b = affectionate(MIDDLE_LEVEL, owner.user.id);
             live(b, 0.2);
             return b;
         };
-        for (let dependence = 0; dependence < TOP_LEVEL; ++dependence)
-            expect(hugDue(dependence).action, `dependence ${dependence}`).not.toBe(A.Hug);
-        const b = hugDue(TOP_LEVEL);
-        expect(b.action).toBe(A.Hug);
-        expect(b.targetId).toBe(strangerObjectId);
-        expect(b.nextHugAt - Date.now()).toBeGreaterThanOrEqual(PET_HUG_INTERVAL_MS[0] - 1000);
-        // Someone it hugs who goes into edit mode it leaves be, and anyone in it it doesn't go to hug.
-        const hugging = hugDue(TOP_LEVEL);
-        setActivity(stranger, SpeakerActivityEnumMap.Editing);
-        live(hugging, 0.2);
-        expect(hugging.action).not.toBe(A.Hug);
-        expect(hugDue(TOP_LEVEL).action).not.toBe(A.Hug);
+        const expectWith = (user: ConnectedUser): void => {
+            const b = gone();
+            expect([isWith(b), b.targetId]).toEqual([true, harness.getPlayerObject(user.user.id)!.objectId]);
+        };
+        // Its owner, though the others are nearer; and with its owner farther off than it sees, the nearest of them.
+        expectWith(owner);
+        moveTo(owner, spot(1.01, 0));
+        expectWith(nearest);
+        // The nearest out of play, the other; and with that one on another floor, nobody.
+        setActivity(nearest, SpeakerActivityEnumMap.Editing);
+        expectWith(stranger);
+        moveTo(stranger, spot(-0.5, 0, upstairs));
+        const b = gone();
+        expect([isWith(b), b.nextAffectionAt]).toEqual([false, Date.now() + PET_AFFECTION_RETRY_MS]);
+    });
+
+    it.skipIf(!SEES_IN_REACH)("makes it a hug as often as its dependence says, and else follows them about; and from "
+        + "when it leaves them, is as long as its nature says in going up to anyone again, whatever else it has just done",
+        async () => {
+        await join("a-stranger", EAST_IN_REACH);
+        PET_HUG_SHARE_BY_DEPENDENCE.slice(0, PET_TRAIT_LEVELS).forEach((share, dependence) => {
+            const [soonest, latest] = PET_AFFECTION_INTERVAL_MS_BY_DEPENDENCE[dependence];
+            for (const draw of drawsAbout(share))
+            {
+                const label = `dependence ${dependence}, at ${draw}`;
+                const b = affectionate(dependence);
+                holdDraw(draw, () => live(b, 0.2));
+                expect(b.action, label).toBe((draw < share) ? A.Hug : A.Follow);
+                // (Standing where it is, by them already, until its time with them is up.)
+                const since = Date.now();
+                while (isWith(b) && Date.now() < since + PET_AFFECTION_MS[1])
+                    live(b, 0.2);
+                expect(isWith(b), label).toBe(false);
+                const next = b.nextAffectionAt - Date.now();
+                expect(next, label).toBeGreaterThanOrEqual(soonest);
+                expect(next, label).toBeLessThanOrEqual(latest);
+                // (A romp for joy it may go on after a hug is another matter.)
+                b.gleeUntil = 0;
+                b.quietUntil = Infinity;
+                vi.setSystemTime(Math.ceil(b.nextAffectionAt) - 1);
+                PetBehaviorUtil.update(b, surroundings(), 0);
+                expect(isWith(b), label).toBe(false);
+                vi.setSystemTime(Date.now() + 1);
+                PetBehaviorUtil.update(b, surroundings(), 0);
+                expect(isWith(b), label).toBe(true);
+            }
+        });
+    });
+
+    it.skipIf(!SEES_IN_REACH)("keeps by whoever it hugs or follows to the end of its time with them, whatever of its own "
+        + "is due and whichever pet asks it to chat, and only then begins any of that", async () => {
+        await join("a-stranger", EAST_IN_REACH);
+        const share = PET_HUG_SHARE_BY_DEPENDENCE[MIDDLE_LEVEL];
+        for (const draw of drawsAbout(share))
+        {
+            const b = affectionate();
+            holdDraw(draw, () => live(b, 0.2));
+            const action = b.action;
+            expect(isWith(b)).toBe(true);
+            // A pet by it that asks it to chat, as it shows.
+            const asker = {objectId: "petAAAA2", ownerUserID: "someone", identity: identity("Arf"),
+                at: {...PET_FLOOR, z: PET_FLOOR.z + PET_TALK_MIN_SPACE},
+                shown: {...PetShownStateUtil.decode(""), action: A.SmallTalk, targetId: b.objectId, turn: 1}};
+            const beat = (): void => {
+                b.nextWanderAt = b.nextTalkAt = b.nextRemarkAt = b.nextPersonRemarkAt = b.nextRompAt = b.nextPlayAt
+                    = b.nextEmotionActAt = Date.now();
+                b.quietUntil = 0;
+                vi.setSystemTime(Date.now() + 200);
+                PetBehaviorUtil.update(b, {...surroundings(), pets: [asker]}, 0.2);
+            };
+            const since = Date.now();
+            while (Date.now() + 200 < since + PET_AFFECTION_MS[0])
+            {
+                beat();
+                expect(b.action, `draw ${draw}`).toBe(action);
+            }
+            while (b.action == action && Date.now() < since + PET_AFFECTION_MS[1])
+                beat();
+            expect([A.Idle, A.Hug, A.Follow], `draw ${draw}`).not.toContain(b.action);
+        }
+    });
+
+    // (Run after from where it must set off to come up to them; and at a walk, by them again well within its time.)
+    it.skipIf(!FOLLOWS || 0.9 * PET_FOLLOW_RUN_DISTANCE <= PET_APPROACH_DISTANCE + PET_APPROACH_SLACK
+        || 1.5 * PET_FOLLOW_RUN_DISTANCE >= PET_AFFECTION_BREAK_DISTANCE
+        || 1.5 * PET_FOLLOW_RUN_DISTANCE / FOLLOW_SPEED >= 0.5 * PET_AFFECTION_MS[0] / 1000)("following someone, goes after "
+        + "them as they walk and keeps by them, at a run where they have got well ahead of it", async () => {
+        const stranger = await join("a-stranger", EAST_BY);
+        const b = affectionate();
+        holdDraw(FOLLOW_DRAW, () => live(b, 0.2));
+        expect(b.action).toBe(A.Follow);
+        const ahead = (share: number): void => moveTo(stranger, {...EAST_BY, x: b.at.x + share * PET_FOLLOW_RUN_DISTANCE});
+        const apart = (): number => {
+            const feet = surroundings().people.find(person => person.userID == stranger.user.id)!.at;
+            return Math.hypot(b.at.x - feet.x, b.at.z - feet.z);
+        };
+        ahead(0.9);
+        live(b, 0.2);
+        expect([b.action, b.path.length > 0, b.speed]).toEqual([A.Follow, true, FOLLOW_SPEED]);
+        ahead(1.5);
+        live(b, 0.2);
+        expect([b.action, b.path.length > 0, b.speed]).toEqual([A.Follow, true, FOLLOW_RUN_SPEED]);
+        // By them again, it stands turned to them.
+        for (let beat = 0; beat < 100 && (b.path.length > 0 || apart() > PET_APPROACH_DISTANCE + PET_APPROACH_SLACK); ++beat)
+            liveMoving(b, 0.2);
+        expect([b.action, b.path]).toEqual([A.Follow, []]);
+        expect(apart()).toBeLessThanOrEqual(PET_APPROACH_DISTANCE + PET_APPROACH_SLACK);
+        expect(b.standFacing).toBe(NpcFacingUtil.getDegrees({x: 1, y: 0, z: 0}));
+    });
+
+    it("leaves whoever it hugs or follows once they are out of play, or have got too far off", async () => {
+        const stranger = await join("a-stranger", EAST_BY);
+        const share = PET_HUG_SHARE_BY_DEPENDENCE[MIDDLE_LEVEL];
+        for (const draw of drawsAbout(share))
+        {
+            const withThem = (): PetBehavior => {
+                moveTo(stranger, EAST_BY);
+                setActivity(stranger, SpeakerActivityEnumMap.None);
+                const b = affectionate();
+                holdDraw(draw, () => live(b, 0.2));
+                expect(isWith(b), `draw ${draw}`).toBe(true);
+                return b;
+            };
+            const editing = withThem();
+            setActivity(stranger, SpeakerActivityEnumMap.Editing);
+            live(editing, 0.2);
+            expect(isWith(editing), `draw ${draw}`).toBe(false);
+
+            const left = withThem();
+            moveTo(stranger, {...EAST_BY, x: PET_FLOOR.x + 0.99 * PET_AFFECTION_BREAK_DISTANCE});
+            live(left, 0.2);
+            expect(isWith(left), `draw ${draw}`).toBe(true);
+            moveTo(stranger, {...EAST_BY, x: PET_FLOOR.x + 1.01 * PET_AFFECTION_BREAK_DISTANCE});
+            live(left, 0.2);
+            expect(isWith(left), `draw ${draw}`).toBe(false);
+        }
     });
 
     it("watches whoever it keeps to build, from across the room: out of their way, beside what they build, reacting to "
@@ -2179,14 +2755,13 @@ describe("how a pet behaves", () => {
         }
     });
 
-    it(`keeps out of the way of anyone building: built right by where it idles, it strolls off a moment later, and stops `
-        + `no nearer than ${PET_EDIT_KEEP_OFF} units to what they build`, async () => {
+    it(`keeps out of the way of anyone building: built right by where it stands, it moves off a moment later, and stops `
+        + `to watch no nearer than ${PET_EDIT_KEEP_OFF} units to what they build`, async () => {
         const builder = await join("a-builder", STRANGER_SPOT);
         setActivity(builder, SpeakerActivityEnumMap.Editing);
-        // One that watches nobody build and has no word on it, at its own doings.
+        // One that keeps to nobody who builds, with nothing of its own to do.
         const b = behave(identity("Rex", {dependence: 0}), {}, "an-owner");
         keepToItself(b);
-        b.nextEditRemarkAt = Infinity;
         const strollSpeed = b.speed;
         // A patch of blocks right by it, and then more on them, a block every two seconds.
         const patch = Array.from({length: 16}, (_, i) => ({x: PET_FLOOR.x + 1.25 + 0.5 * (i % 4), y: 0.25,
@@ -2203,9 +2778,9 @@ describe("how a pet behaves", () => {
             for (let beat = 0; beat < 10; ++beat)
             {
                 liveMoving(b, 0.2);
-                // (Give or take how near its goal it stops.)
+                // (Give or take how near its goal it stops; and but for a romp about where it watches from.)
                 off ??= (toPatch() >= PET_EDIT_KEEP_OFF - 0.3) ? 2 * i + 0.2 * (beat + 1) : undefined;
-                if (off != undefined && b.path.length == 0)
+                if (off != undefined && b.path.length == 0 && Date.now() >= (b.watch?.rompUntil ?? 0))
                     expect(toPatch(), `block ${i}`).toBeGreaterThanOrEqual(PET_EDIT_KEEP_OFF - 0.3);
             }
         }
@@ -2386,6 +2961,23 @@ describe("how a pet behaves", () => {
         expect(words.size).toBe(Object.values(PetActionEnumMap).length);
     });
 
+    it("is told to an agent by how it feels, each emotion in a word of its own, but for one that feels nothing in "
+        + "particular and one gone to scrap", async () => {
+        const owner = await join("an-owner", OWNER_SPOT, {}, PET_PRICE_DOLLARS);
+        expect(add(owner, petSignal(owner.user, "petAAAA1"))).toBe(true);
+        const feelingAt = (changes: Partial<PetShownState>): string | undefined => {
+            show("petAAAA1", {action: A.Idle, ...changes});
+            return (AgentPetUtil.describePets(getRoom(), owner.user, OWNER_SPOT)[0] as {feeling?: string}).feeling;
+        };
+        const felt = Object.values(PetEmotionEnumMap).filter(emotion => emotion != PetEmotionEnumMap.Plain);
+        const words = felt.map(emotion => feelingAt({emotion}));
+        expect(words.every(word => word != undefined && word.length > 0)).toBe(true);
+        expect(new Set(words).size).toBe(felt.length);
+        expect(feelingAt({emotion: PetEmotionEnumMap.Sad})).toBe("sad");
+        expect(feelingAt({emotion: PetEmotionEnumMap.Plain})).toBeUndefined();
+        expect(feelingAt({emotion: PetEmotionEnumMap.Sad, action: A.Dead})).toBeUndefined();
+    });
+
     it("has a word now and then for someone near who is doing nothing: its owner far oftener than anyone else beside them, "
         + "but anyone with its owner not about as often as its owner alone; a room's pet puts nobody first", async () => {
         const owner = await join("an-owner", {x: PET_FLOOR.x + 2, y: STANDING_Y, z: PET_FLOOR.z});
@@ -2396,7 +2988,7 @@ describe("how a pet behaves", () => {
             {
                 const b = behave(who, {}, ownerUserID);
                 b.nextPersonRemarkAt = 0;
-                b.nextWanderAt = b.nextTalkAt = b.nextRemarkAt = b.nextHugAt = Infinity;
+                b.nextWanderAt = b.nextTalkAt = b.nextRemarkAt = b.nextAffectionAt = Infinity;
                 holdDraw(draw, () => PetBehaviorUtil.update(b, surroundings(), 0.2));
                 if (b.action != A.PersonRemark)
                     continue;
@@ -2429,12 +3021,8 @@ describe("how a pet behaves", () => {
             expect(controls.every(control => control == "battery" || control == "wrench"), line.text).toBe(true);
             expect(line.text).not.toMatch(/\$\d/);
             expect(MessageLinkUtil.getVisibleLength(line.text), line.text).toBeLessThanOrEqual(PET_MESSAGE_MAX_LENGTH);
-            for (let i = 0; i < 20; ++i)
-            {
-                const said = PetLineMap.vary(line);
-                expect(MessageLinkUtil.getVisibleLength(said.text), said.text).toBeLessThanOrEqual(PET_MESSAGE_MAX_LENGTH);
-                expect(said.mood).toBe(line.mood);
-            }
+            for (const said of saidEveryWay(line))
+                expect(MessageLinkUtil.getVisibleLength(said), said).toBeLessThanOrEqual(PET_MESSAGE_MAX_LENGTH);
         }
         expect(PetLineMap.getDyingLine().text).toContain(`<control name="wrench"/>`);
         expect(PetLineMap.getPowerlessLine().text).toContain(`<control name="battery"/>`);
@@ -2445,8 +3033,8 @@ describe("how a pet behaves", () => {
         for (const line of PetLineMap.getAllLines())
         {
             expect(line.text).not.toMatch(spelled);
-            for (let i = 0; i < 20; ++i)
-                expect(PetLineMap.vary(line).text).not.toMatch(spelled);
+            for (const said of saidEveryWay(line))
+                expect(said).not.toMatch(spelled);
         }
     });
 
@@ -2460,17 +3048,25 @@ describe("how a pet behaves", () => {
     });
 
     it("seldom says the same thing twice running, and now and then speaks of a writing of Youngjin's, on a page the site has", () => {
-        // Of a pool of words, no line comes again within the next few.
+        // Of a pool of words, no line comes again within the next few (as many as its other lines, of a short pool).
+        const between = Math.min(LINES_BETWEEN_REPEATS, PetLineMap.getCueLines("wordless").length - 1);
         const said = Array.from({length: 60}, () => PetLineMap.pickCueLine("wordless").text);
-        said.forEach((line, i) => expect(said.slice(Math.max(0, i - 3), i)).not.toContain(line));
-        expect(new Set(said).size).toBeGreaterThan(3);
+        said.forEach((line, i) => expect(said.slice(Math.max(0, i - between), i)).not.toContain(line));
 
-        // About a writing: some chats, and some words to people, never most of them.
-        const topics = Array.from({length: 2000}, () => PetLineMap.pickSmallTalk(true)!);
+        // About a writing: a chat, and a word to someone, as often as a pet at ease has either be so.
         const aboutWritings = (lines: PetLine[]) => lines.some(line => line.text.includes("<link"));
-        const share = topics.filter(topic => aboutWritings(PetLineMap.getSmallTalk(topic))).length / topics.length;
-        expect(share).toBeGreaterThan(0.05);
-        expect(share).toBeLessThan(0.3);
+        for (const draw of drawsAbout(READING_TALK_CHANCE))
+        {
+            PetLineMap.use(PET_LINES);
+            const topic = holdDraw(draw, () => PetLineMap.pickSmallTalk(true, PetEmotionEnumMap.Glad)!);
+            expect(aboutWritings(PetLineMap.getSmallTalk(topic)), String(draw)).toBe(draw < READING_TALK_CHANCE);
+        }
+        for (const draw of drawsAbout(READING_REMARK_CHANCE))
+        {
+            PetLineMap.use(PET_LINES);
+            const word = holdDraw(draw, () => PetLineMap.pickPersonRemark(true, "Sam", true, PetEmotionEnumMap.Glad)!);
+            expect(aboutWritings([word]), String(draw)).toBe(draw < READING_REMARK_CHANCE);
+        }
         // Each such line links a page the site has, as a button of a word or two, at most once in a chat.
         for (const line of PetLineMap.getAllLines().filter(line => line.text.includes("<link")))
         {
@@ -2481,7 +3077,7 @@ describe("how a pet behaves", () => {
             expect(link.href.startsWith(`${SITE_URL}/`)).toBe(true);
             expect(fs.existsSync(path.join(PUBLIC_DIR, new URL(link.href).pathname.slice(1))), link.href).toBe(true);
         }
-        for (let topic = 0; topic < PetLineMap.getNumSmallTalks(); ++topic)
+        for (const topic of PetLineMap.getSmallTalkTopics())
         {
             const talk = PetLineMap.getSmallTalk(topic);
             expect(talk.filter(line => line.text.includes("<link")).length).toBeLessThanOrEqual(1);
@@ -2497,29 +3093,35 @@ describe("how a pet behaves", () => {
         const lines = [...PET_LINES.talks.flat(), ...PET_LINES.readingTalks.flat(),
             ...Object.values(PET_LINES.objectRemarks).flat(), ...Object.values(PET_LINES.readingObjectRemarks).flat(),
             ...Object.values(PET_LINES.editRemarks).flat(), ...(PET_LINES.cheers ?? []), ...PET_LINES.strangerRemarks,
-            ...PET_LINES.readingPersonRemarks, ...(PET_LINES.residentRemarks ?? [])];
+            ...PET_LINES.readingPersonRemarks, ...(PET_LINES.residentRemarks ?? []), ...emotionLines(false),
+            ...Object.values(PET_LINES.cues ?? {}).flat()];
         for (const line of lines.filter(line => ownerOf.test(line.text)))
             expect(line.owned, line.text).toBe(true);
+        const residentLines = [...(PET_LINES.residentRemarks ?? []),
+            ...Object.values(PET_LINES.emotions ?? {}).flatMap(of => of.residentRemarks ?? [])];
         expect(PET_LINES.residentRemarks?.length).toBeGreaterThan(0);
-        expect(PET_LINES.residentRemarks!.some(line => line.owned)).toBe(false);
+        expect(residentLines.some(line => line.owned)).toBe(false);
 
         const name = "Sam";
-        const home = PET_LINES.residentRemarks!.map(line => line.text.replace(PET_NAME_SLOT, name));
+        const home = residentLines.map(line => line.text.replace(PET_NAME_SLOT, name));
         const isOfHome = (text: string) => home.some(words => text.includes(words));
         const editKinds = Object.keys(PET_LINES.editRemarks) as (keyof typeof PET_LINES.editRemarks)[];
+        const emotions = Object.values(PetEmotionEnumMap);
         const saidByRoomsPet: string[] = [];
         const saidToAnyoneByOwnedPet: string[] = [];
         let ownedTalks = 0;
         for (let i = 0; i < 500; ++i)
         {
-            saidByRoomsPet.push(...PetLineMap.getSmallTalk(PetLineMap.pickSmallTalk(false)!).map(line => line.text),
-                PetLineMap.pickPersonRemark(false, name, false)!.text);
+            // In each emotion by turns. (A thing of a type has no word in every one of them.)
+            const emotion = emotions[i % emotions.length];
+            saidByRoomsPet.push(...PetLineMap.getSmallTalk(PetLineMap.pickSmallTalk(false, emotion)!).map(line => line.text),
+                PetLineMap.pickPersonRemark(false, name, false, emotion)!.text);
             for (const objectType of Object.keys(PET_LINES.objectRemarks))
-                saidByRoomsPet.push(PetLineMap.pickObjectRemark(objectType, false)!.text);
+                saidByRoomsPet.push(PetLineMap.pickObjectRemark(objectType, false, emotion)?.text ?? "");
             for (const kind of editKinds)
                 saidByRoomsPet.push(PetLineMap.pickEditRemark(kind, false)!.text, PetLineMap.pickCheer(kind, false)!.text);
-            saidToAnyoneByOwnedPet.push(PetLineMap.pickPersonRemark(false, name, true)!.text);
-            ownedTalks += PetLineMap.getSmallTalk(PetLineMap.pickSmallTalk(true)!).some(line => line.owned) ? 1 : 0;
+            saidToAnyoneByOwnedPet.push(PetLineMap.pickPersonRemark(false, name, true, emotion)!.text);
+            ownedTalks += PetLineMap.getSmallTalk(PetLineMap.pickSmallTalk(true, emotion)!).some(line => line.owned) ? 1 : 0;
         }
         expect(saidByRoomsPet.filter(text => ownerOf.test(text))).toEqual([]);
         expect(saidByRoomsPet.some(isOfHome)).toBe(true);
@@ -2532,7 +3134,8 @@ describe("how a pet behaves", () => {
         const lines = [...PET_LINES.talks.flat(), ...PET_LINES.readingTalks.flat(),
             ...Object.values(PET_LINES.objectRemarks).flat(), ...Object.values(PET_LINES.readingObjectRemarks).flat(),
             ...Object.values(PET_LINES.editRemarks).flat(), ...(PET_LINES.cheers ?? []), ...PET_LINES.ownerRemarks,
-            ...PET_LINES.strangerRemarks, ...PET_LINES.readingPersonRemarks, ...(PET_LINES.residentRemarks ?? [])];
+            ...PET_LINES.strangerRemarks, ...PET_LINES.readingPersonRemarks, ...(PET_LINES.residentRemarks ?? []),
+            ...emotionLines(true), ...Object.values(PET_LINES.cues ?? {}).flat()];
         expect(lines.map(line => line.text).filter(text => /\b(my|your|its|their)( \w+)? humans?\b/i.test(text)))
             .toEqual([]);
     });
@@ -2558,7 +3161,7 @@ describe("how a pet behaves", () => {
         vi.spyOn(PetLineMap, "pickPersonRemark").mockReturnValue(line);
         const b = behave(identity("Rex", {dependence: TOP_LEVEL}), {}, owner.user.id);
         b.nextPersonRemarkAt = Date.now();
-        b.nextWanderAt = b.nextTalkAt = b.nextRemarkAt = b.nextHugAt = Infinity;
+        b.nextWanderAt = b.nextTalkAt = b.nextRemarkAt = b.nextAffectionAt = Infinity;
         live(b, 0.2);
         expect(b.action).toBe(A.PersonRemark);
         expect(b.saying).toBe(line.text);
@@ -2575,8 +3178,8 @@ describe("how a pet behaves", () => {
         live(b, (done + 1000 * MOOD_LINGER_SECONDS[1] - Date.now()) / 1000 + 0.4);
         expect(b.expression).toBe(FaceExpressionEnumMap.Neutral);
 
-        // Up as long as a player's message, or three times its reading, whichever is longer.
-        const upMs = Math.max(PLAYER_MESSAGE_EXPIRATION_MS, 3 * readMs);
+        // Up as long as a player's message, or so many times its reading (see BUBBLE_READS), whichever is longer.
+        const upMs = Math.max(PLAYER_MESSAGE_EXPIRATION_MS, BUBBLE_READS * readMs);
         live(b, (said + upMs - Date.now()) / 1000 - 0.4);
         expect(b.saying).toBe(line.text);
         live(b, 0.8);
@@ -2589,7 +3192,7 @@ describe("how a pet behaves", () => {
         vi.spyOn(PetLineMap, "pickPersonRemark").mockReturnValue(line);
         const b = behave(identity("Rex", {dependence: TOP_LEVEL}), {}, owner.user.id);
         b.nextPersonRemarkAt = Date.now();
-        b.nextWanderAt = b.nextTalkAt = b.nextRemarkAt = b.nextHugAt = Infinity;
+        b.nextWanderAt = b.nextTalkAt = b.nextRemarkAt = b.nextAffectionAt = Infinity;
         live(b, 0.2);
         expect(b.action).toBe(A.PersonRemark);
         const said = Date.now();
@@ -2608,14 +3211,15 @@ describe("how a pet behaves", () => {
         }
 
         // Its words gone, it strolls off.
-        const upMs = Math.max(PLAYER_MESSAGE_EXPIRATION_MS, 3 * PetBehaviorUtil.getReadTime(line.text));
+        const upMs = Math.max(PLAYER_MESSAGE_EXPIRATION_MS, BUBBLE_READS * PetBehaviorUtil.getReadTime(line.text));
         live(b, (said + upMs - Date.now()) / 1000 + 0.4);
         expect(b.saying).toBe("");
         expect(b.action).toBe(A.Wander);
     });
 
-    it(`goes to say its word on what was built from out of the way of whoever built it: ${PET_EDIT_KEEP_OFF} units off it `
-        + "at least, beside it as they watch it and off the line they watch it along, turned to it", async () => {
+    it(`standing in the way of whoever builds by it, goes to watch from out of their way before it has its first word on `
+        + `it: ${PET_EDIT_KEEP_OFF} units off it at least, beside it as they watch it and off the line they watch it `
+        + "along, turned to it", async () => {
         const owner = await join("an-owner", {x: PET_FLOOR.x - 4, y: STANDING_Y, z: PET_FLOOR.z + 3});
         // A block just built right by it, watched from far off to the east, above; and one as far off it as it would watch
         // from, but with it standing in the line they watch it along.
@@ -2624,12 +3228,12 @@ describe("how a pet behaves", () => {
             [{x: PET_FLOOR.x - 1, y: 0, z: PET_FLOOR.z}, {x: PET_FLOOR.x, y: 0.25, z: PET_FLOOR.z}],
             [{x: PET_FLOOR.x + 3, y: 0, z: PET_FLOOR.z}, {x: PET_FLOOR.x - 1, y: 0.25, z: PET_FLOOR.z}]])
         {
+            // (Its owner's, whom it keeps to: such a one always has a word as it first watches.)
             const b = behave(identity("Rex", {dependence: TOP_LEVEL}), {}, owner.user.id, start);
-            b.nextWanderAt = b.nextTalkAt = b.nextRemarkAt = b.nextHugAt = b.nextPersonRemarkAt = Infinity;
-            holdDraw(0, () => PetBehaviorUtil.noticeEdit(b, surroundings(), "blockAdded", at, owner.user.id, viewFrom));
-            expect(b.pendingEdit).toBeDefined();
+            b.nextWanderAt = b.nextTalkAt = b.nextRemarkAt = b.nextAffectionAt = b.nextPersonRemarkAt = Infinity;
+            PetBehaviorUtil.noticeEdit(b, surroundings(), "blockAdded", at, owner.user.id, viewFrom);
+            expect(b.action).toBe(A.Watch);
 
-            // (Its owner stands past its leash, so it may call after them before.)
             const words = [...PET_LINES.editRemarks.blockAdded, ...PET_LINES.cheers!].map(line => line.text);
             const word = liveMoving(b, REACTION_SECONDS + 8).find(({text}) => words.some(line => text.includes(line)));
             expect(word).toBeDefined();
@@ -2645,8 +3249,8 @@ describe("how a pet behaves", () => {
         }
     });
 
-    it("sees what is taken away a little sadly: its word on it said with a sad face, watching someone at it a sad look and "
-        + "sad words, and no hop for joy", async () => {
+    it("sees what is taken away a little sadly: as it first turns to it, a sad word by the share of a word and a sad look "
+        + "either way; watching someone at it, sad looks and sad words; and no hop for joy", async () => {
         const owner = await join("an-owner", OWNER_SPOT);
         setActivity(owner, SpeakerActivityEnumMap.Editing);
         const E = FaceExpressionEnumMap;
@@ -2654,19 +3258,30 @@ describe("how a pet behaves", () => {
         const isSaidOfLoss = (text: string) => takenAway.some(line => text.includes(line.text));
         expect(takenAway.every(line => line.mood < 0)).toBe(true);
 
-        // Someone else takes a block away near it: it goes to say a word on it.
+        // Someone it doesn't keep to takes a block away near it: it watches from where it stands, for as long as it does.
         const viewFrom = {x: PET_FLOOR.x + 6, y: 3, z: PET_FLOOR.z};
-        const passing = behave(identity("Rex", {dependence: TOP_LEVEL}), {}, owner.user.id,
-            {x: PET_FLOOR.x - 4, y: 0, z: PET_FLOOR.z});
-        keepToItself(passing);
-        holdDraw(0, () => PetBehaviorUtil.noticeEdit(passing, surroundings(), "blockRemoved",
-            {x: PET_FLOOR.x, y: 0.25, z: PET_FLOOR.z}, "a-stranger", viewFrom));
-        expect(passing.pendingEdit).toBeDefined();
-        const said = liveMoving(passing, REACTION_SECONDS + 8);
-        expect(said.length).toBe(1);
-        expect(isSaidOfLoss(said[0].text)).toBe(true);
-        expect(passing.expression).toBe(E.Sad);
-        expect(passing.joyUntil).toBe(0);
+        for (const draw of drawsAbout(WATCH_SHARES.word))
+        {
+            const passing = behave(identity("Rex", {dependence: MIDDLE_LEVEL}), {}, owner.user.id,
+                {x: PET_FLOOR.x - 0.5 * EDIT_NOTICE_DISTANCE, y: 0, z: PET_FLOOR.z});
+            keepToItself(passing);
+            PetBehaviorUtil.noticeEdit(passing, surroundings(), "blockRemoved", {x: PET_FLOOR.x, y: 0.25, z: PET_FLOOR.z},
+                "a-stranger", viewFrom);
+            const said: string[] = [];
+            let sadLooks = 0, gladLooks = 0, joy = 0;
+            for (let elapsed = 0; elapsed < PET_EDIT_REACTION_MS[1]; elapsed += 200)
+            {
+                const heard = holdDraw(draw, () => liveMoving(passing, 0.2)).map(line => line.text);
+                said.push(...heard.filter(text => text != said[said.length - 1]));
+                sadLooks += (passing.expression == E.Sad) ? 1 : 0;
+                gladLooks += (passing.expression == E.Happy) ? 1 : 0;
+                joy += (passing.joyUntil > Date.now()) ? 1 : 0;
+            }
+            expect(said.length, `draw ${draw}`).toBe((draw < WATCH_SHARES.word) ? 1 : 0);
+            expect(said.every(isSaidOfLoss)).toBe(true);
+            expect(sadLooks, `draw ${draw}`).toBeGreaterThan(0);
+            expect([gladLooks, joy], `draw ${draw}`).toEqual([0, 0]);
+        }
 
         // Watching whoever it keeps to take a row of blocks away.
         const watcher = behave(identity("Rex", {dependence: MIDDLE_LEVEL}), {}, owner.user.id, {x: 25, y: 0, z: 24});
@@ -3074,7 +3689,7 @@ describe("where a pet can go", () => {
     {
         const b = behave(who, {}, ownerUserID, from);
         b.nextWanderAt = Date.now();
-        b.nextTalkAt = b.nextRemarkAt = b.nextHugAt = b.nextPersonRemarkAt = b.nextRompAt = b.nextPlayAt = Infinity;
+        b.nextTalkAt = b.nextRemarkAt = b.nextAffectionAt = b.nextPersonRemarkAt = b.nextRompAt = b.nextPlayAt = Infinity;
         for (let elapsed = 0; elapsed < REACTION_SECONDS + PET_FOLLOW_STAGGER_MS / 1000 && b.path.length == 0; elapsed += 0.2)
             live(b, 0.2);
         expect(b.path.length).toBeGreaterThan(0);
@@ -3877,6 +4492,12 @@ describe("room pets among the people in their room, played by the server", () =>
         + "leash of them; and the least dependent goes where it likes", async () => {
         const feet = {x: 16, y: 0, z: 16};
         await join("someone", {...feet, y: STANDING_Y});
+        // (Going up to them now and then to follow or hug them, as any pet does, is another matter.)
+        const update = PetBehaviorUtil.update;
+        vi.spyOn(PetBehaviorUtil, "update").mockImplementation((b, s, seconds) => {
+            b.nextAffectionAt = Infinity;
+            update(b, s, seconds);
+        });
         const kept: {[dependence: number]: number[]} = {};
         // (Curious, the least dependent strolls far enough to show it, as the least curious may keep to a corner.)
         for (const dependence of [0, MIDDLE_LEVEL, TOP_LEVEL])
@@ -3905,27 +4526,99 @@ describe("room pets among the people in their room, played by the server", () =>
         expect(Math.max(...kept[0])).toBeGreaterThan(leashOf(MIDDLE_LEVEL) + PET_LEASH_SLACK);
     });
 
-    it(`react to what someone builds no more than ${PET_MAX_EDIT_REACTORS} at once, however many would`, async () => {
-        const builder = await join("a-builder", {x: 16, y: STANDING_Y, z: 22});
+    // (The room holds a pet farther from its middle than pets look for someone to go up to.)
+    it.skipIf(16 + PET_AFFECTION_SIGHT + 1 > 30)("go up to whoever plays near them, to follow or hug them, and to nobody "
+        + "farther off than they look for someone", async () => {
+        const someone = await join("someone", {x: 16, y: STANDING_Y, z: 16});
+        // (Due at every flush, and nothing else of their own, so that neither strolls anywhere.)
+        const update = PetBehaviorUtil.update;
+        vi.spyOn(PetBehaviorUtil, "update").mockImplementation((b, s, seconds) => {
+            b.nextWanderAt = b.nextTalkAt = b.nextRemarkAt = b.nextPersonRemarkAt = b.nextRompAt = b.nextPlayAt
+                = b.nextEmotionActAt = Infinity;
+            b.nextAffectionAt = 0;
+            update(b, s, seconds);
+        });
+        addRoomPet("petAAAF0", {x: 16 - 0.5 * PET_AFFECTION_SIGHT, y: 0, z: 16}, {dependence: 0});
+        addRoomPet("petAAAF1", {x: 16 + PET_AFFECTION_SIGHT + 1, y: 0, z: 16}, {dependence: 0});
+        flush();
+        flush();
+        expect([A.Hug, A.Follow]).toContain(shownOf("petAAAF0").action);
+        expect(shownOf("petAAAF0").targetId).toBe(harness.getPlayerObject(someone.user.id)!.objectId);
+        expect([A.Hug, A.Follow]).not.toContain(shownOf("petAAAF1").action);
+    });
+
+    // Where someone builds in the next scene, and the row the room's pets wait in: more of them than come to watch at
+    // once, a little apart, farther from what is built than pets notice it from.
+    const BUILT_ROW = 48;
+    const WAIT_Z = BUILT_ROW * VOXEL_CELL_SIZE - EDIT_NOTICE_DISTANCE - 2;
+    const WAITING = PET_MAX_EDIT_REACTORS + 3;
+    const WAIT_SPACING = Math.min(3, 24 / WAITING);
+
+    // (The row is in the room, and the room holds so many.)
+    it.skipIf(WAIT_Z < 2 || WAIT_SPACING < 2 * PET_BODY_WIDTH
+        || WAITING > ObjectCategoryConfigMap.getMaxCountPerRoom(ServerPetObjectTypeConfig.category))("come from afar to "
+        + `watch whoever they keep to build no more than ${PET_MAX_EDIT_REACTORS} at once, however many would; though `
+        + "each of the rest watches what is built near it", async () => {
+        const builder = await join("a-builder", {x: 16, y: STANDING_Y, z: BUILT_ROW * VOXEL_CELL_SIZE + 6});
         setActivity(builder, SpeakerActivityEnumMap.Editing);
-        const petIds = Array.from({length: 8}, (_, i) => `petAAAD${i}`);
-        petIds.forEach((petId, i) => addRoomPet(petId, {x: 6 + 3 * i, y: 0, z: 8},
+        // (Each waits where it is put, with nothing of its own to do.)
+        const update = PetBehaviorUtil.update;
+        vi.spyOn(PetBehaviorUtil, "update").mockImplementation((b, s, seconds) => {
+            b.nextWanderAt = b.nextTalkAt = b.nextRemarkAt = b.nextAffectionAt = b.nextPersonRemarkAt = b.nextRompAt
+                = b.nextPlayAt = b.nextEmotionActAt = Infinity;
+            update(b, s, seconds);
+        });
+        const petIds = Array.from({length: WAITING}, (_, i) => `petAAAD${String(i).padStart(2, "0")}`);
+        petIds.forEach((petId, i) => addRoomPet(petId, {x: 4 + WAIT_SPACING * i, y: 0, z: WAIT_Z},
             {dependence: (i % 2 == 0) ? MIDDLE_LEVEL : TOP_LEVEL}));
-        const reacting = () => petIds.filter(petId => [A.Watch, A.EditRemark].includes(shownOf(petId).action)).length;
-        let most = 0;
+        const watching = () => petIds.filter(petId => shownOf(petId).action == A.Watch);
         // A row of blocks, a block every two seconds.
         for (let i = 0; i < 20; ++i)
         {
             PetPlayUtil.noteBlockEdit(builder.user.id, "blockAdded",
-                VoxelQueryUtil.getFirstVoxelQuadIndexInLayer(32, 28 + i % 8, 0));
+                VoxelQueryUtil.getFirstVoxelQuadIndexInLayer(BUILT_ROW, 28 + i % 8, 0));
             for (let f = 0; f < 2 / FLUSH_SECONDS; ++f)
             {
                 flush();
-                expect(reacting(), `block ${i}`).toBeLessThanOrEqual(PET_MAX_EDIT_REACTORS);
-                most = Math.max(most, reacting());
+                expect(watching().length, `block ${i}`).toBeLessThanOrEqual(PET_MAX_EDIT_REACTORS);
             }
         }
-        expect(most).toBe(PET_MAX_EDIT_REACTORS);
+        expect(watching().length).toBe(PET_MAX_EDIT_REACTORS);
+
+        // With as many watching as come to, a block right by one still waiting.
+        const waiting = petIds.find(petId => !watching().includes(petId))!;
+        const by = PetBodyUtil.getFeet(getRoom().objectById[waiting].transform.pos);
+        PetPlayUtil.noteBlockEdit(builder.user.id, "blockAdded", VoxelQueryUtil.getFirstVoxelQuadIndexInLayer(
+            VoxelQueryUtil.getVoxelRowFromWorldZ(by.z + Math.min(2, 0.5 * EDIT_NOTICE_DISTANCE)),
+            VoxelQueryUtil.getVoxelColFromWorldX(by.x), 0));
+        flush();
+        expect(shownOf(waiting).action).toBe(A.Watch);
+    });
+
+    // How far across the floor from a room's pet the block of the next scene is: within what pets notice things from.
+    const REPAINTED_OFF = 1.5;
+
+    it.skipIf(Math.hypot(REPAINTED_OFF + VOXEL_CELL_SIZE, COLLISION_LAYER_HEIGHT) > EDIT_NOTICE_DISTANCE)("are told of a "
+        + "face someone gives another texture as of a block changed, and one near it turns to watch", async () => {
+        const builder = await join("a-builder", {x: 12, y: STANDING_Y, z: 20});
+        const floor = {x: 16.25, y: 0, z: 16.25};
+        const [row, col] = [VoxelQueryUtil.getVoxelRowFromWorldZ(floor.z + REPAINTED_OFF),
+            VoxelQueryUtil.getVoxelColFromWorldX(floor.x)];
+        ServerVoxelManager.onAddVoxelBlockSignalReceived(builder.socketUserContext, new AddVoxelBlockSignal(HUB_ID,
+            VoxelQueryUtil.getFirstVoxelQuadIndexInLayer(row, col, 0), [1, 1, 1, 1, 1, 1]));
+        // (The least dependent: it has nobody to keep up with.)
+        addRoomPet("petAAAE0", floor, {dependence: 0});
+        flush();
+        expect(shownOf("petAAAE0").action).not.toBe(A.Watch);
+
+        const noticed = vi.spyOn(PetBehaviorUtil, "noticeEdit");
+        const bufferState = EncodingUtil.startEncoding();
+        new SetVoxelQuadTextureSignal(HUB_ID, VoxelQueryUtil.getVoxelQuadIndex(row, col, "y", "+", 0), 2).encode(bufferState);
+        expect(await UserSignalDispatchUtil.dispatch(builder.socketUserContext, "setVoxelQuadTextureSignal",
+            EncodingUtil.endEncoding(bufferState))).toBe(true);
+        expect(noticed.mock.calls.map(([b, , kind]) => `${b.objectId} ${kind}`)).toEqual(["petAAAE0 blockChanged"]);
+        flush();
+        expect(shownOf("petAAAE0").action).toBe(A.Watch);
     });
 
     it("walking off the upper floor on their way, are seen by the room coming down as their body does, never back up",
@@ -4157,10 +4850,15 @@ describe("a room's places for the pets that follow their owners, shared among th
     });
 });
 
-describe("the cheat codes for pets", () => {
+describe("pets for nothing", () => {
     // The pets of a type a user generated in the room.
     const petsOf = (userID: string, objectTypeIndex: number) => getObjects(objectTypeIndex)
         .filter(pet => pet.sourceUserID == userID);
+    // As many pets as a record holds, and fewer of the room's own than a room keeps.
+    const HELD = Math.floor(MAX_PETS_PER_USER);
+    const SERVER_PET_PLACES = ObjectCategoryConfigMap.getMaxCountPerRoom(ServerPetObjectTypeConfig.category);
+    const ROOM_PETS = Math.min(5, SERVER_PET_PLACES);
+    const FEET_AT_OWNER_SPOT: Vec3 = {x: OWNER_SPOT.x, y: 0, z: OWNER_SPOT.z};
 
     // Each standing clear on the floor a little way off someone's feet, facing them, and none too near another pet.
     function expectPutDownAround(pets: AddObjectSignal[], feet: Vec3): void
@@ -4184,85 +4882,132 @@ describe("the cheat codes for pets", () => {
         }
     }
 
-    // Fewer than their record holds, so that asking for more meets it.
-    const FIRST_ASKED = Math.min(6, MAX_PETS_PER_USER - 1);
-    it.skipIf(MAX_PETS_PER_USER < 2)("spawns pets of random natures around whoever asks, their own for nothing, listed in "
-        + "their record, as many as asked for or as their record holds", async () => {
+    it.skipIf(HELD < 2 || !PET_RECORDS_KEEP_NATURES)("lists pets in the record of whoever is short of so many, for nothing and with none put in the "
+        + "room: as many as they are short of or as their record holds, an admin's too", async () => {
         const user = await join("someone", OWNER_SPOT);
-        const other = await join("another", STRANGER_SPOT);
-        forget(other);
-        expect(PetCheatUtil.spawn(user.socketUserContext, FIRST_ASKED)).toBe(FIRST_ASKED);
-        const pets = petsOf("someone", PET_TYPE_INDEX);
-        expect(pets).toHaveLength(FIRST_ASKED);
-        expectPutDownAround(pets, {x: OWNER_SPOT.x, y: 0, z: OWNER_SPOT.z});
-        // Theirs, for nothing, as one they generate is.
+        const admin = await join("an-admin", STRANGER_SPOT, {userType: UserTypeEnumMap.Admin});
+        expect(PetCheatUtil.giveOwn(user.socketUserContext, 1)).toBe(1);
+        expect(recordsOf(user)).toHaveLength(1);
+        // Theirs for nothing, and whoever plays their pets' to bring in: none is in the room.
         expect(dollarsOf(user)).toBe(0);
-        expect(recordsOf(user).map(record => record.petId).sort()).toEqual(pets.map(pet => pet.objectId).sort());
-        // The room is told of them.
-        expect(getPendingSignals(other, "addObjectSignal").map((signal: AddObjectSignal) => signal.objectId).sort())
-            .toEqual(pets.map(pet => pet.objectId).sort());
-
-        // No more than their record holds.
-        expect(PetCheatUtil.spawn(user.socketUserContext, MAX_PETS_PER_USER)).toBe(MAX_PETS_PER_USER - FIRST_ASKED);
-        expect(recordsOf(user)).toHaveLength(MAX_PETS_PER_USER);
-        expect(PetCheatUtil.spawn(user.socketUserContext, 1)).toBe(0);
-        // Of random natures, each by a name of its own.
-        const identities = petsOf("someone", PET_TYPE_INDEX).map(pet => PetIdentityUtil.getObjectIdentity(pet));
-        expect(identities.every(who => !PetIdentityUtil.isKeptByRoom(who))).toBe(true);
-        expect(new Set(identities.map(who => who.name)).size).toBe(MAX_PETS_PER_USER);
-        expect(new Set(identities.map(who => JSON.stringify({...who, name: ""}))).size).toBeGreaterThan(1);
-    });
-
-    it("spawns an admin's as the room's, at a health and a charge they are kept at, also at random", async () => {
-        const admin = await join("an-admin", OWNER_SPOT, {userType: UserTypeEnumMap.Admin});
-        expect(PetCheatUtil.spawn(admin.socketUserContext, 5)).toBe(5);
-        const pets = petsOf("an-admin", SERVER_PET_TYPE_INDEX);
-        expect(pets).toHaveLength(5);
         expect(getObjects(PET_TYPE_INDEX)).toHaveLength(0);
         expect(recordsOf(admin)).toEqual([]);
-        expectPutDownAround(pets, {x: OWNER_SPOT.x, y: 0, z: OWNER_SPOT.z});
-        expect(pets.every(pet => PetIdentityUtil.isKeptByRoom(PetIdentityUtil.getObjectIdentity(pet)))).toBe(true);
+        // With that many, no more; and never more than their record holds.
+        expect(PetCheatUtil.giveOwn(user.socketUserContext, 1)).toBe(0);
+        expect(PetCheatUtil.giveOwn(user.socketUserContext, HELD + 3)).toBe(HELD - 1);
+        const records = recordsOf(user);
+        expect(records).toHaveLength(HELD);
+        // Each by an id and a name of its own, and none the room keeps as it is.
+        expect(records.every(record => PetRecordUtil.isPetId(record.petId))).toBe(true);
+        expect(new Set(records.map(record => record.petId)).size).toBe(HELD);
+        expect(new Set(records.map(record => record.identity.name)).size).toBe(HELD);
+        expect(records.every(record => !PetIdentityUtil.isKeptByRoom(record.identity))).toBe(true);
+        await DBUserWriteQueueUtil.drain();
+        expect(storedRecordsOf("someone").map(record => record.petId)).toEqual(records.map(record => record.petId));
+
+        expect(PetCheatUtil.giveOwn(admin.socketUserContext, 1)).toBe(1);
+        expect(recordsOf(admin)).toHaveLength(1);
     });
 
-    // An admin at the middle of the lower floor, and users one after another at the crossings of a grid over all of it.
-    const ADMIN_SPOT: Vec3 = {x: 16, y: STANDING_Y, z: 16};
-    const USER_SPOTS: Vec3[] = Array.from({length: 7 * 7}, (_, i) => ({x: 4 + 4 * (i % 7), y: STANDING_Y,
-        z: 4 + 4 * Math.floor(i / 7)})).filter(spot => spot.x != ADMIN_SPOT.x || spot.z != ADMIN_SPOT.z);
-    const USERS = Math.min(PEOPLE - 1, USER_SPOTS.length);
-    const SERVER_PET_PLACES = ObjectCategoryConfigMap.getMaxCountPerRoom(ServerPetObjectTypeConfig.category);
-    const PET_PLACES = ObjectCategoryConfigMap.getMaxCountPerRoom(PetObjectTypeConfig.category);
+    it.skipIf(!PET_RECORDS_KEEP_NATURES)("gives a pet the nature its draws make it: another at other draws", async () => {
+        const natures: PetIdentity[] = [];
+        for (const [who, draw] of [["low", 0], ["high", 0.999]] as const)
+        {
+            const user = await join(who, OWNER_SPOT);
+            expect(holdDraw(draw, () => PetCheatUtil.giveOwn(user.socketUserContext, 1))).toBe(1);
+            natures.push(recordsOf(user)[0].identity);
+        }
+        expect(natures[0].traits).not.toEqual(natures[1].traits);
+        expect(natures[0].name).not.toBe(natures[1].name);
+    });
 
-    // (The names never run out in a room that holds no more pets than there are names, its own and those users' together.)
-    it.skipIf(SERVER_PET_PLACES + Math.min(PET_PLACES, USERS * MAX_PETS_PER_USER) <= PET_CHEAT_NAMES.length)(
-        "names every pet it spawns a name no pet in the room has, numbering them once the names run out", async () => {
-        // As many of the room's own as it keeps, and then users' until there are more pets than names.
-        const admin = await join("an-admin", ADMIN_SPOT, {userType: UserTypeEnumMap.Admin});
-        let spawned = PetCheatUtil.spawn(admin.socketUserContext, SERVER_PET_PLACES);
-        for (let k = 0; k < USERS && spawned <= PET_CHEAT_NAMES.length; ++k)
-            spawned += PetCheatUtil.spawn((await join(`user-${k}`, USER_SPOTS[k])).socketUserContext, MAX_PETS_PER_USER);
-        const names = [...getObjects(PET_TYPE_INDEX), ...getObjects(SERVER_PET_TYPE_INDEX)]
-            .map(pet => PetIdentityUtil.getObjectIdentity(pet).name.toLowerCase());
-        expect(names).toHaveLength(spawned);
+    it("puts down the room's own around a place, nobody's and each kept at a health and a charge: as many as the room "
+        + "keeps fewer than so many", async () => {
+        const user = await join("someone", OWNER_SPOT);
+        forget(user);
+        expect(PetCheatUtil.giveRoom(getRoom(), ROOM_PETS, OWNER_SPOT)).toBe(ROOM_PETS);
+        const pets = getObjects(SERVER_PET_TYPE_INDEX);
+        expect(pets).toHaveLength(ROOM_PETS);
+        expectPutDownAround(pets, FEET_AT_OWNER_SPOT);
+        expect(pets.map(pet => pet.sourceUserID)).toEqual(pets.map(() => ""));
+        expect(pets.every(pet => PetIdentityUtil.isKeptByRoom(PetIdentityUtil.getObjectIdentity(pet)))).toBe(true);
+        expect(new Set(pets.map(pet => PetIdentityUtil.getObjectIdentity(pet).name)).size).toBe(ROOM_PETS);
+        expect(getObjects(PET_TYPE_INDEX)).toHaveLength(0);
+        expect(recordsOf(user)).toEqual([]);
+        // The room is told of them.
+        expect(getPendingSignals(user, "addObjectSignal").map((signal: AddObjectSignal) => signal.objectId).sort())
+            .toEqual(pets.map(pet => pet.objectId).sort());
+
+        // With that many, none more; one short, that one.
+        expect(PetCheatUtil.giveRoom(getRoom(), ROOM_PETS, OWNER_SPOT)).toBe(0);
+        ServerObjectManager.removeObjectAsServer(getRoom(), ADMIN, new RemoveObjectSignal(HUB_ID, pets[0].objectId));
+        expect(PetCheatUtil.giveRoom(getRoom(), ROOM_PETS, OWNER_SPOT)).toBe(1);
+        expect(getObjects(SERVER_PET_TYPE_INDEX)).toHaveLength(ROOM_PETS);
+        expectPutDownAround(getObjects(SERVER_PET_TYPE_INDEX), FEET_AT_OWNER_SPOT);
+    });
+
+    it("puts them down around where someone still behind the door they came in by will come out of it", async () => {
+        await join("someone");
+        // Behind a door is the wall, where no pet stands.
+        const door = getRoom().objectById[ENTRANCE_DOOR_OBJECT_ID];
+        const behindDoor = DoorEntranceUtil.getWalkIn(door, door.transform.pos)[1].pos;
+        const walk = DoorEntranceUtil.getWalk(getRoom(), behindDoor)!;
+        const asked = Math.min(2, SERVER_PET_PLACES);
+        expect(PetCheatUtil.giveRoom(getRoom(), asked, behindDoor)).toBe(asked);
+        expectPutDownAround(getObjects(SERVER_PET_TYPE_INDEX), VoxelPathUtil.feetOf(walk.to));
+    });
+
+    // The room's own around the middle of the lower floor, and users one after another at the crossings of a grid over
+    // the rest of it.
+    const MIDDLE: Vec3 = {x: 16, y: STANDING_Y, z: 16};
+    const USER_SPOTS: Vec3[] = Array.from({length: 7 * 7}, (_, i) => ({x: 4 + 4 * (i % 7), y: STANDING_Y,
+        z: 4 + 4 * Math.floor(i / 7)})).filter(spot => spot.x != MIDDLE.x || spot.z != MIDDLE.z);
+    const USERS = Math.min(PEOPLE, USER_SPOTS.length);
+
+    // (The names run out once those users' pets alone outnumber them.)
+    it.skipIf(USERS * HELD <= PET_CHEAT_NAMES.length || !PET_RECORDS_KEEP_NATURES)("names every pet a name that no pet in the room has, nor any pet "
+        + "someone there owns, numbering them once the names run out", async () => {
+        const users = [await join("user-0", USER_SPOTS[0])];
+        let named = PetCheatUtil.giveRoom(getRoom(), ROOM_PETS, MIDDLE);
+        for (let k = 0; k < USERS && named <= PET_CHEAT_NAMES.length; ++k)
+        {
+            users[k] ??= await join(`user-${k}`, USER_SPOTS[k]);
+            named += PetCheatUtil.giveOwn(users[k].socketUserContext, HELD);
+        }
+        const names = [...getObjects(SERVER_PET_TYPE_INDEX).map(pet => PetIdentityUtil.getObjectIdentity(pet)),
+            ...users.flatMap(user => recordsOf(user).map(record => record.identity))].map(who => who.name.toLowerCase());
+        expect(names).toHaveLength(named);
         expect(new Set(names).size).toBe(names.length);
-        expect(spawned).toBeGreaterThan(PET_CHEAT_NAMES.length);
+        expect(named).toBeGreaterThan(PET_CHEAT_NAMES.length);
         expect(names.some(name => / \d+$/.test(name))).toBe(true);
     });
 
-    it("despawns all of whoever asks's pets, for nothing: their own from the room and their record, an admin's the "
-        + "room's they generated; nobody else's", async () => {
+    it.skipIf(!PET_RECORDS_KEEP_NATURES)("takes away all of whoever asks's pets, for nothing: their own from their record and from the room, an admin's "
+        + "the room's they generated too; nobody else's, nor the room's that are nobody's", async () => {
         const user = await join("someone", OWNER_SPOT);
         const admin = await join("an-admin", STRANGER_SPOT, {userType: UserTypeEnumMap.Admin});
-        const owned = Math.min(4, MAX_PETS_PER_USER);
-        PetCheatUtil.spawn(user.socketUserContext, owned);
-        PetCheatUtil.spawn(admin.socketUserContext, 3);
-        expect(PetCheatUtil.despawn(user.socketUserContext)).toBe(owned);
+        PetCheatUtil.giveOwn(user.socketUserContext, HELD);
+        PetCheatUtil.giveOwn(admin.socketUserContext, 1);
+        // One of the user's is in the room, as their browser brings it in, and any other only listed.
+        const [first] = recordsOf(user);
+        expect(add(user, petSignal(user.user, first.petId, first.identity))).toBe(true);
+        // The room's: nobody's, and two the admin generated, out of the way of those.
+        const nobodys = PetCheatUtil.giveRoom(getRoom(), Math.min(2, SERVER_PET_PLACES), OWNER_SPOT);
+        const farSpots = [24.5, 26.5].map(x => ({x, y: 0, z: 26.5}));
+        farSpots.forEach((spot, i) => expect(ServerObjectManager.addObjectAsServer(getRoom(), admin.user,
+            petSignal(admin.user, `petAAAA${i}`, identity(["Rex", "Max"][i], {}, 3), spot, SERVER_PET_TYPE_INDEX))).toBe(true));
+
+        expect(PetCheatUtil.despawn(user.socketUserContext)).toBe(HELD);
         expect(petsOf("someone", PET_TYPE_INDEX)).toHaveLength(0);
         expect(recordsOf(user)).toEqual([]);
         expect(dollarsOf(user)).toBe(0);
-        expect(petsOf("an-admin", SERVER_PET_TYPE_INDEX)).toHaveLength(3);
+        expect(recordsOf(admin)).toHaveLength(1);
+        expect(getObjects(SERVER_PET_TYPE_INDEX)).toHaveLength(nobodys + farSpots.length);
 
-        expect(PetCheatUtil.despawn(admin.socketUserContext)).toBe(3);
-        expect(getObjects(SERVER_PET_TYPE_INDEX)).toHaveLength(0);
+        expect(PetCheatUtil.despawn(admin.socketUserContext)).toBe(1 + farSpots.length);
+        expect(recordsOf(admin)).toEqual([]);
+        expect(petsOf("an-admin", SERVER_PET_TYPE_INDEX)).toHaveLength(0);
+        expect(getObjects(SERVER_PET_TYPE_INDEX)).toHaveLength(nobodys);
         expect(PetCheatUtil.despawn(admin.socketUserContext)).toBe(0);
     });
 });

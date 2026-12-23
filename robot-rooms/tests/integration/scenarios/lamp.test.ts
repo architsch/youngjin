@@ -433,6 +433,8 @@ describe("what a lamp gives off", () => {
                 const glows = parts.filter(part => part.materialId == INSTANCED_EMISSIVE_MATERIAL_ID);
                 expect(glows).toHaveLength(1);
                 expect(glows[0].color).toEqual(lightColor);
+                expect(LampObjectTypeConfig.components.spawnedByAny.lightSource.getLight(lamp))
+                    .toEqual({colorIndex, intensity, range});
             }));
     });
 });
@@ -520,6 +522,29 @@ describe("how a lamp looks", () => {
                 const flags = glyphAttrib.getY(0);
                 expect(flags % (2 * EMISSIVE_FLAG_DIMS) > EMISSIVE_FLAG_DIMS - 0.5).toBe(dims);
                 expect(flags > EMISSIVE_FLAG_GLARE_OUTLINE - 0.5).toBe(outlinedInGlare);
+            }
+        }
+    });
+
+    it("glows through glass, as rough as its own instance tells the shader, where a plain glow tells it of none", () => {
+        const [plain, glass] = [0, 1];
+        const glyphAttrib = new THREE.BufferAttribute(new Float32Array(8), 4);
+        const shapeAttrib = new THREE.BufferAttribute(new Float32Array(8), 4);
+        for (const size of sizes)
+        {
+            const lamp = lampAt(size);
+            const {parts} = composer.generateDefaultParts(lamp);
+            composer.deriveParts(lamp, parts);
+            for (const {glyph} of parts)
+            {
+                expect(glyph.kind).toBe("glass");
+                InstancedPartUtil.setInstanceGlyph(glyphAttrib, shapeAttrib, plain, undefined, false, true);
+                InstancedPartUtil.setInstanceGlyph(glyphAttrib, shapeAttrib, glass, glyph, false, true);
+                expect([shapeAttrib.getX(plain), shapeAttrib.getY(plain)]).toEqual([0, 0]);
+                expect([shapeAttrib.getX(glass), shapeAttrib.getY(glass)])
+                    .toEqual([Math.fround(glyph.frequency), Math.fround(glyph.amplitude)]);
+                // Both the plain square to the shader, which alone is outlined in glare.
+                expect(glyphAttrib.getX(glass)).toBe(glyphAttrib.getX(plain));
             }
         }
     });

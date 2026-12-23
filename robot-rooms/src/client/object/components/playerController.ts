@@ -13,6 +13,7 @@ import PlayerCamera from "./helpers/player/playerCamera";
 import PlayerProximityDetectionUpdater from "./helpers/player/playerProximityDetectionUpdater";
 import PlayerPointerInput from "./helpers/player/playerPointerInput";
 import FirstPersonKeyInput from "./helpers/player/firstPersonKeyInput";
+import PlayerAnswerTurn from "./helpers/player/playerAnswerTurn";
 import Rigidbody from "./rigidbody";
 import InstancedMeshComposer from "./instancedMeshComposer";
 import { DIRECTION_VECTORS } from "../../system/clientConstants";
@@ -39,6 +40,7 @@ export default class PlayerController extends GameObjectComponent
     private proxUpdater: PlayerProximityDetectionUpdater = new PlayerProximityDetectionUpdater();
     private pointerInput: PlayerPointerInput = new PlayerPointerInput();
     private keyInput: FirstPersonKeyInput = new FirstPersonKeyInput();
+    private answerTurn: PlayerAnswerTurn = new PlayerAnswerTurn();
 
     private rigidbody: Rigidbody | undefined;
     private composer: InstancedMeshComposer | undefined;
@@ -58,6 +60,7 @@ export default class PlayerController extends GameObjectComponent
         this.playerCamera.onSpawn(this.gameObject, this.pointerInput);
         this.pointerInput.onSpawn(this);
         this.keyInput.onSpawn(this);
+        this.answerTurn.onSpawn(this.gameObject);
 
         this.finishEnteringIfHidden = this.finishEnteringIfHidden.bind(this);
         document.addEventListener("visibilitychange", this.finishEnteringIfHidden);
@@ -115,6 +118,7 @@ export default class PlayerController extends GameObjectComponent
         this.playerCamera.onDespawn();
         this.pointerInput.onDespawn(this);
         this.keyInput.onDespawn(this);
+        this.answerTurn.onDespawn();
     }
 
     update(deltaTime: number): void
@@ -150,6 +154,7 @@ export default class PlayerController extends GameObjectComponent
             if (cameraModeType === "orbit" || cameraModeType === "free")
             {
                 this.rigidbody?.setDesiredVelocity(0, 0, 0);
+                this.answerTurn.cancel();
             }
             else // cameraMode === "firstPerson"
             {
@@ -157,7 +162,8 @@ export default class PlayerController extends GameObjectComponent
                 this.dx = Math.max(-PLAYER_MAX_TURN_INPUT, Math.min(PLAYER_MAX_TURN_INPUT, this.dx));
                 this.dy = Math.max(-PLAYER_MAX_WALK_INPUT, Math.min(PLAYER_MAX_WALK_INPUT, this.dy));
 
-                if (Math.abs(this.dx) > NEAR_EPSILON)
+                // Turned to whoever has just answered the user, their own turning waits (see PlayerAnswerTurn).
+                if (!this.answerTurn.update(deltaTime, this.gameObject) && Math.abs(this.dx) > NEAR_EPSILON)
                 {
                     this.gameObject.obj.rotateOnWorldAxis(DIRECTION_VECTORS["+y"],
                         -PLAYER_TURN_RATE_PER_INPUT * deltaTime * this.dx);

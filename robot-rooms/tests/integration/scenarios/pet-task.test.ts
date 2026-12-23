@@ -3,7 +3,7 @@
  * (PetBehaviorUtil), driven directly over an open floor with whoever is about it stood in for: going somewhere and
  * having its word there, as near as it gets where there is no way; leading whoever asked at a pace they keep up with,
  * waiting for them and calling them on; going up to someone else (a person, another pet, a helper) and keeping by them;
- * keeping to whoever asked until it excuses itself; keeping away from them; hopping; romping about; what replaces,
+ * keeping to whoever asked until it excuses itself; hugging them; keeping away from them; hopping; romping about; what replaces,
  * outranks or ends any of these; and the face an answer is said with, which lasts as long.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -21,14 +21,16 @@ import PetBehavior from "../../../src/shared/object/types/petBehavior";
 import { PetCue } from "../../../src/shared/object/types/petCue";
 import PetPersonSighting from "../../../src/shared/object/types/petPersonSighting";
 import PetSighting from "../../../src/shared/object/types/petSighting";
+import { PetSpeechToneEnumMap } from "../../../src/shared/object/types/petSpeechTone";
 import PetSurroundings from "../../../src/shared/object/types/petSurroundings";
 import NpcFacingUtil from "../../../src/shared/object/util/npcFacingUtil";
 import { FaceExpression, FaceExpressionEnumMap } from "../../../src/shared/object/types/faceExpression";
-import PetBehaviorUtil, { ANGRY_AT, PET_APPROACH_DISTANCE, PET_APPROACH_SLACK, PET_AVOID_DISTANCE, PET_LEAD_CALL_MS,
-    PET_LEAD_RESUME_DISTANCE, PET_LEAD_WAIT_DISTANCE, PET_LEASH_BY_DEPENDENCE, PET_PANIC_START, PET_PANIC_STOP, PET_REACTION_MS,
+import PetBehaviorUtil, { HUG_SPEED, PET_AFFECTION_BREAK_DISTANCE, PET_APPROACH_DISTANCE, PET_APPROACH_SLACK, PET_AVOID_DISTANCE,
+    PET_LEAD_CALL_MS, PET_LEAD_RESUME_DISTANCE, PET_LEAD_WAIT_DISTANCE, PET_LEASH_BY_DEPENDENCE, PET_PANIC_START, PET_PANIC_STOP, PET_REACTION_MS,
     PET_TASK_ARRIVED_DISTANCE, PET_TASK_HOP_MS, PET_TASK_LEAD_SPEED, PET_TASK_MOST_FAILED_WAYS, PET_TASK_MS,
     PET_TASK_RETRY_MS, PET_TASK_SPEED, PET_TASK_STAY_MS, REACHED_DISTANCE, TALK_BREAK_DISTANCE }
     from "../../../src/shared/object/util/petBehaviorUtil";
+import { ANGRY_AT } from "../../../src/shared/object/util/petEmotionUtil";
 import PetIdentityUtil from "../../../src/shared/object/util/petIdentityUtil";
 import PetNeedsUtil from "../../../src/shared/object/util/petNeedsUtil";
 import PetShownStateUtil from "../../../src/shared/object/util/petShownStateUtil";
@@ -110,8 +112,8 @@ function behave(needs: {energy?: number} = {}): PetBehavior
     const dependence = PET_LEASH_BY_DEPENDENCE.indexOf(Math.max(...PET_LEASH_BY_DEPENDENCE));
     const b = PetBehaviorUtil.create("a-pet", "an-owner", {...identity, name: "Rex", traits: {...identity.traits, dependence}},
         {...PetNeedsUtil.getFresh(), ...needs}, {...PET_AT}, 0, now);
-    b.nextWanderAt = b.nextTalkAt = b.nextRemarkAt = b.nextHugAt = b.nextPersonRemarkAt = b.nextRompAt = b.nextPlayAt
-        = Infinity;
+    b.nextWanderAt = b.nextTalkAt = b.nextRemarkAt = b.nextAffectionAt = b.nextPersonRemarkAt = b.nextRompAt = b.nextPlayAt
+        = b.nextEmotionActAt = Infinity;
     return b;
 }
 
@@ -513,6 +515,73 @@ describe("a pet keeping to whoever asked, at its own answer", () => {
         expect(live(b, world, BEAT_SECONDS)).toEqual([]);
         expect(b.task).toBeUndefined();
         expect(b.action).not.toBe(A.Follow);
+    });
+});
+
+describe("a pet hugging whoever asked, at its own answer", () => {
+    // How far off they have got by the time its answer has been read: farther than it goes after anyone to hug of its
+    // own accord.
+    const AWAY = PET_AFFECTION_BREAK_DISTANCE + 2;
+    const THERE: Vec3 = {x: PET_AT.x + AWAY, y: 0, z: PET_AT.z};
+    // (They are in the room there, and it gets to them in the time it has for it.)
+    const IN_REACH = THERE.x <= MAX_ROOM_X - 1 && 1000 * AWAY / HUG_SPEED < PET_TASK_MS[K.Hug];
+
+    // Its answer said, they go off there, and it sets out after them once the answer has been read.
+    function setOut(b: PetBehavior, world: World, remark: string): void
+    {
+        answerWith(b, world, task(K.Hug, {remark}));
+        expect(b.tone).toBe(PetSpeechToneEnumMap.Answer);
+        askerOf(world).at = {...THERE};
+        live(b, world, readSeconds(ANSWER) + BEAT_SECONDS);
+        expect(b.action).toBe(A.Hug);
+        expect(PetBehaviorUtil.getShownState(b).targetId).toBe(ASKER);
+        expect(b.speed).toBe(HUG_SPEED);
+    }
+
+    it.skipIf(!IN_REACH)("goes up to them from however far, presses up against them with its word, which is no answer "
+        + "and is said once, and is done when it lets go", () => {
+        for (const remark of [REMARK, ""])
+        {
+            const world = worldWith();
+            const b = behave();
+            setOut(b, world, remark);
+
+            const {said} = liveUntil(b, world, () => b.pressUntil > 0, PET_TASK_MS[K.Hug] / 1000);
+            expect(said.map(line => ({text: line.text, addressee: line.addressee})), remark)
+                .toEqual([{text: (remark.length > 0) ? remark : "<hug>", addressee: ASKER}]);
+            expect(span(said[0].at, THERE)).toBeLessThanOrEqual(NEAR);
+            expect(b.tone).toBe(PetSpeechToneEnumMap.Normal);
+            expect(b.task?.kind).toBe(K.Hug);
+
+            expect(live(b, world, (b.pressUntil - now) / 1000 - 2 * BEAT_SECONDS)).toEqual([]);
+            expect(b.action).toBe(A.Hug);
+            expect(span(b.at, THERE)).toBeLessThanOrEqual(NEAR);
+            live(b, world, 4 * BEAT_SECONDS);
+            expect(b.task, remark).toBeUndefined();
+            expect(b.action).not.toBe(A.Hug);
+        }
+    });
+
+    it.skipIf(!IN_REACH)("gives it up when its time for it is up before it has got to them, and at once when they are "
+        + "gone", () => {
+        const world = worldWith();
+        const b = behave();
+        setOut(b, world, REMARK);
+        // Kept from getting on by whoever plays its body.
+        const held = {...b.at};
+        const {said} = liveUntil(b, world, () => b.task == undefined, PET_TASK_MS[K.Hug] / 1000 + 2,
+            () => { b.at = {...held}; });
+        expect(b.task).toBeUndefined();
+        expect(said).toEqual([]);
+        expect(b.action).not.toBe(A.Hug);
+
+        const left = worldWith();
+        const other = behave();
+        setOut(other, left, REMARK);
+        left.people = [];
+        expect(live(other, left, BEAT_SECONDS)).toEqual([]);
+        expect(other.task).toBeUndefined();
+        expect(other.action).not.toBe(A.Hug);
     });
 });
 

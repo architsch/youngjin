@@ -4,6 +4,7 @@
 
 | Command | Purpose |
 |---|---|
+| `test:change` | what a finished change is checked with: the type-checks of the client, the server and the tests side by side, then `test:integration`, in a few lines |
 | `test:integration` | all suites, starting a Firestore emulator if none is running |
 | `test:integration:nodb` | all suites without starting an emulator (the DB suite skips itself if none is up) |
 | `test:integration:watch` | watch mode |
@@ -11,6 +12,10 @@
 | `test:integration:db` | DB suite only, with an emulator |
 | `test:tweaks` | the tweak check: each test file run with the constants it loads at other values |
 | `test:repeat` | the repeat check: tests run many times over, as they are |
+
+- Arguments after `--` go to vitest (`npm run test:integration -- <file> -t "<name>"`), and `test:change` takes the same: it then runs the type-checks and those tests only. `npm run test:change -- --types` runs the type-checks alone.
+- `test:change` prints a line for the type-checks and one for the tests, then each failure with its message. A name that matches no test fails it. Each one's whole output stays under `temp/check-change/`.
+- How much a change is checked, and what is run only when asked: `.claude/rules/work-fits-the-change.md`.
 
 ## The Tweak Check
 No test may fail only because a constant under `src/` took another value (the rule, and how a test is written to keep it: `.claude/rules/tests-and-constants.md`). `dev/scripts/tweakCheck/tweakCheck.js` checks it:

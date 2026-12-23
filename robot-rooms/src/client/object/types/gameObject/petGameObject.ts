@@ -6,6 +6,7 @@ import SpeechBubble from "../../components/speechBubble";
 import EasingMotion from "../../components/easingMotion";
 import Rigidbody from "../../components/rigidbody";
 import PetNamePlate from "../../components/helpers/pet/petNamePlate";
+import SpeechLineEffect from "../speechLineEffect";
 import ClientObjectManager from "../../clientObjectManager";
 import PetDriverUtil from "../../util/petDriverUtil";
 import PlayModeSelectionUtil from "../../../graphics/util/playModeSelectionUtil";
@@ -177,7 +178,8 @@ export default class PetGameObject extends GameObject
             this.shown.batteryLevel, this.shown.expression, this.shown.sleepy, this.shown.powerless);
         this.instancedMeshComposer.redrawParts();
         this.showTone();
-        if (this.shown.hits != before.hits && this.shown.action == PetActionEnumMap.Attack)
+        const striking = this.shown.action == PetActionEnumMap.Attack || this.shown.action == PetActionEnumMap.Strike;
+        if (this.shown.hits != before.hits && striking)
             this.tellStrike();
         if (this.stateTold)
             this.voice.onShown(before, this.shown);
@@ -201,8 +203,20 @@ export default class PetGameObject extends GameObject
     private showTone(): void
     {
         this.speechBubble.setWordsColor(WORDS_COLOR_BY_TONE[this.shown.tone]);
-        const asksForHelp = this.shown.tone != PetSpeechToneEnumMap.Normal;
+        const asksForHelp = this.shown.tone == PetSpeechToneEnumMap.Dying
+            || this.shown.tone == PetSpeechToneEnumMap.Powerless;
         this.speechBubble.setOnClick(asksForHelp ? () => this.selectToHelp() : undefined);
+    }
+
+    // Only its answer to someone's line comes up with anything: its chatter and its remarks are its own.
+    getLineEffect(): SpeechLineEffect
+    {
+        return (this.getAnsweredId().length > 0) ? "pop" : "none";
+    }
+
+    getAnsweredId(): string
+    {
+        return (this.shown.tone == PetSpeechToneEnumMap.Answer) ? this.shown.targetId : "";
     }
 
     private selectToHelp(): void

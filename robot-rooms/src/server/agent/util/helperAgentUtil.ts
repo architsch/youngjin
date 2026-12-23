@@ -10,13 +10,12 @@ import NpcPersonalityMap from "../../../shared/object/maps/npcPersonalityMap";
 import { ObjectMetadataKeyEnumMap } from "../../../shared/object/types/objectMetadataKey";
 import { SpeakerActivityEnumMap } from "../../../shared/object/types/speakerActivity";
 import HelperSurroundings from "../../../shared/object/types/helperSurroundings";
-import HelperRemarkSubject from "../../../shared/object/types/helperRemarkSubject";
 import QuarterTurnsUtil from "../../../shared/object/util/quarterTurnsUtil";
 import AdminPrefsUtil from "../../../shared/object/util/adminPrefsUtil";
 import SpeakerActivityUtil from "../../../shared/object/util/speakerActivityUtil";
 import NpcFacingUtil from "../../../shared/object/util/npcFacingUtil";
 import LabelTextUtil from "../../../shared/object/util/labelTextUtil";
-import HelperBehaviorUtil, { ANSWER_PAUSE_MS, FROZEN_AFTER_MOVE_MS,
+import HelperBehaviorUtil, { ANSWER_PAUSE_MS, FROZEN_AFTER_MOVE_MS, LOST_ANSWER_LINE,
     TASK_RANGE } from "../../../shared/object/util/helperBehaviorUtil";
 import ChatReplyAction from "../../../shared/object/types/chatReplyAction";
 import ChatSceneEntry from "../../../shared/object/types/chatSceneEntry";
@@ -50,15 +49,15 @@ import { ChatRoomKind } from "../types/chatRoomKind";
 import BehaviorPrefsUtil from "../../../shared/object/util/behaviorPrefsUtil";
 import ChatMemoryUtil from "./chatMemoryUtil";
 import ChatSceneWordsUtil from "./chatSceneWordsUtil";
+import FakePlayerUtil from "./fakePlayerUtil";
 import ChatVisitorUtil from "./chatVisitorUtil";
 import HelperChatUtil from "./helperChatUtil";
 import HelperSelfWordsUtil from "./helperSelfWordsUtil";
 import PlayerLookUtil from "./playerLookUtil";
-import HelperRemarkUtil from "./helperRemarkUtil";
-import HelperSmallTalkUtil from "./helperSmallTalkUtil";
 import PetChatUtil from "./petChatUtil";
 import PetListener from "../../../shared/object/types/petListener";
 import { PET_TYPING_WAIT_MS } from "../../../shared/object/util/petBehaviorUtil";
+import FacedPlayerUtil from "../../../shared/object/util/facedPlayerUtil";
 import PetListenerUtil from "../../../shared/object/util/petListenerUtil";
 import PetBodyUtil from "../../../shared/object/util/petBodyUtil";
 
@@ -67,20 +66,17 @@ import PetBodyUtil from "../../../shared/object/util/petBodyUtil";
 // played isn't a helper). Each behaves as any helper does (see HelperBehaviorUtil); here, it greets each visitor as they
 // come near, once a login, telling anyone never told how to walk and build, answers whoever talks to it nearby, or names
 // it, or comes near still saying what no helper heard, people and agents alike, through Claude (see HelperChatUtil),
-// stands still for a person typing it a line, now and then chats with another helper near it in fixed words (see
-// HelperSmallTalkUtil), and now and then goes and looks at something placed near it, saying what it thinks of it in
-// fixed words too (see HelperRemarkUtil). What it does is shown to the room and never kept: the room keeps it at home,
-// so an admin moving it moves its home. People are shown it is an AI (see NpcGameObject). A single-player room's
-// helpers are played by the browser, which asks here for their answers, their chats and their remarks (see
-// answerAlone, smallTalkAlone, remarkAlone).
+// and stands still for a person typing it a line. What it does is shown to the room and never kept: the room keeps it
+// at home, so an admin moving it moves its home. People are shown it is an AI (see NpcGameObject). A single-player
+// room's helpers are played by the browser, which asks here for their answers (see answerAlone).
 
 export const TICK_MS = 1000;
 const NPC_TYPE_INDEX = ObjectTypeConfigMap.getIndexByType("Npc");
 const UP: Vec3 = {x: 0, y: 1, z: 0};
 // A person's lines are let go if still unanswered this long after they paused, by when they have likely moved on.
 const UNANSWERED_LINES_TTL_MS = MINUTE_IN_MS;
-// Someone it can't answer is told why, and told again at most this often while they keep talking to it, so that it
-// neither seems to ignore them nor says the same thing to every line.
+// Someone it can't answer is told why, and in full again at most this often while they keep talking to it, a shorter
+// word meanwhile, so that it neither seems to ignore them nor says the same thing to every line.
 export const REFUSAL_RETOLD_AFTER_MS = 2 * MINUTE_IN_MS;
 const USAGE_LOG_INTERVAL_MS = HOUR_IN_MS;
 const FAILURE_LOG_INTERVAL_MS = MINUTE_IN_MS;
@@ -101,10 +97,16 @@ export const TASK_WORDS: {[kind: ChatTaskKind]: string} = {
 
 const NOBODY = {helper: undefined, pet: undefined};
 
-const REFUSAL_LINES: {[refusal in HelperChatRefusal]: string} = {
+export const REFUSAL_LINES: {[refusal in HelperChatRefusal]: string} = {
     noModel: "Sorry, I can only say hello for now. Have fun exploring!",
     dayLimit: "I've talked a lot today and need a rest. Explore away, and come back tomorrow!",
     hourlyLimit: "Let's take a little break. Try exploring, and talk to me again later!",
+};
+// What each is told instead, having been told so lately (see REFUSAL_RETOLD_AFTER_MS).
+export const REFUSAL_AGAIN_LINES: {[refusal in HelperChatRefusal]: string} = {
+    noModel: "Hello again! That's still all I can say for now.",
+    dayLimit: "I'm still resting. See you tomorrow!",
+    hourlyLimit: "I'm still on my break. Talk to me a little later!",
 };
 
 // By room and object id.
@@ -162,8 +164,6 @@ const HelperAgentUtil =
                 answerSpeakers(helper, now);
             }
             waitOnTypists(now);
-            startSmallTalks(now);
-            startSights(now);
             for (const helper of helpers.values())
                 HelperBehaviorUtil.beat(helper, surroundingsOf(helper), now, helper.linesByUserID.size > 0);
             for (const helper of helpers.values())
@@ -199,10 +199,10 @@ const HelperAgentUtil =
     },
     // A line someone said, as SocketsServer dispatched it (see UserSignalDispatchUtil), for whichever helper or pet it
     // is for (see HelperBehaviorUtil.pickListener), or else for the helper it is for once they come near one (see
-    // hearLateLines).
+    // hearLateLines); but one said to another player (see FacedPlayerUtil) is for no helper or pet, then or later.
     // Only a player's own lines come here: what a helper says goes to its room directly (see send), so helpers never
-    // hear one another, and two near each other chat only in fixed words (see startSmallTalks), never at the key's
-    // expense. A ghost isn't heard while it is one, since an answer would show everyone it is there.
+    // hear one another, nor answer one another at the key's expense. A ghost isn't heard while it is one, since an
+    // answer would show everyone it is there; nor is a fake player (see FakePlayerUtil), whose chatter nobody means.
     hear: (userID: string, signal: SetObjectMetadataSignal): void =>
     {
         const player = ServerUserManager.getPlayerObject(userID);
@@ -211,7 +211,7 @@ const HelperAgentUtil =
             return;
         state.unheardLines.delete(userID);
         const text = signal.metadataValue.trim();
-        if (text.length == 0)
+        if (text.length == 0 || isFacingPlayer(userID))
             return;
         // A line is for one listener: a helper, or else a pet of the room (see PetChatUtil), which answers it instead.
         const {helper, pet} = findListener(userID, text);
@@ -262,12 +262,12 @@ const HelperAgentUtil =
             letGo(helper, Date.now());
     },
     // What a single-player room's helper, which the browser plays, answers its user's line (see SinglePlayerHelperUtil),
-    // in the character its NPC has: the answer, why there is none, or nothing ("") when it has said so lately, when no
-    // answer could be had, or when nothing of the ask is right (the user isn't in a mode that plays NPCs, or that
-    // character isn't played). With it, what the answer has the helper do, about one of the things the browser says are
-    // around it, by its place among them (see ChatSceneUtil.toTask): the room is the browser's alone. The NPC as the
-    // browser has it: who put it there, its look and its BehaviorPrefs as its metadata stores them, each untold if not
-    // given.
+    // in the character its NPC has: the answer, why there is none, or nothing ("") when no answer could be had, which
+    // the browser has a word of its own for, or when nothing of the ask is right (the user isn't in a mode that plays
+    // NPCs, or that character isn't played). With it, what the answer has the helper do, about one of the things the
+    // browser says are around it, by its place among them (see ChatSceneUtil.toTask): the room is the browser's alone.
+    // The NPC as the browser has it: who put it there, its look and its BehaviorPrefs as its metadata stores them, each
+    // untold if not given.
     answerAlone: async (userID: string, npc: {objectId: string, name: string, personality: string, placedBy?: string,
         look?: string, prefs?: string}, text: string,
         around: {subjects: ChatSceneSubject[], walksOff: boolean, doing: ChatTaskKind | undefined}):
@@ -300,30 +300,6 @@ const HelperAgentUtil =
         ChatMemoryUtil.apply(memory, reply.edits, Date.now());
         return {reply: reply.speech, task: reply.action};
     },
-    // What two of a single-player room's helpers, which the browser plays, say to each other as they chat (see
-    // SinglePlayerHelperUtil), as two in a multiplayer room would: each line by its speaker's place among them, and none
-    // when nothing of the ask is right (the user isn't in a mode that plays NPCs, or either character isn't played).
-    smallTalkAlone: (userID: string, npcs: {name: string, personality: string}[]): {by: number, text: string}[] =>
-    {
-        const ctx = ServerUserManager.getSocketUserContext(userID);
-        if (ctx == undefined || !SinglePlayerModeConfigMap[ctx.singlePlayerMode]?.playsNpcs)
-            return [];
-        return HelperSmallTalkUtil.compose(npcs.map(npc => ({
-            name: LabelTextUtil.isShortName(npc.name) ? LabelTextUtil.toName(npc.name) : "",
-            personality: NpcPersonalityMap.read(npc.personality)})));
-    },
-    // Which of the things a single-player room's helper, which the browser plays, could go and look at it does, and what
-    // it says of it (see SinglePlayerHelperUtil), as one in a multiplayer room would: by the thing's place among them,
-    // and none when nothing of the ask is right (the user isn't in a mode that plays NPCs) or it can say nothing.
-    remarkAlone: (userID: string, npc: {objectId: string, personality: string}, things: HelperRemarkSubject[]):
-        {index: number, text: string} | undefined =>
-    {
-        const ctx = ServerUserManager.getSocketUserContext(userID);
-        if (ctx == undefined || !SinglePlayerModeConfigMap[ctx.singlePlayerMode]?.playsNpcs)
-            return undefined;
-        return HelperRemarkUtil.pick({objectId: npc.objectId, personality: NpcPersonalityMap.read(npc.personality)},
-            things);
-    },
     // What one sent a room is to be told of its helpers besides, right after it (see catchUpOn): a user who comes into the
     // room (see tellNewcomer), or an agent's camera.
     getCatchUpSignals: (roomID: string): {signalType: string, signal: EncodableData}[] =>
@@ -352,7 +328,6 @@ const HelperAgentUtil =
         {
             if (helper.roomID != roomID)
                 continue;
-            HelperBehaviorUtil.endSmallTalk(helper);
             const obj = room?.objectById[helper.objectId];
             if (obj != undefined && obj.objectTypeIndex == NPC_TYPE_INDEX && HelperBehaviorUtil.isPlayed(obj))
                 Object.assign(helper, HelperBehaviorUtil.create(obj, now));
@@ -369,22 +344,18 @@ const HelperAgentUtil =
             return {name: pet.name, isPet: true};
         return (helper == undefined) ? undefined : {name: helper.name || "a guide", isPet: false};
     },
-    // The helpers in a room as they are shown, for what agents see (see AgentToolUtil.look), with the helper each is
-    // chatting with, if it is, and the person it stands waiting on as they type it a line, if it is, by name, the
-    // thing it stands looking at, if it is, by id, and what an answer of its own has set it about, if anything, in
-    // words.
+    // The helpers in a room as they are shown, for what agents see (see AgentToolUtil.look), with the person each
+    // stands waiting on as they type it a line, if it is, by name, and what an answer of its own has set it about, if
+    // anything, in words.
     getHelpers: (roomID: string): {objectId: string, name: string, at: Vec3, saying: string, thinking: boolean,
-        chattingWith: string | undefined, waitingFor: string | undefined, lookingAt: string | undefined,
-        doing: string | undefined}[] =>
+        waitingFor: string | undefined, doing: string | undefined}[] =>
     {
         const names = ServerRoomManager.roomRuntimeMemories[roomID]?.participantUserNameByID ?? {};
         return [...helpers.values()].filter(helper => helper.roomID == roomID).map(helper => {
-            const partner = HelperBehaviorUtil.getSmallTalkPartner(helper);
             const task = HelperBehaviorUtil.getTask(helper);
             return {objectId: helper.objectId, name: helper.name, at: {...helper.at}, saying: helper.saying,
-                thinking: helper.thinking, chattingWith: (partner == undefined) ? undefined : (partner.name || "a guide"),
+                thinking: helper.thinking,
                 waitingFor: (helper.waitingFor == undefined) ? undefined : names[helper.waitingFor],
-                lookingAt: HelperBehaviorUtil.getLookedAt(helper),
                 doing: (task == undefined) ? undefined
                     : TASK_WORDS[task.kind]?.replace("{who}", names[task.userID] ?? "someone")};
         });
@@ -392,17 +363,21 @@ const HelperAgentUtil =
 }
 
 // Who in the user's room a line of theirs is for (see HelperBehaviorUtil.pickListener), or, as they type one, waits on
-// them (see HelperBehaviorUtil.pickWaitedOn): a helper, or a pet, or nobody. A ghost isn't heard. A player's transform
-// points behind it (see SpawnHotspotUtil), so it faces the other way. The pet that stands waiting on them as they type it
-// (see waitOnTypists) is told apart, while its last telling still keeps it.
+// them (see HelperBehaviorUtil.pickWaitedOn): a helper, or a pet, or nobody. A ghost isn't heard, nor is someone facing
+// another player, whom they talk with instead. A player's transform points behind it (see SpawnHotspotUtil), so it faces
+// the other way. The pet that stands waiting on them as they type it (see waitOnTypists) is told apart, while its last
+// telling still keeps it.
 function findListener(userID: string, text: string, typing: boolean = false):
     {helper: HelperState | undefined, pet: PetListener | undefined}
 {
     const player = ServerUserManager.getPlayerObject(userID);
     const roomID = ServerRoomManager.currentRoomIDByUserID[userID];
     const room = ServerRoomManager.roomRuntimeMemories[roomID]?.room;
-    if (player == undefined || room == undefined || AdminPrefsUtil.isGhost(player))
+    if (player == undefined || room == undefined || AdminPrefsUtil.isGhost(player) || FakePlayerUtil.isFakePlayer(userID)
+        || isFacingPlayer(userID))
+    {
         return NOBODY;
+    }
     const facing = Vector3DUtil.scale(player.transform.dir, -1);
     const waiting = state.waitingPets.get(userID);
     const waitingPetId = (waiting != undefined && Date.now() - waiting.toldAt <= PET_TYPING_WAIT_MS)
@@ -411,6 +386,15 @@ function findListener(userID: string, text: string, typing: boolean = false):
     const pets = PetListenerUtil.find(room, text, player.transform.pos, facing, waitingPetId);
     return typing ? HelperBehaviorUtil.pickWaitedOn(inRoom, userID, player.transform.pos, facing, pets)
         : HelperBehaviorUtil.pickListener(inRoom, text, player.transform.pos, facing, pets);
+}
+
+// Whether a user has another player right in front of them, whom what they type and say is for (see FacedPlayerUtil).
+function isFacingPlayer(userID: string): boolean
+{
+    const player = ServerUserManager.getPlayerObject(userID);
+    const room = ServerRoomManager.roomRuntimeMemories[ServerRoomManager.currentRoomIDByUserID[userID]]?.room;
+    return player != undefined && room != undefined
+        && FacedPlayerUtil.find(room.objectById, player.objectId) != undefined;
 }
 
 // Its room as its behavior asks of it: shown to the room, whose players are the people about, ghosts aside. One
@@ -435,7 +419,10 @@ function surroundingsOf(helper: HelperState): HelperSurroundings
         isHeld: () => helper.heldBy.size > 0,
         showAt: () => showAt(helper),
         showFacing: () => send(helper, "setObjectMetadataSignal", facingSignal(helper)),
-        showSaying: () => send(helper, "setObjectMetadataSignal", speechSignal(helper, helper.saying)),
+        showSaying: () => {
+            send(helper, "setObjectMetadataSignal", answerSignal(helper));
+            send(helper, "setObjectMetadataSignal", speechSignal(helper, helper.saying));
+        },
         showThinking: () => send(helper, "setObjectMetadataSignal", thinkingSignal(helper)),
     };
 }
@@ -470,17 +457,15 @@ function findHelpers(now: number): void
             HelperBehaviorUtil.standAtHome(helper, surroundings);
             HelperBehaviorUtil.fallSilent(helper, surroundings);
         }
-        HelperBehaviorUtil.endSmallTalk(helper);
         helpers.delete(key);
     }
 }
 
 // The helper a line someone is typing would be for, if they said it now, stands waiting on them meanwhile, while they
 // face it (see findListener), the first of several typing to it; every other waits on nobody. A pet it would be for is
-// told so instead (see PetChatUtil), each time, since a telling keeps it only a moment; and from its first telling it is
-// the one their line is for, while they still face it and it still hears them, whoever else comes in front of them
-// meanwhile. A player that has left, or arrived anew, is typing no longer, until its user's next word (see
-// PlayerActivityUtil).
+// told so instead (see PetChatUtil), each time, since a telling keeps it only a moment; and from its first telling it
+// keeps their line against anyone else as good as faced, while it still hears them. A player that has left, or arrived
+// anew, is typing no longer, until its user's next word (see PlayerActivityUtil).
 function waitOnTypists(now: number): void
 {
     const typistOf = new Map<HelperState, string>();
@@ -558,46 +543,6 @@ function keepToAnswer(helper: HelperState, ctx: UserContext, text: string, now: 
     pending.lastAt = now;
     helper.linesByUserID.set(userID, pending);
     HelperBehaviorUtil.hear(helper, surroundingsOf(helper), userID, now);
-}
-
-// Helpers near each other chat now and then, in fixed words (see HelperSmallTalkUtil): only while someone is in their
-// room to see it, and never one held. One with someone to greet or answer has talked with them too lately to.
-function startSmallTalks(now: number): void
-{
-    const byRoomID = new Map<string, HelperState[]>();
-    for (const helper of helpers.values())
-        byRoomID.set(helper.roomID, [...(byRoomID.get(helper.roomID) ?? []), helper]);
-    for (const [roomID, inRoom] of byRoomID)
-    {
-        const free = inRoom.filter(helper => helper.heldBy.size == 0);
-        if (free.length < 2 || surroundingsOf(free[0]).getPeople().length == 0)
-            continue;
-        const pair = HelperBehaviorUtil.findSmallTalkPair(free,
-            ServerRoomManager.roomRuntimeMemories[roomID].room.voxelGrid.voxels, now);
-        if (pair != undefined)
-        {
-            HelperBehaviorUtil.startSmallTalk(pair, HelperSmallTalkUtil.compose(pair.map(helper =>
-                ({name: helper.name, personality: helper.prefs.personality}))), now);
-        }
-    }
-}
-
-// Helpers go and look at things near them now and then, and say what they think of each in fixed words (see
-// HelperRemarkUtil): only while someone is in their room to see it, and never one held (see
-// HelperBehaviorUtil.isDueForSight).
-function startSights(now: number): void
-{
-    for (const helper of helpers.values())
-    {
-        const surroundings = surroundingsOf(helper);
-        if (!HelperBehaviorUtil.isDueForSight(helper, surroundings, now))
-            continue;
-        const sights = HelperBehaviorUtil.findSights(helper, surroundings);
-        const remark = HelperRemarkUtil.pick({objectId: helper.objectId, personality: helper.prefs.personality},
-            sights.map(sight => sight.subject));
-        HelperBehaviorUtil.startSight(helper, surroundings, (remark == undefined) ? undefined : sights[remark.index],
-            remark?.text ?? "", now);
-    }
 }
 
 function newHelper(roomID: string, obj: AddObjectSignal, now: number): HelperState
@@ -737,11 +682,8 @@ async function answer(helper: HelperState, userID: string, pending: HelperPendin
     const refusalLine = await getRefusalLine(userID, pending.isAgent);
     if (refusalLine != undefined)
     {
-        if (refusalLine.length > 0)
-        {
-            HelperBehaviorUtil.meet(helper, surroundingsOf(helper), userID, Date.now());
-            HelperBehaviorUtil.sayAnswer(helper, refusalLine, [userID], Date.now());
-        }
+        HelperBehaviorUtil.meet(helper, surroundingsOf(helper), userID, Date.now());
+        HelperBehaviorUtil.sayAnswer(helper, refusalLine, [userID], Date.now());
         return;
     }
     // As things stand now: they may have been told how to play while their lines waited.
@@ -760,8 +702,14 @@ async function answer(helper: HelperState, userID: string, pending: HelperPendin
             staysInRoom: true, goesWithAnother: false, asker: ChatVisitorUtil.getAsker(userID)}, doing?.kind,
             doing?.userID == userID),
         ctx?.user.userName);
-    if (reply == undefined || !helpers.has(`${helper.roomID}/${helper.objectId}`))
+    if (!helpers.has(`${helper.roomID}/${helper.objectId}`))
         return;
+    if (reply == undefined)
+    {
+        HelperBehaviorUtil.meet(helper, surroundingsOf(helper), userID, Date.now());
+        HelperBehaviorUtil.sayAnswer(helper, LOST_ANSWER_LINE, [userID], Date.now());
+        return;
+    }
     ChatMemoryUtil.apply(memory, reply.edits, Date.now());
     const action = reply.action;
     const task = (action == undefined) ? undefined : ChatSceneUtil.toTask(action.kind, action.index, action.remark, scene);
@@ -802,8 +750,8 @@ function observe(helper: HelperState, userID: string): ChatSceneEntry[]
             .filter(other => other.roomID == helper.roomID).map(other => [other.objectId, other.at]))});
 }
 
-// Why no reply can be paid for this one now, as they are told, or "" when they have been told lately; undefined if one
-// can.
+// Why no reply can be paid for this one now, as they are told: in full, or in a shorter word when they have been told
+// lately; undefined if one can.
 async function getRefusalLine(userID: string, isAgent: boolean): Promise<string | undefined>
 {
     const refusal = await HelperChatUtil.getRefusal(userID, isAgent);
@@ -811,7 +759,7 @@ async function getRefusalLine(userID: string, isAgent: boolean): Promise<string 
         return undefined;
     const toldKey = `${userID} ${refusal}`;
     if (Date.now() - (state.refusalToldAt.get(toldKey) ?? -Infinity) < REFUSAL_RETOLD_AFTER_MS)
-        return "";
+        return REFUSAL_AGAIN_LINES[refusal];
     state.refusalToldAt.set(toldKey, Date.now());
     return REFUSAL_LINES[refusal];
 }
@@ -852,6 +800,14 @@ function facingSignal(helper: HelperState): SetObjectMetadataSignal
 function speechSignal(helper: HelperState, text: string): SetObjectMetadataSignal
 {
     return new SetObjectMetadataSignal(helper.roomID, helper.objectId, ObjectMetadataKeyEnumMap.SentMessage, text);
+}
+
+// Whose line its words answer, by their player's object; "" for nobody's.
+function answerSignal(helper: HelperState): SetObjectMetadataSignal
+{
+    const answered = (helper.sayingTo.length > 0) ? ServerUserManager.getPlayerObject(helper.sayingTo) : undefined;
+    return new SetObjectMetadataSignal(helper.roomID, helper.objectId, ObjectMetadataKeyEnumMap.AnswerTo,
+        answered?.objectId ?? "");
 }
 
 function thinkingSignal(helper: HelperState): SetObjectMetadataSignal

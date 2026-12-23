@@ -10,6 +10,7 @@ import { DoorTypeEnumMap } from "../types/doorType";
 import LampObjectTypeConfig from "../types/objectTypeConfig/lampObjectTypeConfig";
 import FanObjectTypeConfig from "../types/objectTypeConfig/fanObjectTypeConfig";
 import MirrorObjectTypeConfig from "../types/objectTypeConfig/mirrorObjectTypeConfig";
+import ZoneRentObjectTypeConfig from "../types/objectTypeConfig/zoneRentObjectTypeConfig";
 import LabelTextUtil from "../util/labelTextUtil";
 import MessageLinkUtil from "../util/messageLinkUtil";
 import AdminPrefsUtil from "../util/adminPrefsUtil";
@@ -125,6 +126,11 @@ const entries: {[key: number]: ObjectMetadataEntry} = {
         preprocessingMethod: (rawValue: string) => NpcFacingUtil.canonicalize(rawValue),
         canUserSet: (_user: User) => false,
     },
+    // Likewise.
+    [ObjectMetadataKeyEnumMap.AnswerTo]: {
+        preprocessingMethod: (rawValue: string) => StringUtil.truncateByCodePoints(rawValue, DOCUMENT_ID_MAX_LENGTH),
+        canUserSet: (_user: User) => false,
+    },
     // A player's own user's to set (see PlayerObjectTypeConfig), and no user's on a helper (see NpcObjectTypeConfig).
     [ObjectMetadataKeyEnumMap.Activity]: {
         preprocessingMethod: (rawValue: string) => SpeakerActivityUtil.canonicalize(rawValue),
@@ -159,6 +165,10 @@ const entries: {[key: number]: ObjectMetadataEntry} = {
     // Set in two parts as well, of which a user may set the terms alone (see ZoneRentStateUtil.merge).
     [ObjectMetadataKeyEnumMap.ZoneRent]: {
         preprocessingMethod: (rawValue: string, currentValue?: string) => ZoneRentStateUtil.merge(rawValue, currentValue),
+    },
+    // Round-tripped as LightProperties is, through ZoneRentObjectTypeConfig's util.
+    [ObjectMetadataKeyEnumMap.ZoneRentColors]: {
+        preprocessingMethod: (rawValue: string) => ZoneRentObjectTypeConfig.util.canonicalizeColors(rawValue),
     },
 };
 

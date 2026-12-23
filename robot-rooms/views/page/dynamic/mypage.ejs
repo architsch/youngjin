@@ -46,6 +46,31 @@
 <%_ if (isStaticPage) { _%>
     <h1>Server Not Available</h1>
 <%_ } else if (userString) { _%>
+    <%_ /* Someone kicked out who goes back is shown the page that said so again (kickedOut.ejs), before any of the game has
+          loaded. A visit of their own accord forgets it: whether they may come in is then the server's to say. A game
+          page the browser kept whole is caught as it is shown, ahead of its own reload (see client.ts). */ _%>
+    <script type="text/javascript">
+        (function() {
+            function returnToKickedOutPage() {
+                var page = null;
+                try { page = sessionStorage.getItem("kickedOutPage"); } catch (err) {}
+                if (page == null)
+                    return false;
+                window.stop();
+                window.location.replace(page);
+                return true;
+            }
+            var visit = performance.getEntriesByType("navigation")[0];
+            if (visit && (visit.type == "back_forward" || visit.type == "reload"))
+                returnToKickedOutPage();
+            else
+                try { sessionStorage.removeItem("kickedOutPage"); } catch (err) {}
+            window.addEventListener("pageshow", function(event) {
+                if (event.persisted && returnToKickedOutPage())
+                    event.stopImmediatePropagation();
+            });
+        })();
+    </script>
     <div id="gameCanvasRoot" class="fixed w-full h-full overflow-hidden font-mono pointer-events-auto"></div>
     <div id="overlayCanvasRoot" class="fixed w-full h-full overflow-hidden font-mono pointer-events-none"></div>
     <div id="uiRoot" class="fixed w-full h-full overflow-hidden font-mono pointer-events-none select-none"></div>

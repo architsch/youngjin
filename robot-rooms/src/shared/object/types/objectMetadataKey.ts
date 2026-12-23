@@ -77,4 +77,10 @@ export const ObjectMetadataKeyEnumMap: Record<string, number> =
     // A rent kiosk's home: the name of its restricted zones and its monthly fee, as an admin sets them, and who rents it
     // until when, which the server alone writes (see ZoneRentStateUtil).
     ZoneRent: 31,
+    // Whose line the words a helper now says answer, by their player's object ("" for any other words): told as it is
+    // played, never kept. No signal may set it.
+    AnswerTo: 32,
+    // The colors a rent kiosk glows in, while nobody rents its home and while somebody does, one quantized character
+    // each (see ZoneRentObjectTypeConfig), always read and written together.
+    ZoneRentColors: 33,
 }

@@ -1,0 +1,92 @@
+import pictureManifest from "../../../../../public/app/assets/pictures/manifest.json";
+import ColorUtil from "../../../shared/math/util/colorUtil";
+import ChatThingSubject from "../../../shared/object/types/chatThingSubject";
+import LabelTextUtil from "../../../shared/object/util/labelTextUtil";
+import { LIGHT_COLOR_PALETTE_NAME } from "../../../shared/system/sharedConstants";
+import { UNSPOKEN_KEYWORDS } from "../data/petThemes";
+import ChatThing from "../types/chatThing";
+
+// The pictures canvases and props show, as the picture map's manifest has them (see image_map.md), bundled with the
+// server: each one's title and who made it. The maker's own pictures are credited to OWN_AUTHOR. Those showing
+// something never spoken of (see UNSPOKEN_KEYWORDS) are left out, so that none is named.
+const PICTURES = new Map((pictureManifest.images as {path: string, author: string, title: string, keywords?: string,
+    disabled?: boolean}[]).filter(picture => !picture.disabled && !(picture.keywords ?? "").split(",")
+    .some(keyword => UNSPOKEN_KEYWORDS.includes(keyword.trim()))).map(picture => [picture.path, picture]));
+export const OWN_AUTHOR = "thingspool";
+// A light's color by its hue, in degrees up to each bound, and past the last the first again; white when hardly
+// colored, pale when only a little.
+export const HUE_COLORS: {upTo: number, name: string}[] = [{upTo: 15, name: "red"}, {upTo: 45, name: "orange"},
+    {upTo: 70, name: "yellow"}, {upTo: 165, name: "green"}, {upTo: 255, name: "blue"}, {upTo: 285, name: "purple"},
+    {upTo: 345, name: "pink"}];
+export const WHITE_SATURATION = 0.15;
+export const PALE_SATURATION = 0.45;
+// The words on a sign or a door's plate, said only when this short and plain.
+export const SAYABLE_TEXT_MAX_LENGTH = 24;
+const PLAIN_TEXT = /^[\p{L}\p{N} ,.!?&-]+$/u;
+// Words a thing's name keeps as they are in the middle of a sentence: names of peoples, places and brands.
+export const PROPER_WORDS: string[] = ["Japanese", "Mexican", "Italian", "Chinese", "Macintosh"];
+
+// The things placed in a room by name, as a helper or a pet is told of what is around it (see ChatSceneWordsUtil).
+const ChatThingUtil =
+{
+    // A thing's sort and name, if it has a name to be told by: a picture the manifest has, a lamp, a fan, a cannon, a
+    // door, a mirror or a sign (a home's too, at the kiosk it is rented at).
+    describe: (subject: ChatThingSubject): ChatThing | undefined =>
+    {
+        const picture = (subject.picture == undefined) ? undefined : PICTURES.get(subject.picture);
+        if (subject.objectType == "Canvas" && picture != undefined)
+        {
+            return (picture.author == OWN_AUTHOR) ? {kind: "photo", name: `the photo '${picture.title}'`}
+                : {kind: "art", name: `'${picture.title}' by ${picture.author}`};
+        }
+        if (subject.objectType == "Prop" && picture != undefined)
+            return {kind: "object", name: `the ${toMidSentence(withoutHalf(picture.title))}`};
+        if (subject.objectType == "Lamp")
+            return {kind: "lamp", name: `the ${nameLightColor(subject.color ?? 0)} lamp`};
+        // A sign by its words, and a door by those on its plate, when they are short and plain enough to say.
+        const text = LabelTextUtil.toName(subject.text ?? "");
+        const words = (text.length > 0 && text.length <= SAYABLE_TEXT_MAX_LENGTH && PLAIN_TEXT.test(text))
+            ? `'${text}' ` : "";
+        if (subject.objectType == "Label")
+            return {kind: "sign", name: `the ${words}sign`};
+        if (subject.objectType == "ZoneRent")
+            return {kind: "sign", name: `the ${words || "home "}sign`};
+        if (subject.objectType == "Door")
+            return {kind: "door", name: `the ${words}door`};
+        if (subject.objectType == "Fan")
+            return {kind: "fan", name: "the fan"};
+        if (subject.objectType == "Cannon")
+            return {kind: "cannon", name: "the cannon"};
+        return (subject.objectType == "Mirror") ? {kind: "mirror", name: "the mirror"} : undefined;
+    },
+}
+
+// A picture's title as said in the middle of a sentence: in lower case, but for names (see PROPER_WORDS) and words
+// written in capitals (TV).
+function toMidSentence(title: string): string
+{
+    return title.replace(/[A-Za-z][A-Za-z']*/g, word =>
+        (PROPER_WORDS.includes(word) || !/^[A-Z][a-z']*$/.test(word)) ? word : word.toLowerCase());
+}
+
+// A title without the half of a thing it shows, one picture of two ("Wide TV First Half").
+function withoutHalf(title: string): string
+{
+    return title.replace(/,?\s+(upper|lower|first|second|left|right)\s+half$/i, "");
+}
+
+// A light's color as said ("pale blue"), by its hue (see HUE_COLORS).
+function nameLightColor(index: number): string
+{
+    const {x: r, y: g, z: b} = ColorUtil.paletteIndexToRGB(LIGHT_COLOR_PALETTE_NAME, index);
+    const max = Math.max(r, g, b);
+    const range = max - Math.min(r, g, b);
+    const saturation = (max == 0) ? 0 : range / max;
+    if (saturation < WHITE_SATURATION)
+        return "white";
+    const sector = (max == r) ? ((g - b) / range + 6) % 6 : (max == g) ? (b - r) / range + 2 : (r - g) / range + 4;
+    const {name} = HUE_COLORS.find(({upTo}) => 60 * sector < upTo) ?? HUE_COLORS[0];
+    return (saturation < PALE_SATURATION) ? `pale ${name}` : name;
+}
+
+export default ChatThingUtil;

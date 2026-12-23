@@ -17,7 +17,7 @@ Reference: @src/server/sockets/socketsServer.ts , @src/client/networking/client/
 5. The client opens a socket, and the cookie is sent with it. A pre-connection check rejects bot User-Agents. The auth middleware verifies the token and attaches the user to the socket.
 6. The server registers the user, joins them to a room and tells the client which room.
 
-While an admin has the game closed (see [user_state_management.md](user_state_management.md#closing-the-game-for-maintenance)), steps 3 and 5 let only admins through: a visitor is sent to the waiting page, an API call is refused, and no guest is created.
+While an admin has the game closed (see [user_state_management.md](user_state_management.md#closing-the-game-for-maintenance)), steps 3 and 5 let only admins through: a visitor is sent to the waiting page, an API call is refused, and no guest is created. The same steps turn away whoever an admin has kicked out or blacklisted (see [user_state_management.md](user_state_management.md#kicking-out-and-the-blacklist)).
 
 AI agents use neither cookie nor socket: each request to the MCP endpoint carries the agent's key (see [agents.md](agents.md)). An agent's camera page identifies nobody: it is served without a session, and its socket carries the camera link's token instead of the cookie, which ties it to the agent watched rather than to a user (see [agents.md](agents.md#the-camera)).
 

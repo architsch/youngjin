@@ -17,7 +17,9 @@ import ChatSceneWordsUtil, { CHAT_SCENE_FAR, CHAT_SCENE_NEARNESS, KEEPS_POST_NOT
     STAYS_IN_ROOM_NOTE, THROUGH_DOOR_WITH_OWNER } from "../../../src/server/agent/util/chatSceneWordsUtil";
 import ChatAsker from "../../../src/server/agent/types/chatAsker";
 import { CHAT_ROOM_KINDS, ChatRoomKind } from "../../../src/server/agent/types/chatRoomKind";
-import HelperRemarkUtil from "../../../src/server/agent/util/helperRemarkUtil";
+import ChatThingUtil, { HUE_COLORS, OWN_AUTHOR, PALE_SATURATION, PROPER_WORDS, SAYABLE_TEXT_MAX_LENGTH,
+    WHITE_SATURATION } from "../../../src/server/agent/util/chatThingUtil";
+import { UNSPOKEN_KEYWORDS } from "../../../src/server/agent/data/petThemes";
 import HubRoomUtil from "../../../src/server/room/util/hubRoomUtil";
 import Room from "../../../src/shared/room/types/room";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
@@ -30,7 +32,9 @@ import ChatSceneSubject from "../../../src/shared/object/types/chatSceneSubject"
 import { ChatTaskKind, ChatTaskKindEnumMap } from "../../../src/shared/object/types/chatTaskKind";
 import { NpcPersonality } from "../../../src/shared/object/types/npcPersonality";
 import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
+import { CANVAS_IMAGE_SUBFOLDER } from "../../../src/shared/object/types/objectTypeConfig/canvasObjectTypeConfig";
 import LampObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/lampObjectTypeConfig";
+import { PROP_IMAGE_SUBFOLDER } from "../../../src/shared/object/types/objectTypeConfig/propObjectTypeConfig";
 import { PLAYER_HEIGHT } from "../../../src/shared/object/types/objectTypeConfig/playerObjectTypeConfig";
 import ObjectGroup from "../../../src/shared/object/types/objectGroup";
 import ObjectTransform from "../../../src/shared/object/types/objectTransform";
@@ -42,8 +46,9 @@ import PetIdentityUtil from "../../../src/shared/object/util/petIdentityUtil";
 import PetShownStateUtil from "../../../src/shared/object/util/petShownStateUtil";
 import EncodableByteString from "../../../src/shared/networking/types/encodableByteString";
 import Vec3 from "../../../src/shared/math/types/vec3";
-import { COLLISION_LAYER_HEIGHT, HUB_ROOM_ID_KEYWORD, MAX_ROOM_X, NUM_COLLISION_LAYERS, NUM_VOXEL_COLS,
-    STOREY_FLOOR_COLLISION_LAYER, TUTORIAL_SINGLE_PLAYER_MODE,
+import ColorUtil from "../../../src/shared/math/util/colorUtil";
+import { COLLISION_LAYER_HEIGHT, HUB_ROOM_ID_KEYWORD, LIGHT_COLOR_PALETTE_NAME, MAX_ROOM_X, NUM_COLLISION_LAYERS,
+    NUM_VOXEL_COLS, STOREY_FLOOR_COLLISION_LAYER, TUTORIAL_SINGLE_PLAYER_MODE,
     VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
 import Voxel from "../../../src/shared/voxel/types/voxel";
 import VoxelGrid from "../../../src/shared/voxel/types/voxelGrid";
@@ -54,12 +59,13 @@ import { addHomeZone, makeKiosk } from "../helpers/home";
 const M = ObjectMetadataKeyEnumMap;
 const K = ChatTaskKindEnumMap;
 const TOP_LAYER = NUM_COLLISION_LAYERS - 1;
-// A painting of the picture map's manifest that a remark could name, if it has one now (which pictures are enabled is
-// the author's call); where only a picture's being there matters, any path does.
-const MANIFEST: {images: {path: string}[]} = JSON.parse(fs.readFileSync(path.resolve(__dirname,
+// A painting of the picture map's manifest that has a name to be told by, if it has one now (which pictures are enabled
+// is the author's call); where only a picture's being there matters, any path does.
+const MANIFEST: {images: {path: string, author: string, title: string, keywords?: string,
+    disabled?: boolean}[]} = JSON.parse(fs.readFileSync(path.resolve(__dirname,
     "../../../../public/app/assets/pictures/manifest.json"), "utf8"));
 const NAMED_PAINTING = MANIFEST.images.map(image => image.path)
-    .find(picture => HelperRemarkUtil.describe({objectType: "Canvas", picture})?.kind == "art");
+    .find(picture => ChatThingUtil.describe({objectType: "Canvas", picture})?.kind == "art");
 const PAINTING = NAMED_PAINTING ?? "1/1";
 
 // A room with nothing in it: every voxel open, the room's own floor under all of them.
@@ -752,22 +758,22 @@ describe("the words a reply is told where it is and what is around it in", () =>
             subject({objectType: "Place", place: "open"}), subject({objectType: "Lamp", color: 0})];
         const lines = numberedLines(tell(around));
         expect(lines.map(line => line.slice(0, line.indexOf(".")))).toEqual(["1", "2", "3", "4"]);
-        expect(lines[0]).toContain(HelperRemarkUtil.describe(around[0])!.name);
+        expect(lines[0]).toContain(ChatThingUtil.describe(around[0])!.name);
         expect(lines[1]).toContain("Husky");
-        expect(lines[3]).toContain(HelperRemarkUtil.describe(around[3])!.name);
+        expect(lines[3]).toContain(ChatThingUtil.describe(around[3])!.name);
     });
 
-    it.skipIf(NAMED_PAINTING == undefined)("names a painting as a remark on it would", () => {
-        const painting = HelperRemarkUtil.describe({objectType: "Canvas", picture: PAINTING})!;
+    it.skipIf(NAMED_PAINTING == undefined)("names a painting by the name it is told by", () => {
+        const painting = ChatThingUtil.describe({objectType: "Canvas", picture: PAINTING})!;
         expect(lineOf({objectType: "Canvas", picture: PAINTING})).toContain(painting.name);
     });
 
-    it("names a thing as a remark on it would, and one no remark could name by what it is", () => {
+    it("names a thing by the name it is told by, and one that has none by what it is", () => {
         expect(lineOf({objectType: "Label", text: "Welcome"}))
-            .toContain(HelperRemarkUtil.describe({objectType: "Label", text: "Welcome"})!.name);
+            .toContain(ChatThingUtil.describe({objectType: "Label", text: "Welcome"})!.name);
 
         const unknown = "1/no-such-picture";
-        expect(HelperRemarkUtil.describe({objectType: "Canvas", picture: unknown})).toBeUndefined();
+        expect(ChatThingUtil.describe({objectType: "Canvas", picture: unknown})).toBeUndefined();
         for (const objectType of ["Canvas", "Prop"])
         {
             const line = lineOf({objectType, picture: unknown});
@@ -1100,7 +1106,7 @@ describe("the words a reply is told where it is and what is around it in", () =>
             const around = [subject({objectType: "Door", text: "Guests", leadsTo: GUEST_HUB_ID}), SOMEONES_HOME,
                 subject({objectType: "ZoneRent", tie: "yourHumansHome"}), door,
                 {...door, distance: 2, outOfReach: true}];
-            const plate = HelperRemarkUtil.describe(door)!.name;
+            const plate = ChatThingUtil.describe(door)!.name;
             for (const room of CHAT_ROOM_KINDS)
             {
                 const near = wayHome(around, {room, ...RENTER});
@@ -1260,5 +1266,103 @@ describe("the words a reply is told where it is and what is around it in", () =>
             expect(doingOf(kind, true)).not.toBe(doingOf(kind, false));
         for (const kind of [K.Go, K.Join, K.Hop, K.RunAbout])
             expect(doingOf(kind, true)).toBe(doingOf(kind, false));
+    });
+});
+
+describe("the name a thing placed in a room is told by", () => {
+    const nameOf = (objectType: string, text?: string) => ChatThingUtil.describe({objectType, text})?.name;
+    const keywordsOf = (picture: {keywords?: string}) => (picture.keywords ?? "").split(",").map(keyword => keyword.trim());
+    // The pictures of one kind of thing that may be named: those enabled, which is the author's call, but for what is
+    // never spoken of.
+    const namedIn = (subfolder: string) => MANIFEST.images.filter(picture => !picture.disabled
+        && picture.path.startsWith(`${subfolder}/`)
+        && !keywordsOf(picture).some(keyword => UNSPOKEN_KEYWORDS.includes(keyword)));
+
+    it("names a painting by its title and its painter, and a photo of the maker's own by its title", () => {
+        for (const {path: picture, title, author} of namedIn(CANVAS_IMAGE_SUBFOLDER))
+        {
+            expect(ChatThingUtil.describe({objectType: "Canvas", picture}), picture).toEqual((author == OWN_AUTHOR)
+                ? {kind: "photo", name: `the photo '${title}'`} : {kind: "art", name: `'${title}' by ${author}`});
+        }
+    });
+
+    it("names an everyday object by its picture's title as said in the middle of a sentence: in lower case, but for "
+        + "names and words written in capitals, and without the half of the thing that it shows", () => {
+        for (const {path: picture, title} of namedIn(PROP_IMAGE_SUBFOLDER))
+        {
+            const thing = ChatThingUtil.describe({objectType: "Prop", picture})!;
+            expect(thing.kind, title).toBe("object");
+            const said = `the ${title.replace(/[A-Za-z][A-Za-z']*/g, word =>
+                (PROPER_WORDS.includes(word) || /[A-Z]/.test(word.slice(1))) ? word : word.toLowerCase())}`;
+            if (/\bhalf$/i.test(title))
+            {
+                expect(said.slice(0, thing.name.length), title).toBe(thing.name);
+                expect(said.slice(thing.name.length), title).toMatch(/^,? \w+ half$/);
+            }
+            else
+                expect(thing.name, title).toBe(said);
+        }
+    });
+
+    it("names a lamp by its light's color: white when hardly colored, else by its hue round the color wheel, pale "
+        + "when only a little colored", () => {
+        for (let color = 0; color < ColorUtil.getPaletteSize(LIGHT_COLOR_PALETTE_NAME); ++color)
+        {
+            const {x: r, y: g, z: b} = ColorUtil.paletteIndexToRGB(LIGHT_COLOR_PALETTE_NAME, color);
+            const [most, least] = [Math.max(r, g, b), Math.min(r, g, b)];
+            const saturation = (most == 0) ? 0 : (most - least) / most;
+            // Degrees round the wheel from red, through green a third of the way and blue two thirds.
+            const sixth = (most == least) ? 0 : (most == r) ? (g - b) / (most - least)
+                : (most == g) ? 2 + (b - r) / (most - least) : 4 + (r - g) / (most - least);
+            const hue = (60 * sixth + 360) % 360;
+            const hueName = (HUE_COLORS.find(({upTo}) => hue < upTo) ?? HUE_COLORS[0]).name;
+            const said = (saturation < WHITE_SATURATION) ? "white"
+                : (saturation < PALE_SATURATION) ? `pale ${hueName}` : hueName;
+            expect(ChatThingUtil.describe({objectType: "Lamp", color}), `color ${color}`)
+                .toEqual({kind: "lamp", name: `the ${said} lamp`});
+        }
+        // One told of with no color is of the palette's first.
+        expect(ChatThingUtil.describe({objectType: "Lamp"})).toEqual(ChatThingUtil.describe({objectType: "Lamp", color: 0}));
+    });
+
+    // (Each of the plain and the fancy texts below is three characters long.)
+    it.skipIf(SAYABLE_TEXT_MAX_LENGTH < 3)("names a sign and a door by the words on them, read as one line, where those "
+        + "are short and plain, and a home's sign as a home's", () => {
+        const fits = "x".repeat(SAYABLE_TEXT_MAX_LENGTH);
+        for (const [objectType, what] of [["Label", "sign"], ["Door", "door"], ["ZoneRent", "sign"]])
+        {
+            const bare = (objectType == "ZoneRent") ? "the home sign" : `the ${what}`;
+            expect(nameOf(objectType, fits)).toBe(`the '${fits}' ${what}`);
+            expect(nameOf(objectType, `${fits}x`)).toBe(bare);
+            expect(nameOf(objectType, "")).toBe(bare);
+            expect(nameOf(objectType)).toBe(bare);
+            expect(nameOf(objectType, " a \n b ")).toBe(`the 'a b' ${what}`);
+            for (const plain of ["a,b", "a.b", "a!?", "a&b", "a-b", "\u00e9 2"])
+                expect(nameOf(objectType, plain)).toBe(`the '${plain}' ${what}`);
+            for (const fancy of ["<b>", "a/b", "50%", "$30", "a:b", "a'b", "\ud83e\udd8a\ud83e\udd8a"])
+                expect(nameOf(objectType, fancy), fancy).toBe(bare);
+        }
+        expect(ChatThingUtil.describe({objectType: "Label"})?.kind).toBe("sign");
+        expect(ChatThingUtil.describe({objectType: "ZoneRent"})?.kind).toBe("sign");
+        expect(ChatThingUtil.describe({objectType: "Door"})?.kind).toBe("door");
+    });
+
+    it("names a fan, a cannon and a mirror as what they are, and has no name for anything else, nor for a picture the "
+        + "picture map doesn't have, or has but not enabled", () => {
+        expect(ChatThingUtil.describe({objectType: "Fan"})).toEqual({kind: "fan", name: "the fan"});
+        expect(ChatThingUtil.describe({objectType: "Cannon"})).toEqual({kind: "cannon", name: "the cannon"});
+        expect(ChatThingUtil.describe({objectType: "Mirror"})).toEqual({kind: "mirror", name: "the mirror"});
+        for (const objectType of ["Npc", "Pet", "Player", "Place", "Canvas", "Prop"])
+            expect(nameOf(objectType, "Sam"), objectType).toBeUndefined();
+        const kinds: [string, string][] = [["Canvas", CANVAS_IMAGE_SUBFOLDER], ["Prop", PROP_IMAGE_SUBFOLDER]];
+        for (const [objectType, subfolder] of kinds)
+        {
+            expect(ChatThingUtil.describe({objectType, picture: `${subfolder}/no-such-picture`})).toBeUndefined();
+            for (const {path: picture} of MANIFEST.images.filter(image => image.disabled
+                && image.path.startsWith(`${subfolder}/`)))
+            {
+                expect(ChatThingUtil.describe({objectType, picture}), picture).toBeUndefined();
+            }
+        }
     });
 });

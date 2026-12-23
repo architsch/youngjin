@@ -153,7 +153,10 @@ vi.mock("../../../src/server/db/util/dbSearchUtil", () => ({
                 success: true,
                 data: Object.values(_userStore).filter(user => user.userName === userName),
             })),
-            withEmail: vi.fn(async () => ({ success: true, data: [] })),
+            withEmail: vi.fn(async (email: string) => ({
+                success: true,
+                data: Object.values(_userStore).filter(user => user.email === email),
+            })),
             withUserNameOrEmail: vi.fn(async () => ({ success: true, data: [] })),
         },
     },
@@ -174,6 +177,13 @@ vi.mock("../../../src/server/db/util/dbUserUtil", () => ({
             if (_latencyConfig.enabled) await _randomDelay();
             const user = _userStore[userID];
             return { success: true, data: user ? [user] : [] };
+        }),
+        // A document's id is no field of it.
+        readDocument: vi.fn(async (userID: string) => {
+            if (_userStore[userID] == undefined)
+                return undefined;
+            const { id: _id, ...document } = _userStore[userID];
+            return document;
         }),
         setLastRoomID: vi.fn(async (userID: string, roomID: string) => {
             if (_latencyConfig.enabled) await _randomDelay();
@@ -391,6 +401,8 @@ import UserBudgetUtil from "../../../src/server/user/util/userBudgetUtil";
 import UserSessionUtil from "../../../src/server/user/util/userSessionUtil";
 import SeatHoldUtil from "../../../src/server/user/util/seatHoldUtil";
 import IdleDepartureUtil from "../../../src/server/user/util/idleDepartureUtil";
+import BlacklistUtil from "../../../src/server/user/util/blacklistUtil";
+import KickOutUtil from "../../../src/server/user/util/kickOutUtil";
 import PlayerMessageExpiryUtil from "../../../src/server/user/util/playerMessageExpiryUtil";
 import UserRoomChangeResult from "../../../src/server/room/types/userRoomChangeResult";
 import SocketUserContext from "../../../src/server/sockets/types/socketUserContext";
@@ -492,6 +504,8 @@ export const harness = {
         ChatMemoryUtil.reset();
         SeatHoldUtil.clear();
         IdleDepartureUtil.clear();
+        KickOutUtil.clear();
+        BlacklistUtil.clear();
 
         resetStores();
         resetUserCounter();

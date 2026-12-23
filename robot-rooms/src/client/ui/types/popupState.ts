@@ -1,14 +1,17 @@
+import AddToBlacklistProps from "./addToBlacklistProps";
 import ConfirmProps from "./confirmProps";
 import DoorDestinationProps from "./doorDestinationProps";
 import DoorSettingsProps from "./doorSettingsProps";
 import EditPetProps from "./editPetProps";
 import GeneratePetProps from "./generatePetProps";
 import ImageChooserProps from "./imageChooserProps";
+import KickOutProps from "./kickOutProps";
 import PetZodiacProps from "./petZodiacProps";
 import RentHomeProps from "./rentHomeProps";
 import RoomFilePreviewProps from "./roomFilePreviewProps";
 import SignInNeededProps from "./signInNeededProps";
 import TerminateRentProps from "./terminateRentProps";
+import UserDetailsProps from "./userDetailsProps";
 import WebPageProps from "./webPageProps";
 
 type PopupState =
@@ -29,5 +32,9 @@ type PopupState =
     | { popupType: "signInNeeded"; params: SignInNeededProps }
     | { popupType: "rentHome"; params: RentHomeProps }
     | { popupType: "terminateRent"; params: TerminateRentProps }
+    | { popupType: "userDetails"; params: UserDetailsProps }
+    | { popupType: "kickOut"; params: KickOutProps }
+    | { popupType: "blacklist" }
+    | { popupType: "addToBlacklist"; params: AddToBlacklistProps }
 
 export default PopupState;

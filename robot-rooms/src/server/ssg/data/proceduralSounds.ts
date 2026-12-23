@@ -149,6 +149,15 @@ export const ProceduralSounds: ProceduralSoundSpec[] = [
         {delay: 0.4, attack: 0.05, hold: 0.1, decay: 0.12, gain: 0.5,
             tone: {frequency: [311, 262], glide: 0.3, partials: getVowel("u", 0.12)}},
     ]},
+    // In tears: two sobs and a wail, each sinking and trembling.
+    {name: "pet/sob", duration: 0.8, peak: 0.36, layers: [
+        {attack: 0.012, hold: 0.05, decay: 0.035, gain: 0.8, tone: {frequency: [622, 494], glide: 0.1,
+            partials: getVowel("u", 0.035)}, wobble: {rate: 14, depth: 0.3}},
+        {delay: 0.16, attack: 0.012, hold: 0.05, decay: 0.035, gain: 0.9, tone: {frequency: [698, 523], glide: 0.1,
+            partials: getVowel("u", 0.035)}, wobble: {rate: 14, depth: 0.3}},
+        {delay: 0.32, attack: 0.02, hold: 0.16, decay: 0.1, gain: 1, tone: {frequency: [740, 440], glide: 0.36,
+            partials: getVowel("o", 0.1)}, wobble: {rate: 14, depth: 0.4}},
+    ]},
     // Its battery run down: three notes falling, as a toy switched off.
     {name: "pet/powerDown", duration: 0.62, peak: 0.38, layers: [
         {attack: 0.004, hold: 0.07, decay: 0.03, gain: 1, tone: {frequency: [880, 880], partials: getVowel("o", 0.03)}},

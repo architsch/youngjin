@@ -28,13 +28,14 @@ const _analytics = vi.hoisted(() => ({
 vi.mock("../../../src/server/analytics/serverAnalyticsManager", () => ({ default: _analytics }));
 
 import { harness, ConnectedUser } from "../helpers/serverHarness";
-import { addHomeZone, addKiosk } from "../helpers/home";
+import { addHomeZone, addKiosk, RENT_IS_EXTENDABLE } from "../helpers/home";
 import AgentHomeUtil from "../../../src/server/agent/util/agentHomeUtil";
 import { HOME_SIGN_TYPE_NAME } from "../../../src/server/agent/types/agentInbox";
 import DBHomeRentUtil from "../../../src/server/db/util/dbHomeRentUtil";
 import HomeRentServerUtil from "../../../src/server/object/util/homeRentServerUtil";
 import HomeUtil, { HOME_SIGN_WORDS } from "../../../src/shared/object/util/homeUtil";
-import { DEFAULT_HOME_RENT_DOLLARS, HOME_RENT_PERIOD_MS } from "../../../src/shared/system/sharedConstants";
+import { DEFAULT_HOME_RENT_DOLLARS, HOME_RENT_EXTENSION_INTERVAL_MS, HOME_RENT_PERIOD_MS }
+    from "../../../src/shared/system/sharedConstants";
 // After the harness, whose mocks the modules these import must be given.
 import AgentRouter from "../../../src/server/networking/router/agentRouter";
 import AddressUtil from "../../../src/server/networking/util/addressUtil";
@@ -63,6 +64,7 @@ import { encodePlayerComposition, decodePlayerComposition } from "../helpers/com
 import AgentBodyUtil from "../../../src/server/agent/util/agentBodyUtil";
 import HelperAgentUtil from "../../../src/server/agent/util/helperAgentUtil";
 import SetObjectTransformSignal from "../../../src/shared/object/types/setObjectTransformSignal";
+import { FACED_PLAYER_DISTANCE } from "../../../src/shared/object/util/facedPlayerUtil";
 import NpcFacingUtil, { VIEW_DEGREES } from "../../../src/shared/object/util/npcFacingUtil";
 import DBUserUtil from "../../../src/server/db/util/dbUserUtil";
 import DBInventoryUtil from "../../../src/server/db/util/dbInventoryUtil";
@@ -142,7 +144,8 @@ import PetChatUtil, { PET_ANSWER_PAUSE_MS } from "../../../src/server/agent/util
 import PetLineMap from "../../../src/shared/object/maps/petLineMap";
 // What pets chat in, as the server has it.
 import "../../../src/server/agent/data/petLines";
-import PetBehaviorUtil, { PET_ENTERING_TIMEOUT_MS, PET_REACTION_MS } from "../../../src/shared/object/util/petBehaviorUtil";
+import PetBehaviorUtil, { ATTACK_SIGHT, PET_ENTERING_TIMEOUT_MS, PET_REACTION_MS }
+    from "../../../src/shared/object/util/petBehaviorUtil";
 import { PET_ENTRANCE_PATIENCE_MS } from "../../../src/shared/object/util/petEntranceUtil";
 import PetPlayUtil from "../../../src/server/object/util/petPlayUtil";
 import PetShareServerUtil from "../../../src/server/object/util/petShareServerUtil";
@@ -842,46 +845,6 @@ describe("AI agents", () => {
                 && signal.metadataKey == ObjectMetadataKeyEnumMap.SentMessage && signal.metadataValue == saying)).toBe(true);
         });
 
-        it("are seen chatting with each other now and then, each with whom it chats with", async () => {
-            await standHelper("Mira", "jester", 1.5);
-            await standHelper("Bo", "sage", -1.5);
-            const agent = await arriveAgent("Watcher");
-            for (let second = 0; second < 200; ++second)
-            {
-                flush(5);
-                HelperAgentUtil.stepAll(1);
-                await HelperAgentUtil.tick();
-                if (HelperAgentUtil.getHelpers(HUB_ID).some(helper => helper.chattingWith != undefined))
-                    break;
-            }
-
-            const seen = AgentToolUtil.look(agent) as any;
-            expect(seen.people.find((person: any) => person.name == "Mira")).toMatchObject({isGuide: true,
-                chattingWith: "Bo"});
-            expect(seen.people.find((person: any) => person.name == "Bo")).toMatchObject({isGuide: true,
-                chattingWith: "Mira"});
-        });
-
-        it("are seen looking now and then at something placed near them, by the thing's id", async () => {
-            await standHelper("Mira");
-            const agent = await arriveAgent("Watcher");
-            // Far into the room, off the helper's home, which it goes back to between wanders.
-            await flushUntil(AgentToolUtil.walkTo(agent, {row: 20, column: 33, layer: 0}));
-            let seen: any = undefined;
-            // Its first look comes some minutes after it is found.
-            for (let second = 0; second < 360 && seen == undefined; ++second)
-            {
-                flush(5);
-                HelperAgentUtil.stepAll(1);
-                await HelperAgentUtil.tick();
-                if (HelperAgentUtil.getHelpers(HUB_ID).some(helper => helper.lookingAt != undefined))
-                    seen = AgentToolUtil.look(agent) as any;
-            }
-
-            expect(seen?.people.find((person: any) => person.name == "Mira")).toMatchObject({isGuide: true,
-                lookingAt: ENTRANCE_DOOR_OBJECT_ID});
-        });
-
         it("are seen standing still for whoever types one a line, by their name", async () => {
             await standHelper("Mira");
             const agent = await arriveAgent("Watcher");
@@ -950,6 +913,25 @@ describe("AI agents", () => {
 
             expect(await AgentToolUtil.say(agent, "Hello!")).toMatchObject({saying: "Hello!", heardBy: "Mira",
                 note: expect.stringContaining("few seconds")});
+        });
+
+        it("leave a line an agent says facing another player close by to that player, as its say then tells it",
+            async () => {
+            await standHelper("Mira");
+            const agent = await arriveAgent("Talker");
+            const alice = await joinHuman("Alice");
+            const {pos, dir} = ServerUserManager.getPlayerObject(agent.user.id)!.transform;
+            // A player's transform points behind it.
+            const putAhead = (distance: number) => Object.assign(
+                ServerUserManager.getPlayerObject(alice.user.id)!.transform.pos,
+                {x: pos.x - distance * dir.x, y: pos.y, z: pos.z - distance * dir.z});
+
+            putAhead(0.5 * FACED_PLAYER_DISTANCE);
+            const said = await AgentToolUtil.say(agent, "Mira, hello!") as any;
+            expect(said.heardBy).toBeUndefined();
+            expect(said.note).toContain("Your line is for Alice");
+            putAhead(-0.5 * FACED_PLAYER_DISTANCE);
+            expect(await AgentToolUtil.say(agent, "Mira, hello!")).toMatchObject({heardBy: "Mira"});
         });
 
         it("tell an agent's say, when none heard it, how far off the nearest is and how to be heard", async () => {
@@ -1905,7 +1887,7 @@ describe("AI agents", () => {
         });
 
         it("look says in words what a pet is doing, whatever it is shown doing, each thing an answer of its own can set "
-            + "it about in words of its own", async () => {
+            + "it about in words of its own, and so each thing it does about a thing or to a pet or a person", async () => {
             const agent = await arriveAgent("Keeper");
             agent.inventory[DOLLAR] = PET_PRICE_DOLLARS;
             const {id} = (await AgentPetUtil.generate(agent, {name: "Rex", on: FLOOR, dependence: "low"}) as any).generated;
@@ -1920,6 +1902,8 @@ describe("AI agents", () => {
             const A = PetActionEnumMap;
             const bidden = [A.Follow, A.Avoid, A.Visit, A.Lead, A.Seek];
             expect(new Set(bidden.map(doingAs)).size).toBe(bidden.length);
+            const done = [A.ObjectRemark, A.Strike, A.Cuddle, A.Attack, A.Hug];
+            expect(new Set(done.map(doingAs)).size).toBe(done.length);
         });
     });
 
@@ -3361,9 +3345,9 @@ describe("AI agents", () => {
 
             const rentEndTime = Date.now() + HOME_RENT_PERIOD_MS;
             const result = await AgentHomeUtil.rent(agent, sign1.objectId) as any;
-            expect(result.rented).toEqual({id: sign1.objectId, name: "Home 1", on: expect.any(Object), monthlyFee: FEE,
-                yours: true, rentEndsIn: HomeUtil.describeDuration(HOME_RENT_PERIOD_MS),
-                refund: HomeUtil.getRefund(FEE, rentEndTime, Date.now())});
+            expect(result.rented).toEqual(expect.objectContaining({id: sign1.objectId, name: "Home 1",
+                on: expect.any(Object), monthlyFee: FEE, yours: true,
+                rentEndsIn: HomeUtil.describeDuration(HOME_RENT_PERIOD_MS)}));
             expect(result).toEqual(expect.objectContaining({spent: FEE, dollars: 1}));
             expect(dollarsOf(agent)).toBe(1);
             expect(agent.homeRent).toEqual({roomID: HUB_ID, zoneName: "Home 1", rentEndTime});
@@ -3382,34 +3366,37 @@ describe("AI agents", () => {
                 {kind: "objectChanged", id: sign1.objectId, type: HOME_SIGN_TYPE_NAME}));
         });
 
-        it("rent_home on the agent's own home extends its rent to a whole period from then, for the share of the fee "
-            + "that the time added makes up, once that comes to a dollar", async () => {
+        // (An agent asks again no sooner than the signal it asks by may be sent again.)
+        it.skipIf(!RENT_IS_EXTENDABLE || HOME_RENT_EXTENSION_INTERVAL_MS < ASKING_INTERVAL_MS)("rent_home on the agent's own "
+            + "home extends its rent to a whole period from then, for nothing, as look says: refused, saying when to ask "
+            + "again, until an interval after it began or was last extended, and saying so where it can't be written",
+            async () => {
             const {sign1} = seedHomes();
             const agent = await arriveAgent(nameWithin("Stayer"));
-            await giveDollars(agent, 2 * FEE);
+            await giveDollars(agent, FEE);
             await AgentHomeUtil.rent(agent, sign1.objectId);
             const rentedUntil = agent.homeRent!.rentEndTime;
+            const now = Date.now() + HOME_RENT_EXTENSION_INTERVAL_MS;
 
-            // Nothing of the period has gone by, so there is nothing to extend.
-            expect((await AgentHomeUtil.rent(agent, sign1.objectId) as any).error).toMatch(/yours already.*\$1 yet/);
-            expect(homeSeenBy(agent, sign1.objectId).price).toBeUndefined();
-            expect(homeSeenBy(agent, sign1.objectId).adds).toBeUndefined();
-            expect(dollarsOf(agent)).toBe(FEE);
+            vi.setSystemTime(now - 1);
+            expect(homeSeenBy(agent, sign1.objectId)).toEqual(expect.objectContaining({price: undefined, adds: undefined}));
+            expect((await AgentHomeUtil.rent(agent, sign1.objectId) as any).error)
+                .toMatch(new RegExp(`too soon to extend its rent: ask again in ${HomeUtil.describeDuration(1)}`));
+            expect(agent.homeRent!.rentEndTime).toBe(rentedUntil);
 
-            // Once a dollar's worth of it has.
-            vi.setSystemTime(Date.now() + Math.ceil(HOME_RENT_PERIOD_MS / FEE) + ASKING_INTERVAL_MS);
-            const now = Date.now();
-            const offered = homeSeenBy(agent, sign1.objectId);
-            expect(offered.price).toBe(HomeUtil.getPrice(FEE, rentedUntil, now));
-            expect(offered.price).toBeGreaterThanOrEqual(1);
-            expect(offered.adds).toBe(HomeUtil.describeDuration(HOME_RENT_PERIOD_MS - (rentedUntil - now)));
+            vi.setSystemTime(now);
+            expect(homeSeenBy(agent, sign1.objectId)).toEqual(expect.objectContaining({price: 0,
+                adds: HomeUtil.describeDuration(HOME_RENT_PERIOD_MS - (rentedUntil - now))}));
             const result = await AgentHomeUtil.rent(agent, sign1.objectId) as any;
             expect(result.extended).toEqual(expect.objectContaining({id: sign1.objectId, yours: true,
                 rentEndsIn: HomeUtil.describeDuration(HOME_RENT_PERIOD_MS)}));
-            expect(result).toEqual(expect.objectContaining({spent: offered.price, dollars: FEE - offered.price}));
+            expect(result).toEqual(expect.objectContaining({spent: 0, dollars: 0}));
             expect(agent.homeRent!.rentEndTime).toBe(now + HOME_RENT_PERIOD_MS);
-            expect(DBHomeRentUtil.saveRent).toHaveBeenLastCalledWith(agent.user.id, agent.homeRent, -offered.price,
-                {...agent.homeRent!, rentEndTime: rentedUntil});
+
+            vi.setSystemTime(now + HOME_RENT_EXTENSION_INTERVAL_MS);
+            vi.mocked(DBHomeRentUtil.saveRent).mockResolvedValueOnce(false);
+            expect((await AgentHomeUtil.rent(agent, sign1.objectId) as any).error)
+                .toMatch(/couldn't be extended, and your rent goes on/);
         });
 
         it("rent_home refuses, saying why and spending nothing: what is no home's sign, someone else's home, too few "
@@ -3456,22 +3443,18 @@ describe("AI agents", () => {
                 .toHaveLength(2);
         });
 
-        it("terminate_rent ends the agent's own rent at once, for what look says is left of it: the home is for rent "
-            + "again, its zones are closed to the agent, and whats_new tells of it", async () => {
+        it("terminate_rent ends the agent's own rent at once, with nothing paid back: the home is for rent again, its zones "
+            + "are closed to the agent, and whats_new tells of it", async () => {
             const {hub, sign1} = seedHomes();
             const agent = await arriveAgent(nameWithin("Leaver"));
-            await giveDollars(agent, FEE);
+            await giveDollars(agent, FEE + 1);
             await AgentHomeUtil.rent(agent, sign1.objectId);
-            vi.setSystemTime(Date.now() + Math.ceil(HOME_RENT_PERIOD_MS / 3));
-            const {refund} = homeSeenBy(agent, sign1.objectId);
-            expect(refund).toBe(HomeUtil.getRefund(FEE, agent.homeRent!.rentEndTime, Date.now()));
             eventsOf(agent);
 
             const result = await AgentHomeUtil.terminate(agent, sign1.objectId) as any;
 
-            expect(result).toEqual(expect.objectContaining({refund, dollars: refund}));
             expect(result.ended).toEqual(expect.objectContaining({id: sign1.objectId, forRent: true}));
-            expect(dollarsOf(agent)).toBe(refund);
+            expect(dollarsOf(agent)).toBe(1);
             expect(agent.homeRent).toEqual({roomID: "", zoneName: "", rentEndTime: 0});
             expect(HomeUtil.getStatus(hub, sign1).renterUserName).toBe("");
             expect(homeSeenBy(agent, sign1.objectId).forRent).toBe(true);
@@ -3481,8 +3464,8 @@ describe("AI agents", () => {
                 {kind: "objectChanged", id: sign1.objectId, type: HOME_SIGN_TYPE_NAME}));
         });
 
-        it("terminate_rent refuses, saying why and paying nothing: what is no home's sign, a home that isn't the "
-            + "agent's, an ending that can't be written, and an asking right after the last", async () => {
+        it("terminate_rent refuses, saying why: what is no home's sign, a home that isn't the agent's, an ending that can't "
+            + "be written, and an asking right after the last", async () => {
             const {sign1, sign2} = seedHomes();
             const agent = await arriveAgent(nameWithin("Quitter"));
             const refusal = async (signId: string) => (await AgentHomeUtil.terminate(agent, signId) as any).error as string;
@@ -3498,7 +3481,6 @@ describe("AI agents", () => {
             vi.setSystemTime(Date.now() + MINUTE_IN_MS);
             vi.mocked(DBHomeRentUtil.saveRent).mockResolvedValueOnce(false);
             expect(await refusal(sign1.objectId)).toMatch(/couldn't be ended, and your rent goes on/);
-            expect(dollarsOf(agent)).toBe(0);
             expect(homeSeenBy(agent, sign1.objectId).yours).toBe(true);
             expect(await refusal(sign1.objectId)).toMatch(/You asked at a sign a moment ago/);
 
@@ -3753,8 +3735,7 @@ describe("AI agents", () => {
                 expect(new Set(listed.map(tool => tool.title)).size).toBe(listed.length);
                 expect(client.getInstructions()).toContain("Authorization: Bearer <key>");
                 // What they are told of dollars reaches every tool that gains, spends or counts them.
-                for (const tool of ["collect_bill", "unlock_shape", "inventory", "change_appearance", "rent_home",
-                    "terminate_rent"])
+                for (const tool of ["collect_bill", "unlock_shape", "inventory", "change_appearance", "rent_home"])
                     expect(client.getInstructions()!.split("Dollars are what you hold")[1], tool).toContain(tool);
                 // The numbers the manual leaves to them, from the constants themselves.
                 const instructions = client.getInstructions()!.replace(/\s+/g, " ");
@@ -3783,9 +3764,12 @@ describe("AI agents", () => {
                     + `"${HOME_SIGN_WORDS.homeOf}" with the renter's name`);
                 expect(instructions).toContain(`for ${HomeUtil.describeDuration(HOME_RENT_PERIOD_MS)} from then`);
                 expect(instructions).toContain(`to ${HomeUtil.describeDuration(HOME_RENT_PERIOD_MS)} from now`);
+                expect(instructions).toContain(`no sooner than ${HomeUtil.describeDuration(HOME_RENT_EXTENSION_INTERVAL_MS)} `
+                    + "after you rented it or last extended it");
                 expect(instructions).toContain(`(objectChanged, type ${HOME_SIGN_TYPE_NAME})`);
                 expect(listed.find(tool => tool.name == "rent_home")?.description)
-                    .toContain(`for ${HomeUtil.describeDuration(HOME_RENT_PERIOD_MS)}`);
+                    .toMatch(new RegExp(`for ${HomeUtil.describeDuration(HOME_RENT_PERIOD_MS)}.* no sooner than `
+                        + HomeUtil.describeDuration(HOME_RENT_EXTENSION_INTERVAL_MS)));
                 expect(listed.find(tool => tool.name == "terminate_rent")?.description)
                     .toContain(`presses "${HOME_SIGN_WORDS.terminateButton}" on the sign`);
                 for (const words of Object.values(ROOM_MARK_WORDS))
@@ -3799,6 +3783,29 @@ describe("AI agents", () => {
                 expect(instructions).toContain("Guides and pets remember whom they have talked with");
                 expect(listed.find(tool => tool.name == "look")?.description)
                     .toContain("a guide also with what an answer of its own has set it doing");
+                // What moves a pet's feelings: what has it in tears, and the things placed near it.
+                expect(instructions).toMatch(/has a cry when it is sad: clinging to someone, confiding in someone or in another pet/);
+                expect(instructions).toMatch(new RegExp("What is placed near a pet, in its sight, moves how it feels[^.]*\\. A few "
+                    + "things any pet takes alike:[^.]*\\. The rest is its own taste[^.]*\\. Near what gladdens it[^.]*\\. A pet "
+                    + `it dislikes within ${ATTACK_SIGHT / VOXEL_CELL_SIZE} cells of it, on its floor, angers it[^.]*\\. Its `
+                    + "feeling in look tells how it takes what you place by it, and so do its words:[^.]*\\."));
+                // What it says by how it feels, what it then does about a thing, and what that spends.
+                expect(instructions).toMatch(/its word on a thing is of what that thing stirs in it\. Now and then, that word said, it does something about the thing: it strikes at one it can't stand \(which breaks nothing[^)]*\), runs from one that frightens it[^,]*, presses up to one it loves or romps about it, or stays a moment by one that saddens or bores it \(one that saddens it may set it crying instead\)\./);
+                expect(instructions).toContain("After a cry, a strike at a thing or a run from one, things stir no more of that "
+                    + "feeling in it for a while.");
+                // What their own words to it do: each feeling they move either way, and whom it is then cross with.
+                expect(instructions).toMatch(new RegExp("What you say to a pet moves how it feels, by as much as its traits "
+                    + "have it: rude or pestering words anger it and kind or sorry ones calm it, scary ones frighten it and "
+                    + "comforting ones settle it, dull ones tire it and exciting ones wake it up, sad ones sadden it and funny "
+                    + "or hopeful ones cheer it\\. Its face shows the change as it answers[^.]*\\. A pet your words have made "
+                    + "angry is cross with you for a while: it neither follows you about, hugs you nor comes to you in tears, "
+                    + "and its word for you is a cross one \\(it still answers you, watches what you build and comes at its "
+                    + "name\\), until that passes or kind words of yours soothe it\\."));
+                // What each trait makes of a pet's feelings, beside what it does.
+                expect(instructions).toMatch(new RegExp("dependence: [^;]*, in tears, the likeliest to go to someone; "
+                    + "sociability: [^;]*, in tears, the likeliest to let others hear of it; aggressiveness: [^;]*how soon it "
+                    + "is angry, the gentlest being the soonest sad; bravery: [^;]*the most timid being the soonest sad too; "
+                    + "curiosity: [^)]*how little dull talk tires it\\)"));
                 // Connector directories refuse servers that send the model to outside instructions or have it ask
                 // its user for visits, so the manual is offered to whoever runs the agent, as information.
                 expect(client.getInstructions()).toContain(`The manual, for whoever runs you:\n${AGENT_MANUAL_URL}\n`);
@@ -4131,7 +4138,6 @@ describe("AI agents", () => {
 
                 const ended = read(await agent.callTool({name: "terminate_rent", arguments: {id: sign.objectId}}));
                 expect(ended.ended).toEqual(expect.objectContaining({id: sign.objectId, forRent: true}));
-                expect(ended).toEqual(expect.objectContaining({refund: expect.any(Number), dollars: ended.refund}));
                 const notTheirs = await agent.callTool({name: "terminate_rent", arguments: {id: sign.objectId}}) as any;
                 expect(notTheirs.isError).toBe(true);
                 expect(notTheirs.content[0].text).toMatch(/That home isn't yours/);

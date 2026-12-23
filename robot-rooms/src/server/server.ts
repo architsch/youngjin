@@ -13,9 +13,11 @@ import LogUtil from "../shared/system/util/logUtil";
 import { HOUR_IN_MS, setIsServer } from "../shared/system/sharedConstants";
 import { GUEST_TIER_NAME_BY_TIER_PHASE } from "./system/serverConstants";
 import LatencySimUtil from "./system/util/latencySimUtil";
+import BlacklistUtil from "./user/util/blacklistUtil";
 import DevUserSeedUtil from "./user/util/devUserSeedUtil";
 import DevRuntimeUtil from "./system/util/devRuntimeUtil";
 import HubRoomUtil from "./room/util/hubRoomUtil";
+import TestEnvUtil from "./room/util/testEnvUtil";
 import ServerLifecycleUtil from "./system/util/serverLifecycleUtil";
 import MaintenanceUtil from "./system/util/maintenanceUtil";
 import EventLoopDelayUtil from "./system/util/eventLoopDelayUtil";
@@ -39,6 +41,7 @@ Env Variables in Server:
     SKIP_CSS_COMPILE: ${process.env.SKIP_CSS_COMPILE}
     SKIP_CLIENT_COMPILE: ${process.env.SKIP_CLIENT_COMPILE}
     SKIP_SERVER_COMPILE: ${process.env.SKIP_SERVER_COMPILE}
+    SKIP_TEST_ENV: ${process.env.SKIP_TEST_ENV}
 ${LatencySimUtil.getConfigSummary()}
 ========================================`);
 
@@ -76,9 +79,12 @@ ${LatencySimUtil.getConfigSummary()}
         return;
     }
 
-    // Before anyone can reach the server, so that a game left shut stays so through a restart or a deployment.
-    await MaintenanceUtil.restore();
+    // Before anyone can reach the server, so that a game left shut stays so through a restart or a deployment, and nobody on
+    // the blacklist comes in.
+    await Promise.all([MaintenanceUtil.restore(), BlacklistUtil.restore()]);
 
+    // A dev server's test room first, so that the hubs looked up hold it and no plain one is made (see TestEnvUtil).
+    await TestEnvUtil.setUp();
     await HubRoomUtil.setupHubs();
 
     // Dev only: seed dev users and establish the boot id before listening.

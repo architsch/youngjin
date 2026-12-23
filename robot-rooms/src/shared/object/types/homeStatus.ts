@@ -10,6 +10,4 @@ export default interface HomeStatus
     renterUserName: string;
     // 0 while nobody rents it.
     rentEndTime: number;
-    // The monthly fee its rent was paid at (see ZoneRentState). 0 while nobody rents it.
-    paidFee: number;
 }

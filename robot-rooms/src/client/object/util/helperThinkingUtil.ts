@@ -5,6 +5,7 @@ import NpcGameObject from "../types/gameObject/npcGameObject";
 import PetDriverUtil from "./petDriverUtil";
 import ObjectTypeConfigMap from "../../../shared/object/maps/objectTypeConfigMap";
 import AdminPrefsUtil from "../../../shared/object/util/adminPrefsUtil";
+import FacedPlayerUtil from "../../../shared/object/util/facedPlayerUtil";
 import HelperBehaviorUtil from "../../../shared/object/util/helperBehaviorUtil";
 import PetListenerUtil from "../../../shared/object/util/petListenerUtil";
 import { RoomTypeEnumMap } from "../../../shared/room/types/roomType";
@@ -21,7 +22,8 @@ const HelperThinkingUtil =
         const room = App.getCurrentRoom();
         const me = ClientObjectManager.getMyPlayer();
         if (room == undefined || room.roomType == RoomTypeEnumMap.SinglePlayer || me == undefined
-            || AdminPrefsUtil.isGhost(me.params) || text.trim().length == 0)
+            || AdminPrefsUtil.isGhost(me.params) || text.trim().length == 0
+            || FacedPlayerUtil.find(room.objectById, me.params.objectId) != undefined)
         {
             return;
         }

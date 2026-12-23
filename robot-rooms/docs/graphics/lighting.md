@@ -4,7 +4,7 @@ Reference: @src/client/graphics/light/maps/lightBlockMap.ts , @src/client/graphi
 
 A room is lit by three sources:
 - **Head lamp**: the only real `THREE.PointLight` in the scene. It is parented to the camera.
-- **Lamps**: installed on walls, floors and ceilings, stored as data, and delivered to shaders as a voxel light field.
+- **Lamps**: installed on walls, floors and ceilings, stored as data, and delivered to shaders as a voxel light field. A rent kiosk is one more of them (see [below](#lamps)).
 - **Ambient light**.
 
 Everything else (light colors and strengths, fog, smoke, sky, clouds, ground) is the room's **atmosphere**, stored in `RoomPrefs`.
@@ -59,10 +59,11 @@ Rebuild requests (a lamp changed, block work edited) are batched and handled onc
 - A lamp is an attached object that may go on any face: a wall, a floor or a ceiling (see [object_attachment.md](../geometry/object_attachment.md)). Anyone may edit lamps, subject to restricted zones, and every kind of lamp shares one capped count per room (see [object_update.md](../networking/object_update.md)).
 - It comes in a few fixed sizes, picked from thumbnails as it is added and later to suit whichever face it is on.
 - Its look is a glow over its whole footprint, drawn with the **unlit** material (shared with the player's face, and not lit by the field). Each size has its own pre-encoded look, and the lamp draws the one for its size, so nothing about the look is stored (see [instanced_mesh_composition.md](instanced_mesh_composition.md)).
-- The glow's color is derived from its light.
+- The glow's color is derived from its light, which is seen through rough rolled glass, the same for every lamp (see [materials_and_shaders.md](materials_and_shaders.md)).
 - In edit mode a glow gets a thin dark outline where the lamp light on the faces around it would show them as bright as the glow itself, so lamps lost in each other's light can still be found and selected. The glow's own material draws it, from the field read once per lamp: no mesh or draw call is added, and play mode shows none.
 - Its light is given by two points **in front of its face** (`LightSource`). It comes out in the cell layers touching the face, because the fill stops at once in a block: a lamp built over is dark, and one partly built over lights from what is left open. It is measured from a point further out from a wall than that, which lamp ranges are tuned to.
 - Lamp intensity and range steps are the quantities themselves (multiplier, world units), so the UI can display and accept them directly.
+- Any type with a `LightSource` lights the field, with the light its config reads from the object. A **rent kiosk** does, at a strength and a range nobody sets, in the color it glows in (see [home.md](../gameplay/home.md#on-screen)).
 
 ## What generated rooms come with
 Generation writes every setting explicitly (see [room_generation.md](../geometry/room_generation.md)). It places no lamps, and it chooses neutral values because lighting is a per-room judgement:

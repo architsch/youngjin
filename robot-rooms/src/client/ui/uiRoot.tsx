@@ -36,6 +36,10 @@ import PetZodiacForm from "./components/form/petZodiacForm";
 import SignInNeededForm from "./components/form/signInNeededForm";
 import RentHomeForm from "./components/form/rentHomeForm";
 import TerminateRentForm from "./components/form/terminateRentForm";
+import UserDetailsForm from "./components/form/userDetailsForm";
+import KickOutForm from "./components/form/kickOutForm";
+import BlacklistForm from "./components/form/blacklistForm";
+import AddToBlacklistForm from "./components/form/addToBlacklistForm";
 import { FeatureFlag } from "../../shared/system/types/featureFlag";
 import useCloseGesture from "./util/closeGesture";
 import useShortcutKeyListener from "./util/shortcutKeyListener";
@@ -275,6 +279,18 @@ export default function UIRoot({ env, user }: UIRootProps)
                 </Popup>;
                 case "terminateRent": return <Popup key={i} title="" showCloseButton={true}>
                     <TerminateRentForm objectId={state.params.objectId}/>
+                </Popup>;
+                case "userDetails": return <Popup key={i} title="Details" showCloseButton={true}>
+                    <UserDetailsForm userID={state.params.userID}/>
+                </Popup>;
+                case "kickOut": return <Popup key={i} title="" showCloseButton={true}>
+                    <KickOutForm userID={state.params.userID} userName={state.params.userName}/>
+                </Popup>;
+                case "blacklist": return <Popup key={i} title="Blacklist" showCloseButton={true}>
+                    <BlacklistForm/>
+                </Popup>;
+                case "addToBlacklist": return <Popup key={i} title="Add User" showCloseButton={true}>
+                    <AddToBlacklistForm onAdd={state.params.onAdd}/>
                 </Popup>;
             }
         })}

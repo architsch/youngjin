@@ -10,10 +10,12 @@ import InstancedMeshCompositionCodec from "./instancedMeshCompositionCodec";
 
 // A framed panel's look (canvases, labels), one visible-ASCII char each: the frame and inner colors as
 // palette positions, the band width (a step; see MouldingCompositionConstants), and a flags char holding
-// the profile (proud or sunk) and whether the frame is shown. Objects store only an index to one of these
-// (see IndexedCompositionCodec). Untrusted on read: decoding clamps and always yields a drawable panel.
+// the profile (proud or sunk), whether the frame is shown, and whether what it frames glows. Objects store only an
+// index to one of these (see IndexedCompositionCodec). Untrusted on read: decoding clamps and always yields a drawable
+// panel.
 const CONVEX_FLAG = 1;
 const FRAMED_FLAG = 2;
+const LIT_FLAG = 4;
 
 export const FramedPanelCompositionCodec: InstancedMeshCompositionCodec = {
     encode: (params: InstancedMeshCompositionParams,
@@ -25,7 +27,7 @@ export const FramedPanelCompositionCodec: InstancedMeshCompositionCodec = {
         arr.push(StringUtil.convertRawNumberToVisibleASCII(
             MouldingCompositionConstants.toThicknessStep(params.mouldingThickness)));
         arr.push(StringUtil.convertRawNumberToVisibleASCII(
-            (params.mouldingIsConvex ? CONVEX_FLAG : 0) | (params.framed ? FRAMED_FLAG : 0)));
+            (params.mouldingIsConvex ? CONVEX_FLAG : 0) | (params.framed ? FRAMED_FLAG : 0) | (params.lit ? LIT_FLAG : 0)));
         return arr.join("");
     },
     decode: (strToDecode: string, objectSize: Vec3,
@@ -40,7 +42,7 @@ export const FramedPanelCompositionCodec: InstancedMeshCompositionCodec = {
             StringUtil.convertVisibleASCIIToRawNumber(strToDecode, charOffset++));
         const flags = StringUtil.convertVisibleASCIIToRawNumber(strToDecode, charOffset++);
         const params: FramedPanelCompositionParams = {colors: {frame, inner}, mouldingThickness,
-            mouldingIsConvex: (flags & CONVEX_FLAG) != 0, framed: (flags & FRAMED_FLAG) != 0};
+            mouldingIsConvex: (flags & CONVEX_FLAG) != 0, framed: (flags & FRAMED_FLAG) != 0, lit: (flags & LIT_FLAG) != 0};
         Object.assign(decodedParams, params); // Filled in place, so that the caller's params object gets updated.
         InstancedMeshCompositionBuilderMap["PanelBoard_0"](decodedParams, decodedParts, objectSize).run();
     },

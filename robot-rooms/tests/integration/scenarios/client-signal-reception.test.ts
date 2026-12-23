@@ -82,6 +82,7 @@ import SetObjectMetadataSignal from "../../../src/shared/object/types/setObjectM
 import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfigMap";
 import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
 import ObjectUpdateUtil from "../../../src/shared/object/util/objectUpdateUtil";
+import { FACED_PLAYER_DISTANCE } from "../../../src/shared/object/util/facedPlayerUtil";
 import NpcFacingUtil from "../../../src/shared/object/util/npcFacingUtil";
 import PhysicsObjectUtil from "../../../src/shared/physics/util/physicsObjectUtil";
 import Room from "../../../src/shared/room/types/room";
@@ -184,7 +185,8 @@ describe("a helper's moves in a browser", () => {
         objectPlacedObservable.removeListener("test");
     });
 
-    it("leave it where the browser guesses which helper will answer a line from, as the server picks it", () => {
+    it("leave it where the browser guesses which helper will answer a line from, as the server picks it, or that none "
+        + "will while the user faces another player", () => {
         // The user stands facing north, one helper at home ahead of them but shown off to their right, the other the
         // other way round.
         const me = {x: 10, y: 0, z: 20};
@@ -212,6 +214,16 @@ describe("a helper's moves in a browser", () => {
             direction: new THREE.Vector3(0, 0, 1),
         } as unknown as GameObject);
 
+        HelperThinkingUtil.expectAnswerTo("hello?");
+        expect(thinking).toEqual(["right-at-home"]);
+
+        const standing = (z: number) => new ObjectTransform({x: me.x, y: 0.5 * PLAYER_HEIGHT, z}, {x: 0, y: 0, z: 1},
+            {x: 1, y: 1, z: 1});
+        for (const [objectId, z] of [["me", me.z], ["someone", me.z - 0.5 * FACED_PLAYER_DISTANCE]] as [string, number][])
+        {
+            room.objectById[objectId] = new AddObjectSignal(ROOM_ID, objectId, objectId,
+                ObjectTypeConfigMap.getIndexByType("Player"), objectId, standing(z), {});
+        }
         HelperThinkingUtil.expectAnswerTo("hello?");
         expect(thinking).toEqual(["right-at-home"]);
     });

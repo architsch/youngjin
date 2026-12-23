@@ -1,7 +1,8 @@
 import RoomPalette from "../types/roomPalette";
 
-// Textures that go together, curated for each texture pack: what a room is dressed from by hand or by a
-// playtest's script (see AutomationSetupUtil). Generated rooms are plain and use none (see RoomGenerationUtil).
+// Textures that go together, curated for each texture pack: what a room is dressed from by hand, by a playtest's
+// script (see AutomationSetupUtil) or at random (see ProceduralRoomUtil). Generated rooms are plain and use none (see
+// RoomGenerationUtil).
 const palettesByTexturePackPath: {[texturePackPath: string]: RoomPalette[]} = {
     "default": [
         new RoomPalette(14, 47, 45, 15), // marble gallery

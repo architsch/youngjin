@@ -9,7 +9,7 @@
  * where the eye sees that, in front of a ceiling that would hide it but of no wall that hides the cannon too), the
  * components' baseline + override resolution, an emitter's reach and its particles' pace among it, and an emitter's particles
  * taken out of the air at once, with a stream started again letting its first out after a whole interval. What the shader
- * draws is checked headlessly instead (see docs/testing/integration/scenarios.md).
+ * draws no test covers: it is looked at in the particle effect editor (see docs/graphics/particles.md).
  */
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi, Mock, MockInstance } from "vitest";
 import fc from "fast-check";

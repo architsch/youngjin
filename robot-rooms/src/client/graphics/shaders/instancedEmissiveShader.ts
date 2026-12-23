@@ -2,16 +2,19 @@ import * as THREE from "three";
 import { VOXEL_CELL_SIZE } from "../../../shared/system/sharedConstants";
 import INSTANCE_COLOR_FRAGMENT_GLSL from "./instanceColorGLSL";
 import { LIGHT_BLOCK_MAP_SAMPLE_PARS_GLSL } from "./lightBlockMapGLSL";
+import ROLLED_GLASS_GLSL from "./rolledGlassGLSL";
+import ReliefNoiseTextureUtil from "../util/reliefNoiseTextureUtil";
 
 // An unlit square in its instance's color, or what an instance draws within it instead (see EmissiveGlyph): a face on
 // a dark screen, or a battery with some of its cells lit, drawn by the fragment shader from a handful of numbers, so
 // that every such square in a room is one mesh and one draw call, whatever each shows. An instance may also dim with the
-// camera's distance (see EMISSIVE_DIM_START_DISTANCE), and a plain square be outlined where lamp light would hide it
-// (see EMISSIVE_GLARE_OUTLINE_START). A mesh that sets neither attribute draws plain squares.
+// camera's distance (see EMISSIVE_DIM_START_DISTANCE), and a plain square be a pane of rough glass with its light behind it
+// (see rolledGlassGLSL) and be outlined where lamp light would hide it (see EMISSIVE_GLARE_OUTLINE_START). A mesh that sets
+// neither attribute draws plain, even squares.
 
 // Per instance: (what it draws: 0 its color, 1 a face, 2 a battery; its flags, added up; a face's eye style plus
-// EMISSIVE_ANIMATION_STEP times its animations; how much of its glow shows), and (a face's eye opening, mouth curve,
-// mouth style and marks; a battery's lit cells).
+// EMISSIVE_ANIMATION_STEP times its animations; how much of its glow shows), and (the frequency and amplitude of a plain
+// square's glass; a face's eye opening, mouth curve, mouth style and marks; a battery's lit cells).
 export const EMISSIVE_GLYPH_ATTRIBUTE = "emissiveGlyph";
 export const EMISSIVE_GLYPH_SHAPE_ATTRIBUTE = "emissiveGlyphShape";
 export const EMISSIVE_KIND_FACE = 1;
@@ -73,6 +76,8 @@ const VERTEX_PARS_GLSL = `
     varying float vEmissiveGlow;
     // (the square's width and height in world units .xy; how much of its glare outline shows .z).
     varying vec3 vEmissiveOutline;
+    // From here to the camera, in world units along the square's own axes.
+    varying vec3 vEmissiveToCamera;
 `;
 
 // After <project_vertex>, which gives mvPosition. The glare is the lamp light the faces around the square show, read
@@ -81,22 +86,27 @@ const VERTEX_GLSL = `
     vEmissiveGlyph = ${EMISSIVE_GLYPH_ATTRIBUTE};
     vEmissiveShape = ${EMISSIVE_GLYPH_SHAPE_ATTRIBUTE};
     vEmissiveOutline = vec3(1.0, 1.0, 0.0);
+    mat4 emissiveToWorld = modelMatrix;
+    float emissiveSeed = 0.0;
     #ifdef USE_INSTANCING
+        emissiveToWorld = modelMatrix * instanceMatrix;
+        emissiveSeed = fract(float(gl_InstanceID) * 0.6180339887);
         vEmissiveOutline.xy = vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz));
-        float emissiveSeed = fract(float(gl_InstanceID) * 0.6180339887);
-        if (emissiveGlareOutlines > 0.5 && vEmissiveGlyph.y > ${(EMISSIVE_FLAG_GLARE_OUTLINE - 0.5).toFixed(1)})
-        {
-            mat4 emissiveToWorld = modelMatrix * instanceMatrix;
-            vec3 emissiveFacing = normalize(cross(emissiveToWorld[0].xyz, emissiveToWorld[1].xyz));
-            float emissiveOpenness;
-            vec3 emissiveGlare = lightBlockMapLightAt(emissiveToWorld[3].xyz
-                + emissiveFacing * ${(0.5 * VOXEL_CELL_SIZE).toFixed(4)}, emissiveOpenness);
-            vEmissiveOutline.z = smoothstep(${EMISSIVE_GLARE_OUTLINE_START.toFixed(2)},
-                ${EMISSIVE_GLARE_OUTLINE_FULL.toFixed(2)}, max(emissiveGlare.r, max(emissiveGlare.g, emissiveGlare.b)));
-        }
-    #else
-        float emissiveSeed = 0.0;
     #endif
+    vec3 emissiveRight = emissiveToWorld[0].xyz / max(vEmissiveOutline.x, 0.00001);
+    vec3 emissiveUp = emissiveToWorld[1].xyz / max(vEmissiveOutline.y, 0.00001);
+    vec3 emissiveFacing = cross(emissiveRight, emissiveUp);
+    vec3 emissiveFromHere = cameraPosition - (emissiveToWorld * vec4(position, 1.0)).xyz;
+    vEmissiveToCamera = vec3(dot(emissiveFromHere, emissiveRight), dot(emissiveFromHere, emissiveUp),
+        dot(emissiveFromHere, emissiveFacing));
+    if (emissiveGlareOutlines > 0.5 && vEmissiveGlyph.y > ${(EMISSIVE_FLAG_GLARE_OUTLINE - 0.5).toFixed(1)})
+    {
+        float emissiveOpenness;
+        vec3 emissiveGlare = lightBlockMapLightAt(emissiveToWorld[3].xyz
+            + emissiveFacing * ${(0.5 * VOXEL_CELL_SIZE).toFixed(4)}, emissiveOpenness);
+        vEmissiveOutline.z = smoothstep(${EMISSIVE_GLARE_OUTLINE_START.toFixed(2)},
+            ${EMISSIVE_GLARE_OUTLINE_FULL.toFixed(2)}, max(emissiveGlare.r, max(emissiveGlare.g, emissiveGlare.b)));
+    }
     vEmissiveQuad = vec4(position.xy, vEmissiveOutline.x / max(vEmissiveOutline.y, 0.00001), emissiveSeed);
     vEmissiveGlow = (mod(vEmissiveGlyph.y, ${(2 * EMISSIVE_FLAG_DIMS).toFixed(1)}) > ${(EMISSIVE_FLAG_DIMS - 0.5).toFixed(1)})
         ? clamp((${EMISSIVE_DIM_END_DISTANCE.toFixed(1)} - length(mvPosition.xyz))
@@ -111,11 +121,14 @@ const FRAGMENT_PARS_GLSL = `
     varying vec4 vEmissiveQuad;
     varying float vEmissiveGlow;
     varying vec3 vEmissiveOutline;
+    varying vec3 vEmissiveToCamera;
 
     // Linear-space colors: a screen switched on but showing nothing, an unlit battery cell, and a battery's casing.
     const vec3 EMISSIVE_SCREEN_COLOR = vec3(0.034, 0.036, 0.038);
     const vec3 EMISSIVE_CELL_COLOR = vec3(0.022, 0.024, 0.024);
     const vec3 EMISSIVE_CASING_COLOR = vec3(0.19, 0.20, 0.20);
+
+    ${ROLLED_GLASS_GLSL}
 
     // Signed distances, negative inside: a box with rounded corners, a round-ended stroke between two points.
     float emissiveRoundBox(vec2 p, vec2 halfSize, float radius)
@@ -226,14 +239,26 @@ const FRAGMENT_GLSL = `
     {
         float emissiveKind = vEmissiveGlyph.x;
         vec3 emissiveLight = diffuseColor.rgb * vEmissiveGlow;
-        // How far in from the square's edges, in world units, and what a pixel covers of each.
-        vec2 emissiveInward = (0.5 - abs(vEmissiveQuad.xy)) * vEmissiveOutline.xy;
-        vec2 emissivePixel = max(fwidth(emissiveInward), vec2(0.00001));
+        // Where on the square this is, from its middle, in world units, and what a pixel covers of each axis.
+        vec2 emissiveAt = vEmissiveQuad.xy * vEmissiveOutline.xy;
+        vec2 emissivePixel = max(fwidth(emissiveAt), vec2(0.00001));
         if (emissiveKind < 0.5)
         {
+            float frequency = vEmissiveShape.x;
+            float amplitude = vEmissiveShape.y;
+            if (amplitude > 0.0)
+            {
+                // Each instance's own stretch of the glass.
+                vec2 own = vEmissiveQuad.w * vec2(370.0, 590.0);
+                vec2 slope = amplitude * glassSlope(emissiveAt * frequency + own,
+                    0.5 * (emissivePixel.x + emissivePixel.y) * frequency);
+                emissiveLight = glassGlow(emissiveLight, emissiveAt, 0.5 * vEmissiveOutline.xy, own, slope, vEmissiveToCamera);
+            }
+
+            vec2 inward = 0.5 * vEmissiveOutline.xy - abs(emissiveAt);
             vec2 outlineWidth = max(vec2(${GLARE_OUTLINE_WIDTH.toFixed(4)}),
                 emissivePixel * ${GLARE_OUTLINE_MIN_PIXELS.toFixed(2)});
-            vec2 pastOutline = smoothstep(outlineWidth - emissivePixel, outlineWidth, emissiveInward);
+            vec2 pastOutline = smoothstep(outlineWidth - emissivePixel, outlineWidth, inward);
             diffuseColor.rgb = emissiveLight * (1.0 - vEmissiveOutline.z * (1.0 - pastOutline.x * pastOutline.y));
         }
         else
@@ -348,6 +373,7 @@ const FRAGMENT_GLSL = `
 // The caller binds the light block map's color uniform (see LightBlockMapMaterialUtil), which the glare is read from.
 export default function installInstancedEmissiveShader(shader: THREE.WebGLProgramParametersWithUniforms)
 {
+    ReliefNoiseTextureUtil.bindUniform(shader);
     shader.uniforms.emissiveTime = emissiveTimeUniform;
     shader.uniforms.emissiveGlareOutlines = emissiveGlareOutlinesUniform;
 

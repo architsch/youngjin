@@ -97,8 +97,10 @@ const handlers: {[signalType: string]: (ctx: UserContext, bufferState: BufferSta
     },
     setVoxelQuadTextureSignal: (ctx, bufferState) => {
         const signal = SetVoxelQuadTextureSignal.decode(bufferState) as SetVoxelQuadTextureSignal;
-        return edit(ctx, () => ServerVoxelManager.onSetVoxelQuadTextureSignalReceived(ctx, signal),
-            () => ServerVoxelManager.refuseSetVoxelQuadTextureSignal(ctx, signal));
+        return edit(ctx, () => {
+            ServerVoxelManager.onSetVoxelQuadTextureSignalReceived(ctx, signal);
+            PetPlayUtil.noteBlockEdit(ctx.user.id, "blockChanged", signal.quadIndex);
+        }, () => ServerVoxelManager.refuseSetVoxelQuadTextureSignal(ctx, signal));
     },
     addObjectSignal: (ctx, bufferState) => {
         const signal = AddObjectSignal.decode(bufferState) as AddObjectSignal;

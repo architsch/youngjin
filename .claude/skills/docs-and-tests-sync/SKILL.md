@@ -64,7 +64,8 @@ Four documents sit outside `/docs` and are checked separately:
 
 - **CLAUDE.md** — its project structure section and its architecture notes. A new directory at the
   top of `robot-rooms/`, a new subsystem under `/src`, or a new architectural invariant belongs here.
-  Not individual features.
+  Not individual features, and no list of a folder's modules: a folder's line says what it holds, and
+  the subsystem's page under `/docs` names what is in it.
 - **The root `CLAUDE.md`** — the repository's folders and the website's: what `public/` and the
   repository's `ssg/` hold, and the site generator's commands. A new folder at the root
   belongs here, and the game's own matters do not.
@@ -154,7 +155,7 @@ deleted, and one written as an essay gets cut to the **code comment guidelines**
 CLAUDE.md's rule that **room generation defines what a room is** — in full at
 [`../../rules/room-generation.md`](../../rules/room-generation.md) — is the invariant most easily
 broken by a change that looks unrelated. If this change introduced a room-level parameter, verify that
-`RoomGenerationUtil` decides it, that `RoomFile` carries it and every room file shipped under
+`RoomGenerationUtil` and `ProceduralRoomUtil` decide it, that `RoomFile` carries it and every room file shipped under
 `public/app/assets/rooms` holds the value meant for it, and that any curated data behind it covers
 every option a room can be generated with. A parameter no generator sets is one that every room in the game silently
 holds the default value of.
@@ -164,6 +165,11 @@ the usual overcorrection. A new kind of *placeable object* owes generation nothi
 to be furnished by the people who use it. A new kind of *voxel* content does, and so does anything
 that has become structurally necessary in the way the room's own door is: a room with no door is a
 room nobody can leave.
+
+What a new or changed type of object does owe is its entry in the table of the rooms made at random
+(`ProceduralRoomObjectMap`), and the function that places it: a rule of its own, in full at
+[`../../rules/procedural-rooms.md`](../../rules/procedural-rooms.md), which `procedural-room.test.ts`
+fails on for a type left out, though not for one still placed the old way.
 
 This is a *report* if it is unfixable within the scope of a doc/test pass — say plainly that the
 feature is incomplete rather than documenting it as though it works everywhere.
@@ -211,21 +217,26 @@ E2E runs are slow, share a real server, and are the suite that blocks a deployme
 
 ## Step 4 — Verify
 
+How much checking a change gets, and what waits to be asked for, is the rule **the work fits the
+change**, in full at [`../../rules/work-fits-the-change.md`](../../rules/work-fits-the-change.md): each
+check below runs once, and none is widened unasked.
+
 The integration suite is the gate that matters most, because the pre-commit hook runs it: a failure
-here blocks the commit regardless of anything else.
+here blocks the commit regardless of anything else. `test:change` runs it after the type-checks of the
+client, the server and the tests, and reports all of it in a few lines:
 
 ```bash
-npm run test:integration
+npm run test:change
 ```
 
-Every test file the pass added to or changed is then run through the tweak check, which runs it with
+Every test the pass added or changed is then run through the tweak check, by name, which runs it with
 the constants it loads at other values and names each one a test fails for. A test that passes only
 at a constant's present value stops a later commit that changes nothing but that value, which the rule
 **a tweaked constant fails no test**, in full at
 [`../../rules/tests-and-constants.md`](../../rules/tests-and-constants.md), forbids:
 
 ```bash
-npm run test:tweaks -- --tests <file>
+npm run test:tweaks -- --tests <file> -t "<name>"
 ```
 
 And every test it added or changed is run through the repeat check, which runs it a thousand times over and
@@ -240,12 +251,11 @@ npm run test:repeat -- --tests <file> -t "<name>"
 Note that Vitest transpiles without type-checking, so a type error in a test file surfaces as a
 runtime failure or not at all. The type gate for `src/` is the build, which is what CI runs; the
 tests, with the dev tools they import, are type-checked by a config of their own, which the
-pre-commit hook runs before the suite (it never emits, and a clean run prints nothing), and the e2e
-specs by `tests/e2e/tsconfig.json`:
+pre-commit hook runs before the suite (it never emits, and a clean run prints nothing; `test:change`
+has run it already), and the e2e specs by `tests/e2e/tsconfig.json`:
 
 ```bash
 npm run build
-npm run test:types
 ```
 
 A bare `npx tsc --noEmit` against a tsconfig in `dev/config/` is a quicker check of `src/` alone,

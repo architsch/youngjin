@@ -227,7 +227,7 @@ const PetDriverUtil =
         else
         {
             PetBehaviorUtil.answer(drive.behavior, surroundings, signal.speakerObjectId,
-                {text: signal.text, mood: signal.mood, face: signal.face}, signal.task);
+                {text: signal.text, mood: signal.mood, face: signal.face}, signal.task, signal.feels);
         }
     },
 }
@@ -493,9 +493,9 @@ function forEachDrive(surroundings: PetSurroundings, visit: (drive: PetDrive, se
     drives.forEach((drive, objectId) => visit(drive, PetSurroundingsUtil.seenBy(surroundings, objectId)));
 }
 
-// Something built or changed in the room, which draws a pet to watch whoever builds it, or which one near it may have a
-// word for: the user's own doing, watched from their camera, or someone else's (otherUserID: whose, where this browser
-// can tell; else whoever alone is in edit mode, if anyone is).
+// Something built, taken away or changed in the room, which a pet near it leaves what it is at to watch, and which
+// draws one that keeps to whoever builds it: the user's own doing, watched from their camera, or someone else's
+// (otherUserID: whose, where this browser can tell; else whoever alone is in edit mode, if anyone is).
 function noticeEdit(kind: PetEditKind, at: Vec3, own: boolean, otherUserID: string = ""): void
 {
     const room = (drives.size == 0) ? undefined : getPlayedRoom();
@@ -548,9 +548,9 @@ updateObservable.addListener(LISTENER_KEY, update);
 cannonBlastObservable.addListener(LISTENER_KEY, onCannonBlast);
 cannonBallBounceObservable.addListener(LISTENER_KEY, onCannonBallBounce);
 voxelBlockEditObservable.addListener(LISTENER_KEY, edit => {
-    if (edit.kind == "retexture" || !VoxelQueryUtil.isValidVoxelQuadIndex(edit.quadIndex))
+    if (!VoxelQueryUtil.isValidVoxelQuadIndex(edit.quadIndex))
         return;
-    noticeEdit((edit.kind == "remove") ? "blockRemoved" : "blockAdded",
+    noticeEdit((edit.kind == "remove") ? "blockRemoved" : (edit.kind == "retexture") ? "blockChanged" : "blockAdded",
         VoxelQueryUtil.getVoxelBlockBox(VoxelQueryUtil.getVoxelRowFromQuadIndex(edit.quadIndex),
             VoxelQueryUtil.getVoxelColFromQuadIndex(edit.quadIndex),
             VoxelQueryUtil.getVoxelBlockCollisionLayerFromQuadIndex(edit.quadIndex)).center, edit.own);

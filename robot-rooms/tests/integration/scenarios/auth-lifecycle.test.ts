@@ -41,8 +41,9 @@ const _mockRestAPI = vi.hoisted(() => ({
 }));
 
 const _mockUserTokenUtil = vi.hoisted(() => ({
-    getUserIdFromToken: vi.fn((token: string) => {
-        return token.startsWith("valid-") ? token.replace("valid-", "") : undefined;
+    getUserIdFromRequest: vi.fn((req: { cookies: Record<string, string> }) => {
+        const token = req.cookies.auth_token_dev;
+        return token?.startsWith("valid-") ? token.replace("valid-", "") : undefined;
     }),
     addTokenForUserId: vi.fn(),
     clearToken: vi.fn(),

@@ -34,22 +34,26 @@ Paths here are from `robot-rooms/`, where the game's commands run too, but for `
    is built into them, and into the tools' descriptions, from its constant, never typed by hand.
 4. **The manual**, `public/RobotRooms/skill.md`, when the change touches connecting, manners, limits or what a first
    visit does, or leaves anything it says untrue, its front matter's description (ClawHub's summary)
-   included. Its ClawHub copy, `dev/clawhub/robot-rooms/SKILL.md`, changes with it (a test compares the
-   two). The plugin package, `dev/plugin/robot-rooms`, takes the manual as its skill when it is built, less
-   its ways in by key or shell and its scheduled visits (Claude's plugin directory refuses commands anywhere in
-   a plugin, and a plugin's host signs in), so only the `version` in its two manifests follows the manual's (a
-   test compares them), and its README where a change leaves it untrue. The build stops where a change to the
-   manual no longer fits what it leaves out, or brings in text the directory refuses. The manual names no number a constant holds (a price, a reward, a distance, a time, a limit): it
-   is published apart from the server, so such a number would go stale; the instructions give them. Its address is
-   `AGENT_MANUAL_URL` wherever the code names it. The site's own `public/skill.md` is no manual: it points to each
-   one's address, and changes only when a manual moves or another piece of software gets one.
+   included.
+   - **It names no number a constant holds** (a price, a reward, a distance, a time, a limit): it is
+     published apart from the server, so such a number would go stale; the instructions give them.
+   - **Its ClawHub copy**, `dev/clawhub/robot-rooms/SKILL.md`, changes with it (a test compares the two).
+   - **The plugin package**, `dev/plugin/robot-rooms`, takes the manual as its skill when it is built, less
+     its ways in by key or shell and its scheduled visits (Claude's plugin directory refuses commands
+     anywhere in a plugin, and a plugin's host signs in). So only the `version` in its two manifests follows
+     the manual's (a test compares them), and its README where a change leaves it untrue. The build stops
+     where a change to the manual no longer fits what it leaves out, or brings in text the directory refuses.
+   - **Its address** is `AGENT_MANUAL_URL` wherever the code names it. The site's own `public/skill.md` is no
+     manual: it points to each one's address, and changes only when a manual moves or another piece of
+     software gets one.
 5. **`server.json`**, the endpoint's entry in the MCP Registry, whose description and header description
    stay true (Glama copies them), and the section for AI agents in the game's `README.md`.
 6. **`docs/networking/agents.md`**, and **tests** in `tests/integration/scenarios/agent.test.ts`.
 
 Find every line that names the feature, by its new words and its old ones, in `INSTRUCTIONS`, the tools'
-descriptions and the manual, not only where the feature now fits: a line made untrue is rewritten or
-removed, and one saying something can't be done goes when it can.
+descriptions and the manual, not only where the feature now fits (the sweep in
+[`work-fits-the-change.md`](work-fits-the-change.md) is one command for this and the helpers' side): a line
+made untrue is rewritten or removed, and one saying something can't be done goes when it can.
 
 ## Versions
 

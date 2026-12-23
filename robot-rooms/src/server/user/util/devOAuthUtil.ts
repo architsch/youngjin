@@ -2,7 +2,6 @@ import { Request, Response } from "express";
 import { randomUUID } from "crypto";
 import DBUserUtil from "../../db/util/dbUserUtil";
 import UserTokenUtil from "./userTokenUtil";
-import CookieUtil from "../../networking/util/cookieUtil";
 import { UserTypeEnumMap } from "../../../shared/user/types/userType";
 import LogUtil from "../../../shared/system/util/logUtil";
 import AnonymousGuestUtil from "./anonymousGuestUtil";
@@ -20,8 +19,7 @@ const DevOAuthUtil =
         const email = `${userName.toLowerCase()}@dev.local`;
 
         // Like the real callback, only an anonymous guest is made a member: for any other account a second one is made.
-        const currentToken = req.cookies[CookieUtil.getAuthTokenName()];
-        const currentUserID = currentToken ? UserTokenUtil.getUserIdFromToken(currentToken) : undefined;
+        const currentUserID = UserTokenUtil.getUserIdFromRequest(req);
         const currentUser = currentUserID ? await DBUserUtil.findUserById(currentUserID) : null;
         const guestId = (currentUser != null && AnonymousGuestUtil.isAnonymousGuest(currentUser)) ? currentUserID : undefined;
 

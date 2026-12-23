@@ -2010,6 +2010,53 @@ describe.skipIf(!emulatorAvailable)("DB query layer (Firestore emulator)", () =>
         });
     });
 
+    // ─── What an admin bars and reads (see BlacklistUtil, UserRouter) ────────
+
+    describe("the blacklist", () =>
+    {
+        const USERS = [{userID: "u1", userName: "troll"}, {userID: "u2", userName: "Guest-1"}];
+
+        it("is kept as it was last written, beside whether the game is shut, and is empty where it never was", async () => {
+            const kept = await (await EmulatorDB.getDB()).collection(COLLECTION_SERVER_STATE).listDocuments();
+            await Promise.all(kept.map(doc => doc.delete()));
+            expect(await DBServerStateUtil.getBlacklist()).toEqual([]);
+
+            await DBServerStateUtil.setUnderMaintenance(true);
+            for (const users of [USERS, USERS.slice(1), []])
+            {
+                expect(await DBServerStateUtil.setBlacklist(users)).toBe(true);
+                expect(await DBServerStateUtil.getBlacklist()).toEqual(users);
+            }
+            expect(await DBServerStateUtil.isUnderMaintenance()).toBe(true);
+        });
+
+        it("is no list where it can't be read, and says when it can't be written", async () => {
+            const logs = EmulatorDB.captureLogs();
+            const unreachable = vi.spyOn(FirebaseUtil, "getDB").mockRejectedValue(new Error("unreachable"));
+            try {
+                expect(await DBServerStateUtil.getBlacklist()).toBeUndefined();
+                expect(await DBServerStateUtil.setBlacklist(USERS)).toBe(false);
+            }
+            finally {
+                unreachable.mockRestore();
+                logs.restore();
+            }
+        });
+    });
+
+    describe("a user's document, as an admin reads it", () =>
+    {
+        it("is what is stored just now, whatever the cache still holds, and nothing where there is none", async () => {
+            const user = currentUser({userType: UserTypeEnumMap.Member, lastLoginAt: 1_000});
+            await EmulatorDB.seed(COLLECTION_USERS, {u1: user});
+            await DBUserUtil.findUserById("u1");
+            await (await EmulatorDB.getDB()).collection(COLLECTION_USERS).doc("u1").update({lastLoginAt: 2_000});
+
+            expect(await DBUserUtil.readDocument("u1")).toEqual({...user, lastLoginAt: 2_000});
+            expect(await DBUserUtil.readDocument("nobody")).toBeUndefined();
+        });
+    });
+
     // ─── The home a user rents (written with the dollars it cost) ────────────
 
     describe("the home a user rents", () =>
@@ -2028,10 +2075,11 @@ describe.skipIf(!emulatorAvailable)("DB query layer (Firestore emulator)", () =>
                 {...user, homeRent: RENT, inventory: {dollar: 10, shape_head_3: 1}});
             expect((await DBUserUtil.findUserById("u1"))?.homeRent).toEqual(RENT);
 
+            // An extension costs nothing.
             const extended = {...RENT, rentEndTime: RENT.rentEndTime + 1000};
-            expect(await DBHomeRentUtil.saveRent("u1", extended, -1, RENT)).toBe(true);
+            expect(await DBHomeRentUtil.saveRent("u1", extended, 0, RENT)).toBe(true);
             const stored = await EmulatorDB.readStored(COLLECTION_USERS, "u1");
-            expect([stored?.homeRent, stored?.inventory.dollar]).toEqual([extended, 9]);
+            expect([stored?.homeRent, stored?.inventory.dollar]).toEqual([extended, 10]);
         });
 
         it("is written only over the rent the asker knows the user to have, so that one paid for unbeknown to them "

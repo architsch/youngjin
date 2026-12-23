@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import Vec3 from "../../../shared/math/types/vec3";
 import ColorUtil from "../../../shared/math/util/colorUtil";
+import LampLight from "../../../shared/graphics/light/types/lampLight";
 import LampLightUtil from "../../../shared/graphics/light/util/lampLightUtil";
 import Geometry3DUtil from "../../../shared/math/util/geometry3DUtil";
-import LampObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/lampObjectTypeConfig";
 import { ObjectMetadataKey, ObjectMetadataKeyEnumMap } from "../../../shared/object/types/objectMetadataKey";
 import { COLLISION_LAYER_HEIGHT, LIGHT_COLOR_PALETTE_NAME, VOXEL_CELL_SIZE }
     from "../../../shared/system/sharedConstants";
@@ -17,6 +17,8 @@ const colorTemp = new THREE.Color();
 // propagation from inside a block lights nothing.
 export default class LightSource extends GameObjectComponent
 {
+    private colorIndex: number | undefined; // set by setColorIndex
+
     async onSpawn(): Promise<void>
     {
         this.registerLight();
@@ -43,16 +45,25 @@ export default class LightSource extends GameObjectComponent
             this.gameObject.params.objectId, getLightWorldPos(pos, dir), getLightOutletPos(pos, dir));
     }
 
+    // Shines in this color from now on, not the one its config reads from the object, for an owner that knows better
+    // which applies (see ZoneRentGameObject).
+    setColorIndex(colorIndex: number): void
+    {
+        if (colorIndex == this.colorIndex)
+            return;
+        this.colorIndex = colorIndex;
+        this.registerLight();
+    }
+
     private registerLight()
     {
         const obj = this.gameObject.params;
+        const light: LampLight = this.componentConfig.getLight(obj);
+        const {intensity, range} = light;
 
         // THREE.Color converts sRGB hex to linear, matching the block map's space.
         colorTemp.set(ColorUtil.rgbToHex(
-            ColorUtil.paletteIndexToRGB(LIGHT_COLOR_PALETTE_NAME,
-                LampObjectTypeConfig.util.getColorIndex(obj))));
-        const intensity = LampObjectTypeConfig.util.getIntensity(obj);
-        const range = LampObjectTypeConfig.util.getRange(obj);
+            ColorUtil.paletteIndexToRGB(LIGHT_COLOR_PALETTE_NAME, this.colorIndex ?? light.colorIndex)));
 
         GraphicsManager.getLightBlockMap().addLightSource(obj.objectId, {
             worldPos: getLightWorldPos(obj.transform.pos, obj.transform.dir),

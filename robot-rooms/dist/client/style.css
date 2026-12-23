@@ -484,6 +484,9 @@
   .-mb-5 {
     margin-bottom: calc(var(--spacing) * -5);
   }
+  .mb-1 {
+    margin-bottom: calc(var(--spacing) * 1);
+  }
   .mb-2 {
     margin-bottom: calc(var(--spacing) * 2);
   }
@@ -879,6 +882,9 @@
   }
   .max-w-11\/12 {
     max-width: calc(11/12 * 100%);
+  }
+  .max-w-160 {
+    max-width: calc(var(--spacing) * 160);
   }
   .max-w-\[9rem\] {
     max-width: 9rem;
@@ -1675,6 +1681,9 @@
   .align-middle {
     vertical-align: middle;
   }
+  .align-top {
+    vertical-align: top;
+  }
   .font-mono {
     font-family: var(--font-mono);
   }
@@ -1992,6 +2001,9 @@
   .select-text {
     -webkit-user-select: text;
     user-select: text;
+  }
+  .\[-webkit-text-stroke\:0\.5px\] {
+    -webkit-text-stroke: 0.5px;
   }
   .\[direction\:rtl\] {
     direction: rtl;

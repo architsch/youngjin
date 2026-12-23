@@ -16,6 +16,9 @@ export const FRAMED_PANEL_BOARD_RELIEF = 0.01;
 // camera's distance changes (worst on mobile depth buffers).
 export const FRAMED_PANEL_CONTENT_LIFT = 0.005;
 
+// A lit board's glow lies where what an unlit one frames does, and what the lit one frames is lifted off the glow.
+export const FRAMED_PANEL_GLOW_RELIEF = FRAMED_PANEL_BOARD_RELIEF + FRAMED_PANEL_CONTENT_LIFT;
+
 const FramedPanelCompositionConstants =
 {
     // The content's extent, inside the band.

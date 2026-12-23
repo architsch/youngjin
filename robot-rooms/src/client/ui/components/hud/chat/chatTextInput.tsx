@@ -58,6 +58,7 @@ export default function ChatTextInput({textInput, setTextInput}
     }, []);
 
     const onFocus = () => {
+        ChatFocusUtil.onFocus();
         if (focusedRef.current)
             return;
         focusedRef.current = true;
@@ -144,19 +145,10 @@ export default function ChatTextInput({textInput, setTextInput}
         commit();
     };
 
-    const onKeyDown = (ev: KeyboardEvent) =>
-    {
-        if ((ev.key == "Enter" || ev.key == "Escape") && !ev.isComposing && editorRef.current
-            && !ChatFocusUtil.keepsFocus())
-        {
-            editorRef.current.blur();
-        }
-    };
-
     useEffect(() => {
-        window.addEventListener("keydown", onKeyDown);
+        window.addEventListener("keydown", ChatFocusUtil.onKeyDown);
         return () => {
-            window.removeEventListener("keydown", onKeyDown);
+            window.removeEventListener("keydown", ChatFocusUtil.onKeyDown);
         };
     }, []);
 

@@ -40,6 +40,12 @@ const PetZodiacUtil =
     {
         return NAMES[sign] ?? NAMES[0];
     },
+    // A sign by its name; none for a name that is no sign's.
+    getSign: (name: string): number | undefined =>
+    {
+        const sign = NAMES.indexOf(name);
+        return (sign >= 0) ? sign : undefined;
+    },
     // The signs a sign is drawn to, and those it is put off by.
     getSignsDrawnTo: (sign: number): number[] =>
     {

@@ -1,6 +1,5 @@
 import { useEffect, useReducer, useRef } from "react";
 import Spacer from "../basic/spacer";
-import PriceTag from "../basic/priceTag";
 import Button from "../input/button";
 import Text from "../basic/text";
 import Form from "./form";
@@ -14,11 +13,11 @@ import { TERMINATE_RENT_ARMING_DELAY_MS } from "../../../system/clientConstants"
 
 const LISTENER_KEY = "ui.terminateRentForm";
 const TERMINATE_BUTTON_ID = "terminateRentButton";
-// How often what it pays back is read anew, as the rent runs on.
+// How often it is asked anew whether the rent is still theirs: it may run out, or an admin take its kiosk down.
 const REFRESH_MS = 500;
 
-// What pressing a kiosk's Terminate Rent asks (see HomeRentUtil): whether to end the user's rent of the home now, for
-// what is left of it. Closes once it has ended, or once the kiosk no longer says it is theirs.
+// What pressing a kiosk's Terminate Rent asks (see HomeRentUtil): whether to end the user's rent of the home now. Closes
+// once it has ended, or once the kiosk no longer says it is theirs.
 export default function TerminateRentForm({objectId}: TerminateRentProps)
 {
     const [, refresh] = useReducer((x: number) => x + 1, 0);
@@ -33,12 +32,6 @@ export default function TerminateRentForm({objectId}: TerminateRentProps)
     const armed = useConfirmArming(TERMINATE_RENT_ARMING_DELAY_MS);
 
     const waiting = pendingPurchaseElementObservable.peek() == TERMINATE_BUTTON_ID;
-    const refund = HomeRentUtil.getRefund(objectId);
-    // What it pays back stays as it was once the rent is gone, as it is for a moment before the answer that it has ended.
-    const shownRefund = useRef(0);
-    if (refund != undefined)
-        shownRefund.current = refund;
-
     const closed = useRef(false);
     const close = () => {
         if (closed.current)
@@ -46,7 +39,8 @@ export default function TerminateRentForm({objectId}: TerminateRentProps)
         closed.current = true;
         PopupUtil.closePopup();
     };
-    const rentGone = refund == undefined && !waiting;
+    // (It is gone for a moment before the answer that it has ended, too.)
+    const rentGone = !HomeRentUtil.isRenter(objectId) && !waiting;
     useEffect(() => {
         if (!rentGone || closed.current)
             return;
@@ -62,8 +56,7 @@ export default function TerminateRentForm({objectId}: TerminateRentProps)
             if (armed())
                 HomeRentUtil.terminate(objectId, TERMINATE_BUTTON_ID, close);
         }}>
-            {waiting ? <div className="size-5 text-white"><SpinnerIcon/></div>
-                : <PriceTag dollars={shownRefund.current} gain={true} inButton={true}/>}
+            {waiting && <div className="size-5 text-white"><SpinnerIcon/></div>}
         </Button>
     </Form>
 }

@@ -9,7 +9,8 @@ import SocketsClient from "../../networking/client/socketsClient";
 import App from "../../app";
 import CameraUtil from "../../graphics/util/cameraUtil";
 import Geometry3DUtil from "../../../shared/math/util/geometry3DUtil";
-import { cameraModeObservable, updateObservable } from "../../system/clientObservables";
+import { answerShownObservable, cameraModeObservable, pendingPurchaseElementObservable, updateObservable }
+    from "../../system/clientObservables";
 import { RoomTypeEnumMap } from "../../../shared/room/types/roomType";
 import MessageSegment from "../../../shared/object/types/messageSegment";
 import MessageLinkUtil from "../../../shared/object/util/messageLinkUtil";
@@ -18,7 +19,9 @@ import OverlayClickTargetUtil from "../../graphics/util/overlayClickTargetUtil";
 import MessageLinkOpenUtil from "../../ui/util/messageLinkOpenUtil";
 import ScreenControlPictureUtil from "../../ui/util/screenControlPictureUtil";
 import PriceTagPictureUtil from "../../ui/util/priceTagPictureUtil";
+import SpinnerPictureUtil from "../../ui/util/spinnerPictureUtil";
 import SpeechBubbleButton from "../types/speechBubbleButton";
+import SpeechLineEffect from "../types/speechLineEffect";
 
 // Room left between a bubble and the edges of the view (see keepInView).
 const VIEW_MARGIN_PX = 8;
@@ -33,12 +36,10 @@ const MAX_LINES_AT_TYPE_WIDTH = 3;
 const MAX_WIDENING = 2;
 const DEFAULT_WIDTH_IN_CHARS = 18;
 // What a link's button adds to its label, in characters: its margins, padding and icon. A button of the bubble's own
-// (see setButtons) adds its padding, and a price its sign and the room around it, and a gain its plus, to the price's
-// digits.
+// (see setButtons) adds its padding, and a price its sign and the room around it, to the price's digits.
 const LINK_BUTTON_EXTRA_CHARS = 4;
 const BUTTON_EXTRA_CHARS = 2;
 const PRICE_EXTRA_CHARS = 3;
-const GAIN_EXTRA_CHARS = 1;
 // The room between two of the bubble's own buttons, one under the other.
 const BUTTON_GAP_EM = 0.3;
 // The small print under a button of the bubble's own: its size against the bubble's words, and its color (Tailwind's
@@ -55,6 +56,16 @@ const ACTIVITY_LINES: {[activity: SpeakerActivity]: {word: string, color: string
     [SpeakerActivityEnumMap.Away]: {word: "Offline", color: "oklch(70.7% 0.022 261.325)"},
 };
 const ACTIVITY_DOTS_CYCLE_MS = 1200;
+const BUBBLE_COLOR = "rgba(0, 0, 0, 0.75)";
+// A line coming up (see SpeechLineEffect): how far the bubble swells, once, and over how long, with a glow and without;
+// and the glow, about the bubble and in it, at rest and at its height.
+const LINE_SWELL = 1.4;
+const POP_MS = 400;
+const BOUNCE_MS = 500;
+const POP_GLOW = {
+    rest: {boxShadow: "0 0 0 0 rgba(255, 244, 214, 0)", backgroundColor: BUBBLE_COLOR},
+    peak: {boxShadow: "0 0 1.1rem 0.3rem rgba(255, 244, 214, 0.9)", backgroundColor: "rgba(96, 88, 64, 0.9)"},
+};
 // The dots by a typist's name: how long each takes to swell and shrink, and how far behind the one before it.
 const TYPING_DOT_CYCLE_MS = 1000;
 const TYPING_DOT_LAG_MS = 160;
@@ -107,8 +118,8 @@ export default class SpeechBubble extends GameObjectComponent
     private height: number = 0;
     private anchorX: number = 0;
     private anchorY: number = 0;
-    private readonly viewListenerKey = `speechBubble${++instanceCount}`;
-    private keepingInView: boolean = false;
+    private readonly listenerKey = `speechBubble${++instanceCount}`;
+    private listening: boolean = false;
 
     async onSpawn(): Promise<void>
     {
@@ -120,16 +131,21 @@ export default class SpeechBubble extends GameObjectComponent
         this.displayMessage(initialMessage, false); // No bounce for the message already present at spawn.
 
         // After the overlay has placed the bubble for the frame (see GraphicsManager.update).
-        updateObservable.addListener(this.viewListenerKey, () => this.keepInView());
-        this.keepingInView = true;
+        updateObservable.addListener(this.listenerKey, () => this.keepInView());
+        pendingPurchaseElementObservable.addListener(this.listenerKey, () => {
+            if (this.buttons.length > 0)
+                this.refresh();
+        });
+        this.listening = true;
     }
 
     async onDespawn(): Promise<void>
     {
-        if (this.keepingInView)
+        if (this.listening)
         {
-            updateObservable.removeListener(this.viewListenerKey);
-            this.keepingInView = false;
+            updateObservable.removeListener(this.listenerKey);
+            pendingPurchaseElementObservable.removeListener(this.listenerKey);
+            this.listening = false;
         }
         this.hideSpeechBubble();
     }
@@ -184,9 +200,9 @@ export default class SpeechBubble extends GameObjectComponent
         this.hidden = hidden;
     }
 
-    // Words of this browser's own under its buttons (see setButtons), which nobody else sees (a kiosk's, to its renter),
-    // until none takes them away. They may change by the second, so they change in place, and a press of a button over
-    // them isn't lost to a redraw.
+    // Words of this browser's own under the first of its buttons (see setButtons), which nobody else sees (a kiosk's, to its
+    // renter), until none takes them away. They may change by the second, so they change in place, and a press of a button
+    // isn't lost to a redraw.
     showWords(words: string): void
     {
         if (words == this.ownWords)
@@ -226,7 +242,11 @@ export default class SpeechBubble extends GameObjectComponent
     onSetMetadata(key: ObjectMetadataKey, value: string): void
     {
         if (key === ObjectMetadataKeyEnumMap.SentMessage)
+        {
             this.displayMessage(value, true);
+            if (value.length > 0 && this.answersUser())
+                answerShownObservable.set(this.gameObject.params.objectId);
+        }
         else if (key === ObjectMetadataKeyEnumMap.Activity)
         {
             this.thinkingExpectedUntil = 0;
@@ -275,6 +295,17 @@ export default class SpeechBubble extends GameObjectComponent
         this.buttons = buttons;
         if (shown.length != buttons.length || shown.some((button, i) => !looksAlike(button, buttons[i])))
             this.refresh();
+    }
+
+    // Scales bubbleElement, since the renderer overwrites the CSS2D root's transform each frame.
+    playLineEffect(effect: SpeechLineEffect): void
+    {
+        if (effect == "none")
+            return;
+        const pops = effect == "pop";
+        const rest = {transform: "scale(1)", ...(pops ? POP_GLOW.rest : {})};
+        this.bubbleElement?.animate([rest, {transform: `scale(${LINE_SWELL})`, ...(pops ? POP_GLOW.peak : {})}, rest],
+            {duration: pops ? POP_MS : BOUNCE_MS, easing: "ease-out"});
     }
 
     // Places the bubble for where its speaker is in the view at this frame (see place).
@@ -329,8 +360,9 @@ export default class SpeechBubble extends GameObjectComponent
             Geometry3DUtil.pointOverlapsAABB(this.gameObject.position, mode.target);
     }
 
-    // Bounces on every line it shows, local or remote, but not as one clears (a message's time running out, see
-    // PlayerMessageExpiryUtil), nor while a speaker shows only what it is busy with, under its name.
+    // A line it newly shows, local or remote, comes up as its speaker has it (see SpeechLineEffect), but not as one clears
+    // (a message's time running out, see PlayerMessageExpiryUtil), nor while a speaker shows only what it is busy with,
+    // under its name.
     private displayMessage(message: string, animate: boolean): void
     {
         this.message = message;
@@ -381,29 +413,36 @@ export default class SpeechBubble extends GameObjectComponent
                 : (segment.kind == "control") ? ScreenControlPictureUtil.create(segment.control)
                 : createLinkButton(segment.href, segment.label));
         }
-        // Each on a line of its own, its small print, a block, under it.
+        // Each on a line of its own, with blocks under it: its small print, and, under the first, the bubble's own words.
+        this.ownWordsText = undefined;
         let lineOpen = this.bubbleElement!.childNodes.length > 0;
         this.buttons.forEach((button, i) => {
             if (lineOpen)
                 this.bubbleElement!.appendChild(document.createElement("br"));
             this.bubbleElement!.appendChild(createButton(button, i > 0, () => this.pressButton(button.id)));
-            lineOpen = button.note == undefined;
+            const under: HTMLElement[] = [];
             if (button.note != undefined)
-                this.bubbleElement!.appendChild(createButtonNote(button.note));
+                under.push(createButtonNote(button.note));
+            if (i == 0 && this.ownWords.length > 0)
+                under.push(this.createOwnWords());
+            this.bubbleElement!.append(...under);
+            lineOpen = under.length == 0;
         });
-        // Its own words, a block, under all of them, and as large as speech, unlike small print.
-        this.ownWordsText = undefined;
-        if (this.ownWords.length > 0)
-        {
-            const block = document.createElement("div");
-            block.style.margin = (this.bubbleElement!.childNodes.length > 0) ? `${BUTTON_GAP_EM}em 0 0` : "0";
-            this.ownWordsText = document.createTextNode(this.ownWords);
-            block.appendChild(this.ownWordsText);
-            this.bubbleElement!.appendChild(block);
-        }
+        if (this.buttons.length == 0 && this.ownWords.length > 0)
+            this.bubbleElement!.appendChild(this.createOwnWords());
 
         if (animate && saying)
-            this.playBounce();
+            this.playLineEffect(this.gameObject.getLineEffect());
+    }
+
+    // As large as speech, unlike small print.
+    private createOwnWords(): HTMLElement
+    {
+        const block = document.createElement("div");
+        block.style.margin = (this.bubbleElement!.childNodes.length > 0) ? `${BUTTON_GAP_EM}em 0 0` : "0";
+        this.ownWordsText = document.createTextNode(this.ownWords);
+        block.appendChild(this.ownWordsText);
+        return block;
     }
 
     // What a button does now, which may have been set since it was drawn.
@@ -417,8 +456,8 @@ export default class SpeechBubble extends GameObjectComponent
     // In characters, as many as the message needs to take no more than MAX_LINES_AT_TYPE_WIDTH lines however its words
     // wrap: a line falls short of the width by less than the longest word. A line may break on either side of a wide
     // character, as at a space, and of a link or a picture, which is a word as wide as it is drawn. Each of the bubble's
-    // own buttons, on a line of its own, is such a word too, and its small print and the bubble's own words, on lines of
-    // their own, are held to as many.
+    // own buttons, on a line of its own, is such a word too, and its small print, on lines of its own, is held to as many.
+    // The bubble's own words take one line, with a character to spare.
     private getMaxWidth(segments: MessageSegment[]): string
     {
         const typeWidth = this.componentConfig.widthInChars ?? DEFAULT_WIDTH_IN_CHARS;
@@ -433,10 +472,10 @@ export default class SpeechBubble extends GameObjectComponent
             messageWidth += words.width;
             longestWordWidth = Math.max(longestWordWidth, words.longestWordWidth);
         }
-        for (const {label, dollars, gain} of this.buttons)
+        for (const {label, dollars} of this.buttons)
         {
             longestWordWidth = Math.max(longestWordWidth, Array.from(label).length + BUTTON_EXTRA_CHARS
-                + ((dollars != undefined) ? `${dollars}`.length + PRICE_EXTRA_CHARS + (gain ? GAIN_EXTRA_CHARS : 0) : 0));
+                + ((dollars != undefined) ? `${dollars}`.length + PRICE_EXTRA_CHARS : 0));
         }
         let width = Math.max(typeWidth, Math.ceil(messageWidth / MAX_LINES_AT_TYPE_WIDTH) + longestWordWidth);
         for (const {note} of this.buttons)
@@ -448,24 +487,16 @@ export default class SpeechBubble extends GameObjectComponent
                 Math.ceil(BUTTON_NOTE_SCALE * (measured.width / MAX_LINES_AT_TYPE_WIDTH + measured.longestWordWidth)));
         }
         if (this.ownWords.length > 0)
-        {
-            const measured = measureWords(this.ownWords);
-            width = Math.max(width, Math.ceil(measured.width / MAX_LINES_AT_TYPE_WIDTH + measured.longestWordWidth));
-        }
+            width = Math.max(width, measureWords(this.ownWords).width + 1);
         width = Math.min(MAX_WIDENING * typeWidth, width);
         return `min(${width}ch, calc(100vw - ${2 * VIEW_MARGIN_PX}px - ${2 * PADDING_X_REM}rem))`;
     }
 
-    // Scales bubbleElement, since the renderer overwrites the CSS2D root's transform each frame.
-    private playBounce(): void
+    // Whether the words now up answer a line of the user's own (see GameObject.getAnsweredId).
+    private answersUser(): boolean
     {
-        this.bubbleElement?.animate(
-            [
-                { transform: "scale(1)" },
-                { transform: "scale(1.4)" },
-                { transform: "scale(1)" },
-            ],
-            { duration: 350, easing: "ease-out" });
+        const answered = App.getCurrentRoom()?.objectById[this.gameObject.getAnsweredId()];
+        return answered != undefined && answered.sourceUserID == App.getUser().id;
     }
 
     private showSpeechBubble(): void
@@ -478,7 +509,7 @@ export default class SpeechBubble extends GameObjectComponent
             this.bubbleElement = document.createElement("div");
             // Relative, so that it can be moved into view (see keepInView) without moving the root the renderer places.
             // Its text's width, its padding aside, is the message's (see getMaxWidth).
-            this.bubbleElement.style = `position:relative; margin:auto auto; box-sizing:content-box; padding:0.2rem ${PADDING_X_REM}rem; color:white; background-color:rgba(0, 0, 0, 0.75); border-radius:0.4rem; text-align:center; white-space:normal;`;
+            this.bubbleElement.style = `position:relative; margin:auto auto; box-sizing:content-box; padding:0.2rem ${PADDING_X_REM}rem; color:white; background-color:${BUBBLE_COLOR}; border-radius:0.4rem; text-align:center; white-space:normal;`;
             this.lowered = 0;
             this.shifted = 0;
             this.width = 0;
@@ -559,7 +590,7 @@ function createLinkButton(href: string, label: string): HTMLElement
 // A button of the bubble's own (see SpeechBubble.setButtons), which looks as a link's does, without its arrow, and with
 // its price after its label. On a line of its own, it needn't give back the room its finger margins take, as a link among
 // words does. belowAnother: a little apart from the button over it.
-function createButton({id, label, dollars, gain, disabled}: SpeechBubbleButton, belowAnother: boolean,
+function createButton({id, label, dollars, disabled}: SpeechBubbleButton, belowAnother: boolean,
     press: () => void): HTMLElement
 {
     const button = document.createElement("span");
@@ -570,18 +601,32 @@ function createButton({id, label, dollars, gain, disabled}: SpeechBubbleButton, 
     button.append(label);
     if (dollars != undefined)
     {
-        const price = PriceTagPictureUtil.create(dollars, gain) as HTMLElement;
+        const price = PriceTagPictureUtil.create(dollars) as HTMLElement;
         price.style.marginLeft = "0.4em";
         button.append(price);
+    }
+    if (pendingPurchaseElementObservable.peek() == id)
+    {
+        button.style.position = "relative";
+        button.append(createSpinner());
     }
     OverlayClickTargetUtil.makeClickable(button, press);
     return button;
 }
 
+// Beside the button that holds it, out of its line, so that the button stays where it is.
+function createSpinner(): HTMLElement
+{
+    const spinner = document.createElement("span");
+    spinner.style = "position:absolute; left:calc(100% + 0.5em); top:calc(50% - 0.6em); width:1.2em; height:1.2em;";
+    spinner.append(SpinnerPictureUtil.create());
+    return spinner;
+}
+
 function looksAlike(a: SpeechBubbleButton, b: SpeechBubbleButton): boolean
 {
-    return a.id === b.id && a.label === b.label && a.dollars === b.dollars && a.gain === b.gain
-        && a.disabled === b.disabled && a.note === b.note;
+    return a.id === b.id && a.label === b.label && a.dollars === b.dollars && a.disabled === b.disabled
+        && a.note === b.note;
 }
 
 function createButtonNote(note: string): HTMLElement

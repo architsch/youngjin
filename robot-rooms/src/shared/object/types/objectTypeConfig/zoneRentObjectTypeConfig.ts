@@ -1,11 +1,18 @@
-import { FRAMED_PANEL_BOARD_RELIEF,
-    FRAMED_PANEL_CONTENT_LIFT } from "../../../graphics/mesh/composition/types/compositionConstants/framedPanelCompositionConstants";
+import LampLight from "../../../graphics/light/types/lampLight";
+import { FRAMED_PANEL_CONTENT_LIFT,
+    FRAMED_PANEL_GLOW_RELIEF } from "../../../graphics/mesh/composition/types/compositionConstants/framedPanelCompositionConstants";
+import EmissiveGlyph from "../../../graphics/mesh/composition/types/emissiveGlyph";
 import { InstancedMeshCompositionCodecTypeEnumMap } from "../../../graphics/mesh/composition/types/instancedMeshCompositionCodecType";
+import InstancedMeshCompositionPart from "../../../graphics/mesh/composition/types/instancedMeshCompositionPart";
 import CompositionMetadataUtil from "../../../graphics/mesh/composition/util/compositionMetadataUtil";
+import ColorUtil from "../../../math/util/colorUtil";
+import NumUtil from "../../../math/util/numUtil";
 import StringUtil from "../../../math/util/stringUtil";
+import Vector3DUtil from "../../../math/util/vector3DUtil";
 import Room from "../../../room/types/room";
 import RoomValidationUtil from "../../../room/util/roomValidationUtil";
-import { ATTACHMENT_HITBOX_INSET, BACKWARD_DIR, UNIT_VEC3, WALL_DIRECTIONS } from "../../../system/sharedConstants";
+import { ATTACHMENT_HITBOX_INSET, BACKWARD_DIR, INSTANCED_EMISSIVE_MATERIAL_ID, LIGHT_COLOR_PALETTE_NAME, UNIT_VEC3,
+    WALL_DIRECTIONS } from "../../../system/sharedConstants";
 import User from "../../../user/types/user";
 import AddObjectSignal from "../addObjectSignal";
 import { ObjectCategoryEnumMap } from "../objectCategory";
@@ -26,10 +33,27 @@ export const KIOSK_BUTTON_DISTANCE = 5;
 // board of any size says (see HomeKioskLayoutUtil).
 const KIOSK_BUBBLE_Y_OFFSET = -0.5;
 
+// The pane of rough rolled glass a kiosk's light is behind, rougher than a lamp's (see LampObjectTypeConfig).
+const GLASS: EmissiveGlyph = {kind: "glass", frequency: 20, amplitude: 1.4};
+
+// The light the glow casts, on a lamp's dials (see LampLightUtil), the same for every kiosk.
+const LIGHT_INTENSITY = 2;
+const LIGHT_RANGE = 3;
+
+// Character positions in the stored colors; never reorder.
+const VACANT_COLOR_CHAR_INDEX = 0;
+const RENTED_COLOR_CHAR_INDEX = 1;
+// Pale, so that the default ink shows on either: green for a home there to be rented, and a lit window's warm light for
+// one somebody lives in.
+const DEFAULT_VACANT_COLOR_INDEX = 5;
+const DEFAULT_RENTED_COLOR_INDEX = 1;
+
 // A rent kiosk on a wall: a plaque as a label's, which says whose home the restricted zones it names are and how long
 // for, with a button under it, in a bubble to whoever comes near, that rents them or extends the rent (see HomeUtil).
-// What it says is worked out from how the home stands, never written by anyone, so all there is to set of it is its
-// look, its ink, and the home it rents out. Only an admin puts one up, moves, edits or removes it.
+// Inside its frame it glows, and lights the room as a lamp does, in one color while nobody rents the home and another
+// while somebody does. What it says is worked out from how the home stands, never written by anyone, so all there is to
+// set of it is its look, its ink, those two colors, and the home it rents out. Only an admin puts one up, moves, edits
+// or removes it.
 const ZoneRentObjectTypeConfig =
 {
     objectType: "ZoneRent",
@@ -78,6 +102,7 @@ const ZoneRentObjectTypeConfig =
             case ObjectMetadataKeyEnumMap.InstancedMeshComposition:
                 return CompositionMetadataUtil.isIndexedLookOf("ZoneRent", COMPOSITION_CODEC_VERSION, signal.metadataValue);
             case ObjectMetadataKeyEnumMap.LabelColor:
+            case ObjectMetadataKeyEnumMap.ZoneRentColors:
                 return true;
             // Who rents the home is the server's to say, but for a kiosk that comes with it, as one put back by an undo
             // does.
@@ -124,13 +149,21 @@ const ZoneRentObjectTypeConfig =
                     return CompositionMetadataUtil.decodeSeededIndexed("ZoneRent", 1, hashCode,
                         COMPOSITION_CODEC_VERSION, ObjectScaleUtil.getObjectSize(obj.objectTypeIndex, obj.transform.scale));
                 },
+                deriveParts: (obj: AddObjectSignal, parts: InstancedMeshCompositionPart[]) => {
+                    colorGlow(parts, getOwnColorIndex(obj));
+                },
                 // Straight on, as it hangs.
                 thumbnailView: {yawDeg: 0, pitchDeg: 0},
             },
-            // As a label's (see LabelObjectTypeConfig), saying what ZoneRentGameObject gives it to.
+            lightSource: {
+                getLight: (obj: AddObjectSignal): LampLight =>
+                    ({colorIndex: getOwnColorIndex(obj), intensity: LIGHT_INTENSITY, range: LIGHT_RANGE}),
+            },
+            // As a label's (see LabelObjectTypeConfig), saying what ZoneRentGameObject gives it to, as far in front of the
+            // glow as that is in front of its board.
             labelText: {
                 localTransform: {
-                    pos: {x: 0, y: 0, z: FRAMED_PANEL_BOARD_RELIEF + FRAMED_PANEL_CONTENT_LIFT},
+                    pos: {x: 0, y: 0, z: FRAMED_PANEL_GLOW_RELIEF + FRAMED_PANEL_CONTENT_LIFT},
                     dir: BACKWARD_DIR,
                     scale: {...UNIT_VEC3},
                 },
@@ -150,8 +183,72 @@ const ZoneRentObjectTypeConfig =
             return (room.objectGroup.getCategoryCount(ObjectCategoryEnumMap.ZoneRent) == 0) ? []
                 : Object.values(room.objectById).filter(isKiosk);
         },
+        // The color a kiosk glows in while somebody rents its home, or while nobody does: a position in the light
+        // palette. Decoding is total: a missing character defaults, and one past the palette clamps.
+        getColorIndex: (obj: AddObjectSignal, rented: boolean): number =>
+        {
+            return readColorIndex(getColors(obj), rented);
+        },
+        encodeColors,
+        // Decode + encode round trip is the whole validation (see ObjectMetadataEntryMap).
+        canonicalizeColors: (rawColors: string): string =>
+        {
+            return encodeColors(readColorIndex(rawColors, false), readColorIndex(rawColors, true));
+        },
+        colorGlow,
     },
 } satisfies ObjectTypeConfig;
+
+// The color of a kiosk that knows of its home only what it keeps itself. Another kiosk may keep the rent (see HomeUtil),
+// which ZoneRentGameObject goes by.
+function getOwnColorIndex(obj: AddObjectSignal): number
+{
+    return readColorIndex(getColors(obj), ZoneRentStateUtil.getObjectState(obj).renterUserName.length > 0);
+}
+
+// Lights the glow among a kiosk's parts in a color of the light palette. Whether that changed its color.
+function colorGlow(parts: InstancedMeshCompositionPart[], colorIndex: number): boolean
+{
+    const color = ColorUtil.paletteIndexToRGB(LIGHT_COLOR_PALETTE_NAME, colorIndex);
+    let changed = false;
+    for (const part of parts)
+    {
+        if (part.materialId != INSTANCED_EMISSIVE_MATERIAL_ID)
+            continue;
+        changed ||= !Vector3DUtil.equal(part.color, color);
+        part.color = {...color};
+        part.glyph = GLASS;
+    }
+    return changed;
+}
+
+function encodeColors(vacantColorIndex: number, rentedColorIndex: number): string
+{
+    const chars: string[] = [];
+    chars[VACANT_COLOR_CHAR_INDEX] = StringUtil.convertRawNumberToVisibleASCII(clampToPalette(vacantColorIndex));
+    chars[RENTED_COLOR_CHAR_INDEX] = StringUtil.convertRawNumberToVisibleASCII(clampToPalette(rentedColorIndex));
+    return chars.join("");
+}
+
+function getColors(obj: AddObjectSignal): string
+{
+    return obj.metadata[ObjectMetadataKeyEnumMap.ZoneRentColors]?.str ?? "";
+}
+
+function readColorIndex(colors: string, rented: boolean): number
+{
+    return clampToPalette(rented
+        ? StringUtil.convertVisibleASCIIToRawNumber(colors, RENTED_COLOR_CHAR_INDEX, DEFAULT_RENTED_COLOR_INDEX)
+        : StringUtil.convertVisibleASCIIToRawNumber(colors, VACANT_COLOR_CHAR_INDEX, DEFAULT_VACANT_COLOR_INDEX));
+}
+
+// NaN becomes the first color (clamping alone keeps NaN).
+function clampToPalette(colorIndex: number): number
+{
+    if (!Number.isFinite(colorIndex))
+        return 0;
+    return Math.round(NumUtil.clampInRange(colorIndex, 0, ColorUtil.getPaletteSize(LIGHT_COLOR_PALETTE_NAME) - 1));
+}
 
 function isKiosk(obj: AddObjectSignal): boolean
 {

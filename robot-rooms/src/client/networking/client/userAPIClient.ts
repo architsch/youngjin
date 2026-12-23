@@ -29,6 +29,29 @@ const UserAPIClient =
     {
         return await RestAPI.post(getURL("shutdown"), { data: { on } });
     },
+    // These are admins' only too (see UserModerationUtil). All a user's document holds comes as {details}.
+    getDetails: async (userID: string): Promise<RestAPIResponse> =>
+    {
+        return await RestAPI.post(getURL("details"), { data: { userID } });
+    },
+    // {wasPresent, stored}: whether they were still in the game, and as for the shutdown.
+    kickOut: async (userID: string, blacklisting: boolean): Promise<RestAPIResponse> =>
+    {
+        return await RestAPI.post(getURL("kick_out"), { data: { userID, blacklisting } });
+    },
+    // The blacklist comes as {users}, from a change to it too, with {stored}.
+    getBlacklist: async (): Promise<RestAPIResponse> =>
+    {
+        return await RestAPI.post(getURL("blacklist"));
+    },
+    addToBlacklist: async (userName: string): Promise<RestAPIResponse> =>
+    {
+        return await RestAPI.post(getURL("blacklist_add"), { data: { userName } });
+    },
+    removeFromBlacklist: async (userID: string): Promise<RestAPIResponse> =>
+    {
+        return await RestAPI.post(getURL("blacklist_remove"), { data: { userID } });
+    },
 }
 
 function getURL(type: string): string

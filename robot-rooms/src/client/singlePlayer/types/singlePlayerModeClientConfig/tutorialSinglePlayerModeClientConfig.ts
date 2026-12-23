@@ -7,6 +7,7 @@ import { FTUEElementCodeEnumMap } from "../../../../shared/user/types/ftueElemen
 import VoxelQueryUtil from "../../../../shared/voxel/util/voxelQueryUtil";
 import App from "../../../app";
 import GraphicsManager from "../../../graphics/graphicsManager";
+import ClientObjectManager from "../../../object/clientObjectManager";
 import VoxelGameObject from "../../../object/types/gameObject/voxelGameObject";
 import { orbitCameraAnglesObservable, orbitCameraZoomObservable,
     voxelQuadSelectionObservable } from "../../../system/clientObservables";
@@ -397,6 +398,11 @@ const TutorialSinglePlayerModeClientConfig: SinglePlayerModeClientConfig =
                 startDelay: 0,
                 actionsOnStart: [
                     {type: "ui_headline", text: () => "Look! The receptionist greeted you back."},
+                    // (An answer to the user's line, which is told before it; see ObjectMetadataKey.AnswerTo.)
+                    {type: "set_object_metadata",
+                            objectId: () => SinglePlayerRoomQueryUtil.getTaggedObjectId(NPC_TAG),
+                            metadataKey: ObjectMetadataKeyEnumMap.AnswerTo,
+                            metadataValue: () => ClientObjectManager.getMyPlayer()?.params.objectId ?? ""},
                     {type: "set_object_metadata",
                             objectId: () => SinglePlayerRoomQueryUtil.getTaggedObjectId(NPC_TAG),
                             metadataKey: ObjectMetadataKeyEnumMap.SentMessage,

@@ -6,7 +6,7 @@ import DBUserVersionMigration from "../types/versionMigration/dbUserVersionMigra
 import LogUtil from "../../../shared/system/util/logUtil";
 import DBQueryResponse from "../types/dbQueryResponse";
 import { DBRow } from "../types/row/dbRow";
-import { FieldValue } from "firebase-admin/firestore";
+import { DocumentData, FieldValue } from "firebase-admin/firestore";
 import { ACQUISITION_SOURCE_DIRECT, COLLECTION_USERS, DB_MAX_WRITES_PER_COMMIT, GUEST_MAX_AGE_BY_TIER_PHASE,
     LOGIN_COUNT_MIN_GAP_MS } from "../../system/serverConstants";
 import { TUTORIAL_SINGLE_PLAYER_MODE } from "../../../shared/system/sharedConstants";
@@ -83,6 +83,22 @@ const DBUserUtil =
         if (!result.success || result.data.length == 0)
             return null;
         return result.data[0];
+    },
+    // The user's document as it is stored just now, for an admin to read: past the cache, whose copy a login leaves behind
+    // (see updateLastLogin). Undefined if there is none, or it couldn't be read.
+    readDocument: async (userID: string): Promise<DocumentData | undefined> =>
+    {
+        try
+        {
+            const db = await FirebaseUtil.getDB();
+            return (await db.collection(COLLECTION_USERS).doc(userID).get()).data();
+        }
+        catch (err)
+        {
+            LogUtil.log("DBUserUtil.readDocument failed", {userID, errorMessage: ErrorUtil.getErrorMessage(err)},
+                "high", "error");
+            return undefined;
+        }
     },
     setSinglePlayerMode: async (userID: string, singlePlayerMode: string): Promise<DBQueryResponse<DBRow>> =>
     {

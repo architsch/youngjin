@@ -9,7 +9,6 @@ import { DOCUMENT_ID_MAX_LENGTH, NPC_DESC_MAX_LENGTH, OBJECT_INSTANCED_MESH_COMP
 import BehaviorPrefsUtil from "../../../../shared/object/util/behaviorPrefsUtil";
 import UserIdentificationUtil from "../../../user/util/userIdentificationUtil";
 import HelperAgentUtil from "../../../agent/util/helperAgentUtil";
-import { MAX_SIGHTS } from "../../../../shared/object/util/helperBehaviorUtil";
 import { CHAT_PLACE_KINDS } from "../../../../shared/object/types/chatPlaceKind";
 import ChatSceneSubject from "../../../../shared/object/types/chatSceneSubject";
 import { ChatTaskKindEnumMap } from "../../../../shared/object/types/chatTaskKind";
@@ -24,10 +23,10 @@ const HelperRouter = express.Router();
 export const MAX_LINES = 4;
 const MAX_TEXT_LENGTH = MAX_LINES * MessageLinkUtil.getMaxLength(OBJECT_MESSAGE_MAX_LENGTH);
 export const MAX_OBJECT_ID_LENGTH = 64;
-// Each thing a helper could go and look at, as HelperRemarkSubject describes it.
-const MAX_OBJECT_TYPE_LENGTH = 16;
-const MAX_PICTURE_LENGTH = 32;
-const MAX_COLOR_INDEX = 93;
+// Each thing in a helper's room, as ChatThingSubject describes it.
+export const MAX_OBJECT_TYPE_LENGTH = 16;
+export const MAX_PICTURE_LENGTH = 32;
+export const MAX_COLOR_INDEX = 93;
 // What is in a helper's room, as ChatSceneUtil lists it at most: things, homes, doors, whoever may move within its reach
 // and beyond it, and a place of each kind.
 const MAX_SCENE = CHAT_SCENE_MAX_THINGS + CHAT_SCENE_MAX_HOMES + CHAT_SCENE_MAX_DOORS + CHAT_SCENE_MAX_MOVERS
@@ -68,39 +67,6 @@ HelperRouter.post("/reply", UserIdentificationUtil.identifyAnyUser, async (req: 
     res.status(200).json({ reply, task });
 });
 
-// What two helpers in the user's single-player room say as they chat, as the browser that plays them asks (see
-// HelperAgentUtil.smallTalkAlone): each by its name and personality, and each line by its speaker's place among them.
-HelperRouter.post("/smalltalk", UserIdentificationUtil.identifyAnyUser, (req: Request, res: Response): void => {
-    const user = User.fromString((req as any).userString);
-    const { helpers } = req.body ?? {};
-    if (!Array.isArray(helpers) || helpers.length != 2 || !helpers.every(helper => isTextUpTo(helper?.name,
-        OBJECT_NAME_MAX_LENGTH) && isTextUpTo(helper?.personality, OBJECT_NAME_MAX_LENGTH)))
-    {
-        res.status(400).send("Invalid request.");
-        return;
-    }
-    const lines = HelperAgentUtil.smallTalkAlone(user.id,
-        helpers.map(helper => ({ name: helper.name, personality: helper.personality })));
-    res.status(200).json({ lines });
-});
-
-// Which of the things a helper in the user's single-player room could go and look at it does, and what it says of it,
-// as the browser that plays it asks (see HelperAgentUtil.remarkAlone): the NPC by its id and personality, and the
-// thing by its place among them, -1 for none.
-HelperRouter.post("/remark", UserIdentificationUtil.identifyAnyUser, (req: Request, res: Response): void => {
-    const user = User.fromString((req as any).userString);
-    const { objectId, personality, things } = req.body ?? {};
-    if (!isTextUpTo(objectId, MAX_OBJECT_ID_LENGTH) || !isTextUpTo(personality, OBJECT_NAME_MAX_LENGTH)
-        || !Array.isArray(things) || things.length == 0 || things.length > MAX_SIGHTS || !things.every(isThing))
-    {
-        res.status(400).send("Invalid request.");
-        return;
-    }
-    const remark = HelperAgentUtil.remarkAlone(user.id, { objectId, personality }, things.map(thing => ({
-        objectType: thing.objectType, picture: thing.picture, color: thing.color, text: thing.text })));
-    res.status(200).json(remark ?? { index: -1, text: "" });
-});
-
 function isTextUpTo(value: unknown, maxLength: number): value is string
 {
     return typeof value == "string" && StringUtil.truncateByCodePoints(value, maxLength) == value;
@@ -112,7 +78,7 @@ function isOneLineUpTo(value: unknown, maxLength: number): value is string
     return isTextUpTo(value, maxLength) && !/\p{Cc}/u.test(value);
 }
 
-// A thing as HelperRemarkSubject describes it: its type, and maybe its picture, its light's color and its words.
+// A thing as ChatThingSubject describes it: its type, and maybe its picture, its light's color and its words.
 function isThing(thing: any): boolean
 {
     return isTextUpTo(thing?.objectType, MAX_OBJECT_TYPE_LENGTH)

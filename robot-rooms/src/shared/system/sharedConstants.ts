@@ -111,8 +111,10 @@ export const LOGIN_REWARD_DOLLARS = 5;
 export const WELCOME_REWARD_DOLLARS = 5;
 // What the cheat code gives, on a dev server alone (see DebugCommandUtil, UserCommandUtil).
 export const CHEAT_DOLLARS = 10;
-// How many pets the cheat code for them puts down, unless told how many (see PetCheatUtil).
-export const CHEAT_PETS = 8;
+// A seed a dev server's test room is built from (see TestEnvUtil), as its cheat code takes it and sends it; and how
+// many rooms a seed nobody gave is drawn among: few enough digits to type again.
+export const TEST_ENV_SEED_PATTERN = /^\d{1,9}$/;
+export const TEST_ENV_NUM_SEEDS = 1000000;
 // What a shape of a character's part costs, past the free ones (see PlayerShapeItemUtil).
 export const PLAYER_SHAPE_PRICE_DOLLARS = 10;
 // What adding a cannon to a room costs, each time (see CannonObjectTypeConfig).
@@ -123,9 +125,11 @@ export const PET_SALE_PRICE_DOLLARS = 40;
 // What it costs to put a battery into a pet, which charges it, and a wrench, which mends it (see PetInjectionUtil).
 export const PET_BATTERY_PRICE_DOLLARS = 3;
 export const PET_WRENCH_PRICE_DOLLARS = 8;
-// How long a home is rented for at a time (see HomeUtil), and what an admin may ask for that long, in dollars, with
-// what a new rent kiosk asks.
+// How long a home is rented for at a time (see HomeUtil), and how long after its rent began or was last extended it can be
+// extended (again), so that nobody has the server write it over and over.
 export const HOME_RENT_PERIOD_MS = 30 * DAY_IN_MS;
+export const HOME_RENT_EXTENSION_INTERVAL_MS = 1 * MINUTE_IN_MS;
+// What an admin may ask for a rent, in dollars, and what a new rent kiosk asks.
 export const MIN_HOME_RENT_DOLLARS = 1;
 export const MAX_HOME_RENT_DOLLARS = 10000;
 export const DEFAULT_HOME_RENT_DOLLARS = 30;

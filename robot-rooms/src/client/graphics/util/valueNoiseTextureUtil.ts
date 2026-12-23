@@ -2,8 +2,9 @@ import * as THREE from "three";
 
 // Shared value-noise field baked into a 3D texture. Evaluating it per fragment was the most expensive
 // cost on phones; a filtered fetch is far cheaper. All procedural surfaces, smoke, clouds and ground
-// read this one field. Tiling doesn't show: the period is large relative to default feature sizes,
-// and octaves use non-commensurate ratios (see VALUE_NOISE_FBM_PERIOD).
+// read this one field, but for those shaded as a relief (see ReliefNoiseTextureUtil). Tiling doesn't
+// show: the period is large relative to default feature sizes, and octaves use non-commensurate ratios
+// (see VALUE_NOISE_FBM_PERIOD).
 
 // Period in noise units. Set by the sky, whose dome spans about twice the cloud scale; a shorter
 // period would repeat clouds visibly.

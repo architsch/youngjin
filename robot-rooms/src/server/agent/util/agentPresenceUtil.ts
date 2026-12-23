@@ -28,7 +28,7 @@ const AgentPresenceUtil =
             && AgentKeyUtil.matches(parsed.secret, present.keyHash)) ? present : undefined;
     },
     // The agent's context, arriving it first if it isn't present; none if it isn't and as many agents are present as
-    // may be (see AGENT_MAX_PRESENT), or a shutdown keeps it out (see MaintenanceUtil).
+    // may be (see AGENT_MAX_PRESENT), or it is let in no longer (see UserSessionUtil.admit).
     attend: async (dbUser: DBUser): Promise<AgentUserContext | undefined> =>
     {
         const userID = dbUser.id as string;

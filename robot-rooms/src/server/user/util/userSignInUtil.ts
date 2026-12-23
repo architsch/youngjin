@@ -27,7 +27,7 @@ const UserSignInUtil =
         const returnRoomID = (typeof req.query.roomID == "string" && RoomIdUtil.isRoomID(req.query.roomID))
             ? req.query.roomID : "";
         // The game's page comes back as a new one, whichever account it then holds: the player it leaves goes with it.
-        const browsersUserID = findBrowsersUserID(req);
+        const browsersUserID = UserTokenUtil.getUserIdFromRequest(req);
         if (browsersUserID != undefined)
             void UserSessionUtil.noteSigningIn(browsersUserID);
         // Dev mode fakes the provider (see DevOAuthUtil).
@@ -101,16 +101,10 @@ function getRedirectURL(provider: SignInProvider): string
     return `${AddressUtil.getEnvDynamicURL()}/${USER_API_ROUTE_PATH}/login_${provider.id}_callback`;
 }
 
-function findBrowsersUserID(req: Request): string | undefined
-{
-    const token = req.cookies[CookieUtil.getAuthTokenName()];
-    return token ? UserTokenUtil.getUserIdFromToken(token) : undefined;
-}
-
 // The browser's current account, only if it is an anonymous guest's (see AnonymousGuestUtil).
 async function findBrowsersGuest(req: Request): Promise<{id: string, lastLoginAt: number} | undefined>
 {
-    const userID = findBrowsersUserID(req);
+    const userID = UserTokenUtil.getUserIdFromRequest(req);
     const dbUser = userID ? await DBUserUtil.findUserById(userID) : null;
     return (userID != undefined && dbUser != null && AnonymousGuestUtil.isAnonymousGuest(dbUser))
         ? {id: userID, lastLoginAt: dbUser.lastLoginAt} : undefined;

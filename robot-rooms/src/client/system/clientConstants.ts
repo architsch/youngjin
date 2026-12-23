@@ -70,9 +70,11 @@ export const SELECTION_STEP_OBJECT_REACH = 3;
 export const NOTIFICATION_DURATION_MS = 3000;
 
 // How long a popup's confirming button takes no click or key press once the popup comes up (in milliseconds; see
-// useConfirmArming): a Yes, and the Terminate that ends a rent, which can't be undone.
+// useConfirmArming): a Yes, the Terminate that ends a rent, which can't be undone, and the Kick Out that sends a user out
+// of the game.
 export const CONFIRM_ARMING_DELAY_MS = 500;
 export const TERMINATE_RENT_ARMING_DELAY_MS = 1000;
+export const KICK_OUT_ARMING_DELAY_MS = 1000;
 
 // Whether the image chooser offers its category tabs (see ImageMapThumbnailPanel). False hides them, and every
 // image is shown as if All were picked.

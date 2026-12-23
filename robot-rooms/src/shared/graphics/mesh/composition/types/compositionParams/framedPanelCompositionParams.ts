@@ -12,4 +12,5 @@ export default interface FramedPanelCompositionParams extends InstancedMeshCompo
     mouldingThickness: number, // band width, in world units
     mouldingIsConvex: boolean,
     framed: boolean, // without a frame there is no board, and the finish above is not drawn
+    lit?: boolean, // what the board frames glows, over the inner color, in a color of the object's (a rent kiosk's)
 }

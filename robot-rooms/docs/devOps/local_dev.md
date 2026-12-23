@@ -13,6 +13,7 @@ Every command here runs in this project's folder, `robot-rooms/`, and the paths 
 |---|---|
 | `npm run dev` | full stack (SSG, client, server, emulators) |
 | `npm run devnossg` | full stack without SSG |
+| `npm run devplain` | full stack, its hub a plain empty room in place of the [test room](#test-room); `SKIP_TEST_ENV=true` before any other of these does the same |
 | `npm run devclient` / `devserver` / `devcss` | one part only |
 | `npm run imageMapEditor` | edit the picture map (what canvases and props show) from samples of photos in its source library (`dev/assets/picture_sources/`, added in its Sources tab by file or address, where one can also be preprocessed into another: a cut-out there uses the model `npm run imagePrep` fetches, and asks before fetching it), at `http://127.0.0.1:3200` (stopping it deletes the sources no entry is sampled from); `-- --workspace <dir>` edits a scratch copy with its own library, `-- --render-samples` / `--render-game-images` / `--contact-sheet` run without the page, as do `--add-sources <url or file> ... [--author <name>] [--url <page> --license <license>]` / `--survey [<source>[:x,y,w,h] ...]` / `--save-samples <plan.json>` (batch sampling, saved disabled; a file is one's own picture by `--author`, or made from the photo at `--url`; see the `image-map-sampling` skill and [image_map.md](../graphics/image_map.md)) |
 | `npm run imagePrep` | prepare pictures for flat use, writing only under `temp/image_prep/`: `-- --survey <file>[:x,y,w,h] ...` draws them with a grid, `-- --shades <file>[:x,y,w,h] ...` reads their brightness out cell by cell, and `-- --run <plan.json>` carries out a plan (a thing cut out of its background by Segment Anything 2, run on ONNX Runtime, both fetched there on first use, about 1 GB; a picture enlarged with Real-ESRGAN, fetched likewise, macOS only; a face seen at an angle squared up; something round made round; a part painted over with surface from elsewhere in the picture; one part kept; each result fitted within 512 px) and draws a contact sheet (see the `image-upscale-remap` skill) |
@@ -44,6 +45,21 @@ Use SIGINT or SIGTERM, never SIGKILL, which orphans the Java emulators. E2E runs
 
 ## Sandbox seats
 `?sandboxuser=<name>` opens the sandbox — an empty single-player room — as a guest, and `?sandboxadmin=<name>` as an admin. Either player is the sandbox's superuser, so it is the quick way to reach the door and label tools without a hub. Each name is its own reusable account, and these too are dev mode only. See [sandbox.md](../testing/playtest/sandbox.md).
+
+## Test room
+A room with a bit of everything in it, for trying features among the rest of the game. Dev mode only: it is the hub a dev server starts with, so whoever arrives lands in it (`TestEnvUtil`).
+- **Made as the server starts**, at random from a seed its log tells (see [room_generation.md](../geometry/room_generation.md#procedural-rooms)), with something of every type of object. One stored hub: each fresh `npm run dev` makes another, and a restart of the server alone keeps it, with what was built in it.
+- **Plain rooms instead**: `npm run devplain`, or `SKIP_TEST_ENV=true` before another command. The hub is then the empty room every hub starts as. E2E runs start their stack this way.
+- **Pets** of every kind of owner are there for whoever comes in (`PetCheatUtil`): the room's own, their own (a guest has none) and the fake players'.
+- **Fake players** are put down about the room once someone comes in (`FakePlayerUtil`), their pets beside them: members nobody plays, who walk about, chat, build and change how they look, at random. They leave a while after the last person does, and a restart of the server ends them until someone next comes in.
+
+To build the room anew without a restart, send `:debug` as a chat line in a multiplayer room, then type in the panel's command field:
+```
+test env           # builds the room from a seed it draws and tells, and takes you into it
+test env <seed>    # builds that room again
+despawn pets       # takes your own pets away, until you next come in
+```
+On a server started for plain rooms, `test env` makes the room all the same, last among the hubs.
 
 ## Cookie reset across restarts
 The emulator DB is empty on every fresh start, but browser cookies persist. The server stamps each browser with a boot id (`thingspool_dev_boot_id` cookie) that matches a marker document in the emulated DB. After a full restart the marker is gone, so stale browsers have their auth cookies cleared. A hot reload keeps the marker, so sessions survive. Dev only.

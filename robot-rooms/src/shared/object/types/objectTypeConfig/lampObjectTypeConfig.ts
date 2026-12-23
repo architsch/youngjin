@@ -1,8 +1,10 @@
 import { InstancedMeshCompositionCodecTypeEnumMap } from "../../../graphics/mesh/composition/types/instancedMeshCompositionCodecType";
 import { InstancedMeshCompositionParams } from "../../../graphics/mesh/composition/types/compositionParams/instancedMeshCompositionParams";
+import EmissiveGlyph from "../../../graphics/mesh/composition/types/emissiveGlyph";
 import InstancedMeshCompositionPart from "../../../graphics/mesh/composition/types/instancedMeshCompositionPart";
 import CompositionMetadataUtil from "../../../graphics/mesh/composition/util/compositionMetadataUtil";
 import PreEncodedCompositionIndexMap from "../../../graphics/mesh/composition/maps/preEncodedCompositionIndexMap";
+import LampLight from "../../../graphics/light/types/lampLight";
 import { MAX_LAMP_INTENSITY, MAX_LAMP_RANGE, MIN_LAMP_INTENSITY,
     MIN_LAMP_RANGE } from "../../../graphics/light/util/lampLightUtil";
 import ColorUtil from "../../../math/util/colorUtil";
@@ -45,6 +47,9 @@ const RANGE_CHAR_INDEX = 2;
 const DEFAULT_COLOR_INDEX = 0;
 const DEFAULT_INTENSITY = 3;
 const DEFAULT_RANGE = 6;
+
+// The pane of rough rolled glass a lamp's light is behind.
+const GLASS: EmissiveGlyph = {kind: "glass", frequency: 26, amplitude: 1};
 
 // Only the light is editable; the look follows the size (see generateDefaultParts).
 const editableMetadataKeys = [
@@ -124,8 +129,9 @@ const LampObjectTypeConfig =
                         params, parts);
                     return {params, parts};
                 },
-                // The glow takes its light's color, and is outlined where lamp light would hide it from someone
-                // editing (see instancedEmissiveShader). Light changes recompose the parts (see LampGameObject).
+                // The glow takes its light's color, shines through glass, and is outlined where lamp light would hide it
+                // from someone editing (see instancedEmissiveShader). Light changes recompose the parts (see
+                // LampGameObject).
                 deriveParts: (obj: AddObjectSignal, parts: InstancedMeshCompositionPart[]) => {
                     const color = ColorUtil.paletteIndexToRGB(LIGHT_COLOR_PALETTE_NAME,
                         readColorIndex(getLightProperties(obj)));
@@ -134,6 +140,7 @@ const LampObjectTypeConfig =
                         if (part.materialId == INSTANCED_EMISSIVE_MATERIAL_ID)
                         {
                             part.color = {...color};
+                            part.glyph = GLASS;
                             part.outlinedInGlare = true;
                         }
                     }
@@ -142,7 +149,13 @@ const LampObjectTypeConfig =
                 thumbnailView: {yawDeg: 0, pitchDeg: 0},
             },
             orbitOccluder: {}, // Part of the face it is mounted on, as far as the orbit camera is concerned.
-            lightSource: {},
+            lightSource: {
+                getLight: (obj: AddObjectSignal): LampLight => {
+                    const lightProperties = getLightProperties(obj);
+                    return {colorIndex: readColorIndex(lightProperties), intensity: readIntensity(lightProperties),
+                        range: readRange(lightProperties)};
+                },
+            },
         },
     },
     util: {

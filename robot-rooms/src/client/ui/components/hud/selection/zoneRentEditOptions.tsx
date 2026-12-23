@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import App from "../../../../app";
+import ZoneRentGameObject from "../../../../object/types/gameObject/zoneRentGameObject";
 import IconButton from "../../input/iconButton";
 import TrashIcon from "../../../svg/icons/trashIcon";
 import PictureFrameIcon from "../../../svg/icons/pictureFrameIcon";
@@ -16,17 +18,32 @@ import ZoneRentStateUtil from "../../../../../shared/object/util/zoneRentStateUt
 import { LABEL_COLOR_PALETTE_NAME, OBJECT_NAME_MAX_LENGTH } from "../../../../../shared/system/sharedConstants";
 import { SUB_PANELS_BENEATH_SELECTION_TOOLS } from "../../../../system/clientConstants";
 import SelectionToolRow from "./selectionToolRow";
+import ZoneRentColorInput from "./zoneRentColorInput";
 import EditOptionsProps from "../../../types/editOptionsProps";
 
-// Admin tools for a selected rent kiosk: remove, frame (one of its looks, the first frameless), ink, and its terms: the
-// name of the restricted zones it rents out as one home (see HomeUtil), and what a month there costs. The frame list
-// shows beneath this row, its button a toggle, or in its place until closed (see SUB_PANELS_BENEATH_SELECTION_TOOLS).
+// Admin tools for a selected rent kiosk: remove, frame (one of its looks, the first frameless), ink, the colors it glows
+// in while nobody rents its home and while somebody does, and its terms: the name of the restricted zones it rents out as
+// one home (see HomeUtil), and what a month there costs. The frame list shows beneath this row, its button a toggle, or
+// in its place until closed (see SUB_PANELS_BENEATH_SELECTION_TOOLS).
 export default function ZoneRentEditOptions(props: EditOptionsProps)
 {
     // Read off the kiosk as they are asked, as every edit of it re-announces the selection (see ClientObjectManager).
     const getState = () => ZoneRentStateUtil.getObjectState(props.selection.gameObject.params);
     const saveTerms = (zoneName: string, monthlyFee: number) => ObjectEditUtil.trySetObjectMetadata(props.selection,
         ObjectMetadataKeyEnumMap.ZoneRent, ZoneRentStateUtil.encodeTerms(zoneName, monthlyFee));
+    const getColorIndex = (rented: boolean) =>
+        ZoneRentObjectTypeConfig.util.getColorIndex(props.selection.gameObject.params, rented);
+    const saveColors = (vacantColorIndex: number, rentedColorIndex: number) => ObjectEditUtil.trySetObjectMetadata(
+        props.selection, ObjectMetadataKeyEnumMap.ZoneRentColors,
+        ZoneRentObjectTypeConfig.util.encodeColors(vacantColorIndex, rentedColorIndex));
+
+    // Which of its colors the kiosk shows this user, if not the one that applies, for as long as these tools are up.
+    const [previewedRented, setPreviewedRented] = useState<boolean | undefined>(undefined);
+    const kiosk = props.selection.gameObject as ZoneRentGameObject;
+    useEffect(() => {
+        kiosk.previewGlow(previewedRented);
+        return () => kiosk.previewGlow(undefined);
+    }, [kiosk, previewedRented]);
 
     const customizingFrame = props.openPanel == "compositionThumbnail";
     const toolsShown = SUB_PANELS_BENEATH_SELECTION_TOOLS || !customizingFrame;
@@ -45,7 +62,7 @@ export default function ZoneRentEditOptions(props: EditOptionsProps)
                 onClick={() => props.setOpenPanel("compositionThumbnail")}
             />
             <div className="flex flex-row items-center gap-1 shrink-0">
-                <Text content="Color" size="sm"/>
+                <Text content="Text" size="sm"/>
                 <PaletteColorInput
                     paletteName={LABEL_COLOR_PALETTE_NAME}
                     currValue={LabelTextUtil.getColorIndex(props.selection.gameObject.params)}
@@ -53,6 +70,22 @@ export default function ZoneRentEditOptions(props: EditOptionsProps)
                         ObjectMetadataKeyEnumMap.LabelColor, `${index}`)}
                 />
             </div>
+            <ZoneRentColorInput
+                label="Vacant"
+                colorIndex={getColorIndex(false)}
+                setColorIndex={index => saveColors(index, getColorIndex(true))}
+                previewed={previewedRented === false}
+                setPreviewed={previewed => setPreviewedRented(previewed ? false : undefined)}
+                previewButtonId="previewZoneRentVacantColorButton"
+            />
+            <ZoneRentColorInput
+                label="Rented"
+                colorIndex={getColorIndex(true)}
+                setColorIndex={index => saveColors(getColorIndex(false), index)}
+                previewed={previewedRented === true}
+                setPreviewed={previewed => setPreviewedRented(previewed ? true : undefined)}
+                previewButtonId="previewZoneRentRentedColorButton"
+            />
             {/* Both saved once left: half typed, a name may be another home's, and a fee another price. */}
             <div className="flex flex-row items-center gap-1 shrink-0">
                 <Text content="Zone" size="sm"/>

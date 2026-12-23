@@ -9,6 +9,10 @@ type EmissiveGlyph =
     | {kind: "face", eyeOpen: number, eyeStyle: number, mouthCurve: number, mouthStyle: number, marks: number,
         brightness: number, blinks?: boolean, droops?: boolean, flickers?: boolean}
     // A battery lying on its side: its casing, and as many of its cells lit as its level, from none.
-    | {kind: "battery", level: number};
+    | {kind: "battery", level: number}
+    // Its color all over after all, but as a light behind a pane of rough rolled glass (see rolledGlassGLSL). frequency: how
+    // many of the glass's coarsest ripples there are to a world unit across. amplitude: how steep they and the finer ones on
+    // them are, from flat (0) to those of a usual sheet (1), and past it.
+    | {kind: "glass", frequency: number, amplitude: number};
 
 export default EmissiveGlyph;

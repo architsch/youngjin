@@ -273,16 +273,6 @@
    }
   },
   {
-   "constant": "HUE_COLORS",
-   "file": "src/server/agent/util/helperRemarkUtil.ts",
-   "written": "[{upTo: 15, interest: \"red\"}, {upTo: 45, interest: \"orange\"}, {upTo: 70, interest: \"yellow\"}, {upTo: 165, interest: \"green\"}, {upTo: 255, interest: \"blue\"}, {upTo: 285, interest: \"purple\"}, {upTo: 345, interest: \"pink\"}, {upTo: 360, interest: \"red\"}]",
-   "tests": {
-    "helper.test.ts": [
-     "helpers > says what it thinks of a thing by what it likes or dislikes in it, naming the thing"
-    ]
-   }
-  },
-  {
    "constant": "CLEARANCE",
    "file": "src/server/inventory/util/dollarBillFlightUtil.ts",
    "written": "0.3",
@@ -438,20 +428,10 @@
   {
    "constant": "configByCategory",
    "file": "src/shared/object/maps/objectCategoryConfigMap.ts",
-   "written": "{ // The grid is one object, and nobody may add another. [ObjectCategoryEnumMap.Voxel]: {}, // Sizes the mesh instance pools (see InstancedMeshCapacityBuilder); also the room balancer's cap // (see RoomPickerUtil). [ObjectCategoryEnumMap.Player]: {maxCountPerRoom: 64}, // Canvases and props together: enough to build shelves, aisles and machine fronts out of many images, and no // more than the picture atlas they share always shows, each image drawn smaller if need be (see // PictureGameObject). Also sizes the mesh instance pools (see InstancedMeshCapacityBuilder). [ObjectCategoryEnumMap.Picture]: {maxCountPerRoom: 256}, // Sizes the shared mesh instance pools (see InstancedMeshCapacityBuilder). [ObjectCategoryEnumMap.Door]: {maxCountPerRoom: 16}, // Bounded by the mesh pool, propagation cost, clutter and stored size (the block map itself doesn't // scale with lamp count). [ObjectCategoryEnumMap.Lamp]: {maxCountPerRoom: 64}, // With the doors, as many labels as the label atlas always has room for, even all at their largest // (see LabelText). [ObjectCategoryEnumMap.Label]: {maxCountPerRoom: 16}, // Characters a room's script plays, counted apart from the players it admits. Sizes the mesh instance pools // they share with them (see InstancedMeshCapacityBuilder). [ObjectCategoryEnumMap.Npc]: {maxCountPerRoom: 16}, // As many as can still be told apart by their outlines (see VolumeGameObject). [ObjectCategoryEnumMap.Volume]: {maxCountPerRoom: 32}, // No more than the particle ring holds the winds of, all in view at their longest (see ParticleSystem). [ObjectCategoryEnumMap.Fan]: {maxCountPerRoom: 16}, // One reflection is drawn a frame, into the one render target (see MirrorReflectionUtil). Also sizes the glass's // mesh and the frames' share of the shared mesh pools (see InstancedMeshCapacityBuilder). [ObjectCategoryEnumMap.Mirror]: {maxCountPerRoom: 1}, // What lies about a room to be collected at once, kept by its saves but no part of what is built (see // ObjectTypeConfigMap.isStoredWithRoom): the few the room brings by itself (see DOLLAR_BILL_SPAWN_CAP), and those // cannon balls leave behind. Also sizes the bills' mesh (see DollarBillGameObject). [ObjectCategoryEnumMap.Collectible]: {maxCountPerRoom: 8}, // As many as a room has room to dodge the balls of. Also sizes the meshes they are composed of (see // InstancedMeshCapacityBuilder). [ObjectCategoryEnumMap.Cannon]: {maxCountPerRoom: 8}, // More than a room's cannons keep in the air at once, each firing its next before its last has flown out of // sight. Kept by the room's saves as bills are. Also sizes the balls' mesh (see InstancedMeshCapacityBuilder). [ObjectCategoryEnumMap.CannonBall]: {maxCountPerRoom: 32}, // The pets that follow their owners in: several owners' worth, each up to MAX_PETS_PER_USER, shared equally among // the owners in the room when there are more (see PetShareUtil). One that finds the room, or its owner's share of it, // full waits outside (see PetDriverUtil). Sizes the meshes pets are composed of (see InstancedMeshCapacityBuilder), // as the two below do, and the atlas their names are printed in (see PetNamePlate). [ObjectCategoryEnumMap.Pet]: {maxCountPerRoom: 64}, // The pets an admin leaves with a room, which the server plays while anyone is there (see PetPlayUtil). Their cost // to it grows faster than their number, as they set one another off and each fright or fight plans a new way. [ObjectCategoryEnumMap.ServerPet]: {maxCountPerRoom: 32}, // What is left of pets that died there, until their owners clear it away. [ObjectCategoryEnumMap.PetScrap]: {maxCountPerRoom: 16}, }",
+   "written": "{ // The grid is one object, and nobody may add another. [ObjectCategoryEnumMap.Voxel]: {}, // Sizes the mesh instance pools (see InstancedMeshCapacityBuilder); also the room balancer's cap // (see RoomPickerUtil). [ObjectCategoryEnumMap.Player]: {maxCountPerRoom: 64}, // Canvases and props together: enough to build shelves, aisles and machine fronts out of many images, and no // more than the picture atlas they share always shows, each image drawn smaller if need be (see // PictureGameObject). Also sizes the mesh instance pools (see InstancedMeshCapacityBuilder). [ObjectCategoryEnumMap.Picture]: {maxCountPerRoom: 256}, // Sizes the shared mesh instance pools (see InstancedMeshCapacityBuilder). [ObjectCategoryEnumMap.Door]: {maxCountPerRoom: 16}, // Bounded by the mesh pool, propagation cost, clutter and stored size (the block map itself doesn't // scale with lamp count). [ObjectCategoryEnumMap.Lamp]: {maxCountPerRoom: 64}, // With the doors and the rent kiosks, as many labels as the label atlas always has room for, even all at their // largest (see LabelText). [ObjectCategoryEnumMap.Label]: {maxCountPerRoom: 16}, // Characters a room's script plays, counted apart from the players it admits. Sizes the mesh instance pools // they share with them (see InstancedMeshCapacityBuilder). [ObjectCategoryEnumMap.Npc]: {maxCountPerRoom: 16}, // As many as can still be told apart by their outlines (see VolumeGameObject). [ObjectCategoryEnumMap.Volume]: {maxCountPerRoom: 32}, // No more than the particle ring holds the winds of, all in view at their longest (see ParticleSystem). [ObjectCategoryEnumMap.Fan]: {maxCountPerRoom: 16}, // One reflection is drawn a frame, into the one render target (see MirrorReflectionUtil). Also sizes the glass's // mesh and the frames' share of the shared mesh pools (see InstancedMeshCapacityBuilder). [ObjectCategoryEnumMap.Mirror]: {maxCountPerRoom: 1}, // What lies about a room to be collected at once, kept by its saves but no part of what is built (see // ObjectTypeConfigMap.isStoredWithRoom): the few the room brings by itself (see DOLLAR_BILL_SPAWN_CAP), and those // cannon balls leave behind. Also sizes the bills' mesh (see DollarBillGameObject). [ObjectCategoryEnumMap.Collectible]: {maxCountPerRoom: 8}, // As many as a room has room to dodge the balls of. Also sizes the meshes they are composed of (see // InstancedMeshCapacityBuilder). [ObjectCategoryEnumMap.Cannon]: {maxCountPerRoom: 8}, // More than a room's cannons keep in the air at once, each firing its next before its last has flown out of // sight. Kept by the room's saves as bills are. Also sizes the balls' mesh (see InstancedMeshCapacityBuilder). [ObjectCategoryEnumMap.CannonBall]: {maxCountPerRoom: 32}, // The pets that follow their owners in: several owners' worth, each up to MAX_PETS_PER_USER, shared equally among // the owners in the room when there are more (see PetShareUtil). One that finds the room, or its owner's share of it, // full waits outside (see PetDriverUtil). Sizes the meshes pets are composed of (see InstancedMeshCapacityBuilder), // as the two below do, and the atlas their names are printed in (see PetNamePlate). [ObjectCategoryEnumMap.Pet]: {maxCountPerRoom: 64}, // The pets an admin leaves with a room, which the server plays while anyone is there (see PetPlayUtil). Their cost // to it grows faster than their number, as they set one another off and each fright or fight plans a new way. [ObjectCategoryEnumMap.ServerPet]: {maxCountPerRoom: 32}, // What is left of pets that died there, until their owners clear it away. [ObjectCategoryEnumMap.PetScrap]: {maxCountPerRoom: 16}, // A kiosk for each home a room rents out. As many as the label atlas has room for beside the doors and the labels, // all at their largest (see LabelText). [ObjectCategoryEnumMap.ZoneRent]: {maxCountPerRoom: 16}, }",
    "tests": {
     "room-population.test.ts": [
      "room population scenarios > falls back to an over-populated hub when a new one cannot be opened"
-    ]
-   }
-  },
-  {
-   "constant": "LINES_BETWEEN_REPEATS",
-   "file": "src/shared/object/maps/petLineMap.ts",
-   "written": "3",
-   "tests": {
-    "pet.test.ts": [
-     "how a pet behaves > seldom says the same thing twice running, and now and then speaks of a writing of Youngjin's, on a page the site has"
     ]
    }
   },
@@ -773,16 +753,6 @@
    }
   },
   {
-   "constant": "MOST_VIEW_DEGREES_OFF",
-   "file": "src/shared/object/util/helperBehaviorUtil.ts",
-   "written": "50",
-   "tests": {
-    "helper-behavior.test.ts": [
-     "helpers looking at things > finds things to look at only from where it may stand in front of them, in sight of them, and only as it would wander off, with someone about to see it"
-    ]
-   }
-  },
-  {
    "constant": "PERSONAL_SPACE",
    "file": "src/shared/object/util/helperBehaviorUtil.ts",
    "written": "3",
@@ -822,52 +792,12 @@
    }
   },
   {
-   "constant": "ATTACK_ANGER",
-   "file": "src/shared/object/util/petBehaviorUtil.ts",
-   "written": "0.7",
-   "tests": {
-    "pet.test.ts": [
-     "how a pet behaves > charging a pet that charges it back, strikes it again and again without running through it"
-    ]
-   }
-  },
-  {
-   "constant": "ATTACK_SIGHT",
-   "file": "src/shared/object/util/petBehaviorUtil.ts",
-   "written": "5",
-   "tests": {
-    "pet.test.ts": [
-     "how a pet behaves > charging a pet that charges it back, strikes it again and again without running through it"
-    ]
-   }
-  },
-  {
-   "constant": "CHARGE_SPEED",
-   "file": "src/shared/object/util/petBehaviorUtil.ts",
-   "written": "6",
-   "tests": {
-    "pet.test.ts": [
-     "how a pet behaves > charging a pet that charges it back, strikes it again and again without running through it"
-    ]
-   }
-  },
-  {
    "constant": "ENTERING_SPEED",
    "file": "src/shared/object/util/petBehaviorUtil.ts",
    "written": "1.6",
    "tests": {
     "agent.test.ts": [
      "AI agents > pets > an agent's pet is played by the server, and comes into the next room after it for nothing, out of the door it came by"
-    ]
-   }
-  },
-  {
-   "constant": "HIT_DISTANCE",
-   "file": "src/shared/object/util/petBehaviorUtil.ts",
-   "written": "1.2",
-   "tests": {
-    "pet.test.ts": [
-     "how a pet behaves > charging a pet that charges it back, strikes it again and again without running through it"
     ]
    }
   },
@@ -923,16 +853,6 @@
    }
   },
   {
-   "constant": "REACHED_DISTANCE",
-   "file": "src/shared/object/util/petBehaviorUtil.ts",
-   "written": "0.12",
-   "tests": {
-    "pet.test.ts": [
-     "how a pet behaves > charging a pet that charges it back, strikes it again and again without running through it"
-    ]
-   }
-  },
-  {
    "constant": "SLEEP_AT",
    "file": "src/shared/object/util/petBehaviorUtil.ts",
    "written": "0.92",
@@ -940,18 +860,6 @@
     "pet.test.ts": [
      "how a pet behaves > asleep shows its eyes shut, however cross it is",
      "how a pet behaves > worn out, bounces in a fan's wind all the same, walks out of it, and only then lies down"
-    ]
-   }
-  },
-  {
-   "constant": "TOP_LEVEL",
-   "file": "src/shared/object/util/petBehaviorUtil.ts",
-   "written": "PET_TRAIT_LEVELS - 1",
-   "tests": {
-    "pet.test.ts": [
-     "how a pet behaves > goes round a wall between it and whoever it hugs, setting off from where it stands, never through it",
-     "how a pet behaves > goes to hug someone straight at a little way off where they are now, wherever they walk, never turning away from them",
-     "how a pet behaves > hugs whoever it keeps to now and then, only if it depends on people most; and nobody out of play"
     ]
    }
   },
@@ -1006,17 +914,11 @@
      "AI agents > pets > generate_pet buys one that stands on a floor, named and of the nature asked for, which look lists"
     ],
     "pet.test.ts": [
-     "how a pet behaves > charging a pet that charges it back, strikes it again and again without running through it",
      "how a pet behaves > dances with another pet: a little way off it, turned to it, hopping, now and then stepping round it",
-     "how a pet behaves > goes after whoever it keeps to as they walk off, to somewhere within its leash of them, at one pace however far off they are, and keeps near them once there",
-     "how a pet behaves > goes round a wall between it and whoever it hugs, setting off from where it stands, never through it",
-     "how a pet behaves > goes to hug someone straight at a little way off where they are now, wherever they walk, never turning away from them",
-     "how a pet behaves > hugs whoever it keeps to now and then, only if it depends on people most; and nobody out of play",
      "how a pet behaves > idle, stays turned to whoever its words are for while they are still up, wherever they go, and strolls off only after",
      "how a pet behaves > keeps near anyone playing, its owner or not, the nearer the more it depends on people, a room's pet too; and goes where it likes if it depends on them least, or with nobody playing",
      "how a pet behaves > leaves what it says up long after it has been read, and keeps its face a while after it is done",
      "how a pet behaves > plays chase with another pet: one gives chase, the other runs from it, and the one caught gives chase in turn, both hopping, glad",
-     "how a pet behaves > sees what is taken away a little sadly: its word on it said with a sad face, watching someone at it a sad look and sad words, and no hop for joy",
      "room pets among the people in their room, played by the server > keep near someone standing still by how they depend on people, the most dependent the nearest, each within its leash of them; and the least dependent goes where it likes",
      "where a pet can go > wanders up and down a stair, whichever floor its owner is on, however curious it is"
     ]
@@ -1084,9 +986,7 @@
      "owning a pet > is refused whoever has too few dollars, gives it no name, is not its owner, or has as many as anyone may",
      "owning a pet > is sold by its owner taking it away, for what it is worth in the health it is in, and by nobody else",
      "owning a pet > is told how it is by its user's reports, which add and remove no pet, and by nothing else its user sets",
-     "owning a pet > leaves with its user and comes in after them for nothing, as who their record says it is",
-     "the cheat codes for pets > despawns all of whoever asks's pets, for nothing: their own from the room and their record, an admin's the room's they generated; nobody else's",
-     "the cheat codes for pets > spawns pets of random natures around whoever asks, their own for nothing, listed in their record, as many as asked for or as their record holds"
+     "owning a pet > leaves with its user and comes in after them for nothing, as who their record says it is"
     ]
    }
   },
@@ -1180,8 +1080,7 @@
    "written": "200",
    "tests": {
     "helper.test.ts": [
-     "helpers > answers those who talk to it at once in turn, and lets go of lines left waiting over a minute",
-     "helpers > has fixed words to chat in for every personality that is played: many openers on many topics, an answer on every topic, each part short, naming nobody but the one spoken to, and linking only pages the site has, once a chat"
+     "helpers > answers those who talk to it at once in turn, and lets go of lines left waiting over a minute"
     ]
    }
   },
@@ -2261,26 +2160,6 @@
    }
   },
   {
-   "constant": "MAX_COLOR_INDEX",
-   "file": "src/server/networking/router/api/helperRouter.ts",
-   "written": "93",
-   "tests": {
-    "helper.test.ts": [
-     "helpers > gives a single-player room's helper what it goes to look at and says of it through its route, only for a user in a mode that plays NPCs"
-    ]
-   }
-  },
-  {
-   "constant": "MAX_OBJECT_TYPE_LENGTH",
-   "file": "src/server/networking/router/api/helperRouter.ts",
-   "written": "16",
-   "tests": {
-    "helper.test.ts": [
-     "helpers > gives a single-player room's helper what it goes to look at and says of it through its route, only for a user in a mode that plays NPCs"
-    ]
-   }
-  },
-  {
    "constant": "MAX_STRIKES_PER_STEP",
    "file": "src/server/object/util/cannonBallUtil.ts",
    "written": "4",
@@ -2367,7 +2246,6 @@
     ],
     "helper.test.ts": [
      "helpers > answers an agent near it as it would a person, saying it is one, and greets it by name, never telling it how to walk and build, which it does through tools",
-     "helpers > goes now and then to look at something placed near it, in place of a wander, and says what it thinks of it in fixed words, asking no model, only while someone is in the room to see it",
      "helpers > keeps to an agent's hourly limit, telling it so (not at every line), and renews it the next hour",
      "helpers > lets an agent hear a control it shows as the control's words, a picture being nothing to an agent"
     ]
@@ -2418,8 +2296,6 @@
      "AI agents > dollar bills > walks after a bill the wind moved, but not for ever",
      "AI agents > helpers > are heard as anyone is, while their own steps and turns aren't told as edits",
      "AI agents > helpers > are seen among the people, marked as guides, and not among the things placed",
-     "AI agents > helpers > are seen chatting with each other now and then, each with whom it chats with",
-     "AI agents > helpers > are seen looking now and then at something placed near them, by the thing's id",
      "AI agents > helpers > are seen standing still for whoever types one a line, by their name",
      "AI agents > helpers > are shown to an agent's camera saying what they say, which the room it is sent doesn't keep",
      "AI agents > helpers > are told by name how they look, as people see them",
@@ -2521,14 +2397,10 @@
      "AI agents > limits > tells an agent whose edits have run out when it may place something again"
     ],
     "helper.test.ts": [
-     "helpers > breaks off a chat with another helper for whoever comes near, greeting them, and answers them first",
-     "helpers > chats now and then with another helper near it, in fixed words in each one's own voice, asking no model, and only while someone is in the room to see it",
-     "helpers > goes now and then to look at something placed near it, in place of a wander, and says what it thinks of it in fixed words, asking no model, only while someone is in the room to see it",
      "helpers > greets someone across the room only once they come near, and a guest without a name",
      "helpers > hears a line no helper heard as it was said once its speaker comes near while it is still up, and only once",
      "helpers > hears someone far off only when they name it, or call for a helper",
      "helpers > hears, of what someone said that no helper heard, only what is still up as they come near, and that once",
-     "helpers > never chats with another helper while an admin holds either",
      "helpers > waits, of the helpers near someone typing, on the one their line would be for, the one they face, and never on one out of earshot, a ghost or one gone",
      "helpers > with pets in the room, which answer through Claude too > has a pet hear only who speaks near it on its floor, charged, asleep, fighting or frightened alike, or whoever says its name",
      "helpers > with pets in the room, which answer through Claude too > has no pet hear anyone while its owner's page is hidden, whose browser plays none of their pets meanwhile, but one the room keeps"
@@ -2821,16 +2693,12 @@
      "arriving through a doorway something solid fills > puts him wherever in front of the door the room leaves room for him, and behind it otherwise"
     ],
     "helper.test.ts": [
-     "helpers > breaks off a chat with another helper for whoever comes near, greeting them, and answers them first",
-     "helpers > chats now and then with another helper near it, in fixed words in each one's own voice, asking no model, and only while someone is in the room to see it",
-     "helpers > goes now and then to look at something placed near it, in place of a wander, and says what it thinks of it in fixed words, asking no model, only while someone is in the room to see it",
      "helpers > greeting several at once, looks at each in turn while it speaks",
      "helpers > greets someone across the room only once they come near, and a guest without a name",
      "helpers > hears a line no helper heard as it was said once its speaker comes near while it is still up, and only once",
      "helpers > hears someone far off only when they name it, or call for a helper",
      "helpers > hears, of what someone said that no helper heard, only what is still up as they come near, and that once",
      "helpers > is heard, of the helpers in earshot, as the one the speaker faces, though another is nearer, and of two about as much in front, as the nearer",
-     "helpers > never chats with another helper while an admin holds either",
      "helpers > waits, of the helpers near someone typing, on the one their line would be for, the one they face, and never on one out of earshot, a ghost or one gone",
      "helpers > with pets in the room, which answer through Claude too > has a pet hear only who speaks near it on its floor, charged, asleep, fighting or frightened alike, or whoever says its name",
      "helpers > with pets in the room, which answer through Claude too > has one listener answer a line, helper or pet: the one it names, or else the one the speaker faces"
@@ -3087,16 +2955,6 @@
    }
   },
   {
-   "constant": "FIRST_SIGHT_MS",
-   "file": "src/shared/object/util/helperBehaviorUtil.ts",
-   "written": "[90_000, 210_000]",
-   "tests": {
-    "agent.test.ts": [
-     "AI agents > helpers > are seen looking now and then at something placed near them, by the thing's id"
-    ]
-   }
-  },
-  {
    "constant": "HEARING_DISTANCE",
    "file": "src/shared/object/util/helperBehaviorUtil.ts",
    "written": "8",
@@ -3106,7 +2964,6 @@
      "AI agents > helpers > tell an agent's say, when none heard it, how far off the nearest is and how to be heard"
     ],
     "helper.test.ts": [
-     "helpers > breaks off a chat with another helper for whoever comes near, greeting them, and answers them first",
      "helpers > greeting several at once, looks at each in turn while it speaks",
      "helpers > greets someone across the room only once they come near, and a guest without a name",
      "helpers > hears a line no helper heard as it was said once its speaker comes near while it is still up, and only once",
@@ -3119,22 +2976,11 @@
    }
   },
   {
-   "constant": "MIN_BUBBLE_MS",
-   "file": "src/shared/object/util/helperBehaviorUtil.ts",
-   "written": "3000",
-   "tests": {
-    "helper-behavior.test.ts": [
-     "helpers chatting > takes turns, each once the other's last words have been read, facing each other, and walks on after"
-    ]
-   }
-  },
-  {
    "constant": "MIN_WANDER_SHARE",
    "file": "src/shared/object/util/helperBehaviorUtil.ts",
    "written": "0.4",
    "tests": {
     "helper-behavior.test.ts": [
-     "helpers chatting > takes turns, each once the other's last words have been read, facing each other, and walks on after",
      "how a helper wanders > gives up a way a block has come to stand in, and wanders off somewhere else instead",
      "how a helper wanders > goes home after each place it wanders to when anchored there, and wanders on from place to place when not",
      "how a helper wanders > goes on where it was headed once whoever stood in its way steps aside in time",
@@ -3144,16 +2990,6 @@
     ],
     "helper.test.ts": [
      "helpers > stands still a while at the home an admin moves it to, then wanders near it now and then"
-    ]
-   }
-  },
-  {
-   "constant": "MOST_VIEW_SLOPE",
-   "file": "src/shared/object/util/helperBehaviorUtil.ts",
-   "written": "1.5",
-   "tests": {
-    "helper-behavior.test.ts": [
-     "helpers looking at things > finds a cannon near it worth a look, but none that is scrap"
     ]
    }
   },
@@ -3189,92 +3025,12 @@
    }
   },
   {
-   "constant": "SIGHT_HEIGHT",
-   "file": "src/shared/object/util/helperBehaviorUtil.ts",
-   "written": "0.8 * PLAYER_HEIGHT",
-   "tests": {
-    "agent.test.ts": [
-     "AI agents > helpers > are seen looking now and then at something placed near them, by the thing's id"
-    ],
-    "helper-behavior.test.ts": [
-     "helpers chatting > finds two to chat only near each other on one floor, in sight, not lately talking with someone, and not again too soon"
-    ],
-    "helper.test.ts": [
-     "helpers > goes now and then to look at something placed near it, in place of a wander, and says what it thinks of it in fixed words, asking no model, only while someone is in the room to see it"
-    ]
-   }
-  },
-  {
-   "constant": "SIGHT_INTERVAL_MS",
-   "file": "src/shared/object/util/helperBehaviorUtil.ts",
-   "written": "[210_000, 390_000]",
-   "tests": {
-    "helper-behavior.test.ts": [
-     "helpers looking at things > skips a look that comes due with nobody about to see it, rather than saving it up for whoever comes next"
-    ]
-   }
-  },
-  {
-   "constant": "SIGHT_QUIET_MS",
-   "file": "src/shared/object/util/helperBehaviorUtil.ts",
-   "written": "[1500, 3000]",
-   "tests": {
-    "helper-behavior.test.ts": [
-     "helpers looking at things > walks to a place in front of what it was given to look at, faces it, says its remark once it has looked a moment, and stays there a while once its words have been read"
-    ]
-   }
-  },
-  {
-   "constant": "SMALL_TALK_DISTANCE",
-   "file": "src/shared/object/util/helperBehaviorUtil.ts",
-   "written": "4",
-   "tests": {
-    "agent.test.ts": [
-     "AI agents > helpers > are seen chatting with each other now and then, each with whom it chats with"
-    ],
-    "helper-behavior.test.ts": [
-     "helpers chatting > finds two to chat only near each other on one floor, in sight, not lately talking with someone, and not again too soon",
-     "helpers chatting > skips a chat that comes due with nobody about to see it, rather than saving it up for whoever comes next",
-     "helpers looking at things > chats with no other helper while it looks at something"
-    ],
-    "helper.test.ts": [
-     "helpers > breaks off a chat with another helper for whoever comes near, greeting them, and answers them first",
-     "helpers > chats now and then with another helper near it, in fixed words in each one's own voice, asking no model, and only while someone is in the room to see it",
-     "helpers > never chats with another helper while an admin holds either"
-    ]
-   }
-  },
-  {
-   "constant": "SMALL_TALK_INTERVAL_MS",
-   "file": "src/shared/object/util/helperBehaviorUtil.ts",
-   "written": "[90_000, 180_000]",
-   "tests": {
-    "helper-behavior.test.ts": [
-     "helpers chatting > finds two to chat only near each other on one floor, in sight, not lately talking with someone, and not again too soon"
-    ],
-    "helper.test.ts": [
-     "helpers > breaks off a chat with another helper for whoever comes near, greeting them, and answers them first",
-     "helpers > chats now and then with another helper near it, in fixed words in each one's own voice, asking no model, and only while someone is in the room to see it"
-    ]
-   }
-  },
-  {
    "constant": "STAY_AFTER_TALK_MS",
    "file": "src/shared/object/util/helperBehaviorUtil.ts",
    "written": "30_000",
    "tests": {
     "helper.test.ts": [
      "helpers > turns to face whoever it greets, whichever way that is, and keeps them in view as they move"
-    ]
-   }
-  },
-  {
-   "constant": "VIEW_DISTANCE",
-   "file": "src/shared/object/util/helperBehaviorUtil.ts",
-   "written": "[1.5, 3.5]",
-   "tests": {
-    "helper-behavior.test.ts": [
-     "helpers looking at things > walks to a place in front of what it was given to look at, faces it, says its remark once it has looked a moment, and stays there a while once its words have been read"
     ]
    }
   },
@@ -3289,16 +3045,6 @@
     ],
     "helper.test.ts": [
      "helpers > with pets in the room, which answer through Claude too > has one listener answer a line, helper or pet: the one it names, or else the one the speaker faces"
-    ]
-   }
-  },
-  {
-   "constant": "EDIT_NOTICE_DISTANCE",
-   "file": "src/shared/object/util/petBehaviorUtil.ts",
-   "written": "8",
-   "tests": {
-    "pet.test.ts": [
-     "how a pet behaves > means to say a word on what anyone builds near it alike, but not from afar, nor on what whoever it keeps to builds, whom it watches build instead"
     ]
    }
   },
@@ -3348,32 +3094,12 @@
    }
   },
   {
-   "constant": "PET_EDIT_KEEP_OFF",
-   "file": "src/shared/object/util/petBehaviorUtil.ts",
-   "written": "3",
-   "tests": {
-    "pet.test.ts": [
-     "how a pet behaves > keeps out of the way of anyone building: built right by where it idles, it strolls off a moment later, and stops no nearer than 1 units to what they build"
-    ]
-   }
-  },
-  {
    "constant": "PET_EDIT_VIEW_DISTANCE",
    "file": "src/shared/object/util/petBehaviorUtil.ts",
    "written": "[PET_EDIT_KEEP_OFF, 5.5]",
    "tests": {
     "pet.test.ts": [
      "how a pet behaves > watches whoever it keeps to build, from across the room: out of their way, beside what they build, reacting to what they do for as long as they go on; but not if it depends on people least"
-    ]
-   }
-  },
-  {
-   "constant": "PET_MAX_EDIT_REACTORS",
-   "file": "src/shared/object/util/petBehaviorUtil.ts",
-   "written": "3",
-   "tests": {
-    "pet.test.ts": [
-     "room pets among the people in their room, played by the server > react to what someone builds no more than 9 at once, however many would"
     ]
    }
   },

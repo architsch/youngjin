@@ -377,10 +377,10 @@ describe("a room full of the longest text", () => {
             [ObjectMetadataKeyEnumMap.BehaviorPrefs]: BehaviorPrefsUtil.encode({...BehaviorPrefsUtil.decode(""),
                 description: longest(NPC_DESC_MAX_LENGTH)}),
             // A kiosk of a home with the longest name, at the highest fee, rented by the longest name until the last
-            // moment there is, at the highest fee.
+            // moment there is.
             [ObjectMetadataKeyEnumMap.ZoneRent]: ZoneRentStateUtil.encode({zoneName: longest(OBJECT_NAME_MAX_LENGTH),
                 monthlyFee: MAX_HOME_RENT_DOLLARS, renterUserName: longest(OBJECT_USER_NAME_MAX_LENGTH),
-                rentEndTime: Number.MAX_SAFE_INTEGER, paidFee: MAX_HOME_RENT_DOLLARS}),
+                rentEndTime: Number.MAX_SAFE_INTEGER}),
         };
         const longestRent = longestMetadata[ObjectMetadataKeyEnumMap.ZoneRent];
         expect(ObjectMetadataEntryMap.preprocess(ObjectMetadataKeyEnumMap.ZoneRent, longestRent)).toBe(longestRent);

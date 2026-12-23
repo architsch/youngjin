@@ -12,10 +12,8 @@ import AddObjectSignal from "../types/addObjectSignal";
 import BehaviorPrefs from "../types/behaviorPrefs";
 import ChatTask from "../types/chatTask";
 import { ChatTaskKind, ChatTaskKindEnumMap } from "../types/chatTaskKind";
+import ChatThingSubject from "../types/chatThingSubject";
 import HelperBehavior from "../types/helperBehavior";
-import HelperRemarkSubject from "../types/helperRemarkSubject";
-import HelperSight from "../types/helperSight";
-import HelperSmallTalk from "../types/helperSmallTalk";
 import HelperSurroundings from "../types/helperSurroundings";
 import HelperTask from "../types/helperTask";
 import { ObjectMetadataKeyEnumMap } from "../types/objectMetadataKey";
@@ -40,20 +38,18 @@ import ZoneRentStateUtil from "./zoneRentStateUtil";
 // How an NPC behaves as a helper, wherever it is played: by the server in a multiplayer room (see HelperAgentUtil), and
 // by the browser in a single-player room, which is the browser's alone (see SinglePlayerHelperUtil). Left to itself it
 // goes only to places within its wander radius of home (its way there may run past it), keeps a little way off from
-// people, walks round blocks and past other helpers, faces whom it talks with, says one thing at a time, each up long
-// enough to be read, now and then chats with another helper near it, and now and then goes and looks at something
-// placed near it, to say what it thinks of it. An answer of its own may set it about something for a while (see
-// startTask), which may take it farther. Whoever plays it decides whom it greets (and tells the basics), what it
-// answers, and what that sets it about, whom it stands waiting on as they type it a line, what it says to another
-// helper, and which thing it looks at, and what it says of it.
+// people, walks round blocks and past other helpers, faces whom it talks with, and says one thing at a time, each up
+// long enough to be read. An answer of its own may set it about something for a while (see startTask), which may take
+// it farther. Whoever plays it decides whom it greets (and tells the basics), what it answers, and what that sets it
+// about, and whom it stands waiting on as they type it a line.
 
 const UP: Vec3 = {x: 0, y: 1, z: 0};
 // Someone this near on its own floor (feet within this height of its own) is in earshot.
 export const HEARING_DISTANCE = 8;
 export const SAME_FLOOR_HEIGHT = 1;
-// A helper this little farther off the way a speaker faces than the one most in front of them is as good as faced too,
-// and the nearest of those hears them (see pickListener): a helper just behind another in view isn't the one faced.
-const FACING_TIE_DEGREES = 10;
+// A helper or a pet this little farther off the way a speaker faces than the one most in front of them is as good as
+// faced too, and the nearest of those hears them (see pickListener): one just behind another in view isn't the one faced.
+export const FACING_TIE_DEGREES = 10;
 // Someone's lines are answered together once they have paused this long.
 export const ANSWER_PAUSE_MS = 1500;
 // How long a bubble stays before the next, so it can be read: a moment to notice it, then its words at an easy pace, as
@@ -100,30 +96,15 @@ const FROZEN_AFTER_RELEASE_MS = 3000;
 export const GLANCE_MS = 2000;
 // A turn smaller than this isn't shown.
 const MIN_TURN_DEGREES = 2;
-// Two helpers this near on one floor, in sight of each other at about head height, chat now and then: each first a
-// while after it is found, then a while after each chat it begins (or one skipped, see skipUnseen).
-export const SMALL_TALK_DISTANCE = 4;
-export const FIRST_SMALL_TALK_MS = [45_000, 90_000];
-export const SMALL_TALK_INTERVAL_MS = [90_000, 180_000];
-const SIGHT_HEIGHT = 0.8 * PLAYER_HEIGHT;
-const SIGHT_STEP = 0.25;
-// Now and then, in place of a wander, it goes and looks a while at one of the things placed near it, as often with one
-// near it as with many: first a while after it is found, then a while after each look (or one skipped, see
-// skipUnseen), or a shorter while after finding nothing to look at. It stands this far from the thing (but from
-// about its size away, for a thing too large to take in from nearer), in front of one on a wall, looking up or down at
-// most this steeply, with nothing between it and the thing at about the height of its eyes. It looks a moment before
-// it speaks, and goes on a moment after its words have been read.
-const FIRST_SIGHT_MS = [90_000, 210_000];
-const SIGHT_INTERVAL_MS = [210_000, 390_000];
-const SIGHT_RETRY_MS = 30_000;
-// Whoever plays it picks which to look at from this many things at most (see findSights).
-export const MAX_SIGHTS = 16;
+// Sent to a thing by an answer of its own (see goOn), it stands this far from it to look at it (but from about its size
+// away, for a thing too large to take in from nearer), in front of one on a wall, looking up or down at most this
+// steeply, with no block between the thing and its eyes: this high over its feet, the line tried at points this far apart.
 export const VIEW_DISTANCE = [1.5, 3.5];
 export const VIEW_DISTANCE_PER_SIZE = [0.5, 1.2];
 export const MOST_VIEW_DEGREES_OFF = 50;
 const MOST_VIEW_SLOPE = 1.5;
-const SIGHT_QUIET_MS = [1500, 3000];
-const SIGHT_AFTER_MS = 1500;
+const SIGHT_HEIGHT = 0.8 * PLAYER_HEIGHT;
+const SIGHT_STEP = 0.25;
 // How far in front of the face a thing rests on it is looked at, so that the face's own block never hides it. Of the
 // places to look at a thing from, only this many of the best are tried for a clear sight of it, which bounds the cost
 // in a large room of things behind walls.
@@ -191,6 +172,8 @@ export const FOLLOW_EXCUSES = ["I should get back to my spot now: someone may be
     "That was a nice walk! I have to head back to my spot now."];
 // What it says back to another helper, or to a pet, that has come up to it with a word (see answerVisitor).
 export const VISIT_REPLIES = ["Oh, hello there!", "Hello! Nice of you to come by.", "Good to see you over here!"];
+// What whoever plays it has it say to a line no answer could be had for: one it heard is never met with nothing.
+export const LOST_ANSWER_LINE = "Sorry, I lost my words for a moment. Could you say that again?";
 
 const HelperBehaviorUtil =
 {
@@ -202,12 +185,11 @@ const HelperBehaviorUtil =
         const prefs = BehaviorPrefsUtil.getObjectPrefs(obj);
         const behavior: HelperBehavior = {objectId: obj.objectId, name: "", prefs,
             home: {...obj.transform.pos}, homeQuarterTurns: quarterTurns, at: {...obj.transform.pos}, lift: 0,
-            facing: HelperBehaviorUtil.getFacingPut(quarterTurns), saying: "", path: [], pathFrom: undefined,
+            facing: HelperBehaviorUtil.getFacingPut(quarterTurns), saying: "", sayingTo: "", path: [],
+            pathFrom: undefined,
             walk: "wander", blockedSince: undefined, task: undefined, talkingWith: [], talkingSince: 0, frozenUntil: 0,
             nextWanderAt: now + randomBetween([0, getIdleTime(prefs)]), returnHomeAt: 0, lastTalkAt: -Infinity,
-            answering: undefined, waitingFor: undefined, thinking: false, bubbles: [], nextBubbleAt: 0,
-            smallTalk: undefined, nextSmallTalkAt: now + randomBetween(FIRST_SMALL_TALK_MS), sight: undefined,
-            nextSightAt: now + randomBetween(FIRST_SIGHT_MS)};
+            answering: undefined, waitingFor: undefined, thinking: false, bubbles: [], nextBubbleAt: 0};
         HelperBehaviorUtil.takeSettings(behavior, obj, now);
         return behavior;
     },
@@ -226,28 +208,21 @@ const HelperBehaviorUtil =
     {
         return NpcPersonalityMap.isPlayed(BehaviorPrefsUtil.getObjectPrefs(obj).personality);
     },
-    // A flush's worth of its life: a step along its way (which waits while it chats, or looks back at whoever it
-    // leads), or else a look at whom it talks with; and a step of a hop. Its words in a chat are taken down as soon as
-    // the other has answered.
+    // A flush's worth of its life: a step along its way (which waits while it looks back at whoever it leads), or else
+    // a look at whom it talks with; and a step of a hop.
     act: (behavior: HelperBehavior, surroundings: HelperSurroundings, seconds: number, now: number): void =>
     {
-        takeDownAnswered(behavior, surroundings);
         hopOn(behavior, surroundings, now);
         const glancing = behavior.task != undefined && now < behavior.task.glanceUntil;
-        if (behavior.path.length > 0 && behavior.smallTalk == undefined && !glancing)
+        if (behavior.path.length > 0 && !glancing)
             step(behavior, surroundings, seconds, now);
         else if (!surroundings.isHeld())
             look(behavior, surroundings, now);
     },
-    // A beat's worth, each second, once whoever plays it has had it greet and answer: its next line in a chat with
-    // another helper, or its remark on what it looks at, its next bubble, what an answer set it about, and a wander,
-    // unless it waits on something (someone's lines it is to answer, or the words for a remark, see startSight); and a
-    // look or a chat come due with nobody to see it is skipped (see skipUnseen).
+    // A beat's worth, each second, once whoever plays it has had it greet and answer: its next bubble, what an answer
+    // set it about, and a wander, unless it waits on someone's lines it is to answer.
     beat: (behavior: HelperBehavior, surroundings: HelperSurroundings, now: number, waiting: boolean): void =>
     {
-        skipUnseen(behavior, surroundings, now);
-        chatOn(behavior, now);
-        lookOn(behavior, surroundings, now);
         speakNextBubble(behavior, surroundings, now);
         taskOn(behavior, surroundings, now);
         if (!waiting)
@@ -267,8 +242,6 @@ const HelperBehaviorUtil =
         {
             return false;
         }
-        HelperBehaviorUtil.endSmallTalk(behavior);
-        dropSight(behavior);
         behavior.path = [];
         behavior.task = {...task, at: (task.at == undefined) ? undefined : {...task.at}, userID, until: undefined,
             point: undefined, saysAt: undefined, said: false, answered: false, goal: undefined, nextPlanAt: now,
@@ -317,36 +290,40 @@ const HelperBehaviorUtil =
     {
         return {x: behavior.at.x, y: behavior.at.y + behavior.lift, z: behavior.at.z};
     },
-    // What a thing placed in a room is, if a helper could go and look at it (see findSights).
-    describeThing: (obj: AddObjectSignal): HelperRemarkSubject | undefined =>
+    // What a thing placed in a room is, if an answer could send a helper or a pet to look at it (see ChatSceneUtil).
+    describeThing: (obj: AddObjectSignal): ChatThingSubject | undefined =>
     {
         return describeSight(obj);
     },
-    // Of the helpers in a room, the one a line is for: one it names, else, of those in earshot of whoever said it (all of
-    // them, to one calling for a helper), the one they face, which the way they face decides before nearness does. The
-    // room's pets in front of them may hear the line too (see PetListenerUtil), and it is for one of them instead where it
-    // names that one and no helper, where that one stood waiting on them as they typed it and still hears them, or where
-    // that is the one they face: a line is for one listener, or none.
+    // Of a room's helpers and the pets that may hear whoever says a line (see PetListenerUtil), the one it is for: a line
+    // is for one listener, or none. Those in front of them, in their earshot and in their view, come before anyone else,
+    // whichever of the others it names: a name only carries a line farther. With nobody there, it is for those it names,
+    // from any distance, and else for the helpers in their earshot, or all of them where it calls for a helper. Of
+    // these it is for the most directly faced: among several as good as faced (see FACING_TIE_DEGREES), for the pet
+    // that stood waiting on them as they typed it, else for the nearest.
     pickListener: <T extends HelperBehavior>(helpers: T[], text: string, speaker: Vec3, facing: Vec3,
         pets: PetListeners): {helper: T | undefined, pet: PetListener | undefined} =>
     {
-        const named = helpers.find(helper => helper.name.length > 0 && namedIn(text, helper.name));
-        if (named != undefined)
-            return {helper: named, pet: undefined};
-        if (pets.named != undefined)
-            return {helper: undefined, pet: pets.named};
-        // (One calling for a helper speaks to no pet.)
         const callsForHelper = namedIn(text, HELPER_AGENT_NAME);
-        if (pets.waiting != undefined && !callsForHelper)
-            return {helper: undefined, pet: pets.waiting};
-        const hearing = [
-            ...helpers.filter(helper => callsForHelper || HelperBehaviorUtil.isInEarshot(helper, speaker))
-                .map(helper => ({helper, pet: undefined, at: helper.at})),
-            ...(callsForHelper ? [] : pets.hearing).map(pet => ({helper: undefined, pet, at: pet.at})),
+        const farNamedPet = pets.hearing.some(pet => pet.objectId == pets.named?.objectId) ? undefined : pets.named;
+        const reached = [
+            ...helpers.map(helper => ({helper, pet: undefined, at: helper.at,
+                near: HelperBehaviorUtil.isInEarshot(helper, speaker),
+                named: helper.name.length > 0 && namedIn(text, helper.name)}))
+                .filter(({near, named}) => near || named || callsForHelper),
+            ...pets.hearing.map(pet => ({helper: undefined, pet, at: pet.at, near: true,
+                named: pet.objectId == pets.named?.objectId})),
+            ...(farNamedPet == undefined) ? []
+                : [{helper: undefined, pet: farNamedPet, at: farNamedPet.at, near: false, named: true}],
         ].map(listener => ({...listener, off: NpcFacingUtil.getDegreesOff(speaker, facing, listener.at)}));
-        const leastOff = Math.min(...hearing.map(({off}) => off));
-        const picked = hearing.filter(({off}) => off <= leastOff + FACING_TIE_DEGREES)
-            .sort((a, b) => distanceAcross(speaker, a.at) - distanceAcross(speaker, b.at))[0];
+        const inFront = reached.filter(({near, off}) => near && off <= VIEW_DEGREES);
+        const named = reached.filter(listener => listener.named);
+        const among = (inFront.length > 0) ? inFront : (named.length > 0) ? named : reached;
+        const leastOff = Math.min(...among.map(({off}) => off));
+        const waited = (pet: PetListener | undefined) => pet != undefined && pet.objectId == pets.waiting?.objectId;
+        const picked = among.filter(({off}) => off <= leastOff + FACING_TIE_DEGREES)
+            .sort((a, b) => (Number(waited(b.pet)) - Number(waited(a.pet)))
+                || (distanceAcross(speaker, a.at) - distanceAcross(speaker, b.at)))[0];
         return {helper: picked?.helper, pet: picked?.pet};
     },
     // Whom someone typing a line holds: the one it would be for, were it said now (see pickListener), where they face
@@ -360,35 +337,26 @@ const HelperBehaviorUtil =
             ? {helper: undefined, pet: undefined} : picked;
     },
     // A line for it, once whoever plays it has kept it to answer: it turns to whoever said it, unless it is still
-    // speaking to someone else, and is shown thinking of an answer at once. A chat with another helper ends for it, as
-    // does a look at something.
+    // speaking to someone else, and is shown thinking of an answer at once.
     hear: (behavior: HelperBehavior, surroundings: HelperSurroundings, userID: string, now: number): void =>
     {
-        const chatting = behavior.smallTalk != undefined;
-        HelperBehaviorUtil.endSmallTalk(behavior);
-        dropSight(behavior);
         behavior.lastTalkAt = now;
-        if (chatting || !HelperBehaviorUtil.isSpeaking(behavior, now))
+        if (!HelperBehaviorUtil.isSpeaking(behavior, now))
             HelperBehaviorUtil.talkWith(behavior, [userID], now);
         showThinking(behavior, surroundings);
     },
     // Someone typing it a line, as whoever plays it finds (see pickWaitedOn), or nobody: it stands where it is, turning
     // to them as it would to a line, until they say it; should they stop, turn away or walk off instead, it goes back at
-    // once to what it was doing. A chat with another helper ends for it, as does a look at something.
+    // once to what it was doing.
     waitFor: (behavior: HelperBehavior, userID: string | undefined, now: number): void =>
     {
         const started = userID != undefined && userID != behavior.waitingFor;
         behavior.waitingFor = userID;
         if (userID == undefined)
             return;
-        const chatting = behavior.smallTalk != undefined;
         if (started)
-        {
-            HelperBehaviorUtil.endSmallTalk(behavior);
-            dropSight(behavior);
             behavior.path = [];
-        }
-        if (chatting || !HelperBehaviorUtil.isSpeaking(behavior, now))
+        if (!HelperBehaviorUtil.isSpeaking(behavior, now))
             HelperBehaviorUtil.talkWith(behavior, [userID], now);
     },
     // Whether a player (by its position, at its middle) is near enough on its own floor to be heard, and greeted.
@@ -397,11 +365,9 @@ const HelperBehaviorUtil =
         return distanceAcross(playerPos, behavior.at) <= HEARING_DISTANCE && onFloorOf(behavior, playerPos);
     },
     // Each thing it says is one bubble, a whole greeting or reply (see NPC_MESSAGE_MAX_LENGTH), queued behind whatever it
-    // is still saying, which a chat with another helper, or a look at something, isn't.
+    // is still saying.
     say: (behavior: HelperBehavior, text: string, to: string[], now: number): void =>
     {
-        HelperBehaviorUtil.endSmallTalk(behavior);
-        dropSight(behavior);
         behavior.bubbles.push({text, to, answer: false});
         behavior.lastTalkAt = now;
     },
@@ -414,8 +380,6 @@ const HelperBehaviorUtil =
     // It stops to think of an answer to someone, and is shown thinking of it, its last words still up.
     startAnswering: (behavior: HelperBehavior, surroundings: HelperSurroundings, userID: string, now: number): void =>
     {
-        HelperBehaviorUtil.endSmallTalk(behavior);
-        dropSight(behavior);
         behavior.path = [];
         behavior.answering = userID;
         behavior.lastTalkAt = now;
@@ -476,8 +440,6 @@ const HelperBehaviorUtil =
     // Shown back at home, the way it was put, wherever it had gone.
     standAtHome: (behavior: HelperBehavior, surroundings: HelperSurroundings): void =>
     {
-        HelperBehaviorUtil.endSmallTalk(behavior);
-        dropSight(behavior);
         const lifted = dropTask(behavior);
         behavior.path = [];
         if (lifted || !HelperBehaviorUtil.isSamePlace(behavior.at, behavior.home))
@@ -490,12 +452,11 @@ const HelperBehaviorUtil =
     // Taken down, whatever it was saying or thinking of.
     fallSilent: (behavior: HelperBehavior, surroundings: HelperSurroundings): void =>
     {
-        HelperBehaviorUtil.endSmallTalk(behavior);
-        dropSight(behavior);
         behavior.bubbles = [];
         if (behavior.saying.length > 0)
         {
             behavior.saying = "";
+            behavior.sayingTo = "";
             surroundings.showSaying();
         }
         if (behavior.thinking)
@@ -528,109 +489,6 @@ const HelperBehaviorUtil =
     {
         return NpcPersonalityMap.getBasics(behavior.prefs.personality);
     },
-    // Of a room's helpers free to chat (whoever plays them leaves out any held, or with someone to greet or answer), the
-    // two nearest each other, if they are near enough on one floor and in sight of each other.
-    findSmallTalkPair: <T extends HelperBehavior>(helpers: T[], voxels: Voxel[], now: number): T[] | undefined =>
-    {
-        const free = helpers.filter(helper => isFreeToChat(helper, now));
-        let pair: T[] | undefined = undefined;
-        let pairDistance = SMALL_TALK_DISTANCE;
-        for (let i = 0; i < free.length; ++i)
-        {
-            for (let j = i + 1; j < free.length; ++j)
-            {
-                const distance = distanceAcross(free[i].at, free[j].at);
-                if (distance <= pairDistance && Math.abs(free[i].at.y - free[j].at.y) <= SAME_FLOOR_HEIGHT
-                    && canSee(voxels, free[i].at, free[j].at))
-                {
-                    pair = [free[i], free[j]];
-                    pairDistance = distance;
-                }
-            }
-        }
-        return pair;
-    },
-    // Two helpers chat in the words given (each line by its speaker's place among them), if they are still free to:
-    // each stands where it is, its way on kept for after, and faces the other. Either way, neither begins another for a
-    // while.
-    startSmallTalk: (helpers: HelperBehavior[], lines: {by: number, text: string}[], now: number): void =>
-    {
-        const free = helpers.every(helper => isFreeToChat(helper, now));
-        for (const helper of helpers)
-            helper.nextSmallTalkAt = now + randomBetween(SMALL_TALK_INTERVAL_MS);
-        if (!free || lines.length == 0)
-            return;
-        const smallTalk: HelperSmallTalk = {helpers, lines: [...lines], saidLast: undefined};
-        for (const helper of helpers)
-            helper.smallTalk = smallTalk;
-    },
-    // Its chat with another helper is over for both, whatever was left to say: as someone needs it, or as it stops being
-    // played.
-    endSmallTalk: (behavior: HelperBehavior): void =>
-    {
-        const smallTalk = behavior.smallTalk;
-        if (smallTalk == undefined)
-            return;
-        smallTalk.lines = [];
-        for (const helper of smallTalk.helpers)
-        {
-            if (helper.smallTalk === smallTalk)
-                helper.smallTalk = undefined;
-        }
-    },
-    // The helper it chats with, while it does.
-    getSmallTalkPartner: (behavior: HelperBehavior): HelperBehavior | undefined =>
-    {
-        return behavior.smallTalk?.helpers.find(helper => helper !== behavior);
-    },
-    // Whether it is time it went and looked at something, in place of a wander, and it is free to (see isFreeToLook).
-    isDueForSight: (behavior: HelperBehavior, surroundings: HelperSurroundings, now: number): boolean =>
-    {
-        return now >= behavior.nextSightAt && isFreeToLook(behavior, surroundings, now);
-    },
-    // The things placed in its room it could go and look at now (see describeSight), each from a place it can stand at
-    // (see findViewingPlaces) that is a good one to look at it from (see findView): MAX_SIGHTS at most, picked at random.
-    findSights: (behavior: HelperBehavior, surroundings: HelperSurroundings): HelperSight[] =>
-    {
-        const {places} = findViewingPlaces(behavior, surroundings);
-        const sights: HelperSight[] = [];
-        for (const obj of Object.values(surroundings.objectById))
-        {
-            const subject = describeSight(obj);
-            if (subject != undefined && findView(surroundings, places, obj) != undefined)
-                sights.push({objectId: obj.objectId, subject});
-        }
-        while (sights.length > MAX_SIGHTS)
-            sights.splice(Math.floor(Math.random() * sights.length), 1);
-        return sights;
-    },
-    // It goes to look at one of them, whichever whoever plays it picked, from the best place to see it from, to say the
-    // remark given once there; if it is still free to (whoever plays it holds its wander while it finds the words, see
-    // beat), and there is a remark. Either way, it goes to look at nothing else for a while, a shorter while if there was
-    // nothing to look at.
-    startSight: (behavior: HelperBehavior, surroundings: HelperSurroundings, sight: HelperSight | undefined,
-        remark: string, now: number): void =>
-    {
-        behavior.nextSightAt = now + ((sight == undefined) ? SIGHT_RETRY_MS : randomBetween(SIGHT_INTERVAL_MS));
-        const obj = (sight == undefined) ? undefined : surroundings.objectById[sight.objectId];
-        if (obj == undefined || remark.length == 0 || !isFreeToLook(behavior, surroundings, now))
-            return;
-        const {reach, places} = findViewingPlaces(behavior, surroundings);
-        const view = findView(surroundings, places, obj);
-        if (view == undefined)
-            return;
-        behavior.sight = {objectId: obj.objectId, at: {...obj.transform.pos}, point: view.point, remark,
-            saysAt: undefined, said: false};
-        walkAlong(behavior, (reach == undefined || view.vertex == undefined) ? []
-            : VoxelPathUtil.getPathWithin(reach, view.vertex)!, "see");
-        if (behavior.path.length == 0)
-            arrive(behavior, now);
-    },
-    // The thing it stands looking at, by its id, while it does.
-    getLookedAt: (behavior: HelperBehavior): string | undefined =>
-    {
-        return (behavior.sight?.saysAt == undefined) ? undefined : behavior.sight.objectId;
-    },
     // The way an admin put it to face (see QuarterTurnsUtil).
     getFacingPut: (quarterTurns: number): number =>
     {
@@ -650,14 +508,16 @@ function speakNextBubble(behavior: HelperBehavior, surroundings: HelperSurroundi
         if (behavior.saying.length > 0 && now >= behavior.nextBubbleAt + BUBBLE_CLEARED_AFTER_MS)
         {
             behavior.saying = "";
+            behavior.sayingTo = "";
             surroundings.showSaying();
         }
         return;
     }
     if (now < behavior.nextBubbleAt)
         return;
-    const {text, to} = behavior.bubbles.shift()!;
+    const {text, to, answer} = behavior.bubbles.shift()!;
     behavior.saying = text;
+    behavior.sayingTo = answer ? (to[0] ?? "") : "";
     surroundings.showSaying();
     showThinking(behavior, surroundings);
     behavior.nextBubbleAt = now + Math.max(MIN_BUBBLE_MS,
@@ -665,94 +525,11 @@ function speakNextBubble(behavior: HelperBehavior, surroundings: HelperSurroundi
     HelperBehaviorUtil.talkWith(behavior, to, now);
 }
 
-// Its next line in a chat with another helper, once it is its turn and what was said last has been read. The chat is
-// over once all of it has been.
-function chatOn(behavior: HelperBehavior, now: number): void
-{
-    const smallTalk = behavior.smallTalk;
-    if (smallTalk == undefined
-        || !smallTalk.helpers.every(helper => helper.bubbles.length == 0 && now >= helper.nextBubbleAt))
-    {
-        return;
-    }
-    const next = smallTalk.lines[0];
-    if (next == undefined)
-        HelperBehaviorUtil.endSmallTalk(behavior);
-    else if (smallTalk.helpers[next.by] === behavior)
-    {
-        smallTalk.lines.shift();
-        smallTalk.saidLast = behavior;
-        behavior.bubbles.push({text: next.text, to: [], answer: false});
-    }
-}
-
-// Once it has looked a moment at what it went to see, it says its remark on it; once that has been read, and a moment
-// more, it is done, and stays there a while as after a wander. It stops looking once the thing is taken away or moved,
-// and gives up on it if its way there was cut short.
-function lookOn(behavior: HelperBehavior, surroundings: HelperSurroundings, now: number): void
-{
-    const sight = behavior.sight;
-    if (sight == undefined)
-        return;
-    const obj = surroundings.objectById[sight.objectId];
-    if (obj == undefined || !HelperBehaviorUtil.isSamePlace(obj.transform.pos, sight.at)
-        || (sight.saysAt == undefined && behavior.path.length == 0))
-    {
-        dropSight(behavior);
-        return;
-    }
-    if (sight.saysAt == undefined || now < sight.saysAt)
-        return;
-    if (!sight.said)
-    {
-        sight.said = true;
-        behavior.bubbles.push({text: sight.remark, to: [], answer: false});
-    }
-    else if (behavior.bubbles.length == 0 && now >= behavior.nextBubbleAt + SIGHT_AFTER_MS)
-    {
-        behavior.sight = undefined;
-        if (behavior.prefs.anchoredToHome && !HelperBehaviorUtil.isSamePlace(behavior.at, behavior.home))
-            behavior.returnHomeAt = now + randomBetween(WANDER_STAY_MS);
-        else
-            behavior.nextWanderAt = now + getIdleTime(behavior.prefs);
-    }
-}
-
-// A look, or a chat with another helper, that comes due with nobody in its room to see it is skipped, not saved up for
-// whoever comes next, so that helpers left alone don't all start at once as someone comes.
-function skipUnseen(behavior: HelperBehavior, surroundings: HelperSurroundings, now: number): void
-{
-    if (surroundings.getPeople().length > 0)
-        return;
-    if (now >= behavior.nextSightAt)
-        behavior.nextSightAt = now + randomBetween(SIGHT_INTERVAL_MS);
-    if (now >= behavior.nextSmallTalkAt)
-        behavior.nextSmallTalkAt = now + randomBetween(SMALL_TALK_INTERVAL_MS);
-}
-
-// It stops looking at what it went to see, walking on to where it was going to see it from (if it still was) as to
-// anywhere else.
-function dropSight(behavior: HelperBehavior): void
-{
-    behavior.sight = undefined;
-    if (behavior.walk == "see")
-        behavior.walk = "wander";
-}
-
-// Free to go and look at something, which it does in place of wandering off somewhere (see wander), so only when it
-// would: one that never wanders never does, keeping to its post. Besides, someone is in its room to see it, and nobody's
-// lines wait for an answer.
-function isFreeToLook(behavior: HelperBehavior, surroundings: HelperSurroundings, now: number): boolean
-{
-    return isDueToWanderOff(behavior, surroundings, now) && !HelperBehaviorUtil.isSpeaking(behavior, now)
-        && !surroundings.hasLinesWaiting() && surroundings.getPeople().length > 0;
-}
-
-// What a thing placed in its room is, as whoever finds the words for a remark on it asks (see HelperRemarkSubject), if
-// it is worth a look: a canvas or prop showing a picture, a lamp, a fan, a cannon (none that is scrap), a sign or a door
-// (with the words on it), a home's sign (with its renter's words, where it keeps the rent itself; see HomeUtil), or a
-// mirror that shows a reflection (none, wholly covered over).
-function describeSight(obj: AddObjectSignal): HelperRemarkSubject | undefined
+// What a thing placed in its room is, as whoever finds the words for it asks (see ChatThingSubject), if it is worth a
+// look: a canvas or prop showing a picture, a lamp, a fan, a cannon (none that is scrap), a sign or a door (with the
+// words on it), a home's sign (with its renter's words, where it keeps the rent itself; see HomeUtil), or a mirror that
+// shows a reflection (none, wholly covered over).
+function describeSight(obj: AddObjectSignal): ChatThingSubject | undefined
 {
     const objectType = ObjectTypeConfigMap.getConfigByIndex(obj.objectTypeIndex).objectType;
     const picture = obj.metadata[ObjectMetadataKeyEnumMap.ImagePath]?.str ?? "";
@@ -773,24 +550,18 @@ function describeSight(obj: AddObjectSignal): HelperRemarkSubject | undefined
     return (objectType == "Fan" || (objectType == "Cannon" && !CannonStateUtil.isScrap(obj))) ? {objectType} : undefined;
 }
 
-// Where it could stand to look at something: where it stands, and the places it can walk to within its wander radius of
-// home (on home's floor, unless it may climb), but where another helper stands or is going; each ranked by how far it
-// walks there, from none to one. About a task, the places it can walk to on its way toward the thing instead, however
-// far from home.
-function findViewingPlaces(behavior: HelperBehavior, surroundings: HelperSurroundings, toward?: Vec3):
+// Where it could stand to look at a thing an answer sent it to: where it stands, and the places it can walk to on its
+// way toward the thing, however far from home (on home's floor, unless it may climb), but where another helper stands
+// or is going; each ranked by how far it walks there, from none to one.
+function findViewingPlaces(behavior: HelperBehavior, surroundings: HelperSurroundings, toward: Vec3):
     {reach: VoxelReach | undefined, places: {place: Vec3, vertex?: VoxelVertex, walk: number}[]}
 {
-    const {wanderRadius, canClimb} = behavior.prefs;
-    const reach = findReach(behavior, surroundings, (toward == undefined) ? undefined
-        : getTaskWalk(behavior, toward) + VIEW_DISTANCE[1]);
+    const reach = findReach(behavior, surroundings, getTaskWalk(behavior, toward) + VIEW_DISTANCE[1]);
     const vertices = reach?.vertices ?? [];
-    const taken = surroundings.getOtherHelpers().map(other => other.path[other.path.length - 1] ?? other.at);
+    const isTaken = getTakenCheck(surroundings);
     const places = vertices
         .map((vertex, i) => ({place: VoxelPathUtil.toWorld(vertex), vertex, walk: (i + 1) / vertices.length}))
-        .filter(({place}) => (toward != undefined || distanceAcross(place, behavior.home) <= wanderRadius)
-            && (canClimb || onFloorOfHome(behavior, place))
-            && !taken.some(spot => Math.abs(spot.y - place.y) <= SAME_FLOOR_HEIGHT
-                && distanceAcross(spot, place) < HELPER_SPACE));
+        .filter(({place}) => (behavior.prefs.canClimb || onFloorOfHome(behavior, place)) && !isTaken(place));
     return {reach, places: [{place: {...behavior.at}, walk: 0}, ...places]};
 }
 
@@ -1223,19 +994,6 @@ function dropTask(behavior: HelperBehavior): boolean
     return lifted;
 }
 
-// In a chat with another helper, its words come down once the other has answered, so that a chat reads one bubble at a
-// time, which two side by side on a narrow screen wouldn't.
-function takeDownAnswered(behavior: HelperBehavior, surroundings: HelperSurroundings): void
-{
-    const saidLast = behavior.smallTalk?.saidLast;
-    if (saidLast != undefined && saidLast !== behavior && saidLast.saying.length > 0 && behavior.bubbles.length == 0
-        && behavior.saying.length > 0)
-    {
-        behavior.saying = "";
-        surroundings.showSaying();
-    }
-}
-
 // Shown thinking from when it hears a line until its answer is up, or it has none to say.
 function showThinking(behavior: HelperBehavior, surroundings: HelperSurroundings): void
 {
@@ -1265,13 +1023,13 @@ function wander(behavior: HelperBehavior, surroundings: HelperSurroundings, now:
     wanderOff(behavior, surroundings, now);
 }
 
-// Standing with nothing to do: not on its way anywhere, answering, waiting on someone typing, saying anything, chatting,
-// looking at something or about what an answer set it on, nor still after a move, nor held.
+// Standing with nothing to do: not on its way anywhere, answering, waiting on someone typing, saying anything or about
+// what an answer set it on, nor still after a move, nor held.
 function isIdle(behavior: HelperBehavior, surroundings: HelperSurroundings, now: number): boolean
 {
     return behavior.path.length == 0 && behavior.answering == undefined && behavior.waitingFor == undefined
-        && behavior.bubbles.length == 0 && behavior.smallTalk == undefined && behavior.sight == undefined
-        && behavior.task == undefined && now >= behavior.frozenUntil && !surroundings.isHeld();
+        && behavior.bubbles.length == 0 && behavior.task == undefined && now >= behavior.frozenUntil
+        && !surroundings.isHeld();
 }
 
 // Whether it is time it wandered off from where it stands, idle: home, or anywhere within its radius for one that
@@ -1362,7 +1120,7 @@ function findReach(behavior: HelperBehavior, surroundings: HelperSurroundings, w
 }
 
 // Sets off along a way it found, from where it stands, to its end, and on to a place off the grid's vertices beyond it
-// (home), if given. Off anywhere but to see something, it is done with what it went to see.
+// (home), if given.
 function walkAlong(behavior: HelperBehavior, way: VoxelVertex[], walk: HelperBehavior["walk"], end?: Vec3): void
 {
     const path = way.map(vertex => VoxelPathUtil.toWorld(vertex));
@@ -1370,8 +1128,6 @@ function walkAlong(behavior: HelperBehavior, way: VoxelVertex[], walk: HelperBeh
         path.shift();
     if (end != undefined && !HelperBehaviorUtil.isSamePlace(path[path.length - 1] ?? behavior.at, end))
         path.push({...end});
-    if (walk != "see")
-        behavior.sight = undefined;
     behavior.path = path;
     behavior.pathFrom = (way.length > 0) ? VoxelPathUtil.toWorld(way[0]) : undefined;
     behavior.walk = walk;
@@ -1572,7 +1328,7 @@ function getStride(behavior: HelperBehavior, surroundings: HelperSurroundings, s
 // it skews nothing): a unit vector, or none while it stands.
 function getHeading(behavior: HelperBehavior): {x: number, z: number} | undefined
 {
-    if (behavior.path.length == 0 || behavior.smallTalk != undefined)
+    if (behavior.path.length == 0)
         return undefined;
     const [from, to] = (behavior.path.length > 1) ? behavior.path : [behavior.at, behavior.path[0]];
     const length = distanceAcross(from, to);
@@ -1659,13 +1415,10 @@ function closesIn(behavior: HelperBehavior, them: Vec3, to: Vec3, space: number)
     return distanceAcross(them, to) < space && distanceAcross(them, to) < distanceAcross(them, behavior.at);
 }
 
-// Where it was going: there a while before it heads home (or, roaming, on), and home a while before it wanders off. Come
-// to see something, it looks a moment before it says its remark.
+// Where it was going: there a while before it heads home (or, roaming, on), and home a while before it wanders off.
 function arrive(behavior: HelperBehavior, now: number): void
 {
-    if (behavior.walk == "see" && behavior.sight != undefined)
-        behavior.sight.saysAt = now + randomBetween(SIGHT_QUIET_MS);
-    else if (behavior.walk == "wander" && behavior.prefs.anchoredToHome)
+    if (behavior.walk == "wander" && behavior.prefs.anchoredToHome)
         behavior.returnHomeAt = now + randomBetween(WANDER_STAY_MS);
     else if (behavior.walk != "meet")
         behavior.nextWanderAt = now + getIdleTime(behavior.prefs);
@@ -1677,9 +1430,9 @@ function getIdleTime(prefs: BehaviorPrefs): number
     return 1000 * randomBetween([prefs.minIdleTime, prefs.maxIdleTime]);
 }
 
-// Standing, it looks at what a task has it face (see getTaskGaze), else at whom it talks with, else at what it came to
-// see, and else, at home, the way it was put: once a talk is over, or as soon as it walks in, which leaves it facing
-// the way it came. Thinking of an answer, it turns to whom it is for as soon as it has nothing else left to say.
+// Standing, it looks at what a task has it face (see getTaskGaze), else at whom it talks with, and else, at home, the
+// way it was put: once a talk is over, or as soon as it walks in, which leaves it facing the way it came. Thinking of
+// an answer, it turns to whom it is for as soon as it has nothing else left to say.
 function look(behavior: HelperBehavior, surroundings: HelperSurroundings, now: number, arrived: boolean = false): void
 {
     if (behavior.answering != undefined && behavior.bubbles.length == 0 && now >= behavior.nextBubbleAt)
@@ -1690,8 +1443,6 @@ function look(behavior: HelperBehavior, surroundings: HelperSurroundings, now: n
         faceToward(behavior, surroundings, taskGaze);
     else if (them != undefined)
         faceToward(behavior, surroundings, them);
-    else if (behavior.sight?.saysAt != undefined)
-        faceToward(behavior, surroundings, behavior.sight.point);
     else if (HelperBehaviorUtil.isSamePlace(behavior.at, behavior.home)
         && (arrived || now - behavior.lastTalkAt >= STAY_AFTER_TALK_MS))
     {
@@ -1699,14 +1450,11 @@ function look(behavior: HelperBehavior, surroundings: HelperSurroundings, now: n
     }
 }
 
-// Where whom it talks with stand: the helper it chats with; those it speaks to, or is about to answer, wherever they are
-// in its room, each in turn for a moment when they are several; once it is done speaking, the nearest of them still in
-// earshot, while it waits on someone typing it a line, and until it has been quiet a while.
+// Where whom it talks with stand: those it speaks to, or is about to answer, wherever they are in its room, each in turn
+// for a moment when they are several; once it is done speaking, the nearest of them still in earshot, while it waits on
+// someone typing it a line, and until it has been quiet a while.
 function getGazeTarget(behavior: HelperBehavior, surroundings: HelperSurroundings, now: number): Vec3 | undefined
 {
-    const partner = HelperBehaviorUtil.getSmallTalkPartner(behavior);
-    if (partner != undefined)
-        return partner.at;
     const present = behavior.talkingWith.map(userID => surroundings.getPerson(userID))
         .filter((pos): pos is Vec3 => pos != undefined);
     if (present.length == 0)
@@ -1733,22 +1481,6 @@ function face(behavior: HelperBehavior, surroundings: HelperSurroundings, degree
         return;
     behavior.facing = degrees;
     surroundings.showFacing();
-}
-
-// Free to chat with another helper: not chatting already, nor looking at something, nor about what an answer set it on,
-// nor waiting on someone typing, nor saying anything or thinking of it, nor still after a move, nor lately talking with
-// someone, and not waiting to chat again.
-function isFreeToChat(behavior: HelperBehavior, now: number): boolean
-{
-    return behavior.smallTalk == undefined && behavior.sight == undefined && behavior.task == undefined
-        && behavior.waitingFor == undefined && now >= behavior.nextSmallTalkAt && now >= behavior.frozenUntil
-        && !HelperBehaviorUtil.isSpeaking(behavior, now) && now - behavior.lastTalkAt >= STAY_AFTER_TALK_MS;
-}
-
-// Whether nothing stands between two helpers (by their feet) at about the height of their heads.
-function canSee(voxels: Voxel[], a: Vec3, b: Vec3): boolean
-{
-    return isInSight(voxels, {x: a.x, y: a.y + SIGHT_HEIGHT, z: a.z}, {x: b.x, y: b.y + SIGHT_HEIGHT, z: b.z});
 }
 
 // Whether no block stands between two points.

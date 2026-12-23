@@ -40,9 +40,11 @@ function freeEmulatorPorts(reason)
 freeEmulatorPorts("startup");
 
 // 2. Boot the dev stack in its own process group. The npm script comes from argv (see
-//    playwright.config.ts), defaulting to `devnossg` (no SSG).
+//    playwright.config.ts), defaulting to `devnossg` (no SSG). Its hub is a plain room, as on the
+//    servers the specs are written for, not a dev server's test room.
 const npmScript = process.argv[2] || "devnossg";
-const child = spawn("npm", ["run", npmScript], { stdio: "inherit", detached: true });
+const child = spawn("npm", ["run", npmScript],
+    { stdio: "inherit", detached: true, env: { ...process.env, SKIP_TEST_ENV: "true" } });
 
 let cleanedUp = false;
 function cleanup()

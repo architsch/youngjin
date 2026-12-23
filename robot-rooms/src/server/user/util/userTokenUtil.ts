@@ -24,6 +24,12 @@ const UserTokenUtil =
             return undefined;
         }
     },
+    // The account the browser's cookie names, whether or not it still has a row.
+    getUserIdFromRequest: (req: Request): string | undefined =>
+    {
+        const token = req.cookies[CookieUtil.getAuthTokenName()];
+        return token ? UserTokenUtil.getUserIdFromToken(token as string) : undefined;
+    },
     addTokenForUserId: (userId: string, req: Request, res?: Response): void =>
     {
         const token = jwt.sign(

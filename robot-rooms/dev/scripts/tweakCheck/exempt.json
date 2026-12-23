@@ -4,7 +4,7 @@
   {
    "why": "Units, geometry and the arithmetic of a formula: a millisecond count, a unit vector, a square's corners, the 180 that turns radians into degrees. Another value is wrong, not tuned.",
    "names": [
-    "NEAR_EPSILON", "MINUTE_IN_MS", "HOUR_IN_MS", "DAY_IN_MS", "ZERO_VEC3", "UNIT_VEC3", "DIR_VEC_BY_NAME",
+    "NEAR_EPSILON", "MINUTE_IN_MS", "HOUR_IN_MS", "DAY_IN_MS", "KST_OFFSET_MS", "ZERO_VEC3", "UNIT_VEC3", "DIR_VEC_BY_NAME",
     "DIR_VEC_BY_CODE", "FORWARD_DIR", "BACKWARD_DIR", "UP", "DOWN", "WORLD_UP", "TAU", "DIRECTION_VECTORS",
     "DIRECTIONS", "POW_25_7", "WHITE_X", "WHITE_Z", "LAB_KNEE", "SQUARE_CORNERS", "CORNERS", "LEFT_FOR_RIGHT",
     "ON_VERTEX", "NUM_HALVES", "QUAD_CORNER_UVS", "NORMALIZE_BY_NUM_NEIGHBORS", "FULL_TURN", "SIDE_DIRS",

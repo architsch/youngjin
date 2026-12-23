@@ -1,3 +1,4 @@
+import LampLight from "../../../graphics/light/types/lampLight";
 import { InstancedMeshCompositionParams } from "../../../graphics/mesh/composition/types/compositionParams/instancedMeshCompositionParams";
 import { InstancedMeshCompositionCodecType } from "../../../graphics/mesh/composition/types/instancedMeshCompositionCodecType";
 import InstancedMeshCompositionPart from "../../../graphics/mesh/composition/types/instancedMeshCompositionPart";
@@ -93,8 +94,10 @@ export default interface ObjectTypeConfig
                 checkLineOfSight: boolean,
             },
             orbitOccluder?: {},
-            // Light parameters come from the object's metadata (see the lamp's util).
-            lightSource?: {},
+            // The light it casts, read from the object (e.g. a lamp's, from its metadata).
+            lightSource?: {
+                getLight: (obj: AddObjectSignal) => LampLight,
+            },
             // On every copy, including the owner's own character.
             easingMotion?: {},
             // A persistent animated sprite on the object's face (see AnimatedSprite): what every object of the

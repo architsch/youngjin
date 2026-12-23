@@ -12,6 +12,7 @@ import ServerInventoryManager from "../../inventory/serverInventoryManager";
 import MaintenanceUtil from "../../system/util/maintenanceUtil";
 import ArrivalLogUtil from "./arrivalLogUtil";
 import EditRateLogUtil from "./editRateLogUtil";
+import KickOutUtil from "./kickOutUtil";
 import SeatHoldUtil from "./seatHoldUtil";
 import DropLogUtil from "./dropLogUtil";
 
@@ -20,7 +21,8 @@ const UserSessionUtil =
 {
     // Registers the user. Metadata is bridged by ServerUserManager.recentDisconnectMetadata whether an older
     // connection's end came before (Case B) or after (Case A) this one; Case A only needs the older evicted here.
-    // False, the connection ended, if a shutdown began as they came in (see MaintenanceUtil).
+    // False, the connection ended, if a shutdown began as they came in (see MaintenanceUtil), or an admin kicked them out
+    // or blacklisted them (see KickOutUtil).
     admit: async (ctx: UserContext): Promise<boolean> =>
     {
         const oldContext = ServerUserManager.getSocketUserContext(ctx.user.id);
@@ -35,6 +37,11 @@ const UserSessionUtil =
             await ServerRoomManager.changeUserRoom(oldContext, undefined, false, true, false);
             if (!held)
                 oldContext.disconnect(AddressUtil.getErrorPageURL("auth-duplication"));
+        }
+        if (!KickOutUtil.admits(ctx.user.id, ctx.user.userType))
+        {
+            ctx.disconnect(KickOutUtil.getPageURL());
+            return false;
         }
         if (!MaintenanceUtil.admits(ctx.user))
         {

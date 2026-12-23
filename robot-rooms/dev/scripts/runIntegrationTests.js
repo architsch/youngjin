@@ -2,6 +2,7 @@
 //   - An emulator is already listening (a `npm run dev` session, typically) -> reuse it.
 //   - Otherwise -> start a throwaway emulator for the run.
 // Fails if no emulator can be started, rather than silently skipping DB coverage.
+// Its arguments go to vitest as they are (test files, -t "<name>", --reporter=...).
 
 const { spawn, spawnSync } = require("child_process");
 const http = require("http");
@@ -10,7 +11,12 @@ const path = require("path");
 const REPO_ROOT = path.join(__dirname, "../..");
 // Kept in step with the host the tests themselves default to (see vitest.config.ts).
 const EMULATOR_HOST = process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8080";
-const VITEST_COMMAND = "npx vitest run";
+const VITEST_COMMAND = ["npx vitest run", ...process.argv.slice(2).map(quote)].join(" ");
+
+function quote(text)
+{
+    return `'${text.replace(/'/g, `'\\''`)}'`;
+}
 
 function isEmulatorListening()
 {
@@ -57,7 +63,7 @@ async function main()
     }
 
     console.log("🚀 Starting a throwaway Firestore emulator for this run...");
-    process.exit(await run(`firebase emulators:exec --only firestore "${VITEST_COMMAND}"`));
+    process.exit(await run(`firebase emulators:exec --only firestore ${quote(VITEST_COMMAND)}`));
 }
 
 main();

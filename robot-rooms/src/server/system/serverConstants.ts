@@ -53,6 +53,10 @@ export const URL_DYNAMIC = process.env.DB_PREFIX == "staging_" ? "https://stagin
 // Only the public site serves share metadata and the analytics tag (staging would duplicate the site in
 // search and pollute analytics; dev is throwaway).
 export const IS_PUBLIC_SITE = process.env.MODE != "dev" && process.env.DB_PREFIX != "staging_";
+// A developer's own machine, where the test room and its fake players are (see TestEnvUtil).
+export const IS_DEV_SERVER = process.env.MODE == "dev";
+// Whether it starts with that room made, as the hub people arrive in: unless SKIP_TEST_ENV asks for plain rooms.
+export const STARTS_IN_TEST_ENV = IS_DEV_SERVER && process.env.SKIP_TEST_ENV != "true";
 // What a search engine checks an IndexNow ping for the game's address against, at /<key>.txt. The site's own key, which
 // it serves the same way (see docs/devOps/analytics.md).
 export const INDEXNOW_KEY = "f931176299e386446b2b8429e192ad99";
@@ -73,6 +77,11 @@ export const MAINTENANCE_HOLD_MS = 25000;
 // (see IdleDepartureUtil).
 export const IDLE_DEPARTURE_MS = HOUR_IN_MS;
 export const IDLE_DEPARTURE_ROUTE_PATH = "idle";
+
+// The page that tells a browser its user was kicked out by an admin, and how long an agent kicked out has to stay away
+// (see KickOutUtil).
+export const KICKED_OUT_ROUTE_PATH = "kicked-out";
+export const AGENT_KICKED_OUT_MS = 10 * MINUTE_IN_MS;
 
 // A signal batch at least this long is sent deflated (see SocketUserContext); a shorter one gains too
 // little by it.

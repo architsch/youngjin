@@ -890,14 +890,15 @@ describe("indexed mesh composition", () => {
 
     // ─── The generated table ───────────────────────────────────────────
 
-    it("every pre-encoded composition decodes to parts the renderer can draw, and only a frameless one to none", () => {
+    it("every pre-encoded composition decodes to parts the renderer can draw, and only a frameless one that isn't lit to "
+        + "none", () => {
         // An empty (not yet built) table would make every indexed object draw nothing.
         expect(PreEncodedCompositionStringMap.length).toBeGreaterThan(0);
         for (let index = 0; index < PreEncodedCompositionStringMap.length; ++index)
         {
             const encoded = indexedPrefix() + IndexedCodec.encode({compositionIndex: index}, []);
             const {params, parts} = decodeIndexed(encoded);
-            if (params.framed === false)
+            if (params.framed === false && !params.lit)
                 expect(parts, `index ${index}`).toHaveLength(0);
             else
                 expect(parts.length, `index ${index}`).toBeGreaterThan(0);

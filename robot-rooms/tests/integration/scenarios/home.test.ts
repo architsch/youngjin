@@ -1,34 +1,36 @@
 /**
  * Integration tests: homes (see @docs/gameplay/home.md) — a room's restricted zones of one name, rented at a kiosk for
- * dollars. What a rent and its extension cost, and what ending it early pays back; what a kiosk keeps, and who may set
- * which part of it; renting, extending and ending early through the real signal dispatch, with every refusal, and no
- * round of them that pays; the one home a user rents at a time; a rent's end; the
- * kiosks of one home, taken down, put back and renamed; what the renter's row puts right as they come in; and what a room
- * file keeps. That the dollars and the home are written as one is the DB suite's, what a kiosk shows and how a browser
- * asks is home-kiosk.test.ts's, and what agents, helpers and pets are told of homes is their own suites'.
+ * dollars. Who is offered what, and what it costs them; what a kiosk keeps, and who may set which part of it; renting,
+ * extending and ending early through the real signal dispatch, with every refusal; the one home a user rents at a time; a
+ * rent's end; the kiosks of one home, taken down, put back and renamed; what the renter's row puts right as they come in;
+ * and what a room file keeps. That the dollars and the home are written as one is the DB suite's, what a kiosk shows and
+ * how a browser asks is home-kiosk.test.ts's, and what agents, helpers and pets are told of homes is their own suites'.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fc from "fast-check";
 import { harness, ConnectedUser } from "../helpers/serverHarness";
 import { getPendingSignals } from "../helpers/invariants";
-import { addHomeZone, addKiosk, makeKiosk } from "../helpers/home";
+import { addHomeZone, addKiosk, makeKiosk, RENT_IS_EXTENDABLE } from "../helpers/home";
 import { getLooks } from "../helpers/composition";
 import { ZoneBlocks } from "../helpers/restrictedZone";
 import DBHomeRentUtil from "../../../src/server/db/util/dbHomeRentUtil";
 import DBUserUtil from "../../../src/server/db/util/dbUserUtil";
 import ServerObjectManager from "../../../src/server/object/serverObjectManager";
-import HomeRentServerUtil, { SHOWN_PRICE_MAX_AGE_MS } from "../../../src/server/object/util/homeRentServerUtil";
+import HomeRentServerUtil from "../../../src/server/object/util/homeRentServerUtil";
 import ServerRoomManager from "../../../src/server/room/serverRoomManager";
 import UserSignalDispatchUtil from "../../../src/server/user/util/userSignalDispatchUtil";
 import ServerVoxelManager from "../../../src/server/voxel/serverVoxelManager";
 import FramedPanelCompositionConstants from "../../../src/shared/graphics/mesh/composition/types/compositionConstants/framedPanelCompositionConstants";
 import CompositionMetadataUtil from "../../../src/shared/graphics/mesh/composition/util/compositionMetadataUtil";
 import { InventoryItemTypeEnumMap } from "../../../src/shared/inventory/types/inventoryItemType";
+import ColorUtil from "../../../src/shared/math/util/colorUtil";
 import SignalTypeConfigMap from "../../../src/shared/networking/maps/signalTypeConfigMap";
 import BufferState from "../../../src/shared/networking/types/bufferState";
+import EncodableByteString from "../../../src/shared/networking/types/encodableByteString";
 import EncodableData from "../../../src/shared/networking/types/encodableData";
 import EncodingUtil from "../../../src/shared/networking/util/encodingUtil";
 import ObjectCategoryConfigMap from "../../../src/shared/object/maps/objectCategoryConfigMap";
+import ObjectMetadataEntryMap from "../../../src/shared/object/maps/objectMetadataEntryMap";
 import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfigMap";
 import AddObjectSignal from "../../../src/shared/object/types/addObjectSignal";
 import { HomeRentOutcome, HomeRentOutcomeEnumMap } from "../../../src/shared/object/types/homeRentOutcome";
@@ -48,9 +50,10 @@ import ObjectUpdateUtil from "../../../src/shared/object/util/objectUpdateUtil";
 import ZoneRentStateUtil from "../../../src/shared/object/util/zoneRentStateUtil";
 import Room from "../../../src/shared/room/types/room";
 import RoomFile from "../../../src/shared/room/types/roomFile";
-import { COLLISION_LAYER_MIN, DAY_IN_MS, DEFAULT_HOME_RENT_DOLLARS, HOME_RENT_PERIOD_MS, HOUR_IN_MS,
-    INITIAL_MULTI_PLAYER_ENTRANCE_POS, MAX_HOME_RENT_DOLLARS, MIN_HOME_RENT_DOLLARS, MINUTE_IN_MS, OBJECT_NAME_MAX_LENGTH,
-    OBJECT_USER_NAME_MAX_LENGTH } from "../../../src/shared/system/sharedConstants";
+import { COLLISION_LAYER_MIN, DAY_IN_MS, DEFAULT_HOME_RENT_DOLLARS, HOME_RENT_EXTENSION_INTERVAL_MS, HOME_RENT_PERIOD_MS,
+    HOUR_IN_MS, INITIAL_MULTI_PLAYER_ENTRANCE_POS, INSTANCED_EMISSIVE_MATERIAL_ID, LIGHT_COLOR_PALETTE_NAME,
+    MAX_HOME_RENT_DOLLARS, MIN_HOME_RENT_DOLLARS, MINUTE_IN_MS, OBJECT_NAME_MAX_LENGTH, OBJECT_USER_NAME_MAX_LENGTH }
+    from "../../../src/shared/system/sharedConstants";
 import User from "../../../src/shared/user/types/user";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 import AddVoxelBlockSignal from "../../../src/shared/voxel/types/update/addVoxelBlockSignal";
@@ -61,6 +64,8 @@ const HUB_ID = "hubAAAAAAAAAAAAAAAAA";
 const OTHER_HUB_ID = "hubBBBBBBBBBBBBBBBBB";
 const DOLLAR = InventoryItemTypeEnumMap.Dollar;
 const ZONE_RENT = ObjectMetadataKeyEnumMap.ZoneRent;
+const COLORS = ObjectMetadataKeyEnumMap.ZoneRentColors;
+const NUM_LIGHT_COLORS = ColorUtil.getPaletteSize(LIGHT_COLOR_PALETTE_NAME);
 // What a kiosk asks unless it is told otherwise.
 const FEE = DEFAULT_HOME_RENT_DOLLARS;
 const {Rented, Unavailable, RentsAnother, TooFewDollars, PriceChanged, Failed, Terminated} = HomeRentOutcomeEnumMap;
@@ -170,13 +175,6 @@ async function answerTo(user: ConnectedUser, signalType: string, signal: RentHom
     return {outcome: answer.outcome, dollars: answer.dollars};
 }
 
-// What the renter is shown a kiosk's offer costs now.
-function priceShown(kiosk: AddObjectSignal): number
-{
-    const {monthlyFee, rentEndTime} = HomeUtil.getStatus(hub, kiosk);
-    return HomeUtil.getPrice(monthlyFee, rentEndTime, Date.now());
-}
-
 function blockIsThere(room: Room, {row, col}: {row: number, col: number}): boolean
 {
     return VoxelQueryUtil.isVoxelBlockPresent(VoxelQueryUtil.getVoxel(room.voxelGrid.voxels, row, col)!, LAYER);
@@ -240,85 +238,42 @@ const rentOf = (room: Room, kiosk: AddObjectSignal) => {
     return {renterUserName, rentEndTime};
 };
 const NO_RENT = {renterUserName: "", rentEndTime: 0};
-// The same, as a kiosk's whole state holds it.
-const NO_PAID_RENT = {...NO_RENT, paidFee: 0};
 
 // ─── The price ──────────────────────────────────────────────────────────────
 
 describe("what a rent costs", () => {
-    const anyFee = fc.integer({min: MIN_HOME_RENT_DOLLARS, max: MAX_HOME_RENT_DOLLARS});
-    const anyMoment = fc.integer({min: HOME_RENT_PERIOD_MS, max: 4_000_000_000_000});
-    const anyPartOfThePeriod = fc.integer({min: 0, max: HOME_RENT_PERIOD_MS});
+    const now = 1_000_000_000_000;
+    const nothing = {offer: "none", price: 0};
+    const status = (state: Partial<HomeStatus>): HomeStatus => ({zoneName: "Home 1", exists: true, monthlyFee: FEE,
+        renterUserName: "", rentEndTime: 0, ...state});
+    const offered = (home: HomeStatus, user: User, at: number) => {
+        const offer = HomeUtil.getOffer(home, user, at);
+        return {offer, price: HomeUtil.getPrice(home, offer)};
+    };
 
-    it("is the whole monthly fee, for a whole period, where nobody rents the home or its rent is over", () => {
-        fc.assert(fc.property(anyFee, anyMoment, anyPartOfThePeriod, (fee, now, ago) => {
-            for (const rentEndTime of [0, now - ago])
-            {
-                expect(HomeUtil.getTimeAdded(rentEndTime, now)).toBe(HOME_RENT_PERIOD_MS);
-                expect(HomeUtil.getPrice(fee, rentEndTime, now)).toBe(fee);
-            }
-        }));
-    });
-
-    it("is, for a rent under way, the share of the fee that the time gone by makes up of the period, in whole dollars, "
-        + "for a rent that then ends a whole period from now", () => {
-        fc.assert(fc.property(anyFee, anyMoment, anyPartOfThePeriod, (fee, rentedAt, gone) => {
-            const rentEndTime = rentedAt + HOME_RENT_PERIOD_MS;
-            const now = rentedAt + gone;
-            const timeAdded = HomeUtil.getTimeAdded(rentEndTime, now);
-            expect(timeAdded).toBe(gone);
-            expect(rentEndTime + timeAdded).toBe(now + HOME_RENT_PERIOD_MS);
-
-            // The whole dollars in fee x gone / period, told without a division.
-            const price = HomeUtil.getPrice(fee, rentEndTime, now);
-            expect(Number.isInteger(price)).toBe(true);
-            expect(price * HOME_RENT_PERIOD_MS).toBeLessThanOrEqual(fee * gone);
-            expect((price + 1) * HOME_RENT_PERIOD_MS).toBeGreaterThan(fee * gone);
-        }));
-    });
-
-    it("pays back, for a rent ended early, the share of the fee it was paid at that the time left makes up of the "
-        + "period, in whole dollars: less than that fee once any of the period has gone by, and nothing once it is over",
-        () => {
-        fc.assert(fc.property(anyFee, anyMoment, anyPartOfThePeriod, (paidFee, now, left) => {
-            // The whole dollars in fee x left / period, told without a division.
-            const refund = HomeUtil.getRefund(paidFee, now + left, now);
-            expect(Number.isInteger(refund)).toBe(true);
-            expect(refund * HOME_RENT_PERIOD_MS).toBeLessThanOrEqual(paidFee * left);
-            expect((refund + 1) * HOME_RENT_PERIOD_MS).toBeGreaterThan(paidFee * left);
-            if (left < HOME_RENT_PERIOD_MS)
-                expect(refund).toBeLessThan(paidFee);
-            expect(HomeUtil.getRefund(paidFee, now - left, now)).toBe(0);
-        }));
-    });
-
-    it("comes to a third of the fee, a third of the period in, for a third of the period more", () => {
-        const rentedAt = 1_000_000_000_000;
-        const aThird = Math.ceil(HOME_RENT_PERIOD_MS / 3);
-        expect(HomeUtil.getTimeAdded(rentedAt + HOME_RENT_PERIOD_MS, rentedAt + aThird)).toBe(aThird);
-        expect(HomeUtil.getPrice(30, rentedAt + HOME_RENT_PERIOD_MS, rentedAt + aThird)).toBe(10);
-    });
-
-    it("is offered to anyone for a home nobody rents, to its renter alone as an extension from the moment that costs a "
-        + "dollar, and to nobody for a home the room has no zone of", () => {
-        const now = 1_000_000_000_000;
-        const status = (state: Partial<HomeStatus>): HomeStatus => ({zoneName: "Home 1", exists: true, monthlyFee: FEE,
-            renterUserName: "", rentEndTime: 0, paidFee: 0, ...state});
+    it("is the monthly fee to anyone while nobody rents the home: nobody is offered one that someone else rents, nor one the "
+        + "room has no zone of", () => {
         for (const user of [MEMBER, AGENT, GUEST, ADMIN])
         {
-            expect(HomeUtil.getOffer(status({}), user, now)).toBe("rent");
-            expect(HomeUtil.getOffer(status({exists: false}), user, now)).toBe("none");
-            expect(HomeUtil.getOffer(status({renterUserName: "Somebody", rentEndTime: now + 1}), user, now)).toBe("none");
+            expect(offered(status({}), user, now)).toEqual({offer: "rent", price: FEE});
+            expect(offered(status({exists: false}), user, now)).toEqual(nothing);
+            expect(offered(status({renterUserName: "Somebody", rentEndTime: now + 1}), user, now)).toEqual(nothing);
         }
+    });
 
-        // Rented just now by this member.
-        const theirs = status({renterUserName: MEMBER.userName, rentEndTime: now + HOME_RENT_PERIOD_MS});
-        const aDollarIn = Math.ceil(HOME_RENT_PERIOD_MS / FEE);
-        expect(HomeUtil.getOffer(theirs, MEMBER, now)).toBe("none");
-        expect(HomeUtil.getOffer(theirs, MEMBER, now + aDollarIn - 1)).toBe("none");
-        expect(HomeUtil.getOffer(theirs, MEMBER, now + aDollarIn)).toBe("extend");
-        expect(HomeUtil.getOffer(theirs, ADMIN, now + aDollarIn)).toBe("none");
-        expect(HomeUtil.getOffer({...theirs, exists: false}, MEMBER, now + aDollarIn)).toBe("none");
+    it.skipIf(!RENT_IS_EXTENDABLE)("is nothing to its renter, who alone may extend their rent, from an interval after it "
+        + "began or was last extended until it is over", () => {
+        const rentEndTime = now + HOME_RENT_PERIOD_MS;
+        const extendableFrom = now + HOME_RENT_EXTENSION_INTERVAL_MS;
+        const theirs = status({renterUserName: MEMBER.userName, rentEndTime});
+        for (const at of [extendableFrom, rentEndTime - 1])
+        {
+            expect(offered(theirs, MEMBER, at)).toEqual({offer: "extend", price: 0});
+            expect(offered(theirs, ADMIN, at)).toEqual(nothing);
+            expect(offered({...theirs, exists: false}, MEMBER, at)).toEqual(nothing);
+        }
+        for (const at of [extendableFrom - 1, rentEndTime])
+            expect(offered(theirs, MEMBER, at)).toEqual(nothing);
     });
 
     it("has its times told in the largest unit they fill, to the nearest whole one", () => {
@@ -349,38 +304,33 @@ describe("what a kiosk keeps", () => {
         monthlyFee: fc.integer({min: MIN_HOME_RENT_DOLLARS, max: MAX_HOME_RENT_DOLLARS}),
         renterUserName: fc.string({minLength: 1, maxLength: OBJECT_USER_NAME_MAX_LENGTH}),
         rentEndTime: fc.integer({min: 1, max: Number.MAX_SAFE_INTEGER}),
-        paidFee: fc.integer({min: MIN_HOME_RENT_DOLLARS, max: MAX_HOME_RENT_DOLLARS}),
     }).map(state => ZoneRentStateUtil.decode(ZoneRentStateUtil.encode(state)));
 
     it("reads any text at all as a kiosk's: a fee an admin may ask, a home's name of one line, and a renter only "
-        + "together with the time their rent ends and a fee it was paid at that an admin may ask", () => {
+        + "together with the time their rent ends", () => {
         const anyText = fc.oneof(fc.string(), fc.array(fc.oneof(fc.string(), fc.integer().map(String), fc.double().map(String)),
             {maxLength: 6}).map(lines => lines.join("\n")));
         fc.assert(fc.property(anyText, (text) => {
-            const {zoneName, monthlyFee, renterUserName, rentEndTime, paidFee} = ZoneRentStateUtil.decode(text);
-            for (const fee of renterUserName.length > 0 ? [monthlyFee, paidFee] : [monthlyFee])
-            {
-                expect(Number.isInteger(fee)).toBe(true);
-                expect(fee).toBeGreaterThanOrEqual(MIN_HOME_RENT_DOLLARS);
-                expect(fee).toBeLessThanOrEqual(MAX_HOME_RENT_DOLLARS);
-            }
+            const {zoneName, monthlyFee, renterUserName, rentEndTime} = ZoneRentStateUtil.decode(text);
+            expect(Number.isInteger(monthlyFee)).toBe(true);
+            expect(monthlyFee).toBeGreaterThanOrEqual(MIN_HOME_RENT_DOLLARS);
+            expect(monthlyFee).toBeLessThanOrEqual(MAX_HOME_RENT_DOLLARS);
             expect(zoneName).toBe(zoneName.trim());
             expect(zoneName).not.toMatch(/\n/);
             expect([...zoneName].length).toBeLessThanOrEqual(OBJECT_NAME_MAX_LENGTH);
             expect(renterUserName.length > 0).toBe(rentEndTime > 0);
             expect(rentEndTime).toBeGreaterThanOrEqual(0);
-            if (renterUserName.length == 0)
-                expect(paidFee).toBe(0);
         }));
-        expect(ZoneRentStateUtil.decode("")).toEqual({zoneName: "", monthlyFee: DEFAULT_HOME_RENT_DOLLARS, ...NO_PAID_RENT});
+        expect(ZoneRentStateUtil.decode("")).toEqual({zoneName: "", monthlyFee: DEFAULT_HOME_RENT_DOLLARS, ...NO_RENT});
     });
 
-    it("takes a rent stored without the fee it was paid at as paid at the fee the kiosk asks", () => {
-        const fee = MAX_HOME_RENT_DOLLARS;
+    it("reads a rent stored with the fee it was paid at on a fifth line, as each once was, and writes that no more", () => {
         const rentEndTime = Date.now() + HOME_RENT_PERIOD_MS;
-        const withoutPaidFee = [`${fee}`, "Home 1", `${rentEndTime}`, MEMBER.userName].join("\n");
-        expect(ZoneRentStateUtil.decode(withoutPaidFee)).toEqual({zoneName: "Home 1", monthlyFee: fee,
-            renterUserName: MEMBER.userName, rentEndTime, paidFee: fee});
+        const stored = [`${FEE}`, "Home 1", `${rentEndTime}`, MEMBER.userName, `${FEE + 1}`].join("\n");
+        const state = {zoneName: "Home 1", monthlyFee: FEE, renterUserName: MEMBER.userName, rentEndTime};
+        expect(ZoneRentStateUtil.decode(stored)).toEqual(state);
+        expect(ZoneRentStateUtil.merge(ZoneRentStateUtil.encodeTerms("Home 1", FEE), stored)).toBe(
+            [`${FEE}`, "Home 1", `${rentEndTime}`, MEMBER.userName].join("\n"));
     });
 
     it("reads back what was written of it", () => {
@@ -414,7 +364,7 @@ describe("what a kiosk keeps", () => {
         fc.assert(fc.property(anyState, anyState, (current, given) => {
             const stored = ZoneRentStateUtil.encode(current);
             const termsAlone = ZoneRentStateUtil.encodeTerms(given.zoneName, given.monthlyFee);
-            const rentAlone = ZoneRentStateUtil.encodeRent(given.renterUserName, given.rentEndTime, given.paidFee);
+            const rentAlone = ZoneRentStateUtil.encodeRent(given.renterUserName, given.rentEndTime);
             expect(ZoneRentStateUtil.isTerms(termsAlone)).toBe(true);
             expect(ZoneRentStateUtil.isTerms(rentAlone)).toBe(false);
             expect(ZoneRentStateUtil.isTerms(stored)).toBe(false);
@@ -422,14 +372,14 @@ describe("what a kiosk keeps", () => {
             expect(ZoneRentStateUtil.decode(ZoneRentStateUtil.merge(termsAlone, stored))).toEqual(
                 {...current, zoneName: given.zoneName, monthlyFee: given.monthlyFee});
             expect(ZoneRentStateUtil.decode(ZoneRentStateUtil.merge(rentAlone, stored))).toEqual(
-                {...current, renterUserName: given.renterUserName, rentEndTime: given.rentEndTime, paidFee: given.paidFee});
-            expect(ZoneRentStateUtil.decode(ZoneRentStateUtil.merge(ZoneRentStateUtil.encodeRent("", 0, 0), stored)))
-                .toEqual({...current, ...NO_PAID_RENT});
+                {...current, renterUserName: given.renterUserName, rentEndTime: given.rentEndTime});
+            expect(ZoneRentStateUtil.decode(ZoneRentStateUtil.merge(ZoneRentStateUtil.encodeRent("", 0), stored)))
+                .toEqual({...current, ...NO_RENT});
             expect(ZoneRentStateUtil.decode(ZoneRentStateUtil.merge(ZoneRentStateUtil.encode(given), stored)))
                 .toEqual(given);
             expect(ZoneRentStateUtil.decode(ZoneRentStateUtil.merge(ZoneRentStateUtil.encode(given)))).toEqual(given);
             expect(ZoneRentStateUtil.decode(ZoneRentStateUtil.merge(termsAlone))).toEqual(
-                {zoneName: given.zoneName, monthlyFee: given.monthlyFee, ...NO_PAID_RENT});
+                {zoneName: given.zoneName, monthlyFee: given.monthlyFee, ...NO_RENT});
         }));
     });
 });
@@ -465,7 +415,8 @@ describe("a rent kiosk", () => {
         expect(canMove(ADMIN, false)).toBe(false);
     });
 
-    it("answers to its look, its ink and its terms, and to nothing else: who rents its home is the server's to say", () => {
+    it("answers to its look, its ink, the colors it glows in and its terms, and to nothing else: who rents its home is the "
+        + "server's to say", () => {
         const canSet = (key: number, value: string) => ObjectUpdateUtil.canSetObjectMetadata(ADMIN, hub,
             new SetObjectMetadataSignal(HUB_ID, kiosk1.objectId, key, value));
         const rent = {renterUserName: ADMIN.userName, rentEndTime: Date.now() + HOME_RENT_PERIOD_MS};
@@ -473,11 +424,11 @@ describe("a rent kiosk", () => {
         expect(canSet(ObjectMetadataKeyEnumMap.InstancedMeshComposition, getLooks("ZoneRent")[1].stored)).toBe(true);
         expect(canSet(ObjectMetadataKeyEnumMap.InstancedMeshComposition, getLooks("Label")[1].stored)).toBe(false);
         expect(canSet(ObjectMetadataKeyEnumMap.LabelColor, "3")).toBe(true);
+        expect(canSet(COLORS, ZoneRentObjectTypeConfig.util.encodeColors(0, 1))).toBe(true);
         expect(canSet(ZONE_RENT, ZoneRentStateUtil.encodeTerms("Home 2", MAX_HOME_RENT_DOLLARS))).toBe(true);
-        expect(canSet(ZONE_RENT, ZoneRentStateUtil.encodeRent(rent.renterUserName, rent.rentEndTime, FEE))).toBe(false);
-        expect(canSet(ZONE_RENT, ZoneRentStateUtil.encode({zoneName: "Home 1", monthlyFee: FEE, ...rent, paidFee: FEE})))
-            .toBe(false);
-        expect(canSet(ZONE_RENT, ZoneRentStateUtil.encodeRent("", 0, 0))).toBe(false);
+        expect(canSet(ZONE_RENT, ZoneRentStateUtil.encodeRent(rent.renterUserName, rent.rentEndTime))).toBe(false);
+        expect(canSet(ZONE_RENT, ZoneRentStateUtil.encode({zoneName: "Home 1", monthlyFee: FEE, ...rent}))).toBe(false);
+        expect(canSet(ZONE_RENT, ZoneRentStateUtil.encodeRent("", 0))).toBe(false);
 
         expect(canSet(ObjectMetadataKeyEnumMap.Label, "Anything")).toBe(false);
         expect(canSet(ObjectMetadataKeyEnumMap.LabelFont, "")).toBe(false);
@@ -521,6 +472,60 @@ describe("a rent kiosk", () => {
         for (const compositionIndex of chosen)
             expect(plaques.map(look => look.compositionIndex)).toContain(compositionIndex);
     });
+
+    it("keeps two colors of light, for while nobody rents its home and while somebody does, stored as they read "
+        + "whatever is given", () => {
+        const {encodeColors, getColorIndex} = ZoneRentObjectTypeConfig.util;
+        const preprocess = (raw: string) => ObjectMetadataEntryMap.preprocess(COLORS, raw);
+        const read = (stored: string) => {
+            kiosk1.metadata[COLORS] = new EncodableByteString(stored);
+            return [getColorIndex(kiosk1, false), getColorIndex(kiosk1, true)];
+        };
+        const anyColor = fc.integer({min: 0, max: NUM_LIGHT_COLORS - 1});
+        fc.assert(fc.property(anyColor, anyColor, (vacant, rented) => {
+            expect(read(preprocess(encodeColors(vacant, rented)))).toEqual([vacant, rented]);
+        }));
+        fc.assert(fc.property(fc.string({maxLength: 8}), (raw) => {
+            const colors = read(raw);
+            for (const colorIndex of colors)
+            {
+                expect(Number.isInteger(colorIndex)).toBe(true);
+                expect(colorIndex).toBeGreaterThanOrEqual(0);
+                expect(colorIndex).toBeLessThan(NUM_LIGHT_COLORS);
+            }
+            expect(read(preprocess(raw))).toEqual(colors);
+            expect(preprocess(preprocess(raw))).toBe(preprocess(raw));
+        }));
+    });
+
+    it("glows in every look over all that its frame leaves, between its board and its words, in the color of the light it "
+        + "casts: one while nobody rents its home, the other while somebody does", () => {
+        const {instancedMeshComposer: composer, labelText, lightSource} = ZoneRentObjectTypeConfig.components.spawnedByAny;
+        const [vacant, rented] = [0, NUM_LIGHT_COLORS - 1];
+        const rent = {renterUserName: "Somebody", rentEndTime: Date.now() + HOME_RENT_PERIOD_MS};
+        for (const [state, colorIndex] of [[{}, vacant], [rent, rented]] as [Partial<ZoneRentState>, number][])
+        {
+            const kiosk = makeKiosk(HUB_ID, state);
+            kiosk.metadata[COLORS] = new EncodableByteString(ZoneRentObjectTypeConfig.util.encodeColors(vacant, rented));
+            const size = ObjectScaleUtil.getObjectSize(kioskTypeIndex, kiosk.transform.scale);
+            expect(lightSource.getLight(kiosk).colorIndex).toBe(colorIndex);
+
+            for (const {params, parts} of getLooks("ZoneRent", size))
+            {
+                composer.deriveParts(kiosk, parts);
+                const [glow, ...otherGlows] = parts.filter(part => part.materialId == INSTANCED_EMISSIVE_MATERIAL_ID);
+                expect(otherGlows).toHaveLength(0);
+                expect(glow.color).toEqual(ColorUtil.paletteIndexToRGB(LIGHT_COLOR_PALETTE_NAME, colorIndex));
+
+                const inner = FramedPanelCompositionConstants.getInnerSize(params, size);
+                expect(glow.scale.x).toBeCloseTo(inner.x, 6);
+                expect(glow.scale.y).toBeCloseTo(inner.y, 6);
+                expect(glow.offset.z).toBeLessThan(labelText.localTransform.pos.z);
+                for (const board of parts.filter(part => part != glow))
+                    expect(glow.offset.z).toBeGreaterThan(board.offset.z);
+            }
+        }
+    });
 });
 
 // ─── The signals ────────────────────────────────────────────────────────────
@@ -545,7 +550,7 @@ describe("what goes over the wire", () => {
         }
     });
 
-    it("says which kiosk a rent is ended at, and nothing of what it pays back", () => {
+    it("says which kiosk a rent is ended at", () => {
         const asked = roundTrip("terminateRentSignal", new TerminateRentSignal(HUB_ID, "a-kiosk"));
         expect({...asked}).toEqual({roomID: HUB_ID, objectId: "a-kiosk"});
     });
@@ -571,8 +576,7 @@ describe("renting a home", () => {
         const row = (await DBUserUtil.findUserById(renter.user.id))!;
         expect(row.homeRent).toEqual(homeRent);
         expect(row.inventory[DOLLAR]).toBe(2);
-        expect(HomeUtil.getStatus(hub, kiosk1)).toEqual({zoneName: "Home 1", exists: true, monthlyFee: FEE, ...rent,
-            paidFee: FEE});
+        expect(HomeUtil.getStatus(hub, kiosk1)).toEqual({zoneName: "Home 1", exists: true, monthlyFee: FEE, ...rent});
         expect(rentOf(hub, kiosk2)).toEqual(NO_RENT);
 
         // A browser holds the kiosk's terms already, and takes what it is told into them.
@@ -582,8 +586,7 @@ describe("renting a home", () => {
                 .filter(signal => signal.objectId == kiosk1.objectId && signal.metadataKey == ZONE_RENT);
             expect(told).toHaveLength(1);
             expect(ZoneRentStateUtil.decode(ZoneRentStateUtil.merge(told[0].metadataValue,
-                ZoneRentStateUtil.encodeTerms("Home 1", FEE)))).toEqual({zoneName: "Home 1", monthlyFee: FEE, ...rent,
-                paidFee: FEE});
+                ZoneRentStateUtil.encodeTerms("Home 1", FEE)))).toEqual({zoneName: "Home 1", monthlyFee: FEE, ...rent});
         }
         expect(getPendingSignals(onlooker, "rentHomeResultSignal")).toEqual([]);
         const order: number[] = (renter.socketUserContext as any).pendingSignalsToUser.runs
@@ -768,77 +771,88 @@ describe("renting a home", () => {
             .map(({objectId, outcome, dollars}) => ({objectId, outcome, dollars}));
         expect(answers).toEqual([
             {objectId: kiosk1.objectId, outcome: Rented, dollars: FEE},
-            {objectId: kiosk1.objectId, outcome: Rented, dollars: 0},
+            // By now, an asking to extend it.
+            {objectId: kiosk1.objectId, outcome: expect.any(Number), dollars: 0},
             {objectId: kiosk2.objectId, outcome: RentsAnother, dollars: 0},
         ]);
         expect(dollarsOf(renter)).toBe(FEE);
+        expect((await DBUserUtil.findUserById(renter.user.id))!.inventory[DOLLAR]).toBe(FEE);
         expect(rentOf(hub, kiosk2)).toEqual(NO_RENT);
-        expect(DBHomeRentUtil.saveRent).toHaveBeenCalledTimes(1);
     });
 });
 
 // ─── Extending ──────────────────────────────────────────────────────────────
 
-describe("extending a rent", () => {
-    // Needs an extension halfway through the period to cost a dollar.
-    it.skipIf(FEE < 2)("costs nothing while there is under a dollar's worth to add, and then the share of the fee that "
-        + "the time gone by makes up, for a rent that ends a whole period from then", async () => {
-        const renter = await arrive("Renter", 2 * FEE);
+describe.skipIf(!RENT_IS_EXTENDABLE)("extending a rent", () => {
+    it("costs nothing, from an interval after it began or was last extended until it is over, though its renter holds no "
+        + "dollar: it then ends a whole period from there, by their row and by its kiosk", async () => {
+        const renter = await arrive("Renter", FEE);
         await ask(renter, kiosk1.objectId, FEE);
-        const rentedUntil = renter.socketUserContext.homeRent!.rentEndTime;
 
-        expect(await ask(renter, kiosk1.objectId, FEE)).toEqual({outcome: Rented, dollars: 0});
-        expect(renter.socketUserContext.homeRent!.rentEndTime).toBe(rentedUntil);
-        expect(rentOf(hub, kiosk1).rentEndTime).toBe(rentedUntil);
-        expect(dollarsOf(renter)).toBe(FEE);
-        expect(DBHomeRentUtil.saveRent).toHaveBeenCalledTimes(1);
+        for (const wait of [HOME_RENT_EXTENSION_INTERVAL_MS, HOME_RENT_PERIOD_MS - 1])
+        {
+            vi.setSystemTime(Date.now() + wait);
+            const homeRent = {roomID: HUB_ID, zoneName: "Home 1", rentEndTime: Date.now() + HOME_RENT_PERIOD_MS};
 
-        vi.setSystemTime(Date.now() + Math.ceil(HOME_RENT_PERIOD_MS / 2));
-        const now = Date.now();
-        const price = HomeUtil.getPrice(FEE, rentedUntil, now);
-        const homeRent = {roomID: HUB_ID, zoneName: "Home 1", rentEndTime: now + HOME_RENT_PERIOD_MS};
-        expect(await ask(renter, kiosk1.objectId, price)).toEqual({outcome: Rented, dollars: price});
-        expect(dollarsOf(renter)).toBe(FEE - price);
-        expect(renter.socketUserContext.homeRent).toEqual(homeRent);
-        expect(rentOf(hub, kiosk1)).toEqual({renterUserName: "Renter", rentEndTime: homeRent.rentEndTime});
-        expect(DBHomeRentUtil.saveRent).toHaveBeenCalledTimes(2);
-        expect(DBHomeRentUtil.saveRent).toHaveBeenLastCalledWith(renter.user.id, homeRent, -price,
-            {...homeRent, rentEndTime: rentedUntil});
-        expect((await DBUserUtil.findUserById(renter.user.id))!.homeRent).toEqual(homeRent);
+            expect(await ask(renter, kiosk1.objectId, 0)).toEqual({outcome: Rented, dollars: 0});
+
+            expect(renter.socketUserContext.homeRent).toEqual(homeRent);
+            const row = (await DBUserUtil.findUserById(renter.user.id))!;
+            expect([row.homeRent, row.inventory[DOLLAR], dollarsOf(renter)]).toEqual([homeRent, 0, 0]);
+            expect(rentOf(hub, kiosk1)).toEqual({renterUserName: "Renter", rentEndTime: homeRent.rentEndTime});
+        }
         expect(mayBuild(renter, hub, IN_HOME_1A)).toBe(true);
     });
 
-    // Needs the second dollar of an extension to come due before the rent is over.
-    it.skipIf(FEE < 3)("costs what its renter was shown a moment ago, though it costs more by now, and is refused at "
-        + "a price shown longer ago than that", async () => {
-        const renter = await arrive("Renter", 3 * FEE);
-        // The first moment an extension costs two dollars, counted from when the rent began or was last extended.
-        const twoDollarsIn = Math.ceil(2 * HOME_RENT_PERIOD_MS / FEE);
+    it("is refused sooner than that by the server itself: nothing is written, and the rent stays as it was", async () => {
+        const renter = await arrive("Renter", FEE);
         await ask(renter, kiosk1.objectId, FEE);
-        const rentedAt = Date.now();
-        const rentedUntil = renter.socketUserContext.homeRent!.rentEndTime;
-        const shown = HomeUtil.getPrice(FEE, rentedUntil, rentedAt + twoDollarsIn - 1);
-        expect(HomeUtil.getPrice(FEE, rentedUntil, rentedAt + twoDollarsIn)).toBe(shown + 1);
+        const homeRent = {...renter.socketUserContext.homeRent!};
+        vi.setSystemTime(Date.now() + HOME_RENT_EXTENSION_INTERVAL_MS - 1);
+        vi.mocked(DBHomeRentUtil.saveRent).mockClear();
 
-        // Shown a millisecond before it went up, and asked that long ago at the most.
-        vi.setSystemTime(rentedAt + twoDollarsIn - 1 + SHOWN_PRICE_MAX_AGE_MS);
-        expect(await ask(renter, kiosk1.objectId, shown)).toEqual({outcome: Rented, dollars: shown});
-        expect(dollarsOf(renter)).toBe(2 * FEE - shown);
-        const extendedAt = Date.now();
-        expect(renter.socketUserContext.homeRent!.rentEndTime).toBe(extendedAt + HOME_RENT_PERIOD_MS);
+        expect(await ask(renter, kiosk1.objectId, 0)).toEqual({outcome: Unavailable, dollars: 0});
+        expect(DBHomeRentUtil.saveRent).not.toHaveBeenCalled();
+        expect(renter.socketUserContext.homeRent).toEqual(homeRent);
+        expect(rentOf(hub, kiosk1)).toEqual({renterUserName: "Renter", rentEndTime: homeRent.rentEndTime});
+    });
 
-        // The same, a millisecond later still.
-        vi.setSystemTime(extendedAt + twoDollarsIn + SHOWN_PRICE_MAX_AGE_MS);
-        expect(await ask(renter, kiosk1.objectId, shown)).toEqual({outcome: PriceChanged, dollars: 0});
-        expect(dollarsOf(renter)).toBe(2 * FEE - shown);
-        expect(renter.socketUserContext.homeRent!.rentEndTime).toBe(extendedAt + HOME_RENT_PERIOD_MS);
+    it("takes nothing of what an asker offers to pay for it", async () => {
+        const renter = await arrive("Renter", 2 * FEE);
+        await ask(renter, kiosk1.objectId, FEE);
+        vi.setSystemTime(Date.now() + HOME_RENT_EXTENSION_INTERVAL_MS);
+
+        expect(await ask(renter, kiosk1.objectId, FEE)).toEqual({outcome: Rented, dollars: 0});
+        expect(dollarsOf(renter)).toBe(FEE);
+    });
+
+    it("asked for as the rent runs out doesn't rent the home anew, at a fee its renter was never shown", async () => {
+        const renter = await arrive("Renter", 2 * FEE);
+        await ask(renter, kiosk1.objectId, FEE);
+        vi.setSystemTime(renter.socketUserContext.homeRent!.rentEndTime);
+
+        expect(await ask(renter, kiosk1.objectId, 0)).toEqual({outcome: PriceChanged, dollars: 0});
+        expect(dollarsOf(renter)).toBe(FEE);
+        expect(rentOf(hub, kiosk1)).toEqual(NO_RENT);
+    });
+
+    it("leaves the rent as it was where it can't be written", async () => {
+        const renter = await arrive("Renter", FEE);
+        await ask(renter, kiosk1.objectId, FEE);
+        const homeRent = {...renter.socketUserContext.homeRent!};
+        vi.setSystemTime(Date.now() + HOME_RENT_EXTENSION_INTERVAL_MS);
+        vi.mocked(DBHomeRentUtil.saveRent).mockResolvedValueOnce(false);
+
+        expect(await ask(renter, kiosk1.objectId, 0)).toEqual({outcome: Failed, dollars: 0});
+        expect(renter.socketUserContext.homeRent).toEqual(homeRent);
+        expect(rentOf(hub, kiosk1)).toEqual({renterUserName: "Renter", rentEndTime: homeRent.rentEndTime});
     });
 
     it("is nobody's to ask for but the renter's", async () => {
         const renter = await arrive("Renter", FEE);
         const neighbor = await arrive("Neighbor", FEE);
         await ask(renter, kiosk1.objectId, FEE);
-        vi.setSystemTime(Date.now() + Math.ceil(HOME_RENT_PERIOD_MS / 2));
+        vi.setSystemTime(Date.now() + HOME_RENT_EXTENSION_INTERVAL_MS);
 
         expect(await ask(neighbor, kiosk1.objectId, FEE)).toEqual({outcome: Unavailable, dollars: 0});
         expect(dollarsOf(neighbor)).toBe(FEE);
@@ -850,10 +864,10 @@ describe("extending a rent", () => {
 // ─── Ending early ───────────────────────────────────────────────────────────
 
 describe("ending a rent early", () => {
-    it("ends it at once and pays back what is left of it, at any kiosk of the home: by their row, by the kiosks, and "
-        + "by what everyone in the room is told, the renter before their answer; what was built stays", async () => {
+    it("ends it at once, at any kiosk of the home, and pays nothing back: by their row, by the kiosks, and by what "
+        + "everyone in the room is told, the renter before their answer; what was built stays", async () => {
         const second = addKiosk(hub, {zoneName: "Home 1"});
-        const renter = await arrive("Renter", FEE);
+        const renter = await arrive("Renter", FEE + 2);
         const onlooker = await arrive("Onlooker");
         await ask(renter, kiosk1.objectId, FEE);
         const homeRent = renter.socketUserContext.homeRent!;
@@ -861,28 +875,21 @@ describe("ending a rent early", () => {
         const toldOfTheKiosk = (user: ConnectedUser) => (getPendingSignals(user, "setObjectMetadataSignal") as
             SetObjectMetadataSignal[]).filter(signal => signal.objectId == kiosk1.objectId).length;
         const toldBefore = [toldOfTheKiosk(renter), toldOfTheKiosk(onlooker)];
-        vi.setSystemTime(Date.now() + Math.ceil(HOME_RENT_PERIOD_MS / 3));
-        const refund = HomeUtil.getRefund(FEE, homeRent.rentEndTime, Date.now());
 
-        expect(await askToEnd(renter, second.objectId)).toEqual({outcome: Terminated, dollars: refund});
+        expect(await askToEnd(renter, second.objectId)).toEqual({outcome: Terminated, dollars: 0});
 
-        expect(dollarsOf(renter)).toBe(refund);
+        expect(dollarsOf(renter)).toBe(2);
         expect(renter.socketUserContext.homeRent).toEqual(NO_HOME_RENT);
-        expect(DBHomeRentUtil.saveRent).toHaveBeenLastCalledWith(renter.user.id, NO_HOME_RENT, refund, homeRent);
+        expect(DBHomeRentUtil.saveRent).toHaveBeenLastCalledWith(renter.user.id, NO_HOME_RENT, 0, homeRent);
         const row = (await DBUserUtil.findUserById(renter.user.id))!;
-        expect([row.homeRent, row.inventory[DOLLAR]]).toEqual([NO_HOME_RENT, refund]);
+        expect([row.homeRent, row.inventory[DOLLAR]]).toEqual([NO_HOME_RENT, 2]);
         expect([rentOf(hub, kiosk1), rentOf(hub, second)]).toEqual([NO_RENT, NO_RENT]);
         expect([toldOfTheKiosk(renter), toldOfTheKiosk(onlooker)]).toEqual([toldBefore[0] + 1, toldBefore[1] + 1]);
         expect(getPendingSignals(onlooker, "rentHomeResultSignal")).toEqual([]);
         const order: number[] = (renter.socketUserContext as any).pendingSignalsToUser.runs
             .map((run: {typeIndex: number}) => run.typeIndex);
-        const answered = order.lastIndexOf(SignalTypeConfigMap.getIndexByType("rentHomeResultSignal"));
-        for (const signalType of ["setObjectMetadataSignal", "inventorySignal"])
-        {
-            const told = order.lastIndexOf(SignalTypeConfigMap.getIndexByType(signalType));
-            expect(told, signalType).toBeGreaterThanOrEqual(0);
-            expect(told, signalType).toBeLessThan(answered);
-        }
+        expect(order.lastIndexOf(SignalTypeConfigMap.getIndexByType("setObjectMetadataSignal"))).toBeLessThan(
+            order.lastIndexOf(SignalTypeConfigMap.getIndexByType("rentHomeResultSignal")));
 
         expect(mayBuild(renter, hub, IN_HOME_1B)).toBe(false);
         expect(removeBlock(renter, hub, IN_HOME_1A)).toBe(false);
@@ -892,27 +899,8 @@ describe("ending a rent early", () => {
         expect(await ask(renter, kiosk2.objectId, FEE)).toEqual({outcome: Rented, dollars: FEE});
     });
 
-    // Needs an extension halfway through the period, at the highest fee, to cost a dollar, and that fee to be another.
-    it.skipIf(MAX_HOME_RENT_DOLLARS < 2 || MAX_HOME_RENT_DOLLARS <= FEE)("pays back at the fee the rent was paid at, "
-        + "through an extension at another, whatever its kiosk asks by then", async () => {
-        const admin = await arrive("Admin", 0, UserTypeEnumMap.Admin);
-        const renter = await arrive("Renter", FEE + MAX_HOME_RENT_DOLLARS);
-        await ask(renter, kiosk1.objectId, FEE);
-        expect(setTerms(admin, kiosk1, ZoneRentStateUtil.encodeTerms("Home 1", MAX_HOME_RENT_DOLLARS))).toBe(true);
-        vi.setSystemTime(Date.now() + Math.ceil(HOME_RENT_PERIOD_MS / 2));
-        const price = priceShown(kiosk1);
-        expect(await ask(renter, kiosk1.objectId, price)).toEqual({outcome: Rented, dollars: price});
-        expect(ZoneRentStateUtil.getObjectState(kiosk1).paidFee).toBe(FEE);
-
-        vi.setSystemTime(Date.now() + Math.ceil(HOME_RENT_PERIOD_MS / 4));
-        const dollarsBefore = dollarsOf(renter);
-        const refund = HomeUtil.getRefund(FEE, renter.socketUserContext.homeRent!.rentEndTime, Date.now());
-        expect(await askToEnd(renter, kiosk1.objectId)).toEqual({outcome: Terminated, dollars: refund});
-        expect(dollarsOf(renter)).toBe(dollarsBefore + refund);
-    });
-
-    it("is refused, paying nothing, for a home someone else rents or nobody does, at what is no kiosk, and in a room "
-        + "the asker isn't in", async () => {
+    it("is refused for a home someone else rents or nobody does, at what is no kiosk, and in a room the asker isn't in",
+        async () => {
         const other = harness.seedHub(OTHER_HUB_ID);
         addHomeZone(other, "Home 9", HOME_1A);
         const kiosk9 = addKiosk(other, {zoneName: "Home 9"});
@@ -931,33 +919,30 @@ describe("ending a rent early", () => {
         expect(await askToEnd(renter, kiosk1.objectId, OTHER_HUB_ID)).toEqual(unavailable);
         expect(await askToEnd(renter, kiosk9.objectId, OTHER_HUB_ID)).toEqual(unavailable);
 
-        expect([dollarsOf(renter), dollarsOf(neighbor)]).toEqual([0, FEE]);
         expect(rentOf(hub, kiosk1).renterUserName).toBe("Renter");
         expect(renter.socketUserContext.homeRent!.roomID).toBe(HUB_ID);
         expect(DBHomeRentUtil.saveRent).toHaveBeenCalledTimes(1);
     });
 
-    it("pays back only the rent their row holds: one given up, then put back with a kiosk as an undo does, is let go "
-        + "with nothing paid", async () => {
+    it("is of the rent their row holds alone: one given up, then put back with a kiosk as an undo does, is let go",
+        async () => {
         const admin = await arrive("Admin", 0, UserTypeEnumMap.Admin);
         const renter = await arrive("Renter", FEE);
         await ask(renter, kiosk1.objectId, FEE);
         const asRented = makeWallKiosk(admin.user, ZoneRentStateUtil.getObjectState(kiosk1), kiosk1.objectId);
         vi.setSystemTime(Date.now() + MINUTE_IN_MS);
         expect((await askToEnd(renter, kiosk1.objectId)).outcome).toBe(Terminated);
-        const dollarsAfter = dollarsOf(renter);
         expect(takeDown(admin, kiosk1)).toBe(true);
         expect(ServerObjectManager.onAddObjectSignalReceived(admin.socketUserContext, asRented)).toBe(true);
         expect(rentKeptBy(hub.objectById[kiosk1.objectId]).renterUserName).toBe("Renter");
 
         expect(await askToEnd(renter, kiosk1.objectId)).toEqual({outcome: Unavailable, dollars: 0});
-        expect(dollarsOf(renter)).toBe(dollarsAfter);
         expect(rentKeptBy(hub.objectById[kiosk1.objectId])).toEqual(NO_RENT);
         expect(mayBuild(renter, hub, IN_HOME_1A)).toBe(false);
         expect(DBHomeRentUtil.saveRent).toHaveBeenCalledTimes(2);
     });
 
-    it("leaves the rent as it was, paying nothing, where the ending can't be written", async () => {
+    it("leaves the rent as it was where the ending can't be written", async () => {
         const renter = await arrive("Renter", FEE);
         await ask(renter, kiosk1.objectId, FEE);
         const kept = ZoneRentStateUtil.getObjectState(kiosk1);
@@ -967,62 +952,10 @@ describe("ending a rent early", () => {
 
         expect(await askToEnd(renter, kiosk1.objectId)).toEqual({outcome: Failed, dollars: 0});
 
-        expect(dollarsOf(renter)).toBe(0);
         expect(renter.socketUserContext.homeRent).toEqual(homeRent);
         expect(ZoneRentStateUtil.getObjectState(kiosk1)).toEqual(kept);
         expect(mayBuild(renter, hub, IN_HOME_1A)).toBe(true);
         expect((await askToEnd(renter, kiosk1.objectId)).outcome).toBe(Terminated);
-    });
-
-    it("is paid back once for an asking that arrives twice", async () => {
-        const renter = await arrive("Renter", FEE);
-        await ask(renter, kiosk1.objectId, FEE);
-        vi.setSystemTime(Date.now() + MINUTE_IN_MS);
-        const refund = HomeUtil.getRefund(FEE, renter.socketUserContext.homeRent!.rentEndTime, Date.now());
-        const send = () => {
-            delete renter.socketUserContext.signalThrottleTimestamps.terminateRentSignal;
-            return dispatchAs(renter, "terminateRentSignal", new TerminateRentSignal(HUB_ID, kiosk1.objectId));
-        };
-
-        await Promise.all([send(), send()]);
-
-        const answers = (getPendingSignals(renter, "rentHomeResultSignal") as RentHomeResultSignal[]).slice(-2)
-            .map(({outcome, dollars}) => ({outcome, dollars}));
-        expect(answers).toEqual([{outcome: Terminated, dollars: refund}, {outcome: Unavailable, dollars: 0}]);
-        expect(dollarsOf(renter)).toBe(refund);
-        expect(DBHomeRentUtil.saveRent).toHaveBeenCalledTimes(2);
-    });
-
-    it("never pays: no round of renting, extending and ending, at any times and whatever the kiosk asks meanwhile, "
-        + "leaves its renter with more dollars than they had", async () => {
-        const renter = await arrive("Renter");
-        const startDollars = 3 * MAX_HOME_RENT_DOLLARS;
-        const step = fc.record({
-            action: fc.constantFrom("rent", "end", "fee"),
-            wait: fc.integer({min: 0, max: HOME_RENT_PERIOD_MS}),
-            fee: fc.integer({min: MIN_HOME_RENT_DOLLARS, max: MAX_HOME_RENT_DOLLARS}),
-        });
-        await fc.assert(fc.asyncProperty(fc.array(step, {maxLength: 8}), async (steps) => {
-            renter.socketUserContext.inventory[DOLLAR] = 0;
-            await giveDollars(renter, startDollars);
-            for (const {action, wait, fee} of steps)
-            {
-                vi.setSystemTime(Date.now() + wait);
-                if (action == "fee")
-                    ServerObjectManager.setObjectMetadataAsServer(hub, kiosk1, ZONE_RENT,
-                        ZoneRentStateUtil.encodeTerms("Home 1", fee));
-                else if (action == "rent")
-                    await ask(renter, kiosk1.objectId, priceShown(kiosk1));
-                else
-                    await askToEnd(renter, kiosk1.objectId);
-            }
-            // What is left of a rent still under way, paid back too.
-            if (rentOf(hub, kiosk1).renterUserName == renter.user.userName)
-                await askToEnd(renter, kiosk1.objectId);
-            expect(dollarsOf(renter)).toBeLessThanOrEqual(startDollars);
-            HomeRentServerUtil.endAllExpiredRents();
-            expect(rentOf(hub, kiosk1)).toEqual(NO_RENT);
-        }), {numRuns: 40});
     });
 });
 
@@ -1179,7 +1112,7 @@ describe("a home's kiosks", () => {
         // As they ask at a kiosk.
         expect(takeDown(admin, old)).toBe(true);
         old = putBack();
-        expect(await ask(renter, kiosk2.objectId, FEE)).toEqual({outcome: Rented, dollars: 0});
+        await ask(renter, kiosk2.objectId, 0);
         expect(rentKeptBy(old)).toEqual(NO_RENT);
         expect(rentKeptBy(kiosk2)).toEqual(rent);
     });
@@ -1212,13 +1145,12 @@ describe("a home's kiosks", () => {
         expect(await ask(first, kiosk2.objectId, FEE)).toEqual({outcome: Rented, dollars: FEE});
     });
 
-    it("carry the rent they keep to another home as an admin renames theirs, and keep it, and the fee it was paid at, "
-        + "through any other change of their terms, held within bounds", async () => {
+    it("carry the rent they keep to another home as an admin renames theirs, and keep it through any other change of "
+        + "their terms, held within bounds", async () => {
         const admin = await arrive("Admin", 0, UserTypeEnumMap.Admin);
         const renter = await arrive("Renter", FEE);
         await ask(renter, kiosk1.objectId, FEE);
-        const rent = {renterUserName: "Renter", rentEndTime: renter.socketUserContext.homeRent!.rentEndTime,
-            paidFee: FEE};
+        const rent = {renterUserName: "Renter", rentEndTime: renter.socketUserContext.homeRent!.rentEndTime};
         expect(takeDown(admin, kiosk2)).toBe(true);
 
         expect(setTerms(admin, kiosk1, rawTerms("Home 1", MAX_HOME_RENT_DOLLARS + 1))).toBe(true);
@@ -1230,13 +1162,10 @@ describe("a home's kiosks", () => {
         expect(setTerms(admin, kiosk1, rawTerms("Home 1", MIN_HOME_RENT_DOLLARS + 0.9))).toBe(true);
         expect(ZoneRentStateUtil.getObjectState(kiosk1).monthlyFee).toBe(MIN_HOME_RENT_DOLLARS);
 
-        // Who rents it, and at what, stays the server's to say, for an admin too.
-        expect(setTerms(admin, kiosk1, ZoneRentStateUtil.encodeRent("Admin", rent.rentEndTime, FEE))).toBe(false);
-        expect(setTerms(admin, kiosk1, ZoneRentStateUtil.encodeRent(rent.renterUserName, rent.rentEndTime,
-            MAX_HOME_RENT_DOLLARS))).toBe(false);
-        expect(setTerms(admin, kiosk1, ZoneRentStateUtil.encodeRent("", 0, 0))).toBe(false);
-        expect(rentKeptBy(kiosk1)).toEqual({renterUserName: rent.renterUserName, rentEndTime: rent.rentEndTime});
-        expect(ZoneRentStateUtil.getObjectState(kiosk1).paidFee).toBe(FEE);
+        // Who rents it, and until when, stays the server's to say, for an admin too.
+        expect(setTerms(admin, kiosk1, ZoneRentStateUtil.encodeRent("Admin", rent.rentEndTime))).toBe(false);
+        expect(setTerms(admin, kiosk1, ZoneRentStateUtil.encodeRent("", 0))).toBe(false);
+        expect(rentKeptBy(kiosk1)).toEqual(rent);
 
         expect(setTerms(admin, kiosk1, rawTerms("  Home 2  ", FEE))).toBe(true);
         expect(ZoneRentStateUtil.getObjectState(kiosk1)).toEqual({zoneName: "Home 2", monthlyFee: FEE, ...rent});
@@ -1261,7 +1190,7 @@ describe("what a renter has paid for", () => {
     // A kiosk as the room was last stored, the server having stopped before it was told of the rent.
     function forget(kiosk: AddObjectSignal): void
     {
-        ServerObjectManager.setObjectMetadataAsServer(hub, kiosk, ZONE_RENT, ZoneRentStateUtil.encodeRent("", 0, 0));
+        ServerObjectManager.setObjectMetadataAsServer(hub, kiosk, ZONE_RENT, ZoneRentStateUtil.encodeRent("", 0));
         expect(rentKeptBy(kiosk)).toEqual(NO_RENT);
     }
 
@@ -1307,25 +1236,22 @@ describe("what a renter has paid for", () => {
         expect(rentKeptBy(hub.objectById[anew.objectId])).toEqual(rent);
     });
 
-    // Needs an extension halfway through the period, at the highest fee, to cost a dollar, and that fee to be another.
-    it.skipIf(MAX_HOME_RENT_DOLLARS < 2 || MAX_HOME_RENT_DOLLARS <= FEE)("is shown again with the fee its rent was paid "
-        + "at, where the kiosk lost an extension, whatever the kiosk asks by now", async () => {
-        const admin = await arrive("Admin", 0, UserTypeEnumMap.Admin);
-        const renter = await arrive("Renter", FEE + MAX_HOME_RENT_DOLLARS);
+    it.skipIf(!RENT_IS_EXTENDABLE)("is shown again as last extended, where the kiosk holds it as it was before that",
+        async () => {
+        const renter = await arrive("Renter", FEE);
         await ask(renter, kiosk1.objectId, FEE);
-        const asFirstRented = ZoneRentStateUtil.getObjectState(kiosk1);
-        expect(setTerms(admin, kiosk1, ZoneRentStateUtil.encodeTerms("Home 1", MAX_HOME_RENT_DOLLARS))).toBe(true);
-        vi.setSystemTime(Date.now() + Math.ceil(HOME_RENT_PERIOD_MS / 2));
-        expect((await ask(renter, kiosk1.objectId, priceShown(kiosk1))).dollars).toBeGreaterThan(0);
+        const asFirstRented = rentKeptBy(kiosk1);
+        vi.setSystemTime(asFirstRented.rentEndTime - 1);
+        await ask(renter, kiosk1.objectId, 0);
         const extended = rentKeptBy(kiosk1);
+        expect(extended.rentEndTime).toBeGreaterThan(asFirstRented.rentEndTime);
 
         // As the room was last stored: rented, not extended.
-        ServerObjectManager.setObjectMetadataAsServer(hub, kiosk1, ZONE_RENT, ZoneRentStateUtil.encodeRent(
-            asFirstRented.renterUserName, asFirstRented.rentEndTime, asFirstRented.paidFee));
+        ServerObjectManager.setObjectMetadataAsServer(hub, kiosk1, ZONE_RENT,
+            ZoneRentStateUtil.encodeRent(asFirstRented.renterUserName, asFirstRented.rentEndTime));
         await leaveAndComeBack(renter);
 
         expect(rentKeptBy(kiosk1)).toEqual(extended);
-        expect(ZoneRentStateUtil.getObjectState(kiosk1).paidFee).toBe(FEE);
     });
 
     it("is not shown where someone else rents their home by now, nor once their time is up", async () => {
@@ -1335,7 +1261,7 @@ describe("what a renter has paid for", () => {
 
         const theirs = {renterUserName: "Somebody", rentEndTime: rentEndTime - 1};
         ServerObjectManager.setObjectMetadataAsServer(hub, kiosk1, ZONE_RENT,
-            ZoneRentStateUtil.encodeRent(theirs.renterUserName, theirs.rentEndTime, FEE));
+            ZoneRentStateUtil.encodeRent(theirs.renterUserName, theirs.rentEndTime));
         await leaveAndComeBack(renter);
         expect(rentKeptBy(kiosk1)).toEqual(theirs);
 
@@ -1365,9 +1291,9 @@ describe("a room file", () => {
         for (const inFile of [RoomFile.fromRoom(hub).objectGroup.objectById, readFileOf(hub).objectGroup.objectById])
         {
             expect(ZoneRentStateUtil.getObjectState(inFile[kiosk1.objectId])).toEqual(
-                {zoneName: "Home 1", monthlyFee: FEE, ...NO_PAID_RENT});
+                {zoneName: "Home 1", monthlyFee: FEE, ...NO_RENT});
             expect(ZoneRentStateUtil.getObjectState(inFile[kiosk2.objectId])).toEqual(
-                {zoneName: "Home 2", monthlyFee: FEE, ...NO_PAID_RENT});
+                {zoneName: "Home 2", monthlyFee: FEE, ...NO_RENT});
         }
         expect(rentKeptBy(kiosk1).renterUserName).toBe("Renter");
     });

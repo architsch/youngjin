@@ -1,8 +1,9 @@
 /**
  * Scenario tests: FTUE (see @docs/networking/ftue.md).
  * Covers: FTUEUtil's element chars, local record and coach mark timing (the top bar's, from landing in the first
- * multiplayer room); client/server agreement on elements; the add-FTUE-element command (memory and storage, rejecting
- * duplicates and invalid input); restart, wire format and migration.
+ * multiplayer room; the chat field's, from the first line after that); client/server agreement on elements; the
+ * add-FTUE-element command (memory and storage, rejecting duplicates and invalid input); restart, wire format and
+ * migration.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
@@ -13,6 +14,9 @@ const _clientUser = vi.hoisted(() => ({ current: null as any }));
 
 // Every user command the client emitted, in order.
 const _emittedUserCommands = vi.hoisted(() => [] as string[]);
+
+// Whether the page is on a touch screen (see ChatFocusUtil). Assigned per test.
+const _device = vi.hoisted(() => ({ touch: false }));
 
 const _mockDBUserUtil = vi.hoisted(() => ({
     setFTUE: vi.fn(async () => ({ success: true, data: [] })),
@@ -45,13 +49,11 @@ vi.mock("../../../src/client/networking/client/socketsClient", () => ({
     },
 }));
 
-// The real module pulls in three.js; the coach mark channel stays a real Observable.
-vi.mock("../../../src/client/system/clientObservables", async () => {
-    const Observable = (await import("../../../src/shared/system/types/observable")).default;
-    return {
-        screenCoachMarksObservable: new Observable<{ftueElementCode: number, targetElementId: string, text: string}[]>([]),
-    };
-});
+vi.mock("../../../src/client/ui/util/chatFocusUtil", () => ({
+    default: {
+        keepsFocus: () => !_device.touch,
+    },
+}));
 
 vi.mock("../../../src/server/db/util/dbUserUtil", () => ({
     default: _mockDBUserUtil,
@@ -114,7 +116,7 @@ vi.mock("../../../src/server/system/util/latencySimUtil", () => ({
 
 // ─── Import after mocks ───────────────────────────────────────────────────
 
-import FTUEUtil from "../../../src/client/ui/util/ftueUtil";
+import FTUEUtil, { ENTER_KEY_COACH_MARK_DURATION_MS } from "../../../src/client/ui/util/ftueUtil";
 import { FTUEElementCodeEnumMap } from "../../../src/shared/user/types/ftueElementCode";
 import FTUEElementUtil from "../../../src/shared/user/util/ftueElementUtil";
 import { screenCoachMarksObservable } from "../../../src/client/system/clientObservables";
@@ -193,6 +195,7 @@ beforeEach(() => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.spyOn(console, "log").mockImplementation(() => {});
     _emittedUserCommands.length = 0;
+    _device.touch = false;
     _clientUser.current = makeUser();
     screenCoachMarksObservable.set([]);
 });
@@ -237,6 +240,7 @@ describe("FTUE element records (client)", () => {
             Basics: "I",
             EnterEditMode: "J",
             OwnIdentity: "K",
+            SendByEnterKey: "L",
         });
     });
 
@@ -359,18 +363,25 @@ describe("FTUE coach marks (client)", () => {
 // ─── Client side: the top bar's marks, timed from landing ──────────────────
 
 describe("FTUE coach marks timed from landing (client)", () => {
-    // The clock is the page's, so each test loads FTUEUtil afresh, as a page does.
+    // The clock is the page's, so each test loads FTUEUtil afresh, and what it listens to, as a page does.
     let PageFTUEUtil: typeof FTUEUtil;
+    let observables: typeof import("../../../src/client/system/clientObservables");
 
     beforeEach(async () => {
         vi.useFakeTimers();
-        vi.resetModules();
-        PageFTUEUtil = (await import("../../../src/client/ui/util/ftueUtil")).default;
+        await loadPage();
     });
 
     afterEach(() => {
         vi.useRealTimers();
     });
+
+    async function loadPage(): Promise<void>
+    {
+        vi.resetModules();
+        PageFTUEUtil = (await import("../../../src/client/ui/util/ftueUtil")).default;
+        observables = await import("../../../src/client/system/clientObservables");
+    }
 
     function enterRoom(roomType: number): void
     {
@@ -379,7 +390,7 @@ describe("FTUE coach marks timed from landing (client)", () => {
 
     function markTexts(): string[]
     {
-        return screenCoachMarksObservable.peek().map(mark => mark.text);
+        return observables.screenCoachMarksObservable.peek().map(mark => mark.text);
     }
 
     it("points at the mode switch from one minute after landing to three, then at the person button until five", () => {
@@ -388,7 +399,7 @@ describe("FTUE coach marks timed from landing (client)", () => {
         vi.advanceTimersByTime(MINUTE_IN_MS - 1);
         expect(markTexts()).toEqual([]);
         vi.advanceTimersByTime(1);
-        expect(screenCoachMarksObservable.peek()).toEqual([{
+        expect(observables.screenCoachMarksObservable.peek()).toEqual([{
             ftueElementCode: FTUEElementCodeEnumMap.EnterEditMode,
             targetElementId: "gameModeToggleSwitch",
             text: "Try Editing",
@@ -397,7 +408,7 @@ describe("FTUE coach marks timed from landing (client)", () => {
         vi.advanceTimersByTime(2 * MINUTE_IN_MS - 1);
         expect(markTexts()).toEqual(["Try Editing"]);
         vi.advanceTimersByTime(1);
-        expect(screenCoachMarksObservable.peek()).toEqual([{
+        expect(observables.screenCoachMarksObservable.peek()).toEqual([{
             ftueElementCode: FTUEElementCodeEnumMap.OwnIdentity,
             targetElementId: "userIdentityButton",
             text: "Customize Yourself",
@@ -459,6 +470,66 @@ describe("FTUE coach marks timed from landing (client)", () => {
 
         vi.advanceTimersByTime(2 * MINUTE_IN_MS);
         expect(markTexts()).toEqual(["Customize Yourself"]);
+    });
+
+    describe("the chat field's, that Enter sends", () => {
+        const enterKeyMarks = () => observables.screenCoachMarksObservable.peek()
+            .filter(mark => mark.ftueElementCode == FTUEElementCodeEnumMap.SendByEnterKey);
+        // Typed, pasted or spoken alike (see ChatTypingUtil).
+        const beginLine = () => observables.chatTypingObservable.set(true);
+        const sayLine = (userID: string) => observables.chatLineObservable.set({userID, text: "Hi"});
+
+        it("comes with the first line after the tutorial, and goes after a while", () => {
+            enterRoom(RoomTypeEnumMap.SinglePlayer);
+            beginLine();
+            expect(enterKeyMarks()).toEqual([]);
+
+            enterRoom(RoomTypeEnumMap.Hub);
+            expect(enterKeyMarks()).toEqual([]);
+            beginLine();
+            expect(enterKeyMarks().map(mark => mark.targetElementId)).toEqual(["chatTextInput"]);
+
+            vi.advanceTimersByTime(ENTER_KEY_COACH_MARK_DURATION_MS - 1);
+            expect(enterKeyMarks().length).toBe(1);
+            vi.advanceTimersByTime(1);
+            expect(enterKeyMarks()).toEqual([]);
+        });
+
+        it("goes as soon as the user sends a line, though not as someone else does", () => {
+            enterRoom(RoomTypeEnumMap.Hub);
+            beginLine();
+            sayLine("someone-else");
+            expect(enterKeyMarks().length).toBe(1);
+            sayLine(_clientUser.current.id);
+            expect(enterKeyMarks()).toEqual([]);
+        });
+
+        it("never comes again, on that page or a later one", async () => {
+            enterRoom(RoomTypeEnumMap.Hub);
+            beginLine();
+            sayLine(_clientUser.current.id);
+            beginLine();
+            expect(enterKeyMarks()).toEqual([]);
+            expect(_emittedUserCommands.length).toBe(1);
+
+            // All a later page has of it is the user's record.
+            _clientUser.current = makeUser(_clientUser.current.ftue);
+            await loadPage();
+            enterRoom(RoomTypeEnumMap.Hub);
+            beginLine();
+            expect(enterKeyMarks()).toEqual([]);
+        });
+
+        it("is not used up on a touch screen, which it never comes to", () => {
+            _device.touch = true;
+            enterRoom(RoomTypeEnumMap.Hub);
+            beginLine();
+            expect(enterKeyMarks()).toEqual([]);
+
+            _device.touch = false;
+            beginLine();
+            expect(enterKeyMarks().length).toBe(1);
+        });
     });
 });
 

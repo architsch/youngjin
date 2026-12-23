@@ -24,7 +24,7 @@ Reference: @src/client/audio/audioManager.ts , @src/client/audio/util/audioTrigg
 - An object's own sound is its game object's: a fan's wind is a loop from just in front of it, louder and higher the more blades it has, its air above a cannon's gears and its hum below them (`FanGameObject`), and a cannon's gears grind while its barrel turns toward someone, heard from farther off than it fires (`CannonGameObject`).
 - A pet's voice is its own too (`PetVoice`, in every browser), softer and nearer than what befalls it, one sound at a time from where it is:
   - each line it begins is said aloud (`PetVoiceUtil`): a babble of its syllables, drawn afresh each time, as many as the line is long, in its own pitch (from its id) and the tune of its face, now and then with a beep or a boop. Asking for a battery, it opens with notes falling and runs down as it speaks. A new line cuts the last short.
-  - a feeling it shows with no words (a start, a fright, a temper, falling asleep, a flat battery) sounds a frame later, unless a line said with it voices it instead; a sudden one cuts in on its words, any other is let go while they sound, and none sounds again soon.
+  - a feeling it shows with no words (a start, a fright, a temper, tears, falling asleep, a flat battery) sounds a frame later, unless a line said with it voices it instead; a sudden one cuts in on its words, any other is let go while they sound, and none sounds again soon.
   - what it shows as it comes into a room is no change, and sounds nothing.
 
 ## When sound is heard

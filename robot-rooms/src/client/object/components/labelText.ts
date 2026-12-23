@@ -378,11 +378,12 @@ function drawWords(ctx: CanvasRenderingContext2D, text: string, left: number, to
 
 function createMaterialParams(): InstancedTexturePackMaterialParams
 {
-    // Negative polygon offset: the quad sits flat on a surface.
+    // Negative polygon offset: the quad sits flat on a surface. As much as a glow's (see MaterialConstructorMap), which a
+    // rent kiosk's lies on: with less, seen from the side it would sink behind it.
     const params = new InstancedTexturePackMaterialParams("label_text",
         LABEL_ATLAS_SIZE, LABEL_ATLAS_SIZE,
         LABEL_ATLAS_CELL_SIZE, LABEL_ATLAS_CELL_SIZE,
-        "dynamicEmpty", -1, -1,
+        "dynamicEmpty", -2, -2,
         true /* see-through around the lettering */,
         "linear" /* a glyph's edges are its legibility (see TextureFilterType) */);
     // Every label is one ink, so the atlas holds only the lettering's coverage.

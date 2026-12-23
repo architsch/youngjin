@@ -13,7 +13,7 @@ import { HUB_ROOM_ID_KEYWORD } from "../../../shared/system/sharedConstants";
 import HubRoomUtil from "../../room/util/hubRoomUtil";
 import { ChatRoomKind } from "../types/chatRoomKind";
 import ChatSceneSetting from "../types/chatSceneSetting";
-import HelperRemarkUtil from "./helperRemarkUtil";
+import ChatThingUtil from "./chatThingUtil";
 
 type NumberedSubject = {subject: ChatSceneSubject, number: number};
 
@@ -73,7 +73,7 @@ const MOVERS: {[objectType: string]: string} = {Pet: "a pet", Npc: "a guide", Pl
 const TIES: {[tie in ChatSceneTie]?: string} = {roomsPet: "the room's pet", theirPet: "their pet",
     yourHumansPet: "your owner's pet", othersPet: "{owner}'s pet", theirHome: "their own home, which they rent",
     yourHumansHome: "your owner's home", othersHome: "{owner}'s home"};
-// A thing no remark could name (see HelperRemarkUtil.describe), by its type.
+// A thing that goes unnamed (see ChatThingUtil.describe), by its type.
 const UNNAMED_THINGS: {[objectType: string]: string} = {Canvas: "a picture on the wall", Prop: "a small thing on show"};
 // What it is about, by the kind of task; {who} is whoever asked.
 const DOING: {[kind: ChatTaskKind]: string} = {
@@ -84,6 +84,7 @@ const DOING: {[kind: ChatTaskKind]: string} = {
     [K.Avoid]: "keeping away from {who}",
     [K.Hop]: "hopping",
     [K.RunAbout]: "running about",
+    [K.Hug]: "hugging {who}",
 };
 
 // What one that never leaves its post is told in place of what is around it within its reach (see
@@ -310,7 +311,7 @@ function nameOf(subject: ChatSceneSubject, doorMark: string): string
 
 function describeThing(subject: ChatSceneSubject): string
 {
-    const thing = HelperRemarkUtil.describe(subject);
+    const thing = ChatThingUtil.describe(subject);
     if (thing == undefined)
         return UNNAMED_THINGS[subject.objectType] ?? `a ${subject.objectType.toLowerCase()}`;
     return (thing.kind == "art") ? `${thing.name}, a painting` : thing.name;

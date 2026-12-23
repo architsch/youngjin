@@ -3,25 +3,23 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import PriceTag from "../components/basic/priceTag";
 
-// Each price drawn by React once, to be copied after, by what it is and whether it is a gain.
-const drawn = new Map<string, Element>();
+// Each price drawn by React once, to be copied after.
+const drawn = new Map<number, Element>();
 
-// A price as a button shows it (see PriceTag), for what React doesn't draw (see SpeechBubble). gain: what is paid to the
-// user instead.
+// A price as a button shows it (see PriceTag), for what React doesn't draw (see SpeechBubble).
 const PriceTagPictureUtil =
 {
-    create: (dollars: number, gain: boolean = false): Element =>
+    create: (dollars: number): Element =>
     {
-        const key = `${gain ? "+" : ""}${dollars}`;
-        let picture = drawn.get(key);
+        let picture = drawn.get(dollars);
         if (picture == undefined)
         {
             const container = document.createElement("span");
             const root = createRoot(container);
-            flushSync(() => root.render(createElement(PriceTag, {dollars, gain, inButton: true})));
+            flushSync(() => root.render(createElement(PriceTag, {dollars, inButton: true})));
             picture = container.firstElementChild!.cloneNode(true) as Element;
             root.unmount();
-            drawn.set(key, picture);
+            drawn.set(dollars, picture);
         }
         return picture.cloneNode(true) as Element;
     },

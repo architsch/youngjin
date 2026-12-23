@@ -10,6 +10,7 @@ import PetObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/p
 import PetScrapObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/petScrapObjectTypeConfig";
 import ServerPetObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/serverPetObjectTypeConfig";
 import { PetActionEnumMap } from "../../../shared/object/types/petAction";
+import PetIdentity from "../../../shared/object/types/petIdentity";
 import { FaceExpressionEnumMap } from "../../../shared/object/types/faceExpression";
 import { PetInjectionEnumMap } from "../../../shared/object/types/petInjection";
 import PetRecord from "../../../shared/object/types/petRecord";
@@ -108,6 +109,13 @@ const PetServerUtil =
         const records = PetOwnerUtil.getRecords(room, ctx.user.id);
         records.push({petId: pet.objectId, identity: PetIdentityUtil.getObjectIdentity(pet), needs: PetNeedsUtil.getFresh()});
         keep(room, ctx.user.id, records, -price);
+    },
+    // A user's record with these pets more, for nothing and with none of them in the room yet (see PetCheatUtil):
+    // whoever plays the user's pets brings each in after them, as any they own.
+    list: (room: Room, userID: string, pets: {petId: string, identity: PetIdentity}[]): void =>
+    {
+        keep(room, userID, [...PetOwnerUtil.getRecords(room, userID),
+            ...pets.map(pet => ({...pet, needs: PetNeedsUtil.getFresh()}))], 0);
     },
     // A user's record without the pets of these ids, for nothing (see PetCheatUtil): their browser brings none of them
     // in again.

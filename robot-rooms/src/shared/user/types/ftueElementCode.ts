@@ -17,4 +17,6 @@ export const FTUEElementCodeEnumMap: Record<string, number> =
     Basics: 8,
     EnterEditMode: 9,
     OwnIdentity: 10,
+    // Told that the Enter key sends a line of chat. Recorded as its coach mark shows, which it does only once.
+    SendByEnterKey: 11,
 }
