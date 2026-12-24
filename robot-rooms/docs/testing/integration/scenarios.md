@@ -30,7 +30,7 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `ghost-mode.test.ts` | admin-only ghost mode: its codec, relay, saving and restoring, a ghost and other players passing through each other |
 | `player-message-expiry.test.ts` | a player's message clearing itself after a while, through the shared dispatch |
 | `player-activity.test.ts` | a player showing what its user is busy with (see [chat.md](../../gameplay/chat.md#what-a-speaker-is-busy-with)) |
-| `player-answer-turn.test.ts` | the user's player turning to whoever answers their line (see [chat.md](../../gameplay/chat.md#messages)) |
+| `player-answer-turn.test.ts` | the user's player turning to the one they are talking with as it answers (see [chat.md](../../gameplay/chat.md#messages)) |
 | `lamp.test.ts` | lamps: permissions, the per-category cap, emitted light and glow, sizes and looks |
 | `fan.test.ts` | fans: permissions and cap, the stored setting and color, what one shows of its wind, its push through the real physics |
 | `mirror.test.ts` | mirrors: an admin's alone, one a room, sizes and looks, the geometry of the reflection and what it shows |
@@ -85,6 +85,7 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `room-load.test.ts` | how a browser gets a room onto the screen, with the real app and managers over a stubbed renderer |
 | `away-disconnect.test.ts` | a page left hidden in a multiplayer room disconnected after a delay, and connected again once shown |
 | `user-input-report.test.ts` | a page telling the server that its user gave it input (see [user_state_management.md](../../networking/user_state_management.md#server-upkeep)) |
+| `user-view-report.test.ts` | a page telling the server how wide a view its window gives (see [pet.md](../../gameplay/pet.md#talking-with-people)) |
 | `frame-rate-cap.test.ts` | the frame rate cap (see [frame_rate.md](../../graphics/frame_rate.md#the-loop)) |
 | `frame-rate-report.test.ts` | a page telling the server that its frame rate stayed too low (see [frame_rate.md](../../graphics/frame_rate.md#low-frame-rate-reports)) |
 | `room-preview.test.ts` | the picture of a room file's room, up to its drawing |
@@ -130,8 +131,8 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `room-prefs.test.ts` | room prefs encoding and defaults, the light and atmosphere palettes, colors carried over from older ones |
 | `room-lighting-edit.test.ts` | client lighting edits and the pending-save rule |
 | `range-input.test.ts` | typed slider values |
-| `shortcut-keys.test.ts` | which key press goes to which control, and the open panels that keep a key from the tools beneath |
-| `chat-focus.test.ts` | the chat's field keeping the keyboard where the main pointer is a mouse or trackpad |
+| `shortcut-keys.test.ts` | which key press goes to which control, the open panels that keep a key from the tools beneath, and a run of quick Escapes heard as one |
+| `chat-focus.test.ts` | the chat's field keeping the keyboard where the main pointer is a mouse or trackpad, the button it offers without it, and what each Escape ends |
 | `chat-voice.test.ts` | voice mode in the chat (see [chat.md](../../gameplay/chat.md#messages)), with a stand-in for the browser's recognizer |
 | `undo-redo.test.ts` | the user's edits and selections undone and redone (see [game_mode.md](../../gameplay/game_mode.md#undo-and-redo)) |
 | `restricted-zone-plan.test.ts` | the room settings' plan of restricted zones (see [restricted_zone.md](../../gameplay/restricted_zone.md#drawing-zones)) |

@@ -37,7 +37,9 @@ import PetPlayUtil from "../../object/util/petPlayUtil";
 import IdleDepartureUtil from "./idleDepartureUtil";
 import FrameRateLogUtil from "./frameRateLogUtil";
 import FrameRateReportSignal from "../../../shared/user/types/frameRateReportSignal";
+import UserViewSignal from "../../../shared/user/types/userViewSignal";
 import { SpeakerActivityEnumMap } from "../../../shared/object/types/speakerActivity";
+import { MAX_VIEW_DEGREES } from "../../../shared/object/util/npcFacingUtil";
 
 // Every signal a user may send, as it arrives over the wire, whoever sends it (a browser's socket or an AI agent),
 // so both pass the same throttle, budgets, checks and milestones. Those that show the user doing something are noted
@@ -73,6 +75,11 @@ const handlers: {[signalType: string]: (ctx: UserContext, bufferState: BufferSta
     // Not counted as the user doing anything: a page left open draws frames all the same.
     frameRateReportSignal: (ctx, bufferState) => {
         return FrameRateLogUtil.noteReport(ctx, FrameRateReportSignal.decode(bufferState) as FrameRateReportSignal);
+    },
+    // Nor this, which a page tells by itself as it arrives in a room.
+    userViewSignal: (ctx, bufferState) => {
+        ctx.viewDegrees = Math.min(MAX_VIEW_DEGREES, (UserViewSignal.decode(bufferState) as UserViewSignal).degrees);
+        return true;
     },
     addVoxelBlockSignal: (ctx, bufferState) => {
         const signal = AddVoxelBlockSignal.decode(bufferState) as AddVoxelBlockSignal;

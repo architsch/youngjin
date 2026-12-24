@@ -100,6 +100,9 @@ the mean.
   [`documentation.md`](documentation.md)).
 - **None** for a case, a setting, a refusal, a number or a variant of what the page already says: the code
   and its tests hold those.
+- **A system's logic file** (`robot-rooms/src/logic`) is the one document that states numbers: it follows a
+  change that leaves one of its statements untrue, a retuned number it states included, and takes on no
+  detail it did not hold (see [`logic-files.md`](logic-files.md)).
 - **`robot-rooms/docs/testing/integration/scenarios.md`** gets a row for a new suite, and a word in a row for
   a new subject of an old one, never a case: a suite's cases are its test names.
 

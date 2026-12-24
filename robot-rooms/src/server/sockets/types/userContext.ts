@@ -30,6 +30,9 @@ export default interface UserContext
     signalThrottleTimestamps: {[signalType: string]: number};
     // When the user last did anything, their arrival to begin with (see IdleDepartureUtil).
     lastActedAt: number;
+    // How far to each side of the way they face they see, in degrees: what their page last told (see UserViewSignal), or
+    // VIEW_DEGREES for an agent, which has none.
+    viewDegrees: number;
 
     addPendingSignalToUser(signalType: string, signalData: EncodableData): void;
     // A change the user made, which their own client has applied already (see SocketRoomContext.multicastSignalFromUser):
@@ -45,7 +48,8 @@ export default interface UserContext
     notifyRoomReloadStarted(): void;
     // False once the connection is gone, which the stale-connection sweep acts on (see SocketsServer).
     isConnected(): boolean;
-    // Ends the connection; a browser is sent to redirectURL, if given.
-    disconnect(redirectURL?: string): void;
+    // Ends the connection; a browser is sent to redirectURL, if given. With noReturn, going back from there leads there
+    // again, not to the game (see mypage.ejs).
+    disconnect(redirectURL?: string, noReturn?: boolean): void;
     getJoinHints(): UserJoinHints;
 }

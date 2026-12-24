@@ -3,8 +3,8 @@ import ClientObjectManager from "../../object/clientObjectManager";
 import NpcGameObject from "../../object/types/gameObject/npcGameObject";
 import HelperAPIClient from "../../networking/client/helperAPIClient";
 import FTUEUtil from "../../ui/util/ftueUtil";
-import { chatTypingObservable, roomChangedObservable, singlePlayerChatLineObservable,
-    updateObservable } from "../../system/clientObservables";
+import { chatTypingObservable, roomChangedObservable, singlePlayerChatLineObservable, updateObservable,
+    viewDegreesObservable } from "../../system/clientObservables";
 import Vec3 from "../../../shared/math/types/vec3";
 import ObjectTypeConfigMap from "../../../shared/object/maps/objectTypeConfigMap";
 import ObjectMetadataEntryMap from "../../../shared/object/maps/objectMetadataEntryMap";
@@ -32,10 +32,10 @@ import SinglePlayerHelper from "../types/singlePlayerHelper";
 
 // The NPCs of a single-player room played as helpers, by the browser, as the room is the browser's alone (see
 // HelperBehaviorUtil). Each greets the user once as they come near (telling them how to walk and build, if nothing has
-// yet), answers what they say to it, or come near still saying, through the server (see HelperAPIClient), standing
-// still for them as they type it a line, and walks, wanders and turns as a helper in a multiplayer room does, an admin
-// holding it still as there. Only in a mode that plays NPCs (see NpcGameObject.arePlayedHere), and only NPCs whose
-// personality is played.
+// yet), answers what they say to it, or turn or come to it still saying, through the server (see HelperAPIClient),
+// standing still for them as they type it a line, and walks, wanders and turns as a helper in a multiplayer room does,
+// an admin holding it still as there. Only in a mode that plays NPCs (see NpcGameObject.arePlayedHere), and only NPCs
+// whose personality is played.
 
 // As often as the server steps its helpers (see SocketsServer's flush), and gives each a beat.
 const STEP_SECONDS = SIGNAL_BATCH_SEND_INTERVAL / 1000;
@@ -81,7 +81,7 @@ roomChangedObservable.addListener("singlePlayerHelperUtil", () => {
     helpers.clear();
 });
 
-// A line the user said, for whichever helper it is for, or else for the one it is for once they come near one (see
+// A line the user said, for whichever helper it is for, or else for the one it is for once they face one nearby (see
 // hearLateLine).
 singlePlayerChatLineObservable.addListener("singlePlayerHelperUtil", (text: string) => {
     const line = text.trim();
@@ -91,8 +91,8 @@ singlePlayerChatLineObservable.addListener("singlePlayerHelperUtil", (text: stri
 chatTypingObservable.addListener("singlePlayerHelperUtil", () => waitOnTypist(Date.now()));
 
 // Each second: the helpers there are now, each greeting the user once they come near, and answering them once they
-// have paused (a line none heard as it was said, once they come near still saying it), and one waiting on them as
-// they type, before each one's own beat.
+// have paused (a line none heard as it was said, once they face one nearby still saying it), and one waiting on them
+// as they type, before each one's own beat.
 function beat(room: Room, now: number): void
 {
     findHelpers(room, now);
@@ -132,9 +132,10 @@ function hear(text: string, now: number): boolean
     const room = App.getCurrentRoom();
     const me = getMyPosition();
     const facing = getMyFacing();
+    const viewDegrees = viewDegreesObservable.peek();
     const helper = (me == undefined || room == undefined) ? undefined
-        : HelperBehaviorUtil.pickListener([...helpers.values()], text, me, facing,
-            PetListenerUtil.find(room, text, me, facing)).helper;
+        : HelperBehaviorUtil.pickListener([...helpers.values()], text, me, facing, viewDegrees,
+            PetListenerUtil.find(room, text, me, facing, viewDegrees)).helper;
     if (helper == undefined || user == undefined || room == undefined)
         return false;
     helper.lines.push(text);
@@ -143,9 +144,9 @@ function hear(text: string, now: number): boolean
     return true;
 }
 
-// What the user says that no helper heard as they said it is heard by the one it would be for once they come near one,
-// or one comes near them, while it is still up (until they clear it, it expires or they say something else), as in a
-// multiplayer room.
+// What the user says that no helper heard as they said it is heard by the one it would be for once they turn or come to
+// one, or one comes into their view nearby, while it is still up (until they clear it, it expires or they say something
+// else), as in a multiplayer room.
 function hearLateLine(room: Room, now: number): void
 {
     if (state.unheardLine.length > 0 && (!isSaying(room, state.unheardLine) || hear(state.unheardLine, now)))
@@ -169,9 +170,10 @@ function waitOnTypist(now: number): void
     const room = App.getCurrentRoom();
     const me = getMyPosition();
     const facing = getMyFacing();
+    const viewDegrees = viewDegreesObservable.peek();
     const listener = (user == undefined || room == undefined || me == undefined || !chatTypingObservable.peek()) ? undefined
-        : HelperBehaviorUtil.pickWaitedOn([...helpers.values()], user.id, me, facing,
-            PetListenerUtil.find(room, "", me, facing)).helper;
+        : HelperBehaviorUtil.pickWaitedOn([...helpers.values()], user.id, me, facing, viewDegrees,
+            PetListenerUtil.find(room, "", me, facing, viewDegrees)).helper;
     for (const helper of helpers.values())
         HelperBehaviorUtil.waitFor(helper, (helper === listener) ? user?.id : undefined, now);
 }

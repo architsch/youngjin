@@ -89,7 +89,7 @@ function tryShowEnterKeyCoachMark(): void
         return;
     FTUEUtil.tryAddFTUEElement(ftueElementCode);
     screenCoachMarksObservable.change(coachMarks => [...coachMarks,
-        {ftueElementCode, targetElementId: "chatTextInput", text: "You can press the **Enter** key to send"}]);
+        {ftueElementCode, targetElementId: "chatField", text: "You can press the **Enter** key to send"}]);
     setTimeout(() => FTUEUtil.hideCoachMark(ftueElementCode), ENTER_KEY_COACH_MARK_DURATION_MS);
 }
 

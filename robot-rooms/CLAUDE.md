@@ -57,6 +57,8 @@ A folder gets one line here, saying what it holds. Its modules are named in the 
   - `/user` - User types
   - `/voxel` - Voxel/block system (3D world building)
 
+- **`/logic`** - One logic file a gameplay system (`pet.md` so far): an outline of its main rules and the numbers the maker tunes, as short plain statements (`IF ..., THEN ...`) that need no glossary, with nothing of how they are built. Read a system's file before changing the system, and change the two together (see "Logic Files and the Code Say the Same" below)
+
 ### `/views` - The Game's EJS Templates
 - **`/page`** - EJS page templates
   - `/development` - Development-only SSR pages
@@ -112,3 +114,4 @@ The game's own rules, beside the repository's (see [`../CLAUDE.md`](../CLAUDE.md
 - **A Tweaked Constant Fails No Test** ([`tests-and-constants.md`](../.claude/rules/tests-and-constants.md)): no test fails only because a constant under `src/` took another value. A test reads the constant and follows it, and holds no setting to a value or to another setting.
 - **No Test Is Left to Luck** ([`tests-and-luck.md`](../.claude/rules/tests-and-luck.md)): no test passes in one run and fails in the next with nothing changed. One seen to fail now and then is mended or reported, never just run again.
 - **Obsolete Audio Files Are Removed Unasked** ([`audio-files.md`](../.claude/rules/audio-files.md)): whenever a change touches the game's sounds, the audio files under `../public/app/assets/audio` that nothing uses any more go in the same change, unasked, but never one a build on the server still plays: staging, live, or the backup a rollback restores.
+- **Logic Files and the Code Say the Same** ([`logic-files.md`](../.claude/rules/logic-files.md)): a gameplay system's logic file under `src/logic` and its code say the same: the file is read before the system is changed, and whichever of the two changes, the other follows in the same change. An edit of the maker's to a file is applied from the file's diff; a file is never applied to the code unasked.

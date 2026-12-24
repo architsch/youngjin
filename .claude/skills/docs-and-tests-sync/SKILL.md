@@ -60,7 +60,7 @@ break it, because sweeping `/docs` for stale descriptions is exactly what it doe
 **Rewrite the passage that is now wrong; do not append the new behaviour beside it** — see
 [The rules that govern /docs](#the-rules-that-govern-docs) below.
 
-Four documents sit outside `/docs` and are checked separately:
+Five documents sit outside `/docs` and are checked separately:
 
 - **CLAUDE.md** — its project structure section and its architecture notes. A new directory at the
   top of `robot-rooms/`, a new subsystem under `/src`, or a new architectural invariant belongs here.
@@ -75,6 +75,11 @@ Four documents sit outside `/docs` and are checked separately:
   not among them.
 - **README.md** at the repository's root — what ThingsPool is, and its table of the repository's
   layout. A new folder at the root gets a row there.
+- **The logic files**, `src/logic/*.md` — each outlines one gameplay system's main rules in short plain
+  statements, with the numbers the maker tunes, and a rule of its own holds it to the code
+  ([`../../rules/logic-files.md`](../../rules/logic-files.md)). Where the change touched such a system's
+  rules or retuned its constants, check each statement it bears on and put right the ones now untrue, in
+  the file's manner and without adding detail. The file follows the code here, never the code the file.
 - **`.claude/skills/*/SKILL.md`** — out of scope here. The `skill-upkeep` skill owns those.
 
 ### The license files are documentation too

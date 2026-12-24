@@ -27,7 +27,7 @@ import CannonStateUtil from "./cannonStateUtil";
 import { HOME_SIGN_WORDS } from "./homeUtil";
 import LabelTextUtil from "./labelTextUtil";
 import MessageLinkUtil from "./messageLinkUtil";
-import NpcFacingUtil, { VIEW_DEGREES, WAITING_VIEW_SLACK } from "./npcFacingUtil";
+import NpcFacingUtil, { WAITING_VIEW_SLACK } from "./npcFacingUtil";
 import ObjectObstacleUtil from "./objectObstacleUtil";
 import ObjectScaleUtil from "./objectScaleUtil";
 import PetBodyUtil from "./petBodyUtil";
@@ -296,17 +296,18 @@ const HelperBehaviorUtil =
         return describeSight(obj);
     },
     // Of a room's helpers and the pets that may hear whoever says a line (see PetListenerUtil), the one it is for: a line
-    // is for one listener, or none. Those in front of them, in their earshot and in their view, come before anyone else,
-    // whichever of the others it names: a name only carries a line farther. With nobody there, it is for those it names,
-    // from any distance, and else for the helpers in their earshot, or all of them where it calls for a helper. Of
-    // these it is for the most directly faced: among several as good as faced (see FACING_TIE_DEGREES), for the pet
-    // that stood waiting on them as they typed it, else for the nearest.
+    // is for one listener, or none. Nobody out of view of whoever says it, more than viewDegrees off the way they face,
+    // ever hears it, however near or named. Of those in view, the ones in earshot come before anyone else, whichever of
+    // the others it names: a name only carries a line farther. With nobody there, it is for those it names, from any
+    // distance, or for any helper where it calls for one. Of these it is for the most directly faced: among several as
+    // good as faced (see FACING_TIE_DEGREES), for the pet that stood waiting on them as they typed it, else for the
+    // nearest.
     pickListener: <T extends HelperBehavior>(helpers: T[], text: string, speaker: Vec3, facing: Vec3,
-        pets: PetListeners): {helper: T | undefined, pet: PetListener | undefined} =>
+        viewDegrees: number, pets: PetListeners): {helper: T | undefined, pet: PetListener | undefined} =>
     {
         const callsForHelper = namedIn(text, HELPER_AGENT_NAME);
         const farNamedPet = pets.hearing.some(pet => pet.objectId == pets.named?.objectId) ? undefined : pets.named;
-        const reached = [
+        const inView = [
             ...helpers.map(helper => ({helper, pet: undefined, at: helper.at,
                 near: HelperBehaviorUtil.isInEarshot(helper, speaker),
                 named: helper.name.length > 0 && namedIn(text, helper.name)}))
@@ -315,10 +316,11 @@ const HelperBehaviorUtil =
                 named: pet.objectId == pets.named?.objectId})),
             ...(farNamedPet == undefined) ? []
                 : [{helper: undefined, pet: farNamedPet, at: farNamedPet.at, near: false, named: true}],
-        ].map(listener => ({...listener, off: NpcFacingUtil.getDegreesOff(speaker, facing, listener.at)}));
-        const inFront = reached.filter(({near, off}) => near && off <= VIEW_DEGREES);
-        const named = reached.filter(listener => listener.named);
-        const among = (inFront.length > 0) ? inFront : (named.length > 0) ? named : reached;
+        ].map(listener => ({...listener, off: NpcFacingUtil.getDegreesOff(speaker, facing, listener.at)}))
+            .filter(({off}) => off <= viewDegrees);
+        const near = inView.filter(listener => listener.near);
+        const named = inView.filter(listener => listener.named);
+        const among = (near.length > 0) ? near : (named.length > 0) ? named : inView;
         const leastOff = Math.min(...among.map(({off}) => off));
         const waited = (pet: PetListener | undefined) => pet != undefined && pet.objectId == pets.waiting?.objectId;
         const picked = among.filter(({off}) => off <= leastOff + FACING_TIE_DEGREES)
@@ -326,15 +328,18 @@ const HelperBehaviorUtil =
                 || (distanceAcross(speaker, a.at) - distanceAcross(speaker, b.at)))[0];
         return {helper: picked?.helper, pet: picked?.pet};
     },
-    // Whom someone typing a line holds: the one it would be for, were it said now (see pickListener), where they face
-    // it. The one already waiting on them is faced a little farther off the way they face (see WAITING_VIEW_SLACK).
+    // Whom someone typing a line holds: the one it would be for, were it said now (see pickListener), or with nobody
+    // there, the one already waiting on them, a little past the edge of their view (see WAITING_VIEW_SLACK).
     pickWaitedOn: <T extends HelperBehavior>(helpers: T[], userID: string, speaker: Vec3, facing: Vec3,
-        pets: PetListeners): {helper: T | undefined, pet: PetListener | undefined} =>
+        viewDegrees: number, pets: PetListeners): {helper: T | undefined, pet: PetListener | undefined} =>
     {
-        const picked = HelperBehaviorUtil.pickListener(helpers, "", speaker, facing, pets);
-        const view = VIEW_DEGREES + ((picked.helper?.waitingFor == userID) ? WAITING_VIEW_SLACK : 0);
-        return (picked.helper != undefined && NpcFacingUtil.getDegreesOff(speaker, facing, picked.helper.at) > view)
-            ? {helper: undefined, pet: undefined} : picked;
+        const picked = HelperBehaviorUtil.pickListener(helpers, "", speaker, facing, viewDegrees, pets);
+        if (picked.helper != undefined || picked.pet != undefined)
+            return picked;
+        const helper = helpers.find(helper => helper.waitingFor == userID
+            && HelperBehaviorUtil.isInEarshot(helper, speaker)
+            && NpcFacingUtil.getDegreesOff(speaker, facing, helper.at) <= viewDegrees + WAITING_VIEW_SLACK);
+        return {helper, pet: (helper == undefined) ? pets.waiting : undefined};
     },
     // A line for it, once whoever plays it has kept it to answer: it turns to whoever said it, unless it is still
     // speaking to someone else, and is shown thinking of an answer at once.

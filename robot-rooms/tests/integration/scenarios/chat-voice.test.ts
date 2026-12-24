@@ -1,13 +1,16 @@
 /**
  * Scenario tests: voice mode in the chat (see ChatVoiceUtil) — left out where the browser can't recognize speech; what
- * is said written into the field after what it holds, as it is recognized and corrected, a line begun anew once the
- * field is sent or typed into, and cut where a message would show too much; on across the sessions a browser ends,
- * until pressed again, silent a while, ended at once too often, refused, or covered by a popup, a panel or another tab.
+ * is said written into the field after what it holds, as it is recognized and corrected, the field given the keyboard
+ * with it, a line begun anew once the field is sent or typed into, and cut where a message would show too much; on
+ * across the sessions a browser ends, until pressed again, silent a while, ended at once too often, refused, or covered
+ * by a popup, a panel or another tab, and never on under a popup or without its field; and the field scrolled to the end
+ * of what is said, whatever its width comes to (see ChatInputEditUtil).
  * The browser's recognizer and page are stand-ins, and the module is loaded afresh on each.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { OBJECT_MESSAGE_MAX_LENGTH } from "../../../src/shared/system/sharedConstants";
 import MessageLinkUtil from "../../../src/shared/object/util/messageLinkUtil";
+import ChatInputEditUtil from "../../../src/client/ui/util/chatInputEditUtil";
 import { VOICE_IDLE_MS, VOICE_MAX_QUICK_ENDS, VOICE_QUICK_END_MS } from "../../../src/client/ui/util/chatVoiceUtil";
 
 const LANGUAGE = "fr-FR";
@@ -84,10 +87,14 @@ async function load(browser: Browser = "standard")
     const ChatTypingUtil = (await import("../../../src/client/ui/util/chatTypingUtil")).default;
     const observables = await import("../../../src/client/system/clientObservables");
     let field = "";
-    const target = {read: () => field, write: (message: string) => {
-        field = message;
-        ChatTypingUtil.change(message);
-    }};
+    const target = {
+        read: () => field,
+        write: (message: string) => {
+            field = message;
+            ChatTypingUtil.change(message);
+        },
+        focus: vi.fn(),
+    };
     ChatVoiceUtil.attach(target);
     return {
         ChatVoiceUtil,
@@ -161,6 +168,21 @@ describe("voice mode in the chat", () => {
             fresh.recognizer().hear("hello");
             expect(fresh.field(), held).toBe(written);
         }
+    });
+
+    it("gives the field the keyboard as it starts and with whatever it writes there, and at no other time", async () => {
+        const chat = await load();
+        chat.ChatVoiceUtil.toggle();
+        expect(chat.target.focus).toHaveBeenCalledTimes(1);
+        const recognizer = chat.recognizer();
+        recognizer.hear("  ");
+        expect(chat.target.focus).toHaveBeenCalledTimes(1);
+        recognizer.hear("hello");
+        expect(chat.target.focus).toHaveBeenCalledTimes(2);
+        recognizer.hear("hello there");
+        expect(chat.target.focus).toHaveBeenCalledTimes(3);
+        chat.ChatVoiceUtil.toggle();
+        expect(chat.target.focus).toHaveBeenCalledTimes(3);
     });
 
     it("begins anew once the field is sent or typed into, what was being said then going with it", async () => {
@@ -343,17 +365,35 @@ describe("voice mode in the chat", () => {
         expect(chat.observables.notificationMessageObservable.peek()).toBeNull();
     });
 
-    it("stops with its field gone, but for another field's going, and starts no more without one", async () => {
+    it("stops with its field gone, but for another field's going", async () => {
         const chat = await load();
         chat.ChatVoiceUtil.toggle();
-        chat.ChatVoiceUtil.detach({read: () => "", write: () => {}});
+        chat.ChatVoiceUtil.detach({read: () => "", write: () => {}, focus: () => {}});
         expect(chat.voice()).toBe("on");
         chat.ChatVoiceUtil.detach(chat.target);
         expect(chat.voice()).toBe("off");
         expect(chat.recognizer().aborted).toBe(true);
-        chat.ChatVoiceUtil.toggle();
-        expect(chat.voice()).toBe("off");
-        expect(FakeRecognizer.made).toHaveLength(1);
+    });
+
+    it("stays off while a popup is open or its field is gone, and after that too, until pressed again", async () => {
+        for (const cause of ["popup", "field gone"] as const)
+        {
+            const chat = await load();
+            const {ChatVoiceUtil, target} = chat;
+            const popups = chat.observables.numOpenPopupsObservable;
+            const [begin, end] = (cause == "popup")
+                ? [() => popups.set(1), () => popups.set(0)]
+                : [() => ChatVoiceUtil.detach(target), () => ChatVoiceUtil.attach(target)];
+            ChatVoiceUtil.toggle();
+            begin();
+            ChatVoiceUtil.toggle();
+            expect(chat.voice(), cause).toBe("off");
+            end();
+            expect(chat.voice(), cause).toBe("off");
+            expect(FakeRecognizer.made, cause).toHaveLength(1);
+            ChatVoiceUtil.toggle();
+            expect(chat.voice(), cause).toBe("on");
+        }
     });
 
     it("turns off again where the browser won't start listening", async () => {
@@ -361,5 +401,99 @@ describe("voice mode in the chat", () => {
         FakeRecognizer.failToStart = true;
         chat.ChatVoiceUtil.toggle();
         expect(chat.voice()).toBe("off");
+    });
+});
+
+describe("the end of the line in the chat's field", () => {
+    const CHARACTER_WIDTH = 10;
+    const WIDE = 100 * CHARACTER_WIDTH;
+    const NARROW = 50 * CHARACTER_WIDTH;
+
+    // The field as a browser lays it out: one line, scrolled no farther than its end.
+    class FakeEditor
+    {
+        clientWidth = WIDE;
+        private lineWidth = 0;
+        private scrolledTo = 0;
+
+        get scrollWidth(): number
+        {
+            return Math.max(this.lineWidth, this.clientWidth);
+        }
+        get scrollLeft(): number
+        {
+            return Math.min(this.scrolledTo, this.scrollWidth - this.clientWidth);
+        }
+        set scrollLeft(value: number)
+        {
+            this.scrolledTo = value;
+            this.scrolledTo = this.scrollLeft;
+        }
+        replaceChildren(...nodes: {data: string}[]): void
+        {
+            this.lineWidth = CHARACTER_WIDTH * nodes.reduce((length, node) => length + node.data.length, 0);
+        }
+    }
+
+    let editor: FakeEditor;
+    let onResize: (() => void) | undefined;
+
+    const show = (length: number) => ChatInputEditUtil.show(editor as unknown as HTMLElement, "a".repeat(length));
+    const resize = (width: number) => {
+        editor.clientWidth = width;
+        onResize?.();
+    };
+    const endInView = () => editor.scrollLeft + editor.clientWidth == editor.scrollWidth;
+
+    beforeEach(() => {
+        editor = new FakeEditor();
+        vi.stubGlobal("document", {createTextNode: (data: string) => ({data})});
+        vi.stubGlobal("ResizeObserver", class {
+            constructor(callback: () => void) { onResize = callback; }
+            observe(): void {}
+            disconnect(): void { onResize = undefined; }
+        });
+    });
+
+    it("comes into view with all that is written into it, once that is longer than the field is wide", () => {
+        show(90);
+        expect(editor.scrollLeft).toBe(0);
+        for (const length of [110, 160, 130])
+        {
+            show(length);
+            expect(editor.scrollLeft).toBeGreaterThan(0);
+            expect(endInView()).toBe(true);
+        }
+        show(0);
+        expect(editor.scrollLeft).toBe(0);
+    });
+
+    it("stays in view as the field narrows and widens, even where the line fitted it before", () => {
+        ChatInputEditUtil.keepEndInView(editor as unknown as HTMLElement);
+        for (const length of [160, 80])
+        {
+            show(length);
+            for (const width of [NARROW, WIDE, NARROW])
+            {
+                resize(width);
+                expect(endInView()).toBe(true);
+            }
+            resize(WIDE);
+        }
+    });
+
+    it("isn't brought into view by that where another part of the line is, nor once the field is gone", () => {
+        const stop = ChatInputEditUtil.keepEndInView(editor as unknown as HTMLElement);
+        show(160);
+        editor.scrollLeft = 0;
+        resize(NARROW);
+        expect(editor.scrollLeft).toBe(0);
+        resize(WIDE);
+        expect(editor.scrollLeft).toBe(0);
+
+        show(160);
+        stop();
+        resize(NARROW);
+        expect(endInView()).toBe(false);
     });
 });

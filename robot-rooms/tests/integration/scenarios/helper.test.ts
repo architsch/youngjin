@@ -121,10 +121,12 @@ import { SpeakerActivityEnumMap } from "../../../src/shared/object/types/speaker
 import { FaceExpressionEnumMap } from "../../../src/shared/object/types/faceExpression";
 import QuarterTurnsUtil from "../../../src/shared/object/util/quarterTurnsUtil";
 import { FACED_PLAYER_DEGREES, FACED_PLAYER_DISTANCE } from "../../../src/shared/object/util/facedPlayerUtil";
-import NpcFacingUtil, { VIEW_DEGREES, WAITING_VIEW_SLACK } from "../../../src/shared/object/util/npcFacingUtil";
+import NpcFacingUtil, { MAX_VIEW_DEGREES, VIEW_DEGREES,
+    WAITING_VIEW_SLACK } from "../../../src/shared/object/util/npcFacingUtil";
 import HoldObjectSignal from "../../../src/shared/object/types/holdObjectSignal";
 import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
+import UserViewSignal from "../../../src/shared/user/types/userViewSignal";
 import NpcPersonalityMap from "../../../src/shared/object/maps/npcPersonalityMap";
 import HelperBehaviorUtil, { ANSWER_PAUSE_MS, BUBBLE_MS_PER_CHAR, BUBBLE_NOTICE_MS, FACING_TIE_DEGREES, GLANCE_MS,
     HEARING_DISTANCE, LOST_ANSWER_LINE, MEETING_DISTANCE, MIN_BUBBLE_MS, MIN_WANDER_SHARE, PERSONAL_SPACE, PLANNED_SPACE,
@@ -597,11 +599,31 @@ async function turnToward(person: ConnectedUser, floor: Vec3, roomID: string = F
         EncodingUtil.endEncoding(bufferState));
 }
 
-// Likewise, to face straight away from it: with whoever stands there no longer in front of them.
-async function turnAwayFrom(person: ConnectedUser, floor: Vec3, roomID: string = FIRST_HUB_ID): Promise<void>
+// Likewise, to face so many degrees off the way to it, clockwise from above.
+async function turnOff(person: ConnectedUser, floor: Vec3, degrees: number, roomID: string = FIRST_HUB_ID): Promise<void>
 {
     const {pos} = playerOf(person.user.id).transform;
-    await turnToward(person, {x: 2 * pos.x - floor.x, y: floor.y, z: 2 * pos.z - floor.z}, roomID);
+    const way = NpcFacingUtil.getDir(degreesToward(pos, floor) + degrees);
+    await turnToward(person, {x: pos.x + 3 * way.x, y: floor.y, z: pos.z + 3 * way.z}, roomID);
+}
+
+// Likewise, to have it only just in view, turned from another player as far as that lets them: what they say is then for
+// whoever stands there, and not for that player (see FacedPlayerUtil).
+async function turnFrom(person: ConnectedUser, player: ConnectedUser | AgentUserContext, floor: Vec3): Promise<void>
+{
+    const {pos} = playerOf(person.user.id).transform;
+    const between = NpcFacingUtil.getTurn(degreesToward(pos, playerOf(player.user.id).transform.pos),
+        degreesToward(pos, floor));
+    await turnOff(person, floor, (between < 0 ? -1 : 1) * (VIEW_DEGREES - 2));
+}
+
+// How wide a view a person's page tells of, as it sends it (see UserViewReportUtil).
+async function tellView(person: ConnectedUser, degrees: number): Promise<void>
+{
+    const bufferState = EncodingUtil.startEncoding();
+    new UserViewSignal(degrees).encode(bufferState);
+    await UserSignalDispatchUtil.dispatch(person.socketUserContext, "userViewSignal",
+        EncodingUtil.endEncoding(bufferState));
 }
 
 // Moves a person this far into the first hub from its entrance, and then this far to one side: out of the doorway
@@ -622,6 +644,14 @@ async function registerAndAttend(name: string): Promise<AgentUserContext>
 {
     const registered = await AgentAccountUtil.register(name, undefined, nextAddress(), "test-agent");
     return (await AgentPresenceUtil.attend((await AgentAccountUtil.findByKey((registered as any).key))!))!;
+}
+
+// Has an agent turn to a guide by its name, as it does by its tool.
+async function faceGuide(agent: AgentUserContext, name: string): Promise<void>
+{
+    const turned = AgentToolUtil.face(agent, {person: name});
+    await live(2);
+    expect(await turned).toMatchObject({outcome: "arrived"});
 }
 
 function across(a: Vec3, b: Vec3): number
@@ -801,9 +831,10 @@ describe("helpers", () => {
     it("greets and hears by nearness only those on its own floor, and anyone in the room who names it", async () => {
         // Over the doorway, on the storey above.
         const below = inFrontOfEntrance(FIRST_HUB_ID, 3, 1.5);
-        const mira = standNpc(FIRST_HUB_ID, "Mira", {...below, y: below.y + 4});
+        const mira = standNpc(FIRST_HUB_ID, "Mira", {...below, y: below.y + 4}, 0, behaviorPrefs({wanderRadius: 0}));
         await live(1);
         const alice = await joinPerson("Alice", "an");
+        await turnToward(alice, below);
         await live(6);
         await talk(alice, "hello?");
         await live(6);
@@ -871,6 +902,8 @@ describe("helpers", () => {
         // them.
         await walkIn(alice, 6, 2);
         await walkIn(bob, 5.5, -2);
+        for (const person of [alice, bob])
+            await turnToward(person, helperIn(FIRST_HUB_ID, mira).at);
         await live(1);
         await liveUntilRead(mira);
         claude.answers = ["Hello to you!", "And hello to you!"];
@@ -1078,17 +1111,18 @@ describe("helpers", () => {
 
     it("is told which floor of the Main Hub it stands on, which the guest rooms' doors are on the second of", async () => {
         await harness.describeRoom(FIRST_HUB_ID, ROOM_MARK_WORDS.mainHub);
-        const miraFloor = inFrontOfEntrance(FIRST_HUB_ID, 3, 1.5);
-        standNpc(FIRST_HUB_ID, "Mira", miraFloor);
-        standNpc(FIRST_HUB_ID, "Bo", overhead(miraFloor));
+        // One to each side of her, so far off that wherever they wander, she has only one of them in view: the one upstairs
+        // hears her by its name.
+        const mira = standNpc(FIRST_HUB_ID, "Mira", inFrontOfEntrance(FIRST_HUB_ID, 3, 1.5));
+        const bo = standNpc(FIRST_HUB_ID, "Bo", overhead(inFrontOfEntrance(FIRST_HUB_ID, 3 + 4 * DEFAULT_WANDER_RADIUS)));
         await live(1);
         const alice = await joinPerson("Alice");
+        await moveTo(alice, inFrontOfEntrance(FIRST_HUB_ID, 3 + 2 * DEFAULT_WANDER_RADIUS));
         await live(6);
-        // By name, which a helper hears from either floor: the one upstairs with nobody in front of her, who would
-        // answer in its place.
-        for (const [name, onSecondFloor] of [["Mira", false], ["Bo", true]] as [string, boolean][])
+        for (const [name, objectId, onSecondFloor] of [["Mira", mira, false], ["Bo", bo, true]] as
+            [string, string, boolean][])
         {
-            await (onSecondFloor ? turnAwayFrom : turnToward)(alice, miraFloor);
+            await turnToward(alice, helperIn(FIRST_HUB_ID, objectId).at);
             await talk(alice, `${name}, where can I build?`);
             await live(8);
             const {body} = claude.requests.at(-1)!;
@@ -1424,6 +1458,7 @@ describe("helpers", () => {
         expect(saidBy(mira)).toEqual(["Hi Chatty-Agent, welcome to Robot Rooms! I'm Mira. Feel free to explore and "
             + "build things!"]);
 
+        await faceGuide(agent, "Mira");
         await AgentToolUtil.say(agent, "hello, what can I build?");
         await live(6);
         expect(claude.requests.map(request => request.body.messages.at(-1).content))
@@ -1450,10 +1485,12 @@ describe("helpers", () => {
     });
 
     it("hears someone far off only when they name it, or call for a helper", async () => {
-        standNpc(FIRST_HUB_ID, "Mira");
+        const mira = inFrontOfEntrance(FIRST_HUB_ID, 3, 1.5);
+        standNpc(FIRST_HUB_ID, "Mira", mira, 0, behaviorPrefs({wanderRadius: 0}));
         await live(1);
         const far = await joinPerson("Faraway", "an");
         await moveTo(far, inFrontOfEntrance(FIRST_HUB_ID, 18));
+        await turnToward(far, mira);
         await live(2);
 
         await talk(far, "hello?");
@@ -1494,6 +1531,60 @@ describe("helpers", () => {
         await walkIn(alice, 8);
         await live(6);
         expect(claude.requests).toHaveLength(1);
+    });
+
+    it("hears nothing from someone it is out of view of, however near them, named or called for, but their line once they "
+        + "turn to it with it still up", async () => {
+        const home = inFrontOfEntrance(FIRST_HUB_ID, 4);
+        const mira = standNpc(FIRST_HUB_ID, "Mira", home, 0, behaviorPrefs({wanderRadius: 0}));
+        await live(1);
+        const alice = await joinPerson("Alice", "an");
+        await moveTo(alice, inFrontOfEntrance(FIRST_HUB_ID, 6));
+        await live(10);
+        for (const [line, off] of [["hello?", 180], ["Mira, hello?", 90], ["any helper around?", -90],
+            ["Mira!", VIEW_DEGREES + 2], ["Mira, over here!", -VIEW_DEGREES - 2]] as [string, number][])
+        {
+            await turnOff(alice, home, off);
+            await talk(alice, line);
+            await live(ANSWER_SECONDS);
+            expect(thinkingOf(mira), line).toEqual([]);
+        }
+        expect(claude.requests).toEqual([]);
+
+        await turnOff(alice, home, VIEW_DEGREES - 2);
+        await live(ANSWER_SECONDS);
+        expect(claude.requests.map(request => request.body.messages.at(-1).content))
+            .toEqual(["(knows how to play) Mira, over here!"]);
+    });
+
+    it("hears whoever has it in the view their page tells of, no wider than a page can have, and nobody else", async () => {
+        const home = inFrontOfEntrance(FIRST_HUB_ID, 4);
+        const mira = standNpc(FIRST_HUB_ID, "Mira", home, 0, behaviorPrefs({wanderRadius: 0}));
+        await live(1);
+        const alice = await joinPerson("Alice", "an");
+        await moveTo(alice, inFrontOfEntrance(FIRST_HUB_ID, 6));
+        await live(10);
+        shown.length = 0;
+        const hearsAt = async (off: number): Promise<boolean> => {
+            const before = claude.requests.length;
+            await turnOff(alice, home, off);
+            await talk(alice, "Mira, hello?");
+            await live(ANSWER_SECONDS);
+            // Cleared, so that she doesn't hear it as they turn (see hearLateLines).
+            await talk(alice, "");
+            return claude.requests.length > before;
+        };
+        // As a phone held upright has it, and as a wide window.
+        for (const degrees of [Math.round(MAX_VIEW_DEGREES / 3), MAX_VIEW_DEGREES])
+        {
+            await tellView(alice, degrees);
+            expect(await hearsAt(degrees + 2), `past ${degrees}`).toBe(false);
+            expect(await hearsAt(degrees - 2), `within ${degrees}`).toBe(true);
+            await live(Math.ceil(bubbleSecondsOf("Happy to help!")));
+        }
+        await tellView(alice, 180);
+        expect(await hearsAt(MAX_VIEW_DEGREES + 2)).toBe(false);
+        expect(saidBy(mira)).toHaveLength(2);
     });
 
     it("hears, of what someone said that no helper heard, only what is still up as they come near, and that once",
@@ -1790,9 +1881,7 @@ describe("helpers", () => {
 
         for (const name of ["Mira", "Bo"])
         {
-            const turned = AgentToolUtil.face(agent, {person: name});
-            await live(2);
-            expect(await turned).toMatchObject({outcome: "arrived"});
+            await faceGuide(agent, name);
             expect(await AgentToolUtil.say(agent, `hello, ${name == "Mira" ? "what is this place" : "who are you"}?`))
                 .toMatchObject({heardBy: name});
             await live(8);
@@ -2090,10 +2179,11 @@ describe("helpers", () => {
     });
 
     it("keeps to an agent's hourly limit, telling it so (not at every line), and renews it the next hour", async () => {
-        const mira = standNpc(FIRST_HUB_ID, "Mira");
+        const mira = standNpc(FIRST_HUB_ID, "Mira", undefined, 0, behaviorPrefs({wanderRadius: 0}));
         await live(1);
         const agent = await registerAndAttend("Endless-Agent");
         await live(10);
+        await faceGuide(agent, "Mira");
 
         // Each line is answered once the last answer has been up long enough to read.
         const perLine = Math.ceil(MIN_BUBBLE_MS / 1000) + 1;
@@ -2169,7 +2259,7 @@ describe("helpers", () => {
     });
 
     it("saves what it spent every so often, and the rest as it stops", async () => {
-        standNpc(FIRST_HUB_ID, "Mira");
+        standNpc(FIRST_HUB_ID, "Mira", undefined, 0, behaviorPrefs({wanderRadius: 0}));
         await live(1);
         const alice = await joinPerson("Alice", "an");
         await live(6);
@@ -2296,6 +2386,7 @@ describe("helpers", () => {
         // side of the way to where Alice will be.
         const bob = await joinPerson("Bob", "an");
         await walkIn(bob, 6, -4);
+        await turnToward(bob, home);
         await live(6);
         await talk(bob, "hello!");
         await live(6);
@@ -2314,7 +2405,9 @@ describe("helpers", () => {
         expect(across(met, her)).toBeLessThan(across(home, her));
     });
 
-    it("never steps up closer than a few steps to anyone in its way", async () => {
+    // (She has it in view with him, between them, not right in front of her.)
+    it.skipIf(FACED_PLAYER_DEGREES >= VIEW_DEGREES - 2)("never steps up closer than a few steps to anyone in its way",
+        async () => {
         const home = inFrontOfEntrance(FIRST_HUB_ID, 4);
         const mira = standNpc(FIRST_HUB_ID, "Mira", home, 0, behaviorPrefs({wanderRadius: 8}));
         await live(1);
@@ -2325,8 +2418,7 @@ describe("helpers", () => {
         await moveTo(bob, inFrontOfEntrance(FIRST_HUB_ID, 9));
         await live(6);
 
-        // Turned away from him, or her line would be for him (see FacedPlayerUtil).
-        await turnAwayFrom(alice, home);
+        await turnFrom(alice, bob, home);
         await talk(alice, "over here!");
         const walked: Vec3[] = [];
         for (let i = 0; i < 10; ++i)
@@ -2417,6 +2509,8 @@ describe("helpers", () => {
         const bob = await joinPerson("Bob", "an");
         await walkIn(alice, 6, 2);
         await walkIn(bob, 6, -2);
+        for (const person of [alice, bob])
+            await turnToward(person, helperIn(FIRST_HUB_ID, mira).at);
         await live(1);
         await liveUntilRead(mira);
         const toAlice = LONG_HELLO;
@@ -2521,8 +2615,8 @@ describe("helpers", () => {
         let answered = () => {};
         claude.thinking = new Promise(resolve => { answered = resolve; });
         shown.length = 0;
-        // Turned away from the agent, who has walked in ahead of her, or her line would be for it (see FacedPlayerUtil).
-        await turnAwayFrom(alice, inFrontOfEntrance(FIRST_HUB_ID, 3));
+        // Turned from the agent, who has walked in ahead of her.
+        await turnFrom(alice, looker, helperIn(FIRST_HUB_ID, mira).at);
         await talk(alice, "hi Mira, what is this place?");
         await live(ANSWER_SECONDS);
         expect(thinkingOf(mira)).toEqual([true]);
@@ -2631,6 +2725,7 @@ describe("helpers", () => {
         await live(1);
         const alice = await joinPerson("Alice", "an");
         await walkIn(alice, 6, 2);
+        await turnToward(alice, helperIn(FIRST_HUB_ID, mira).at);
         await live(1);
         await liveUntilRead(mira);
         const answer = LONG_HELLO;
@@ -3039,7 +3134,9 @@ describe("helpers", () => {
             const bo = standNpc(FIRST_HUB_ID, "Bo", inFrontOfEntrance(FIRST_HUB_ID, 18));
             await live(1);
             const alice = await joinPerson("Alice");
+            await walkIn(alice, 8);
             await liveUntilQuiet(FIRST_HUB_ID, mira, bo);
+            await turnToward(alice, helperIn(FIRST_HUB_ID, mira).at);
 
             const written = "Jazz, nice! I'll remember that.\nNOTE G+ Loves jazz\nNOTE Y+ Drives a bus";
             claude.answers.push(written);
@@ -3065,10 +3162,10 @@ describe("helpers", () => {
             // Its reply before is shown to it as it wrote it.
             expect(second.messages[1]).toEqual({role: "assistant", content: written});
 
-            // Another helper, called from afar with nobody in front of her, is told what all share of her, and nothing
-            // of what Mira keeps herself.
+            // Another helper, called from afar on her other side, is told what all share of her, and nothing of what
+            // Mira keeps herself.
             claude.answers.push("A little!\nNOTE none");
-            await turnAwayFrom(alice, helperIn(FIRST_HUB_ID, mira).at);
+            await turnToward(alice, helperIn(FIRST_HUB_ID, bo).at);
             await talk(alice, "Bo, do you know me?");
             await liveUntilSaid(bo, "A little!");
             const third = claude.requests[2].body;
@@ -3116,8 +3213,8 @@ describe("helpers", () => {
             const home = {...helperIn(FIRST_HUB_ID, mira).at};
             const seenByAgent = () => (AgentToolUtil.look(agent) as any).people.find((person: any) => person.name == "Mira");
             expect(seenByAgent().doing).toBeUndefined();
-            // Turned away from the agent, who has walked in ahead of her, or her lines would be for it (see FacedPlayerUtil).
-            await turnAwayFrom(alice, inFrontOfEntrance(FIRST_HUB_ID, 3));
+            // Turned from the agent, who has walked in ahead of her.
+            await turnFrom(alice, agent, home);
 
             claude.write = body => `Come and see!\nDO GO ${numberOf(aboutIn(body), "Welcome")} | Here it is.\nNOTE none`;
             await talk(alice, "Mira, is there a sign here?");
@@ -3556,39 +3653,52 @@ describe("helpers", () => {
 
         // (The helper named from afar stands this far past the speaker's earshot, inside the room.)
         it.skipIf(4 + HEARING_DISTANCE + 3 > MAX_ROOM_Z)("has one listener answer a line, helper or pet: whoever the "
-            + "speaker faces, whichever other it names, and only with nobody in front of them the one it names",
+            + "speaker faces, whichever other it names, and nobody out of their view, however near or named",
             async () => {
             const alice = await joinPerson("Alice");
-            const miraFloor = inFrontOfEntrance(FIRST_HUB_ID, 6, -2);
-            const petFloor = inFrontOfEntrance(FIRST_HUB_ID, 6, 2);
-            standNpc(FIRST_HUB_ID, "Mira", miraFloor);
-            standNpc(FIRST_HUB_ID, "Bo", inFrontOfEntrance(FIRST_HUB_ID, 4 + HEARING_DISTANCE + 3), 0,
-                behaviorPrefs({wanderRadius: 0}));
             await walkIn(alice, 4);
+            // One close by to each side of her, and a helper far ahead: only one of them in her view at a time.
+            const close = Math.min(HEARING_DISTANCE, PET_HEARING_DISTANCE) / 2;
+            const miraFloor = inFrontOfEntrance(FIRST_HUB_ID, 4, -close);
+            const petFloor = inFrontOfEntrance(FIRST_HUB_ID, 4, close);
+            const boFloor = inFrontOfEntrance(FIRST_HUB_ID, 4 + HEARING_DISTANCE + 3);
+            const still = behaviorPrefs({wanderRadius: 0});
+            const mira = standNpc(FIRST_HUB_ID, "Mira", miraFloor, 0, still);
+            const bo = standNpc(FIRST_HUB_ID, "Bo", boFloor, 0, still);
             standPet(alice, "petAAAA1", "Rex", petFloor);
             // Greeted and settled.
             await live(8);
             shown.length = 0;
-            const answeredBy = async (line: string): Promise<string> => {
+            // Who answers a line, if anyone.
+            const answeredBy = async (line: string): Promise<string | undefined> => {
                 const before = claude.requests.length;
                 await talk(alice, line);
                 await live(ANSWER_SECONDS + 1);
-                expect(claude.requests).toHaveLength(before + 1);
-                return namedIn(claude.requests[before].body);
+                expect(claude.requests.length - before, line).toBeLessThanOrEqual(1);
+                return (claude.requests.length > before) ? namedIn(claude.requests[before].body) : undefined;
             };
 
-            // Whoever they face answers, though their line names the pet off to their side, or a helper far off.
+            // Whoever they face answers, though their line names the pet behind them, or a helper far off.
             await turnToward(alice, miraFloor);
             expect(await answeredBy("what is this place?")).toBe("Mira");
             expect(await answeredBy("hello rex")).toBe("Mira");
             await turnToward(alice, petFloor);
             expect(await answeredBy("and what are you?")).toBe("Rex");
             expect(await answeredBy("Mira, do you know Bo?")).toBe("Rex");
-            // With nobody in front of them, a name carries their line past the helper in their earshot.
-            await turnToward(alice, inFrontOfEntrance(FIRST_HUB_ID, 0));
+            // With nobody in their view but one far off, those close by hear nothing, their names included, and its name
+            // carries their line to it.
+            await turnToward(alice, boFloor);
+            for (const line of ["hello?", "hello Mira", "hello Rex"])
+                expect(await answeredBy(line), line).toBeUndefined();
             expect(await answeredBy("Bo, hello")).toBe("Bo");
-            // (The pet answered the lines said facing it, and no other.)
+            // With nobody in their view at all, nobody answers, whoever they name.
+            await turnOff(alice, boFloor, 180);
+            for (const line of ["Bo, hello?", "Mira, hello?", "Rex, hello?", "helper!"])
+                expect(await answeredBy(line), line).toBeUndefined();
+            // (The pet was told of the two lines it answered, and of no other; nor was a helper shown thinking of one.)
             expect(toldOf("petAAAA1").filter(told => told.text.length > 0)).toHaveLength(2);
+            expect(toldOf("petAAAA1").filter(told => told.text.length == 0)).toHaveLength(2);
+            expect([mira, bo].map(helper => thinkingOf(helper).filter(thinking => thinking).length)).toEqual([2, 1]);
         });
 
         // (Mira stands halfway to whoever Alice faces, in earshot, and he then walks off within the room.)
@@ -3756,9 +3866,9 @@ describe("helpers", () => {
         // (Its stop past the edge of their view lies this far inside the slack, and whoever stands as good as faced beside
         // it this far inside the tie and their view, in whole degrees as facings are told.)
         it.skipIf(WAITING_VIEW_SLACK < 4 || FACING_TIE_DEGREES < 4 || FACING_TIE_DEGREES / 2 + 2 > VIEW_DEGREES)("has the "
-            + "pet that stands waiting on someone typing a line be the one it is for a little past the edge of their "
-            + "view, and beside another as good as faced, however near, while it still hears them; whoever comes to "
-            + "stand in front of them takes it", async () => {
+            + "pet that stands waiting on someone typing a line be the one it is for beside another as good as faced, "
+            + "however near, while it still hears them, and wait on a little past the edge of their view, where it hears "
+            + "them no longer; whoever comes to stand in front of them takes it", async () => {
             const alice = await joinPerson("Alice");
             const bob = await joinPerson("Bob");
             await walkIn(alice, 4, OWNER_BESIDE);
@@ -3792,13 +3902,16 @@ describe("helpers", () => {
                 PetBodyUtil.getStandingPos(floor));
             const pastTheEdge = VIEW_DEGREES + WAITING_VIEW_SLACK / 2;
 
-            // As they type to Rex, it comes to a stop a little past the edge of their view: with nobody in front of
-            // them, their line is for it still.
+            // As they type to Rex, it comes to a stop a little past the edge of their view: it waits on them there, and
+            // hears nothing of their line.
             await setTyping(bob, true);
             put("petAAAA1", offBob(0.6, -pastTheEdge));
             await live(2);
             expect(lastToldTyping()).toBe("petAAAA1");
-            expect(await answeredBy("hello")).toBe("Rex");
+            await sayTyped(bob, "hello");
+            await live(PET_ANSWER_SECONDS);
+            expect(toldOf("petAAAA1")).toEqual([]);
+            expect(claude.requests).toHaveLength(0);
 
             // Waiting right in front of them, it keeps their line when Max comes to stand as good as faced, and nearer.
             put("petAAAA1", rexFloor);
@@ -3965,8 +4078,9 @@ describe("helpers", () => {
             expect(stateOf()).toMatchObject({action: PetActionEnumMap.Chat, targetId: playerOf(alice.user.id).objectId});
         });
 
-        // (The way she turns lies this far past the edge, in whole degrees as facings are told.)
-        it.skipIf(VIEW_DEGREES + WAITING_VIEW_SLACK + 4 > 180
+        // (The way she turns lies this far past the edge of the widest view, in whole degrees as facings are told.)
+        const TURNED_AWAY_DEGREES = Math.max(VIEW_DEGREES, MAX_VIEW_DEGREES) + WAITING_VIEW_SLACK + 4;
+        it.skipIf(TURNED_AWAY_DEGREES > 180
             || 6 + PET_HEARING_DISTANCE + PET_WAITING_HEARING_SLACK + 2 > MAX_ROOM_Z)("has a pet the room keeps that "
             + "stands turned to whoever types it a line go back to what it was at at its next step once they turn away, "
             + "another player stands in front of them, or they walk off, though they type on", async () => {
@@ -3995,8 +4109,7 @@ describe("helpers", () => {
 
             // Turned away from it.
             const {pos} = playerOf(alice.user.id).transform;
-            const away = NpcFacingUtil.getDir(degreesToward(pos, feet()) + VIEW_DEGREES + WAITING_VIEW_SLACK + 4);
-            await turnToward(alice, {x: pos.x + 3 * away.x, y: feet().y, z: pos.z + 3 * away.z});
+            await turnOff(alice, feet(), TURNED_AWAY_DEGREES);
             step();
             expect(turnedToHer()).toBe(false);
             // Nor is it told again that she types to it.

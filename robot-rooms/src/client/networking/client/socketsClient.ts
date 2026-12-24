@@ -37,6 +37,7 @@ import MoveVoxelBlockSignal from "../../../shared/voxel/types/update/moveVoxelBl
 import UserCommandSignal from "../../../shared/user/types/userCommandSignal";
 import UserInputSignal from "../../../shared/user/types/userInputSignal";
 import FrameRateReportSignal from "../../../shared/user/types/frameRateReportSignal";
+import UserViewSignal from "../../../shared/user/types/userViewSignal";
 import HoldObjectSignal from "../../../shared/object/types/holdObjectSignal";
 import RoomTexturePackChangedSignal from "../../../shared/room/types/roomTexturePackChangedSignal";
 import RoomPrefsChangedSignal from "../../../shared/room/types/roomPrefsChangedSignal";
@@ -50,6 +51,7 @@ import PlayerShapeUnlockUtil from "../../inventory/util/playerShapeUnlockUtil";
 import ErrorUtil from "../../../shared/system/util/errorUtil";
 import { HEALTH_ROUTE_PATH } from "../../../shared/system/sharedConstants";
 import { SOCKET_RECONNECTION_DELAY_MAX_MS, SOCKET_RECONNECTION_DELAY_MS } from "../../system/clientConstants";
+import PageLeaveUtil from "../../system/util/pageLeaveUtil";
 import ServerClockUtil from "../../system/util/serverClockUtil";
 import VersionSyncUtil from "../../system/util/versionSyncUtil";
 import RoomEditorUtil from "../../singlePlayer/util/roomEditorUtil";
@@ -180,9 +182,9 @@ const SocketsClient =
             hasConnectedBefore = true;
         });
 
-        socket.on("forceRedirect", (url: string) => {
+        socket.on("forceRedirect", (url: string, noReturn: boolean) => {
             if (!worksWithoutServer())
-                window.location.href = url;
+                PageLeaveUtil.followRedirect(url, noReturn);
         });
 
         // The server is overwriting the room with its users still in it (see
@@ -214,12 +216,12 @@ const SocketsClient =
             pollServerAndReload();
         });
 
-        socket.on("connect_error", (err) => {
+        socket.on("connect_error", (err: Error & {data?: {noReturn?: boolean}}) => {
             console.error("SocketIO connection error");
             console.error(`Error message: ${err.message}`);
             console.error(`Error data:`, err);
             if (err.message.startsWith("http") && !worksWithoutServer())
-                (window as any).location.href = err.message;
+                PageLeaveUtil.followRedirect(err.message, err.data?.noReturn === true);
         });
 
         socket.on("signalBatch", (buffer: ArrayBuffer) => receiveSignalBatch(() => new Uint8Array(buffer)));
@@ -254,6 +256,7 @@ const SocketsClient =
     emitUserCommandSignal: (params: UserCommandSignal) => emitWhenReady("userCommandSignal", params),
     emitUserInputSignal: (params: UserInputSignal) => emitWhenReady("userInputSignal", params),
     emitFrameRateReportSignal: (params: FrameRateReportSignal) => emitWhenReady("frameRateReportSignal", params),
+    emitUserViewSignal: (params: UserViewSignal) => emitWhenReady("userViewSignal", params),
     emitHoldObjectSignal: (params: HoldObjectSignal) => emitWhenReady("holdObjectSignal", params),
     emitBuyItemSignal: (params: BuyItemSignal) => emitWhenReady("buyItemSignal", params),
     emitRentHomeSignal: (params: RentHomeSignal) => emitWhenReady("rentHomeSignal", params),

@@ -4,6 +4,8 @@ Reference: @src/shared/object/types/objectTypeConfig/petObjectTypeConfig.ts , @s
 
 A small robot a user buys, names and gives a nature, which then lives a life of its own beside them: it wanders, talks, sleeps, takes fright, fights, runs down, and in the end dies.
 
+Its main rules, as plain statements with the numbers that are tuned, are outlined in `@src/logic/pet.md`, which changes with the code; this page says where the code is.
+
 ## Three object types
 | Type | What | Kept by | Played by |
 |---|---|---|---|
@@ -55,10 +57,11 @@ a talk with someone > panic > attack > flight > going to whoever said its name >
 - A browser's word of its pets is paid from a budget of its own, apart from edits (see `USER_BUDGETS`).
 
 ## Talking with people
-- **A line is for one listener**, a helper or a pet (`HelperBehaviorUtil`, `PetListenerUtil`): of those in front of the speaker, in their earshot and their view, the one most directly faced, whichever other it names; among several as good as faced, the pet waiting on its typist, else the nearest. Only with nobody in front is it for the one it names. The browser picks by the same rule, to show who is thinking at once (`HelperThinkingUtil`).
+- **A line is for one listener**, a helper or a pet (`HelperBehaviorUtil`, `PetListenerUtil`), and never one out of the speaker's view, however near or named. Of those in earshot, it is for the one most directly faced, whichever other it names; among several as good as faced, the pet waiting on its typist, else the nearest. Only with nobody in earshot is it for the one it names. The browser picks by the same rule (`ChatListenerUtil`), to show who is thinking at once (`HelperThinkingUtil`) and to know whose answer the user awaits.
+- **The speaker's view** is as wide to each side as their page shows the room, which the shape of its window decides (`GraphicsManager`): the page tells the server (`UserViewSignal`). An agent's is `VIEW_DEGREES`.
 - **Said to another player, it is for no helper or pet** (`FacedPlayerUtil`): while the speaker faces a player close in front of them, who isn't editing, reading or away, none answers what they say, then or later, comes at its name, or waits on them as they type, however near or directly faced.
 - **A pet hears** whoever speaks near it on its floor while facing it, whatever it is at; dead or out of battery, nothing. Named in a line that isn't for it, it goes to the speaker instead.
-- **While a line is typed**, the pet it would be for stands waiting on its typist: the server tells whoever plays it. It still hears them a little farther off and a little past the edge of their view.
+- **While a line is typed**, the pet it would be for stands waiting on its typist: the server tells whoever plays it. It still hears them a little farther off, and waits on a little past the edge of their view, where it hears them no longer.
 - **The server** (`PetChatUtil`) tells whoever plays the pet that it was spoken to, then what it answers: `PetPlayUtil` for a pet it plays itself, else the owner's browser alone (`PetChatSignal`).
 - **Until its answer has been read**, nothing takes the pet from the talk, and the room sees it thinking, as a helper is.
 - **The answer is Claude's**, asked for as a helper's is: the same model, daily budget and hourly limit per speaker (see [agents.md](../networking/agents.md#helpers)). With none to be had, it says a fixed word or two.

@@ -62,8 +62,8 @@ An admin closes the game to everyone but admins with the debug command `shutdown
 ## Kicking out and the blacklist
 An admin kicks a user out of the game from their character, selected in edit mode (`KickOutUtil`), and keeps the blacklist of users who can't come back, by their names (`BlacklistUtil`).
 
-- **Asked about wherever the shutdown is**, and before it: whoever is kept out is sent to the kicked-out page (`views/page/dynamic/kickedOut.ejs`), an API call of theirs is refused, and every tool tells an agent so.
-- **Kicked out alone**, a user is free to come back: a person by opening the game anew once the page has been shown to them (until then, their old page reconnecting or reloading gets them no further), an agent after a while. Going back from that page, or reloading, doesn't count as opening the game: the game's page sends such a visit to the kicked-out page again.
+- **Asked about wherever the shutdown is**, and before it: whoever is kept out is sent to the error page of any failed connection, which doesn't say that an admin is behind it, an API call of theirs is refused, and every tool tells an agent so.
+- **Kicked out alone**, a user is free to come back: a person by opening the game anew (the page they were kicked out of is never let in again, however it reconnects), an agent after a while. Going back from the error page doesn't count as opening the game: the client notes where it was sent as it leaves (`PageLeaveUtil`), and the game's page sends such a visit there again.
 - **Blacklisted**, a user in the game is kicked out at once, and kept out until an admin takes them off the list. No admin is ever put on it, and a user made an admin since is let in whatever it says.
 - **The list is of accounts**, stored as one document apart from their rows, so it still holds a guest whose row has been cleaned up. A browser that has lost its cookie comes as a new guest, whom it doesn't know.
 - **It outlasts the process** as the shutdown does: held in memory, stored in Firestore, and read before the server listens.

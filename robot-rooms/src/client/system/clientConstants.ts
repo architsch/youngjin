@@ -5,6 +5,10 @@ import { MINUTE_IN_MS } from "../../shared/system/sharedConstants";
 // The camera's field of view, top to bottom, in degrees.
 export const CAMERA_FOV_DEGREES = 60;
 
+// How far past the side of the view someone's middle may be, in degrees, for them to count as in it still, one side of
+// their body showing (see viewDegreesObservable).
+export const VIEW_EDGE_DEGREES = 5;
+
 // The most frames a second a room is played and drawn at, on a screen that shows more (see FrameRateCapUtil).
 export const MAX_FRAMES_PER_SECOND = 60;
 

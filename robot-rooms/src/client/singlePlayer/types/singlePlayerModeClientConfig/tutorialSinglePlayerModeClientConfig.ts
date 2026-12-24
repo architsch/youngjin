@@ -359,8 +359,8 @@ const TutorialSinglePlayerModeClientConfig: SinglePlayerModeClientConfig =
                 startDelay: 0,
                 actionsOnStart: [
                     {type: "ui_headline", text: () => "This is your receptionist.<br>Type your message to say \"Hello\"."},
-                    {type: "ui_arrow", targetElementId: () => "chatTextInput", arrowBias: "center"},
-                    {type: "ui_outline_rect", targetElementId: () => "chatTextInput"},
+                    {type: "ui_arrow", targetElementId: () => "chatField", arrowBias: "center"},
+                    {type: "ui_outline_rect", targetElementId: () => "chatField"},
                     {type: "feature_flag", flag: FeatureFlag.HideChatInput, enable: false},
                     {type: "feature_flag", flag: FeatureFlag.UseFallbackChatMessage, enable: true},
                 ],

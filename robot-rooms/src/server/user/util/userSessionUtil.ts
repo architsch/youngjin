@@ -40,7 +40,7 @@ const UserSessionUtil =
         }
         if (!KickOutUtil.admits(ctx.user.id, ctx.user.userType))
         {
-            ctx.disconnect(KickOutUtil.getPageURL());
+            ctx.disconnect(KickOutUtil.getPageURL(), true);
             return false;
         }
         if (!MaintenanceUtil.admits(ctx.user))

@@ -48,7 +48,7 @@ import PlayerGameObject from "../../../src/client/object/types/gameObject/player
 import HelperThinkingUtil from "../../../src/client/object/util/helperThinkingUtil";
 import { dollarsInFlightObservable, inventoryGainObservable, loginRewardStageObservable, objectCollectedObservable,
     inventoryObservable, objectEditObservable, objectPlacedObservable, objectSelectionObservable, roomChangedObservable,
-    screenCoachMarksObservable } from "../../../src/client/system/clientObservables";
+    screenCoachMarksObservable, viewDegreesObservable } from "../../../src/client/system/clientObservables";
 import type ObjectSelection from "../../../src/client/graphics/types/gizmo/objectSelection";
 import { CannonPhaseEnumMap } from "../../../src/shared/object/types/cannonPhase";
 import CannonStateUtil from "../../../src/shared/object/util/cannonStateUtil";
@@ -186,7 +186,7 @@ describe("a helper's moves in a browser", () => {
     });
 
     it("leave it where the browser guesses which helper will answer a line from, as the server picks it, or that none "
-        + "will while the user faces another player", () => {
+        + "will while the user faces another player, or has none in the view of their window", () => {
         // The user stands facing north, one helper at home ahead of them but shown off to their right, the other the
         // other way round.
         const me = {x: 10, y: 0, z: 20};
@@ -207,15 +207,32 @@ describe("a helper's moves in a browser", () => {
         }
         vi.spyOn(ClientObjectManager, "getObjectById").mockImplementation((objectId: string) => bodies[objectId]);
         // A player's transform points behind it (see PlayerController).
+        let turnedLeft = 0;
         vi.spyOn(ClientObjectManager, "getMyPlayer").mockReturnValue({
             params: new AddObjectSignal(ROOM_ID, user.id, user.userName, ObjectTypeConfigMap.getIndexByType("Player"),
                 "me", transformTo(me), {}),
             position: new THREE.Vector3(me.x, me.y + 0.5 * PLAYER_HEIGHT, me.z),
-            direction: new THREE.Vector3(0, 0, 1),
+            get direction() {
+                return new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(turnedLeft));
+            },
         } as unknown as GameObject);
 
         HelperThinkingUtil.expectAnswerTo("hello?");
         expect(thinking).toEqual(["right-at-home"]);
+
+        // Turned so far to the left, away from both.
+        const toldView = viewDegreesObservable.peek();
+        turnedLeft = 40;
+        for (const [view, thinks] of [[turnedLeft - 2, false], [turnedLeft + 2, true]] as [number, boolean][])
+        {
+            thinking.length = 0;
+            viewDegreesObservable.set(view);
+            HelperThinkingUtil.expectAnswerTo("hello?");
+            expect(thinking, `${view}`).toEqual(thinks ? ["right-at-home"] : []);
+        }
+        viewDegreesObservable.set(toldView);
+        turnedLeft = 0;
+        thinking.length = 0;
 
         const standing = (z: number) => new ObjectTransform({x: me.x, y: 0.5 * PLAYER_HEIGHT, z}, {x: 0, y: 0, z: 1},
             {x: 1, y: 1, z: 1});
@@ -225,7 +242,7 @@ describe("a helper's moves in a browser", () => {
                 ObjectTypeConfigMap.getIndexByType("Player"), objectId, standing(z), {});
         }
         HelperThinkingUtil.expectAnswerTo("hello?");
-        expect(thinking).toEqual(["right-at-home"]);
+        expect(thinking).toEqual([]);
     });
 });
 

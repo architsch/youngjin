@@ -9,8 +9,8 @@ let numHolds = 0;
 
 // Holds the whole screen from the user, and shows nothing of it, while something under way is not to be interfered with:
 // a purchase awaiting its answer (see PurchaseWaitUtil), and then the burst of what it unlocked (see UnlockBurstUtil).
-// Installed before anything else listens, so that a held event is stopped at the window as it sets out, before it reaches
-// anything. A key still does what the browser does with it (a reload, say), but nothing here, and Escape not even that.
+// Installed before anything that acts on an event listens, so that a held one is stopped at the window as it sets out. A
+// key still does what the browser does with it (a reload, say), but nothing here, and Escape not even that.
 const ScreenInputBlockUtil =
 {
     install: (): void =>

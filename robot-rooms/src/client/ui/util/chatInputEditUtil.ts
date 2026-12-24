@@ -5,17 +5,35 @@ import MessageLinkUtil from "../../../shared/object/util/messageLinkUtil";
 const CHIP_CLASS_NAMES = "inline-block align-middle h-6 leading-6 px-1.5 mx-0.5 rounded-md text-sm font-semibold "
     + "text-white bg-gray-600 select-none";
 
+// A line this near its end shows it: the browser brings a caret there into view, but not the margin after it.
+const END_SLACK_PX = 10;
+
 // Editing the chat input (see ChatTextInput): a line of text in which each web address becomes a chip, the link the
 // message carries (see MessageLinkUtil), which the caret steps over and Backspace takes away whole.
 const ChatInputEditUtil =
 {
     chipClassNames: CHIP_CLASS_NAMES,
-    // Shows a message in the editor, its links as chips and its pictures as written, to edit as text.
+    // Shows a message in the editor, its links as chips and its pictures as written, to edit as text: its end, where words
+    // spoken into it come (see ChatVoiceUtil), whether or not it has the keyboard.
     show: (editor: HTMLElement, message: string): void =>
     {
         editor.replaceChildren(...MessageLinkUtil.parse(message).map(segment => (segment.kind == "link")
             ? createChip(segment.href, segment.label)
             : document.createTextNode((segment.kind == "text") ? segment.text : MessageLinkUtil.format([segment]))));
+        scrollToEnd(editor);
+    },
+    // Keeps the end of the editor's line in view, where it is, as the editor narrows: a button coming beside it, a phone
+    // turned. Returns what ends that.
+    keepEndInView: (editor: HTMLElement): (() => void) =>
+    {
+        let width = editor.clientWidth;
+        const observer = new ResizeObserver(() => {
+            if (editor.scrollLeft + width >= editor.scrollWidth - END_SLACK_PX)
+                scrollToEnd(editor);
+            width = editor.clientWidth;
+        });
+        observer.observe(editor);
+        return () => observer.disconnect();
     },
     // The message the editor holds: its text, and each chip as its link.
     read: (editor: HTMLElement): string =>
@@ -114,12 +132,14 @@ const ChatInputEditUtil =
         if (last != null)
             placeCaretAfter(last);
     },
-    // The caret after all the editor holds, as typing on from a line drawn anew needs it.
+    // The caret after all the editor holds, and in view, as typing on from a line drawn anew needs it.
     placeCaretAtEnd: (editor: HTMLElement): void =>
     {
         const last = editor.lastChild;
-        if (last != null)
-            placeCaretAfter(last);
+        if (last == null)
+            return;
+        placeCaretAfter(last);
+        scrollToEnd(editor);
     },
     // Text typed at the caret, as a paste puts it there.
     insertText: (editor: HTMLElement, text: string): void =>
@@ -180,6 +200,11 @@ function getSibling(node: Node, before: boolean): Node | null
     while (sibling instanceof Text && sibling.length == 0)
         sibling = before ? sibling.previousSibling : sibling.nextSibling;
     return sibling;
+}
+
+function scrollToEnd(editor: HTMLElement): void
+{
+    editor.scrollLeft = editor.scrollWidth;
 }
 
 function placeCaretAfter(node: Node): void

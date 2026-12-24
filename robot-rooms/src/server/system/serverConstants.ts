@@ -78,9 +78,7 @@ export const MAINTENANCE_HOLD_MS = 25000;
 export const IDLE_DEPARTURE_MS = HOUR_IN_MS;
 export const IDLE_DEPARTURE_ROUTE_PATH = "idle";
 
-// The page that tells a browser its user was kicked out by an admin, and how long an agent kicked out has to stay away
-// (see KickOutUtil).
-export const KICKED_OUT_ROUTE_PATH = "kicked-out";
+// How long an agent kicked out by an admin has to stay away (see KickOutUtil).
 export const AGENT_KICKED_OUT_MS = 10 * MINUTE_IN_MS;
 
 // A signal batch at least this long is sent deflated (see SocketUserContext); a shorter one gains too

@@ -487,7 +487,7 @@ describe("FTUE coach marks timed from landing (client)", () => {
             enterRoom(RoomTypeEnumMap.Hub);
             expect(enterKeyMarks()).toEqual([]);
             beginLine();
-            expect(enterKeyMarks().map(mark => mark.targetElementId)).toEqual(["chatTextInput"]);
+            expect(enterKeyMarks().map(mark => mark.targetElementId)).toEqual(["chatField"]);
 
             vi.advanceTimersByTime(ENTER_KEY_COACH_MARK_DURATION_MS - 1);
             expect(enterKeyMarks().length).toBe(1);

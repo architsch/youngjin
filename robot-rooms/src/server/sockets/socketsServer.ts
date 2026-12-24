@@ -244,21 +244,21 @@ const SocketsServer =
         if (ctx == undefined)
             return false;
         KickOutUtil.note(ctx);
-        sendOut(ctx, KickOutUtil.getPageURL());
+        sendOut(ctx, KickOutUtil.getPageURL(), true);
         return true;
     },
 }
 
 // Ends a visit as the server's own doing, saved as any departure is: an agent leaves (a later request brings it back), a
-// held seat is let go, and a browser is sent to pageURL.
-function sendOut(ctx: UserContext, pageURL: string): void
+// held seat is let go, and a browser is sent to pageURL (see UserContext.disconnect).
+function sendOut(ctx: UserContext, pageURL: string, noReturn: boolean = false): void
 {
     if (ctx instanceof AgentUserContext)
         void AgentPresenceUtil.leave(ctx);
     else if (SeatHoldUtil.isHeld(ctx.user.id))
         void UserSessionUtil.release(ctx);
     else
-        ctx.disconnect(pageURL);
+        ctx.disconnect(pageURL, noReturn);
 }
 
 function makeAuthMiddleware(passCondition: (user: User) => Boolean): SocketMiddleware
@@ -305,9 +305,9 @@ function makeAuthMiddleware(passCondition: (user: User) => Boolean): SocketMiddl
             }
 
             const dbUser = await DBUserUtil.findUserById(userId);
-            if (!KickOutUtil.admits(userId, dbUser?.userType))
+            if (!KickOutUtil.admits(userId, dbUser?.userType, socket.handshake.auth?.page))
             {
-                next(new Error(KickOutUtil.getPageURL()));
+                next(Object.assign(new Error(KickOutUtil.getPageURL()), {data: {noReturn: true}}));
                 return;
             }
             if (!dbUser)

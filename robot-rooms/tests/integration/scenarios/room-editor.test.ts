@@ -911,6 +911,23 @@ describe("a multiplayer room, where the connection matters as it did", () => {
         expect(window.location.href).toBe("http://static.test/error/auth-failure");
     });
 
+    it("isn't come back to where the server says so, sending it away or refusing it", async () => {
+        await putIn("hub");
+        const setItem = vi.fn();
+        Object.assign(window, {sessionStorage: {setItem}});
+        const refuse = (data?: object) =>
+            fire("connect_error", Object.assign(new Error("http://static.test/error/refused"), {data}));
+
+        fire("forceRedirect", "http://static.test/error/sent-away", false);
+        refuse();
+        expect(setItem).not.toHaveBeenCalled();
+
+        fire("forceRedirect", "http://static.test/error/sent-away", true);
+        refuse({noReturn: true});
+        expect(setItem.mock.calls.map(([, url]) => url))
+            .toEqual(["http://static.test/error/sent-away", "http://static.test/error/refused"]);
+    });
+
     // The last two leave the client waiting to reload for good, so nothing may come after them.
 
     it("is reloaded for a newer build", async () => {

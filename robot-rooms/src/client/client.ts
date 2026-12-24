@@ -11,7 +11,9 @@ import AwayDisconnectUtil from "./system/util/awayDisconnectUtil";
 import FirstRoomPreparationUtil from "./system/util/firstRoomPreparationUtil";
 import PlayerActivityUtil from "./object/util/playerActivityUtil";
 import UserInputReportUtil from "./system/util/userInputReportUtil";
+import UserViewReportUtil from "./system/util/userViewReportUtil";
 import FrameRateReportUtil from "./system/util/frameRateReportUtil";
+import EscapeKeyDebounceUtil from "./ui/util/escapeKeyDebounceUtil";
 import ScreenInputBlockUtil from "./ui/util/screenInputBlockUtil";
 import { ongoingClientProcessExists } from "./system/types/clientProcess";
 
@@ -36,7 +38,8 @@ else
 
 function start(): void
 {
-    // First, so that a hold of the screen comes before every other listener.
+    // First, so that these come before every other listener: an Escape pressed during a hold of the screen counts too.
+    EscapeKeyDebounceUtil.install();
     ScreenInputBlockUtil.install();
 
     // Automation surfaces for playtests and screen capture: one only reports, the other only arranges.
@@ -48,6 +51,7 @@ function start(): void
     AwayDisconnectUtil.install();
     PlayerActivityUtil.install();
     UserInputReportUtil.install();
+    UserViewReportUtil.install();
     FrameRateReportUtil.install();
     UIManager.load(env, App.getUser()); // Initialize the UI system.
     FirstRoomPreparationUtil.start();

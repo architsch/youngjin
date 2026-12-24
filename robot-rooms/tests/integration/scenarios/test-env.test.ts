@@ -153,6 +153,15 @@ function stand(userID: string, at: {x: number, z: number}): void
     PhysicsManager.setObjectTransform(player.roomID, player.objectId, player.transform, true);
 }
 
+// Turns someone's player where it stands to face a point of the floor: its transform points behind it.
+function turnToward(userID: string, at: {x: number, z: number}): void
+{
+    const {pos, dir} = harness.getPlayerObject(userID)!.transform;
+    const away = {x: pos.x - at.x, z: pos.z - at.z};
+    const length = Math.hypot(away.x, away.z);
+    Object.assign(dir, {x: away.x / length, y: 0, z: away.z / length});
+}
+
 function positionOf(userID: string): Vec3
 {
     return {...harness.getPlayerObject(userID)!.transform.pos};
@@ -882,14 +891,18 @@ describe("the fake players", () => {
         const [fake] = await bringIn();
         // A helper an admin stood there, which the server then plays.
         const room = ServerRoomManager.roomRuntimeMemories[HUB_ID].room;
+        const helperSpot = {x: SOMEONE_SPOT.x + 2, z: SOMEONE_SPOT.z};
         room.objectById["helperNpc"] = new AddObjectSignal(HUB_ID, "admin", "Admin", ObjectTypeConfigMap.getIndexByType("Npc"),
-            "helperNpc", new ObjectTransform({x: SOMEONE_SPOT.x + 2, y: 0, z: SOMEONE_SPOT.z}, {x: 0, y: 1, z: 0},
+            "helperNpc", new ObjectTransform({x: helperSpot.x, y: 0, z: helperSpot.z}, {x: 0, y: 1, z: 0},
                 {x: 1, y: 1, z: 1}),
             {[ObjectMetadataKeyEnumMap.Label]: new EncodableByteString("Mira"),
                 [ObjectMetadataKeyEnumMap.BehaviorPrefs]: new EncodableByteString(BehaviorPrefsUtil.encode(
                     {...BehaviorPrefsUtil.decode(""), personality: NpcPersonalityMap.read("guide")}))});
         await HelperAgentUtil.tick();
-        stand(fake.ctx.user.id, {x: SOMEONE_SPOT.x + 1, z: SOMEONE_SPOT.z + 1});
+        // Both face it, and neither the other, whom their line would then be for (see FacedPlayerUtil).
+        stand(fake.ctx.user.id, {x: SOMEONE_SPOT.x + 0.5, z: SOMEONE_SPOT.z + 1.5});
+        for (const userID of [someone.user.id, fake.ctx.user.id])
+            turnToward(userID, helperSpot);
         const heard = vi.spyOn(HelperBehaviorUtil, "hear");
 
         await say(someone, "Mira, hello");

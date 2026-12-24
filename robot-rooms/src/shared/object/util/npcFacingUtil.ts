@@ -1,10 +1,12 @@
 import Vec3 from "../../math/types/vec3";
 
-// Someone faces a helper or a pet within this many degrees across the floor of the way they face: about half the width
-// of a first-person view in a wide window (see GraphicsManager's camera).
+// Someone sees a helper or a pet no more than this many degrees across the floor off the way they face, unless their page
+// has told how wide its own view is (see UserViewSignal), which is never taken for wider than the most.
 export const VIEW_DEGREES = 45;
+export const MAX_VIEW_DEGREES = 60;
 // How much farther off that the one waiting on someone typing it a line may get before it stops waiting (see
-// HelperBehaviorUtil.pickWaitedOn): it neither flickers at the edge nor loses them as it comes to a stop.
+// HelperBehaviorUtil.pickWaitedOn), and the one whose answer someone awaits before its answer turns them to it no more
+// (see PlayerAnswerTurn): neither is lost at the edge, nor as it comes to a stop.
 export const WAITING_VIEW_SLACK = 15;
 
 // An NPC's Facing: which way across the floor a helper faces as the server plays it (see HelperAgentUtil), shown to its

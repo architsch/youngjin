@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
-import { gameModeObservable, graphicsContextRestoredObservable } from "../system/clientObservables";
+import { gameModeObservable, graphicsContextRestoredObservable,
+    viewDegreesObservable } from "../system/clientObservables";
 import { endClientProcess, ongoingClientProcessExists, tryStartClientProcess } from "../system/types/clientProcess";
 import { ATMOSPHERE_COLOR_PALETTE_NAME, LIGHT_COLOR_PALETTE_NAME, MAX_ROOM_X, MAX_ROOM_Y, MAX_ROOM_Z,
     MINUTE_IN_MS } from "../../shared/system/sharedConstants";
@@ -16,7 +17,8 @@ import AtmosphereMaterialUtil from "./util/atmosphereMaterialUtil";
 import ParticleMaterialUtil from "./particle/util/particleMaterialUtil";
 import { setEmissiveGlareOutlinesShown, setEmissiveShaderTime } from "./shaders/instancedEmissiveShader";
 import MirrorReflectionUtil from "./util/mirrorReflectionUtil";
-import { CAMERA_FOV_DEGREES, MIRRORED_LAYER } from "../system/clientConstants";
+import { CAMERA_FOV_DEGREES, MIRRORED_LAYER, VIEW_EDGE_DEGREES } from "../system/clientConstants";
+import { MAX_VIEW_DEGREES } from "../../shared/object/util/npcFacingUtil";
 
 const minAspectRatio = 0.6;
 const maxAspectRatio = 2;
@@ -568,6 +570,10 @@ function updateRenderSizes()
 
     camera.aspect = desiredAspectRatio;
     camera.updateProjectionMatrix();
+
+    const halfViewWidth = Math.atan(Math.tan(THREE.MathUtils.degToRad(0.5 * camera.fov)) * camera.aspect);
+    viewDegreesObservable.set(Math.min(MAX_VIEW_DEGREES,
+        Math.round(THREE.MathUtils.radToDeg(halfViewWidth)) + VIEW_EDGE_DEGREES));
 }
 
 export default GraphicsManager;

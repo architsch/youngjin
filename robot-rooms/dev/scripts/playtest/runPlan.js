@@ -192,7 +192,8 @@ async function runPlan(plan)
                         dismissed.push((await backdrop.first().innerText().catch(() => ""))
                             .replace(/\s+/g, " ").trim().substring(0, 120));
                         await page.keyboard.press("Escape");
-                        await sleep(400);
+                        // Longer than ESCAPE_KEY_DEBOUNCE_MS, within which the page ignores the next Escape.
+                        await sleep(700);
                     }
 
                     record.dismissed = dismissed;

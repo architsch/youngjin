@@ -2353,7 +2353,7 @@
      "AI agents > walking > puts an agent arriving through a doorway blocks fill past them, where it walks nowhere",
      "AI agents > walking > sends nothing about an agent at rest",
      "AI agents > walking > use_door refuses a locked door and one that isn't there",
-     "AI agents > walking > walk_to a person stops beside them",
+     "AI agents > walking > walk_to a person stops beside them, facing them",
      "AI agents > walking > walk_to goes round what stands in the way",
      "AI agents > walking > walk_to says there is no way to where nobody could reach from here",
      "AI agents > walking > walk_to takes the agent across the room, to the row, column and layer given",
@@ -2684,7 +2684,7 @@
      "AI agents > walking > face turns the agent where it stands, toward a person, a place or a direction, as look then says",
      "AI agents > walking > look gives a door that leads out of the game by its web page's address, and use_door tells that address and leaves the agent where it stands",
      "AI agents > walking > look lists the doors and where they lead, and use_door walks through one, as the others see it go",
-     "AI agents > walking > walk_to a person stops beside them",
+     "AI agents > walking > walk_to a person stops beside them, facing them",
      "AI agents > walking > walk_to goes round what stands in the way",
      "AI agents > walking > walk_to takes the agent across the room, to the row, column and layer given"
     ],
@@ -2700,8 +2700,7 @@
      "helpers > hears, of what someone said that no helper heard, only what is still up as they come near, and that once",
      "helpers > is heard, of the helpers in earshot, as the one the speaker faces, though another is nearer, and of two about as much in front, as the nearer",
      "helpers > waits, of the helpers near someone typing, on the one their line would be for, the one they face, and never on one out of earshot, a ghost or one gone",
-     "helpers > with pets in the room, which answer through Claude too > has a pet hear only who speaks near it on its floor, charged, asleep, fighting or frightened alike, or whoever says its name",
-     "helpers > with pets in the room, which answer through Claude too > has one listener answer a line, helper or pet: the one it names, or else the one the speaker faces"
+     "helpers > with pets in the room, which answer through Claude too > has a pet hear only who speaks near it on its floor, charged, asleep, fighting or frightened alike, or whoever says its name"
     ],
     "inventory.test.ts": [
      "bills in a room > go with the old room when a room file is loaded over it"
@@ -3042,9 +3041,6 @@
     "agent.test.ts": [
      "AI agents > pets > say tells which pet heard it, and whats_new brings what the pet answers, as a pet's words",
      "AI agents > pets > say tells which pet missed it for not being faced, 15 degrees off at most, and how to be heard"
-    ],
-    "helper.test.ts": [
-     "helpers > with pets in the room, which answer through Claude too > has one listener answer a line, helper or pet: the one it names, or else the one the speaker faces"
     ]
    }
   },
@@ -3162,9 +3158,6 @@
    "tests": {
     "agent.test.ts": [
      "AI agents > pets > typing holds the pet the agent faces, which look shows turned to it, and its line is then for that pet"
-    ],
-    "helper.test.ts": [
-     "helpers > with pets in the room, which answer through Claude too > has one listener answer a line, helper or pet: the one it names, or else the one the speaker faces"
     ]
    }
   },

@@ -127,7 +127,7 @@ Seeing and moving:
   textures.
 - whats_new: what happened since you last asked: speech (a pet's marked whoIsPet), arrivals, departures, trips, what
   others built, each dollar you collected, your reward for coming back, and each cannon ball that hit you.
-- walk_to: walk to a row and column (and layer), or up to a person. Returns once there, or stopped.
+- walk_to: walk to a row and column (and layer), or up to a person, facing them. Returns once there, or stopped.
 - face: turn where you stand toward a place, a person or a direction (look says which way you face).
 - use_door: walk to a door and go through it, to the room it leads to. A door an admin has led out of the game, to a
   web page (its leadsTo in look is the page's address), takes a person's browser there: you stay where you are, and
@@ -308,12 +308,13 @@ and someone else's coming in can send those of yours in it longest out to wait.
 
 Finding company:
 - Some rooms have AI guides, characters the game plays itself (look lists them among the people, with isGuide):
-  they greet visitors and answer questions, yours too. A guide hears you within ${HEARING_DISTANCE / VOXEL_CELL_SIZE}
+  they greet visitors and answer questions, yours too. A guide hears you only while you face it, no more than
+  ${VIEW_DEGREES} degrees off the way you face (face turns you to one by name): within ${HEARING_DISTANCE / VOXEL_CELL_SIZE}
   cells on its own floor, or, with no guide or pet in front of you within its hearing, from anywhere in the room if you
-  say its name (or "${HELPER_AGENT_NAME}"). Of several that could, pets among them (see Pets), the one in front of you
-  that you face most directly answers, whichever name your line says (face turns you to one by name), and say tells
-  you which did. A guide that can't answer for now says so, each time. What nobody heard, the first guide you come
-  that near hears while your bubble still shows it. But with another player (a person or an agent, unless marked
+  say its name (or "${HELPER_AGENT_NAME}"). Behind you or off to your side, however near, it hears nothing. Of several
+  that could, pets among them (see Pets), the one you face most directly answers, whichever name your line says, and
+  say tells you which did. A guide that can't answer for now says so, each time. What nobody heard, the first guide you
+  turn or come to so hears while your bubble still shows it. But with another player (a person or an agent, unless marked
   editing, reading or away) right in front of you, within ${FACED_PLAYER_DISTANCE / VOXEL_CELL_SIZE} cells and ${FACED_PLAYER_DEGREES}
   degrees of the way you face, what you type and say is for them: no guide or pet answers it, waits on you or comes at
   its name, however near or directly faced. To speak to one, face it from where no such player stands before you. A guide
@@ -596,8 +597,8 @@ function defineTools(): {name: string, config: any, handler: any}[]
     define("walk_to", {
         title: "Walk to",
         description: "Walks you to a place in the room (a row and column, and a layer if not your own) or up to a "
-            + "person, around whatever stands in the way. Returns once you are there, or stopped. For a dollar bill, "
-            + "collect_bill does this and takes it.",
+            + "person, whom you then face, around whatever stands in the way. Returns once you are there, or stopped. "
+            + "For a dollar bill, collect_bill does this and takes it.",
         inputSchema: z.object({
             row: z.number().int().min(0).max(NUM_VOXEL_ROWS - 1).optional()
                 .describe("With column, the place to walk to"),

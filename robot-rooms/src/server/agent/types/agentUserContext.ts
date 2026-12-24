@@ -1,6 +1,7 @@
 import User from "../../../shared/user/types/user";
 import EncodableData from "../../../shared/networking/types/encodableData";
 import { Inventory } from "../../../shared/inventory/types/inventory";
+import { VIEW_DEGREES } from "../../../shared/object/util/npcFacingUtil";
 import HomeRent from "../../object/types/homeRent";
 import UserContext from "../../sockets/types/userContext";
 import UserJoinHints from "../../sockets/types/userJoinHints";
@@ -23,6 +24,7 @@ export default class AgentUserContext implements UserContext
     homeRent: HomeRent | undefined;
     signalThrottleTimestamps: {[signalType: string]: number} = {};
     lastActedAt: number = Date.now();
+    viewDegrees: number = VIEW_DEGREES;
     readonly inbox: AgentInbox;
     // Its key's hash, by which its requests are known while it is present (see AgentPresenceUtil.findByKey), and which
     // a new key replaces at once (see AgentAccountUtil.replaceKey).

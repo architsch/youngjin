@@ -1,7 +1,8 @@
 import { ClipboardEvent, FormEvent, KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react";
-import { chatTextInputObservable, chatTypingObservable, chatVoiceObservable, numActiveInputElementsObservable }
-    from "../../../../system/clientObservables";
+import { chatFocusLostObservable, chatTextInputObservable, chatTypingObservable, chatVoiceObservable,
+    numActiveInputElementsObservable } from "../../../../system/clientObservables";
 import { OBJECT_MESSAGE_MAX_LENGTH } from "../../../../../shared/system/sharedConstants";
+import Button from "../../input/button";
 import ChatInputEditUtil from "../../../util/chatInputEditUtil";
 import ChatTypingUtil from "../../../util/chatTypingUtil";
 import ChatFocusUtil from "../../../util/chatFocusUtil";
@@ -31,6 +32,7 @@ export default function ChatTextInput({textInput, setTextInput}
     const [lit, setLit] = useState(chatTypingObservable.peek());
     const [voice, setVoice] = useState(chatVoiceObservable.peek());
     const [focused, setFocused] = useState(false);
+    const [focusLost, setFocusLost] = useState(chatFocusLostObservable.peek());
     // On a touch screen a focused field holds the keyboard up, which has a microphone of its own: room goes to typing.
     const voiceShown = voice != "unavailable" && (ChatFocusUtil.keepsFocus() || !focused);
     const listening = voice == "on";
@@ -38,9 +40,11 @@ export default function ChatTextInput({textInput, setTextInput}
     useEffect(() => {
         chatTypingObservable.addListener("ui.chatTextInput", setLit);
         chatVoiceObservable.addListener("ui.chatTextInput", setVoice);
+        chatFocusLostObservable.addListener("ui.chatTextInput", setFocusLost);
         return () => {
             chatTypingObservable.removeListener("ui.chatTextInput");
             chatVoiceObservable.removeListener("ui.chatTextInput");
+            chatFocusLostObservable.removeListener("ui.chatTextInput");
         };
     }, []);
 
@@ -48,8 +52,10 @@ export default function ChatTextInput({textInput, setTextInput}
         const editor = editorRef.current;
         if (!editor)
             return;
-        ChatFocusUtil.attach(editor);
+        ChatFocusUtil.attach(editor, () => setTextInput(""));
+        const stopKeepingEnd = ChatInputEditUtil.keepEndInView(editor);
         return () => {
+            stopKeepingEnd();
             ChatFocusUtil.detach(editor);
             // Released on unmount while focused (e.g. hidden as edit mode opens), as TextInput is.
             if (focusedRef.current)
@@ -152,21 +158,32 @@ export default function ChatTextInput({textInput, setTextInput}
         };
     }, []);
 
-    // min-w-0 removes the default intrinsic width, so the field (not the Send button) shrinks on phones. It is one line,
-    // scrolled to the caret, selectable inside #uiRoot's select-none layer, and clear of its microphone.
-    return <div className="relative flex-4 min-w-0 m-1">
+    // min-w-0 removes the default intrinsic width, so the field (not the Send button) shrinks on phones. Its line, scrolled
+    // to the caret and selectable inside #uiRoot's select-none layer, stands between its buttons and runs under neither.
+    return <div
+        id="chatField"
+        className={`flex items-center flex-4 min-w-0 h-10 m-1 rounded-md bg-gray-200 pointer-events-auto yj-surface-concave transition-[border-color,box-shadow] duration-150 ${(lit || listening) ? "yj-field-typing" : ""}`}
+    >
+        {focusLost && <Button
+            id="chatFocusButton"
+            name="Click me to start typing"
+            size="sm"
+            highlight={true}
+            onClick={ChatFocusUtil.take}
+            additionalClassNames="mx-1 whitespace-nowrap yj-field-focus-button"
+        />}
         <div
             id="chatTextInput"
             ref={editorRef}
             contentEditable={EDITABLE}
             role="textbox"
             aria-label="My Message"
-            data-placeholder={listening ? "Listening..." : "My Message"}
+            data-placeholder={listening ? "Listening..." : (focusLost ? "" : "My Message")}
             enterKeyHint="send"
             spellCheck={false}
             autoCorrect="off"
             autoCapitalize="off"
-            className={`${voiceShown ? "pl-2 pr-9.5" : "px-2"} h-10 leading-10 text-left whitespace-nowrap overflow-hidden rounded-md text-base text-gray-900 bg-gray-200 outline-none cursor-text select-text pointer-events-auto yj-surface-concave transition-[border-color,box-shadow] duration-150 empty:before:content-[attr(data-placeholder)] ${listening ? "empty:before:text-green-600 empty:before:font-bold" : "empty:before:text-gray-400"} ${(lit || listening) ? "yj-field-typing" : ""}`}
+            className={`flex-1 min-w-0 h-full leading-10 pl-2 ${voiceShown ? "pr-1" : "pr-2"} text-left whitespace-nowrap overflow-hidden text-base text-gray-900 outline-none cursor-text select-text empty:before:content-[attr(data-placeholder)] ${listening ? "empty:before:text-green-600 empty:before:font-bold" : "empty:before:text-gray-400"}`}
             onInput={onInput}
             onCompositionEnd={commit}
             onKeyDown={onKeyDownHere}

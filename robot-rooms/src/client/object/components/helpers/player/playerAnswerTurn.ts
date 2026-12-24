@@ -2,10 +2,12 @@ import * as THREE from "three";
 import App from "../../../../app";
 import GraphicsManager from "../../../../graphics/graphicsManager";
 import { DIRECTION_VECTORS } from "../../../../system/clientConstants";
-import { answerShownObservable, cameraModeObservable, chatLineObservable,
-    singlePlayerChatLineObservable } from "../../../../system/clientObservables";
+import { answerShownObservable, cameraModeObservable, chatLineObservable, chatTypingObservable,
+    singlePlayerChatLineObservable, viewDegreesObservable } from "../../../../system/clientObservables";
+import { WAITING_VIEW_SLACK } from "../../../../../shared/object/util/npcFacingUtil";
 import ClientObjectManager from "../../../clientObjectManager";
 import GameObject from "../../../types/gameObject/gameObject";
+import ChatListenerUtil from "../../../util/chatListenerUtil";
 
 // Whoever answers shows near enough the middle of the view when no farther from it than this share of half its width.
 export const ANSWER_CENTERED_WITHIN = 0.5;
@@ -22,12 +24,16 @@ const facingTemp = new THREE.Vector3();
 const placeTemp = new THREE.Vector3();
 
 // Turns the user's player, in the first-person view, to a helper or a pet whose answer to a line of theirs has just come
-// up away from the middle of what they see, so that they see who answered. One turn for each line they said: a bubble
-// marked as an answer to them with no line of theirs before it turns nobody.
+// up away from the middle of what they see, so that they see who answered. Only to the one they are talking with: whom
+// their last line was for, or the one they are typing now would be; never to one that answers an earlier line, nor to
+// one out of their view, whom they have turned from. One turn for each line they said: a bubble marked as an answer to
+// them with no line of theirs before it turns nobody.
 export default class PlayerAnswerTurn
 {
     private listenerKey: string = "";
     private askedAt: number = -Infinity;
+    // Whom that line was for, as far as this browser could tell (see ChatListenerUtil).
+    private askedId: string | undefined;
     private answererId: string | undefined;
     private secondsLeft: number = 0;
 
@@ -35,14 +41,11 @@ export default class PlayerAnswerTurn
     {
         this.listenerKey = `${player.params.objectId}.PlayerAnswerTurn`;
         chatLineObservable.addListener(this.listenerKey, line => {
-            if (line.userID == App.getUser().id && line.text.length > 0)
-                this.askedAt = Date.now();
+            if (line.userID == App.getUser().id)
+                this.noteLine(line.text);
         });
-        singlePlayerChatLineObservable.addListener(this.listenerKey, text => {
-            if (text.length > 0)
-                this.askedAt = Date.now();
-        });
-        answerShownObservable.addListener(this.listenerKey, objectId => this.begin(objectId));
+        singlePlayerChatLineObservable.addListener(this.listenerKey, text => this.noteLine(text));
+        answerShownObservable.addListener(this.listenerKey, objectId => this.begin(player, objectId));
     }
 
     onDespawn(): void
@@ -75,19 +78,38 @@ export default class PlayerAnswerTurn
         return true;
     }
 
-    private begin(objectId: string): void
+    private noteLine(text: string): void
     {
-        const awaited = Date.now() - this.askedAt <= ANSWER_AWAITED_MS;
-        this.askedAt = -Infinity;
+        if (text.length == 0)
+            return;
+        this.askedAt = Date.now();
+        this.askedId = ChatListenerUtil.find(text);
+    }
+
+    // An answer that turns them not at all leaves the turn to the one they await.
+    private begin(player: GameObject, objectId: string): void
+    {
         const answerer = ClientObjectManager.getObjectById(objectId);
-        if (!awaited || answerer == undefined || cameraModeObservable.peek().type != "firstPerson"
-            || isCentered(answerer))
+        // Nobody, for a line a helper hears late: whoever is in view may be the one then.
+        const talkingWith = chatTypingObservable.peek() ? ChatListenerUtil.find("") : this.askedId;
+        if (answerer == undefined || Date.now() - this.askedAt > ANSWER_AWAITED_MS
+            || (talkingWith != undefined && talkingWith != objectId) || !isInView(player, answerer))
         {
             return;
         }
+        this.askedAt = -Infinity;
+        if (cameraModeObservable.peek().type != "firstPerson" || isCentered(answerer))
+            return;
         this.answererId = objectId;
         this.secondsLeft = ANSWER_TURN_MAX_SECONDS;
     }
+}
+
+// Whether the user has whoever answers in view, or only just out of it (see WAITING_VIEW_SLACK).
+function isInView(player: GameObject, answerer: GameObject): boolean
+{
+    return Math.abs(getTurnTo(player, answerer))
+        <= THREE.MathUtils.degToRad(viewDegreesObservable.peek() + WAITING_VIEW_SLACK);
 }
 
 // Whether something shows in front of the camera, within the middle of the view's width.

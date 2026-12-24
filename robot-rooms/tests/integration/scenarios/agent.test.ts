@@ -935,15 +935,20 @@ describe("AI agents", () => {
         });
 
         it("tell an agent's say, when none heard it, how far off the nearest is and how to be heard", async () => {
-            // Well to one side of the entrance the agent comes in by: out of earshot.
+            // Well to one side of the entrance the agent comes in by: out of earshot, and of its view.
             await standHelper("Mira", "guide", 12);
             const agent = await arriveAgent("Caller");
 
-            const unheard = await AgentToolUtil.say(agent, "Anyone here?") as any;
-            expect(unheard.heardBy).toBeUndefined();
-            expect(unheard.note).toMatch(new RegExp(`^No guide heard you\\. The nearest, Mira, is \\d+ cells away: a guide `
-                + `hears you within ${HEARING_DISTANCE / VOXEL_CELL_SIZE} cells on its own floor`));
-            // Named, it hears from anywhere in the room; a cleared bubble is no line.
+            for (const line of ["Anyone here?", "Mira, are you there?"])
+            {
+                const unheard = await AgentToolUtil.say(agent, line) as any;
+                expect(unheard.heardBy, line).toBeUndefined();
+                expect(unheard.note, line).toMatch(new RegExp(`^No guide heard you\\. The nearest, Mira, is \\d+ cells away: a `
+                    + `guide hears only someone who faces it \\(face turns you\\), no more than ${VIEW_DEGREES} degrees off the `
+                    + `way they face, within ${HEARING_DISTANCE / VOXEL_CELL_SIZE} cells on its own floor`));
+            }
+            // Faced and named, it hears from anywhere in the room; a cleared bubble is no line.
+            await flushUntil(AgentToolUtil.face(agent, {person: "mira"}));
             expect((await AgentToolUtil.say(agent, "Mira, are you there?") as any).heardBy).toBe("Mira");
             expect(await AgentToolUtil.say(agent, "")).toEqual({saying: ""});
         });
@@ -954,8 +959,8 @@ describe("AI agents", () => {
             const agent = await arriveAgent("Caller");
             const mira = () => (AgentToolUtil.look(agent) as any).people.find((person: any) => person.name == "Mira");
 
-            expect((await AgentToolUtil.say(agent, "Anyone here?") as any).note).toContain("(the first you come that "
-                + "near hears this while your bubble still shows it)");
+            expect((await AgentToolUtil.say(agent, "Anyone here?") as any).note).toContain("The first you turn or come to so "
+                + "hears this while your bubble still shows it.");
             await HelperAgentUtil.tick();
             expect(mira().thinking).toBeUndefined();
 
@@ -2272,7 +2277,7 @@ describe("AI agents", () => {
             expect(result.outcome).toBe("noPath");
         });
 
-        it("walk_to a person stops beside them", async () => {
+        it("walk_to a person stops beside them, facing them", async () => {
             const human = await joinHuman("Alice");
             harness.updateObjectTransform(human, new ObjectTransform({x: 10, y: 0, z: 12}, {x: 0, y: 0, z: 1},
                 {x: 1, y: 1, z: 1}));
@@ -2284,6 +2289,9 @@ describe("AI agents", () => {
             expect(result.outcome).toBe("arrived");
             const [a, b] = [positionOf(agent), positionOf(human)];
             expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThanOrEqual(MEETING_DISTANCE + 0.4);
+            // A player's transform points behind it.
+            const {dir} = ServerUserManager.getPlayerObject(agent.user.id)!.transform;
+            expect(NpcFacingUtil.getDegreesOff(a, {x: -dir.x, y: 0, z: -dir.z}, b)).toBeLessThanOrEqual(1);
             expect("error" in (await AgentToolUtil.walkTo(agent, {person: "Nobody"}) as any)).toBe(true);
         });
 
@@ -3747,7 +3755,8 @@ describe("AI agents", () => {
                     `once ${LOGIN_REWARD_INTERVAL_MS / HOUR_IN_MS} hours have passed`,
                     `The first ${NUM_FREE_PLAYER_PART_TYPES} of each part are free`,
                     `unlock_shape spends $${PLAYER_SHAPE_PRICE_DOLLARS} on any other`,
-                    `hears you within ${HEARING_DISTANCE / VOXEL_CELL_SIZE} cells on its own floor`,
+                    `A guide hears you only while you face it, no more than ${VIEW_DEGREES} degrees off the way you face (face `
+                        + `turns you to one by name): within ${HEARING_DISTANCE / VOXEL_CELL_SIZE} cells on its own floor`,
                     `while you face it, no more than ${VIEW_DEGREES} degrees off the way you face, within its hearing`,
                     `Requests: ${AGENT_REQUESTS_PER_MINUTE} a minute from one address`])
                     expect(instructions).toContain(number);

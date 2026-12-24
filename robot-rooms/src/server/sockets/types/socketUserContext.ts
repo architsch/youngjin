@@ -2,6 +2,7 @@ import socketIO from "socket.io";
 import User from "../../../shared/user/types/user";
 import EncodableData from "../../../shared/networking/types/encodableData";
 import { Inventory } from "../../../shared/inventory/types/inventory";
+import { VIEW_DEGREES } from "../../../shared/object/util/npcFacingUtil";
 import HomeRent from "../../object/types/homeRent";
 import UserContext from "./userContext";
 import UserJoinHints from "./userJoinHints";
@@ -21,6 +22,7 @@ export default class SocketUserContext implements UserContext
     homeRent: HomeRent | undefined;
     signalThrottleTimestamps: {[signalType: string]: number} = {};
     lastActedAt: number = Date.now();
+    viewDegrees: number = VIEW_DEGREES;
 
     private readonly pendingSignalsToUser: SocketSignalQueue;
 
@@ -67,10 +69,10 @@ export default class SocketUserContext implements UserContext
         return this.socket.connected;
     }
 
-    disconnect(redirectURL?: string): void
+    disconnect(redirectURL?: string, noReturn: boolean = false): void
     {
         if (redirectURL != undefined)
-            this.socket.emit("forceRedirect", redirectURL);
+            this.socket.emit("forceRedirect", redirectURL, noReturn);
         this.socket.disconnect(true);
     }
 

@@ -1,8 +1,8 @@
 /**
  * Integration tests: an admin kicking a user out of the game and keeping the blacklist (see KickOutUtil and
  * BlacklistUtil) — who may, who is sent out and kept out (browsers, pages, calls, AI agents) and for how long, what
- * outlasts the server's run, the page it leads to and going back from it, and what an admin is told of a user. The
- * server's own pages, calls and sockets, on a loopback port.
+ * outlasts the server's run, the error page it leads to and going back from there, and what an admin is told of a user.
+ * The server's own pages, calls and sockets, on a loopback port.
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi, Mock } from "vitest";
 import http from "http";
@@ -49,6 +49,7 @@ import { harness } from "../helpers/serverHarness";
 import App from "../../../src/client/app";
 import UserAPIClient from "../../../src/client/networking/client/userAPIClient";
 import { notificationMessageObservable } from "../../../src/client/system/clientObservables";
+import PageLeaveUtil from "../../../src/client/system/util/pageLeaveUtil";
 import UserDetailsUtil from "../../../src/client/ui/util/userDetailsUtil";
 import UserModerationUtil from "../../../src/client/ui/util/userModerationUtil";
 import AgentAccountUtil from "../../../src/server/agent/util/agentAccountUtil";
@@ -60,7 +61,7 @@ import CookieUtil from "../../../src/server/networking/util/cookieUtil";
 import ServerRoomManager from "../../../src/server/room/serverRoomManager";
 import SocketsServer from "../../../src/server/sockets/socketsServer";
 import SocketUserContext from "../../../src/server/sockets/types/socketUserContext";
-import { AGENT_KICKED_OUT_MS, KICKED_OUT_ROUTE_PATH } from "../../../src/server/system/serverConstants";
+import { AGENT_KICKED_OUT_MS } from "../../../src/server/system/serverConstants";
 import { RESTORE_RETRY_MS } from "../../../src/server/system/util/maintenanceUtil";
 import ServerUserManager from "../../../src/server/user/serverUserManager";
 import BlacklistUtil from "../../../src/server/user/util/blacklistUtil";
@@ -73,8 +74,9 @@ import { MockSocket } from "../helpers/mockSocket";
 // Room ids as Firestore makes them (twenty letters and digits).
 const HUB_ID = "hubAAAAAAAAAAAAAAAAA";
 const ROOM_ID = "roomCCCCCCCCCCCCCCCC";
-const PAGE = `/${KICKED_OUT_ROUTE_PATH}`;
-const PAGE_URL = `${AddressUtil.getEnvDynamicURL()}${PAGE}`;
+// The page any failed connection leads to, and what a browser sent there by a kick or the blacklist is told.
+const PAGE_URL = AddressUtil.getErrorPageURL("auth-failure");
+const SENT_AWAY = {url: PAGE_URL, noReturn: true};
 const ANY_CALL = "room/get_hub_room_list_entries";
 const BROWSER = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
 
@@ -108,17 +110,21 @@ async function makeUser(userType: UserType, userName: string): Promise<string>
     return (await DBUserUtil.createUser(userName, userType, "", "")).data[0].id;
 }
 
-// What a browser in the game is told (see SocketsClient): the addresses to go to, being sent away or refused.
-interface Browser { socket: Socket, sentTo: string[] }
+// A page of the game in someone's browser, by the name it goes by, and where it is told to go (see SocketsClient), being
+// sent away or refused.
+interface Browser { socket: Socket, page: string, sentTo: {url: string, noReturn?: boolean}[] }
 const browsers: Browser[] = [];
+let pageCounter = 0;
 
-function connect(userID: string): Browser
+// The game opened anew, unless it is a page connecting again.
+function connect(userID: string, page: string = `page-${++pageCounter}`): Browser
 {
-    const socket = io(base, {extraHeaders: headersOf(userID), auth: {targetRoomID: "", page: `page-of-${userID}`},
+    const socket = io(base, {extraHeaders: headersOf(userID), auth: {targetRoomID: "", page},
         transports: ["websocket"], reconnection: false, forceNew: true});
-    const browser: Browser = {socket, sentTo: []};
-    socket.on("forceRedirect", (url: string) => browser.sentTo.push(url));
-    socket.on("connect_error", err => browser.sentTo.push(err.message));
+    const browser: Browser = {socket, page, sentTo: []};
+    socket.on("forceRedirect", (url: string, noReturn: boolean) => browser.sentTo.push({url, noReturn}));
+    socket.on("connect_error", (err: Error & {data?: {noReturn?: boolean}}) =>
+        browser.sentTo.push({url: err.message, noReturn: err.data?.noReturn}));
     browsers.push(browser);
     return browser;
 }
@@ -137,17 +143,22 @@ async function hasLeft(userID: string): Promise<void>
     await vi.waitFor(() => expect([roomOf(userID), ServerUserManager.hasUser(userID)]).toEqual([undefined, false]));
 }
 
+async function expectRefused(userID: string, page?: string): Promise<void>
+{
+    const {sentTo} = connect(userID, page);
+    await vi.waitFor(() => expect(sentTo).toEqual([SENT_AWAY]));
+}
+
 async function expectTurnedAway(userID: string): Promise<void>
 {
     for (const address of ["/", `/${ROOM_ID}`])
     {
         const response = await open(address, userID);
         expect([response.status, response.headers.get("location"), response.headers.get("cache-control")])
-            .toEqual([302, PAGE, "no-store"]);
+            .toEqual([302, PAGE_URL, "no-store"]);
     }
     expect((await call(ANY_CALL, userID)).status).toBe(403);
-    const {sentTo} = connect(userID);
-    await vi.waitFor(() => expect(sentTo).toEqual([PAGE_URL]));
+    await expectRefused(userID);
 }
 
 const clients: Client[] = [];
@@ -253,38 +264,37 @@ describe("kicking out and the blacklist", () => {
     });
 
     describe("someone kicked out", () => {
-        it("is sent to the page that says so at once, saved as they go", async () => {
+        it("is sent to a plain error page at once, saved as they go", async () => {
             const member = await makeUser(UserTypeEnumMap.Member, "member");
             const {socket, sentTo} = await enter(member);
 
             expect(await (await kickOut(member)).json()).toEqual({wasPresent: true, stored: true});
 
-            await vi.waitFor(() => expect([socket.connected, sentTo]).toEqual([false, [PAGE_URL]]));
+            await vi.waitFor(() => expect([socket.connected, sentTo]).toEqual([false, [SENT_AWAY]]));
             await hasLeft(member);
             await vi.waitFor(() => expect(harness.savedPlayerMetadataRecords.map(({userID}) => userID)).toEqual([member]));
             expect(BlacklistUtil.getUsers()).toEqual([]);
             expect(await (await kickOut(member)).json()).toEqual({wasPresent: false, stored: true});
         });
 
-        it("may come back once they have been shown the page, and not before", async () => {
+        it("may come back by opening the game anew, but never on the page they were kicked out of", async () => {
             const member = await makeUser(UserTypeEnumMap.Member, "member");
-            await enter(member);
+            const {page} = await enter(member);
             await kickOut(member);
             await hasLeft(member);
 
             // As a page that never heard where to go does by itself.
-            await expectTurnedAway(member);
-
-            const page = await open(PAGE, member);
-            expect([page.status, page.headers.get("cache-control")]).toEqual([200, "no-store"]);
-            expect(await page.text()).toContain("kickedOutNotice");
+            await expectRefused(member, page);
             expect((await open("/", member)).status).toBe(200);
-            await enter(member);
+            const {socket} = await enter(member);
+
+            await expectRefused(member, page);
+            expect([socket.connected, roomOf(member)]).toEqual([true, HUB_ID]);
         });
 
         it("loses the place held for them while their connection is down", async () => {
             const member = await makeUser(UserTypeEnumMap.Member, "member");
-            const {socket} = await enter(member);
+            const {socket, page} = await enter(member);
             socket.io.engine.close();
             await vi.waitFor(() => expect(SeatHoldUtil.isHeld(member)).toBe(true));
 
@@ -292,7 +302,7 @@ describe("kicking out and the blacklist", () => {
 
             await hasLeft(member);
             expect(SeatHoldUtil.isHeld(member)).toBe(false);
-            await expectTurnedAway(member);
+            await expectRefused(member, page);
         });
 
         it.skipIf(AGENT_KICKED_OUT_MS <= 0)("comes back after a while as an agent, told so by every tool until then", async () => {
@@ -319,17 +329,15 @@ describe("kicking out and the blacklist", () => {
     });
 
     describe("someone blacklisted", () => {
-        it("is sent out if they are in the game, and turned away from then on, having been shown the page or not", async () => {
+        it("is sent to the error page too if they are in the game, and turned away to it from then on", async () => {
             const member = await makeUser(UserTypeEnumMap.Member, "troll");
             const {socket, sentTo} = await enter(member);
 
             const answer = await (await call("user/blacklist_add", admin, {userName: "troll"})).json();
 
             expect(answer).toEqual({users: [{userID: member, userName: "troll"}], stored: true});
-            await vi.waitFor(() => expect([socket.connected, sentTo]).toEqual([false, [PAGE_URL]]));
+            await vi.waitFor(() => expect([socket.connected, sentTo]).toEqual([false, [SENT_AWAY]]));
             await hasLeft(member);
-            await expectTurnedAway(member);
-            expect((await open(PAGE, member)).status).toBe(200);
             await expectTurnedAway(member);
         });
 
@@ -341,7 +349,7 @@ describe("kicking out and the blacklist", () => {
             expect(DBUserUtil.createUser).not.toHaveBeenCalled();
         });
 
-        it("is let in again once taken off the list, though never shown the page", async () => {
+        it("is let in again once taken off the list", async () => {
             const member = await makeUser(UserTypeEnumMap.Member, "troll");
             await enter(member);
             await kickOut(member, true);
@@ -452,42 +460,40 @@ describe("kicking out and the blacklist", () => {
         });
     });
 
-    describe("going back from the page", () => {
-        // The scripts by which the two pages keep someone there, run as the browser runs them in one tab.
-        const scriptIn = (html: string): string => [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)]
-            .map(([, code]) => code).find(code => code.includes("sessionStorage"))!;
-
-        function openTab(gamePage: string, kickedOutPage: string)
+    describe("going back from the error page", () => {
+        // One tab: the game's page left as the client leaves it, and shown again, its own script run as the browser runs it.
+        async function openTabOf(userID: string)
         {
+            const script = [...(await (await open("/", userID)).text()).matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)]
+                .map(([, code]) => code).find(code => code.includes("sessionStorage"))!;
             const kept = new Map<string, string>();
             const sessionStorage = {getItem: (key: string) => kept.get(key) ?? null,
                 setItem: (key: string, value: string) => void kept.set(key, value),
                 removeItem: (key: string) => void kept.delete(key)};
-            const show = (html: string, pathname: string, type: string) => {
-                const window = Object.assign(new EventTarget(), {location: {pathname, replace: vi.fn()}, stop: vi.fn()});
-                vm.runInNewContext(scriptIn(html),
-                    {window, sessionStorage, performance: {getEntriesByType: () => [{type}]}});
+            const showGame = (type: string) => {
+                const window = Object.assign(new EventTarget(), {location: {replace: vi.fn()}, stop: vi.fn()});
+                vm.runInNewContext(script, {window, sessionStorage, performance: {getEntriesByType: () => [{type}]}});
                 return window;
             };
-            return {showGame: (type: string) => show(gamePage, "/", type),
-                showKickedOut: () => show(kickedOutPage, PAGE, "navigate")};
-        }
-
-        async function openTabOf(userID: string)
-        {
-            return openTab(await (await open("/", userID)).text(), await (await open(PAGE, userID)).text());
+            const leaveGame = (noReturn: boolean) => {
+                vi.stubGlobal("window", {location: {href: ""}, sessionStorage});
+                PageLeaveUtil.followRedirect(PAGE_URL, noReturn);
+                expect(window.location.href).toBe(PAGE_URL);
+            };
+            return {showGame, leaveGame};
         }
 
         it("leads to it again, before the game loads, until the game is opened anew", async () => {
-            const {showGame, showKickedOut} = await openTabOf(await makeUser(UserTypeEnumMap.Member, "member"));
-            expect(showGame("reload").location.replace).not.toHaveBeenCalled();
-            showKickedOut();
+            const {showGame, leaveGame} = await openTabOf(await makeUser(UserTypeEnumMap.Member, "member"));
+            leaveGame(false);
+            expect(showGame("back_forward").location.replace).not.toHaveBeenCalled();
+            leaveGame(true);
 
             for (const type of ["back_forward", "reload"])
             {
                 const window = showGame(type);
                 expect(window.stop).toHaveBeenCalledTimes(1);
-                expect(window.location.replace).toHaveBeenCalledExactlyOnceWith(PAGE);
+                expect(window.location.replace).toHaveBeenCalledExactlyOnceWith(PAGE_URL);
             }
 
             for (const type of ["navigate", "reload"])
@@ -495,15 +501,15 @@ describe("kicking out and the blacklist", () => {
         });
 
         it("leads to it again from a game page the browser kept whole, in place of that page's own reload", async () => {
-            const {showGame, showKickedOut} = await openTabOf(await makeUser(UserTypeEnumMap.Member, "member"));
+            const {showGame, leaveGame} = await openTabOf(await makeUser(UserTypeEnumMap.Member, "member"));
             const window = showGame("navigate");
             const reload = vi.fn();
             window.addEventListener("pageshow", reload);
-            showKickedOut();
+            leaveGame(true);
 
             window.dispatchEvent(Object.assign(new Event("pageshow"), {persisted: true}));
 
-            expect(window.location.replace).toHaveBeenCalledExactlyOnceWith(PAGE);
+            expect(window.location.replace).toHaveBeenCalledExactlyOnceWith(PAGE_URL);
             expect(reload).not.toHaveBeenCalled();
         });
     });

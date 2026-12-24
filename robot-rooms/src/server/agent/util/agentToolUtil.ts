@@ -187,7 +187,8 @@ const AgentToolUtil =
             note: UNTRUSTED_TEXT_NOTE,
         };
     },
-    // To a voxel (its layer, if not given, the one the agent stands in), or to a person in the room.
+    // To a voxel (its layer, if not given, the one the agent stands in), or up to a person in the room, whom it then
+    // faces: a guide hears nobody who doesn't (see HelperBehaviorUtil.pickListener).
     walkTo: async (ctx: AgentUserContext, target: {row?: number, column?: number, layer?: number,
         person?: string}): Promise<object> =>
     {
@@ -204,7 +205,7 @@ const AgentToolUtil =
             if (person == undefined)
                 return {error: `Nobody named "${target.person}" is in this room.`};
             feet = person.feet;
-            options = {arriveWithin: MEETING_DISTANCE, target: person.pos};
+            options = {arriveWithin: MEETING_DISTANCE, target: person.pos, faceToward: person.pos};
         }
         else if (target.row != undefined && target.column != undefined)
         {
@@ -460,7 +461,7 @@ function getSpeech(obj: AddObjectSignal): string | undefined
 }
 
 // Whether a guide or a pet in the room heard a line, which an agent can't otherwise tell from one slow to answer, and
-// why none did, where facing a pet would have made it hear, or facing no other player (see FacedPlayerUtil).
+// why none did, where facing one would have made it hear, or facing no other player (see FacedPlayerUtil).
 function describeHearing(ctx: AgentUserContext, room: Room, me: AddObjectSignal, text: string): object
 {
     if (text.trim().length == 0)
@@ -481,7 +482,8 @@ function describeHearing(ctx: AgentUserContext, room: Room, me: AddObjectSignal,
                 + `own. To speak to one, face it from where nobody else stands in front of you.`};
     }
     const myPos = me.transform.pos;
-    const unfaced = PetListenerUtil.findUnfaced(room, text.trim(), myPos, Vector3DUtil.scale(me.transform.dir, -1));
+    const unfaced = PetListenerUtil.findUnfaced(room, text.trim(), myPos, Vector3DUtil.scale(me.transform.dir, -1),
+        ctx.viewDegrees);
     if (unfaced != undefined)
     {
         return {note: `${unfaced.name} didn't hear you: a pet hears only someone who faces it, no more than `
@@ -495,9 +497,10 @@ function describeHearing(ctx: AgentUserContext, room: Room, me: AddObjectSignal,
     const nearest = guides.map(guide => ({name: guide.name || "a guide", distance: distanceInVoxels(myFeet, guide.at)}))
         .sort((a, b) => a.distance - b.distance)[0];
     return {note: `No guide heard you. The nearest, ${nearest.name}, is ${Math.round(nearest.distance)} cells away: a `
-        + `guide hears you within ${HEARING_DISTANCE / VOXEL_CELL_SIZE} cells on its own floor (the first you come that `
-        + `near hears this while your bubble still shows it), or from anywhere in the room if you say its name (or `
-        + `"${HELPER_AGENT_NAME}").`};
+        + `guide hears only someone who faces it (face turns you), no more than ${VIEW_DEGREES} degrees off the way they `
+        + `face, within ${HEARING_DISTANCE / VOXEL_CELL_SIZE} cells on its own floor, or from anywhere in the room if they `
+        + `say its name (or "${HELPER_AGENT_NAME}"). The first you turn or come to so hears this while your bubble still `
+        + `shows it.`};
 }
 
 function distanceInVoxels(a: Vec3, b: Vec3): number

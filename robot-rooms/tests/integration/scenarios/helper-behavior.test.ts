@@ -852,7 +852,7 @@ describe("helpers waiting on someone typing them a line", () => {
         // Whom she holds, facing so many degrees clockwise off the way to it.
         const heldAt = (degrees: number) => HelperBehaviorUtil.pickWaitedOn([helper], "alice", typist,
             NpcFacingUtil.getDir(NpcFacingUtil.getDegrees({x: HOME.x - typist.x, y: 0, z: HOME.z - typist.z}) + degrees),
-            noPets).helper;
+            VIEW_DEGREES, noPets).helper;
 
         for (const degrees of [0, VIEW_DEGREES - 2, -VIEW_DEGREES + 2])
             expect(heldAt(degrees), `${degrees}`).toBe(helper);
@@ -865,7 +865,7 @@ describe("helpers waiting on someone typing them a line", () => {
             expect(heldAt(degrees), `${degrees}`).toBeUndefined();
         // Facing it from out of its earshot, nobody.
         const far: Vec3 = {x: HOME.x, y: typist.y, z: HOME.z + HEARING_DISTANCE + 1};
-        expect(HelperBehaviorUtil.pickWaitedOn([helper], "alice", far, {x: 0, y: 0, z: -1}, noPets).helper)
+        expect(HelperBehaviorUtil.pickWaitedOn([helper], "alice", far, {x: 0, y: 0, z: -1}, VIEW_DEGREES, noPets).helper)
             .toBeUndefined();
     });
 });

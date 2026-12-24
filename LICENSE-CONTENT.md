@@ -15,7 +15,7 @@ site's pages (`ssg/`), and the game Robot Rooms, which is the project in
 | | |
 |---|---|
 | `ssg/` | the generator of this site's pages (TypeScript), with its EJS templates (`ssg/views/`), tests and configuration |
-| `robot-rooms/src/` | client, server and shared TypeScript |
+| `robot-rooms/src/` | client, server and shared TypeScript, and the logic files that state each gameplay system's rules (`logic/`) |
 | `robot-rooms/views/` | the game's EJS templates |
 | `robot-rooms/dev/` | build configuration and helper scripts, but not the images in `robot-rooms/dev/assets/`, which are copies of the game's pictures on the same terms as them (below), nor `robot-rooms/dev/clawhub/` (below the table) |
 | `robot-rooms/tests/` | E2E and integration tests |

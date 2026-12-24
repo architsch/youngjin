@@ -42,9 +42,10 @@ const state = {
 };
 
 // Speaking into the chat by the browser's own speech recognition (see ChatVoiceButton): while voice mode is on, what is
-// said goes into the field as it is recognized, after what it holds, for the user to send as if typed. It never takes the
-// field, so a touch screen raises no keyboard. It goes on across lines sent and sessions the browser ends, until the
-// microphone is pressed again, the field is full, nothing is heard for a while, or the field goes or is covered.
+// said goes into the field as it is recognized, after what it holds, for the user to send as if typed, and the field is
+// given the keyboard with it, where no on-screen one would rise (see ChatFocusUtil). It goes on across lines sent and
+// sessions the browser ends, until the microphone or Escape is pressed, the field is full, nothing is heard for a while,
+// or the field goes or is covered; and it is never on without the field on screen, or under a popup.
 const ChatVoiceUtil =
 {
     attach: (target: ChatVoiceTarget): void =>
@@ -74,7 +75,8 @@ const ChatVoiceUtil =
 function start(): void
 {
     const Recognizer = getRecognizerClass();
-    if (Recognizer == undefined || state.target == undefined || chatVoiceObservable.peek() != "off")
+    if (Recognizer == undefined || state.target == undefined || numOpenPopupsObservable.peek() > 0
+        || chatVoiceObservable.peek() != "off")
         return;
     const recognizer = new Recognizer();
     recognizer.lang = navigator.language;
@@ -96,6 +98,7 @@ function start(): void
     state.recognizer = recognizer;
     state.quickEnds = 0;
     chatVoiceObservable.set("on");
+    state.target.focus();
     ChatTypingUtil.listen(true);
     restartIdleTimer();
     beginSession();
@@ -143,6 +146,7 @@ function hear(results: ArrayLike<ArrayLike<{transcript: string}>>): void
     {
         state.written = state.base + separator + words.slice(0, room).join("");
         target.write(state.written);
+        target.focus();
     }
     if (words.length >= room)
         stop();

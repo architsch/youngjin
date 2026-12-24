@@ -2,13 +2,14 @@
  * Scenario tests: shortcut keys (see ShortcutKeyUtil, KeyPressUtil) — which keydown presses one, never a
  * letter's; the control a press goes to; the open panels that keep the
  * selection tools' key from them (see ClosablePanelUtil); the way a movement key points, and which walk; the chords that
- * undo and redo; and Backspace standing in for Escape everywhere but in a text field. Focus is read
- * through stand-ins for the DOM's own classes.
+ * undo and redo; Backspace standing in for Escape everywhere but in a text field; and a run of quick Escapes heard as one
+ * (see EscapeKeyDebounceUtil). Focus is read through stand-ins for the DOM's own classes.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import ShortcutKeyUtil from "../../../src/client/ui/util/shortcutKeyUtil";
 import KeyPressUtil from "../../../src/client/ui/util/keyPressUtil";
 import ClosablePanelUtil from "../../../src/client/ui/util/closablePanelUtil";
+import EscapeKeyDebounceUtil, { ESCAPE_KEY_DEBOUNCE_MS } from "../../../src/client/ui/util/escapeKeyDebounceUtil";
 import { FakeElement, FakeInput, FakeTextArea, focus, stubFocus } from "../helpers/focusStub";
 
 function keyDown(key: string, code: string = key, more: Partial<KeyboardEvent> = {}): KeyboardEvent
@@ -249,5 +250,74 @@ describe("Backspace standing in for Escape", () => {
         expect(KeyPressUtil.isEscape(keyDown("Escape", "Escape", {repeat: true}))).toBe(true);
         focus(new FakeInput("text"));
         expect(KeyPressUtil.isEscape(keyDown("Escape"))).toBe(true);
+    });
+});
+
+describe("a run of quick Escapes", () => {
+    // When each test begins, long after the last press of the one before.
+    let start = 0;
+
+    beforeEach(() => {
+        start += 1000 * ESCAPE_KEY_DEBOUNCE_MS;
+    });
+
+    // A page that ignores what comes too quickly, with the times of the presses heard past that.
+    function openPage(touch: boolean = false)
+    {
+        const page = Object.assign(new EventTarget(), {matchMedia: () => ({matches: touch})});
+        vi.stubGlobal("window", page);
+        EscapeKeyDebounceUtil.install();
+        const heard: number[] = [];
+        page.addEventListener("keydown", ev => heard.push(ev.timeStamp));
+        // Returns whether the browser was kept from making a close request of it.
+        const press = (at: number, more: Partial<KeyboardEvent> = {}): boolean => {
+            const ev = new Event("keydown", {cancelable: true});
+            for (const [name, value] of Object.entries({key: "Escape", timeStamp: at, ...more}))
+                Object.defineProperty(ev, name, {value});
+            page.dispatchEvent(ev);
+            return ev.defaultPrevented;
+        };
+        return {heard, press};
+    }
+
+    // A run needs a wait for its presses to be quicker than.
+    it.skipIf(ESCAPE_KEY_DEBOUNCE_MS < 1)("is heard as its first, however long it goes on, until Escape has been left alone for the whole wait", () => {
+        const {heard, press} = openPage();
+        const run = Array.from({length: 100}, (_, i) => start + i * (ESCAPE_KEY_DEBOUNCE_MS - 1));
+        expect(run.map(at => press(at))).toEqual(run.map((_, i) => i > 0));
+        expect(heard).toEqual([start]);
+
+        const next = run[run.length - 1] + ESCAPE_KEY_DEBOUNCE_MS;
+        expect(press(next)).toBe(false);
+        expect(heard).toEqual([start, next]);
+    });
+
+    it("counts one held down as one press, however late it begins to repeat, and the wait from its last repeat", () => {
+        const {heard, press} = openPage();
+        press(start);
+        const lastRepeat = start + 3 * ESCAPE_KEY_DEBOUNCE_MS;
+        expect(press(start + 2 * ESCAPE_KEY_DEBOUNCE_MS, {repeat: true})).toBe(true);
+        expect(press(lastRepeat, {repeat: true})).toBe(true);
+        expect(press(lastRepeat + ESCAPE_KEY_DEBOUNCE_MS - 1)).toBe(true);
+        expect(heard).toEqual([start]);
+    });
+
+    it("holds back no other key, nor an IME's Escape, nor counts one, nor any on a touch screen", () => {
+        const {heard, press} = openPage();
+        press(start);
+        press(start, {key: "a"});
+        press(start, {isComposing: true});
+        expect(heard).toEqual([start, start, start]);
+
+        // The press an IME ended a composition with, told again as the page's own.
+        const later = start + ESCAPE_KEY_DEBOUNCE_MS;
+        press(later, {isComposing: true});
+        press(later);
+        expect(heard.slice(3)).toEqual([later, later]);
+
+        const touch = openPage(true);
+        touch.press(later + 1);
+        touch.press(later + 2);
+        expect(touch.heard).toEqual([later + 1, later + 2]);
     });
 });

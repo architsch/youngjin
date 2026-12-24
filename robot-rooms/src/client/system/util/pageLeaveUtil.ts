@@ -16,6 +16,16 @@ const PageLeaveUtil =
         tryStartClientProcess("pageTerminated", 1, 0);
         window.location.href = url;
     },
+    // For wherever the server sends the page. With noReturn, the game's page leads there again when it is gone back to or
+    // reloaded, until the game is opened anew (see mypage.ejs, which reads what is kept here).
+    followRedirect: (url: string, noReturn: boolean): void =>
+    {
+        if (noReturn)
+        {
+            try { window.sessionStorage.setItem("sentAwayTo", url); } catch (err) {}
+        }
+        window.location.href = url;
+    },
     isLeavingUnasked: (): boolean =>
     {
         return performance.now() < unaskedLeaveUntil;

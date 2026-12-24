@@ -19,6 +19,7 @@ import HoldObjectSignal from "../../object/types/holdObjectSignal";
 import UserCommandSignal from "../../user/types/userCommandSignal";
 import UserInputSignal from "../../user/types/userInputSignal";
 import FrameRateReportSignal from "../../user/types/frameRateReportSignal";
+import UserViewSignal from "../../user/types/userViewSignal";
 import { LOW_FRAME_RATE_REPORT_INTERVAL_MS } from "../../system/sharedConstants";
 import RequestRoomChangeSignal from "../../room/types/requestRoomChangeSignal";
 import RoomChangedSignal from "../../room/types/roomChangedSignal";
@@ -221,6 +222,13 @@ const signalTypeConfigPairs: [number, SignalTypeConfig][] = [
         signalType: "terminateRentSignal",
         minClientToServerSendInterval: 500, // This is necessary because this signal may cost a DB transaction each time it gets sent.
         decode: (bufferState: BufferState) => TerminateRentSignal.decode(bufferState),
+    }],
+    [32, { // Unidirectional (client -> server)
+        // Client tells the server how far to each side its user sees, out of which nobody hears them (see
+        // HelperBehaviorUtil.pickListener).
+        signalType: "userViewSignal",
+        minClientToServerSendInterval: 0, // never throttled: a dropped last one would leave the server with an older view.
+        decode: (bufferState: BufferState) => UserViewSignal.decode(bufferState),
     }],
 ];
 

@@ -64,11 +64,12 @@ import PetBodyUtil from "../../../shared/object/util/petBodyUtil";
 // Helpers: the NPCs an admin stands in multiplayer rooms (see NpcObjectTypeConfig), which the server plays as AI guides,
 // so that a newcomer never arrives to an empty world, each as its BehaviorPrefs have it (one whose personality isn't
 // played isn't a helper). Each behaves as any helper does (see HelperBehaviorUtil); here, it greets each visitor as they
-// come near, once a login, telling anyone never told how to walk and build, answers whoever talks to it nearby, or names
-// it, or comes near still saying what no helper heard, people and agents alike, through Claude (see HelperChatUtil),
-// and stands still for a person typing it a line. What it does is shown to the room and never kept: the room keeps it
-// at home, so an admin moving it moves its home. People are shown it is an AI (see NpcGameObject). A single-player
-// room's helpers are played by the browser, which asks here for their answers (see answerAlone).
+// come near, once a login, telling anyone never told how to walk and build, answers whoever has it in view and talks to
+// it from nearby, or names it, or comes to do so still saying what no helper heard, people and agents alike, through
+// Claude (see HelperChatUtil), and stands still for a person typing it a line. What it does is shown to the room and
+// never kept: the room keeps it at home, so an admin moving it moves its home. People are shown it is an AI (see
+// NpcGameObject). A single-player room's helpers are played by the browser, which asks here for their answers (see
+// answerAlone).
 
 export const TICK_MS = 1000;
 const NPC_TYPE_INDEX = ObjectTypeConfigMap.getIndexByType("Npc");
@@ -198,7 +199,7 @@ const HelperAgentUtil =
             HelperBehaviorUtil.act(helper, surroundingsOf(helper), seconds, now);
     },
     // A line someone said, as SocketsServer dispatched it (see UserSignalDispatchUtil), for whichever helper or pet it
-    // is for (see HelperBehaviorUtil.pickListener), or else for the helper it is for once they come near one (see
+    // is for (see HelperBehaviorUtil.pickListener), or else for the helper it is for once they face one nearby (see
     // hearLateLines); but one said to another player (see FacedPlayerUtil) is for no helper or pet, then or later.
     // Only a player's own lines come here: what a helper says goes to its room directly (see send), so helpers never
     // hear one another, nor answer one another at the key's expense. A ghost isn't heard while it is one, since an
@@ -363,18 +364,19 @@ const HelperAgentUtil =
 }
 
 // Who in the user's room a line of theirs is for (see HelperBehaviorUtil.pickListener), or, as they type one, waits on
-// them (see HelperBehaviorUtil.pickWaitedOn): a helper, or a pet, or nobody. A ghost isn't heard, nor is someone facing
-// another player, whom they talk with instead. A player's transform points behind it (see SpawnHotspotUtil), so it faces
-// the other way. The pet that stands waiting on them as they type it (see waitOnTypists) is told apart, while its last
-// telling still keeps it.
+// them (see HelperBehaviorUtil.pickWaitedOn): a helper, or a pet, or nobody, and nobody out of their view, as their page
+// has told it. A ghost isn't heard, nor is someone facing another player, whom they talk with instead. A player's
+// transform points behind it (see SpawnHotspotUtil), so it faces the other way. The pet that stands waiting on them as
+// they type it (see waitOnTypists) is told apart, while its last telling still keeps it.
 function findListener(userID: string, text: string, typing: boolean = false):
     {helper: HelperState | undefined, pet: PetListener | undefined}
 {
     const player = ServerUserManager.getPlayerObject(userID);
+    const viewDegrees = ServerUserManager.getSocketUserContext(userID)?.viewDegrees;
     const roomID = ServerRoomManager.currentRoomIDByUserID[userID];
     const room = ServerRoomManager.roomRuntimeMemories[roomID]?.room;
-    if (player == undefined || room == undefined || AdminPrefsUtil.isGhost(player) || FakePlayerUtil.isFakePlayer(userID)
-        || isFacingPlayer(userID))
+    if (player == undefined || viewDegrees == undefined || room == undefined || AdminPrefsUtil.isGhost(player)
+        || FakePlayerUtil.isFakePlayer(userID) || isFacingPlayer(userID))
     {
         return NOBODY;
     }
@@ -383,9 +385,9 @@ function findListener(userID: string, text: string, typing: boolean = false):
     const waitingPetId = (waiting != undefined && Date.now() - waiting.toldAt <= PET_TYPING_WAIT_MS)
         ? waiting.petObjectId : undefined;
     const inRoom = [...helpers.values()].filter(helper => helper.roomID == roomID);
-    const pets = PetListenerUtil.find(room, text, player.transform.pos, facing, waitingPetId);
-    return typing ? HelperBehaviorUtil.pickWaitedOn(inRoom, userID, player.transform.pos, facing, pets)
-        : HelperBehaviorUtil.pickListener(inRoom, text, player.transform.pos, facing, pets);
+    const pets = PetListenerUtil.find(room, text, player.transform.pos, facing, viewDegrees, waitingPetId);
+    return typing ? HelperBehaviorUtil.pickWaitedOn(inRoom, userID, player.transform.pos, facing, viewDegrees, pets)
+        : HelperBehaviorUtil.pickListener(inRoom, text, player.transform.pos, facing, viewDegrees, pets);
 }
 
 // Whether a user has another player right in front of them, whom what they type and say is for (see FacedPlayerUtil).
@@ -504,9 +506,9 @@ function isTyping(userID: string): boolean
 }
 
 // What someone says that no helper heard as they said it is heard by the one it would be for (see findListener) once
-// they come near one, or one comes near them, wherever they go, while it is still up (until they clear it, it expires
-// or they say something else), and only on the connection they said it on. No pet hears a line late: one goes
-// wherever its owner does, and would answer whatever they had last said to anyone.
+// they turn or come to one, or one comes into their view nearby, wherever they go, while it is still up (until they
+// clear it, it expires or they say something else), and only on the connection they said it on. No pet hears a line
+// late: one goes wherever its owner does, and would answer whatever they had last said to anyone.
 function hearLateLines(now: number): void
 {
     for (const [userID, {ctx, text}] of state.unheardLines)

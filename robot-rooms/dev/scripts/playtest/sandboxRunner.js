@@ -593,7 +593,8 @@ function makeContext({ page, outDir, slug, files, runScript })
             if (open == 0)
                 return i;
             await page.keyboard.press("Escape");
-            await page.waitForTimeout(400);
+            // Longer than ESCAPE_KEY_DEBOUNCE_MS, within which the page ignores the next Escape.
+            await page.waitForTimeout(700);
         }
         return 4;
     };

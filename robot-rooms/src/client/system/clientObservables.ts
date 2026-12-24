@@ -15,6 +15,7 @@ import { ChatVoiceState } from "../ui/types/chatVoiceState";
 import CameraMode from "../graphics/types/cameraMode";
 import { FeatureFlag } from "../../shared/system/types/featureFlag";
 import AddObjectSignal from "../../shared/object/types/addObjectSignal";
+import { VIEW_DEGREES } from "../../shared/object/util/npcFacingUtil";
 import { Inventory } from "../../shared/inventory/types/inventory";
 
 // Core Observables
@@ -85,6 +86,10 @@ export const cannonBlastObservable = new Observable<{position: Vec3, hitObjectId
 // A battery or a wrench put into a pet, as the server says it has been (see InjectPetSignal): which (see
 // PetInjectionEnumMap), and where the pet's middle is.
 export const petInjectedObservable = new Observable<{injection: number, position: Vec3}>();
+
+// How far to each side of the way the user's player faces the page shows someone, in whole degrees, as the shape of its
+// window has it (see GraphicsManager). Nobody farther off hears the user (see HelperBehaviorUtil.pickListener).
+export const viewDegreesObservable = new Observable<number>(VIEW_DEGREES);
 
 // Fires with each line someone says in the user's room, the user's own included, as it is said: who, by user id, and
 // what. Never peek() it: it holds the last line.
@@ -264,6 +269,10 @@ export const chatTypingObservable = new Observable<boolean>(false);
 
 // Whether the chat's microphone listens, or is left out (see ChatVoiceUtil).
 export const chatVoiceObservable = new Observable<ChatVoiceState>("unavailable");
+
+// Whether the chat's field is without the keyboard where it is to keep it, and so offers the button that gives it back
+// (see ChatFocusUtil): never for the moment a click elsewhere takes it.
+export const chatFocusLostObservable = new Observable<boolean>(false);
 
 // Whether a page of the website is shown over the game (see WebPageForm).
 export const webPageOpenObservable = new Observable<boolean>(false);

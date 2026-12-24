@@ -3,6 +3,7 @@ import ChatTextInput from "./chatTextInput";
 import ChatSendButton from "./chatSendButton";
 import ChatSentMessage from "./chatSentMessage";
 import ClientObjectManager from "../../../../object/clientObjectManager";
+import PeriodicTransformEmitter from "../../../../object/components/periodicTransformEmitter";
 import SpeechBubble from "../../../../object/components/speechBubble";
 import { ObjectMetadataKeyEnumMap } from "../../../../../shared/object/types/objectMetadataKey";
 import { chatLineObservable, clientFeatureFlagsObservable, gameModeObservable, roomChangedObservable,
@@ -16,6 +17,7 @@ import { RoomTypeEnumMap } from "../../../../../shared/room/types/roomType";
 import GameObject from "../../../../object/types/gameObject/gameObject";
 import HelperThinkingUtil from "../../../../object/util/helperThinkingUtil";
 import DebugPanelUtil from "../../../../system/util/debugPanelUtil";
+import ChatFocusUtil from "../../../util/chatFocusUtil";
 import ChatVoiceUtil from "../../../util/chatVoiceUtil";
 import { PLAYER_MESSAGE_EXPIRATION_MS } from "../../../../../shared/system/sharedConstants";
 
@@ -83,7 +85,7 @@ export default function Chat({hide}: Props)
     useEffect(() => {
         if (hide)
             return;
-        const target = {read: () => textInputRef.current, write: setTextInput};
+        const target = {read: () => textInputRef.current, write: setTextInput, focus: ChatFocusUtil.takeForVoice};
         ChatVoiceUtil.attach(target);
         return () => ChatVoiceUtil.detach(target);
     }, [hide]);
@@ -172,6 +174,9 @@ function setMyPlayerSentMessage(player: GameObject, message: string, tellServer:
     }
     else
     {
+        // The way the user faces as they say it, which picks who hears it (see HelperAgentUtil), goes first.
+        if (tellServer)
+            (player.components.periodicTransformEmitter as PeriodicTransformEmitter | undefined)?.syncNow();
         (player.components.speechBubble as SpeechBubble).setMessage(message, tellServer);
         HelperThinkingUtil.expectAnswerTo(message);
         if (tellServer && message.length > 0)
