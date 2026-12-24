@@ -37,6 +37,4 @@ export const FaceExpressionEnumMap: Record<string, FaceExpression> =
     Excited: 15,
     // Eyes turned up to one side, mouth drawn aside.
     Thinking: 16,
-    // Eyes half shut, mouth level.
-    Bored: 17,
 }

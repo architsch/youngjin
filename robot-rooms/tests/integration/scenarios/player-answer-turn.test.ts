@@ -157,7 +157,8 @@ describe("the user's player, when a helper or a pet answers a line of theirs", (
     });
 
     it("is turned to the one they are talking with alone, whom their last line was for, or the one they are typing would "
-        + "be: another's answer turns them not at all, and leaves the turn to that one", () => {
+        + "be, and of two it is for the one they face most directly: another's answer turns them not at all, and leaves the "
+        + "turn to that one", () => {
         const listener = vi.spyOn(ChatListenerUtil, "find");
         stand(-ASIDE, OTHER);
         stand(ASIDE);
@@ -169,21 +170,27 @@ describe("the user's player, when a helper or a pet answers a line of theirs", (
         };
 
         // Said to the other, and then to this one, before either has answered.
-        listener.mockReturnValue(OTHER);
+        listener.mockReturnValue([OTHER]);
         chatLineObservable.set({userID: "me", text: "hello?"});
-        listener.mockReturnValue(ANSWERER);
+        listener.mockReturnValue([ANSWERER]);
         chatLineObservable.set({userID: "me", text: "and you?"});
         expect(answersTurn(OTHER)).toBe(false);
         expect(answersTurn(ANSWERER)).toBe(true);
 
         // Said to the other alone, and this one typed to as it answers.
-        listener.mockReturnValue(OTHER);
+        listener.mockReturnValue([OTHER]);
         chatLineObservable.set({userID: "me", text: "hello again"});
         chatTypingObservable.set(true);
-        listener.mockReturnValue(ANSWERER);
+        listener.mockReturnValue([ANSWERER]);
         expect(answersTurn(OTHER)).toBe(false);
         chatTypingObservable.set(false);
         expect(answersTurn(OTHER)).toBe(true);
+
+        // Said to both.
+        listener.mockReturnValue([ANSWERER, OTHER]);
+        chatLineObservable.set({userID: "me", text: "hello, both"});
+        expect(answersTurn(OTHER)).toBe(false);
+        expect(answersTurn(ANSWERER)).toBe(true);
     });
 
     it("is left as it is when the one that answers shows near the middle of the view", () => {

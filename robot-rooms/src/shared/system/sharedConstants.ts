@@ -149,6 +149,10 @@ export const COLLISION_LAYER_HEIGHT = 0.5; // How tall one collision layer stand
 export const MAX_ROOM_Y = NUM_COLLISION_LAYERS * COLLISION_LAYER_HEIGHT; // 8
 export const MID_ROOM_Y = 0.5 * MAX_ROOM_Y; // 4
 
+// The highest edge an NPC or a pet ever goes over of its own accord, in world units, and in whole layers.
+export const MAX_NPC_DROP_HEIGHT = 1;
+export const MAX_NPC_DROP_LAYERS = Math.floor(MAX_NPC_DROP_HEIGHT / COLLISION_LAYER_HEIGHT);
+
 export const COLLISION_LAYER_00_TO_05 = 0; // y = [0.0, 0.5]
 export const COLLISION_LAYER_05_TO_10 = 1; // y = [0.5, 1.0]
 export const COLLISION_LAYER_10_TO_15 = 2; // y = [1.0, 1.5]

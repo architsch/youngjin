@@ -5,7 +5,7 @@ import PetNeeds from "../types/petNeeds";
 // Character positions in the stored string (see StringUtil): health and energy, which run down over hours, take two
 // characters each, so that a short visit's share of them is never rounded away. Never reorder, and never lengthen: a
 // user's record of a pet keeps who it is right after these (see PetRecordUtil), which a build still reading this many
-// would then misread. So its sadness is stored nowhere.
+// would then misread.
 const HEALTH_CHAR_INDEX = 0;
 const ENERGY_CHAR_INDEX = 2;
 const ANGER_CHAR_INDEX = 4;
@@ -19,7 +19,7 @@ const PetNeedsUtil =
 {
     getFresh: (): PetNeeds =>
     {
-        return {health: 1, energy: 1, anger: 0, horror: 0, fatigue: 0, sadness: 0};
+        return {health: 1, energy: 1, anger: 0, horror: 0, fatigue: 0};
     },
     decode: (str: string): PetNeeds =>
     {
@@ -29,7 +29,6 @@ const PetNeedsUtil =
             anger: readLevel(str, ANGER_CHAR_INDEX),
             horror: readLevel(str, HORROR_CHAR_INDEX),
             fatigue: readLevel(str, FATIGUE_CHAR_INDEX),
-            sadness: 0,
         };
     },
     encode: (needs: PetNeeds): string =>

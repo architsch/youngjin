@@ -18,8 +18,7 @@ import ChatSceneWordsUtil, { CHAT_SCENE_FAR, CHAT_SCENE_NEARNESS, KEEPS_POST_NOT
 import ChatAsker from "../../../src/server/agent/types/chatAsker";
 import { CHAT_ROOM_KINDS, ChatRoomKind } from "../../../src/server/agent/types/chatRoomKind";
 import ChatThingUtil, { HUE_COLORS, OWN_AUTHOR, PALE_SATURATION, PROPER_WORDS, SAYABLE_TEXT_MAX_LENGTH,
-    WHITE_SATURATION } from "../../../src/server/agent/util/chatThingUtil";
-import { UNSPOKEN_KEYWORDS } from "../../../src/server/agent/data/petThemes";
+    UNSPOKEN_KEYWORDS, WHITE_SATURATION } from "../../../src/server/agent/util/chatThingUtil";
 import HubRoomUtil from "../../../src/server/room/util/hubRoomUtil";
 import Room from "../../../src/shared/room/types/room";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
@@ -47,8 +46,8 @@ import PetShownStateUtil from "../../../src/shared/object/util/petShownStateUtil
 import EncodableByteString from "../../../src/shared/networking/types/encodableByteString";
 import Vec3 from "../../../src/shared/math/types/vec3";
 import ColorUtil from "../../../src/shared/math/util/colorUtil";
-import { COLLISION_LAYER_HEIGHT, HUB_ROOM_ID_KEYWORD, LIGHT_COLOR_PALETTE_NAME, MAX_ROOM_X, NUM_COLLISION_LAYERS,
-    NUM_VOXEL_COLS, STOREY_FLOOR_COLLISION_LAYER, TUTORIAL_SINGLE_PLAYER_MODE,
+import { COLLISION_LAYER_HEIGHT, HUB_ROOM_ID_KEYWORD, LIGHT_COLOR_PALETTE_NAME, MAX_NPC_DROP_LAYERS, MAX_ROOM_X,
+    NUM_COLLISION_LAYERS, NUM_VOXEL_COLS, STOREY_FLOOR_COLLISION_LAYER, TUTORIAL_SINGLE_PLAYER_MODE,
     VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
 import Voxel from "../../../src/shared/voxel/types/voxel";
 import VoxelGrid from "../../../src/shared/voxel/types/voxelGrid";
@@ -573,6 +572,19 @@ describe("what a helper or a pet is told is around it", () => {
             const kept = observe(storeyGrid(), [], BELOW, {range: STOREY_RANGE, climbs: false});
             expect(placeOf(kept, "floor")).toBeUndefined();
             expect(placesOf(kept).every(place => place.subject.floors == 0)).toBe(true);
+        });
+
+        // On a platform too small to have a place of its own on it, with a sheer drop all round it.
+        it.skipIf(CHAT_SCENE_MIN_PLACE_DISTANCE <= 2 || CHAT_SCENE_MIN_PLACE_DISTANCE + VOXEL_CELL_SIZE > RANGE
+            || MAX_NPC_DROP_LAYERS + 1 + PLAYER_WALKER.bodyLayers > NUM_COLLISION_LAYERS)(
+            "tells no place it could get to only over an edge higher than an NPC goes down", () => {
+            for (const [layers, goesDown] of [[MAX_NPC_DROP_LAYERS, true], [MAX_NPC_DROP_LAYERS + 1, false]] as const)
+            {
+                const voxels = openGrid();
+                fill(voxels, [30, 33], [30, 33], [0, layers - 1]);
+                const places = placesOf(observe(voxels, [], {...FROM, y: layers * COLLISION_LAYER_HEIGHT}));
+                expect(places.length > 0, `${layers} layers`).toBe(goesDown);
+            }
         });
 
         // A pen of one standing place in the middle of the room, walled to the ceiling but for a gap in its east wall as

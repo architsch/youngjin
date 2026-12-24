@@ -37,7 +37,7 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `inventory.test.ts` | what users hold and the dollar bills that fill it (see [inventory.md](../../gameplay/inventory.md)): signals and paths, a bill's flight, bills in a room, collecting, rewards, what lasts |
 | `cannon.test.ts` | cannons and their balls (see [cannon.md](../../gameplay/cannon.md)): stored state, geometry, what a ball strikes and a blast reaches, permissions and price, the cannon and the ball as the server plays them |
 | `cannon-client.test.ts` | cannon balls, counters and switches as a browser shows them |
-| `pet.test.ts` | pets (see [pet.md](../../gameplay/pet.md)): identity and shown state, the record, sale and injection, behavior, paths, entrance, owning one, room pets, the share of a room's places, cheats |
+| `pet.test.ts` | pets (see [pet.md](../../gameplay/pet.md)): identity and shown state, the record, sale and injection, needs and frights, being spoken to, its words, its ways and the edges it keeps off, entrance, owning one, room pets, the share of a room's places, cheats |
 | `home.test.ts` | homes and their rent kiosks (see [home.md](../../gameplay/home.md)): who is offered what at what price, what a kiosk keeps and how it glows, renting, extending and ending through the real dispatch, a rent's end, room files |
 | `state-persistence.test.ts` | metadata and voxels across reconnects, empty-room saves, extended invariants, shutdown |
 | `room-file.test.ts` | the room file: its layout and round trip, what it leaves out, older files converted, loading one over a room |
@@ -71,11 +71,10 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | Suite | Covers |
 |---|---|
 | `voxel-path.test.ts` | walking paths over the grid: gaps, climbs, drops, where a whole body fits |
-| `helper-behavior.test.ts` | how a helper wanders wherever it is played: where to, idling, passing other helpers, waiting on someone typing, standing still while its words are up, what an answer sets it about |
+| `helper-behavior.test.ts` | how a helper wanders wherever it is played: where to, idling, passing other helpers, whom a line is for of a helper, a pet and a player, waiting on someone typing, its words and answers, what an answer sets it about |
 | `chat-scene.test.ts` | what a helper or a pet is told is around it (see [ai_chat.md](../../gameplay/ai_chat.md#what-is-around-it)), and the words it is told in |
 | `pet-task.test.ts` | what a pet's own answer sets it about (see [ai_chat.md](../../gameplay/ai_chat.md#tasks)) |
-| `pet-emotion.test.ts` | a pet's emotions (see [pet.md](../../gameplay/pet.md)): the emotion its needs leave it in, sadness and crying, what things stir in it, its fights with a pet it hates, its lines by emotion, what an answer does to what it feels |
-| `pet-driver.test.ts` | the user's own pets as their browser plays them, told by the server of a talk |
+| `pet-driver.test.ts` | the user's own pets as their browser plays them, told by the server of a talk, and of what is done to the room's blocks |
 | `physics-voxel.test.ts` | the physics voxels objects are kept in, answering as a scan of all the room's objects would |
 | `room-generation.test.ts` | every generated room, Hub or Regular: storeys, boundary, entrance door, defaults, the same room every time |
 | `procedural-room.test.ts` | a room made at random (see [room_generation.md](../../geometry/room_generation.md#procedural-rooms)): its table saying every type of object, what a room from any seed holds, its open plaza with its centrepiece and the balconies over it, every floor walked to, the same room from the same seed |

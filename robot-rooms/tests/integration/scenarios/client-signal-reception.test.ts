@@ -84,6 +84,8 @@ import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objec
 import ObjectUpdateUtil from "../../../src/shared/object/util/objectUpdateUtil";
 import { FACED_PLAYER_DISTANCE } from "../../../src/shared/object/util/facedPlayerUtil";
 import NpcFacingUtil from "../../../src/shared/object/util/npcFacingUtil";
+import PetBodyUtil from "../../../src/shared/object/util/petBodyUtil";
+import { PET_HEARING_DISTANCE } from "../../../src/shared/object/util/petListenerUtil";
 import PhysicsObjectUtil from "../../../src/shared/physics/util/physicsObjectUtil";
 import Room from "../../../src/shared/room/types/room";
 import RoomFile from "../../../src/shared/room/types/roomFile";
@@ -185,8 +187,9 @@ describe("a helper's moves in a browser", () => {
         objectPlacedObservable.removeListener("test");
     });
 
-    it("leave it where the browser guesses which helper will answer a line from, as the server picks it, or that none "
-        + "will while the user faces another player, or has none in the view of their window", () => {
+    it("leave it where the browser guesses who will answer a line from, as the server picks them: the helper the user "
+        + "faces, unless another player is in front of it or it is out of the view of their window, and a pet in front of "
+        + "either as well", () => {
         // The user stands facing north, one helper at home ahead of them but shown off to their right, the other the
         // other way round.
         const me = {x: 10, y: 0, z: 20};
@@ -243,6 +246,20 @@ describe("a helper's moves in a browser", () => {
         }
         HelperThinkingUtil.expectAnswerTo("hello?");
         expect(thinking).toEqual([]);
+
+        // A pet right in front of them, with the other player there and without.
+        const petFeet = {x: me.x, y: 0, z: me.z - 0.5 * Math.min(PET_HEARING_DISTANCE, FACED_PLAYER_DISTANCE)};
+        room.objectById["a-pet"] = new AddObjectSignal(ROOM_ID, "an-owner", "An Owner",
+            ObjectTypeConfigMap.getIndexByType("Pet"), "a-pet", new ObjectTransform(PetBodyUtil.getStandingPos(petFeet),
+                PetBodyUtil.getDir(0), {x: 1, y: 1, z: 1}), {});
+        bodies["a-pet"] = {params: room.objectById["a-pet"], components: {speechBubble: {
+            expectThinking: () => thinking.push("a-pet")}}} as unknown as GameObject;
+        HelperThinkingUtil.expectAnswerTo("hello?");
+        expect(thinking).toEqual(["a-pet"]);
+        delete room.objectById["someone"];
+        thinking.length = 0;
+        HelperThinkingUtil.expectAnswerTo("hello?");
+        expect(thinking).toEqual(["a-pet", "right-at-home"]);
     });
 });
 

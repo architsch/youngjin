@@ -1,10 +1,8 @@
 import Vec3 from "../../math/types/vec3";
 import ChatTask from "./chatTask";
 import { PetAction } from "./petAction";
-import { PetCryStyle } from "./petCryStyle";
+import { PetEditKind } from "./petEditKind";
 import PetEditSite from "./petEditSite";
-import { PetEmotion } from "./petEmotion";
-import { PetEmotionShift } from "./petEmotionShift";
 import { FaceExpression } from "./faceExpression";
 import PetIdentity from "./petIdentity";
 import PetLine from "./petLine";
@@ -79,13 +77,13 @@ type PetBehavior = {
     nextFollowAt: number,
     nextTalkAt: number,
     nextRemarkAt: number,
-    nextAffectionAt: number,
+    nextEditRemarkAt: number,
+    nextHugAt: number,
     nextAttackAt: number,
     nextPersonRemarkAt: number,
     nextNeedWordsAt: number,
     nextRompAt: number,
     nextPlayAt: number,
-    nextEmotionActAt: number,
     // Until when it begins none of those of its own accord, having just been at one.
     quietUntil: number,
     // Until when it may still be on its way into the room, doing nothing else (see PetBehaviorUtil.enter); 0 once it is
@@ -107,34 +105,11 @@ type PetBehavior = {
     talkedWithUntil: number,
     // The pet that asks it to chat, and when it takes that up.
     invitation: {byId: string, due: number} | undefined,
-    // An attack, or a go at a thing: whether it is closing in (or backing off for another go), and until when it backs
-    // off.
+    // An attack: whether it is closing in (or backing off for another go), and until when it backs off.
     charging: boolean,
     backOffUntil: number,
-    // A hug, or pressed up to a thing: until when it keeps by them, once it has reached them (0 before). Following
-    // someone of its own accord: until when, from the first.
+    // A hug: until when it keeps by them, once it has reached them.
     pressUntil: number,
-    // Whether it has come up to whoever it keeps by since it took to that: whoever it hugs or follows may then get
-    // some way off before it goes after them again (see PetBehaviorUtil's PET_AFFECTION_SLACK).
-    cameUp: boolean,
-    // What it does about the thing its word is on, once that has been read (see PetBehaviorUtil): by what the thing
-    // stirs in it, and whether it is at that yet. And, running from a thing, where that is, to look back at; and the
-    // emotion it last gave way to of its own accord (see PetBehaviorUtil's EMOTION_ACT_INTERVAL_MS).
-    reaction: {emotion: PetEmotion, begun: boolean} | undefined,
-    lookBackAt: Vec3 | undefined,
-    lastActEmotion: PetEmotion | undefined,
-    // A cry: the way it cries, whether it has got to where it cries, and when it next says something in tears; and when
-    // it may next cry. And a pet come to it in tears, with when it has a word of comfort for it, and whether it has had
-    // it.
-    cry: {style: PetCryStyle, arrived: boolean, nextWordsAt: number} | undefined,
-    nextCryAt: number,
-    comfort: {forId: string, due: number, given: boolean} | undefined,
-    // What the things about it stir in it, as it last looked (see PetBehaviorUtil): how hard each emotion is pulled at,
-    // by the emotion (see PetEmotion). When it next looks; and until when it takes none of an emotion from things,
-    // having let that out.
-    pulls: {[emotion: number]: number},
-    nextFeelAt: number,
-    spentUntil: {[emotion: number]: number},
     // When it was last attacked, and which pets it has seen attacking, so that it notices one begin; and the pet that
     // has just set on it, with when it starts at that.
     lastAttackedAt: number,
@@ -151,19 +126,15 @@ type PetBehavior = {
     // Whom it keeps to for now (see PetCompanion), by their user's id: until when before it thinks again, and who else
     // was about to keep to as it chose, any other coming to be about having it think again.
     companion: {userID: string, until: number, among: string[]} | undefined,
-    // Whether whoever it keeps to was farther off than it lets them be when it last looked; whether it found no way
-    // after them when it last tried, since they got that far; and whether the stroll it is on is its way after them.
+    // Whether whoever it keeps to was farther off than it lets them be when it last looked.
     strayed: boolean,
-    noWay: boolean,
-    pursuing: boolean,
     // Where people have lately been building, by whose doing it was ("" for someone it doesn't know); and, watching one of
-    // them at it, whom, until when unless it keeps to them, whether it has reacted to it yet, whether it is on its way
-    // there from afar, whether it has looked for where to watch from since it came near, the last of their doings it has
-    // reacted to, when it next looks for where to see it from, reacts and has a word, and until when it romps about
-    // where it watches from.
+    // them at it, whom, whether it has had its first word on it yet, whether it is on its way there from afar, whether it
+    // has looked for where to watch from since it came near, the last of their doings it has reacted to, when it next
+    // looks for where to see it from, reacts and has a word, and until when it romps about where it watches from.
     editSites: {[userID: string]: PetEditSite},
-    watch: {userID: string, until: number, arrived: boolean, approaching: boolean, placed: boolean, seenAt: number,
-        nextMoveAt: number, nextReactionAt: number, nextWordAt: number, rompUntil: number, rompFrom: Vec3} | undefined,
+    watch: {userID: string, arrived: boolean, approaching: boolean, placed: boolean, seenAt: number, nextMoveAt: number,
+        nextReactionAt: number, nextWordAt: number, rompUntil: number, rompFrom: Vec3} | undefined,
     // A happy moment that may yet set it romping about for joy, until then; and where a romp began.
     gleeUntil: number,
     rompFrom: Vec3 | undefined,
@@ -181,26 +152,27 @@ type PetBehavior = {
     playedWithUntil: number,
     // Where its feet were bound the last few times it went somewhere by itself, the latest last: the places it knows.
     visited: Vec3[],
-    // Who has just said its name, whom it means to go to, from when it has taken that in until then; and, once it has
-    // got to them, until when it stays.
+    // Something someone has just done near it, which it means to say a word on, from when it has taken it in until then,
+    // with where they watch it from, if that is known; and once it has set off to say it, where the thing is, its word,
+    // and until when it may still be on its way there.
+    pendingEdit: {kind: PetEditKind, at: Vec3, byUserID: string, viewFrom: Vec3 | undefined, from: number,
+        until: number} | undefined,
+    editVisit: {at: Vec3, line: PetLine, until: number} | undefined,
+    // Who has just said its name, whom it means to go to, likewise; and, once it has got to them, until when it stays.
     calledBy: {userID: string, from: number, until: number} | undefined,
     stayUntil: number,
-    // Who has just spoken to it, or is typing it a line, by their player's object, whom it means to turn to, likewise,
-    // and how long it then stands waiting on them; and its answer to someone, with what that sets it about, if anything,
-    // and how the talk changed what it feels (see PetEmotionShift), until it is too late to say.
-    heard: {personObjectId: string, from: number, until: number, wait: number} | undefined,
-    reply: {personObjectId: string, line: PetLine, task: ChatTask | undefined, feels: PetEmotionShift[],
-        until: number} | undefined,
-    // Until when each need that dies down does so but slowly, an answer of its own having roused it; and whom such an
-    // answer left it cross with, by their user's id, each until when.
-    rousedUntil: {anger: number, horror: number, sadness: number},
-    crossUntil: {[userID: string]: number},
+    // Those who have just spoken to it, or the one typing it a line, by their player's object, in the order it turns to
+    // them: from when it has taken that in, until when it still means to turn to them, how long it then stands waiting on
+    // them, and its answer to them, if that has come by then. Its answer to whoever it is turned to, still to be said, with
+    // what that sets it about, if anything. And when it last answered anyone.
+    heard: {personObjectId: string, from: number, until: number, wait: number, reply: PetBehavior["reply"]}[],
+    reply: {line: PetLine, task: ChatTask | undefined} | undefined,
+    answeredAt: number,
     // Whoever it is waiting on as they type it a line, by their player's object, while it owes them no answer (see
     // PetBehaviorUtil.getTypist).
     typist: string | undefined,
-    // Turned to someone, until when nothing else takes it from them (Infinity while it owes them an answer or waits on
-    // their line, then till its answer has been read); and the most pressing of the fight, the fright or the sleep that
-    // talk keeps it from, if any.
+    // Turned to someone, until when nothing else takes it from them (Infinity while it owes them an answer, then till that
+    // has been read); and the most pressing of the fight, the fright or the sleep that talk keeps it from, if any.
     talkHeldUntil: number,
     heldFrom: PetAction | undefined,
     // In a fight or a fright, or just woken, as it last showed (see PetShownState.upset).

@@ -24,10 +24,10 @@ const facingTemp = new THREE.Vector3();
 const placeTemp = new THREE.Vector3();
 
 // Turns the user's player, in the first-person view, to a helper or a pet whose answer to a line of theirs has just come
-// up away from the middle of what they see, so that they see who answered. Only to the one they are talking with: whom
-// their last line was for, or the one they are typing now would be; never to one that answers an earlier line, nor to
-// one out of their view, whom they have turned from. One turn for each line they said: a bubble marked as an answer to
-// them with no line of theirs before it turns nobody.
+// up away from the middle of what they see, so that they see who answered. Only to the one they are talking with: of
+// those their last line was for, or the one they are typing now would be, the one they faced most directly; never to one
+// that answers an earlier line, nor to one out of their view, whom they have turned from. One turn for each line they
+// said: a bubble marked as an answer to them with no line of theirs before it turns nobody.
 export default class PlayerAnswerTurn
 {
     private listenerKey: string = "";
@@ -83,7 +83,7 @@ export default class PlayerAnswerTurn
         if (text.length == 0)
             return;
         this.askedAt = Date.now();
-        this.askedId = ChatListenerUtil.find(text);
+        this.askedId = ChatListenerUtil.find(text)[0];
     }
 
     // An answer that turns them not at all leaves the turn to the one they await.
@@ -91,7 +91,7 @@ export default class PlayerAnswerTurn
     {
         const answerer = ClientObjectManager.getObjectById(objectId);
         // Nobody, for a line a helper hears late: whoever is in view may be the one then.
-        const talkingWith = chatTypingObservable.peek() ? ChatListenerUtil.find("") : this.askedId;
+        const talkingWith = chatTypingObservable.peek() ? ChatListenerUtil.find("")[0] : this.askedId;
         if (answerer == undefined || Date.now() - this.askedAt > ANSWER_AWAITED_MS
             || (talkingWith != undefined && talkingWith != objectId) || !isInView(player, answerer))
         {

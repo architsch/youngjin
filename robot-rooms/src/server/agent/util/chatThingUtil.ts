@@ -3,12 +3,13 @@ import ColorUtil from "../../../shared/math/util/colorUtil";
 import ChatThingSubject from "../../../shared/object/types/chatThingSubject";
 import LabelTextUtil from "../../../shared/object/util/labelTextUtil";
 import { LIGHT_COLOR_PALETTE_NAME } from "../../../shared/system/sharedConstants";
-import { UNSPOKEN_KEYWORDS } from "../data/petThemes";
 import ChatThing from "../types/chatThing";
 
+// Picture keywords of things neither a helper nor a pet ever speaks of, at the game's maker's wish: Korea and its food.
+export const UNSPOKEN_KEYWORDS: string[] = ["gimbap", "kimbap", "kimchi", "korean"];
 // The pictures canvases and props show, as the picture map's manifest has them (see image_map.md), bundled with the
-// server: each one's title and who made it. The maker's own pictures are credited to OWN_AUTHOR. Those showing
-// something never spoken of (see UNSPOKEN_KEYWORDS) are left out, so that none is named.
+// server: each one's title and who made it. The maker's own pictures are credited to OWN_AUTHOR. Those with an
+// unspoken keyword are left out, so that none is named.
 const PICTURES = new Map((pictureManifest.images as {path: string, author: string, title: string, keywords?: string,
     disabled?: boolean}[]).filter(picture => !picture.disabled && !(picture.keywords ?? "").split(",")
     .some(keyword => UNSPOKEN_KEYWORDS.includes(keyword.trim()))).map(picture => [picture.path, picture]));

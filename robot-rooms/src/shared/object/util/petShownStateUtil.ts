@@ -4,7 +4,6 @@ import AddObjectSignal from "../types/addObjectSignal";
 import { ObjectMetadataKeyEnumMap } from "../types/objectMetadataKey";
 import { PetActionEnumMap } from "../types/petAction";
 import { FaceExpressionEnumMap } from "../types/faceExpression";
-import { PetEmotionEnumMap } from "../types/petEmotion";
 import PetShownState from "../types/petShownState";
 import { PetSpeechToneEnumMap } from "../types/petSpeechTone";
 import { PetUpsetEnumMap } from "../types/petUpset";
@@ -28,8 +27,7 @@ const FACING_CHAR_INDEX = 8;
 // A chat's place past what one character holds, its place being told in two (see PetShownState.topic).
 const TOPIC_HIGH_CHAR_INDEX = 9;
 const UPSET_CHAR_INDEX = 10;
-// A state written before pets showed their emotion reads as glad, as one taken up fresh is.
-const EMOTION_CHAR_INDEX = 11;
+// (11 is spare.)
 const HEAD_LENGTH = 12;
 const SPARE_CHAR = StringUtil.convertRawNumberToVisibleASCII(0);
 const MAX_RAW = 93;
@@ -45,7 +43,6 @@ const actions = Object.values(PetActionEnumMap);
 const expressions = Object.values(FaceExpressionEnumMap);
 const tones = Object.values(PetSpeechToneEnumMap);
 const upsets = Object.values(PetUpsetEnumMap);
-const emotions = Object.values(PetEmotionEnumMap);
 
 // Encodes and decodes what a pet shows of itself (see PetShownState). Decoding is total, so any string is a value: by
 // default a pet standing idle, its face level, charged and without rust. Only whoever plays the pet writes it.
@@ -61,7 +58,6 @@ const PetShownStateUtil =
         const tone = flags >> TONE_SHIFT;
         const facing = read(FACING_CHAR_INDEX);
         const upset = read(UPSET_CHAR_INDEX);
-        const emotion = read(EMOTION_CHAR_INDEX);
         return {
             action: actions.includes(action) ? action : PetActionEnumMap.Idle,
             expression: expressions.includes(expression) ? expression : FaceExpressionEnumMap.Neutral,
@@ -77,7 +73,6 @@ const PetShownStateUtil =
             facing: (facing == 0) ? undefined : (facing - 1) * FACING_STEP,
             targetId: str.slice(HEAD_LENGTH, HEAD_LENGTH + MAX_TARGET_ID_LENGTH),
             upset: upsets.includes(upset) ? upset : PetUpsetEnumMap.None,
-            emotion: emotions.includes(emotion) ? emotion : PetEmotionEnumMap.Plain,
         };
     },
     encode: (state: PetShownState): string =>
@@ -101,7 +96,6 @@ const PetShownStateUtil =
         chars[FACING_CHAR_INDEX] = write((state.facing == undefined || !Number.isFinite(state.facing)) ? 0
             : 1 + Math.round((((state.facing % 360) + 360) % 360) / FACING_STEP) % (360 / FACING_STEP));
         chars[UPSET_CHAR_INDEX] = write(upsets.includes(state.upset) ? state.upset : PetUpsetEnumMap.None);
-        chars[EMOTION_CHAR_INDEX] = write(emotions.includes(state.emotion) ? state.emotion : PetEmotionEnumMap.Plain);
         return chars.join("") + state.targetId.slice(0, MAX_TARGET_ID_LENGTH);
     },
     canonicalize: (str: string): string =>

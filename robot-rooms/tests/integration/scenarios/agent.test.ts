@@ -144,8 +144,7 @@ import PetChatUtil, { PET_ANSWER_PAUSE_MS } from "../../../src/server/agent/util
 import PetLineMap from "../../../src/shared/object/maps/petLineMap";
 // What pets chat in, as the server has it.
 import "../../../src/server/agent/data/petLines";
-import PetBehaviorUtil, { ATTACK_SIGHT, PET_ENTERING_TIMEOUT_MS, PET_REACTION_MS }
-    from "../../../src/shared/object/util/petBehaviorUtil";
+import PetBehaviorUtil, { PET_ENTERING_TIMEOUT_MS, PET_REACTION_MS } from "../../../src/shared/object/util/petBehaviorUtil";
 import { PET_ENTRANCE_PATIENCE_MS } from "../../../src/shared/object/util/petEntranceUtil";
 import PetPlayUtil from "../../../src/server/object/util/petPlayUtil";
 import PetShareServerUtil from "../../../src/server/object/util/petShareServerUtil";
@@ -913,6 +912,20 @@ describe("AI agents", () => {
 
             expect(await AgentToolUtil.say(agent, "Hello!")).toMatchObject({saying: "Hello!", heardBy: "Mira",
                 note: expect.stringContaining("few seconds")});
+        });
+
+        it("tell an agent's say which pet heard it too, where one is before it as well", async () => {
+            await standHelper("Mira");
+            const agent = await arriveAgent("Talker");
+            const [me, mira] = [positionOf(agent), HelperAgentUtil.getHelpers(HUB_ID)[0].at];
+            const between = {x: 0.5 * (me.x + mira.x), y: mira.y, z: 0.5 * (me.z + mira.z)};
+            roomOf(agent).objectById["petAAAA1"] = new AddObjectSignal(HUB_ID, "someone", "Someone",
+                ObjectTypeConfigMap.getIndexByType("Pet"), "petAAAA1", new ObjectTransform(
+                    PetBodyUtil.getStandingPos(between), PetBodyUtil.getDir(0), {x: 1, y: 1, z: 1}),
+                {[ObjectMetadataKeyEnumMap.PetIdentity]: new EncodableByteString(PetIdentityUtil.encode(
+                    {...PetIdentityUtil.decode(""), name: "Rex"}))});
+
+            expect(await AgentToolUtil.say(agent, "Hello!")).toMatchObject({heardBy: "Mira", alsoHeardBy: "Rex"});
         });
 
         it("leave a line an agent says facing another player close by to that player, as its say then tells it",
@@ -1892,7 +1905,7 @@ describe("AI agents", () => {
         });
 
         it("look says in words what a pet is doing, whatever it is shown doing, each thing an answer of its own can set "
-            + "it about in words of its own, and so each thing it does about a thing or to a pet or a person", async () => {
+            + "it about in words of its own", async () => {
             const agent = await arriveAgent("Keeper");
             agent.inventory[DOLLAR] = PET_PRICE_DOLLARS;
             const {id} = (await AgentPetUtil.generate(agent, {name: "Rex", on: FLOOR, dependence: "low"}) as any).generated;
@@ -1907,8 +1920,6 @@ describe("AI agents", () => {
             const A = PetActionEnumMap;
             const bidden = [A.Follow, A.Avoid, A.Visit, A.Lead, A.Seek];
             expect(new Set(bidden.map(doingAs)).size).toBe(bidden.length);
-            const done = [A.ObjectRemark, A.Strike, A.Cuddle, A.Attack, A.Hug];
-            expect(new Set(done.map(doingAs)).size).toBe(done.length);
         });
     });
 
@@ -3756,7 +3767,7 @@ describe("AI agents", () => {
                     `The first ${NUM_FREE_PLAYER_PART_TYPES} of each part are free`,
                     `unlock_shape spends $${PLAYER_SHAPE_PRICE_DOLLARS} on any other`,
                     `A guide hears you only while you face it, no more than ${VIEW_DEGREES} degrees off the way you face (face `
-                        + `turns you to one by name): within ${HEARING_DISTANCE / VOXEL_CELL_SIZE} cells on its own floor`,
+                        + `turns you to one by name): within ${HEARING_DISTANCE / VOXEL_CELL_SIZE} cells`,
                     `while you face it, no more than ${VIEW_DEGREES} degrees off the way you face, within its hearing`,
                     `Requests: ${AGENT_REQUESTS_PER_MINUTE} a minute from one address`])
                     expect(instructions).toContain(number);
@@ -3792,29 +3803,6 @@ describe("AI agents", () => {
                 expect(instructions).toContain("Guides and pets remember whom they have talked with");
                 expect(listed.find(tool => tool.name == "look")?.description)
                     .toContain("a guide also with what an answer of its own has set it doing");
-                // What moves a pet's feelings: what has it in tears, and the things placed near it.
-                expect(instructions).toMatch(/has a cry when it is sad: clinging to someone, confiding in someone or in another pet/);
-                expect(instructions).toMatch(new RegExp("What is placed near a pet, in its sight, moves how it feels[^.]*\\. A few "
-                    + "things any pet takes alike:[^.]*\\. The rest is its own taste[^.]*\\. Near what gladdens it[^.]*\\. A pet "
-                    + `it dislikes within ${ATTACK_SIGHT / VOXEL_CELL_SIZE} cells of it, on its floor, angers it[^.]*\\. Its `
-                    + "feeling in look tells how it takes what you place by it, and so do its words:[^.]*\\."));
-                // What it says by how it feels, what it then does about a thing, and what that spends.
-                expect(instructions).toMatch(/its word on a thing is of what that thing stirs in it\. Now and then, that word said, it does something about the thing: it strikes at one it can't stand \(which breaks nothing[^)]*\), runs from one that frightens it[^,]*, presses up to one it loves or romps about it, or stays a moment by one that saddens or bores it \(one that saddens it may set it crying instead\)\./);
-                expect(instructions).toContain("After a cry, a strike at a thing or a run from one, things stir no more of that "
-                    + "feeling in it for a while.");
-                // What their own words to it do: each feeling they move either way, and whom it is then cross with.
-                expect(instructions).toMatch(new RegExp("What you say to a pet moves how it feels, by as much as its traits "
-                    + "have it: rude or pestering words anger it and kind or sorry ones calm it, scary ones frighten it and "
-                    + "comforting ones settle it, dull ones tire it and exciting ones wake it up, sad ones sadden it and funny "
-                    + "or hopeful ones cheer it\\. Its face shows the change as it answers[^.]*\\. A pet your words have made "
-                    + "angry is cross with you for a while: it neither follows you about, hugs you nor comes to you in tears, "
-                    + "and its word for you is a cross one \\(it still answers you, watches what you build and comes at its "
-                    + "name\\), until that passes or kind words of yours soothe it\\."));
-                // What each trait makes of a pet's feelings, beside what it does.
-                expect(instructions).toMatch(new RegExp("dependence: [^;]*, in tears, the likeliest to go to someone; "
-                    + "sociability: [^;]*, in tears, the likeliest to let others hear of it; aggressiveness: [^;]*how soon it "
-                    + "is angry, the gentlest being the soonest sad; bravery: [^;]*the most timid being the soonest sad too; "
-                    + "curiosity: [^)]*how little dull talk tires it\\)"));
                 // Connector directories refuse servers that send the model to outside instructions or have it ask
                 // its user for visits, so the manual is offered to whoever runs the agent, as information.
                 expect(client.getInstructions()).toContain(`The manual, for whoever runs you:\n${AGENT_MANUAL_URL}\n`);

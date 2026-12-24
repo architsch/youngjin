@@ -2,10 +2,11 @@
  * Integration tests: how a helper wanders wherever it is played (HelperBehaviorUtil), driven directly over a grid built
  * for each case, with whoever plays it stood in for: where it wanders to (only where it can walk to, on the floor of
  * home unless it may climb), home after each place or on from place to place, how long it idles between, what it does
- * when kept from where it is going, how it passes other helpers, how it stands waiting on someone typing it a line, whom
- * a player talks with instead of any helper or pet (FacedPlayerUtil), how it stands still while its words to someone are
- * up, and what an answer of its own sets it about for a while (going somewhere, leading or following someone, going up to
- * someone, keeping away, hopping, running about).
+ * when kept from where it is going, how it passes other helpers, the player whom another faces (FacedPlayerUtil), whom a
+ * line is for of a helper, a pet and a player before whoever says it, how it stands waiting on someone typing it a line,
+ * how it stands still while its words to someone are up and says an answer before anything else, and what an answer of its
+ * own sets it about for a while (going somewhere, leading or following someone, going up to someone, keeping away, hopping,
+ * running about).
  */
 import { describe, it, expect } from "vitest";
 import { evenDraws, holdDraw, seedRandom } from "../helpers/randomDraws";
@@ -23,6 +24,9 @@ import ChatTask from "../../../src/shared/object/types/chatTask";
 import { ChatTaskKind, ChatTaskKindEnumMap } from "../../../src/shared/object/types/chatTaskKind";
 import ObjectScaleUtil from "../../../src/shared/object/util/objectScaleUtil";
 import PetBodyUtil from "../../../src/shared/object/util/petBodyUtil";
+import PetIdentityUtil from "../../../src/shared/object/util/petIdentityUtil";
+import PetListenerUtil, { PET_HEARING_DISTANCE,
+    SAME_FLOOR_HEIGHT as PET_FLOOR_HEIGHT } from "../../../src/shared/object/util/petListenerUtil";
 import BehaviorPrefsUtil from "../../../src/shared/object/util/behaviorPrefsUtil";
 import BehaviorPrefs from "../../../src/shared/object/types/behaviorPrefs";
 import HelperBehavior from "../../../src/shared/object/types/helperBehavior";
@@ -37,13 +41,17 @@ import { PLAYER_HEIGHT,
 import EncodableByteString from "../../../src/shared/networking/types/encodableByteString";
 import VoxelGrid from "../../../src/shared/voxel/types/voxelGrid";
 import Voxel from "../../../src/shared/voxel/types/voxel";
-import VoxelPathUtil from "../../../src/shared/voxel/util/voxelPathUtil";
+import VoxelPathUtil, { NPC_WALKER } from "../../../src/shared/voxel/util/voxelPathUtil";
 import AdminPrefsUtil from "../../../src/shared/object/util/adminPrefsUtil";
 import FacedPlayerUtil, { FACED_PLAYER_DEGREES,
     FACED_PLAYER_DISTANCE } from "../../../src/shared/object/util/facedPlayerUtil";
-import NpcFacingUtil, { VIEW_DEGREES, WAITING_VIEW_SLACK } from "../../../src/shared/object/util/npcFacingUtil";
+import NpcFacingUtil, { FACING_TIE_DEGREES, VIEW_DEGREES,
+    WAITING_VIEW_SLACK } from "../../../src/shared/object/util/npcFacingUtil";
+import { PET_HITBOX_WIDTH } from "../../../src/shared/graphics/mesh/composition/types/compositionConstants/petCompositionConstants";
+import Room from "../../../src/shared/room/types/room";
 import Vec3 from "../../../src/shared/math/types/vec3";
-import { MAX_ROOM_X, MAX_ROOM_Z, NUM_VOXEL_COLS, VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
+import { COLLISION_LAYER_HEIGHT, MAX_NPC_DROP_LAYERS, MAX_ROOM_X, MAX_ROOM_Z, NUM_COLLISION_LAYERS, NUM_VOXEL_COLS,
+    NUM_VOXEL_ROWS, VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
 
 const NPC_TYPE_INDEX = ObjectTypeConfigMap.getIndexByType("Npc");
 
@@ -267,6 +275,25 @@ describe("how a helper wanders", () => {
             const goal = wanderNow(helper, surroundings, 1000 * pick)!;
             expect(Math.abs(goal.y - PLATFORM_HOME.y), JSON.stringify(goal)).toBeLessThanOrEqual(SAME_FLOOR_HEIGHT);
             expect(helper.path.some(point => point.y > 0 && point.y < 2)).toBe(true);
+        }
+    });
+
+    it.skipIf(MAX_NPC_DROP_LAYERS + 1 + NPC_WALKER.bodyLayers > NUM_COLLISION_LAYERS)("goes home down an edge as high as "
+        + "an NPC goes down, and over none a layer higher, though it may climb and has no other way", () => {
+        seedRandom(11);
+        for (const [layers, goesDown] of [[MAX_NPC_DROP_LAYERS, true], [MAX_NPC_DROP_LAYERS + 1, false]] as const)
+        {
+            // It stands on a platform with a sheer drop all round it.
+            const voxels = openGrid();
+            fill(voxels, [28, 35], [28, 35], [0, layers - 1]);
+            const top: Vec3 = {x: 16, y: layers * COLLISION_LAYER_HEIGHT, z: 16};
+            const home: Vec3 = {x: 8, y: 0, z: 16};
+            const seen: Vec3[] = [];
+            live(headingHome(home, top, {canClimb: true}), around(voxels), 0, across(home, top) / WALK_SPEED + 30, seen);
+            if (goesDown)
+                expect(seen.some(at => HelperBehaviorUtil.isSamePlace(at, home))).toBe(true);
+            else
+                expect(seen.filter(at => at.y != top.y)).toEqual([]);
         }
     });
 
@@ -677,6 +704,14 @@ function canvasAt(x: number, face: "north" | "south" = "north"): AddObjectSignal
             {x: 1, y: 1, z: 1}), {[ObjectMetadataKeyEnumMap.ImagePath]: new EncodableByteString("1/3")});
 }
 
+// How many degrees off the way someone faces a body this far from them, wide as a player or a pet, clearly isn't faced: even
+// the nearest part of it is farther off than one as good as faced may be.
+function getClearlyAside(distance: number): number
+{
+    const halfWidth = Math.max(PLAYER_RADIUS_XZ, 0.5 * PET_HITBOX_WIDTH);
+    return Math.ceil(Math.asin(Math.min(1, halfWidth / distance)) * 180 / Math.PI + FACING_TIE_DEGREES) + 1;
+}
+
 // Whether it faces a place, as nearly as it is shown turned.
 function faces(helper: HelperBehavior, feet: Vec3): boolean
 {
@@ -686,7 +721,7 @@ function faces(helper: HelperBehavior, feet: Vec3): boolean
 
 // (Each place lies this far inside or outside an edge, in whole degrees as facings are told.)
 describe.skipIf(FACED_PLAYER_DISTANCE - 0.1 < PLAYER_RADIUS_XZ || FACED_PLAYER_DEGREES < 2 || FACED_PLAYER_DEGREES + 2 > 180)(
-    "whom a player talks with, no helper or pet taking their words for its own", () => {
+    "the player whom another faces, and so may be talking with", () => {
     const AT: Vec3 = {x: 16, y: 0.5 * PLAYER_HEIGHT, z: 16};
     const FACING_DEGREES = 70;
     const NEAR = FACED_PLAYER_DISTANCE - 0.1;
@@ -743,11 +778,93 @@ describe.skipIf(FACED_PLAYER_DISTANCE - 0.1 < PLAYER_RADIUS_XZ || FACED_PLAYER_D
         expect(findAmong(doing(SpeakerActivityEnumMap.Typing))).toBe("other");
     });
 
-    it("is the nearest of several", () => {
+    const NEARER = 0.5 * (NEAR + PLAYER_RADIUS_XZ);
+    const ASIDE = getClearlyAside(NEARER);
+    it.skipIf(ASIDE > FACED_PLAYER_DEGREES)("is, of several, the one they face most directly, however near another is, and "
+        + "of those they face about as directly, the nearest", () => {
         const far = objectAt("far", "Player", placeOff(NEAR, 0));
-        const near = objectAt("near", "Player", placeOff(0.5 * (NEAR + PLAYER_RADIUS_XZ), FACED_PLAYER_DEGREES - 2));
-        expect(findAmong(far, near)).toBe("near");
-        expect(findAmong(near, far)).toBe("near");
+        for (const [degrees, faced] of [[ASIDE, "far"], [-ASIDE, "far"], [0.5 * FACING_TIE_DEGREES, "near"],
+            [-0.5 * FACING_TIE_DEGREES, "near"]] as [number, string][])
+        {
+            const near = objectAt("near", "Player", placeOff(NEARER, degrees));
+            expect(findAmong(far, near), `${degrees}`).toBe(faced);
+            expect(findAmong(near, far), `${degrees}`).toBe(faced);
+        }
+    });
+});
+
+describe("whom a line is for, of a helper, a pet and a player before whoever says it", () => {
+    const FACING_DEGREES = 90;
+    const FEET: Vec3 = {x: 16, y: 0, z: 16};
+    const NEAR = 0.5 * HEARING_DISTANCE;
+    const FAR = 0.9 * HEARING_DISTANCE;
+    const ASIDE = getClearlyAside(NEAR);
+    const OUT_OF_VIEW = VIEW_DEGREES + 2;
+
+    const middleOf = (feet: Vec3): Vec3 => ({...feet, y: feet.y + 0.5 * PLAYER_HEIGHT});
+
+    // How far off each stands, and how many degrees clockwise off the way faced.
+    type Place = [distance: number, degrees: number];
+    const AHEAD: Place = [NEAR, 0];
+    const FARTHER: Place = [FAR, 0];
+    const LEFT: Place = [NEAR, -ASIDE];
+    const RIGHT: Place = [NEAR, ASIDE];
+    const SCENES: {[about: string]: {helper?: Place, pet?: Place, player?: Place, heardBy: string[]}} = {
+        "a pet in front of a helper": {pet: AHEAD, helper: FARTHER, heardBy: ["helper", "pet"]},
+        "a pet right behind a helper": {helper: AHEAD, pet: FARTHER, heardBy: ["helper", "pet"]},
+        "a pet ahead, a helper aside": {pet: AHEAD, helper: LEFT, heardBy: ["helper", "pet"]},
+        "a helper ahead, a pet aside": {helper: AHEAD, pet: RIGHT, heardBy: ["helper"]},
+        "a pet ahead, a helper out of view": {pet: AHEAD, helper: [NEAR, OUT_OF_VIEW], heardBy: ["pet"]},
+        "a player ahead, a helper and a pet aside": {player: AHEAD, helper: LEFT, pet: RIGHT, heardBy: ["pet"]},
+        "a player in front of a helper and a pet": {player: AHEAD, helper: FARTHER, pet: FARTHER, heardBy: ["pet"]},
+        "a player right behind a helper": {helper: AHEAD, player: FARTHER, heardBy: ["helper"]},
+        "a helper ahead, a player aside": {helper: AHEAD, player: RIGHT, heardBy: ["helper"]},
+    };
+
+    it.skipIf(ASIDE > VIEW_DEGREES || OUT_OF_VIEW > 180)("is the helper they face, whatever pet is more in front of them, "
+        + "unless they face a player more directly, and the pet they face, whatever player is, unless they face that helper "
+        + "clearly more directly", () => {
+        const placeAt = ([distance, degrees]: Place): Vec3 => {
+            const way = NpcFacingUtil.getDir(FACING_DEGREES + degrees);
+            return {x: FEET.x + distance * way.x, y: FEET.y, z: FEET.z + distance * way.z};
+        };
+        for (const [about, {helper, pet, player, heardBy}] of Object.entries(SCENES))
+        {
+            const hearing = (pet == undefined) ? [] : [{objectId: "pet", name: "", at: placeAt(pet)}];
+            const picked = HelperBehaviorUtil.pickListener((helper == undefined) ? [] : [helperAt(placeAt(helper), {})],
+                "hello", middleOf(FEET), NpcFacingUtil.getDir(FACING_DEGREES), VIEW_DEGREES,
+                {named: undefined, hearing, waiting: undefined}, (player == undefined) ? undefined : middleOf(placeAt(player)));
+            expect([...(picked.helper == undefined) ? [] : ["helper"], ...(picked.pet == undefined) ? [] : ["pet"]], about)
+                .toEqual(heardBy);
+        }
+    });
+
+    it.skipIf(PLAYER_HEIGHT - 0.1 <= PET_FLOOR_HEIGHT || PET_HEARING_DISTANCE < 4 * VOXEL_CELL_SIZE)("reaches a helper or a "
+        + "pet up on something or down some steps, less than a person's height off, a pet only in their sight", () => {
+        const away = 0.8 * Math.min(HEARING_DISTANCE, PET_HEARING_DISTANCE);
+        const wallCol = Math.floor((FEET.x + 0.5 * away) / VOXEL_CELL_SIZE);
+        // Who hears whoever speaks from there, standing that much higher or lower; or with a wall between them.
+        const heardBy = (rise: number, walled: boolean = false): string[] => {
+            const speaker = middleOf({...FEET, y: Math.max(0, -rise)});
+            const feet = {x: FEET.x + away, y: Math.max(0, rise), z: FEET.z};
+            const voxels = openGrid();
+            if (walled)
+                fill(voxels, [0, NUM_VOXEL_ROWS - 1], [wallCol, wallCol], [0, NUM_COLLISION_LAYERS - 1]);
+            const pet = new AddObjectSignal("room", "owner", "Owner", ObjectTypeConfigMap.getIndexByType("Pet"), "pet",
+                new ObjectTransform(PetBodyUtil.getStandingPos(feet), PetBodyUtil.getDir(0), {x: 1, y: 1, z: 1}),
+                {[ObjectMetadataKeyEnumMap.PetIdentity]: new EncodableByteString(PetIdentityUtil.encode(
+                    PetIdentityUtil.decode("")))});
+            const room = {id: "room", objectById: {pet}, voxelGrid: {voxels}} as unknown as Room;
+            const {hearing} = PetListenerUtil.find(room, "hello", speaker, NpcFacingUtil.getDir(FACING_DEGREES), VIEW_DEGREES);
+            return [...HelperBehaviorUtil.isInEarshot(helperAt(feet, {}), speaker) ? ["helper"] : [],
+                ...hearing.map(({objectId}) => objectId)];
+        };
+        for (const way of [1, -1])
+        {
+            expect(heardBy(way * (PLAYER_HEIGHT - 0.1)), `${way}`).toEqual(["helper", "pet"]);
+            expect(heardBy(way * (PLAYER_HEIGHT - 0.1), true), `${way}, walled`).toEqual(["helper"]);
+            expect(heardBy(way * (PLAYER_HEIGHT + 0.1)), `${way}, another storey`).toEqual([]);
+        }
     });
 });
 
@@ -854,7 +971,7 @@ describe("helpers waiting on someone typing them a line", () => {
         // Whom she holds, facing so many degrees clockwise off the way to it.
         const heldAt = (degrees: number) => HelperBehaviorUtil.pickWaitedOn([helper], "alice", typist,
             NpcFacingUtil.getDir(NpcFacingUtil.getDegrees({x: HOME.x - typist.x, y: 0, z: HOME.z - typist.z}) + degrees),
-            VIEW_DEGREES, noPets).helper;
+            VIEW_DEGREES, noPets, undefined).helper;
 
         for (const degrees of [0, VIEW_DEGREES - 2, -VIEW_DEGREES + 2])
             expect(heldAt(degrees), `${degrees}`).toBe(helper);
@@ -867,12 +984,12 @@ describe("helpers waiting on someone typing them a line", () => {
             expect(heldAt(degrees), `${degrees}`).toBeUndefined();
         // Facing it from out of its earshot, nobody.
         const far: Vec3 = {x: HOME.x, y: typist.y, z: HOME.z + HEARING_DISTANCE + 1};
-        expect(HelperBehaviorUtil.pickWaitedOn([helper], "alice", far, {x: 0, y: 0, z: -1}, VIEW_DEGREES, noPets).helper)
-            .toBeUndefined();
+        expect(HelperBehaviorUtil.pickWaitedOn([helper], "alice", far, {x: 0, y: 0, z: -1}, VIEW_DEGREES, noPets, undefined)
+            .helper).toBeUndefined();
     });
 });
 
-describe("helpers with their words to someone up", () => {
+describe("helpers with words of theirs up", () => {
     const HOME: Vec3 = {x: 16, y: 0, z: 16};
     // What a newcomer is told, bubble by bubble: the last stays up longer than it stays put after a talk.
     const WORDS = ["Hi Alice, welcome to Robot Rooms!", "Have a look around. ".repeat(
@@ -901,6 +1018,33 @@ describe("helpers with their words to someone up", () => {
         }
         return now;
     }
+
+    it("says an answer before anything else it had to say, in place of other words once they have been up a moment, and "
+        + "leaves an answer up until it has been read", () => {
+        // (Each long enough to read that it would stay up well past that moment.)
+        const [greeting, basics, first, second] = ["Hi!", "Basics:", "First,", "Second,"].map(text =>
+            text.padEnd(Math.ceil((MIN_BUBBLE_MS + 3000) / BUBBLE_MS_PER_CHAR), " la"));
+        const surroundings = withAlice({at: {x: HOME.x, y: 0, z: HOME.z + PERSONAL_SPACE + 1}});
+        const helper = helperAt(HOME, {wanderRadius: 0});
+        HelperBehaviorUtil.say(helper, greeting, ["alice"], 0);
+        HelperBehaviorUtil.say(helper, basics, ["alice"], 0);
+        HelperBehaviorUtil.beat(helper, surroundings, 0, false);
+        HelperBehaviorUtil.sayAnswer(helper, first, ["alice"], 0);
+        HelperBehaviorUtil.sayAnswer(helper, second, ["alice"], 0);
+
+        // When each came up.
+        const cameUpAt: {[text: string]: number} = {[helper.saying]: 0};
+        const reading = BUBBLE_NOTICE_MS + BUBBLE_MS_PER_CHAR * greeting.length;
+        for (let now = 0; now < 4 * (reading + 1000) && !(basics in cameUpAt);)
+        {
+            now = live(helper, surroundings, now, 1);
+            cameUpAt[helper.saying] ??= now;
+        }
+        expect(Object.keys(cameUpAt)).toEqual([greeting, first, second, basics]);
+        expect(cameUpAt[first]).toBeGreaterThanOrEqual(MIN_BUBBLE_MS);
+        expect(cameUpAt[first]).toBeLessThan(MIN_BUBBLE_MS + 1000);
+        expect(cameUpAt[second] - cameUpAt[first]).toBeGreaterThanOrEqual(reading);
+    });
 
     it("stands where it is for as long as they are up, wherever it was going or due to go, facing whom they are for "
         + "wherever they go, and goes on once they are down", () => {

@@ -1,9 +1,9 @@
 /**
  * Integration tests: the user's own pets as their browser plays them (see PetDriverUtil), told by the server of a talk
  * (see PetChatSignal): that someone spoke to one, to whom it turns, the server told at once how the user's pets are;
- * and what it answers them, which it says with the face the answer names, or else with the face of how the answer says
- * the talk changed what it feels. A pet someone else's browser plays is told nothing here. And what the browser itself
- * tells them of a face given another texture in the room. The room, the players and what draws a pet are stood in for.
+ * and what it answers them, which it says with the face the answer names. A pet someone else's browser plays is told
+ * nothing here. And that it is told of what is done to the room's blocks. The room, the players and what draws a pet
+ * are stood in for.
  */
 import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach, vi } from "vitest";
 
@@ -33,8 +33,8 @@ vi.mock("../../../src/client/audio/audioManager", () => ({default: {}}));
 import { seedRandom } from "../helpers/randomDraws";
 import { createTestRoom } from "../helpers/roomContent";
 import PetDriverUtil from "../../../src/client/object/util/petDriverUtil";
-import { roomChangedObservable, updateObservable, voxelBlockEditObservable }
-    from "../../../src/client/system/clientObservables";
+import { roomChangedObservable, updateObservable,
+    voxelBlockEditObservable } from "../../../src/client/system/clientObservables";
 import EncodableByteString from "../../../src/shared/networking/types/encodableByteString";
 import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfigMap";
 import AddObjectSignal from "../../../src/shared/object/types/addObjectSignal";
@@ -45,7 +45,6 @@ import ObjectTransform from "../../../src/shared/object/types/objectTransform";
 import { PLAYER_HEIGHT } from "../../../src/shared/object/types/objectTypeConfig/playerObjectTypeConfig";
 import { PetActionEnumMap } from "../../../src/shared/object/types/petAction";
 import PetChatSignal from "../../../src/shared/object/types/petChatSignal";
-import { PetEmotionShift, PetEmotionShiftEnumMap } from "../../../src/shared/object/types/petEmotionShift";
 import PetShownState from "../../../src/shared/object/types/petShownState";
 import PetBehaviorUtil, { PET_REACTION_MS } from "../../../src/shared/object/util/petBehaviorUtil";
 import PetBodyUtil from "../../../src/shared/object/util/petBodyUtil";
@@ -62,7 +61,6 @@ import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
 
 const A = PetActionEnumMap;
 const F = FaceExpressionEnumMap;
-const S = PetEmotionShiftEnumMap;
 const ROOM_ID = me.roomID;
 const PLAYER_TYPE_INDEX = ObjectTypeConfigMap.getIndexByType("Player");
 const PET_TYPE_INDEX = ObjectTypeConfigMap.getIndexByType("Pet");
@@ -142,10 +140,10 @@ async function speakTo(petObjectId: string): Promise<void>
     await PetDriverUtil.onPetChatSignalReceived(new PetChatSignal(ROOM_ID, petObjectId, SPEAKER, "", 0, false));
 }
 
-async function answerAs(petObjectId: string, face?: FaceExpression, feels: PetEmotionShift[] = []): Promise<void>
+async function answerAs(petObjectId: string, face?: FaceExpression): Promise<void>
 {
     await PetDriverUtil.onPetChatSignalReceived(new PetChatSignal(ROOM_ID, petObjectId, SPEAKER, ANSWER, 0, false,
-        undefined, face, feels));
+        undefined, face));
 }
 
 // One clock for them all: the driver keeps times of its own from room to room, by a clock that never turns back.
@@ -195,13 +193,12 @@ describe("a pet the user's browser plays, told by the server of a talk", () => {
     });
 
     it.each([
-        ["the face of how its answer says the talk changed what it feels", undefined, [S.Annoyed, S.Saddened], F.Angry],
-        ["the face its answer names, whatever the talk changed in it", F.Winking, [S.Annoyed], F.Winking],
-        ["a face of no feeling where its answer tells of neither", undefined, [], F.Neutral],
-    ])("says what it answers them with %s", async (_, face, feels, shown) => {
+        ["the face its answer names", F.Winking, F.Winking],
+        ["a face of no feeling where its answer names none", undefined, F.Neutral],
+    ])("says what it answers them with %s", async (_, face, shown) => {
         await speakTo(petId);
         playUntil(() => shownOf(petId)?.action == A.Chat, TURN_SECONDS);
-        await answerAs(petId, face, feels);
+        await answerAs(petId, face);
         playUntil(() => toldOf(petId, ObjectMetadataKeyEnumMap.SentMessage) == ANSWER, TURN_SECONDS);
         expect(shownOf(petId)).toMatchObject({action: A.Chat, targetId: SPEAKER, expression: shown});
     });
@@ -210,7 +207,7 @@ describe("a pet the user's browser plays, told by the server of a talk", () => {
         async () => {
         const reports = countReports();
         await speakTo(othersPetId);
-        await answerAs(othersPetId, undefined, [S.Annoyed]);
+        await answerAs(othersPetId);
         expect(countReports()).toBe(reports);
         // (As long as its own pet would take to turn to them and say it.)
         play(TURN_SECONDS);
@@ -224,14 +221,15 @@ describe("a pet the user's browser plays, told by the server of a talk", () => {
     });
 });
 
-describe("a pet the user's browser plays, among what is done to the room", () => {
-    it("is told of a face given another texture as of a block changed, the user's own doing or someone else's", () => {
+describe("a pet the user's browser plays, among what is done to the room's blocks", () => {
+    it("is told of each block built, taken away or given another texture, and of whose doing it is", () => {
         const noticed = vi.spyOn(PetBehaviorUtil, "noticeEdit");
         const quadIndex = VoxelQueryUtil.getVoxelQuadIndex(40, 12, "y", "+", 0);
-        voxelBlockEditObservable.set({kind: "retexture", quadIndex, own: true});
+        for (const kind of ["add", "remove", "retexture"] as const)
+            voxelBlockEditObservable.set({kind, quadIndex, own: true});
         voxelBlockEditObservable.set({kind: "retexture", quadIndex, own: false});
-        // (Nobody else is in edit mode, so whose doing the second is can't be told.)
-        expect(noticed.mock.calls.map(([, , kind, , byUserID]) => [kind, byUserID]))
-            .toEqual([["blockChanged", me.userID], ["blockChanged", ""]]);
+        // (Nobody else is in edit mode, so whose doing the last is can't be told.)
+        expect(noticed.mock.calls.map(([, , kind, , byUserID]) => [kind, byUserID])).toEqual([["blockAdded", me.userID],
+            ["blockRemoved", me.userID], ["blockChanged", me.userID], ["blockChanged", ""]]);
     });
 });

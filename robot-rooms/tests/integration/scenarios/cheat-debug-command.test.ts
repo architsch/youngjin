@@ -2,7 +2,7 @@
  * Integration tests: the cheat codes, a dev server's and staging's alone (see App.isPublicSite, IS_PUBLIC_SITE). The one
  * that gives dollars (see DebugCommandUtil, UserCommandUtil), "rosebud" or "rosebud N" for N times as many, from what is
  * typed to the server adding them to what the user holds, for whoever asks there, whatever a browser sends, never past
- * what the count can be sent with; the one that puts the user's pets in a state, "pets H B [A [R [F [S]]]]" (see
+ * what the count can be sent with; the one that puts the user's pets in a state, "pets H B [A [R [F]]]" (see
  * PetDriverUtil), which their browser alone plays; and "despawn pets", from what is typed to what the server is asked
  * to do (see PetCheatUtil, whose pets the pet suite checks). On the live server each is no command at all, and the
  * server refuses the dollars and the pets however they are asked for. What it writes is the DB suite's. And the one of
@@ -200,12 +200,11 @@ describe("the cheat code that puts the user's pets in a state", () => {
         DebugCommandUtil.run(" PETS 50 100 20 ");
         expect(setNeeds).toHaveBeenCalledExactlyOnceWith({health: 0.5, energy: 1, anger: 0.2});
         expect(notificationMessageObservable.peek()).toBe("Pets: 0 set to health 50%, energy 100%, anger 20%.");
-        // Every share it takes, the last their sadness; one more is no command.
-        DebugCommandUtil.run("pets 50 100 20 30 40 90");
-        expect(setNeeds).toHaveBeenLastCalledWith({health: 0.5, energy: 1, anger: 0.2, horror: 0.3, fatigue: 0.4,
-            sadness: 0.9});
+        // Every share it takes; one more is no command.
+        DebugCommandUtil.run("pets 50 100 20 30 40");
+        expect(setNeeds).toHaveBeenLastCalledWith({health: 0.5, energy: 1, anger: 0.2, horror: 0.3, fatigue: 0.4});
         setNeeds.mockClear();
-        DebugCommandUtil.run("pets 50 100 20 30 40 90 10");
+        DebugCommandUtil.run("pets 50 100 20 30 40 90");
         expect(setNeeds).not.toHaveBeenCalled();
         expect(notificationMessageObservable.peek()).toBe("Unknown debug command.");
     });

@@ -144,9 +144,6 @@ This folder is the whole project: its npm scripts run here, and the paths in its
     - [Pets](docs/gameplay/pet.md)
     - [AI Chat: Memory and Tasks](docs/gameplay/ai_chat.md)
 
-- **Gameplay Logic** (an outline of a system's main rules, as short plain statements with the numbers that are tuned)
-    - [Pets](src/logic/pet.md)
-
 - **Networking**
     - [Authentication Flows](docs/networking/authentication.md)
     - [User State Management Flows](docs/networking/user_state_management.md)

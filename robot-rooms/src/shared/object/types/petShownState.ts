@@ -1,6 +1,5 @@
 import { PetAction } from "./petAction";
 import { FaceExpression } from "./faceExpression";
-import { PetEmotion } from "./petEmotion";
 import { PetUpset } from "./petUpset";
 
 // What a pet shows of itself, as its PetState metadata holds it (see PetShownStateUtil): all a browser draws it from,
@@ -31,9 +30,6 @@ export default interface PetShownState
     // The object its action is about, by id: the pet it chats with or attacks, what it looks at, whom it speaks to or hugs.
     // "" for none.
     targetId: string;
-    // In a fight, a fright or tears, or just woken (see PetUpsetEnumMap), which an answer it gives is told (see
-    // PetChatUtil).
+    // In a fight or a fright, or just woken (see PetUpsetEnumMap), which an answer it gives is told (see PetChatUtil).
     upset: PetUpset;
-    // The state its needs leave it in (see PetEmotionUtil.getEmotion).
-    emotion: PetEmotion;
 }

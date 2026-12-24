@@ -2,8 +2,8 @@
 import AudioBundleInfo from "../types/audioBundleInfo";
 
 const AudioBundleMap = {
-    path: "audio/bundle-cfc26cf8977de31d.mp3",
-    version: "cfc26cf8977de31d",
+    path: "audio/bundle-8134049e6a262bf8.mp3",
+    version: "8134049e6a262bf8",
     markerTime: 0.1,
     clips: {
         "dollar/gain": {start: 0.35, duration: 0.6},
@@ -35,16 +35,15 @@ const AudioBundleMap = {
         "pet/growl": {start: 10.88, duration: 0.42},
         "pet/yelp": {start: 11.4, duration: 0.3},
         "pet/yawn": {start: 11.8, duration: 0.85},
-        "pet/sob": {start: 12.75, duration: 0.8},
-        "pet/powerDown": {start: 13.65, duration: 0.62},
-        "fan/wind": {start: 14.37, duration: 2},
-        "room/leave": {start: 16.47, duration: 0.37501133786848073},
-        "room/arrive": {start: 16.94501133786848, duration: 0.5},
-        "dollar/spend": {start: 17.54501133786848, duration: 1.4649886621315193},
-        "cannon/fire": {start: 19.11, duration: 0.45},
-        "cannon/explosion": {start: 19.66, duration: 0.5},
-        "cannon/bounce": {start: 20.26, duration: 0.5},
-        "cannon/turn": {start: 20.86, duration: 0.6901133786848073},
+        "pet/powerDown": {start: 12.75, duration: 0.62},
+        "fan/wind": {start: 13.47, duration: 2},
+        "room/leave": {start: 15.57, duration: 0.37501133786848073},
+        "room/arrive": {start: 16.04501133786848, duration: 0.5},
+        "dollar/spend": {start: 16.645011337868482, duration: 1.4649886621315193},
+        "cannon/fire": {start: 18.21, duration: 0.45},
+        "cannon/explosion": {start: 18.76, duration: 0.5},
+        "cannon/bounce": {start: 19.36, duration: 0.5},
+        "cannon/turn": {start: 19.96, duration: 0.6901133786848073},
     },
     streams: {},
 } as const satisfies AudioBundleInfo;

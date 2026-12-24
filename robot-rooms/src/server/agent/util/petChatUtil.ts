@@ -4,8 +4,6 @@ import AddObjectSignal from "../../../shared/object/types/addObjectSignal";
 import { FaceExpressionEnumMap } from "../../../shared/object/types/faceExpression";
 import { ObjectMetadataKeyEnumMap } from "../../../shared/object/types/objectMetadataKey";
 import { PetActionEnumMap } from "../../../shared/object/types/petAction";
-import { PetEmotionEnumMap } from "../../../shared/object/types/petEmotion";
-import { PetEmotionShift } from "../../../shared/object/types/petEmotionShift";
 import PetShownState from "../../../shared/object/types/petShownState";
 import { PetUpset, PetUpsetEnumMap } from "../../../shared/object/types/petUpset";
 import SetObjectMetadataSignal from "../../../shared/object/types/setObjectMetadataSignal";
@@ -20,7 +18,6 @@ import ChatSceneUtil from "../../../shared/object/util/chatSceneUtil";
 import MessageLinkUtil from "../../../shared/object/util/messageLinkUtil";
 import { PET_TASK_MS } from "../../../shared/object/util/petBehaviorUtil";
 import PetBodyUtil, { PET_WALKER } from "../../../shared/object/util/petBodyUtil";
-import { ANGRY_AT, FLEE_HORROR, SAD_AT, SLEEPY_AT } from "../../../shared/object/util/petEmotionUtil";
 import PetIdentityUtil, { PET_TRAIT_LEVELS } from "../../../shared/object/util/petIdentityUtil";
 import PetNeedsUtil from "../../../shared/object/util/petNeedsUtil";
 import PetOwnerUtil from "../../../shared/object/util/petOwnerUtil";
@@ -52,8 +49,7 @@ import PlayerLookUtil from "./playerLookUtil";
 // typist meanwhile. Whoever plays the pet is told each: the server itself (see PetPlayUtil), or else its user's browser
 // (see PetChatSignal). Where no answer can be paid for, it answers in a fixed word or two instead (see PetLineMap).
 // As a helper is, it is told what is remembered of whoever it answers and what is around it, and its answer may have
-// it do something for a while (see ChatTask) and change what is remembered (see ChatMemoryUtil); and, a pet's alone,
-// it says how the talk changed what the pet feels (see PetEmotionShift).
+// it do something for a while (see ChatTask) and change what is remembered (see ChatMemoryUtil).
 
 // Someone's lines to a pet are answered together once they have paused this long, and let go if still unanswered this
 // long after that.
@@ -70,8 +66,9 @@ export const PET_SCENE_RANGE = 24;
 const MAX_REMEMBERED_TURNS = 8;
 const CONVERSATION_TTL_MS = 20 * MINUTE_IN_MS;
 // Health under which a pet is failing, and under which it is worn, whether it runs down or is kept there (see
-// PET_CHARACTER.body).
+// PET_CHARACTER.body); the anger, horror and fatigue from which it feels them.
 const BODY_HEALTHS = [1 / 3, 2 / 3];
+export const FELT_AT = {anger: 0.5, horror: 0.4, fatigue: 0.7};
 // The faces of a pet in a happy mood, and in a low one, as it shows them (see PET_CHARACTER.glad and sad).
 const F = FaceExpressionEnumMap;
 export const PET_GLAD_FACES = [F.Happy, F.Laughing, F.Loving, F.Excited, F.Winking];
@@ -79,22 +76,21 @@ export const PET_SAD_FACES = [F.Sad, F.Crying];
 const U = PetUpsetEnumMap;
 // The sign a line begins with for the face it is said with (see getRules), by the line's mood (see PetLine).
 const MOOD_SIGNS: {[sign: string]: number} = {"+": 1, "-": -1, "=": 0};
-// Whole replies, told last but for a fight, a fright or a cry the pet is in (see PET_CHARACTER.fight): a pet whose
-// rules show its line alone as the form writes nothing after it otherwise.
+// Whole replies, told last but for a fight or a fright the pet is in (see PET_CHARACTER.fight): a pet whose rules show
+// its line alone as the form writes nothing after it otherwise.
 export const PET_REPLY_FORM = `Only for the form, five replies:
 +I like it here!
 NOTE none
 
 +You like frogs? So do I!
 FACE EXCITED
-FEEL THRILLED
 NOTE G+ Likes frogs
 
 -Hmph. A new wheel? Leave it there.
 NOTE Y+ Brought me a new wheel
 
 -Hey, that was not nice!
-FEEL ANNOYED
+FACE ANGRY
 NOTE Y+ Called me a rust bucket
 
 =A baker? I have never tasted bread.
@@ -112,27 +108,24 @@ const OWNED_PET = {
     needs: "If you need a battery or a wrench, say so when it fits.",
     speakers: `Each line said to you begins with who says it, in brackets: your owner or someone else, an AI agent marked as
 one, and then the room you were both in. That mark is for you alone: never repeat it. You go with your owner from room
-to room, wherever they go. Someone else who asks you only to follow them or come with them, naming no other room, door
-or home ("follow me", "come with me", "let's go"), asks for a walk about this room and no more: whether you go along
-is told below, with who they are. Only when someone else asks you along to another room, anywhere a door here leads,
-to be their pet or to go home with them, your line says you are someone else's pet, and that a pet of their own would
-follow them from room to room ("I'm someone else's pet! Your own would follow you anywhere."); at most you take them
-to the door. What you said in one room may be untrue of another: asked the same again in another, answer anew, for the
-room you are in now. Your owner's name is for greeting them as a talk opens, and for telling whoever asks whose you
-are: never call anyone by it after that.`,
+to room, wherever they go. Asked by someone else along to another room, anywhere a door here leads, to be their pet or
+to go home with them, your line says you are someone else's pet, and that a pet of their own would follow them from
+room to room ("I'm someone else's pet! Your own would follow you anywhere."); at most you take them to the door. But
+asked by anyone only to follow them about this room, you go along, gladly. What you said in one room may be untrue of
+another: asked the same again in another, answer anew, for the room you are in now. Your owner's name is for greeting
+them as a talk opens, and for telling whoever asks whose you are: never call anyone by it after that.`,
 };
 const ROOMS_PET = {
     near: "this room, your home",
     needs: `You always stay as you are, however rusty or low on battery,
   and like it so: never ask for a battery or a wrench, and offered one, or a repair, turn it down in your own way.`,
     speakers: `You belong to this room itself, not to any person: you live here and never leave it, and go through no door.
-Asked by anyone only to follow them or come with them, with no other room, door or home named ("follow me", "come with
-me", "let's go"), you go along about this room, and stay behind if they go out. Only when asked along to another room
-or through a door, to be someone's pet or to go home with them, your line says you stay here, and that a pet of their
-own would follow them from room to room ("I stay here! Your own pet would follow you everywhere."); at most you take
-them to the door. Nobody owns you: everyone who comes is a friend alike. Each line said to you begins with who says it,
-in brackets: someone, an AI agent marked as one, and then the room you are both in. That mark is for you alone: never
-repeat it.`,
+Asked by anyone to follow them or come with them, with no other room named, you go along about this room, and stay
+behind if they go out. Asked along to another room or through a door, to be someone's pet or to go home with them, your
+line says you stay here, and that a pet of their own would follow them from room to room ("I stay here! Your own pet
+would follow you everywhere."); at most you take them to the door. Nobody owns you: everyone who comes is a friend
+alike. Each line said to you begins with who says it, in brackets: someone, an AI agent marked as one, and then the room
+you are both in. That mark is for you alone: never repeat it.`,
 };
 
 const getRules = (whose: typeof OWNED_PET): string => `You are a pet in Robot Rooms, a game of rooms made of blocks, where people and AI agents walk about, build and
@@ -168,12 +161,11 @@ ${whose.speakers}`;
 
 // Who speaks to a pet: how each line of theirs is marked (see getRules), and what heads all it is told of them, without
 // which a pet told its owner's name takes what it remembers of someone else for its owner's. Its owner, never its
-// human: a pet says what it is told, and "my human" sounds robotic. Someone else is headed too by whether the pet goes
-// along with them about its room (see PET_CHARACTER.followsOthers).
+// human: a pet says what it is told, and "my human" sounds robotic.
 const SPEAKERS = {
-    owner: {mark: "your owner", told: "Whoever you now answer is your owner: all that follows is about them."},
+    owner: {mark: "your owner", told: "Whoever you now answer is your owner: all that follows is about them.\n\n"},
     other: {mark: "someone else", told: "Whoever you now answer is someone else, not your owner: all that follows is "
-        + "about them, the one speaking to you, and none of it about your owner."},
+        + "about them, the one speaking to you, and none of it about your owner.\n\n"},
     anyone: {mark: "someone", told: ""},
 };
 
@@ -292,8 +284,8 @@ const PetChatUtil =
         const owned = PetOwnerUtil.getOwnerUserID(pet).length > 0;
         return `${getRules(owned ? OWNED_PET : ROOMS_PET)}\n\n${describe(pet, needs, owned)}`;
     },
-    // What a pet in a fight, a fright or tears broke off to answer, told as what it is doing (see
-    // ChatSceneWordsUtil.compose); undefined for one in none.
+    // What a pet in a fight or a fright broke off to answer, told as what it is doing (see ChatSceneWordsUtil.compose);
+    // undefined for one in neither.
     getBrokeOff: (pet: AddObjectSignal): string | undefined =>
     {
         return getAmid(PetShownStateUtil.getObjectState(pet))?.doing;
@@ -323,11 +315,8 @@ const PetChatUtil =
         conversation.turns.push({role: "user", content: `(${who.mark}${speaker.isAgent ? ", an AI agent" : ""}`
             + `${(place.length == 0) ? "" : `, in ${place}`}) ${text}`});
         const amid = getAmid(PetShownStateUtil.getObjectState(pet));
-        const told = [who.told, ...(who !== SPEAKERS.other) ? [] : [wordsAt(PET_CHARACTER.followsOthers,
-            PetIdentityUtil.getObjectIdentity(pet).traits.sociability, PET_TRAIT_LEVELS)]].join(" ");
         const instructions = PetChatUtil.getInstructions(pet, needs) + (about.length == 0 ? ""
-            : `\n\n${CHAT_PROTOCOL.pet}\n\n${(told.length > 0) ? `${told}\n\n` : ""}${about}\n\n${CHAT_REMINDER.pet}\n`
-                + PET_REPLY_FORM)
+            : `\n\n${CHAT_PROTOCOL.pet}\n\n${who.told}${about}\n\n${CHAT_REMINDER.pet}\n${PET_REPLY_FORM}`)
             + ((amid == undefined) ? "" : `\n\n${amid.tone}`);
         const written = await HelperChatUtil.write(speaker.userID, instructions, conversation.turns, MAX_OUTPUT_TOKENS);
         const parts = (written == undefined) ? undefined : ChatReplyUtil.parse(written, true);
@@ -345,9 +334,9 @@ const PetChatUtil =
         // Kept as it is asked to be written, so that what it reads of its own lines shows it the form.
         const sign = Object.keys(MOOD_SIGNS).find(each => MOOD_SIGNS[each] == line.mood) ?? "=";
         conversation.turns.push({role: "assistant", content: `${sign}${line.text}` + ((about.length == 0) ? ""
-            : `\n${ChatReplyUtil.writeMarks({face: parts.face, feels: parts.feels, action, edits: parts.edits})}`)});
+            : `\n${ChatReplyUtil.writeMarks({face: parts.face, action, edits: parts.edits})}`)});
         conversation.turns.splice(0, Math.max(0, conversation.turns.length - MAX_REMEMBERED_TURNS));
-        return {...line, face: parts.face, feels: parts.feels, action, edits: parts.edits};
+        return {...line, face: parts.face, action, edits: parts.edits};
     },
     // A line as the model wrote it: the sign of the face it is said with, if it has one, then its words, kept to the
     // plain text one bubble holds, without robot's sounds spelled out, nor any email address. Undefined for one with no
@@ -421,7 +410,7 @@ async function answer(lines: PetPendingLines): Promise<void>
         tasks.set(petKey, {kind: task.kind, userID, at: Date.now(), targetId: task.targetId, remark: task.remark,
             visited: false});
     }
-    tell(room, pet, speaker.objectId, reply ?? PetLineMap.pickCueLine("wordless"), task, reply?.feels);
+    tell(room, pet, speaker.objectId, reply ?? PetLineMap.pickCueLine("wordless"), task);
 }
 
 // A pet of a room and the player of someone speaking to it, while both are still there.
@@ -459,19 +448,14 @@ function describe(pet: AddObjectSignal, needs: PetNeeds, owned: boolean): string
     const quirkIndex = ((StringUtil.getHashCode(pet.objectId) % C.quirks.length) + C.quirks.length) % C.quirks.length;
     const upset = getUpset(shown);
     const amid = getAmid(shown);
-    // (Its sadness is kept only by whoever plays it, so it is told by what the pet shows where they are not the server.)
-    const sad = needs.sadness >= SAD_AT || shown.emotion == PetEmotionEnumMap.Sad;
     const feelings = [
         ...(amid == undefined) ? [] : [amid.feeling],
-        ...(needs.anger >= ANGRY_AT && upset != U.Fight ? [C.angry] : []),
-        ...(needs.horror >= FLEE_HORROR && upset != U.Fright ? [C.frightened] : []),
-        ...(sad && upset != U.Grief ? [C.unhappy] : []),
-        ...(upset == U.Woken ? [C.woken] : (needs.fatigue >= SLEEPY_AT) ? [C.sleepy] : []),
+        ...(needs.anger >= FELT_AT.anger && upset != U.Fight ? [C.angry] : []),
+        ...(needs.horror >= FELT_AT.horror && upset != U.Fright ? [C.frightened] : []),
+        ...(upset == U.Woken ? [C.woken] : (needs.fatigue >= FELT_AT.fatigue) ? [C.sleepy] : []),
         ...(amid != undefined) ? [] : PET_GLAD_FACES.includes(shown.expression) ? [C.glad]
-            : (PET_SAD_FACES.includes(shown.expression) && !sad) ? [C.sad] : [],
+            : PET_SAD_FACES.includes(shown.expression) ? [C.sad] : [],
     ];
-    // With nothing of the kind, it is glad while it is all but unsad (see PetEmotionUtil.getEmotion).
-    const atRest = (shown.emotion == PetEmotionEnumMap.Glad) ? C.glad : C.fine;
     const broughtBy = (pet.sourceUserName.length == 0) ? ""
         : owned ? ` Your owner is ${pet.sourceUserName}.` : ` ${pet.sourceUserName}, an admin of the game, brought you here.`;
     return [
@@ -486,28 +470,27 @@ function describe(pet: AddObjectSignal, needs: PetNeeds, owned: boolean): string
         "",
         "How you are right now:",
         ...[wordsAt(batteries, shown.batteryLevel - 1, PET_BATTERY_LEVELS), body,
-            ...(feelings.length > 0 ? feelings : [atRest])].map(state => `- ${state}`),
+            ...(feelings.length > 0 ? feelings : [C.fine])].map(state => `- ${state}`),
     ].join("\n");
 }
 
-// A fight, a fright or a cry a pet is in, or the sleep it has just been woken from to answer, as it shows (see
-// PetShownState.upset); else as what it is at, where whoever plays it has yet to have it turn to whoever speaks.
+// A fight or a fright a pet is in, or the sleep it has just been woken from to answer, as it shows (see PetShownState.upset);
+// else as what it is at, where whoever plays it has yet to have it turn to whoever speaks.
 function getUpset(shown: PetShownState): PetUpset
 {
     const A = PetActionEnumMap;
     if (shown.upset != U.None)
         return shown.upset;
     return (shown.action == A.Panic || shown.action == A.Flee) ? U.Fright : (shown.action == A.Attack) ? U.Fight
-        : (shown.action == A.Cry) ? U.Grief : (shown.action == A.Sleep) ? U.Woken : U.None;
+        : (shown.action == A.Sleep) ? U.Woken : U.None;
 }
 
-// What a pet in a fight, a fright or tears is told of it (see PET_CHARACTER.fight), which sways all it says; undefined
-// for one in none.
+// What a pet in a fight or a fright is told of it (see PET_CHARACTER.fight), which sways all it says; undefined for
+// one in neither.
 function getAmid(shown: PetShownState): typeof PET_CHARACTER.fight | undefined
 {
     const upset = getUpset(shown);
-    return (upset == U.Fight) ? PET_CHARACTER.fight : (upset == U.Fright) ? PET_CHARACTER.fright
-        : (upset == U.Grief) ? PET_CHARACTER.grief : undefined;
+    return (upset == U.Fight) ? PET_CHARACTER.fight : (upset == U.Fright) ? PET_CHARACTER.fright : undefined;
 }
 
 // The words for one of a number of levels, from 0, in a table running from the least to the most, however many each has.
@@ -517,20 +500,18 @@ function wordsAt(table: string[], level: number, levels: number): string
     return table[Math.round(within * (table.length - 1) / Math.max(1, levels - 1))];
 }
 
-// Tells whoever plays a pet that someone has spoken to it (no line yet), or what it answers them, with what that answer
-// sets it about, if anything, and how the talk changed what it feels: the server itself (see PetPlayUtil), or else its
-// user's browser.
-function tell(room: Room, pet: AddObjectSignal, speakerObjectId: string, line: PetLine | undefined, task?: ChatTask,
-    feels: PetEmotionShift[] = []): void
+// Tells whoever plays a pet that someone has spoken to it (no line yet), or what it answers them, and what that answer
+// sets it about, if anything: the server itself (see PetPlayUtil), or else its user's browser.
+function tell(room: Room, pet: AddObjectSignal, speakerObjectId: string, line: PetLine | undefined, task?: ChatTask): void
 {
     const said: PetLine | undefined = (line == undefined) ? undefined : {text: line.text, mood: line.mood, face: line.face};
     const playedHere = (said == undefined) ? PetPlayUtil.attend(room, pet.objectId, speakerObjectId)
-        : PetPlayUtil.answer(room, pet.objectId, speakerObjectId, said, task, feels);
+        : PetPlayUtil.answer(room, pet.objectId, speakerObjectId, said, task);
     const ownerUserID = PetOwnerUtil.getOwnerUserID(pet);
     if (!playedHere && isIn(room, ownerUserID))
     {
         ServerRoomManager.socketRoomContexts[room.id]?.unicastSignal("petChatSignal", new PetChatSignal(room.id,
-            pet.objectId, speakerObjectId, said?.text ?? "", said?.mood ?? 0, false, task, said?.face, feels), ownerUserID);
+            pet.objectId, speakerObjectId, said?.text ?? "", said?.mood ?? 0, false, task, said?.face), ownerUserID);
     }
 }
 

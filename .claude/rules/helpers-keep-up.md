@@ -61,14 +61,13 @@ The fixed words:
 5. **A scripted NPC's words** in a single-player mode (its `SinglePlayerModeClientConfig`), where they
    teach the feature.
 
-What they show, and what pets make of things:
+What they show, and what pets say of things:
 
 6. **Pictures of controls** (`ScreenControlMap`; see `docs/gameplay/chat.md`): helpers write a control
    as its picture, never as a key or a place on the screen. A control they newly name gets a picture
    first (the `gameplay-ai` skill says how); a renamed or removed one leaves no line naming it.
-7. **What a thing stirs in a pet** (`petThemes.ts`, and the pets' lines by type and by theme, `petLines.ts`
-   and the files beside it; see `docs/gameplay/pet.md`): a new kind of thing in a room may be one every
-   pet takes alike (as a cannon frightens), or one pets have a word of its own kind on.
+7. **What pets say of a thing** (`petLines.ts`, by the thing's type): a new kind of thing in a room may be one
+   they have a word of its own kind on.
 
 What an answer can have them do, pets too (see `docs/gameplay/ai_chat.md`):
 
@@ -87,14 +86,10 @@ What an answer can have them do, pets too (see `docs/gameplay/ai_chat.md`):
   `ScreenControlPicture`, a hand-made copy that shares only the control's icon. **Whenever a pictured
   control's look changes** (its frame, face, color, icon or text), **its picture changes to match in the
   same change**.
-- **A picture keyword.** The keywords of the picture map's entries (its `manifest.json`) also decide what a
-  picture shows to pets (`src/server/agent/data/petThemes.ts`), and which pictures no helper or pet is told
-  of by name (`UNSPOKEN_KEYWORDS` there). **Whenever a keyword is added, renamed or dropped**, by the image
-  map editor or by hand, **`petThemes.ts` classifies it in the same change**: under the theme it shows, or
-  in `UNFELT_KEYWORDS` when it shows nothing pets feel about or could mean two things. A canvas, whose
-  keywords are only its title and painter, is given its themes by its path (`PET_PICTURE_THEMES`).
-  `pet-emotion.test.ts` fails on a keyword left out, on one no picture has any longer, and on a canvas with
-  no entry.
+- **A picture of what is never spoken of.** No helper or pet is told by name of a picture with one of
+  `UNSPOKEN_KEYWORDS` (`src/server/agent/util/chatThingUtil.ts`: Korea and its food, at the maker's wish).
+  **Whenever a picture of such a thing is added, or its keywords change**, it keeps one of those words, or its
+  own is added there in the same change.
 
 ## How
 
@@ -109,7 +104,7 @@ What an answer can have them do, pets too (see `docs/gameplay/ai_chat.md`):
 3. **Check it**: `npx vitest run tests/integration/scenarios/helper.test.ts`, then that skill's samplers.
    When what Claude is told changed, hear it answer questions about the feature, from each character it
    concerns (and `--untold`, when the basics changed); when fixed words changed, read them as they are
-   said (the pets' through `samplePetLines.js`).
+   said (the pets' in `petLines.ts` and `petLineMap.ts`).
 4. **Say so** in the hand-over: what changed in what the helpers are told and say, with a few replies
    heard, or that the change needed nothing there, and why.
 

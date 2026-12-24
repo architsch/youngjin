@@ -8,9 +8,8 @@ const E = FaceExpressionEnumMap;
 const EYE = EmissiveEyeStyleEnumMap;
 const MOUTH = EmissiveMouthStyleEnumMap;
 const MARK = EmissiveFaceMarkEnumMap;
-// How wide eyes open in surprise or fright, by their own size, and how far they stay open in boredom.
+// How wide eyes open in surprise or fright, by their own size.
 const WIDE_EYES = 1.35;
-const HALF_SHUT_EYES = 0.4;
 
 const FACES: {[expression: number]: EmissiveFaceGlyph} = {
     [E.Neutral]: face(1, EYE.Round, 0, MOUTH.Curved),
@@ -30,7 +29,6 @@ const FACES: {[expression: number]: EmissiveFaceGlyph} = {
     [E.Winking]: face(1, EYE.Round, 1, MOUTH.Curved, MARK.Wink),
     [E.Excited]: face(1, EYE.Star, 0, MOUTH.Grin),
     [E.Thinking]: face(1, EYE.Round, 0, MOUTH.Curved, MARK.Glance),
-    [E.Bored]: face(HALF_SHUT_EYES, EYE.Round, 0, MOUTH.Curved),
 };
 
 // What a pet's screen shows for each expression (see FaceExpression and PetCompositionUtil).

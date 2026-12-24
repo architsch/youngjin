@@ -207,16 +207,6 @@
    }
   },
   {
-   "constant": "CAMERA_FOV_DEGREES",
-   "file": "src/client/system/clientConstants.ts",
-   "written": "60",
-   "tests": {
-    "pet.test.ts": [
-     "how a pet behaves > comes up to someone no nearer than lets the upper half of its screen show in their first-person view, looking level, over the chat bar along the bottom of a desktop window"
-    ]
-   }
-  },
-  {
    "constant": "EDIT_MODE_OPENING_REACH",
    "file": "src/client/system/clientConstants.ts",
    "written": "8",
@@ -406,16 +396,6 @@
    }
   },
   {
-   "constant": "PET_DEFAULT_WIDTH_SCALE",
-   "file": "src/shared/graphics/mesh/composition/types/compositionConstants/petCompositionConstants.ts",
-   "written": "0.80",
-   "tests": {
-    "pet.test.ts": [
-     "how a pet behaves > comes up to someone no nearer than lets the upper half of its screen show in their first-person view, looking level, over the chat bar along the bottom of a desktop window"
-    ]
-   }
-  },
-  {
    "constant": "NUM_FREE_PLAYER_PART_TYPES",
    "file": "src/shared/graphics/mesh/composition/types/compositionConstants/playerCompositionConstants.ts",
    "written": "3",
@@ -474,8 +454,7 @@
      "leaving through a door > walks a body onto the line arrivals walk out along, no nearer the door than it was, and in to where they start"
     ],
     "pet.test.ts": [
-     "coming into a room after their owner > a pet whose owner came in by a door is put behind it, to walk straight out of it, and on to wherever it is bound",
-     "coming into a room after their owner > the spot is in front of the door its owner came in by, wherever along the walk out of it they are found, and pets set out from behind it, facing out of it"
+     "coming into a room after their owner > a pet whose owner came in by a door is put behind it, to walk straight out of it, and on to wherever it is bound"
     ]
    }
   },
@@ -617,9 +596,6 @@
    "tests": {
     "game-mode.test.ts": [
      "a click in play mode > follows the user's height without a jump while a force of the room's holds them up, where a fall of their own snaps it down"
-    ],
-    "pet.test.ts": [
-     "how a pet behaves > comes up to someone no nearer than lets the upper half of its screen show in their first-person view, looking level, over the chat bar along the bottom of a desktop window"
     ]
    }
   },
@@ -802,78 +778,6 @@
    }
   },
   {
-   "constant": "PET_APPROACH_DISTANCE",
-   "file": "src/shared/object/util/petBehaviorUtil.ts",
-   "written": "2.2",
-   "tests": {
-    "pet.test.ts": [
-     "how a pet behaves > comes up to someone no nearer than lets the upper half of its screen show in their first-person view, looking level, over the chat bar along the bottom of a desktop window"
-    ]
-   }
-  },
-  {
-   "constant": "PET_APPROACH_SLACK",
-   "file": "src/shared/object/util/petBehaviorUtil.ts",
-   "written": "0.2",
-   "tests": {
-    "pet.test.ts": [
-     "how a pet behaves > comes up to someone no nearer than lets the upper half of its screen show in their first-person view, looking level, over the chat bar along the bottom of a desktop window"
-    ]
-   }
-  },
-  {
-   "constant": "PET_PANIC_START",
-   "file": "src/shared/object/util/petBehaviorUtil.ts",
-   "written": "0.75",
-   "tests": {
-    "pet.test.ts": [
-     "coming into a room after their owner > on its way in a pet does nothing else, with or without a charge, and then looks about it as one just come"
-    ]
-   }
-  },
-  {
-   "constant": "PET_TALK_MIN_SPACE",
-   "file": "src/shared/object/util/petBehaviorUtil.ts",
-   "written": "1.4",
-   "tests": {
-    "pet.test.ts": [
-     "how a pet behaves > chatting with a pet that stands right against it, backs off from it, facing it still, until the two stand apart",
-     "how a pet behaves > dances with another pet: a little way off it, turned to it, hopping, now and then stepping round it"
-    ]
-   }
-  },
-  {
-   "constant": "PET_TALK_SPACE",
-   "file": "src/shared/object/util/petBehaviorUtil.ts",
-   "written": "1.7",
-   "tests": {
-    "pet.test.ts": [
-     "how a pet behaves > chatting with a pet that stands right against it, backs off from it, facing it still, until the two stand apart"
-    ]
-   }
-  },
-  {
-   "constant": "SLEEP_AT",
-   "file": "src/shared/object/util/petBehaviorUtil.ts",
-   "written": "0.92",
-   "tests": {
-    "pet.test.ts": [
-     "how a pet behaves > asleep shows its eyes shut, however cross it is",
-     "how a pet behaves > worn out, bounces in a fan's wind all the same, walks out of it, and only then lies down"
-    ]
-   }
-  },
-  {
-   "constant": "NEARBY_RADIUS",
-   "file": "src/shared/object/util/petEntranceUtil.ts",
-   "written": "3",
-   "tests": {
-    "pet.test.ts": [
-     "coming into a room after their owner > with a crowd about the spot, a pet looks for room farther off the longer it has waited"
-    ]
-   }
-  },
-  {
    "constant": "DEFAULT_TRAIT_LEVEL",
    "file": "src/shared/object/util/petIdentityUtil.ts",
    "written": "1",
@@ -889,19 +793,8 @@
    "written": "[1 / 6, 0.5, 1]",
    "tests": {
     "pet.test.ts": [
-     "an admin's pets, which stay with the room > are changed by any admin, the sign they were born under too, as an edit of theirs, and played as who they then are; no other pet is, nor by anyone else",
      "an admin's pets, which stay with the room > are generated with a health of their own, by an admin alone, for the same price, and sold by it for what that health is worth",
      "who a pet is > is kept at a health and a charge of its own only where it says which, counted from one"
-    ]
-   }
-  },
-  {
-   "constant": "PET_NAME_MAX_LENGTH",
-   "file": "src/shared/object/util/petIdentityUtil.ts",
-   "written": "16",
-   "tests": {
-    "pet.test.ts": [
-     "who a pet is > keeps a name to one line of at most 11 characters, trimmed, counted by code point"
     ]
    }
   },
@@ -912,15 +805,6 @@
    "tests": {
     "agent.test.ts": [
      "AI agents > pets > generate_pet buys one that stands on a floor, named and of the nature asked for, which look lists"
-    ],
-    "pet.test.ts": [
-     "how a pet behaves > dances with another pet: a little way off it, turned to it, hopping, now and then stepping round it",
-     "how a pet behaves > idle, stays turned to whoever its words are for while they are still up, wherever they go, and strolls off only after",
-     "how a pet behaves > keeps near anyone playing, its owner or not, the nearer the more it depends on people, a room's pet too; and goes where it likes if it depends on them least, or with nobody playing",
-     "how a pet behaves > leaves what it says up long after it has been read, and keeps its face a while after it is done",
-     "how a pet behaves > plays chase with another pet: one gives chase, the other runs from it, and the one caught gives chase in turn, both hopping, glad",
-     "room pets among the people in their room, played by the server > keep near someone standing still by how they depend on people, the most dependent the nearest, each within its leash of them; and the least dependent goes where it likes",
-     "where a pet can go > wanders up and down a stair, whichever floor its owner is on, however curious it is"
     ]
    }
   },
@@ -945,16 +829,6 @@
      "owning a pet > is its owner's to take away once it is scrap",
      "owning a pet > is sold by its owner taking it away, for what it is worth in the health it is in, and by nobody else",
      "owning a pet > leaves with its user and comes in after them for nothing, as who their record says it is"
-    ]
-   }
-  },
-  {
-   "constant": "TRAIL_STEP_SECONDS",
-   "file": "src/shared/object/util/petPathSyncUtil.ts",
-   "written": "0.05",
-   "tests": {
-    "pet.test.ts": [
-     "how a pet behaves > its body, where physics has it off its way > is told to its room as where it has been: there in a beat at first, then point by point, as fast as it went"
     ]
    }
   },
@@ -998,16 +872,6 @@
     "pet.test.ts": [
      "what a pet shows of itself, and how it is > lights a cell of its indicator for each third of a charge it reaches into, and none once it is spent",
      "who a pet is > is kept at a health and a charge of its own only where it says which, counted from one"
-    ]
-   }
-  },
-  {
-   "constant": "PET_RUST_LEVELS",
-   "file": "src/shared/object/util/petShownStateUtil.ts",
-   "written": "10",
-   "tests": {
-    "pet.test.ts": [
-     "how a pet looks > is drawn at each step of rust, and as scrap, at the tin's age its script measures for the share that step rusts"
     ]
    }
   },
@@ -1105,16 +969,6 @@
    }
   },
   {
-   "constant": "PET_MESSAGE_MAX_LENGTH",
-   "file": "src/shared/system/sharedConstants.ts",
-   "written": "72",
-   "tests": {
-    "pet.test.ts": [
-     "how a pet behaves > says nothing longer than a bubble takes, however it says it, and pictures no control but a battery and a wrench"
-    ]
-   }
-  },
-  {
    "constant": "PROCEDURAL_VOXEL_TEXTURE_MARGIN",
    "file": "src/shared/system/sharedConstants.ts",
    "written": "8",
@@ -1171,36 +1025,6 @@
    "tests": {
     "audio.test.ts": [
      "where a decoder put the clips > is unknown when the click is missing or too faint, and never taken from a clip past it"
-    ]
-   }
-  },
-  {
-   "constant": "LAST_SYLLABLE_VOLUME",
-   "file": "src/client/audio/util/petVoiceUtil.ts",
-   "written": "0.85",
-   "tests": {
-    "pet-voice.test.ts": [
-     "a pet's babble > asks for a battery after the notes of its battery running down, then runs down as it speaks"
-    ]
-   }
-  },
-  {
-   "constant": "QUESTION_RISE",
-   "file": "src/client/audio/util/petVoiceUtil.ts",
-   "written": "[1, 4]",
-   "tests": {
-    "pet-voice.test.ts": [
-     "a pet's babble > rises at the end of a question, as at no other line's"
-    ]
-   }
-  },
-  {
-   "constant": "RUN_DOWN_PITCH",
-   "file": "src/client/audio/util/petVoiceUtil.ts",
-   "written": "0.65",
-   "tests": {
-    "pet-voice.test.ts": [
-     "a pet's babble > asks for a battery after the notes of its battery running down, then runs down as it speaks"
     ]
    }
   },
@@ -2360,9 +2184,6 @@
      "AI agents > what an agent hears > names another agent as one, and never repeats its own words back to it",
      "AI agents > what an agent hears > nothing of an admin in ghost mode, whom nobody sees: not in look, nor found by name, nor heard",
      "AI agents > what an agent hears > others' arrivals, speech and departures, by name"
-    ],
-    "helper.test.ts": [
-     "helpers > is shown thinking of an answer, its last words still up, from when it hears a line until the answer is up"
     ]
    }
   },
@@ -2735,11 +2556,6 @@
      "a fan's stream > lifts a bill over an upward fan and lets it drop back, over and over",
      "a fan's stream > stops with a wall in its way, and sends nothing while there is nowhere to go",
      "a fan's stream > takes a bill out of a gust's flight as it crosses it"
-    ],
-    "pet.test.ts": [
-     "how a pet behaves > bouncing in a fan's wind, turns to whoever speaks to it all the same",
-     "how a pet behaves > held against a ceiling by a fan's wind, bouncing no more, steps out of it all the same after a while",
-     "how a pet behaves > looks surprised for as long as a fan's wind holds it up"
     ]
    }
   },
@@ -2926,10 +2742,7 @@
      "helpers > hears a line no helper heard from someone who comes near still saying it from another room, but not one said before a reconnect",
      "helpers > hears someone far off only when they name it, or call for a helper",
      "helpers > is shown thinking of an answer the moment it hears a line, before the pause it waits for",
-     "helpers > saves what it spent every so often, and the rest as it stops",
-     "helpers > says nothing when a reply fails, and logs the failure",
-     "helpers > stops being shown thinking once it has nothing to say: a reply that fails, or a refusal it gave lately",
-     "helpers > without a model only greets, and tells whoever talks to it so, again only once a while has passed"
+     "helpers > saves what it spent every so often, and the rest as it stops"
     ]
    }
   },
@@ -2945,7 +2758,7 @@
   },
   {
    "constant": "FACING_TIE_DEGREES",
-   "file": "src/shared/object/util/helperBehaviorUtil.ts",
+   "file": "src/shared/object/util/npcFacingUtil.ts",
    "written": "10",
    "tests": {
     "helper.test.ts": [
@@ -3039,81 +2852,7 @@
    "written": "45",
    "tests": {
     "agent.test.ts": [
-     "AI agents > pets > say tells which pet heard it, and whats_new brings what the pet answers, as a pet's words",
-     "AI agents > pets > say tells which pet missed it for not being faced, 15 degrees off at most, and how to be heard"
-    ]
-   }
-  },
-  {
-   "constant": "FOLLOW_NEARNESS",
-   "file": "src/shared/object/util/petBehaviorUtil.ts",
-   "written": "0.6",
-   "tests": {
-    "pet.test.ts": [
-     "room pets among the people in their room, played by the server > come to someone who comes in, but for the least dependent, however far off they were, behind a wall or upstairs, each setting off in its own time, but soon"
-    ]
-   }
-  },
-  {
-   "constant": "HEAD_HEIGHT",
-   "file": "src/shared/object/util/petBehaviorUtil.ts",
-   "written": "0.8 * PET_BODY_HEIGHT",
-   "tests": {
-    "pet.test.ts": [
-     "how a pet behaves > has a word now and then for someone near who is doing nothing: its owner far oftener than anyone else beside them, but anyone with its owner not about as often as its owner alone; a room's pet puts nobody first",
-     "how a pet behaves > hops for joy at a happy moment of any kind, the oftener the more sociable it is: while its glad words are read, in a chat until its next line, and at no other line",
-     "how a pet behaves > stays turned to whoever it has a word for, wherever they go, and then keeps quiet a while",
-     "how a pet behaves > watches whoever it keeps to build, from across the room: out of their way, beside what they build, reacting to what they do for as long as they go on; but not if it depends on people least"
-    ]
-   }
-  },
-  {
-   "constant": "OWNER_TALK_WEIGHT",
-   "file": "src/shared/object/util/petBehaviorUtil.ts",
-   "written": "4",
-   "tests": {
-    "pet.test.ts": [
-     "how a pet behaves > has a word now and then for someone near who is doing nothing: its owner far oftener than anyone else beside them, but anyone with its owner not about as often as its owner alone; a room's pet puts nobody first"
-    ]
-   }
-  },
-  {
-   "constant": "PET_APPROACH_DISTANCE",
-   "file": "src/shared/object/util/petBehaviorUtil.ts",
-   "written": "2.2",
-   "tests": {
-    "pet.test.ts": [
-     "how a pet behaves > called by its name, comes up to whoever called it, 6.6 units off them, and stands turned to them"
-    ]
-   }
-  },
-  {
-   "constant": "PET_EDIT_VIEW_DISTANCE",
-   "file": "src/shared/object/util/petBehaviorUtil.ts",
-   "written": "[PET_EDIT_KEEP_OFF, 5.5]",
-   "tests": {
-    "pet.test.ts": [
-     "how a pet behaves > watches whoever it keeps to build, from across the room: out of their way, beside what they build, reacting to what they do for as long as they go on; but not if it depends on people least"
-    ]
-   }
-  },
-  {
-   "constant": "TALK_DISTANCE",
-   "file": "src/shared/object/util/petBehaviorUtil.ts",
-   "written": "3.2",
-   "tests": {
-    "pet.test.ts": [
-     "how a pet behaves > hops for joy at a happy moment of any kind, the oftener the more sociable it is: while its glad words are read, in a chat until its next line, and at no other line"
-    ]
-   }
-  },
-  {
-   "constant": "WATCH_RUN_SPEED",
-   "file": "src/shared/object/util/petBehaviorUtil.ts",
-   "written": "3.4",
-   "tests": {
-    "pet.test.ts": [
-     "how a pet behaves > watches whoever it keeps to build, from across the room: out of their way, beside what they build, reacting to what they do for as long as they go on; but not if it depends on people least"
+     "AI agents > pets > say tells which pet heard it, and whats_new brings what the pet answers, as a pet's words"
     ]
    }
   },
@@ -3143,8 +2882,6 @@
    "written": "3",
    "tests": {
     "pet.test.ts": [
-     "room pets among the people in their room, played by the server > come to someone who comes in, but for the least dependent, however far off they were, behind a wall or upstairs, each setting off in its own time, but soon",
-     "where a pet can go > the more curious wanders the farther off, the less curious the nearer",
      "who a pet is > is decoded from anything, as a nameless pet of medium traits whose health runs down, which nobody may generate"
     ]
    }

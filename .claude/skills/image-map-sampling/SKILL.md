@@ -105,16 +105,9 @@ Write them from the sample as it came out, not from the photo or the title.
   nothing; add an irregular plural only (`knives`, `shelves`).
 - **Nothing a player wouldn't search for**: no author, no brand or product names, no words about the photo
   (`photo`, `unsplash`, `sample`), and no words for what isn't visible.
-- **What pets feel at it too.** Keywords also tell the pets what a picture shows, which gladdens, angers,
-  frightens, saddens or bores each by its nature, and has it say so (see `.claude/rules/helpers-keep-up.md`). A
-  word no entry had before gets its place in `src/server/agent/data/petThemes.ts` in the same batch: under the
-  theme it shows (`fruit` under greens, `radio` under music, `antique` under old), or in `UNFELT_KEYWORDS` when it
-  shows nothing pets feel about (a color, a material, a shape) or could mean two things (`orange`, a fruit or a
-  color; `corn`, a vegetable or corn flakes). A word the last entry that had it no longer has comes out of that
-  file. A painting, whose keywords tell nothing of what it shows, gets its themes by its path there
-  (`PET_PICTURE_THEMES`), an empty list where it shows none. `npx vitest run
-  tests/integration/scenarios/pet-emotion.test.ts -t "what the things in a room show to pets"` checks all of it,
-  disabled entries included, so it fails as soon as a batch is saved with a word or a painting left out.
+- **What is never spoken of.** No helper or pet is told by name of a picture with one of `UNSPOKEN_KEYWORDS`
+  (`src/server/agent/util/chatThingUtil.ts`: Korea and its food, at the maker's wish), so a picture of such a
+  thing carries one of those words, or its own word is added there in the same batch.
 
 ## Categories
 
@@ -242,7 +235,7 @@ landing under Office. A painting has none.
    `src/client/object/maps/playModeClickCallbackMap.ts` (the Prop entry). A new kind gets a new empty callback
    only when none fits.
 6. **Report** to the user: each entry (path, title, keywords, source, and the categories suggested for it), the
-   new keywords and where `petThemes.ts` puts each (see Keywords), the photos skipped and why, and any author
+   photos skipped and why, and any author
    names still worth checking. They review in the editor
    (`npm run imageMapEditor`, where disabled entries show dimmed and keywords can be edited), stage the keepers
    to try them in the game on staging or enable them, file them under categories there as an admin, and run

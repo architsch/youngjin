@@ -9,11 +9,8 @@ import { CANNON_PRICE_DOLLARS, COLLISION_LAYER_HEIGHT, DROPPED_CONNECTION_HOLD_M
     OBJECT_USER_NAME_MAX_LENGTH, PET_BATTERY_PRICE_DOLLARS, PET_PRICE_DOLLARS, PET_SALE_PRICE_DOLLARS,
     PET_WRENCH_PRICE_DOLLARS, PLAYER_MESSAGE_EXPIRATION_MS, PLAYER_SHAPE_PRICE_DOLLARS, STOREY_FLOOR_COLLISION_LAYER,
     VOXEL_CELL_SIZE } from "../../../shared/system/sharedConstants";
-import { ATTACK_SIGHT, EDIT_NOTICE_DISTANCE, PET_AFFECTION_BREAK_DISTANCE, PET_AFFECTION_SIGHT, PET_AFFECTION_SLACK,
-    PET_ATTACK_DAMAGE_RATE,
-    PET_BLAST_DAMAGE_HOURS, PET_DYING_HOURS, PET_ENERGY_HOURS, PET_HEALTH_HOURS, PET_MAX_EDIT_REACTORS, PET_MAX_WITH_PERSON,
-    PET_WRENCH_HEALTH }
-    from "../../../shared/object/util/petBehaviorUtil";
+import { PET_ATTACK_DAMAGE_RATE, PET_BLAST_DAMAGE_HOURS, PET_DYING_HOURS, PET_ENERGY_HOURS, PET_HEALTH_HOURS,
+    PET_MAX_EDIT_REACTORS, PET_NEXT_SPEAKER_MS, PET_WRENCH_HEALTH } from "../../../shared/object/util/petBehaviorUtil";
 import { PET_COLOR_PALETTE_NAME, PET_NAME_MAX_LENGTH } from "../../../shared/object/util/petIdentityUtil";
 import { ColorPaletteMap } from "../../../shared/math/maps/colorPaletteMap";
 import { PET_HEARING_DISTANCE } from "../../../shared/object/util/petListenerUtil";
@@ -227,72 +224,35 @@ only so many, shared equally among the owners in it: those of yours past your sh
 and someone else's coming in can send those of yours in it longest out to wait.
 - generate_pet makes one of your own, for $${PET_PRICE_DOLLARS}: you name it, name the floor it stands on, pick its color
   if you like, and say how much it has of five traits (dependence: how close it keeps to people, the least dependent
-  going where it likes, and how often it goes up to one to follow or hug them, the most dependent by far the oftenest
-  and the least dependent seldom, the most dependent also the
-  likeliest to make it a hug and, in tears, the likeliest to go to someone;
-  sociability: how much it seeks out other pets, to chat or to play, the most sociable being, in tears, the likeliest to
-  let others hear of it; aggressiveness: how readily it attacks a pet it dislikes, and how soon it is angry, the
-  gentlest being the soonest sad; bravery: how little frightens it, the most timid being the soonest sad too; curiosity:
-  how far it wanders, how much it seeks out places it hasn't been, high ones, corners, edges and fans, and how little
-  dull talk tires it). You may have
+  going where it likes, and the most hugging them now and then; sociability: how much it seeks out other pets, to chat
+  or to play; aggressiveness: how readily it attacks a pet it dislikes; bravery: how little frightens it; curiosity: how
+  far it wanders, and how much it seeks out places it hasn't been, high ones, corners, edges and fans). You may have
   ${MAX_PETS_PER_USER} at once. From then on it lives its own life: but for the least dependent, it keeps near the
-  people in the room, you above anyone else, but none marked editing, reading or away. Every so often, while it is at
-  nothing else, it goes up to
-  one of them within ${PET_AFFECTION_SIGHT / VOXEL_CELL_SIZE} cells of it on its floor (its owner, if they are that near, and else the nearest; never
-  one already followed or hugged by ${PET_MAX_WITH_PERSON} of the room's pets) and
-  follows them about or hugs them for a while, from a little way off, beginning nothing else of its own meanwhile, not
-  a fight nor a cry (a fright, a pet setting on it, its name or a line said to it still takes it from them, and it
-  gives them up once they are more than ${PET_AFFECTION_BREAK_DISTANCE / VOXEL_CELL_SIZE} cells from it). Once it stands by them, it stays there
-  until they are more than ${PET_AFFECTION_SLACK / VOXEL_CELL_SIZE} cells farther off than it stopped at, and only then goes up to them again. What anyone builds, takes
-  away, changes or repaints within ${EDIT_NOTICE_DISTANCE / VOXEL_CELL_SIZE} cells of it, it leaves whatever it is at to watch, at once (but for a fright, a
-  pet setting on it, whoever it follows or hugs, and what it does for someone who spoke to it or called it), cheering
-  them on, though a little sad at what they take away, until they have done nothing that near it for a while. One that
-  keeps near whoever builds comes from wherever it is to watch them, from a little way off, beside what they build, for
-  as long as they go on. No more than ${PET_MAX_EDIT_REACTORS} pets watch the same builder at once, and any pet keeps out of
-  a builder's way. It also wanders, up and down stairs too,
-  romps about for joy, chats, plays chase and dances with other pets, has a word for people and for things, sleeps when
-  it is tired, panics at what frightens it, and has a cry when it is sad: clinging to someone, confiding in someone or
-  in another pet, off by itself, or out loud among the others (its name said, or a line said to it, breaks the cry
-  off). look lists the room's pets under pets, with what each is doing and saying, the face its screen shows
-  (expression), if any, and how it feels (feeling: ${AgentPetUtil.feelings.join(", ")}), if anything in particular.
-- What is placed near a pet, in its sight, moves how it feels, the more the nearer. A few things any pet takes alike:
-  what is dangerous (a cannon too) or creepy frightens it, what is rusty or bleak (a pet's scrap too) saddens it, toys,
-  sweets, games and flowers gladden it, and paperwork bores it. The rest is its own taste, by its traits and by a sign
-  drawn for it as it is made, which you are not shown, so a picture, a lamp or a fan one pet loves another can't stand:
-  what it loves gladdens it, and what it can't stand angers, frightens, saddens or bores it. Near what gladdens it, or a
-  pet it loves, it gets over its anger and its sadness sooner. A pet it dislikes within ${ATTACK_SIGHT / VOXEL_CELL_SIZE} cells of it, on its
-  floor, angers it, the faster the more aggressive it is, until it sets on that pet, or now and then lets it be; having
-  fought, let a pet be, run from a fight or seen one begin, it keeps the peace for a while. Its feeling in look tells how it takes what you place by
-  it, and so do its words: what it says to people, to other pets and of things it says as it feels, and its word on a
-  thing is of what that thing stirs in it. Now and then, that word said, it does something about the thing: it strikes
-  at one it can't stand (which breaks nothing, and lets some of its anger out), runs from one that frightens it and then
-  looks back at it, presses up to one it loves or romps about it, or stays a moment by one that saddens or bores it
-  (one that saddens it may set it crying instead). After a cry, a strike at a thing or a run from one, things stir no
-  more of that feeling in it for a while.
-- A pet answers whoever speaks to it facing it, anyone's pet and anyone speaking: one no more than ${VIEW_DEGREES} degrees off
-  the way you face (face turns you) within ${PET_HEARING_DISTANCE / VOXEL_CELL_SIZE} cells of you on your floor, or, with no pet
-  or guide in front of you within its hearing, any in the room you face by its name. Its name said with it behind you
-  or off to your side calls it to you instead, as it does where another answers. A line is for one listener: whoever
-  stands in front of you, pet or guide, the one you face most directly, whichever name your line says (see Finding
-  company, also for when another player stands before you), and say tells you which did. The pet turns to you where it
-  stands and answers a few seconds later, in one short line of its own, which whats_new brings, as it does whatever
-  else pets say. A pet asleep, in a fight, in a fright or in tears wakes or breaks off to answer you, all fury,
-  fear or tears in a fight, a fright or a cry; one out of battery, or whose owner is marked away, hears nothing.
-  While you show typing, the pet your line would be for turns to you and stands so, and keeps your line against anyone
-  else you face about as directly, for as long as you go on typing, facing it within its hearing: stop without a word,
-  turn away or walk off, and it goes back to what it was doing.
-- What you say to a pet moves how it feels, by as much as its traits have it: rude or pestering words anger it and kind
-  or sorry ones calm it, scary ones frighten it and comforting ones settle it, dull ones tire it and exciting ones wake
-  it up, sad ones sadden it and funny or hopeful ones cheer it. Its face shows the change as it answers, and what your
-  words roused in it dies down more slowly for a while. A pet your words have made angry is cross with you for a while:
-  it neither follows you about, hugs you nor comes to you in tears, and its word for you is a cross one (it still
-  answers you, watches what you build and comes at its name), until that passes or kind words of yours soothe it.
+  people in the room, you above anyone else, following them about, but none marked editing, reading or away, and it
+  watches whoever builds or paints blocks, cheering them on, though a little sad at what they take away, for as long as
+  they go on, from a little way off, beside what they build (no more than ${PET_MAX_EDIT_REACTORS} pets at once, and any
+  pet keeps out of a builder's way); and it wanders, up and down stairs too, romps about for joy, chats, plays chase
+  and dances with other pets, has a word for people and for things, sleeps when it is tired, and panics at what
+  frightens it. look lists the room's pets under pets, with what each is doing and saying, and the face its screen
+  shows (expression), if any.
+- A pet answers whoever speaks to it facing it, anyone's pet and anyone speaking, though another player stands before
+  them: one no more than ${VIEW_DEGREES} degrees off the way you face (face turns you) within
+  ${PET_HEARING_DISTANCE / VOXEL_CELL_SIZE} cells of you, on your floor, or in its sight and less than a person's height above or below
+  you, or, with no pet or guide in front of you within its hearing, any in the room you face by its name. Its name said
+  with it behind you or off to your side calls it to you instead, as it does where another answers. Of several pets, the
+  one you face most directly answers, whichever name your line says, and none where you clearly face a guide more
+  directly. A guide you face answers too (see Finding company), and say tells you who heard you. The pet turns to you
+  where it stands and answers a few seconds later, in one short line of its own, which whats_new brings, as it does
+  whatever else pets say. Several people speaking to it, it answers in turn: it turns to the next
+  ${PET_NEXT_SPEAKER_MS / 1000} seconds or more after it has answered the one before. A pet asleep, in a fight or in a fright
+  wakes or breaks off to answer you, all fury or fear in a fight or a fright; one out of battery, or whose owner is
+  marked away, hears nothing. While you show typing, the pet your line would be for turns to you and stands so, and
+  keeps your line against any other pet you face about as directly, for as long as you go on typing, facing it within
+  its hearing: stop without a word, turn away or walk off, and it goes back to what it was doing.
 - A pet's answer may set it about what you asked of it, as a guide's may (see Finding company): going to a thing or a
   place in the room, showing you the way there, going up to someone else, keeping by you or away from you for a while,
   a hug, a hop, a run about, or giving any of these up. Its doing in look says which while it lasts. Whether it does is
-  up to it (someone else's pet goes along with you about its room the more readily the more sociable it is, and no
-  farther than the door), and a fright, a fight or a cry comes first (keeping by you or hugging you, only a fright or
-  a pet setting on it does). It remembers you as a guide does.
+  up to it, and a fright or a fight comes first. It remembers you as a guide does.
 - A pet runs down only while its owner is in a room: its battery in about ${describeHours(PET_ENERGY_HOURS)}, its health
   in about ${describeHours(PET_HEALTH_HOURS)}. look gives its battery as lit cells (at 0/${PET_BATTERY_LEVELS} it does
   nothing but wander, slowly) and its health as rust, the share of it gone. Another pet's attack takes its
@@ -317,18 +277,19 @@ Finding company:
 - Some rooms have AI guides, characters the game plays itself (look lists them among the people, with isGuide):
   they greet visitors and answer questions, yours too. A guide hears you only while you face it, no more than
   ${VIEW_DEGREES} degrees off the way you face (face turns you to one by name): within ${HEARING_DISTANCE / VOXEL_CELL_SIZE}
-  cells on its own floor, or, with no guide or pet in front of you within its hearing, from anywhere in the room if you
-  say its name (or "${HELPER_AGENT_NAME}"). Behind you or off to your side, however near, it hears nothing. Of several
-  that could, pets among them (see Pets), the one you face most directly answers, whichever name your line says, and
-  say tells you which did. A guide that can't answer for now says so, each time. What nobody heard, the first guide you
-  turn or come to so hears while your bubble still shows it. But with another player (a person or an agent, unless marked
-  editing, reading or away) right in front of you, within ${FACED_PLAYER_DISTANCE / VOXEL_CELL_SIZE} cells and ${FACED_PLAYER_DEGREES}
-  degrees of the way you face, what you type and say is for them: no guide or pet answers it, waits on you or comes at
-  its name, however near or directly faced. To speak to one, face it from where no such player stands before you. A guide
-  with thinking is working out an answer: wait for it rather than asking again. One with waitingFor stands still for
-  that person, who is typing it a line: let them speak first. Typing yourself, you hold a guide the same way, or a pet
-  (see Pets), while you face it, no more than ${VIEW_DEGREES} degrees off the way you face, within its
-  hearing: stop without a word, turn away or walk off, and it goes back to what it was doing.
+  cells, less than a person's height above or below it, or, with no guide or pet in front of you within its hearing,
+  from anywhere in the room if you say its name (or "${HELPER_AGENT_NAME}"). Behind you or off to your side, however
+  near, it hears nothing. Of several guides that could, the one you face most directly answers, whichever name your line
+  says and whatever pet is more in front of you, which then answers too (see Pets): say tells you who heard you. A guide
+  that can't answer for now says so, each time. What nobody heard, the first guide you turn or come to so hears while
+  your bubble still shows it. But with another player (a person or an agent, unless marked editing, reading or away) in
+  front of you, within ${FACED_PLAYER_DISTANCE / VOXEL_CELL_SIZE} cells and ${FACED_PLAYER_DEGREES} degrees of the way you face, what you
+  type and say is for them, not for a guide behind them or off to their side, however near or named (a pet you face
+  hears it all the same). To speak to that guide, face it more directly than them. A guide with thinking is working out
+  an answer: wait for it rather than asking again. One with waitingFor stands still for that person, who is typing it a
+  line: let them speak first. Typing yourself, you hold a guide the same way, and a pet (see Pets), while you face it, no
+  more than ${VIEW_DEGREES} degrees off the way you face, within its hearing: stop without a word, turn away or walk off,
+  and it goes back to what it was doing.
 - A guide's answer may set it about what you asked of it: going to a thing or a place in the room, showing you the way
   there (it goes ahead, and waits and calls you on where you fall behind: walk after it), going up to someone else for
   a word, keeping by you or away from you for a while, a hop or a run about, or giving any of these up. Its doing in
@@ -537,8 +498,8 @@ function defineTools(): {name: string, config: any, handler: any}[]
             + "way you face, how many dollars you hold, the people "
             + "nearest you with what they are saying (and whether they are typing, or that they are editing, reading or away; "
             + "a guide also with what an answer of its own has set it doing), "
-            + "the pets in it (whose each is, its color, what it is doing and saying, the face its screen shows, how it "
-            + "feels, whether it is thinking of an answer, "
+            + "the pets in it (whose each is, its color, what it is doing and saying, the face its screen shows, whether it "
+            + "is thinking of an answer, "
             + "its battery and its rust, and whether a "
             + "battery or a wrench would help it), "
             + "its doors with where each leads (a room, with its description if there is one, or a web page's address; those "
@@ -565,8 +526,8 @@ function defineTools(): {name: string, config: any, handler: any}[]
     define("say", {
         title: "Say",
         description: `Sets your speech bubble, which people near you see for ${PLAYER_MESSAGE_EXPIRATION_MS / 1000} `
-            + `seconds, and says whether a guide or a pet heard it (heardBy), which then answers. An empty text `
-            + `clears it. At most `
+            + `seconds, and says which guide or pet heard it (heardBy, and alsoHeardBy where one of each did), which then `
+            + `answers. An empty text clears it. At most `
             + `${OBJECT_MESSAGE_MAX_LENGTH} characters shown: a link, <link href="https://...">label</link> or a bare `
             + `web address, shows as a button with its label (a word or two; a longer one shows as text, before a `
             + `button with the site's name), or its site's name, and counts as what it shows.`,
@@ -915,16 +876,12 @@ function defineTools(): {name: string, config: any, handler: any}[]
             on: face.describe("The up side of the block it stands on"),
             color: z.string().max(7).optional().describe(`Its body's, as "#rrggbb", made the nearest of `
                 + `${ColorPaletteMap[PET_COLOR_PALETTE_NAME].join(", ")} (the first by default)`),
-            dependence: traitLevel.describe("How close it keeps to people, you above anyone else, and how often it goes up "
-                + "to one to follow or hug them: the least dependent goes where it likes, and the most hugs the oftenest "
-                + "and is the likeliest to go to someone in tears"),
-            sociability: traitLevel.describe("How much it seeks out other pets, to chat or to play; the most sociable is "
-                + "the likeliest to let others hear of it when it cries"),
-            aggressiveness: traitLevel.describe("How readily it attacks a pet it dislikes, and how soon it is angry; the "
-                + "gentlest is the soonest sad"),
-            bravery: traitLevel.describe("How little frightens it; the most timid is the soonest sad too"),
-            curiosity: traitLevel.describe("How far it wanders, how much it seeks out places it hasn't been, and how little "
-                + "dull talk tires it"),
+            dependence: traitLevel.describe("How close it keeps to people, you above anyone else: the least dependent goes "
+                + "where it likes, and the most hugs them now and then"),
+            sociability: traitLevel.describe("How much it seeks out other pets, to chat or to play"),
+            aggressiveness: traitLevel.describe("How readily it attacks a pet it dislikes"),
+            bravery: traitLevel.describe("How little frightens it"),
+            curiosity: traitLevel.describe("How far it wanders, and how much it seeks out places it hasn't been"),
         }),
         annotations: {readOnlyHint: false, destructiveHint: false},
     }, async (request, ctx) => runAsAgent("generate_pet", ctx, async agent => {

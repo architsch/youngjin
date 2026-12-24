@@ -227,7 +227,7 @@ const PetDriverUtil =
         else
         {
             PetBehaviorUtil.answer(drive.behavior, surroundings, signal.speakerObjectId,
-                {text: signal.text, mood: signal.mood, face: signal.face}, signal.task, signal.feels);
+                {text: signal.text, mood: signal.mood, face: signal.face}, signal.task);
         }
     },
 }
@@ -488,19 +488,14 @@ function tellNeeds(room: Room): void
         tell(room, player.params.objectId, ObjectMetadataKeyEnumMap.Pets, PetRecordUtil.encodeReport(needs));
 }
 
-// Each of the user's pets, with the room as it finds it: those before it showing what the visit left them at, so that no
-// more turn to one thing than may (see PET_MAX_EDIT_REACTORS).
 function forEachDrive(surroundings: PetSurroundings, visit: (drive: PetDrive, seen: PetSurroundings) => void): void
 {
-    drives.forEach((drive, objectId) => {
-        visit(drive, PetSurroundingsUtil.seenBy(surroundings, objectId));
-        PetSurroundingsUtil.noteShown(surroundings, objectId, PetBehaviorUtil.getShownState(drive.behavior));
-    });
+    drives.forEach((drive, objectId) => visit(drive, PetSurroundingsUtil.seenBy(surroundings, objectId)));
 }
 
-// Something built, taken away or changed in the room, which a pet near it leaves what it is at to watch, and which
-// draws one that keeps to whoever builds it: the user's own doing, watched from their camera, or someone else's
-// (otherUserID: whose, where this browser can tell; else whoever alone is in edit mode, if anyone is).
+// Something built or changed in the room, which draws a pet to watch whoever builds it, or which one near it may have a
+// word for: the user's own doing, watched from their camera, or someone else's (otherUserID: whose, where this browser
+// can tell; else whoever alone is in edit mode, if anyone is).
 function noticeEdit(kind: PetEditKind, at: Vec3, own: boolean, otherUserID: string = ""): void
 {
     const room = (drives.size == 0) ? undefined : getPlayedRoom();

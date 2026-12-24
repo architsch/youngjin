@@ -9,6 +9,4 @@ export default interface PetNeeds
     anger: number;
     horror: number;
     fatigue: number;
-    // Kept only while it is played, never stored: a pet taken up from its record is unsad.
-    sadness: number;
 }

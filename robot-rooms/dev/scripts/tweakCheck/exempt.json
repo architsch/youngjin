@@ -120,6 +120,11 @@
    "why": "The cap all that every helper shares is held under (the rules, the guide and the knowledge; see HelperChatUtil): a lower one is a cap they have first to be cut to."
   },
   {
+   "name": "PET_MESSAGE_MAX_LENGTH",
+   "dirs": ["down"],
+   "why": "The pets' lines are written to fit it, and the server takes none that is longer (see PetObjectTypeConfig): a lower one is a cap they have first to be cut to."
+  },
+  {
    "name": "ROOM_BOX_MARGIN_IN_BLOCKS",
    "dirs": ["down"],
    "why": "The ray walk never judges the block it ends in, and the block just past the floor is the one the floor tile tops, so its box reaches two blocks past the room."

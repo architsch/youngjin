@@ -5,7 +5,7 @@ import { COLLISION_LAYER_HEIGHT, MAX_ROOM_X, MAX_ROOM_Z, STOREY_FLOOR_COLLISION_
 import Voxel from "../../voxel/types/voxel";
 import VoxelVertex from "../../voxel/types/voxelVertex";
 import VoxelWalker from "../../voxel/types/voxelWalker";
-import VoxelPathUtil, { PLAYER_WALKER } from "../../voxel/util/voxelPathUtil";
+import VoxelPathUtil, { NPC_WALKER } from "../../voxel/util/voxelPathUtil";
 import VoxelQueryUtil from "../../voxel/util/voxelQueryUtil";
 import ObjectTypeConfigMap from "../maps/objectTypeConfigMap";
 import AddObjectSignal from "../types/addObjectSignal";
@@ -126,7 +126,7 @@ const ChatSceneUtil =
             ...nearestOfEach(things).slice(0, CHAT_SCENE_MAX_THINGS),
             ...[...nearestHomes, ...nearestDoors].filter(({subject}) => !subject.outOfReach),
             ...nearestMovers.slice(0, CHAT_SCENE_MAX_MOVERS),
-            ...(options.stays ? [] : findPlaces(voxels, objectById, from, range, climbs, options.walker ?? PLAYER_WALKER)),
+            ...(options.stays ? [] : findPlaces(voxels, objectById, from, range, climbs, options.walker ?? NPC_WALKER)),
             ...[...nearestHomes, ...nearestDoors].filter(({subject}) => subject.outOfReach),
             ...nearestOfEach([...nearestMovers.slice(CHAT_SCENE_MAX_MOVERS), ...away])
                 .slice(0, CHAT_SCENE_MAX_MOVERS_ELSEWHERE).map(toldOnly),

@@ -1,6 +1,6 @@
 ---
 name: gameplay-ai
-description: Bring up to date what the game's AI characters say in Robot Rooms (ThingsPool's game). The helpers (the NPCs an admin places, which the server plays as AI guides through Claude) are told mostly ThingsPool's maker, his writings and the subjects they join, with the story of the game, ideas to try, and no more than an outline of the game itself (what people can do, add to a room, unlock or buy; never how a feature works), each personality's character and the things on its mind. The pets (small robots people keep) are told their own nature when someone speaks to them, and say fixed words of their own without a model, to one another, to people and of the things about them, by the emotion they are in and by what a thing shows (the themes behind the picture keywords), among them now and then a line linking one of the maker's newer writings. All of it from the library, the dev log, well-known facts and the game as it is now; check every claim and address; then hear the helpers and the pets answer through the real model, and read the pets' fixed words, before handing the change over. Use when asked to update, enrich or refresh what the helpers, NPCs or pets know or say (to visitors, to each other, or of the things around them), after new library writings or dev-log posts (the writing-push skill runs this after a new writing), when a new feature changes the outline of what people can do, or when a helper or a pet is reported saying something wrong, stale or dull.
+description: Bring up to date what the game's AI characters say in Robot Rooms (ThingsPool's game). The helpers (the NPCs an admin places, which the server plays as AI guides through Claude) are told mostly ThingsPool's maker, his writings and the subjects they join, with the story of the game, ideas to try, and no more than an outline of the game itself (what people can do, add to a room, unlock or buy; never how a feature works), each personality's character and the things on its mind. The pets (small robots people keep) are told their own nature when someone speaks to them, and say fixed words of their own without a model, to one another, to people and of the things about them, among them now and then a line linking one of the maker's newer writings. All of it from the library, the dev log, well-known facts and the game as it is now; check every claim and address; then hear the helpers and the pets answer through the real model, and read the pets' fixed words, before handing the change over. Use when asked to update, enrich or refresh what the helpers, NPCs or pets know or say (to visitors, to each other, or of the things around them), after new library writings or dev-log posts (the writing-push skill runs this after a new writing), when a new feature changes the outline of what people can do, or when a helper or a pet is reported saying something wrong, stale or dull.
 ---
 
 # Gameplay AI
@@ -41,8 +41,7 @@ One system prompt, in two parts (built in `src/server/agent/util/helperChatUtil.
 Two more parts go with every reply, neither a text of the game to keep current (see
 `docs/gameplay/ai_chat.md`). One is the form of a reply (`CHAT_PROTOCOL` in
 `src/server/agent/util/chatReplyUtil.ts`, cached apart, the same for helpers and pets but for the face): its
-words, then, a pet's alone, at most one `FACE` line for the face its screen shows as it says them and at
-most one `FEEL` line for how the talk changed what it feels (see `docs/gameplay/pet.md`), at most
+words, then, a pet's alone, at most one `FACE` line for the face its screen shows as it says them, at most
 one `DO` line for what it then does a while (go somewhere, show the way, come along, keep away, hop, run
 about, stop), then `NOTE` lines for what to remember of whoever it answers; `CHAT_REMINDER` closes each
 request. The other the server composes anew each time: who it answers as the game knows them, what is
@@ -51,7 +50,7 @@ description of the room marks it: see `docs/networking/my_room.md`) and what it 
 where to build or how to have a home of their own (see `docs/gameplay/home.md`),
 what is around it, by number, and what it is doing. The form changes only when what a
 reply can do or remember does (the helpers-keep-up rule, items 8 and 9), and is heard after any change
-(step 3: `--do`, `--memory`, and a pet's `--feel`).
+(step 3: `--do`, `--memory`).
 
 Each line a helper hears starts with "(knows how to play)", "(not yet told how to play)" or "(an AI agent)",
 never the speaker's name, which the model would otherwise put in every reply: the name is told apart, with
@@ -87,11 +86,9 @@ answers for a pet comes from the server.
 | What | File | What it holds |
 |---|---|---|
 | What a pet is told | `getRules` in `src/server/agent/util/petChatUtil.ts`, and `src/server/agent/data/petCharacter.ts` | How every pet talks (a little robot pet, one short line, a sign for its face), whose it is (its owner's, or, one the room keeps, nobody's: the room is its home), and each trait's voice at each level, its quirk, and how it is now. Never a mechanic, never its zodiac sign, never a speaker's name. After it comes the form of a reply (`CHAT_PROTOCOL`), with what is remembered of the speaker and what is around the pet, and last `PET_REPLY_FORM`, a few whole replies shown only for the form. |
-| What it chats in | `src/server/agent/data/petLines.ts` | The lines of a pet at ease: chats between two pets, words on things placed (by the thing's type), on what someone builds, and to people near. Each is filed by its mood (`happy`: a glad pet's; `plain`: a glad or a plain pet's; `sorry`: a sad pet's), or by the emotion it is marked with where its mood files it wrongly (`sad(...)`, `angry(...)`, `scared(...)`, `sleepy(...)`). Chats are told by their place, so a new one goes at the end of its list. More words for a moment (`CUES`) and what a thing of each type is called in a line that does for any thing (`THING_NAMES`) are here too. |
-| Its lines by emotion | `petLinesSad.ts`, `petLinesAngry.ts`, `petLinesScared.ts`, `petLinesSleepy.ts` and `petLinesGlad.ts`, beside it | What a pet in that emotion says (`PetEmotionLines`): the chats it begins, which the other pet answers at ease (it comforts, calms or humors the first); its words to its owner, to anyone else and, a room's pet, to anyone; and what any pet says of a thing that stirs that emotion in it: of what the thing shows (by theme), of a thing of its type, or a line that does for any thing, with `{thing}` where its name goes. A chat is told by its emotion and its place, so here too a new one goes at the end. |
-| What things show | `src/server/agent/data/petThemes.ts` | The themes (`PET_THEMES`): each with the picture keywords and the object types that show it, and either the emotion it stirs in every pet (a cannon frightens, a toy gladdens) or the sign and the traits by which a pet takes to it or against it, with what it stirs in one that can't stand it. Canvases, whose keywords are only a title and a painter, get their themes by path (`PET_PICTURE_THEMES`). `UNFELT_KEYWORDS` are the keywords that show nothing pets feel about, and `UNSPOKEN_KEYWORDS` those of what neither helpers nor pets ever speak of (Korea and its food): a picture with one shows a pet nothing and is told to no model by name. Every keyword in the picture map's manifest is in exactly one of these, and every canvas has an entry (a test checks), so a new keyword is classified when it arrives (see `.claude/rules/helpers-keep-up.md`). One that could mean two things (`orange`, a fruit or a color) is unfelt: a wrong theme gives a wrong word. |
-| Its reactions | `src/shared/object/maps/petLineMap.ts` | Words for moments (a hug, a fright, a battery, being called, a cry, what it does about a thing, its word for someone it is cross with), its two pleas, and how any line is picked and varied: from the pool of the emotion the pet is in, or of the one a thing stirs in it (a plain pet's where there is none of that emotion), an interjection of that emotion before or after it now and then (`OPENERS`, `CLOSERS`), and none said again soon after. |
-| Its words on his writings | `src/server/agent/data/petReadingLines.ts` | A few chats ending in a link to one of the maker's newer writings, a few words to people, and a word on some kinds of thing placed (a canvas, a door, a sign); said only now and then, and only by a pet at ease (`READING_TALK_CHANCE`, `READING_REMARK_CHANCE` in `petLineMap.ts`). |
+| What it chats in | `src/server/agent/data/petLines.ts` | Chats between two pets, words on things placed (by the thing's type), on what someone builds, and to people near. Each line has a mood (`happy`, `plain` or `sorry`), which is only how it is said (the face and the voice), never when. Chats are told by their place, so a new one goes at the end of its list. |
+| Its reactions | `src/shared/object/maps/petLineMap.ts` | Words for moments (a hug, a fright, a battery, being called), its two pleas, and how any line is varied: an interjection before it now and then, and none said again soon after. |
+| Its words on his writings | `src/server/agent/data/petReadingLines.ts` | A few chats ending in a link to one of the maker's newer writings, a few words to people, and a word on some kinds of thing placed (a canvas, a door, a sign); said only now and then (`READING_TALK_CHANCE`, `READING_REMARK_CHANCE` in `petLineMap.ts`). |
 
 The writings' lines are true and in plain words, as everything here, and more besides:
 
@@ -107,25 +104,7 @@ The writings' lines are true and in plain words, as everything here, and more be
 Pets' other fixed words claim nothing about how the game works, and nothing that happened that didn't.
 Each is plain and short, as a small robot says things: at most a pet's bubble (`PET_MESSAGE_MAX_LENGTH`)
 with the longest name in it and with any interjection it may be given, which a test checks for every
-line. A line filed under an emotion sounds like it, whoever says it: a sad pet moans, an angry one
-grumbles, a scared one frets, a sleepy one yawns and finds things dull, and a glad one delights (low
-sadness is the joyful state, so most of a pet's lines are glad ones). What makes them worth writing is
-their range: many ways of being sad, never one sigh said twenty ways.
-
-- **A chat** of an emotion opens with a line of that emotion, and the pet that answers is at ease: it
-  never shares the feeling, it answers it.
-- **A word on what a thing shows** (`themeRemarks`) is said of every thing that shows the theme, a toy
-  or a picture of one alike, so it names what is shown and never the object ("Toys are the best things
-  ever made.", not "This doll is the best."). It is written only under an emotion the theme can stir:
-  the one it stirs in every pet, or else glad (in one that loves it) and what it stirs in one that
-  can't stand it.
-- **A word that does for any thing** (`thingRemarks`) reads right with every name a thing has
-  (`THING_NAMES`: a picture, a lamp, a cannon, a scrap).
-- **A word on a type every pet takes alike** (a cannon, a scrap) is written only under what that type
-  stirs.
-
-The tests check what they can of these (a line's length, the emotions a theme's and a type's words are
-under, a chat's first line); that a line reads right, and like its emotion, is for reading (step 3).
+line. What makes them worth writing is their range.
 
 None spells out a robot's sound (beep, boop, bzzt, whirr): a pet's voice makes those as it says a line
 (`PetVoiceUtil`), and the pet test checks every line. A line presuming an owner the pet goes about with
@@ -241,7 +220,7 @@ changes, hear it (step 3).
   nobody has read it yet.
 - **No Korea.** At the maker's wish, nothing helpers or pets are told or say speaks of Korea or its food:
   no topic, no line of the knowledge, no line of a pet's, and no picture of it told to either by name
-  (its keywords go in `UNSPOKEN_KEYWORDS`, in `petThemes.ts`); a test checks.
+  (its keywords go in `UNSPOKEN_KEYWORDS`, in `chatThingUtil.ts`); a test checks.
 - **No zones.** At the maker's wish (2026-12-18), nothing helpers or pets are told or say names a
   restricted zone, or anyone reserving part of a room: that is how rooms are kept, which players never
   need to know. Of where only some may build they know homes alone: each apartment room has homes in
@@ -279,7 +258,7 @@ changes, hear it (step 3).
     the topic puts one more idea of it on a helper's mind for a talk.
   - No entry appears twice across the lists (a test checks).
 - **The pets' fixed lines** follow their own rules (see "The pets" above): plain and true likewise,
-  far shorter, and each of the emotion it is filed under. Nothing is claimed to have happened in the
+  and far shorter. Nothing is claimed to have happened in the
   game that didn't ("someone built a castle today"), and no visitor is described.
 - **Answers that go by where it stands** (`ChatSceneWordsUtil`: where to build, how to have a home of one's
   own, the way to the Main Hub or to the home someone rents) are said nearly as they are written, and by a pet
@@ -314,8 +293,7 @@ Every file under `src/` is changed with Edit or Write, never a shell command
 npx vitest run tests/integration/scenarios/helper.test.ts tests/integration/scenarios/pet.test.ts
 ```
 
-When the pets' lines by emotion or the themes changed, `tests/integration/scenarios/pet-emotion.test.ts`
-too; when the form of a reply changed, `tests/integration/scenarios/chat-reply.test.ts`: it reads every
+When the form of a reply changed, `tests/integration/scenarios/chat-reply.test.ts` too: it reads every
 example the form shows.
 
 Then hear them. The sampler asks the real model as each played personality would be asked, and
@@ -418,45 +396,24 @@ names nothing. A reply whose link the cut would leave out is asked for again, sh
 `HelperChatUtil`), so a sampled reply may have taken two requests.
 `cacheReadTokens` and `cacheWriteTokens` in the last line show the shared part's size.
 
-Then read the pets' fixed lines, which ask no model and cost nothing:
-
-```bash
-node dev/scripts/helper/samplePetLines.js [--emotion=sad] [--count=3] [--all]
-```
-
-It prints, for every emotion (or the one named: glad, plain, sad, angry, scared or sleepy), a few lines
-of each kind as a pet says them, interjections and all: the chats it begins, its words to its owner, to
-someone else and from a room's pet, its word on a thing of each type that stirs nothing in it, and its
-word on a thing that stirs just that emotion, by each theme that can; then its words for each moment.
-Each line comes with how long it shows, long ones flagged. `--all` prints every line as written instead,
-those of a pet at ease with what each is filed as. Run it for every emotion you touched, a few times:
-each line should sound like its emotion and like a small robot, read right with the name or the thing
-it was given, and say something true of the thing it is on (a word on a theme, of every thing that
-shows it); each answer in a chat should follow the line before it. A word that doesn't fit its thing
-comes from a keyword under the wrong theme: move it, or into `UNFELT_KEYWORDS`.
-
 Then hear the pets, when what they are told changed:
 
 ```bash
 node dev/scripts/helper/samplePetReplies.js [--pet=grumpy] [--line="do you like me?"]... [--stranger] [--guest]
-    [--room] [--amid=fight] [--do] [--feel] [--memory] [--in=hub] [--then=mainHub]... [--hubDoor=far]
-    [--general="..."]... [--own="..."]... [--told] [--raw]
+    [--room] [--amid=fight] [--do] [--memory] [--in=hub] [--then=mainHub]... [--hubDoor=far] [--general="..."]...
+    [--own="..."]... [--told] [--raw]
 ```
 
 It asks for four pets of different natures and states (with `--room`, pets the room keeps, which are
 nobody's, spoken to by the admin who generated them), each reply with the face it is said with, its
-length, how it says the talk changed what the pet feels, and what it has the pet do and remember (`--do`,
-`--memory`, `--guest`, `--in` and the rest as for the helpers, above). `--feel` says a line meant to bring on
-each change in turn (a rude one before a kind one, a scary one before a comforting one, a dull one before an
-exciting one, a sad one before a funny one), and the run ends with how often each was written: a `FEEL` word
-should come for the line meant to bring it, seldom for small talk, and never from a feeling the speaker only
-told of; a pet takes each to heart as in the game, so the next line finds it so. Asked whose it is or what color it is, each should say what it was told: its owner, or the admin
+length, and what it has the pet do and remember (`--do`, `--memory`, `--guest`, `--in` and the rest as for the
+helpers, above). Asked whose it is or what color it is, each should say what it was told: its owner, or the admin
 who brought it, by name, and never call anyone by that name after a talk's first answer. One the room keeps
 asks for no battery or wrench, however rusty, and turns one down. Each should be one short line in its
 pet's voice, true to its nature and how it is, on what was said, plain text with no robot's sound spelled
-out, and honest when asked whether it is real. With `--amid=fight`, `--amid=fright` or `--amid=cry`, each has
-broken off a fight, a fright or a cry to answer: its whole line should be that feeling (short, hot, shaking or
-tearful, its character only in how), where a milder feeling only colors a line; `--amid=woken`, just woken to
+out, and honest when asked whether it is real. With `--amid=fight` or `--amid=fright`, each has
+broken off a fight or a fright to answer: its whole line should be that feeling (short, hot or shaking, its
+character only in how), where a milder feeling only colors a line; `--amid=woken`, just woken to
 answer. A pet goes along with its owner, and their talk with it, so whatever
 goes by where it is (where one can build, which floor, what is around) is also asked in one room and then, by
 `--then`, in another: each `--then=<kind>` has the talk go on there with the same lines, and the answer should be
@@ -466,5 +423,5 @@ names.
 
 ## Step 4 — Hand it over
 
-Report what changed in each file, a few of the replies heard and lines read, and what the shared part
+Report what changed in each file, a few of the replies heard and chats read, and what the shared part
 now weighs. Nothing ships until the user commits and deploys.

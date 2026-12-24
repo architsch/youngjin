@@ -8,6 +8,9 @@ export const MAX_VIEW_DEGREES = 60;
 // HelperBehaviorUtil.pickWaitedOn), and the one whose answer someone awaits before its answer turns them to it no more
 // (see PlayerAnswerTurn): neither is lost at the edge, nor as it comes to a stop.
 export const WAITING_VIEW_SLACK = 15;
+// One this little farther off the way someone faces than the one most in front of them is as good as faced too, and the
+// nearest of those is the one they face (see findFaced): one just behind another in view isn't.
+export const FACING_TIE_DEGREES = 10;
 
 // An NPC's Facing: which way across the floor a helper faces as the server plays it (see HelperAgentUtil), shown to its
 // room and never kept. Whole degrees clockwise from north (-z, toward row 0) as seen from above. Decoding is total (a
@@ -53,6 +56,33 @@ const NpcFacingUtil =
         return Math.abs(NpcFacingUtil.getTurn(NpcFacingUtil.getDegrees(facing),
             NpcFacingUtil.getDegrees({x: to.x - from.x, y: 0, z: to.z - from.z})));
     },
+    // Of those someone has before them, each so wide to either side of its middle, the ones they face: the most directly
+    // faced and any as good as that (see FACING_TIE_DEGREES), the one they face first: one that stood waiting on them as
+    // they typed, else the nearest.
+    findFaced: <T extends {at: Vec3, halfWidth: number, waited?: boolean}>(from: Vec3, facing: Vec3, them: T[]): T[] =>
+    {
+        const seen = them.map(one => ({one, ...see(from, facing, one)}));
+        const leastOff = Math.min(...seen.map(({off}) => off));
+        return seen.filter(({off}) => off <= leastOff + FACING_TIE_DEGREES)
+            .sort((a, b) => (Number(b.one.waited ?? false) - Number(a.one.waited ?? false))
+                || (a.distance - b.distance)).map(({one}) => one);
+    },
+    // Whether they face one of two more directly than the other, or, with both straight ahead, have it nearer.
+    isFacedOver: (from: Vec3, facing: Vec3, one: {at: Vec3, halfWidth: number}, other: {at: Vec3, halfWidth: number}):
+        boolean =>
+    {
+        const [a, b] = [see(from, facing, one), see(from, facing, other)];
+        return a.off < b.off || (a.off == b.off && a.distance < b.distance);
+    },
+}
+
+// How far away a body is across the floor, and how many degrees its nearest part is off the way someone faces: up close,
+// one right in front of them may have its middle far off that.
+function see(from: Vec3, facing: Vec3, {at, halfWidth}: {at: Vec3, halfWidth: number}): {distance: number, off: number}
+{
+    const distance = Math.hypot(at.x - from.x, at.z - from.z);
+    const halfAngle = (distance <= halfWidth) ? 90 : Math.asin(halfWidth / distance) * 180 / Math.PI;
+    return {distance, off: Math.max(0, NpcFacingUtil.getDegreesOff(from, facing, at) - halfAngle)};
 }
 
 function wrap(degrees: number): number

@@ -12,7 +12,6 @@ const REPO_ROOT = path.join(__dirname, "../../../..");
 const MOVERS = ["Pet", "Npc", "Player", "Agent"];
 // What every such sampler needs of the source, beside its own.
 const SHARED_EXPORTS = `export { default as HelperChatUtil } from "./src/server/agent/util/helperChatUtil";
-export { CHAT_FEEL_WORDS } from "./src/server/agent/util/chatReplyUtil";
 export { default as ChatMemoryUtil, CHAT_MEMORY_GENERAL_KEY } from "./src/server/agent/util/chatMemoryUtil";
 export { default as ChatSceneWordsUtil } from "./src/server/agent/util/chatSceneWordsUtil";
 export { default as ChatVisitorUtil } from "./src/server/agent/util/chatVisitorUtil";
@@ -213,17 +212,14 @@ function printRaw(written)
     console.log((written ?? "(nothing)").split("\n").map(line => `        ~ ${line}`).join("\n"));
 }
 
-// Prints the face a pet's reply has it show and how it says the talk changed what it feels, what a reply has its speaker
-// do and have remembered, as it wrote them, and returns the kind of thing it is then doing, if any (see
-// ChatSceneUtil.toTask), or else what it was doing before.
+// Prints the face a pet's reply has it show, what a reply has its speaker do and have remembered, as it wrote them, and
+// returns the kind of thing it is then doing, if any (see ChatSceneUtil.toTask), or else what it was doing before.
 function printParts(m, reply, entries, doing)
 {
     const kindNames = Object.fromEntries(Object.entries(m.ChatTaskKindEnumMap).map(([name, kind]) => [kind, name]));
     const faceNames = Object.fromEntries(Object.entries(m.FaceExpressionEnumMap).map(([name, face]) => [face, name]));
     if (reply.face != undefined)
         console.log(`        FACE ${faceNames[reply.face]}`);
-    if (reply.feels?.length > 0)
-        console.log(`        FEEL ${feelWordsOf(m, reply.feels).join(" ")}`);
     if (reply.action != undefined)
     {
         const {kind, index, remark} = reply.action;
@@ -241,12 +237,6 @@ function printParts(m, reply, entries, doing)
     return doing;
 }
 
-// The words a pet's reply wrote for how the talk changed what it feels (see CHAT_FEEL_WORDS).
-function feelWordsOf(m, feels)
-{
-    return feels.map(feel => Object.keys(m.CHAT_FEEL_WORDS).find(word => m.CHAT_FEEL_WORDS[word] == feel));
-}
-
 // Prints what a user's row keeps of them, once the last of it is written (which puts a new row in the old one's place).
 async function printRemembered(rows, userID)
 {
@@ -256,4 +246,4 @@ async function printRemembered(rows, userID)
 }
 
 module.exports = { load, standIn, makeScene, roomKindOf, roomDescOf, mazeDescOf, hubDoorOf, watchModel, printTold,
-    printRaw, printParts, feelWordsOf, printRemembered };
+    printRaw, printParts, printRemembered };

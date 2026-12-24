@@ -1,8 +1,5 @@
-import { PetCue } from "./petCue";
 import { PetEditKind } from "./petEditKind";
-import PetEmotionLines from "./petEmotionLines";
 import PetLine from "./petLine";
-import PetThemeData from "./petThemeData";
 
 // What pets chat in, beyond their reactions (see PetLineMap): the server's own (see PET_LINES), and a browser's once it
 // has fetched them (see PetLineLoadUtil), so that the client's bundle carries none of it. A word to someone takes
@@ -28,15 +25,6 @@ type PetLineData = {
     strangerRemarks: PetLine[],
     readingPersonRemarks: PetLine[],
     residentRemarks?: PetLine[],
-    // What the things in a room show, by which a pet feels about them (see PetThemeMap); a copy written before there
-    // were any has none.
-    themes?: PetThemeData,
-    // All the above are the lines of a pet at ease. What pets say in the other emotions, by the emotion, a chat among
-    // them told as PET_EMOTION_TOPIC_RADIX times its emotion plus its place; more words for moments than every build
-    // holds; and what a thing of a type is called in a line on any thing. A copy written before there were any has none.
-    emotions?: {[emotion: number]: PetEmotionLines},
-    cues?: {[cue in PetCue]?: PetLine[]},
-    thingNames?: {[objectType: string]: string},
 };
 
 export default PetLineData;

@@ -3,12 +3,12 @@ import Voxel from "../types/voxel";
 import VoxelReach from "../types/voxelReach";
 import VoxelVertex from "../types/voxelVertex";
 import VoxelWalker from "../types/voxelWalker";
-import VoxelQueryUtil from "./voxelQueryUtil";
-import { COLLISION_LAYER_HEIGHT, NUM_VOXEL_COLS, NUM_VOXEL_ROWS, VOXEL_CELL_SIZE } from "../../system/sharedConstants";
+import { COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, MAX_NPC_DROP_LAYERS, NUM_COLLISION_LAYERS,
+    NUM_VOXEL_COLS, NUM_VOXEL_ROWS, VOXEL_CELL_SIZE } from "../../system/sharedConstants";
 import { PLAYER_HEIGHT, PLAYER_RADIUS_XZ } from "../../object/types/objectTypeConfig/playerObjectTypeConfig";
 
 // Walking paths for a body over the voxel grid, by A* to one place, or by Dijkstra to everywhere near at once (see
-// findReach): a player's, unless told of another walker (a pet, which is lower and climbs higher). A path runs between
+// findReach): a player's, unless told of another walker (NPC_WALKER, or a pet's, PET_WALKER). A path runs between
 // grid vertices: a body narrower than two voxels, standing on one, covers exactly the four voxels around it, so it
 // passes wherever a person could, through a corridor two voxels wide. Only blocks count, and what else a caller's
 // `isOpen` keeps a body off (objects as solid as blocks, see ObjectObstacleUtil); other objects on the way are left to
@@ -19,8 +19,9 @@ if (PLAYER_RADIUS_XZ >= VOXEL_CELL_SIZE)
 
 export const BODY_LAYERS = Math.ceil(PLAYER_HEIGHT / COLLISION_LAYER_HEIGHT);
 // One layer is the most a walking player climbs (see ColliderConfig.maxClimbableHeight); a fall can be deeper.
-export const PLAYER_WALKER: VoxelWalker = {bodyLayers: BODY_LAYERS, climbLayers: 1};
-export const MAX_DROP_LAYERS = 8;
+export const PLAYER_WALKER: VoxelWalker = {bodyLayers: BODY_LAYERS, climbLayers: 1, dropLayers: 8};
+// An NPC, built as a player is, but going down no farther than one may.
+export const NPC_WALKER: VoxelWalker = {...PLAYER_WALKER, dropLayers: MAX_NPC_DROP_LAYERS};
 // Bounds a search in a room with no way through, which would otherwise visit every vertex.
 const MAX_EXPANSIONS = 40_000;
 const NUM_VERTEX_ROWS = NUM_VOXEL_ROWS + 1;
@@ -31,6 +32,7 @@ const ON_VERTEX = 1e-6;
 // this may go unseen.
 const STRAIGHT_WALK_STEP = VOXEL_CELL_SIZE / 8;
 
+const ALL_LAYERS = (1 << NUM_COLLISION_LAYERS) - 1;
 const DIRECTIONS: [number, number][] = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [-1, 1], [1, -1], [1, 1]];
 const ANYWHERE = (): boolean => true;
 
@@ -215,8 +217,8 @@ function getStepCost(from: VoxelVertex, to: VoxelVertex, dr: number, dc: number)
 }
 
 // Where a step from the vertex in a direction lands: on the same layer, else as few layers up as the walker climbs,
-// else the highest of a few below (a fall), if that is open. A diagonal step also needs both vertices beside it clear
-// and open, so no corner is cut.
+// else the highest below, as far as the walker drops, if that is open. A diagonal step also needs both vertices beside
+// it clear and open, so no corner is cut.
 function findStep(voxels: Voxel[], from: VoxelVertex, dr: number, dc: number,
     isOpen: (vertex: VoxelVertex) => boolean, walker: VoxelWalker): VoxelVertex | undefined
 {
@@ -225,7 +227,7 @@ function findStep(voxels: Voxel[], from: VoxelVertex, dr: number, dc: number,
     if (row < 1 || row >= NUM_VERTEX_ROWS - 1 || col < 1 || col >= NUM_VERTEX_COLS - 1)
         return undefined;
 
-    const {bodyLayers, climbLayers} = walker;
+    const {bodyLayers, climbLayers, dropLayers} = walker;
     let layer: number | undefined = undefined;
     if (VoxelPathUtil.isStandable(voxels, {row, col, layer: from.layer}, walker))
         layer = from.layer;
@@ -240,7 +242,7 @@ function findStep(voxels: Voxel[], from: VoxelVertex, dr: number, dc: number,
     }
     if (layer == undefined)
     {
-        for (let below = from.layer - 1; below >= Math.max(0, from.layer - MAX_DROP_LAYERS); --below)
+        for (let below = from.layer - 1; below >= Math.max(0, from.layer - dropLayers); --below)
         {
             // The body passes down through everything over where it lands.
             if (!isClear(voxels, row, col, below, from.layer + bodyLayers - 1))
@@ -274,25 +276,28 @@ function findStep(voxels: Voxel[], from: VoxelVertex, dr: number, dc: number,
 // and its layers counts as solid (see VoxelQueryUtil).
 function isClear(voxels: Voxel[], row: number, col: number, fromLayer: number, toLayer: number): boolean
 {
-    for (let layer = fromLayer; layer <= toLayer; ++layer)
-    {
-        if (VoxelQueryUtil.isVoxelBlockPresentAt(voxels, row - 1, col - 1, layer)
-            || VoxelQueryUtil.isVoxelBlockPresentAt(voxels, row - 1, col, layer)
-            || VoxelQueryUtil.isVoxelBlockPresentAt(voxels, row, col - 1, layer)
-            || VoxelQueryUtil.isVoxelBlockPresentAt(voxels, row, col, layer))
-            return false;
-    }
-    return true;
+    return fromLayer >= COLLISION_LAYER_MIN && toLayer <= COLLISION_LAYER_MAX
+        && (getBlocksAround(voxels, row, col) & ((1 << (toLayer + 1)) - (1 << fromLayer))) == 0;
 }
 
 // Whether something is under any of the four voxels around the vertex: a block, or the room's floor (the layer below
 // the lowest counts as solid).
 function isSupported(voxels: Voxel[], row: number, col: number, layer: number): boolean
 {
-    return VoxelQueryUtil.isVoxelBlockPresentAt(voxels, row - 1, col - 1, layer - 1)
-        || VoxelQueryUtil.isVoxelBlockPresentAt(voxels, row - 1, col, layer - 1)
-        || VoxelQueryUtil.isVoxelBlockPresentAt(voxels, row, col - 1, layer - 1)
-        || VoxelQueryUtil.isVoxelBlockPresentAt(voxels, row, col, layer - 1);
+    const below = layer - 1;
+    return below < COLLISION_LAYER_MIN || below > COLLISION_LAYER_MAX
+        || (getBlocksAround(voxels, row, col) & (1 << below)) != 0;
+}
+
+// The layers that hold a block in any of the four voxels around the vertex, as a mask (see Voxel.blockLayerMask), which
+// answers for a whole body at once: a search asks tens of thousands of times. (An unloaded room has no voxels at all.)
+function getBlocksAround(voxels: Voxel[], row: number, col: number): number
+{
+    if (row < 1 || row >= NUM_VOXEL_ROWS || col < 1 || col >= NUM_VOXEL_COLS || voxels.length == 0)
+        return ALL_LAYERS;
+    const first = (row - 1) * NUM_VOXEL_COLS + col - 1;
+    return voxels[first].blockLayerMask | voxels[first + 1].blockLayerMask
+        | voxels[first + NUM_VOXEL_COLS].blockLayerMask | voxels[first + NUM_VOXEL_COLS + 1].blockLayerMask;
 }
 
 // The octile distance over the floor plan, which no path can beat.

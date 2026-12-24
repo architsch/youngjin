@@ -94,8 +94,6 @@ export const MOODS: {[expression: number]: {pitch: number, tempo: number, volume
         robotSounds: [BEEP, BWEEP, BIP]},
     [E.Thinking]: {pitch: 0.98, tempo: 0.85, volume: 0.9, spread: 1, drift: 0, bounce: 0, vowels: "uuoe", robotChance: 0.45,
         robotSounds: [BOOP, BLOOP]},
-    [E.Bored]: {pitch: 0.93, tempo: 0.8, volume: 0.85, spread: 0.5, drift: -2, bounce: 0, vowels: "uuoe", robotChance: 0.2,
-        robotSounds: [BOOP]},
 };
 // Asking for a wrench: slow, low and faint, falling away.
 export const DYING_MOOD = {...MOODS[E.Sad], pitch: 0.82, tempo: 0.7, volume: 0.75, drift: -5};
@@ -104,7 +102,6 @@ const FEELING_CLIPS: {[feeling in PetFeeling]: AudioClipName} = {
     surprise: "pet/surprise",
     anger: "pet/growl",
     fright: "pet/yelp",
-    cry: "pet/sob",
     sleep: "pet/yawn",
     powerDown: POWER_DOWN,
 };
@@ -177,8 +174,7 @@ const PetVoiceUtil =
         return parts;
     },
     // What a change in what a pet shows sounds as, with no words: its battery running down, a start, a fright, a temper,
-    // bursting into tears, or dropping off to sleep; undefined for any other, which the words it says with it, if any,
-    // voice.
+    // or dropping off to sleep; undefined for any other, which the words it says with it, if any, voice.
     getFeeling: (before: PetShownState, after: PetShownState): PetFeeling | undefined =>
     {
         const A = PetActionEnumMap;
@@ -192,8 +188,6 @@ const PetVoiceUtil =
             return "fright";
         if (after.expression == E.Angry && before.expression != E.Angry)
             return "anger";
-        if (after.action == A.Cry && before.action != A.Cry)
-            return "cry";
         if (after.action == A.Sleep && before.action != A.Sleep)
             return "sleep";
         return undefined;

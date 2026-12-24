@@ -198,9 +198,9 @@ const HelperAgentUtil =
         for (const helper of helpers.values())
             HelperBehaviorUtil.act(helper, surroundingsOf(helper), seconds, now);
     },
-    // A line someone said, as SocketsServer dispatched it (see UserSignalDispatchUtil), for whichever helper or pet it
-    // is for (see HelperBehaviorUtil.pickListener), or else for the helper it is for once they face one nearby (see
-    // hearLateLines); but one said to another player (see FacedPlayerUtil) is for no helper or pet, then or later.
+    // A line someone said, as SocketsServer dispatched it (see UserSignalDispatchUtil), for whichever helper and pet it
+    // is for (see HelperBehaviorUtil.pickListener), each of which answers it; or else for the helper it is for once they
+    // face one nearby (see hearLateLines), but for one said to another player (see FacedPlayerUtil).
     // Only a player's own lines come here: what a helper says goes to its room directly (see send), so helpers never
     // hear one another, nor answer one another at the key's expense. A ghost isn't heard while it is one, since an
     // answer would show everyone it is there; nor is a fake player (see FakePlayerUtil), whose chatter nobody means.
@@ -212,19 +212,18 @@ const HelperAgentUtil =
             return;
         state.unheardLines.delete(userID);
         const text = signal.metadataValue.trim();
-        if (text.length == 0 || isFacingPlayer(userID))
+        if (text.length == 0)
             return;
-        // A line is for one listener: a helper, or else a pet of the room (see PetChatUtil), which answers it instead.
         const {helper, pet} = findListener(userID, text);
         if (pet != undefined)
             PetChatUtil.hear(ctx, pet.objectId, text);
-        else if (helper == undefined)
-            state.unheardLines.set(userID, {ctx, text});
-        else
+        if (helper != undefined)
             keepToAnswer(helper, ctx, text, Date.now());
+        else if (pet == undefined && findFacedPlayer(userID) == undefined)
+            state.unheardLines.set(userID, {ctx, text});
     },
-    // A change in what someone is busy with, as their player shows (see SpeakerActivity): the helper or the pet a line
-    // they are typing would be for stands still facing them meanwhile (see waitOnTypists), at once.
+    // A change in what someone is busy with, as their player shows (see SpeakerActivity): the helper and the pet a line
+    // they are typing would be for stand still facing them meanwhile (see waitOnTypists), at once.
     noteTyping: (ctx: UserContext): void =>
     {
         const userID = ctx.user.id;
@@ -336,14 +335,13 @@ const HelperAgentUtil =
                 helpers.delete(key);
         }
     },
-    // Who a user's line is for, as hear finds it, by name, and whether that is a pet rather than a helper, so that an
-    // agent can be told whether it was heard, and by whom.
-    getListener: (userID: string, text: string): {name: string, isPet: boolean} | undefined =>
+    // Who a user's line is for, as hear finds it, by name, a helper before a pet, so that an agent can be told whether it
+    // was heard, and by whom.
+    getListeners: (userID: string, text: string): {name: string, isPet: boolean}[] =>
     {
         const {helper, pet} = (text.trim().length == 0) ? NOBODY : findListener(userID, text.trim());
-        if (pet != undefined)
-            return {name: pet.name, isPet: true};
-        return (helper == undefined) ? undefined : {name: helper.name || "a guide", isPet: false};
+        return [...(helper == undefined) ? [] : [{name: helper.name || "a guide", isPet: false}],
+            ...(pet == undefined) ? [] : [{name: pet.name, isPet: true}]];
     },
     // The helpers in a room as they are shown, for what agents see (see AgentToolUtil.look), with the person each
     // stands waiting on as they type it a line, if it is, by name, and what an answer of its own has set it about, if
@@ -364,10 +362,10 @@ const HelperAgentUtil =
 }
 
 // Who in the user's room a line of theirs is for (see HelperBehaviorUtil.pickListener), or, as they type one, waits on
-// them (see HelperBehaviorUtil.pickWaitedOn): a helper, or a pet, or nobody, and nobody out of their view, as their page
-// has told it. A ghost isn't heard, nor is someone facing another player, whom they talk with instead. A player's
-// transform points behind it (see SpawnHotspotUtil), so it faces the other way. The pet that stands waiting on them as
-// they type it (see waitOnTypists) is told apart, while its last telling still keeps it.
+// them (see HelperBehaviorUtil.pickWaitedOn): a helper, a pet, one of each, or nobody, and nobody out of their view, as
+// their page has told it. A ghost isn't heard. A player's transform points behind it (see SpawnHotspotUtil), so it faces
+// the other way. The pet that stands waiting on them as they type it (see waitOnTypists) is told apart, while its last
+// telling still keeps it.
 function findListener(userID: string, text: string, typing: boolean = false):
     {helper: HelperState | undefined, pet: PetListener | undefined}
 {
@@ -376,7 +374,7 @@ function findListener(userID: string, text: string, typing: boolean = false):
     const roomID = ServerRoomManager.currentRoomIDByUserID[userID];
     const room = ServerRoomManager.roomRuntimeMemories[roomID]?.room;
     if (player == undefined || viewDegrees == undefined || room == undefined || AdminPrefsUtil.isGhost(player)
-        || FakePlayerUtil.isFakePlayer(userID) || isFacingPlayer(userID))
+        || FakePlayerUtil.isFakePlayer(userID))
     {
         return NOBODY;
     }
@@ -385,18 +383,20 @@ function findListener(userID: string, text: string, typing: boolean = false):
     const waitingPetId = (waiting != undefined && Date.now() - waiting.toldAt <= PET_TYPING_WAIT_MS)
         ? waiting.petObjectId : undefined;
     const inRoom = [...helpers.values()].filter(helper => helper.roomID == roomID);
-    const pets = PetListenerUtil.find(room, text, player.transform.pos, facing, viewDegrees, waitingPetId);
-    return typing ? HelperBehaviorUtil.pickWaitedOn(inRoom, userID, player.transform.pos, facing, viewDegrees, pets)
-        : HelperBehaviorUtil.pickListener(inRoom, text, player.transform.pos, facing, viewDegrees, pets);
+    const {pos} = player.transform;
+    const pets = PetListenerUtil.find(room, text, pos, facing, viewDegrees, waitingPetId);
+    const facedPlayerAt = findFacedPlayer(userID)?.transform.pos;
+    return typing ? HelperBehaviorUtil.pickWaitedOn(inRoom, userID, pos, facing, viewDegrees, pets, facedPlayerAt)
+        : HelperBehaviorUtil.pickListener(inRoom, text, pos, facing, viewDegrees, pets, facedPlayerAt);
 }
 
-// Whether a user has another player right in front of them, whom what they type and say is for (see FacedPlayerUtil).
-function isFacingPlayer(userID: string): boolean
+// The player right in front of a user, if any, whom they may be talking with (see FacedPlayerUtil).
+function findFacedPlayer(userID: string): AddObjectSignal | undefined
 {
     const player = ServerUserManager.getPlayerObject(userID);
     const room = ServerRoomManager.roomRuntimeMemories[ServerRoomManager.currentRoomIDByUserID[userID]]?.room;
-    return player != undefined && room != undefined
-        && FacedPlayerUtil.find(room.objectById, player.objectId) != undefined;
+    return (player == undefined || room == undefined) ? undefined
+        : FacedPlayerUtil.find(room.objectById, player.objectId);
 }
 
 // Its room as its behavior asks of it: shown to the room, whose players are the people about, ghosts aside. One
@@ -464,10 +464,10 @@ function findHelpers(now: number): void
 }
 
 // The helper a line someone is typing would be for, if they said it now, stands waiting on them meanwhile, while they
-// face it (see findListener), the first of several typing to it; every other waits on nobody. A pet it would be for is
-// told so instead (see PetChatUtil), each time, since a telling keeps it only a moment; and from its first telling it
-// keeps their line against anyone else as good as faced, while it still hears them. A player that has left, or arrived
-// anew, is typing no longer, until its user's next word (see PlayerActivityUtil).
+// face it (see findListener), the first of several typing to it; every other waits on nobody. The pet it would be for is
+// told so (see PetChatUtil), each time, since a telling keeps it only a moment; and from its first telling it keeps their
+// line against any other pet as good as faced, while it still hears them. A player that has left, or arrived anew, is
+// typing no longer, until its user's next word (see PlayerActivityUtil).
 function waitOnTypists(now: number): void
 {
     const typistOf = new Map<HelperState, string>();
@@ -651,7 +651,7 @@ function needsBasics(ctx: UserContext): boolean
     return !(ctx instanceof AgentUserContext) && !FTUEElementUtil.has(ctx.user.ftue, FTUEElementCodeEnumMap.Basics);
 }
 
-// Speakers who have paused are answered in turn, each once the helper has said all it was saying, as a person answers a
+// Speakers who have paused are answered in turn, each once the helper has given the answer before, as a person answers a
 // crowd: it stops to answer (and turns to them, see HelperBehaviorUtil).
 function answerSpeakers(helper: HelperState, now: number): void
 {
@@ -660,7 +660,7 @@ function answerSpeakers(helper: HelperState, now: number): void
         if (now - pending.lastAt >= UNANSWERED_LINES_TTL_MS)
             helper.linesByUserID.delete(userID);
     }
-    if (helper.answering != undefined || helper.bubbles.length > 0)
+    if (!HelperBehaviorUtil.isDoneAnswering(helper))
         return;
     for (const [userID, pending] of helper.linesByUserID)
     {

@@ -135,7 +135,7 @@ function hear(text: string, now: number): boolean
     const viewDegrees = viewDegreesObservable.peek();
     const helper = (me == undefined || room == undefined) ? undefined
         : HelperBehaviorUtil.pickListener([...helpers.values()], text, me, facing, viewDegrees,
-            PetListenerUtil.find(room, text, me, facing, viewDegrees)).helper;
+            PetListenerUtil.find(room, text, me, facing, viewDegrees), undefined).helper;
     if (helper == undefined || user == undefined || room == undefined)
         return false;
     helper.lines.push(text);
@@ -173,7 +173,7 @@ function waitOnTypist(): void
     const viewDegrees = viewDegreesObservable.peek();
     const listener = (user == undefined || room == undefined || me == undefined || !chatTypingObservable.peek()) ? undefined
         : HelperBehaviorUtil.pickWaitedOn([...helpers.values()], user.id, me, facing, viewDegrees,
-            PetListenerUtil.find(room, "", me, facing, viewDegrees)).helper;
+            PetListenerUtil.find(room, "", me, facing, viewDegrees), undefined).helper;
     for (const helper of helpers.values())
         HelperBehaviorUtil.waitFor(helper, (helper === listener) ? user?.id : undefined);
 }
@@ -224,11 +224,11 @@ function followHold(helper: SinglePlayerHelper, room: Room, surroundings: Helper
     helper.held = held;
 }
 
-// Once the user has paused, and it has said all it was saying, it asks the server what to answer, and stops to say it.
+// Once the user has paused, and it has said its last answer, it asks the server what to answer, and stops to say it.
 function answer(helper: SinglePlayerHelper, room: Room, now: number): void
 {
     const user = App.getUser();
-    if (user == undefined || helper.lines.length == 0 || helper.answering != undefined || helper.bubbles.length > 0
+    if (user == undefined || helper.lines.length == 0 || !HelperBehaviorUtil.isDoneAnswering(helper)
         || now - helper.linesAt < ANSWER_PAUSE_MS)
     {
         return;

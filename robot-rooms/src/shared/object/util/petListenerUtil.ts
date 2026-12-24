@@ -2,28 +2,30 @@ import Vec3 from "../../math/types/vec3";
 import Vector3DUtil from "../../math/util/vector3DUtil";
 import Room from "../../room/types/room";
 import VoxelPathUtil from "../../voxel/util/voxelPathUtil";
+import VoxelQueryUtil from "../../voxel/util/voxelQueryUtil";
 import ObjectTypeConfigMap from "../maps/objectTypeConfigMap";
 import AddObjectSignal from "../types/addObjectSignal";
+import { PLAYER_EYE_HEIGHT, PLAYER_HEIGHT } from "../types/objectTypeConfig/playerObjectTypeConfig";
 import { PetActionEnumMap } from "../types/petAction";
 import PetBehavior from "../types/petBehavior";
 import PetListener from "../types/petListener";
 import PetListeners from "../types/petListeners";
 import { SpeakerActivityEnumMap } from "../types/speakerActivity";
-import FacedPlayerUtil from "./facedPlayerUtil";
 import NpcFacingUtil, { MAX_VIEW_DEGREES, WAITING_VIEW_SLACK } from "./npcFacingUtil";
-import PetBehaviorUtil from "./petBehaviorUtil";
+import PetBehaviorUtil, { HEAD_HEIGHT } from "./petBehaviorUtil";
 import PetBodyUtil from "./petBodyUtil";
 import PetIdentityUtil from "./petIdentityUtil";
 import PetOwnerUtil from "./petOwnerUtil";
 import PetShownStateUtil from "./petShownStateUtil";
 import SpeakerActivityUtil from "./speakerActivityUtil";
 
-// A pet hears someone who speaks this near it, on its own floor (feet within this height of its own).
+// A pet hears someone who speaks this near it, on its own floor (feet within this height of its own), or in its sight
+// and less than a person's height above or below it: up on a thing, or down a few steps.
 export const PET_HEARING_DISTANCE = 5;
 // How much farther the pet waiting on someone typing it a line still hears them: it walks on for a moment before the
 // telling reaches it and it stops.
 export const PET_WAITING_HEARING_SLACK = 1.5;
-const SAME_FLOOR_HEIGHT = 1;
+export const SAME_FLOOR_HEIGHT = 1;
 
 const A = PetActionEnumMap;
 
@@ -48,8 +50,7 @@ const PetListenerUtil =
     },
     // A pet waiting on someone typing it a line (see PetBehaviorUtil.waitFor) waits only while their player shows them
     // typing it, in its hearing and facing it, as far as whoever plays it can tell, whom nobody tells how wide the
-    // typist's view is (see UserViewSignal): once they stop, turn away (to another player, say: see FacedPlayerUtil) or
-    // walk off, it goes back to whatever it was at.
+    // typist's view is (see UserViewSignal): once they stop, turn away or walk off, it goes back to whatever it was at.
     heedTypist: (room: Room, pet: AddObjectSignal, b: PetBehavior, now: number): void =>
     {
         const typistId = PetBehaviorUtil.getTypist(b);
@@ -57,8 +58,7 @@ const PetListenerUtil =
             return;
         const typist = room.objectById[typistId];
         if (typist == undefined || SpeakerActivityUtil.get(typist) != SpeakerActivityEnumMap.Typing
-            || FacedPlayerUtil.find(room.objectById, typistId) != undefined
-            || !hears(pet, typist.transform.pos, true)
+            || !hears(room, pet, typist.transform.pos, true)
             || !isInView(typist.transform.pos, Vector3DUtil.scale(typist.transform.dir, -1), MAX_VIEW_DEGREES, pet, true))
         {
             PetBehaviorUtil.letGo(b, now);
@@ -90,20 +90,22 @@ function collect(room: Room, text: string, speaker: Vec3, passes: (pet: AddObjec
         const listener = toListener(pet);
         if (listener.name.length > 0 && PetBehaviorUtil.mentions(text, listener.name))
             listeners.named ??= listener;
-        if (hears(pet, speaker, objectId == waitingPetId))
+        if (hears(room, pet, speaker, objectId == waitingPetId))
             listeners.hearing.push(listener);
     }
     return listeners;
 }
 
-// Whether a pet is near enough on its own floor to hear whoever speaks from there (at their middle): a little farther
-// off for the one waiting on them.
-function hears(pet: AddObjectSignal, speaker: Vec3, waiting: boolean): boolean
+// Whether a pet hears whoever speaks from there (at their middle): a little farther off, for the one waiting on them.
+function hears(room: Room, pet: AddObjectSignal, speaker: Vec3, waiting: boolean): boolean
 {
-    const {pos} = pet.transform;
+    const feet = PetBodyUtil.getFeet(pet.transform.pos);
     const reach = PET_HEARING_DISTANCE + (waiting ? PET_WAITING_HEARING_SLACK : 0);
-    return Math.hypot(pos.x - speaker.x, pos.z - speaker.z) <= reach
-        && Math.abs(PetBodyUtil.getFeet(pos).y - VoxelPathUtil.feetOf(speaker).y) <= SAME_FLOOR_HEIGHT;
+    if (Math.hypot(feet.x - speaker.x, feet.z - speaker.z) > reach)
+        return false;
+    const rise = Math.abs(feet.y - VoxelPathUtil.feetOf(speaker).y);
+    return rise <= SAME_FLOOR_HEIGHT || (rise < PLAYER_HEIGHT && VoxelQueryUtil.isLineClear(room.voxelGrid.voxels,
+        {x: speaker.x, y: speaker.y + PLAYER_EYE_HEIGHT, z: speaker.z}, {x: feet.x, y: feet.y + HEAD_HEIGHT, z: feet.z}));
 }
 
 // Those in a room whose page is hidden or whose connection dropped, as their player shows (see PlayerActivityUtil).

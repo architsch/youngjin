@@ -104,15 +104,18 @@ const PetEntranceUtil =
         return false;
     },
     // Somewhere free beside a spot, the nearest there is within so many grid vertices, for a pet that has waited on it
-    // long enough: on its floor, or a step it could climb off it, never another storey's. Undefined if there is none.
+    // long enough: on its floor, or a step it could climb off it, never another storey's, nor over an edge from it.
+    // Undefined if there is none.
     findFreeNearby: (room: Room, pos: Vec3, radius: number = NEARBY_RADIUS): Vec3 | undefined =>
     {
         const isOpen = ObjectObstacleUtil.getClearance(room.objectById);
+        const {voxels} = room.voxelGrid;
         const feet = PetBodyUtil.getFeet(pos);
         const layer = Math.round(feet.y / COLLISION_LAYER_HEIGHT);
-        const vertex = VoxelPathUtil.findStandingVertexNear(room.voxelGrid.voxels, feet, radius,
+        const vertex = VoxelPathUtil.findStandingVertexNear(voxels, feet, radius,
             candidate => Math.abs(candidate.layer - layer) <= PET_CLIMB_LAYERS && isOpen(candidate)
-                && PetEntranceUtil.isFree(room, PetBodyUtil.getStandingPos(VoxelPathUtil.toWorld(candidate))), PET_WALKER);
+                && PetEntranceUtil.isFree(room, PetBodyUtil.getStandingPos(VoxelPathUtil.toWorld(candidate)))
+                && !PetBodyUtil.leadsOverEdge(voxels, feet, [VoxelPathUtil.toWorld(candidate)]), PET_WALKER);
         return (vertex == undefined) ? undefined : PetBodyUtil.getStandingPos(VoxelPathUtil.toWorld(vertex));
     },
 }

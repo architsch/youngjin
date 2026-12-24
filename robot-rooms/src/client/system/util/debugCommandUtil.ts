@@ -25,11 +25,10 @@ import EncodableRaw4ByteNumber from "../../../shared/networking/types/encodableR
 
 // The cheat code: "rosebud", or "rosebud N" for N times its dollars.
 const CHEAT_COMMAND_PATTERN = /^rosebud(?:\s+(\d+))?$/;
-// "pets H B [A [R [F [S]]]]": the user's pets in the room are at once at H percent of their health and B percent of
-// their battery, and, where given, at A percent of their anger, R of their horror, F of their fatigue and S of their
-// sadness.
-const PET_NEEDS_COMMAND_PATTERN = /^pets\s+(\d+)\s+(\d+)(?:\s+(\d+))?(?:\s+(\d+))?(?:\s+(\d+))?(?:\s+(\d+))?$/;
-const PET_NEED_NAMES: (keyof PetNeeds)[] = ["health", "energy", "anger", "horror", "fatigue", "sadness"];
+// "pets H B [A [R [F]]]": the user's pets in the room are at once at H percent of their health and B percent of their
+// battery, and, where given, at A percent of their anger, R of their horror and F of their fatigue.
+const PET_NEEDS_COMMAND_PATTERN = /^pets\s+(\d+)\s+(\d+)(?:\s+(\d+))?(?:\s+(\d+))?(?:\s+(\d+))?$/;
+const PET_NEED_NAMES: (keyof PetNeeds)[] = ["health", "energy", "anger", "horror", "fatigue"];
 // "petscale NAME P": the pets of that name, whatever its case, are drawn P percent as wide from side to side, held to
 // this range (see petDrawnWidthsObservable).
 const PET_WIDTH_COMMAND_PATTERN = /^petscale\s+(.+?)\s+(\d+(?:\.\d+)?)$/;

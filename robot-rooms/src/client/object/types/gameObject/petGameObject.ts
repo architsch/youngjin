@@ -178,8 +178,7 @@ export default class PetGameObject extends GameObject
             this.shown.batteryLevel, this.shown.expression, this.shown.sleepy, this.shown.powerless);
         this.instancedMeshComposer.redrawParts();
         this.showTone();
-        const striking = this.shown.action == PetActionEnumMap.Attack || this.shown.action == PetActionEnumMap.Strike;
-        if (this.shown.hits != before.hits && striking)
+        if (this.shown.hits != before.hits && this.shown.action == PetActionEnumMap.Attack)
             this.tellStrike();
         if (this.stateTold)
             this.voice.onShown(before, this.shown);
