@@ -488,9 +488,14 @@ function tellNeeds(room: Room): void
         tell(room, player.params.objectId, ObjectMetadataKeyEnumMap.Pets, PetRecordUtil.encodeReport(needs));
 }
 
+// Each of the user's pets, with the room as it finds it: those before it showing what the visit left them at, so that no
+// more turn to one thing than may (see PET_MAX_EDIT_REACTORS).
 function forEachDrive(surroundings: PetSurroundings, visit: (drive: PetDrive, seen: PetSurroundings) => void): void
 {
-    drives.forEach((drive, objectId) => visit(drive, PetSurroundingsUtil.seenBy(surroundings, objectId)));
+    drives.forEach((drive, objectId) => {
+        visit(drive, PetSurroundingsUtil.seenBy(surroundings, objectId));
+        PetSurroundingsUtil.noteShown(surroundings, objectId, PetBehaviorUtil.getShownState(drive.behavior));
+    });
 }
 
 // Something built, taken away or changed in the room, which a pet near it leaves what it is at to watch, and which

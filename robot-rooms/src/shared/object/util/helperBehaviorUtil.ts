@@ -53,7 +53,8 @@ export const FACING_TIE_DEGREES = 10;
 // Someone's lines are answered together once they have paused this long.
 export const ANSWER_PAUSE_MS = 1500;
 // How long a bubble stays before the next, so it can be read: a moment to notice it, then its words at an easy pace, as
-// many read English as a second language. The last is taken down once it has been quiet this long.
+// many read English as a second language. The last is taken down once it has been quiet this long, and until then it
+// stands still, facing whom that was for.
 export const MIN_BUBBLE_MS = 3000;
 export const BUBBLE_NOTICE_MS = 1000;
 export const BUBBLE_MS_PER_CHAR = 80;
@@ -353,16 +354,11 @@ const HelperBehaviorUtil =
     // Someone typing it a line, as whoever plays it finds (see pickWaitedOn), or nobody: it stands where it is, turning
     // to them as it would to a line, until they say it; should they stop, turn away or walk off instead, it goes back at
     // once to what it was doing.
-    waitFor: (behavior: HelperBehavior, userID: string | undefined, now: number): void =>
+    waitFor: (behavior: HelperBehavior, userID: string | undefined): void =>
     {
-        const started = userID != undefined && userID != behavior.waitingFor;
-        behavior.waitingFor = userID;
-        if (userID == undefined)
-            return;
-        if (started)
+        if (userID != undefined && userID != behavior.waitingFor)
             behavior.path = [];
-        if (!HelperBehaviorUtil.isSpeaking(behavior, now))
-            HelperBehaviorUtil.talkWith(behavior, [userID], now);
+        behavior.waitingFor = userID;
     },
     // Whether a player (by its position, at its middle) is near enough on its own floor to be heard, and greeted.
     isInEarshot: (behavior: HelperBehavior, playerPos: Vec3): boolean =>
@@ -505,7 +501,8 @@ const HelperBehaviorUtil =
     },
 }
 
-// It looks at whom each bubble is for as it shows.
+// It stops where it is and looks at whom each bubble is for as it shows, but about a task it goes on. On its way up to
+// someone to answer them, it says nothing until it is there.
 function speakNextBubble(behavior: HelperBehavior, surroundings: HelperSurroundings, now: number): void
 {
     if (behavior.bubbles.length == 0)
@@ -518,7 +515,7 @@ function speakNextBubble(behavior: HelperBehavior, surroundings: HelperSurroundi
         }
         return;
     }
-    if (now < behavior.nextBubbleAt)
+    if (now < behavior.nextBubbleAt || (behavior.walk == "meet" && behavior.path.length > 0))
         return;
     const {text, to, answer} = behavior.bubbles.shift()!;
     behavior.saying = text;
@@ -528,6 +525,15 @@ function speakNextBubble(behavior: HelperBehavior, surroundings: HelperSurroundi
     behavior.nextBubbleAt = now + Math.max(MIN_BUBBLE_MS,
         BUBBLE_NOTICE_MS + BUBBLE_MS_PER_CHAR * MessageLinkUtil.getVisibleLength(text));
     HelperBehaviorUtil.talkWith(behavior, to, now);
+    if (behavior.walk != "task" && hasWordsUp(behavior, surroundings))
+        behavior.path = [];
+}
+
+// Whether its last words are still up, with someone it talks with there to read them.
+function hasWordsUp(behavior: HelperBehavior, surroundings: HelperSurroundings): boolean
+{
+    return behavior.saying.length > 0
+        && behavior.talkingWith.some(userID => surroundings.getPerson(userID) != undefined);
 }
 
 // What a thing placed in its room is, as whoever finds the words for it asks (see ChatThingSubject), if it is worth a
@@ -1028,13 +1034,13 @@ function wander(behavior: HelperBehavior, surroundings: HelperSurroundings, now:
     wanderOff(behavior, surroundings, now);
 }
 
-// Standing with nothing to do: not on its way anywhere, answering, waiting on someone typing, saying anything or about
-// what an answer set it on, nor still after a move, nor held.
+// Standing with nothing to do: not on its way anywhere, answering, waiting on someone typing, with words to someone up
+// or yet to say, or about what an answer set it on, nor still after a move, nor held.
 function isIdle(behavior: HelperBehavior, surroundings: HelperSurroundings, now: number): boolean
 {
     return behavior.path.length == 0 && behavior.answering == undefined && behavior.waitingFor == undefined
-        && behavior.bubbles.length == 0 && behavior.task == undefined && now >= behavior.frozenUntil
-        && !surroundings.isHeld();
+        && behavior.bubbles.length == 0 && !hasWordsUp(behavior, surroundings) && behavior.task == undefined
+        && now >= behavior.frozenUntil && !surroundings.isHeld();
 }
 
 // Whether it is time it wandered off from where it stands, idle: home, or anywhere within its radius for one that
@@ -1456,19 +1462,23 @@ function look(behavior: HelperBehavior, surroundings: HelperSurroundings, now: n
 }
 
 // Where whom it talks with stand: those it speaks to, or is about to answer, wherever they are in its room, each in turn
-// for a moment when they are several; once it is done speaking, the nearest of them still in earshot, while it waits on
-// someone typing it a line, and until it has been quiet a while.
+// for a moment when they are several. Once it is done speaking, whoever types it a line; else the nearest of those,
+// wherever they are while its words are up, and after that in earshot, until it has been quiet a while.
 function getGazeTarget(behavior: HelperBehavior, surroundings: HelperSurroundings, now: number): Vec3 | undefined
 {
+    const speaking = HelperBehaviorUtil.isSpeaking(behavior, now);
+    if (!speaking && behavior.waitingFor != undefined)
+        return surroundings.getPerson(behavior.waitingFor);
     const present = behavior.talkingWith.map(userID => surroundings.getPerson(userID))
         .filter((pos): pos is Vec3 => pos != undefined);
     if (present.length == 0)
         return undefined;
-    if (HelperBehaviorUtil.isSpeaking(behavior, now))
+    if (speaking)
         return present[Math.floor((now - behavior.talkingSince) / GLANCE_MS) % present.length];
-    if (behavior.waitingFor == undefined && now - behavior.lastTalkAt >= STAY_AFTER_TALK_MS)
+    const wordsUp = hasWordsUp(behavior, surroundings);
+    if (!wordsUp && now - behavior.lastTalkAt >= STAY_AFTER_TALK_MS)
         return undefined;
-    return present.filter(pos => HelperBehaviorUtil.isInEarshot(behavior, pos))
+    return present.filter(pos => wordsUp || HelperBehaviorUtil.isInEarshot(behavior, pos))
         .sort((a, b) => distanceAcross(a, behavior.at) - distanceAcross(b, behavior.at))[0];
 }
 

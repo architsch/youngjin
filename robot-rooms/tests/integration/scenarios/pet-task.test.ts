@@ -26,7 +26,7 @@ import PetSurroundings from "../../../src/shared/object/types/petSurroundings";
 import NpcFacingUtil from "../../../src/shared/object/util/npcFacingUtil";
 import { FaceExpression, FaceExpressionEnumMap } from "../../../src/shared/object/types/faceExpression";
 import PetBehaviorUtil, { HUG_SPEED, PET_AFFECTION_BREAK_DISTANCE, PET_APPROACH_DISTANCE, PET_APPROACH_SLACK, PET_AVOID_DISTANCE,
-    PET_LEAD_CALL_MS, PET_LEAD_RESUME_DISTANCE, PET_LEAD_WAIT_DISTANCE, PET_LEASH_BY_DEPENDENCE, PET_PANIC_START, PET_PANIC_STOP, PET_REACTION_MS,
+    PET_FOLLOW_DISTANCE, PET_HUG_DISTANCE, PET_LEAD_CALL_MS, PET_LEAD_RESUME_DISTANCE, PET_LEAD_WAIT_DISTANCE, PET_LEASH_BY_DEPENDENCE, PET_PANIC_START, PET_PANIC_STOP, PET_REACTION_MS,
     PET_TASK_ARRIVED_DISTANCE, PET_TASK_HOP_MS, PET_TASK_LEAD_SPEED, PET_TASK_MOST_FAILED_WAYS, PET_TASK_MS,
     PET_TASK_RETRY_MS, PET_TASK_SPEED, PET_TASK_STAY_MS, REACHED_DISTANCE, TALK_BREAK_DISTANCE }
     from "../../../src/shared/object/util/petBehaviorUtil";
@@ -55,6 +55,9 @@ const REMARK = "Look at this.";
 // How near someone a pet that has come up to them is, at most: the slack it keeps of them, or as far off as it takes
 // a point of its way for reached.
 const NEAR = PET_APPROACH_DISTANCE + Math.max(PET_APPROACH_SLACK, REACHED_DISTANCE);
+// The same of someone it follows, and of someone it hugs.
+const FOLLOW_NEAR = NEAR - PET_APPROACH_DISTANCE + PET_FOLLOW_DISTANCE;
+const HUG_NEAR = NEAR - PET_APPROACH_DISTANCE + PET_HUG_DISTANCE;
 
 type World = {voxels: Voxel[], people: PetPersonSighting[], pets: PetSighting[], objectById: {[objectId: string]: AddObjectSignal}};
 type Said = {text: string, at: Vec3, addressee: string};
@@ -481,7 +484,7 @@ describe("a pet keeping to whoever asked, at its own answer", () => {
 
             asker.at = {x: ASKER_AT.x, y: 0, z: ASKER_AT.z + 8};
             live(b, world, 8 / PET_TASK_SPEED + 2);
-            expect(span(b.at, asker.at)).toBeLessThanOrEqual(NEAR);
+            expect(span(b.at, asker.at)).toBeLessThanOrEqual(FOLLOW_NEAR);
             expect(b.speed).toBe(PET_TASK_SPEED);
 
             const quiet = live(b, world, (until - now) / 1000 - 2 * BEAT_SECONDS);
@@ -501,7 +504,7 @@ describe("a pet keeping to whoever asked, at its own answer", () => {
             // They go off again; it keeps by them no more.
             asker.at = {x: asker.at.x + 10, y: 0, z: asker.at.z};
             live(b, world, 10 / PET_TASK_SPEED + 2);
-            expect(span(b.at, asker.at)).toBeGreaterThan(NEAR);
+            expect(span(b.at, asker.at)).toBeGreaterThan(FOLLOW_NEAR);
             expect(b.action).not.toBe(A.Follow);
         }
     });
@@ -549,13 +552,13 @@ describe("a pet hugging whoever asked, at its own answer", () => {
             const {said} = liveUntil(b, world, () => b.pressUntil > 0, PET_TASK_MS[K.Hug] / 1000);
             expect(said.map(line => ({text: line.text, addressee: line.addressee})), remark)
                 .toEqual([{text: (remark.length > 0) ? remark : "<hug>", addressee: ASKER}]);
-            expect(span(said[0].at, THERE)).toBeLessThanOrEqual(NEAR);
+            expect(span(said[0].at, THERE)).toBeLessThanOrEqual(HUG_NEAR);
             expect(b.tone).toBe(PetSpeechToneEnumMap.Normal);
             expect(b.task?.kind).toBe(K.Hug);
 
             expect(live(b, world, (b.pressUntil - now) / 1000 - 2 * BEAT_SECONDS)).toEqual([]);
             expect(b.action).toBe(A.Hug);
-            expect(span(b.at, THERE)).toBeLessThanOrEqual(NEAR);
+            expect(span(b.at, THERE)).toBeLessThanOrEqual(HUG_NEAR);
             live(b, world, 4 * BEAT_SECONDS);
             expect(b.task, remark).toBeUndefined();
             expect(b.action).not.toBe(A.Hug);
@@ -687,7 +690,7 @@ describe("what replaces, outranks or ends what a pet's answer set it about", () 
         asker.at = {x: asker.at.x + 10, y: 0, z: asker.at.z};
         const said = live(b, world, 10 / PET_TASK_SPEED + 2);
         expect(said.map(line => line.text)).not.toContain(REMARK);
-        expect(span(b.at, asker.at)).toBeGreaterThan(NEAR);
+        expect(span(b.at, asker.at)).toBeGreaterThan(FOLLOW_NEAR);
         expect(b.action).not.toBe(A.Follow);
     });
 

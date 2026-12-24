@@ -259,7 +259,8 @@ function observeFor(room: Room, petObjectId: string): PetSurroundings
     return PetSurroundingsUtil.seenBy(PetSurroundingsUtil.observe(room, Date.now()), petObjectId);
 }
 
-// Each pet played in a room, with the room as that pet finds it now.
+// Each pet played in a room, with the room as that pet finds it now: those before it showing what the visit left them
+// at, so that no more turn to one thing than may (see PET_MAX_EDIT_REACTORS).
 function forEachPlay(room: Room, visit: (play: PetPlay, surroundings: PetSurroundings) => void): void
 {
     const plays = findPlays(room);
@@ -267,7 +268,10 @@ function forEachPlay(room: Room, visit: (play: PetPlay, surroundings: PetSurroun
         return;
     const surroundings = PetSurroundingsUtil.observe(room, Date.now());
     for (const [objectId, play] of plays.pets)
+    {
         visit(play, PetSurroundingsUtil.seenBy(surroundings, objectId));
+        PetSurroundingsUtil.noteShown(surroundings, objectId, PetBehaviorUtil.getShownState(play.behavior));
+    }
 }
 
 function stepRoom(memory: RoomRuntimeMemory, seconds: number, now: number): void

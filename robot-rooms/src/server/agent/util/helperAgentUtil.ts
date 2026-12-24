@@ -496,7 +496,7 @@ function waitOnTypists(now: number): void
         }
     }
     for (const helper of helpers.values())
-        HelperBehaviorUtil.waitFor(helper, typistOf.get(helper), now);
+        HelperBehaviorUtil.waitFor(helper, typistOf.get(helper));
 }
 
 function isTyping(userID: string): boolean

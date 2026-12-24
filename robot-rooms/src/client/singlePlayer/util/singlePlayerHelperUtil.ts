@@ -88,7 +88,7 @@ singlePlayerChatLineObservable.addListener("singlePlayerHelperUtil", (text: stri
     state.unheardLine = (line.length == 0 || hear(line, Date.now())) ? "" : line;
 });
 
-chatTypingObservable.addListener("singlePlayerHelperUtil", () => waitOnTypist(Date.now()));
+chatTypingObservable.addListener("singlePlayerHelperUtil", () => waitOnTypist());
 
 // Each second: the helpers there are now, each greeting the user once they come near, and answering them once they
 // have paused (a line none heard as it was said, once they face one nearby still saying it), and one waiting on them
@@ -113,7 +113,7 @@ function beat(room: Room, now: number): void
         }
         answer(helper, room, now);
     }
-    waitOnTypist(now);
+    waitOnTypist();
     for (const helper of helpers.values())
         HelperBehaviorUtil.beat(helper, surroundingsOf(helper, room), now, helper.lines.length > 0);
     // Another helper it has gone up to with a word has a word back, as in a multiplayer room.
@@ -164,7 +164,7 @@ function isSaying(room: Room, text: string): boolean
 
 // The helper a line the user is typing would be for, if they said it now, stands waiting on them meanwhile, while they
 // face it, as a multiplayer room's would (see HelperBehaviorUtil.pickWaitedOn); every other waits on nobody.
-function waitOnTypist(now: number): void
+function waitOnTypist(): void
 {
     const user = App.getUser();
     const room = App.getCurrentRoom();
@@ -175,7 +175,7 @@ function waitOnTypist(now: number): void
         : HelperBehaviorUtil.pickWaitedOn([...helpers.values()], user.id, me, facing, viewDegrees,
             PetListenerUtil.find(room, "", me, facing, viewDegrees)).helper;
     for (const helper of helpers.values())
-        HelperBehaviorUtil.waitFor(helper, (helper === listener) ? user?.id : undefined, now);
+        HelperBehaviorUtil.waitFor(helper, (helper === listener) ? user?.id : undefined);
 }
 
 // Every NPC of the room whose personality is played is a helper; one made no longer played goes back to where it was

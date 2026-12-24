@@ -3,19 +3,20 @@
  * for each case, with whoever plays it stood in for: where it wanders to (only where it can walk to, on the floor of
  * home unless it may climb), home after each place or on from place to place, how long it idles between, what it does
  * when kept from where it is going, how it passes other helpers, how it stands waiting on someone typing it a line, whom
- * a player talks with instead of any helper or pet (FacedPlayerUtil), and what an answer of its own sets it about for a
- * while (going somewhere, leading or following someone, going up to someone, keeping away, hopping, running about).
+ * a player talks with instead of any helper or pet (FacedPlayerUtil), how it stands still while its words to someone are
+ * up, and what an answer of its own sets it about for a while (going somewhere, leading or following someone, going up to
+ * someone, keeping away, hopping, running about).
  */
 import { describe, it, expect } from "vitest";
 import { evenDraws, holdDraw, seedRandom } from "../helpers/randomDraws";
 import HelperBehaviorUtil, { APPROACH_FROM, ARRIVED_WITHIN, AVOID_DISTANCE, AVOID_KEEP, BLOCKED_GIVE_UP_MS,
-    BUBBLE_MS_PER_CHAR, BUBBLE_NOTICE_MS, FACE_GAP, FOLLOW_EXCUSES, FOLLOW_SLACK, FOLLOW_SPEED,
+    BUBBLE_CLEARED_AFTER_MS, BUBBLE_MS_PER_CHAR, BUBBLE_NOTICE_MS, FACE_GAP, FOLLOW_EXCUSES, FOLLOW_SLACK, FOLLOW_SPEED,
     HEARING_DISTANCE,
     HELPER_SPACE, HOP_HEIGHT, HOP_MS, JOIN_DISTANCE, KEPT_FROM_HELPER, KEPT_FROM_PERSON, LEAD_ARRIVALS,
     LEAD_CALL_INTERVAL_MS, LEAD_CALLS, LEAD_GLANCE_INTERVAL_MS, LEAD_RESUME_DISTANCE, LEAD_SPEED, LEAD_WAIT_DISTANCE,
     MAX_ASIDE_LANES, MIN_BUBBLE_MS, MIN_WANDER_SHARE, MOST_FAILED_PLANS, MOST_VIEW_DEGREES_OFF, PERSONAL_SPACE, PLANNED_SPACE,
     REPICK_DISTANCE, RUN_RADIUS,
-    RUN_SPEED, SAME_FLOOR_HEIGHT, TASK_AFTER_MS,
+    RUN_SPEED, SAME_FLOOR_HEIGHT, STAY_AFTER_TALK_MS, TASK_AFTER_MS,
     TASK_HOPS, TASK_MS, TASK_PLAN_INTERVAL_MS, TASK_QUIET_MS, VIEW_DISTANCE, VIEW_DISTANCE_PER_SIZE, VISIT_REPLIES, WALK_SPEED,
     WANDER_STAY_MS } from "../../../src/shared/object/util/helperBehaviorUtil";
 import ChatTask from "../../../src/shared/object/types/chatTask";
@@ -779,7 +780,7 @@ describe("helpers waiting on someone typing them a line", () => {
                 HelperBehaviorUtil.act(helper, surroundings, 0.2, now);
                 seen.push({...helper.at});
             }
-            HelperBehaviorUtil.waitFor(helper, typist, now);
+            HelperBehaviorUtil.waitFor(helper, typist);
             HelperBehaviorUtil.beat(helper, surroundings, now, false);
         }
         return now;
@@ -805,7 +806,7 @@ describe("helpers waiting on someone typing them a line", () => {
         const stopped = {...helper.at};
 
         const seen: Vec3[] = [];
-        HelperBehaviorUtil.waitFor(helper, "alice", now);
+        HelperBehaviorUtil.waitFor(helper, "alice");
         now = liveTypedTo(helper, surroundings, now, 60, "alice", seen);
         expect(seen.every(at => HelperBehaviorUtil.isSamePlace(at, stopped))).toBe(true);
         expect(faces(helper, ALICE)).toBe(true);
@@ -818,8 +819,8 @@ describe("helpers waiting on someone typing them a line", () => {
         expect(after.some(at => HelperBehaviorUtil.isSamePlace(at, HOME))).toBe(true);
     });
 
-    it("turns to someone typing it a line only once its words to someone else have been read, and walks up to nobody "
-        + "while they type", () => {
+    it("turns to someone typing it a line only once its words to someone else have been read, and back to whom those are "
+        + "for should they stop, and walks up to nobody while they type", () => {
         const surroundings = withPeople(openGrid());
         const helper = helperAt(HOME, {wanderRadius: 10});
         let now = 100_000;
@@ -827,7 +828,7 @@ describe("helpers waiting on someone typing them a line", () => {
         HelperBehaviorUtil.beat(helper, surroundings, now, false);
         expect(helper.saying).toBe("Hello Bob, welcome!");
 
-        HelperBehaviorUtil.waitFor(helper, "alice", now + 200);
+        HelperBehaviorUtil.waitFor(helper, "alice");
         HelperBehaviorUtil.act(helper, surroundings, 0.2, now + 400);
         expect(faces(helper, BOB)).toBe(true);
         HelperBehaviorUtil.meet(helper, surroundings, "bob", now + 400);
@@ -836,8 +837,9 @@ describe("helpers waiting on someone typing them a line", () => {
         expect(faces(helper, ALICE)).toBe(true);
         expect(helper.at).toEqual(HOME);
 
-        // Done waiting, it walks up to whom it answers from farther off, as ever.
-        HelperBehaviorUtil.waitFor(helper, undefined, now);
+        // Done waiting, it turns back to him, and walks up to whom it answers from farther off, as ever.
+        now = liveTypedTo(helper, surroundings, now, 2, undefined);
+        expect(faces(helper, BOB)).toBe(true);
         HelperBehaviorUtil.meet(helper, surroundings, "bob", now);
         expect(helper.path.length).toBeGreaterThan(0);
     });
@@ -858,7 +860,7 @@ describe("helpers waiting on someone typing them a line", () => {
             expect(heldAt(degrees), `${degrees}`).toBe(helper);
         for (const degrees of [VIEW_DEGREES + WAITING_VIEW_SLACK / 2, -VIEW_DEGREES - WAITING_VIEW_SLACK / 2, 180])
             expect(heldAt(degrees), `${degrees}`).toBeUndefined();
-        HelperBehaviorUtil.waitFor(helper, "alice", 0);
+        HelperBehaviorUtil.waitFor(helper, "alice");
         for (const degrees of [VIEW_DEGREES + WAITING_VIEW_SLACK / 2, -VIEW_DEGREES - WAITING_VIEW_SLACK / 2])
             expect(heldAt(degrees), `${degrees}`).toBe(helper);
         for (const degrees of [VIEW_DEGREES + WAITING_VIEW_SLACK + 4, -VIEW_DEGREES - WAITING_VIEW_SLACK - 4])
@@ -867,6 +869,94 @@ describe("helpers waiting on someone typing them a line", () => {
         const far: Vec3 = {x: HOME.x, y: typist.y, z: HOME.z + HEARING_DISTANCE + 1};
         expect(HelperBehaviorUtil.pickWaitedOn([helper], "alice", far, {x: 0, y: 0, z: -1}, VIEW_DEGREES, noPets).helper)
             .toBeUndefined();
+    });
+});
+
+describe("helpers with their words to someone up", () => {
+    const HOME: Vec3 = {x: 16, y: 0, z: 16};
+    // What a newcomer is told, bubble by bubble: the last stays up longer than it stays put after a talk.
+    const WORDS = ["Hi Alice, welcome to Robot Rooms!", "Have a look around. ".repeat(
+        1 + Math.ceil(Math.max(0, STAY_AFTER_TALK_MS - BUBBLE_CLEARED_AFTER_MS) / (20 * BUBBLE_MS_PER_CHAR)))];
+
+    // Where it is played, with Alice alone there, wherever she has gone.
+    function withAlice(alice: {at: Vec3}): HelperSurroundings
+    {
+        const middle = () => ({x: alice.at.x, y: alice.at.y + 0.5 * PLAYER_HEIGHT, z: alice.at.z});
+        return {...around(openGrid()), getPeople: () => [middle()],
+            getPerson: (userID: string) => (userID == "alice") ? middle() : undefined};
+    }
+
+    // Lives on for as long as its words are up, which it stands still for, facing her; the moment they are down.
+    function standWhileUp(helper: HelperBehavior, surroundings: HelperSurroundings, alice: {at: Vec3}, from: number,
+        about: string): number
+    {
+        const stoodAt = {...helper.at};
+        let now = from;
+        while (helper.saying.length > 0)
+        {
+            const seen: Vec3[] = [];
+            now = live(helper, surroundings, now, 1, seen);
+            expect(seen.every(at => HelperBehaviorUtil.isSamePlace(at, stoodAt)), `${about}: still`).toBe(true);
+            expect(faces(helper, alice.at), `${about}: facing her`).toBe(true);
+        }
+        return now;
+    }
+
+    it("stands where it is for as long as they are up, wherever it was going or due to go, facing whom they are for "
+        + "wherever they go, and goes on once they are down", () => {
+        const scenes: {[about: string]: (surroundings: HelperSurroundings) => HelperBehavior} = {
+            "on its way somewhere": surroundings => {
+                const helper = helperAt(HOME, {wanderRadius: 15});
+                wanderNow(helper, surroundings, 0);
+                HelperBehaviorUtil.act(helper, surroundings, 0.2, 0);
+                expect(helper.path.length).toBeGreaterThan(0);
+                return helper;
+            },
+            "due to head home": () => headingHome(HOME, {x: HOME.x + 5, y: 0, z: HOME.z}, {wanderRadius: 15}),
+            "due to wander off": () => {
+                const helper = helperAt(HOME, {wanderRadius: 15});
+                helper.nextWanderAt = 0;
+                return helper;
+            },
+        };
+        seedRandom(5);
+        for (const [about, set] of Object.entries(scenes))
+        {
+            const alice = {at: {x: HOME.x, y: 0, z: HOME.z + PERSONAL_SPACE + 1}};
+            const surroundings = withAlice(alice);
+            const helper = set(surroundings);
+            for (const words of WORDS)
+                HelperBehaviorUtil.say(helper, words, ["alice"], 0);
+            HelperBehaviorUtil.beat(helper, surroundings, 0, false);
+            expect(helper.saying, about).toBe(WORDS[0]);
+            const stoodAt = {...helper.at};
+            // She walks off out of its earshot as it speaks.
+            alice.at = {x: HOME.x - HEARING_DISTANCE - 2, y: 0, z: HOME.z + 2};
+            const now = standWhileUp(helper, surroundings, alice, 0, about);
+
+            const after: Vec3[] = [];
+            live(helper, surroundings, now, Math.ceil(STAY_AFTER_TALK_MS / 1000) + 2, after);
+            expect(after.some(at => !HelperBehaviorUtil.isSamePlace(at, stoodAt)), `${about}: gone on`).toBe(true);
+        }
+    });
+
+    it("comes up to someone it answers from farther off before it says its answer, and says it standing there", () => {
+        const from = Math.max(APPROACH_FROM, KEPT_FROM_PERSON) + 3;
+        const alice = {at: {x: HOME.x, y: 0, z: HOME.z + from}};
+        const surroundings = withAlice(alice);
+        const helper = helperAt(HOME, {wanderRadius: from});
+        HelperBehaviorUtil.startAnswering(helper, surroundings, "alice", 0);
+        HelperBehaviorUtil.meet(helper, surroundings, "alice", 0);
+        HelperBehaviorUtil.sayAnswer(helper, "Hello, here I am!", ["alice"], 0);
+        HelperBehaviorUtil.stopAnswering(helper, surroundings);
+        expect(helper.path.length).toBeGreaterThan(0);
+
+        let now = 0;
+        for (let second = 0; second < Math.ceil(from / WALK_SPEED) + 2 && helper.saying.length == 0; ++second)
+            now = live(helper, surroundings, now, 1);
+        expect(helper.saying).toBe("Hello, here I am!");
+        expect(across(helper.at, alice.at)).toBeLessThanOrEqual(KEPT_FROM_PERSON + 2 * VOXEL_CELL_SIZE);
+        standWhileUp(helper, surroundings, alice, now, "answering");
     });
 });
 
@@ -952,6 +1042,13 @@ describe("helpers about what an answer of theirs set them on", () => {
         return Math.ceil(distance / speed) + 4;
     }
 
+    // Seconds enough, done with what it was about that far from home, to be back there: once its last words are down, and
+    // it has stayed as after a wander.
+    function secondsToBeHome(away: number): number
+    {
+        return Math.ceil(Math.max(BUBBLE_CLEARED_AFTER_MS, WANDER_STAY_MS[1]) / BEAT_MS) + secondsToGo(away, WALK_SPEED);
+    }
+
     // Seconds enough, once it is where it was going, for its word there to be up: its answer read first, if need be.
     function secondsToSpeak(): number
     {
@@ -999,8 +1096,7 @@ describe("helpers about what an answer of theirs set them on", () => {
         expect(now - saidAt).toBeGreaterThanOrEqual(readingMs(REMARK) + TASK_AFTER_MS);
         expect(helper.returnHomeAt).toBeGreaterThanOrEqual(now + WANDER_STAY_MS[0]);
         expect(helper.returnHomeAt).toBeLessThanOrEqual(now + WANDER_STAY_MS[1]);
-        now = liveWhile(helper, surroundings, now,
-            Math.ceil(WANDER_STAY_MS[1] / BEAT_MS) + secondsToGo(across(HOME, FAR_EAST), WALK_SPEED),
+        now = liveWhile(helper, surroundings, now, secondsToBeHome(across(HOME, FAR_EAST)),
             () => !HelperBehaviorUtil.isSamePlace(helper.at, HOME));
         expect(HelperBehaviorUtil.isSamePlace(helper.at, HOME)).toBe(true);
     });
@@ -1385,8 +1481,7 @@ describe("helpers about what an answer of theirs set them on", () => {
                 () => HelperBehaviorUtil.getTask(helper) != undefined);
             expect(HelperBehaviorUtil.getTask(helper)).toBeUndefined();
             expect(now - saidAt).toBeGreaterThanOrEqual(readingMs(excusedWith) + TASK_AFTER_MS);
-            const away = across(helper.at, HOME);
-            liveWhile(helper, surroundings, now, Math.ceil(WANDER_STAY_MS[1] / BEAT_MS) + secondsToGo(away, WALK_SPEED),
+            liveWhile(helper, surroundings, now, secondsToBeHome(across(helper.at, HOME)),
                 () => !HelperBehaviorUtil.isSamePlace(helper.at, HOME));
             expect(helper.at).toEqual(HOME);
         }
@@ -1608,16 +1703,16 @@ describe("helpers about what an answer of theirs set them on", () => {
         now = live(helper, surroundings, now, 2);
         expect(across(helper.at, stoodAt)).toBeGreaterThan(0);
 
-        HelperBehaviorUtil.waitFor(helper, "bob", now);
+        HelperBehaviorUtil.waitFor(helper, "bob");
         stoodAt = {...helper.at};
         for (let second = 0; second < 3; ++second)
         {
             now = live(helper, surroundings, now, 1);
-            HelperBehaviorUtil.waitFor(helper, "bob", now);
+            HelperBehaviorUtil.waitFor(helper, "bob");
         }
         expect(helper.at).toEqual(stoodAt);
         expect(HelperBehaviorUtil.getTask(helper)?.kind).toBe(K.Go);
-        HelperBehaviorUtil.waitFor(helper, undefined, now);
+        HelperBehaviorUtil.waitFor(helper, undefined);
         liveWhile(helper, surroundings, now, secondsToGo(across(HOME, place), WALK_SPEED) + secondsToSpeak(),
             () => helper.saying != REMARK);
         expect(helper.saying).toBe(REMARK);

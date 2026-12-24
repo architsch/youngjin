@@ -65,11 +65,12 @@ import StringUtil from "../../math/util/stringUtil";
 // answers where it stands) or is typing it a line, getting out of a fan's wind that holds it up (staying with whoever
 // called it gives way to that too), what its own answer to someone set it about for a while (see PetTask), sleep, a
 // romp or a game it is at, watching someone build, and only then its idle doings (going up to someone near to follow or
-// hug them, the oftenest of them; a chat with another pet, a word to someone near, a word on something placed near it,
-// a game with another pet, a romp, a wander), each a good while after the last. With someone (see isWithSomeone) or
+// hug them, the oftener the more it depends on people; a chat with another pet, a word to someone near, a word on
+// something placed near it, a game with another pet, a romp, a wander), each a good while after the last, and none
+// begun but from standing idle or a stroll. With someone (see isWithSomeone) or
 // watching someone build, it begins no fight and has no cry till that is over; and what someone builds near it, it
-// leaves anything for but a fright and what it is at with or for someone (see noticeEdit). It keeps to people (see
-// findCompanion): near one as they play,
+// leaves anything for but a fright and what it is at with or for someone (see noticeEdit), unless enough pets watch
+// them already. It keeps to people (see findCompanion): near one as they play,
 // its owner above anyone else, and where one builds while they do. Out of battery it does none of these but wander,
 // and that slowly (see PET_POWERLESS_PACE). Put down behind a door, it walks out of it before anything else (see
 // enter). Whatever happens to it, it reacts to only after a moment (see PET_REACTION_MS), though what a thing does to
@@ -259,10 +260,10 @@ export const PERSON_SPACE = 1.2;
 const PET_SPACE = 1.4;
 const COMPANY_CHANCE_BY_SOCIABILITY = [0.1, 0.35, 0.65];
 const COMPANY_DISTANCE = 2.5;
-// Going up to someone (to follow or hug them, or at their call), it stops this far from them, middle to middle, give or
-// take this:
-// even at its nearest, far enough that their first-person view, looking level, shows the upper half of its screen over
-// the chat bar along the bottom of a desktop window.
+// Going up to someone (at their call, in tears, or sent to them by its own answer), it stops this far from them, middle
+// to middle, give or take this: far enough that their first-person view, looking level, shows the upper half of its
+// screen over the chat bar along the bottom of a desktop window. To hug or follow them it stops farther off (see
+// PET_HUG_DISTANCE).
 export const PET_APPROACH_DISTANCE = 2.2;
 export const PET_APPROACH_SLACK = 0.2;
 // Two points are on one floor if no further apart in height.
@@ -346,8 +347,7 @@ const EDIT_VIEW_IDEAL_DISTANCE = 4;
 const EDIT_VIEW_DEGREES = 120;
 const EDIT_VIEW_OTHER_SIDE_COST = 2;
 const EDIT_VIEW_HEIGHT = 3;
-// So many pets at most watch whoever they keep to build wherever in the room that is, coming to it from afar (see
-// mayReactToEdits): with as many watching already, only those it is built near watch.
+// So many pets at most watch the same person build at once (see mayWatch), by what they build or come to it from afar.
 export const PET_MAX_EDIT_REACTORS = 3;
 // Watching someone build (see continueWatch): how long after they last did anything they are still building; how much
 // farther than it would watch from what they last built may get before it goes to see it again, which it looks for this
@@ -365,23 +365,28 @@ export const WATCH_SHARES = {word: 0.35, hop: 0.09, start: 0.1, romp: 0.03};
 const WATCH_HOP_MS = [1200, 2200];
 const WATCH_ROMP_MS = [2000, 3500];
 const WATCH_ROMP_REACH = 2;
-// Its affection for people, the oftenest of its doings near one: it goes up to someone near who plays (see
-// pickPersonToBeWith) and keeps by them a while, following them about or in a hug. How long it leaves from one to the
-// next, by how it depends on people, and how soon it looks again with nobody near; how often it is a hug, likewise; how
-// near they must be; how long it keeps by them once there; how far they may get before it gives them up; and how far
-// ahead of it one it follows has it run.
-export const PET_AFFECTION_INTERVAL_MS_BY_DEPENDENCE = [[16_000, 32_000], [12_000, 24_000], [8000, 16_000]];
-export const PET_AFFECTION_RETRY_MS = 4000;
+// Its affection for people: every so often it looks for someone near who plays (see pickPersonToBeWith), goes up to
+// them and keeps by them a while, following them about or in a hug. How long it leaves from one to the next, by how it
+// depends on people, a look that found nobody being as long in coming again; how often it is a hug, likewise; how near
+// they must be; how long it keeps by them once there; how far they may get before it gives them up; how far off them
+// it stops, to hug them and following them; how far ahead of it one it follows has it run; and how many pets at most
+// are with the same person at once (see mayBeWith).
+export const PET_AFFECTION_INTERVAL_MS_BY_DEPENDENCE = [[240_000, 480_000], [60_000, 120_000], [8000, 16_000]];
 export const PET_HUG_SHARE_BY_DEPENDENCE = [0.2, 0.35, 0.5];
-export const PET_AFFECTION_SIGHT = 8;
+export const PET_AFFECTION_SIGHT = 5;
 export const PET_AFFECTION_MS = [10_000, 16_000];
-export const PET_AFFECTION_BREAK_DISTANCE = 12;
-export const PET_FOLLOW_RUN_DISTANCE = 4;
-// An attack: how near a pet it hates must be, how long it lasts, how near a charge strikes, how far and how long it
-// backs off between two, how far its victim may get before it gives up, what it takes off its anger, and how long
-// before another. Struck from this near, a pet is being attacked. Set on after this long in peace, it starts. It
-// fights back this often, by how aggressive it is, and else runs.
+export const PET_AFFECTION_BREAK_DISTANCE = 8;
+export const PET_HUG_DISTANCE = 3.2;
+export const PET_FOLLOW_DISTANCE = 3.2;
+export const PET_FOLLOW_RUN_DISTANCE = 5;
+export const PET_MAX_WITH_PERSON = 2;
+// An attack: how near a pet it hates must be, how often it then sets on it once it is angry enough (and joins a fight
+// it would join), holding its peace instead as long as after a fight; how long it lasts, how near a charge strikes, how
+// far and how long it backs off between two, how far its victim may get before it gives up, what it takes off its
+// anger, and how long before another. Struck from this near, a pet is being attacked. Set on after this long in peace,
+// it starts. It fights back this often, by how aggressive it is, and else runs.
 export const ATTACK_SIGHT = 6;
+export const ATTACK_CHANCE = 0.75;
 const ATTACK_MS = [6000, 14_000];
 // Bodies only push one another softly, so a charge stops short of the other (run on, it would pass through its victim):
 // a hand's width short of two bodies face to face, which keeps two a little askew from overlapping at their corners. It
@@ -398,7 +403,7 @@ export const ATTACK_COOLDOWN_MS = [180_000, 420_000];
 export const FIGHT_SEEN_PEACE_MS = [120_000, 300_000];
 export const PET_ATTACK_REACH = 3;
 const PEACE_MS = 20_000;
-export const COUNTER_CHANCE_BY_AGGRESSIVENESS = [0.15, 0.5, 0.9];
+export const COUNTER_CHANCE_BY_AGGRESSIVENESS = [0.1125, 0.375, 0.675];
 // Two beats of whoever plays a pet, by when whoever plays another has seen what it has just come to show: one that
 // fights back holds off its first charge that long (see hasTheGo), and one attacked that lately is under attack still.
 export const PET_SEEN_MS = 2 * SIGNAL_BATCH_SEND_INTERVAL;
@@ -605,7 +610,8 @@ const PetBehaviorUtil =
             nextWanderAt: now + randomBetween(FIRST_IDLE_MS), nextFollowAt: now,
             nextTalkAt: now + 0.5 * randomBetween(TALK_INTERVAL_MS_BY_SOCIABILITY[sociability]),
             nextRemarkAt: now + 0.5 * randomBetween(REMARK_INTERVAL_MS_BY_SOCIABILITY[sociability]),
-            nextAffectionAt: now + randomBetween(PET_AFFECTION_INTERVAL_MS_BY_DEPENDENCE[dependence]),
+            // (Anywhere in its wait, as one that has been about a while: a long wait is not begun anew in every room.)
+            nextAffectionAt: now + Math.random() * randomBetween(PET_AFFECTION_INTERVAL_MS_BY_DEPENDENCE[dependence]),
             nextAttackAt: now,
             nextPersonRemarkAt: now + 0.3 * randomBetween(PERSON_REMARK_INTERVAL_MS_BY_DEPENDENCE[dependence]),
             nextNeedWordsAt: now + randomBetween([1000, 4000]),
@@ -775,7 +781,8 @@ const PetBehaviorUtil =
     // building there (see PetBehavior.editSites), which may draw it to watch them at it from afar (see findCompanion),
     // and which it keeps out of the way of (see isOutOfTheWay). Near enough (see EDIT_NOTICE_DISTANCE), it leaves
     // whatever it is at for it at once (but see leavesForEdits), with a start, and watches them at it (see
-    // continueWatch) until they have done nothing more that near it for a while; watching someone already, it turns to
+    // continueWatch) until they have done nothing more that near it for a while, unless enough pets watch them already
+    // (see mayWatch); watching someone already, it turns to
     // this instead only where this is the nearer. byUserID: whose doing it is, "" where whoever plays the pet can't
     // tell; viewFrom: where they watch it from, if whoever plays the pet knows (its user's own camera); else where
     // their player is.
@@ -792,7 +799,7 @@ const PetBehaviorUtil =
         if (near && b.watch?.userID == byUserID)
             b.watch.until = s.now + randomBetween(PET_EDIT_REACTION_MS);
         else if (near && ((b.watch == undefined) ? leavesForEdits(b, s.now)
-            : watched == undefined || span(at) < span(watched.at)))
+            : watched == undefined || span(at) < span(watched.at)) && mayWatch(b, s, byUserID))
         {
             leaveOff(b, s.now);
             if (b.addressee.length > 0)
@@ -1121,7 +1128,8 @@ function react(b: PetBehavior, s: PetSurroundings): void
     }
 }
 
-// A fright, taken in: its anger and its horror rise, and it wakes. Roused enough to fight, the most aggressive joins in
+// A fright, taken in: its anger and its horror rise, and it wakes. Roused enough to fight, the most aggressive joins in,
+// as often as it sets on a pet of its own accord (see ATTACK_CHANCE),
 // against whichever of the pets fighting there it likes least, and a fight any other pet only sees puts off one of
 // its own (see FIGHT_SEEN_PEACE_MS); frightened short of panic, it runs from there for a moment, and short of that,
 // shies away from it, however brave it is. Held by a talk, it does none of these, nor panics, only shaken the more
@@ -1135,7 +1143,7 @@ function takeFright(b: PetBehavior, s: PetSurroundings, fright: Extract<PetNotic
     wake(b, s.now);
     const fighters = s.pets.filter(pet => fright.fighterIds.includes(pet.objectId) && pet.objectId != b.objectId);
     const joins = b.identity.traits.aggressiveness == TOP_LEVEL && b.needs.anger >= ATTACK_ANGER && fighters.length > 0
-        && s.now >= b.nextAttackAt && !isEngaged(b);
+        && s.now >= b.nextAttackAt && !isEngaged(b) && Math.random() < ATTACK_CHANCE;
     if (fright.fighterIds.length > 0 && !joins)
         b.nextAttackAt = Math.max(b.nextAttackAt, s.now + randomBetween(FIGHT_SEEN_PEACE_MS));
     if (PetBehaviorUtil.isPowerless(b) || b.action == A.Attack || b.action == A.Panic)
@@ -1296,11 +1304,16 @@ function act(b: PetBehavior, s: PetSurroundings): void
             return;
         endAction(b, now);
     }
+    // Angry enough at a pet it hates, it sets on it, or now and then lets it be, at peace as long as after a fight.
     const victim = (held || engaged) ? undefined : findVictim(b, s);
     if (victim != undefined)
     {
-        startAttack(b, s, victim.objectId);
-        return;
+        if (Math.random() < ATTACK_CHANCE)
+        {
+            startAttack(b, s, victim.objectId);
+            return;
+        }
+        b.nextAttackAt = now + randomBetween(ATTACK_COOLDOWN_MS);
     }
 
     // Sad enough, it has a cry, whatever else it was at but its sleep, unless its name has just been said (see
@@ -1379,11 +1392,9 @@ function act(b: PetBehavior, s: PetSurroundings): void
         return;
     }
 
-    // Whoever it keeps to as they play gone past its leash, it begins nothing of its own until it has gone after them
-    // (see wander), and leaves a doing of its own for that once it is to set off; unless it found no way to them.
+    // Whoever it keeps to as they play gone past its leash, it begins nothing more of its own until it has gone after
+    // them (see wander), though what it is at it ends first; unless it found no way to them.
     const lagging = trackStray(b, now, getTether(b, s, companion)) && !b.noWay;
-    if (lagging && now >= b.nextFollowAt && isOwnDoing(b.action))
-        breakOff(b, now);
 
     if (b.action == A.ObjectRemark || b.action == A.PersonRemark)
     {
@@ -1435,14 +1446,14 @@ function act(b: PetBehavior, s: PetSurroundings): void
         endAction(b, now);
     }
     // A happy moment sets it romping about for joy as soon as it is free to, its glad words read; and whoever it keeps to
-    // building, it goes to watch them from wherever it is, unless enough pets are watching already.
+    // building, it goes to watch them from wherever it is, unless enough pets are watching them already.
     if (isFree(b) && now < b.gleeUntil && now >= b.sayingUntil)
     {
         b.gleeUntil = 0;
         if (startRomp(b, s))
             return;
     }
-    if (isFree(b) && companion?.building && mayReactToEdits(b, s))
+    if (isFree(b) && companion?.building && mayWatch(b, s, companion.userID))
     {
         startWatch(b, s, companion.userID, now);
         continueWatch(b, s, companion);
@@ -1463,8 +1474,8 @@ function act(b: PetBehavior, s: PetSurroundings): void
         return;
     }
 
-    // With someone it hugs or follows, it stays to the end of that; and free, it goes up to someone near every so often,
-    // waiting on no other doing of its own (with nobody near, it looks again soon).
+    // With someone it hugs or follows, it stays to the end of that; and free, it looks for someone near to go up to every
+    // so often, waiting on no other doing of its own (with nobody to go up to, it is as long in looking again).
     if (b.action == A.Hug || b.action == A.Follow)
     {
         if (continueAffection(b, s))
@@ -1479,7 +1490,7 @@ function act(b: PetBehavior, s: PetSurroundings): void
             startAffection(b, s, person);
             return;
         }
-        b.nextAffectionAt = now + PET_AFFECTION_RETRY_MS;
+        putOffAffection(b, now);
     }
 
     // Its other idle doings, each begun only a good while after the last (see QUIET_MS), and none while it is to go
@@ -2632,15 +2643,16 @@ function continueCome(b: PetBehavior, s: PetSurroundings): boolean
     return (b.stayUntil > 0) ? keepNear(b, s, person.at, PRESS_SPEED) : approach(b, s, person.at, COME_SPEED);
 }
 
-// Whether it has come up to someone (see PET_APPROACH_DISTANCE): no farther off than a walk up to them may stop.
-function isNear(b: PetBehavior, at: Vec3): boolean
+// Whether it has come up to someone (see PET_APPROACH_DISTANCE), or to so far off them: no farther off than a walk up to
+// them may stop.
+function isNear(b: PetBehavior, at: Vec3, distance: number = PET_APPROACH_DISTANCE): boolean
 {
-    return onSameFloor(at, b.at)
-        && flatDistance(at, b.at) <= PET_APPROACH_DISTANCE + Math.max(PET_APPROACH_SLACK, REACHED_DISTANCE);
+    return onSameFloor(at, b.at) && flatDistance(at, b.at) <= distance + Math.max(PET_APPROACH_SLACK, REACHED_DISTANCE);
 }
 
-// On its way up to someone: straight for a little way off them (so far, a dancing partner aside, as
-// PET_APPROACH_DISTANCE) wherever it can walk straight there, and else by a way round the blocks. Whether it has a way.
+// On its way up to someone: straight for a little way off them (so far: PET_APPROACH_DISTANCE, but for whoever it hugs
+// or follows and a dancing partner) wherever it can walk straight there, and else by a way round the blocks. Whether it
+// has a way.
 function approach(b: PetBehavior, s: PetSurroundings, at: Vec3, speed: number,
     distance: number = PET_APPROACH_DISTANCE): boolean
 {
@@ -2658,34 +2670,17 @@ function approach(b: PetBehavior, s: PetSurroundings, at: Vec3, speed: number,
     return true;
 }
 
-// Keeps by someone it has come up to, a little way off them, turned to them: after them where they get farther, and
-// back from them, facing them still, where they come nearer, if it has the floor to back onto there. Whether it can.
-function keepNear(b: PetBehavior, s: PetSurroundings, at: Vec3, speed: number): boolean
+// Keeps by someone it has come up to, a little way off them (see approach), turned to them: after them where they get
+// farther, and where it stands however near they come, making no room for them. Whether it can.
+function keepNear(b: PetBehavior, s: PetSurroundings, at: Vec3, speed: number,
+    distance: number = PET_APPROACH_DISTANCE): boolean
 {
     b.standFacing = getFacingToward(b.at, at) ?? b.standFacing;
-    const distance = flatDistance(at, b.at);
-    const going = b.path.length > 0 && !b.backingOff;
-    const backing = b.path.length > 0 && b.backingOff;
-    if (distance > PET_APPROACH_DISTANCE + (going ? 0 : PET_APPROACH_SLACK))
-    {
-        if (backing)
-            setPath(b, [], b.speed);
-        b.backingOff = false;
-        return approach(b, s, at, speed);
-    }
-    const to = getApproachPoint(b, at);
-    if (distance < PET_APPROACH_DISTANCE - (backing ? 0 : PET_APPROACH_SLACK) && flatDistance(b.at, to) > REACHED_DISTANCE
-        && VoxelPathUtil.findStandingVertexNear(s.voxels, to, 0, ObjectObstacleUtil.getClearance(s.objectById),
-            PET_WALKER) != undefined)
-    {
-        b.backingOff = true;
-        setPath(b, [to], speed);
-    }
-    else if (b.path.length > 0)
-    {
-        b.backingOff = false;
+    const going = b.path.length > 0;
+    if (flatDistance(at, b.at) > distance + (going ? 0 : PET_APPROACH_SLACK))
+        return approach(b, s, at, speed, distance);
+    if (going)
         setPath(b, [], b.speed);
-    }
     return true;
 }
 
@@ -3003,7 +2998,7 @@ function continueFollowing(b: PetBehavior, s: PetSurroundings, task: PetTask, as
     if (b.action != A.Follow || b.targetId != asker.objectId)
         setAction(b, now, A.Follow, asker.objectId);
     if (now < task.until)
-        return keepBy(b, s, task, asker.at);
+        return keepBy(b, s, task, asker.at, PET_FOLLOW_DISTANCE);
     b.standFacing = getFacingToward(b.at, asker.at) ?? b.standFacing;
     if (task.said)
         return now < b.sayingUntil;
@@ -3035,11 +3030,12 @@ function continueAvoiding(b: PetBehavior, s: PetSurroundings, task: PetTask, ask
 }
 
 // Keeps by someone about a task (see keepNear); with no way to them, it stands and looks for one again in a while.
-function keepBy(b: PetBehavior, s: PetSurroundings, task: PetTask, at: Vec3): boolean
+function keepBy(b: PetBehavior, s: PetSurroundings, task: PetTask, at: Vec3,
+    distance: number = PET_APPROACH_DISTANCE): boolean
 {
     if (s.now < task.nextMoveAt)
         b.standFacing = getFacingToward(b.at, at) ?? b.standFacing;
-    else if (!keepNear(b, s, at, PET_TASK_SPEED))
+    else if (!keepNear(b, s, at, PET_TASK_SPEED, distance))
         task.nextMoveAt = s.now + PET_TASK_RETRY_MS;
     return true;
 }
@@ -3194,14 +3190,21 @@ function getEditViewPoints(b: PetBehavior, edit: {at: Vec3, viewFrom: Vec3 | und
     return (toViewer.x * toPet.z - toViewer.z * toPet.x >= 0) ? sides : sides.reverse();
 }
 
-// Whether it may come from wherever it is to watch whoever it keeps to build, or go on watching them for as long as
-// they build (see PET_MAX_EDIT_REACTORS): with fewer other pets watching someone build, as they show; or, of more that
-// took to it at once, being one of the first so many by their ids.
-function mayReactToEdits(b: PetBehavior, s: PetSurroundings): boolean
+// Whether it may take to watching someone build, or go on watching them (see PET_MAX_EDIT_REACTORS): with fewer other
+// pets watching them, as they show; or, of more that took to it at once, being one of the first so many by their ids.
+function mayWatch(b: PetBehavior, s: PetSurroundings, userID: string): boolean
 {
-    const others = s.pets.filter(pet => pet.shown.action == A.Watch).map(pet => pet.objectId);
+    const builderId = getPlayerId(s, userID);
+    const others = s.pets.filter(pet => pet.shown.action == A.Watch && pet.shown.targetId == builderId)
+        .map(pet => pet.objectId);
     return others.length < PET_MAX_EDIT_REACTORS
-        || (b.action == A.Watch && others.filter(id => id < b.objectId).length < PET_MAX_EDIT_REACTORS);
+        || (b.watch?.userID == userID && others.filter(id => id < b.objectId).length < PET_MAX_EDIT_REACTORS);
+}
+
+// Someone's player, by its object's id: "" for someone not to be seen in the room.
+function getPlayerId(s: PetSurroundings, userID: string): string
+{
+    return s.people.find(person => person.userID == userID)?.objectId ?? "";
 }
 
 // Whether it leaves what it is at for what someone builds near it: anything but a fright it runs from, being set on
@@ -3243,7 +3246,7 @@ function isTakenAway(kind: PetEditKind): boolean
 // until then, or for as long as it keeps to them and they build; and from when it may look for where to watch from.
 function startWatch(b: PetBehavior, s: PetSurroundings, userID: string, until: number, moveAt: number = s.now): void
 {
-    setAction(b, s.now, A.Watch, s.people.find(person => person.userID == userID)?.objectId ?? "");
+    setAction(b, s.now, A.Watch, getPlayerId(s, userID));
     b.watch = {userID, until, arrived: false, approaching: false, placed: false, seenAt: s.now,
         nextMoveAt: moveAt, nextReactionAt: s.now, nextWordAt: s.now, rompUntil: 0, rompFrom: {...b.at}};
     const site = b.editSites[userID];
@@ -3258,16 +3261,17 @@ function startWatch(b: PetBehavior, s: PetSurroundings, userID: string, until: n
 // it, has a word for it or a hop as it first sees it, and reacts to each thing they do after (see reactToEdit); and as
 // they build out of its sight, or come to build too near it, or turn to watch it along a line through where it stands,
 // it goes to watch from elsewhere. One that keeps to them comes to a place to watch from, from wherever it is, and goes
-// on for as long as they build (but see mayReactToEdits); any other watches from where it stands if it can, moves only
-// while what they build is near it, and goes on until its time is up (see PET_EDIT_REACTION_MS). Whether it goes on.
+// on for as long as they build; any other watches from where it stands if it can, moves only
+// while what they build is near it, and goes on until its time is up (see PET_EDIT_REACTION_MS). Whether it goes on:
+// neither does with too many watching them (see mayWatch).
 function continueWatch(b: PetBehavior, s: PetSurroundings, companion: PetCompanion | undefined): boolean
 {
     const now = s.now;
     const watch = b.watch;
     const site = (watch == undefined) ? undefined : getLiveSite(b, now, watch.userID);
-    if (watch == undefined || site == undefined)
+    if (watch == undefined || site == undefined || !mayWatch(b, s, watch.userID))
         return false;
-    const keeps = companion?.building == true && companion.userID == watch.userID && mayReactToEdits(b, s);
+    const keeps = companion?.building == true && companion.userID == watch.userID;
     if (!keeps && now >= watch.until)
         return false;
     if (now < watch.rompUntil)
@@ -3808,13 +3812,23 @@ function endTalk(b: PetBehavior, now: number): void
         gladden(b, now);
 }
 
-// Whom it goes up to, of those playing near it on its floor that it is not cross with (see isCrossWith): its owner, if
-// they are among them, and else the nearest.
+// Whom it goes up to, of those playing near it on its floor that it is not cross with (see isCrossWith) and that not
+// too many pets are with already (see mayBeWith): its owner, if they are among them, and else the nearest.
 function pickPersonToBeWith(b: PetBehavior, s: PetSurroundings): PetPersonSighting | undefined
 {
     const near = s.people.filter(person => person.playing && flatDistance(person.at, b.at) <= PET_AFFECTION_SIGHT
-        && onSameFloor(person.at, b.at) && !isCrossWith(b, s.now, person.userID));
+        && onSameFloor(person.at, b.at) && !isCrossWith(b, s.now, person.userID) && mayBeWith(b, s, person.objectId));
     return near.find(person => isOwner(b, person.userID)) ?? getNearest(b, near);
+}
+
+// Whether it may go up to someone, or stay with them (see PET_MAX_WITH_PERSON): with fewer other pets hugging or
+// following them, as they show; or, of more that went up to them at once, being one of the first so many by their ids.
+function mayBeWith(b: PetBehavior, s: PetSurroundings, personObjectId: string): boolean
+{
+    const others = s.pets.filter(pet => (pet.shown.action == A.Hug || pet.shown.action == A.Follow)
+        && pet.shown.targetId == personObjectId).map(pet => pet.objectId);
+    return others.length < PET_MAX_WITH_PERSON || ((b.action == A.Hug || b.action == A.Follow)
+        && b.targetId == personObjectId && others.filter(id => id < b.objectId).length < PET_MAX_WITH_PERSON);
 }
 
 // Goes up to someone, to follow them about for a while or, the oftener the more it depends on people, to hug them.
@@ -3832,16 +3846,18 @@ function startAffection(b: PetBehavior, s: PetSurroundings, person: PetPersonSig
 
 // With someone it hugs, or follows of its own accord: it goes up to them, wherever they go, and keeps by them (see
 // keepNear), a follower faster where they have got well ahead of it, and up and down the floors after them. Whether it
-// goes on: not once they are out of play or too far off, nor past its time (see PetBehavior.pressUntil), which a hug
-// has from when it comes up to them, with a word. Asked for by them (see continueHugging), a hug comes from however
-// far, and its word there is said once, however often something takes it from them and it comes up to them again.
+// goes on: not once they are out of play or too far off, nor with too many pets with them (see mayBeWith), nor past
+// its time (see PetBehavior.pressUntil), which a hug has from when it comes up to them, with a word. Asked for by them
+// (see continueHugging), a hug comes from however far, whoever else is with them, and its word there is said once,
+// however often something takes it from them and it comes up to them again.
 function continueAffection(b: PetBehavior, s: PetSurroundings, task?: PetTask): boolean
 {
     const now = s.now;
     const hugs = b.action == A.Hug;
     const person = s.people.find(them => them.objectId == b.targetId);
     if (person == undefined || !person.playing || (b.pressUntil > 0 && now >= b.pressUntil)
-        || (task == undefined && getSpan(person.at, b.at) > PET_AFFECTION_BREAK_DISTANCE)
+        || (task == undefined && (getSpan(person.at, b.at) > PET_AFFECTION_BREAK_DISTANCE
+            || !mayBeWith(b, s, person.objectId)))
         || (hugs && !onSameFloor(person.at, b.at)))
     {
         return false;
@@ -3849,9 +3865,10 @@ function continueAffection(b: PetBehavior, s: PetSurroundings, task?: PetTask): 
     if (!hugs)
     {
         const speed = (flatDistance(person.at, b.at) > PET_FOLLOW_RUN_DISTANCE) ? FOLLOW_RUN_SPEED : FOLLOW_SPEED;
-        return onSameFloor(person.at, b.at) ? keepNear(b, s, person.at, speed) : approach(b, s, person.at, speed);
+        return onSameFloor(person.at, b.at) ? keepNear(b, s, person.at, speed, PET_FOLLOW_DISTANCE)
+            : approach(b, s, person.at, speed, PET_FOLLOW_DISTANCE);
     }
-    if (b.pressUntil == 0 && isNear(b, person.at))
+    if (b.pressUntil == 0 && isNear(b, person.at, PET_HUG_DISTANCE))
     {
         b.pressUntil = now + randomBetween(PET_AFFECTION_MS);
         if (task?.said != true)
@@ -3863,7 +3880,8 @@ function continueAffection(b: PetBehavior, s: PetSurroundings, task?: PetTask): 
             task.said = true;
         b.moodUntil = Math.max(b.moodUntil, b.pressUntil + randomBetween(PET_MOOD_LINGER_MS));
     }
-    return (b.pressUntil > 0) ? keepNear(b, s, person.at, PRESS_SPEED) : approach(b, s, person.at, HUG_SPEED);
+    return (b.pressUntil > 0) ? keepNear(b, s, person.at, PRESS_SPEED, PET_HUG_DISTANCE)
+        : approach(b, s, person.at, HUG_SPEED, PET_HUG_DISTANCE);
 }
 
 // Done being with someone, a while before it goes up to anyone again; glad of a hug it came to give.
@@ -4305,9 +4323,8 @@ function isEngaged(b: PetBehavior): boolean
     return isWithSomeone(b) || b.action == A.Watch;
 }
 
-// Whether it is at a doing of its own that gives way to what won't wait (whoever it keeps to gone off, someone
-// building by it): a chat or a game with another pet, a word on a thing or to someone with what it does about the
-// thing, short of setting on it, and a romp.
+// Whether it is at a doing of its own that gives way at once to someone building by it: a chat or a game with another
+// pet, a word on a thing or to someone with what it does about the thing, short of setting on it, and a romp.
 function isOwnDoing(action: PetAction): boolean
 {
     return action == A.SmallTalk || action == A.ObjectRemark || action == A.PersonRemark || action == A.Cuddle

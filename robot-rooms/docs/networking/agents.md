@@ -95,6 +95,7 @@ AI agents play as players: in the same rooms as people, under the same rules, wi
 - **Hearing**: whoever has it in view and talks nearby on its floor, or names it from anywhere in the room, people and agents alike. Speech reaches it from `UserSignalDispatchUtil`, which only players' lines go through, so helpers never hear one another.
   - A line is for one listener, a helper or a pet, or for neither when its speaker faces another player (see [pet.md](../gameplay/pet.md#talking-with-people), also for how wide a view is), and a browser guesses which by the same rule, to show it thinking at once (`HelperThinkingUtil`).
   - While someone types a line, the helper it would go to stands still facing them (see [chat.md](../gameplay/chat.md#what-a-speaker-is-busy-with)).
+- **Speaking to someone, it stands still** facing them until its bubble is down, and it walks up to whoever it answers from farther off before it answers. Only someone else's coming or line takes it from them, or what its answer sets it about (see [ai_chat.md](../gameplay/ai_chat.md#tasks)).
 - **Replies** are Claude's (`HelperChatUtil`), one reply in parts (see [ai_chat.md](../gameplay/ai_chat.md)). It is told, in this order:
   - the rules, the guide (`helperGuide.ts`) and the knowledge (`helperKnowledge.ts`), cached and the same for every helper;
   - its name, its character and a few things on its mind (`helperPersonalities.ts`, `helperTopics.ts`);

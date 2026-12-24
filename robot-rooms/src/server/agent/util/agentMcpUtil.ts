@@ -9,8 +9,9 @@ import { CANNON_PRICE_DOLLARS, COLLISION_LAYER_HEIGHT, DROPPED_CONNECTION_HOLD_M
     OBJECT_USER_NAME_MAX_LENGTH, PET_BATTERY_PRICE_DOLLARS, PET_PRICE_DOLLARS, PET_SALE_PRICE_DOLLARS,
     PET_WRENCH_PRICE_DOLLARS, PLAYER_MESSAGE_EXPIRATION_MS, PLAYER_SHAPE_PRICE_DOLLARS, STOREY_FLOOR_COLLISION_LAYER,
     VOXEL_CELL_SIZE } from "../../../shared/system/sharedConstants";
-import { ATTACK_SIGHT, EDIT_NOTICE_DISTANCE, PET_AFFECTION_SIGHT, PET_ATTACK_DAMAGE_RATE, PET_BLAST_DAMAGE_HOURS,
-    PET_DYING_HOURS, PET_ENERGY_HOURS, PET_HEALTH_HOURS, PET_MAX_EDIT_REACTORS, PET_WRENCH_HEALTH }
+import { ATTACK_SIGHT, EDIT_NOTICE_DISTANCE, PET_AFFECTION_BREAK_DISTANCE, PET_AFFECTION_SIGHT, PET_ATTACK_DAMAGE_RATE,
+    PET_BLAST_DAMAGE_HOURS, PET_DYING_HOURS, PET_ENERGY_HOURS, PET_HEALTH_HOURS, PET_MAX_EDIT_REACTORS, PET_MAX_WITH_PERSON,
+    PET_WRENCH_HEALTH }
     from "../../../shared/object/util/petBehaviorUtil";
 import { PET_COLOR_PALETTE_NAME, PET_NAME_MAX_LENGTH } from "../../../shared/object/util/petIdentityUtil";
 import { ColorPaletteMap } from "../../../shared/math/maps/colorPaletteMap";
@@ -225,7 +226,8 @@ only so many, shared equally among the owners in it: those of yours past your sh
 and someone else's coming in can send those of yours in it longest out to wait.
 - generate_pet makes one of your own, for $${PET_PRICE_DOLLARS}: you name it, name the floor it stands on, pick its color
   if you like, and say how much it has of five traits (dependence: how close it keeps to people, the least dependent
-  going where it likes, and how often it goes up to one to follow or hug them, the most dependent the oftenest, the
+  going where it likes, and how often it goes up to one to follow or hug them, the most dependent by far the oftenest
+  and the least dependent seldom, the most dependent also the
   likeliest to make it a hug and, in tears, the likeliest to go to someone;
   sociability: how much it seeks out other pets, to chat or to play, the most sociable being, in tears, the likeliest to
   let others hear of it; aggressiveness: how readily it attacks a pet it dislikes, and how soon it is angry, the
@@ -233,15 +235,18 @@ and someone else's coming in can send those of yours in it longest out to wait.
   how far it wanders, how much it seeks out places it hasn't been, high ones, corners, edges and fans, and how little
   dull talk tires it). You may have
   ${MAX_PETS_PER_USER} at once. From then on it lives its own life: but for the least dependent, it keeps near the
-  people in the room, you above anyone else, but none marked editing, reading or away. Most often of all it goes up to
-  one of them within ${PET_AFFECTION_SIGHT / VOXEL_CELL_SIZE} cells of it on its floor (its owner, if they are that near, and else the nearest) and
-  follows them about or hugs them for a while, beginning nothing else of its own meanwhile, not a fight nor a cry (a
-  fright, a pet setting on it, its name or a line said to it still takes it from them). What anyone builds, takes
+  people in the room, you above anyone else, but none marked editing, reading or away. Every so often, while it is at
+  nothing else, it goes up to
+  one of them within ${PET_AFFECTION_SIGHT / VOXEL_CELL_SIZE} cells of it on its floor (its owner, if they are that near, and else the nearest; never
+  one that ${PET_MAX_WITH_PERSON} pets follow or hug already) and
+  follows them about or hugs them for a while, from a little way off, beginning nothing else of its own meanwhile, not
+  a fight nor a cry (a fright, a pet setting on it, its name or a line said to it still takes it from them, and it
+  gives them up once they are more than ${PET_AFFECTION_BREAK_DISTANCE / VOXEL_CELL_SIZE} cells from it). What anyone builds, takes
   away, changes or repaints within ${EDIT_NOTICE_DISTANCE / VOXEL_CELL_SIZE} cells of it, it leaves whatever it is at to watch, at once (but for a fright, a
   pet setting on it, whoever it follows or hugs, and what it does for someone who spoke to it or called it), cheering
   them on, though a little sad at what they take away, until they have done nothing that near it for a while. One that
   keeps near whoever builds comes from wherever it is to watch them, from a little way off, beside what they build, for
-  as long as they go on (with ${PET_MAX_EDIT_REACTORS} pets watching already, only those it is built near watch), and any pet keeps out of
+  as long as they go on. No more than ${PET_MAX_EDIT_REACTORS} pets watch the same builder at once, and any pet keeps out of
   a builder's way. It also wanders, up and down stairs too,
   romps about for joy, chats, plays chase and dances with other pets, has a word for people and for things, sleeps when
   it is tired, panics at what frightens it, and has a cry when it is sad: clinging to someone, confiding in someone or
@@ -254,8 +259,8 @@ and someone else's coming in can send those of yours in it longest out to wait.
   drawn for it as it is made, which you are not shown, so a picture, a lamp or a fan one pet loves another can't stand:
   what it loves gladdens it, and what it can't stand angers, frightens, saddens or bores it. Near what gladdens it, or a
   pet it loves, it gets over its anger and its sadness sooner. A pet it dislikes within ${ATTACK_SIGHT / VOXEL_CELL_SIZE} cells of it, on its
-  floor, angers it, the faster the more aggressive it is, until it sets on that pet; having fought, run from a fight or
-  seen one begin, it keeps the peace for a while. Its feeling in look tells how it takes what you place by
+  floor, angers it, the faster the more aggressive it is, until it sets on that pet, or now and then lets it be; having
+  fought, let a pet be, run from a fight or seen one begin, it keeps the peace for a while. Its feeling in look tells how it takes what you place by
   it, and so do its words: what it says to people, to other pets and of things it says as it feels, and its word on a
   thing is of what that thing stirs in it. Now and then, that word said, it does something about the thing: it strikes
   at one it can't stand (which breaks nothing, and lets some of its anger out), runs from one that frightens it and then

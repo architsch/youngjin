@@ -60,7 +60,8 @@ import PetTraits from "../../../src/shared/object/types/petTraits";
 import { PetUpsetEnumMap } from "../../../src/shared/object/types/petUpset";
 import NpcFacingUtil from "../../../src/shared/object/util/npcFacingUtil";
 import PetAffinityUtil from "../../../src/shared/object/util/petAffinityUtil";
-import PetBehaviorUtil, { ATTACK_ANGER, ATTACK_COOLDOWN_MS, ATTACK_SIGHT, ATTACKED_SADNESS_RATE, BORED_FATIGUE_SCALE,
+import PetBehaviorUtil, { ATTACK_ANGER, ATTACK_CHANCE, ATTACK_COOLDOWN_MS, ATTACK_SIGHT, ATTACKED_SADNESS_RATE,
+    BORED_FATIGUE_SCALE,
     COUNTER_CHANCE_BY_AGGRESSIVENESS, CROSS_MS, CRY_COOLDOWN_MS, CRY_CUES, CRY_MS, CRY_REACH, CRY_RELIEF, CRY_SADNESS,
     CRY_SOLITUDE, CRY_SPEED, CRY_TRAVEL_MS, CRY_WORDS_GAP_MS, CUDDLE_HOP_SHARE, CUDDLE_MS, CUDDLE_TRAVEL_MS,
     EMOTION_ACT_INTERVAL_MS, EMOTION_SPENT_MS, FEEL_DISTANCE, FEEL_PULL_CAP, FEEL_SCAN_MS, FIGHT_SEEN_PEACE_MS, FLEE_MS,
@@ -1000,10 +1001,12 @@ describe.skipIf(CRY_SADNESS > 1)("a pet's cry", () => {
             expect(b.action).toBe(A.Panic);
         });
 
-        it.skipIf(ATTACK_ANGER > 1 || foe == undefined)("gives way to a fight, and comes once that is over", () => {
+        // (The fight begun by the draw for that, held low.)
+        it.skipIf(ATTACK_ANGER > 1 || !(ATTACK_CHANCE > 0) || foe == undefined)("gives way to a fight, and comes once "
+            + "that is over", () => {
             const world = worldOf({pets: [petAt(foe!, east(2))]});
             const b = behave({}, {sadness: 1, anger: 1});
-            tick(b, world);
+            holdDraw(0, () => tick(b, world));
             expect(b.action).toBe(A.Attack);
             for (let beats = 0; beats < 5; ++beats)
             {
@@ -1968,7 +1971,7 @@ describe("a pet's fight with a pet it hates", () => {
     const PEACE_OUTLASTS_FLIGHT = Math.min(...FIGHT_SEEN_PEACE_MS) > Math.max(...FLEE_MS, ...PET_SHY_MS) + 1;
 
     // A pet keeps the peace with one it hates, near it, until a moment and no longer: over any fright, and as angry as
-    // can be.
+    // can be, with the draw by which it then sets on that pet held low.
     function expectPeaceUntil(b: PetBehavior, world: World, foe: PetSighting, until: number): void
     {
         world.pets = [foe];
@@ -1977,33 +1980,36 @@ describe("a pet's fight with a pet it hates", () => {
             b.needs.horror = 0;
             b.needs.anger = 1;
             now = moment;
-            tick(b, world);
+            holdDraw(0, () => tick(b, world));
             expect(b.action == A.Attack && b.targetId == foe.objectId, fights ? "from then" : "till then").toBe(fights);
         }
     }
 
-    it.skipIf(foes.includes(undefined) || ATTACK_ANGER > 1)("is begun once it is angry enough at one near enough to "
-        + "set on; and that fight over, it is neither angered by one nor sets on one for a while", () => {
-        // (The draw that tells how long it then keeps the peace, held near either end.)
-        for (const draw of [0, 0.999])
+    it.skipIf(foes.includes(undefined) || ATTACK_ANGER > 1 || !(ATTACK_CHANCE > 0))("is begun as often as pets set on "
+        + "one, once it is angry enough at one near enough to set on, which it else lets be; and that fight over, or "
+        + "that pet let be, it is neither angered by one nor sets on one for a while", () => {
+        // (The same draw tells how long it then keeps the peace.)
+        for (const draw of drawsAbout(ATTACK_CHANCE))
         {
             const foe = petAt(foes[traitsOf().aggressiveness]!, east(WITHIN));
             const world = worldOf({pets: [foe]});
             const b = behave({}, {anger: ATTACK_ANGER});
-            tick(b, world);
-            expect([b.action, b.targetId]).toEqual([A.Attack, foe.objectId]);
-
-            // (Its foe gone, which ends the fight.)
-            world.pets = [];
             holdDraw(draw, () => tick(b, world));
-            expect(b.action).toBe(A.Idle);
+            expect(b.action == A.Attack && b.targetId == foe.objectId, `${draw}`).toBe(draw < ATTACK_CHANCE);
+            if (b.action == A.Attack)
+            {
+                // (Its foe gone, which ends the fight.)
+                world.pets = [];
+                holdDraw(draw, () => tick(b, world));
+                expect(b.action, `${draw}`).toBe(A.Idle);
+            }
             const until = now + between(ATTACK_COOLDOWN_MS, draw);
 
             world.pets = [foe];
             b.needs.anger = 0;
             now = until - 1;
             PetBehaviorUtil.update(b, seen(world), SECONDS);
-            expect(b.needs.anger).toBe(0);
+            expect(b.needs.anger, `${draw}`).toBe(0);
             expectPeaceUntil(b, world, foe, until);
         }
     });
@@ -2025,26 +2031,31 @@ describe("a pet's fight with a pet it hates", () => {
     });
 
     it.skipIf(strangers.includes(undefined) || ATTACK_ANGER > 1 || FIERCEST < 0 || FIERCEST >= LEVELS)("of other pets is "
-        + "joined by the most aggressive of pets that sees it begin, angry enough, against one of them: unless it has "
-        + "just fought", () => {
+        + "joined by the most aggressive of pets that sees it begin, angry enough, against one of them, as often as pets "
+        + "set on one: unless it has just fought", () => {
         const [attacker, victim] = strangers as Other[];
         const world = worldOf({pets: [petAt(attacker, east(IN_SIGHT)), petAt(victim, east(IN_SIGHT + 1))]});
-        const takeIn = (b: PetBehavior): void => {
+        // It takes the fight in, by such a draw.
+        const takeIn = (b: PetBehavior, draw: number): void => {
             tick(b, world);
             expect(b.action).toBe(A.Idle);
             PetBehaviorUtil.expose(b, seen(world), east(IN_SIGHT), FIGHT_SEEN, [attacker.objectId, victim.objectId]);
             now += Math.max(...PET_START_MS);
-            tick(b, world);
+            holdDraw(draw, () => tick(b, world));
         };
-        const joining = behave({aggressiveness: FIERCEST}, {anger: ATTACK_ANGER});
-        takeIn(joining);
-        expect(joining.action).toBe(A.Attack);
-        expect([attacker.objectId, victim.objectId]).toContain(joining.targetId);
+        for (const draw of drawsAbout(ATTACK_CHANCE))
+        {
+            const joining = behave({aggressiveness: FIERCEST}, {anger: ATTACK_ANGER});
+            takeIn(joining, draw);
+            expect(joining.action == A.Attack, `${draw}`).toBe(draw < ATTACK_CHANCE);
+            if (joining.action == A.Attack)
+                expect([attacker.objectId, victim.objectId]).toContain(joining.targetId);
+        }
 
         // (As after a fight of its own, which it is not over yet.)
         const spent = behave({aggressiveness: FIERCEST}, {anger: ATTACK_ANGER});
         spent.nextAttackAt = now + Math.max(...PET_START_MS) + 1;
-        takeIn(spent);
+        takeIn(spent, 0);
         expect(spent.action).not.toBe(A.Attack);
     });
 

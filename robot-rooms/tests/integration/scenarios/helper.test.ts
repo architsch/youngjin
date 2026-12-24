@@ -2495,8 +2495,9 @@ describe("helpers", () => {
         expect(Math.abs(NpcFacingUtil.getTurn(lastFacingOf(mira), toAlice))).toBeLessThan(3);
         expect(Math.abs(NpcFacingUtil.getTurn(toAlice, facingPut(0)))).toBeGreaterThan(20);
 
-        // She stays near, saying nothing.
+        // She stays near, saying nothing, till its greeting is down and a while after.
         const looked = facingsOf(mira).length;
+        await liveUntilQuiet(FIRST_HUB_ID, mira);
         await live(STAY_AFTER_TALK_MS / 1000);
         expect(facingsOf(mira).slice(looked)[0]).toBe(facingPut(0));
     });
@@ -3040,9 +3041,8 @@ describe("helpers", () => {
         await liveUntilRead(mira);
         claude.answers = ["Coming!"];
         await talk(alice, "over here!");
-        await live(ANSWER_SECONDS);
-        expect(saidBy(mira)).toContain("Coming!");
-        expect(helperIn(FIRST_HUB_ID, mira).saying).not.toBe("");
+        await liveUntilSaid(mira, "Coming!");
+        expect(helperIn(FIRST_HUB_ID, mira).saying).toBe("Coming!");
 
         // Kept from wandering, which it may do as soon as it starts over (see HelperBehaviorUtil.create), out of the
         // earshot the last check needs her in.

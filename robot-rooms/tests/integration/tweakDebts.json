@@ -3083,9 +3083,7 @@
    "written": "2.2",
    "tests": {
     "pet.test.ts": [
-     "how a pet behaves > called by its name, comes up to whoever called it, 6.6 units off them, and stands turned to them",
-     "how a pet behaves > hugging someone, keeps 0.733333 units off them, turned to them: after them as they go, and back from them as they come",
-     "how a pet behaves > hugging someone, keeps 6.6 units off them, turned to them: after them as they go, and back from them as they come"
+     "how a pet behaves > called by its name, comes up to whoever called it, 6.6 units off them, and stands turned to them"
     ]
    }
   },

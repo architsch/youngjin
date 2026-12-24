@@ -71,7 +71,7 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | Suite | Covers |
 |---|---|
 | `voxel-path.test.ts` | walking paths over the grid: gaps, climbs, drops, where a whole body fits |
-| `helper-behavior.test.ts` | how a helper wanders wherever it is played: where to, idling, passing other helpers, waiting on someone typing, what an answer sets it about |
+| `helper-behavior.test.ts` | how a helper wanders wherever it is played: where to, idling, passing other helpers, waiting on someone typing, standing still while its words are up, what an answer sets it about |
 | `chat-scene.test.ts` | what a helper or a pet is told is around it (see [ai_chat.md](../../gameplay/ai_chat.md#what-is-around-it)), and the words it is told in |
 | `pet-task.test.ts` | what a pet's own answer sets it about (see [ai_chat.md](../../gameplay/ai_chat.md#tasks)) |
 | `pet-emotion.test.ts` | a pet's emotions (see [pet.md](../../gameplay/pet.md)): the emotion its needs leave it in, sadness and crying, what things stir in it, its fights with a pet it hates, its lines by emotion, what an answer does to what it feels |

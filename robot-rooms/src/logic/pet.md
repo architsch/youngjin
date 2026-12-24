@@ -100,7 +100,7 @@ A pet it loves gladdens it like a thing.
 ```
 A pet keeps to one person at a time: its owner 75% of the time, or else someone near it.
 It stays within its leash of that person.
-IF that person gets more than 1.5 units past the leash, THEN it goes after them.
+IF that person gets more than 1.5 units past the leash, THEN it goes after them, once its current action ends.
 ```
 
 ## Urgent actions
@@ -125,10 +125,13 @@ An urgent action interrupts any action below it in this list, and any idle actio
     IF someone builds, removes or changes something within 8 units,
         THEN it watches them UNTIL 8 to 12 seconds after their last change,
         UNLESS it is busy with a person (called, on a task, hugging or following).
+    At most 3 pets watch the same person at once.
 5. Attack
     IF anger >= 0.7 AND a pet it hates is within 6 units AND it may attack,
-        THEN it attacks that pet for 6 to 14 seconds.
-    After an attack, anger = anger - 0.5, and it may not attack for 3 to 7 minutes.
+        THEN 75% of the time it attacks that pet for 6 to 14 seconds,
+        ELSE it lets that pet be.
+    After an attack, anger = anger - 0.5.
+    After an attack, or letting a pet be, it may not attack for 3 to 7 minutes.
     IF another pet attacks it,
         THEN it fights back or else flees, and one that flees may not attack for 2 to 5 minutes.
 6. Cry
@@ -160,8 +163,11 @@ After a chat or one of these actions, it starts no other for 8 to 16 seconds, bu
     IF it has just had a hug, a cuddle, a happy answer, a battery or a wrench,
         THEN it may romp about for 4 to 8 seconds.
 3. Go up to a person
-    IF its owner, or else another person, is within 8 units,
+    IF its owner, or else another person, is within 5 units AND fewer than 2 pets hug or follow that person,
         THEN it hugs them or else follows them, for 10 to 16 seconds.
+    It stops 3.2 units from them to hug, and 3.2 units to follow, and does not step back IF they come nearer.
+    IF they get more than 8 units away, THEN it leaves them.
+    IF there is nobody it can go up to, THEN it waits as long again before it looks.
 4. Small talk
     IF a pet it does not hate is idle within 3.2 units,
         THEN the two talk by turns.
@@ -195,14 +201,14 @@ Aggressiveness
     each gain of anger is multiplied by            0.6           1             1.5
     each loss of anger is multiplied by            1.4           1             0.6
     each gain of sadness is multiplied by          1.4           1             0.7
-    chance to fight back when attacked             15%           50%           90%
+    chance to fight back when attacked             11.25%        37.5%         67.5%
 Bravery
     each gain of horror is multiplied by           2.25          1.5           0.75
     each gain of sadness is multiplied by          1.3           1             0.8
     units within which a fright reaches it         13            10            7
 Dependence
     units of leash                                 no leash      8             3.5
-    seconds between going up to a person           16 to 32      12 to 24      8 to 16
+    seconds between going up to a person           240 to 480    60 to 120     8 to 16
     chance that it hugs them                       20%           35%           50%
     seconds between remarks to a person            100 to 200    90 to 180     60 to 120
 Sociability
