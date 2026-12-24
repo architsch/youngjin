@@ -9,7 +9,8 @@ import { CANNON_PRICE_DOLLARS, COLLISION_LAYER_HEIGHT, DROPPED_CONNECTION_HOLD_M
     OBJECT_USER_NAME_MAX_LENGTH, PET_BATTERY_PRICE_DOLLARS, PET_PRICE_DOLLARS, PET_SALE_PRICE_DOLLARS,
     PET_WRENCH_PRICE_DOLLARS, PLAYER_MESSAGE_EXPIRATION_MS, PLAYER_SHAPE_PRICE_DOLLARS, STOREY_FLOOR_COLLISION_LAYER,
     VOXEL_CELL_SIZE } from "../../../shared/system/sharedConstants";
-import { ATTACK_SIGHT, EDIT_NOTICE_DISTANCE, PET_AFFECTION_BREAK_DISTANCE, PET_AFFECTION_SIGHT, PET_ATTACK_DAMAGE_RATE,
+import { ATTACK_SIGHT, EDIT_NOTICE_DISTANCE, PET_AFFECTION_BREAK_DISTANCE, PET_AFFECTION_SIGHT, PET_AFFECTION_SLACK,
+    PET_ATTACK_DAMAGE_RATE,
     PET_BLAST_DAMAGE_HOURS, PET_DYING_HOURS, PET_ENERGY_HOURS, PET_HEALTH_HOURS, PET_MAX_EDIT_REACTORS, PET_MAX_WITH_PERSON,
     PET_WRENCH_HEALTH }
     from "../../../shared/object/util/petBehaviorUtil";
@@ -238,10 +239,11 @@ and someone else's coming in can send those of yours in it longest out to wait.
   people in the room, you above anyone else, but none marked editing, reading or away. Every so often, while it is at
   nothing else, it goes up to
   one of them within ${PET_AFFECTION_SIGHT / VOXEL_CELL_SIZE} cells of it on its floor (its owner, if they are that near, and else the nearest; never
-  one that ${PET_MAX_WITH_PERSON} pets follow or hug already) and
+  one already followed or hugged by ${PET_MAX_WITH_PERSON} of the room's pets) and
   follows them about or hugs them for a while, from a little way off, beginning nothing else of its own meanwhile, not
   a fight nor a cry (a fright, a pet setting on it, its name or a line said to it still takes it from them, and it
-  gives them up once they are more than ${PET_AFFECTION_BREAK_DISTANCE / VOXEL_CELL_SIZE} cells from it). What anyone builds, takes
+  gives them up once they are more than ${PET_AFFECTION_BREAK_DISTANCE / VOXEL_CELL_SIZE} cells from it). Once it stands by them, it stays there
+  until they are more than ${PET_AFFECTION_SLACK / VOXEL_CELL_SIZE} cells farther off than it stopped at, and only then goes up to them again. What anyone builds, takes
   away, changes or repaints within ${EDIT_NOTICE_DISTANCE / VOXEL_CELL_SIZE} cells of it, it leaves whatever it is at to watch, at once (but for a fright, a
   pet setting on it, whoever it follows or hugs, and what it does for someone who spoke to it or called it), cheering
   them on, though a little sad at what they take away, until they have done nothing that near it for a while. One that

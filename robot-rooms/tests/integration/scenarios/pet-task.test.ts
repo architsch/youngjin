@@ -25,7 +25,7 @@ import { PetSpeechToneEnumMap } from "../../../src/shared/object/types/petSpeech
 import PetSurroundings from "../../../src/shared/object/types/petSurroundings";
 import NpcFacingUtil from "../../../src/shared/object/util/npcFacingUtil";
 import { FaceExpression, FaceExpressionEnumMap } from "../../../src/shared/object/types/faceExpression";
-import PetBehaviorUtil, { HUG_SPEED, PET_AFFECTION_BREAK_DISTANCE, PET_APPROACH_DISTANCE, PET_APPROACH_SLACK, PET_AVOID_DISTANCE,
+import PetBehaviorUtil, { HUG_SPEED, PET_AFFECTION_BREAK_DISTANCE, PET_AFFECTION_SLACK, PET_APPROACH_DISTANCE, PET_APPROACH_SLACK, PET_AVOID_DISTANCE,
     PET_FOLLOW_DISTANCE, PET_HUG_DISTANCE, PET_LEAD_CALL_MS, PET_LEAD_RESUME_DISTANCE, PET_LEAD_WAIT_DISTANCE, PET_LEASH_BY_DEPENDENCE, PET_PANIC_START, PET_PANIC_STOP, PET_REACTION_MS,
     PET_TASK_ARRIVED_DISTANCE, PET_TASK_HOP_MS, PET_TASK_LEAD_SPEED, PET_TASK_MOST_FAILED_WAYS, PET_TASK_MS,
     PET_TASK_RETRY_MS, PET_TASK_SPEED, PET_TASK_STAY_MS, REACHED_DISTANCE, TALK_BREAK_DISTANCE }
@@ -482,10 +482,17 @@ describe("a pet keeping to whoever asked, at its own answer", () => {
             expect(PetBehaviorUtil.getShownState(b).targetId).toBe(ASKER);
             const until = now - 1000 * BEAT_SECONDS + PET_TASK_MS[K.Follow];
 
-            asker.at = {x: ASKER_AT.x, y: 0, z: ASKER_AT.z + 8};
-            live(b, world, 8 / PET_TASK_SPEED + 2);
+            // They go farther off than it lets them get: it comes all the way up to them.
+            const away = PET_FOLLOW_DISTANCE + PET_AFFECTION_SLACK + 2;
+            asker.at = {x: ASKER_AT.x, y: 0, z: ASKER_AT.z + away};
+            live(b, world, away / PET_TASK_SPEED + 2);
             expect(span(b.at, asker.at)).toBeLessThanOrEqual(FOLLOW_NEAR);
             expect(b.speed).toBe(PET_TASK_SPEED);
+            // No farther off it than it lets them get, it stays where it stands.
+            const stood = {...b.at};
+            asker.at = {x: b.at.x, y: 0, z: b.at.z + PET_FOLLOW_DISTANCE + 0.5 * PET_AFFECTION_SLACK};
+            live(b, world, 4 * BEAT_SECONDS);
+            expect([b.at, b.path]).toEqual([stood, []]);
 
             const quiet = live(b, world, (until - now) / 1000 - 2 * BEAT_SECONDS);
             expect(quiet).toEqual([]);

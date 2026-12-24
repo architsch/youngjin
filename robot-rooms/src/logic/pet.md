@@ -163,9 +163,11 @@ After a chat or one of these actions, it starts no other for 8 to 16 seconds, bu
     IF it has just had a hug, a cuddle, a happy answer, a battery or a wrench,
         THEN it may romp about for 4 to 8 seconds.
 3. Go up to a person
-    IF its owner, or else another person, is within 5 units AND fewer than 2 pets hug or follow that person,
+    IF its owner, or else another person, is within 5 units,
         THEN it hugs them or else follows them, for 10 to 16 seconds.
+    At most 1 pet hugs or follows the same person at once.
     It stops 3.2 units from them to hug, and 3.2 units to follow, and does not step back IF they come nearer.
+    Once it has stopped, it goes up to them again only IF they get more than 3 units farther away than that.
     IF they get more than 8 units away, THEN it leaves them.
     IF there is nobody it can go up to, THEN it waits as long again before it looks.
 4. Small talk
@@ -208,7 +210,7 @@ Bravery
     units within which a fright reaches it         13            10            7
 Dependence
     units of leash                                 no leash      8             3.5
-    seconds between going up to a person           240 to 480    60 to 120     8 to 16
+    seconds between going up to a person           240 to 480    60 to 120     14 to 28
     chance that it hugs them                       20%           35%           50%
     seconds between remarks to a person            100 to 200    90 to 180     60 to 120
 Sociability

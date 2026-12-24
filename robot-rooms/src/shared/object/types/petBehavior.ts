@@ -114,6 +114,9 @@ type PetBehavior = {
     // A hug, or pressed up to a thing: until when it keeps by them, once it has reached them (0 before). Following
     // someone of its own accord: until when, from the first.
     pressUntil: number,
+    // Whether it has come up to whoever it keeps by since it took to that: whoever it hugs or follows may then get
+    // some way off before it goes after them again (see PetBehaviorUtil's PET_AFFECTION_SLACK).
+    cameUp: boolean,
     // What it does about the thing its word is on, once that has been read (see PetBehaviorUtil): by what the thing
     // stirs in it, and whether it is at that yet. And, running from a thing, where that is, to look back at; and the
     // emotion it last gave way to of its own accord (see PetBehaviorUtil's EMOTION_ACT_INTERVAL_MS).

@@ -101,7 +101,7 @@ import PetBehaviorUtil, { ATTACK_ANGER, ATTACK_CHANCE, ATTACK_SIGHT, BACK_OFF_DI
     CHAT_STAY_MS,
     COUNTER_CHANCE_BY_AGGRESSIVENESS, CRY_SADNESS, EDIT_NOTICE_DISTANCE, FOLLOW_RUN_SPEED, FOLLOW_SPEED, HIT_DISTANCE,
     PET_AFFECTION_BREAK_DISTANCE, PET_AFFECTION_INTERVAL_MS_BY_DEPENDENCE, PET_AFFECTION_MS,
-    PET_AFFECTION_SIGHT, PET_ANSWER_WAIT_MS, PET_APPROACH_DISTANCE, PET_APPROACH_SLACK,
+    PET_AFFECTION_SIGHT, PET_AFFECTION_SLACK, PET_ANSWER_WAIT_MS, PET_APPROACH_DISTANCE, PET_APPROACH_SLACK,
     PET_ATTACK_DAMAGE_RATE, PET_ATTACK_FRIGHT, PET_ATTACK_REACH, PET_BLAST_DAMAGE_HOURS,
     PERSON_REMARK_DISTANCE, PET_BLAST_FRIGHT, PET_BOUNCE_FRIGHT, PET_BOUNCE_FRIGHT_SHARE,
     PET_CHARGE_STOP_DISTANCE, PET_CURIOSITY_PULL, PET_DYING_HOURS, PET_DYING_LEASH, PET_EDIT_KEEP_OFF,
@@ -1228,13 +1228,16 @@ describe("how a pet behaves", () => {
         expect(b.pressUntil).toBeGreaterThan(0);
     });
 
-    // How far whoever it hugs steps up to it, and then away from where they first stood: to well within how far off
-    // them it stops, and no farther off it than it gives them up at.
-    const HUG_STEP = 0.5 * Math.min(PET_HUG_DISTANCE, PET_AFFECTION_BREAK_DISTANCE - PET_HUG_DISTANCE);
+    // How far off it whoever it hugs then stands: well within how far off them it stops; farther than that, but no
+    // farther than it lets them get; and farther still, short of where it gives them up.
+    const HUG_CLOSE = 0.5 * PET_HUG_DISTANCE;
+    const HUG_LEFT_BE = PET_HUG_DISTANCE + 0.5 * PET_AFFECTION_SLACK;
+    const HUG_GONE_AFTER = 0.5 * (PET_HUG_DISTANCE + PET_AFFECTION_SLACK + PET_AFFECTION_BREAK_DISTANCE);
 
-    it.skipIf(!HUGS || HUG_STEP <= 2 * PET_APPROACH_SLACK)(`hugging someone, stops ${PET_HUG_DISTANCE} units off them, `
-        + "turned to them: where it stands as they come nearer, making no room for them, and after them as they go",
-        async () => {
+    it.skipIf(!HUGS || PET_HUG_DISTANCE + PET_AFFECTION_SLACK >= PET_AFFECTION_BREAK_DISTANCE)(
+        `hugging someone, stops ${PET_HUG_DISTANCE} units off them, turned to them: where it stands as they come `
+        + `nearer, making no room for them, and as they go, until they are ${PET_AFFECTION_SLACK} units farther off, `
+        + "when it goes all the way up to them again", async () => {
         const owner = await join("an-owner");
         const b = hugger();
         const ownerFeet = (): Vec3 => surroundings().people.find(person => person.userID == "an-owner")!.at;
@@ -1246,6 +1249,8 @@ describe("how a pet behaves", () => {
             expect(apart()).toBeLessThanOrEqual(PET_HUG_DISTANCE + PET_APPROACH_SLACK);
             expect(b.path).toEqual([]);
         };
+        // They go to so far off it, on the side they are on.
+        const standOff = (distance: number): void => moveTo(owner, {x: b.at.x - distance, y: STANDING_Y, z: b.at.z});
         let nearest = Infinity;
         for (let beat = 0; beat < 150 && b.pressUntil == 0; ++beat)
         {
@@ -1261,20 +1266,22 @@ describe("how a pet behaves", () => {
         expectStopped();
         expect(offFacing()).toBeLessThan(5);
 
-        // They step up to it: it stays where it stands, facing them still.
-        const {x, z} = ownerFeet();
+        // They step up to it, and then off it, no farther than it lets them get: it stays where it stands, facing them
+        // still.
         const stood = {...b.at};
-        moveTo(owner, {x: x + HUG_STEP, y: STANDING_Y, z});
-        for (let beat = 0; beat < 15; ++beat)
+        for (const off of [HUG_CLOSE, HUG_LEFT_BE])
         {
-            liveMoving(b, 0.2);
-            expect([b.at, b.path, b.backingOff], `beat ${beat}`).toEqual([stood, [], false]);
-            expect(offFacing(), `beat ${beat}`).toBeLessThan(10);
+            standOff(off);
+            for (let beat = 0; beat < 15; ++beat)
+            {
+                liveMoving(b, 0.2);
+                expect([b.at, b.path, b.backingOff], `${off} off, beat ${beat}`).toEqual([stood, [], false]);
+                expect(offFacing(), `${off} off, beat ${beat}`).toBeLessThan(10);
+            }
         }
-        expect(apart()).toBeLessThan(PET_HUG_DISTANCE - PET_APPROACH_SLACK);
 
-        // They step away from it, farther than it stops off them: it goes after them, as far.
-        moveTo(owner, {x: x - HUG_STEP, y: STANDING_Y, z});
+        // Farther off than that, it goes after them, all the way up to them.
+        standOff(HUG_GONE_AFTER);
         for (let beat = 0; beat < 150 && (b.path.length > 0 || apart() > PET_HUG_DISTANCE + PET_APPROACH_SLACK); ++beat)
             liveMoving(b, 0.2);
         expect(b.action).toBe(A.Hug);
@@ -2741,39 +2748,56 @@ describe("how a pet behaves", () => {
         }
     });
 
-    // (Run after from where it must set off to come up to them; and at a walk, by them again well within its time.)
-    it.skipIf(!FOLLOWS || 0.9 * PET_FOLLOW_RUN_DISTANCE <= PET_FOLLOW_DISTANCE + PET_APPROACH_SLACK
-        || 1.5 * PET_FOLLOW_RUN_DISTANCE >= PET_AFFECTION_BREAK_DISTANCE
-        || 1.5 * PET_FOLLOW_RUN_DISTANCE / FOLLOW_SPEED >= 0.5 * PET_AFFECTION_MS[0] / 1000)("following someone, goes after "
-        + `them as they walk and stops ${PET_FOLLOW_DISTANCE} units off them, at a run where they have got well ahead of `
-        + "it; and stays where it stands as they come nearer", async () => {
+    // How far ahead of it whoever it follows is: as it begins, farther than it stops off them, within its sight; then no
+    // farther than it lets them get; and farther still, short of where it gives them up.
+    const FOLLOW_BEGUN = 0.5 * (PET_FOLLOW_DISTANCE + PET_APPROACH_SLACK + PET_AFFECTION_SIGHT);
+    const FOLLOW_LEFT_BE = PET_FOLLOW_DISTANCE + 0.5 * PET_AFFECTION_SLACK;
+    const FOLLOW_GONE_AFTER = 0.5 * (PET_FOLLOW_DISTANCE + PET_AFFECTION_SLACK + PET_AFFECTION_BREAK_DISTANCE);
+    // How fast it goes after someone so far ahead of it.
+    const followSpeed = (ahead: number): number => (ahead > PET_FOLLOW_RUN_DISTANCE) ? FOLLOW_RUN_SPEED : FOLLOW_SPEED;
+
+    it.skipIf(!FOLLOWS || PET_FOLLOW_DISTANCE + PET_APPROACH_SLACK >= PET_AFFECTION_SIGHT
+        || PET_FOLLOW_DISTANCE + PET_AFFECTION_SLACK >= PET_AFFECTION_BREAK_DISTANCE)("following someone, comes up to "
+        + `${PET_FOLLOW_DISTANCE} units off them, and goes after them again once they are ${PET_AFFECTION_SLACK} units `
+        + "farther off, all the way and at a run where they are well ahead of it; and stays where it stands as they come "
+        + "nearer", async () => {
         const stranger = await join("a-stranger", EAST_BY);
         const b = affectionate();
-        holdDraw(FOLLOW_DRAW, () => live(b, 0.2));
-        expect(b.action).toBe(A.Follow);
-        const ahead = (share: number): void => moveTo(stranger, {...EAST_BY, x: b.at.x + share * PET_FOLLOW_RUN_DISTANCE});
+        const ahead = (distance: number): void => moveTo(stranger, {...EAST_BY, x: b.at.x + distance});
         const apart = (): number => {
             const feet = surroundings().people.find(person => person.userID == stranger.user.id)!.at;
             return Math.hypot(b.at.x - feet.x, b.at.z - feet.z);
         };
-        ahead(0.9);
-        live(b, 0.2);
-        expect([b.action, b.path.length > 0, b.speed]).toEqual([A.Follow, true, FOLLOW_SPEED]);
-        ahead(1.5);
-        live(b, 0.2);
-        expect([b.action, b.path.length > 0, b.speed]).toEqual([A.Follow, true, FOLLOW_RUN_SPEED]);
-        // By them again, it stands turned to them.
-        for (let beat = 0; beat < 100 && (b.path.length > 0 || apart() > PET_FOLLOW_DISTANCE + PET_APPROACH_SLACK); ++beat)
-            liveMoving(b, 0.2);
-        expect([b.action, b.path]).toEqual([A.Follow, []]);
-        expect(apart()).toBeGreaterThanOrEqual(PET_FOLLOW_DISTANCE - 0.01);
-        expect(apart()).toBeLessThanOrEqual(PET_FOLLOW_DISTANCE + PET_APPROACH_SLACK);
-        expect(b.standFacing).toBe(NpcFacingUtil.getDegrees({x: 1, y: 0, z: 0}));
-        // They walk up to it, halfway: it makes no room for them.
+        // Up to them, it stands turned to them.
+        const expectUpToThem = (): void => {
+            for (let beat = 0; beat < 100 && (b.path.length > 0 || apart() > PET_FOLLOW_DISTANCE + PET_APPROACH_SLACK); ++beat)
+                liveMoving(b, 0.2);
+            expect([b.action, b.path]).toEqual([A.Follow, []]);
+            expect(apart()).toBeGreaterThanOrEqual(PET_FOLLOW_DISTANCE - 0.01);
+            expect(apart()).toBeLessThanOrEqual(PET_FOLLOW_DISTANCE + PET_APPROACH_SLACK);
+            expect(b.standFacing).toBe(NpcFacingUtil.getDegrees({x: 1, y: 0, z: 0}));
+        };
+        ahead(FOLLOW_BEGUN);
+        holdDraw(FOLLOW_DRAW, () => live(b, 0.2));
+        expect([b.action, b.path.length > 0, b.speed]).toEqual([A.Follow, true, followSpeed(FOLLOW_BEGUN)]);
+        // Long enough for all it does here.
+        b.pressUntil = Date.now() + 60_000;
+        expectUpToThem();
+
+        // They walk up to it, halfway, and then on ahead, no farther than it lets them get: it stays where it stands.
         const stood = {...b.at};
-        moveTo(stranger, {...EAST_BY, x: b.at.x + 0.5 * PET_FOLLOW_DISTANCE});
-        liveMoving(b, 1);
-        expect([b.action, b.at, b.path]).toEqual([A.Follow, stood, []]);
+        for (const distance of [0.5 * PET_FOLLOW_DISTANCE, FOLLOW_LEFT_BE])
+        {
+            ahead(distance);
+            liveMoving(b, 1);
+            expect([b.action, b.at, b.path], `${distance} ahead`).toEqual([A.Follow, stood, []]);
+        }
+
+        // Farther ahead than that, it goes after them.
+        ahead(FOLLOW_GONE_AFTER);
+        live(b, 0.2);
+        expect([b.action, b.path.length > 0, b.speed]).toEqual([A.Follow, true, followSpeed(FOLLOW_GONE_AFTER)]);
+        expectUpToThem();
     });
 
     it("leaves whoever it hugs or follows once they are out of play, or have got too far off", async () => {
