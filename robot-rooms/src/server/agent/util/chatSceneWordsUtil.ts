@@ -31,6 +31,9 @@ const ROOMS: {[room in ChatRoomKind]: string} = {
     players: "a room one of the players made",
     singlePlayer: "a single-player room, where the visitor is on their own with you",
 };
+const BEHIND_DOORS = "- What the rooms behind the doors are for: a guest room, for anyone to build in, in any empty "
+    + "area; an apartment room, for renting a home, and building in that home; any other, for visiting, not for building. "
+    + "Asked about a door by the name on it, say what its room is for.";
 // Where someone with no home of their own may build, as told in each kind of room: in an empty area of a guest room, never
 // of another. Told as it is to be said, with no "they", which would be repeated as it is; a pet repeats the first
 // sentence, so it is short.
@@ -56,10 +59,13 @@ const RENT_IT = `find a sign that says "${HOME_SIGN_WORDS.forRent}", walk over t
     + `${HOME_SIGN_WORDS.rentButton} button that shows under it. The price shows on the button, before anything is paid.`;
 const IN_APARTMENT_ROOM = `Enter one through a door that says "Apartment", ${RENT_IT}`;
 const SIGN_IN_FIRST = "first sign in, since a guest can't rent a home. Then";
-// Each kind of room in a few words: where a door leads, and where something was said.
+// Each kind of room in a few words, as one other than this: where a door leads, and where someone's home is.
 const ROOM_NAMES: {[room in ChatRoomKind]: string} = {mainHub: "the Main Hub", guestRoom: "a guest room",
     apartmentRoom: "an apartment room", hub: "another public room", players: "a room one of the players made",
     singlePlayer: "a single-player room"};
+// Likewise this one itself, where something is said. Told that a line was said in "another" room, a pet took whoever
+// said it to be out of its reach.
+const THIS_ROOM_NAMES: {[room in ChatRoomKind]: string} = {...ROOM_NAMES, hub: "a public room"};
 const PLACES: {[place in ChatPlaceKind]: string} = {
     nook: "a nook closed in by walls, like a small room",
     corner: "a corner between walls",
@@ -67,8 +73,11 @@ const PLACES: {[place in ChatPlaceKind]: string} = {
     floor: "another floor",
     far: "the far end of where you can walk",
 };
-// Whoever may move about, by what they are.
-const MOVERS: {[objectType: string]: string} = {Pet: "a pet", Npc: "a guide", Player: "a person", Agent: "an AI agent"};
+// Whoever is answered, who has no name here (see ChatSceneUtil).
+const SPEAKER = "the one speaking to you now (\"you\" in your words, never by a name from this list)";
+// Whoever else may move about, by what they are: told of one person by name, a pet took them for the one speaking to it.
+const MOVERS: {[objectType: string]: string} = {Pet: "a pet", Npc: "a guide",
+    Player: "a person, not the one speaking to you", Agent: "an AI agent, not the one speaking to you"};
 // Whose a pet or a home is, by its tie; {owner} is the name of whoever else owns or rents it.
 const TIES: {[tie in ChatSceneTie]?: string} = {roomsPet: "the room's pet", theirPet: "their pet",
     yourHumansPet: "your owner's pet", othersPet: "{owner}'s pet", theirHome: "their own home, which they rent",
@@ -89,11 +98,22 @@ const DOING: {[kind: ChatTaskKind]: string} = {
 
 // What one that never leaves its post is told in place of what is around it within its reach (see
 // HelperBehaviorUtil.walksOff).
-export const KEEPS_POST_NOTE = "You keep to your post, and never leave it: of the DO lines, you can write only DO HOP.";
-// What one that never leaves its room is told of where it is (see ChatSceneSetting.staysInRoom), before how far it sees
-// someone bound for another room on their way (see TO_THE_DOOR).
-export const STAYS_IN_ROOM_NOTE = "You never leave this room: you can't go through its doors, and have never been in any "
-    + "other room. Asked to come with someone to another room, or to take them there, say you can't go in with them:";
+export const KEEPS_POST_NOTE = "You keep to your post, and never take a step from it: asked to come closer, to come along "
+    + "or to go anywhere, upstairs too, that is your reason, and they can come to you. Of the DO lines, you can write only "
+    + "DO HOP.";
+// What one that never leaves its room is told of where it is, and a user's pet asked by anyone but its owner (see
+// ChatSceneSetting), by how it gets about: first of the room's floors, since told only that it never leaves the room, it
+// wouldn't take the stairs either; then how far it sees someone bound for another room on their way.
+export const STAYS_IN_ROOM_NOTE = "You never go through this room's doors, and have never been in any other room.";
+const LEAVES_WITH_OWNER_NOTE = "You go through this room's doors only with your owner, never with anyone else.";
+const SECOND_FLOOR = "Its second floor is no other room, but part of this one";
+const ON_THE_STAIRS = {
+    climbs: ": asked to come up or down the stairs, you can go along, all the way (DO FOLLOW).",
+    keepsFloor: ". You walk anywhere on the floor you are on, up to whoever calls you too, but never take the stairs to "
+        + "the other: asked along to it, say no, and that you keep to this floor.",
+    keepsPost: ".",
+};
+const TO_ANOTHER_ROOM = "Asked to come with someone to another room, or to take them there, say you can't go in with them:";
 const TO_THE_DOOR = {walks: "you can take them as far as the door that leads there, if they like",
     keepsPost: "tell them where the door that leads there is"};
 // Beside each door that leads somewhere, for one that never leaves its room or a user's pet asked by anyone but its
@@ -107,16 +127,17 @@ export const THROUGH_DOOR_WITH_OWNER = "which you go through only with your owne
 const ChatSceneWordsUtil =
 {
     // All a reply is told of the moment it is asked for in (see HelperChatUtil.reply): what is remembered of whoever it
-    // answers, as given; where it is, with the room's description, that it never leaves it (for one that doesn't), and, as
-    // whoever asks needs it, where to build, how to have a home of their own (or where theirs is) and the way to the Main
-    // Hub; what is in its room, in the order given, each within its reach by its number, from 1 (none for one that keeps
-    // to its post, which is told so); and what an answer of its own has it doing, if anything, and whether for whoever it
-    // now answers, or else what it has broken off to answer, after "What you are doing now:", if anything.
-    compose: (remembered: string, scene: ChatSceneSetting, doing: ChatTaskKind | undefined, doingForThem: boolean,
-        brokeOff: string = ""): string =>
+    // answers, and what they have said lately (see SaidLinesUtil), each as given; where it is, with the room's description,
+    // that it never leaves it (for one that doesn't), and, as whoever asks needs it, where to build, how to have a home of
+    // their own (or where theirs is) and the way to the Main Hub; what is in its room, in the order given, each within its
+    // reach by its number, from 1 (none for one that keeps to its post, which is told so); and what an answer of its own
+    // has it doing, if anything, and whether for whoever it now answers, or else what it has broken off to answer, after
+    // "What you are doing now:", if anything.
+    compose: (remembered: string, said: string, scene: ChatSceneSetting, doing: ChatTaskKind | undefined,
+        doingForThem: boolean, brokeOff: string = ""): string =>
     {
-        return [remembered, describeWhere(scene), describeAround(scene), describeDoing(doing, doingForThem, brokeOff)]
-            .filter(part => part.length > 0).join("\n\n");
+        return [remembered, said, describeWhere(scene), describeAround(scene),
+            describeDoing(doing, doingForThem, brokeOff)].filter(part => part.length > 0).join("\n\n");
     },
     // The kind of room a helper or a pet in this one answers in: what its description marks it as, if anything (see
     // RoomDescUtil); a room the server doesn't hold, one a player made.
@@ -135,17 +156,21 @@ const ChatSceneWordsUtil =
     // Main Hub, the floor too, since what it says there of guest and apartment rooms goes by that.
     nameWhere: ({room, onSecondFloor}: ChatSceneSetting): string =>
     {
-        return `${ROOM_NAMES[room]}${(room == "mainHub" && onSecondFloor) ? ", on its second floor" : ""}`;
+        return `${THIS_ROOM_NAMES[room]}${(room == "mainHub" && onSecondFloor) ? ", on its second floor" : ""}`;
     },
 }
 
 function describeWhere(scene: ChatSceneSetting): string
 {
-    const {room, roomDesc, keepsPost, staysInRoom} = scene;
+    const {room, roomDesc, keepsPost, climbs, staysInRoom, goesWithAnother} = scene;
     const said = getSaid(roomDesc);
+    const stays = staysInRoom ? STAYS_IN_ROOM_NOTE : goesWithAnother ? LEAVES_WITH_OWNER_NOTE : undefined;
     return [`Where you are: ${ROOMS[room]}.${(said.length > 0) ? ` An admin of the game describes it as "${said}".` : ""}`,
-        ...(staysInRoom ? [`- ${STAYS_IN_ROOM_NOTE} ${TO_THE_DOOR[keepsPost ? "keepsPost" : "walks"]}, and they go on `
-            + "without you."] : []),
+        ...((stays != undefined) ? [`- ${stays} ${SECOND_FLOOR}`
+            + `${ON_THE_STAIRS[keepsPost ? "keepsPost" : climbs ? "climbs" : "keepsFloor"]} ${TO_ANOTHER_ROOM} `
+            + `${TO_THE_DOOR[keepsPost ? "keepsPost" : "walks"]}, and they go on without you.`] : []),
+        BEHIND_DOORS,
+        "What to say if they ask one of these just now, and never otherwise:",
         `- Asked where they can build, or whether they can build here: ${describeBuildingPlace(scene)}`,
         describeOwnHome(scene),
         `- Asked where the Main Hub is: ${describeWayToMainHub(scene)}`].join("\n");
@@ -263,14 +288,12 @@ function describeAround({around, keepsPost, staysInRoom, goesWithAnother}: ChatS
     const doorMark = staysInRoom ? NEVER_THROUGH_DOOR : goesWithAnother ? THROUGH_DOOR_WITH_OWNER : "";
     const parts = [keepsPost ? KEEPS_POST_NOTE
         : (withinReach.length == 0) ? "Around you now there is nothing a DO line could name by number."
-        : ["Around you now, each with the number a DO line names it by, which is never said aloud (whoever you answer is "
-            + "none of these):",
+        : ["Around you now, each with the number a DO line names it by, which is never said aloud:",
             ...withinReach.map(({subject, number}) => `${number}. ${nameOf(subject, doorMark)}: ${whereOf(subject)}`)]
             .join("\n")];
     if (others.length > 0)
     {
-        parts.push([keepsPost ? "In this room now (whoever you answer is none of these):"
-            : "Also in this room, which no DO line names:",
+        parts.push([keepsPost ? "In this room now:" : "Also in this room, which no DO line names:",
             ...others.map(subject => `- ${nameOf(subject, doorMark)}: ${whereOf(subject)}`)].join("\n"));
     }
     return parts.join("\n");
@@ -291,6 +314,8 @@ function nameOf(subject: ChatSceneSubject, doorMark: string): string
         return (subject.place != "floor") ? PLACES[subject.place ?? "open"]
             : (subject.floors > 0) ? "the floor above" : "the floor below";
     }
+    if (subject.tie == "speaker")
+        return SPEAKER;
     const whose = (subject.tie == undefined) ? undefined
         : TIES[subject.tie]?.replace("{owner}", subject.ownerName ?? "someone else");
     if (subject.objectType == "ZoneRent")
@@ -298,7 +323,7 @@ function nameOf(subject: ChatSceneSubject, doorMark: string): string
     const mover = MOVERS[subject.objectType];
     if (mover != undefined)
     {
-        const what = (subject.tie == "yourHuman") ? `your owner, ${mover}` : whose ?? mover;
+        const what = (subject.tie == "yourHuman") ? `your owner, who is ${mover}` : whose ?? mover;
         return ((subject.name ?? "").length > 0) ? `${subject.name}, ${what}` : what;
     }
     const thing = describeThing(subject);
@@ -306,7 +331,7 @@ function nameOf(subject: ChatSceneSubject, doorMark: string): string
         return thing;
     const leadsTo = subject.leadsTo ?? "";
     const mark = (doorMark.length > 0 && leadsTo.length > 0) ? `, ${doorMark}` : "";
-    return `${thing}, ${describeDestination(leadsTo)}${mark}`;
+    return `${thing}, ${describeDestination(leadsTo, subject.text ?? "")}${mark}`;
 }
 
 function describeThing(subject: ChatSceneSubject): string
@@ -317,31 +342,33 @@ function describeThing(subject: ChatSceneSubject): string
     return (thing.kind == "art") ? `${thing.name}, a painting` : thing.name;
 }
 
-// Where a door leads (see ChatSceneUtil.getDoorDestination): to a hub, with what its description marks it as and says.
-function describeDestination(leadsTo: string): string
+// Where a door leads (see ChatSceneUtil.getDoorDestination): to a room of the kind its description marks it as, or else
+// the door's plate, which is all of it that whoever asks has seen, with what its description says.
+function describeDestination(leadsTo: string, plate: string): string
 {
     if (leadsTo == CHAT_DOOR_TO_WEB_PAGE)
         return "out of the game, to a web page";
     if (leadsTo.length == 0)
         return "which leads nowhere";
-    if (leadsTo == HUB_ROOM_ID_KEYWORD)
-        return "to one of the public rooms";
-    const hubKind = getHubKind(leadsTo);
-    if (hubKind != undefined)
-    {
-        const said = getSaid(HubRoomUtil.roomDescByHubRoomID[leadsTo]);
-        return `to ${ROOM_NAMES[hubKind]}${(said.length > 0) ? `, described as "${said}"` : ""}`;
-    }
     if (SinglePlayerModeConfigMap[leadsTo] != undefined)
         return `to ${ROOM_NAMES.singlePlayer}, where they would be on their own`;
-    return `to ${ROOM_NAMES.players}`;
+    const roomDesc = HubRoomUtil.roomDescByHubRoomID[leadsTo] ?? "";
+    const mark = RoomDescUtil.getMark(roomDesc) ?? RoomDescUtil.getPlateMark(plate);
+    if (mark == undefined && leadsTo == HUB_ROOM_ID_KEYWORD)
+        return "to one of the public rooms";
+    const said = getSaid(roomDesc);
+    return `to ${ROOM_NAMES[mark ?? getHubKind(leadsTo) ?? "players"]}`
+        + `${(said.length > 0) ? `, described as "${said}"` : ""}`;
 }
 
 function whereOf(subject: ChatSceneSubject): string
 {
     const across = CHAT_SCENE_NEARNESS.find(({within}) => subject.distance <= within)?.words ?? CHAT_SCENE_FAR;
     const isFloor = subject.objectType == "Place" && subject.place == "floor";
-    return (subject.floors == 0 || isFloor) ? across : `${across}, on the floor ${subject.floors > 0 ? "above" : "below"}`;
+    if (subject.floors != 0 && !isFloor)
+        return `${across}, on the floor ${subject.floors > 0 ? "above" : "below"}`;
+    // (It has turned to whoever speaks to it.)
+    return (subject.tie == "speaker") ? `in front of you, ${across}` : across;
 }
 
 export default ChatSceneWordsUtil;

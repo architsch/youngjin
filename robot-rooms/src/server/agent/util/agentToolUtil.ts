@@ -460,8 +460,8 @@ function getSpeech(obj: AddObjectSignal): string | undefined
 }
 
 // Whether a guide or a pet in the room heard a line, or one of each, which an agent can't otherwise tell from one slow
-// to answer, and why none did, where facing one would have made it hear, or facing it more directly than another player
-// (see FacedPlayerUtil).
+// to answer, and why none did, where facing one would have made it hear: but not of a line said to another player in
+// front of it (see FacedPlayerUtil), unless it calls a pet by its name.
 function describeHearing(ctx: AgentUserContext, room: Room, me: AddObjectSignal, text: string): object
 {
     if (text.trim().length == 0)
@@ -481,13 +481,8 @@ function describeHearing(ctx: AgentUserContext, room: Room, me: AddObjectSignal,
     const unfaced = PetListenerUtil.findUnfaced(room, text.trim(), myPos, Vector3DUtil.scale(me.transform.dir, -1),
         ctx.viewDegrees);
     const calledUnfaced = unfaced != undefined && PetBehaviorUtil.mentions(text, unfaced.name);
-    const faced = FacedPlayerUtil.find(room.objectById, me.objectId);
-    if (faced != undefined && !calledUnfaced)
-    {
-        return (guides.length == 0) ? {}
-            : {note: `Your line is for ${faced.sourceUserName}, right in front of you: a guide takes it for its own only `
-                + `if you face it more directly.`};
-    }
+    if (!calledUnfaced && FacedPlayerUtil.find(room.objectById, me.objectId) != undefined)
+        return {};
     if (unfaced != undefined)
     {
         return {note: `${unfaced.name} didn't hear you: a pet hears only someone who faces it, no more than `

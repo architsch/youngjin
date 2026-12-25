@@ -143,6 +143,11 @@
    "name": "FACING_STEP",
    "dirs": ["down"],
    "why": "A pet's facing is one character of what it shows (PetShownStateUtil), which holds a whole turn only in steps no finer than it has values for."
+  },
+  {
+   "name": "MAX_COOKIE_LENGTH",
+   "dirs": ["up"],
+   "why": "A browser drops, without a word, a cookie of more than about 4 KB, its name and attributes included (see SaidLinesCookieUtil)."
   }
  ]
 }

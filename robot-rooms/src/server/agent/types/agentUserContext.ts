@@ -1,6 +1,7 @@
 import User from "../../../shared/user/types/user";
 import EncodableData from "../../../shared/networking/types/encodableData";
 import { Inventory } from "../../../shared/inventory/types/inventory";
+import ChatTalk from "../../../shared/object/types/chatTalk";
 import { VIEW_DEGREES } from "../../../shared/object/util/npcFacingUtil";
 import HomeRent from "../../object/types/homeRent";
 import UserContext from "../../sockets/types/userContext";
@@ -9,6 +10,7 @@ import SocketSignalQueue from "../../sockets/types/socketSignalQueue";
 import { AGENT_PRESENCE_IDLE_TIMEOUT_MS } from "../../system/serverConstants";
 import AgentInbox from "./agentInbox";
 import AgentMotion from "./agentMotion";
+import SaidLine from "./saidLine";
 
 // An AI agent carried by its requests to the MCP endpoint rather than by a socket. It stays connected while
 // the requests keep coming (see AgentPresenceUtil), and reads the live room rather than a queue of signals.
@@ -25,6 +27,8 @@ export default class AgentUserContext implements UserContext
     signalThrottleTimestamps: {[signalType: string]: number} = {};
     lastActedAt: number = Date.now();
     viewDegrees: number = VIEW_DEGREES;
+    saidLines: SaidLine[] = [];
+    chatTalk: ChatTalk | undefined = undefined;
     readonly inbox: AgentInbox;
     // Its key's hash, by which its requests are known while it is present (see AgentPresenceUtil.findByKey), and which
     // a new key replaces at once (see AgentAccountUtil.replaceKey).

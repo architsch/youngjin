@@ -1,6 +1,7 @@
 import NumUtil from "../../math/util/numUtil";
 import StringUtil from "../../math/util/stringUtil";
 import AddObjectSignal from "../types/addObjectSignal";
+import { ChatTaskKindEnumMap } from "../types/chatTaskKind";
 import { ObjectMetadataKeyEnumMap } from "../types/objectMetadataKey";
 import { PetActionEnumMap } from "../types/petAction";
 import { FaceExpressionEnumMap } from "../types/faceExpression";
@@ -14,7 +15,7 @@ export const PET_BATTERY_LEVELS = 3;
 export const PET_RUST_LEVELS = 10;
 
 // Character positions in the stored string, one base-94 character each (see StringUtil), ahead of the target's id, which
-// is the rest. Never reorder: a setting added later goes into the head's spare characters.
+// is the rest. Never reorder: none of the head's characters is spare.
 const ACTION_CHAR_INDEX = 0;
 const EXPRESSION_CHAR_INDEX = 1;
 const FLAGS_CHAR_INDEX = 2;
@@ -27,9 +28,8 @@ const FACING_CHAR_INDEX = 8;
 // A chat's place past what one character holds, its place being told in two (see PetShownState.topic).
 const TOPIC_HIGH_CHAR_INDEX = 9;
 const UPSET_CHAR_INDEX = 10;
-// (11 is spare.)
+const TASK_CHAR_INDEX = 11;
 const HEAD_LENGTH = 12;
-const SPARE_CHAR = StringUtil.convertRawNumberToVisibleASCII(0);
 const MAX_RAW = 93;
 const SLEEPY_FLAG = 1;
 const POWERLESS_FLAG = 2;
@@ -43,6 +43,7 @@ const actions = Object.values(PetActionEnumMap);
 const expressions = Object.values(FaceExpressionEnumMap);
 const tones = Object.values(PetSpeechToneEnumMap);
 const upsets = Object.values(PetUpsetEnumMap);
+const tasks = Object.values(ChatTaskKindEnumMap);
 
 // Encodes and decodes what a pet shows of itself (see PetShownState). Decoding is total, so any string is a value: by
 // default a pet standing idle, its face level, charged and without rust. Only whoever plays the pet writes it.
@@ -58,6 +59,7 @@ const PetShownStateUtil =
         const tone = flags >> TONE_SHIFT;
         const facing = read(FACING_CHAR_INDEX);
         const upset = read(UPSET_CHAR_INDEX);
+        const task = read(TASK_CHAR_INDEX);
         return {
             action: actions.includes(action) ? action : PetActionEnumMap.Idle,
             expression: expressions.includes(expression) ? expression : FaceExpressionEnumMap.Neutral,
@@ -73,13 +75,14 @@ const PetShownStateUtil =
             facing: (facing == 0) ? undefined : (facing - 1) * FACING_STEP,
             targetId: str.slice(HEAD_LENGTH, HEAD_LENGTH + MAX_TARGET_ID_LENGTH),
             upset: upsets.includes(upset) ? upset : PetUpsetEnumMap.None,
+            task: tasks.includes(task) ? task : 0,
         };
     },
     encode: (state: PetShownState): string =>
     {
         const write = (value: number, most: number = MAX_RAW) => StringUtil.convertRawNumberToVisibleASCII(
             Number.isFinite(value) ? Math.round(NumUtil.clampInRange(value, 0, most)) : 0);
-        const chars: string[] = new Array(HEAD_LENGTH).fill(SPARE_CHAR);
+        const chars: string[] = [];
         chars[ACTION_CHAR_INDEX] = write(actions.includes(state.action) ? state.action : PetActionEnumMap.Idle);
         chars[EXPRESSION_CHAR_INDEX] = write(expressions.includes(state.expression) ? state.expression
             : FaceExpressionEnumMap.Neutral);
@@ -96,6 +99,7 @@ const PetShownStateUtil =
         chars[FACING_CHAR_INDEX] = write((state.facing == undefined || !Number.isFinite(state.facing)) ? 0
             : 1 + Math.round((((state.facing % 360) + 360) % 360) / FACING_STEP) % (360 / FACING_STEP));
         chars[UPSET_CHAR_INDEX] = write(upsets.includes(state.upset) ? state.upset : PetUpsetEnumMap.None);
+        chars[TASK_CHAR_INDEX] = write(tasks.includes(state.task) ? state.task : 0);
         return chars.join("") + state.targetId.slice(0, MAX_TARGET_ID_LENGTH);
     },
     canonicalize: (str: string): string =>

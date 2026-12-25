@@ -1,6 +1,8 @@
 import User from "../../../shared/user/types/user";
 import EncodableData from "../../../shared/networking/types/encodableData";
 import { Inventory } from "../../../shared/inventory/types/inventory";
+import ChatTalk from "../../../shared/object/types/chatTalk";
+import SaidLine from "../../agent/types/saidLine";
 import HomeRent from "../../object/types/homeRent";
 import UserJoinHints from "./userJoinHints";
 
@@ -33,6 +35,10 @@ export default interface UserContext
     // How far to each side of the way they face they see, in degrees: what their page last told (see UserViewSignal), or
     // VIEW_DEGREES for an agent, which has none.
     viewDegrees: number;
+    // What they have said lately (see SaidLinesUtil), on connecting what their browser has kept of it (see
+    // SaidLinesCookieUtil), and the helper and the pet they are talking with, if any (see ChatTalkUtil).
+    saidLines: SaidLine[];
+    chatTalk: ChatTalk | undefined;
 
     addPendingSignalToUser(signalType: string, signalData: EncodableData): void;
     // A change the user made, which their own client has applied already (see SocketRoomContext.multicastSignalFromUser):

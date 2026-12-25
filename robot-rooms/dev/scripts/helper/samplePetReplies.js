@@ -10,7 +10,7 @@
 //   node dev/scripts/helper/samplePetReplies.js [--pet=grumpy] [--line="do you like me?"]... [--stranger] [--guest]
 //       [--room] [--amid=fight] [--do] [--memory] [--in=hub] [--then=mainHub]... [--desc="A maze"] [--hubDoor=far]
 //       [--mazeDesc="A maze"] [--secondFloor] [--home] [--general="Likes trains"]... [--own="Was rude to me"]...
-//       [--told] [--raw]
+//       [--said="I lost my hat"]... [--said="Bob|nice hat"]... [--facing=Bob] [--told] [--raw]
 //
 // Each --line replaces the default lines; each pet hears them in turn, as one conversation, from its own human, or from
 // someone else: with --stranger a member, with --guest a guest, whom the game has named. With --room each is a pet the
@@ -24,12 +24,13 @@
 // as in sampleHelperReplies.js. Each --then names
 // the kind of another room the two go on to, where it hears the same lines again in the same talk, as a pet goes along
 // with its human. Each --general and --own is a line remembered of the speaker beforehand, by every pet and helper or by
-// this pet. --told prints what the first reply in each room was told of the speaker and the room, and --raw what the
-// model wrote for each reply, before it was read into its parts.
+// this pet; each --said is one they said a little before the talk, and --facing the player before them as they speak, as in
+// sampleHelperReplies.js. --told prints what the first reply in each room was told of the speaker and the room, and --raw
+// what the model wrote for each reply, before it was read into its parts.
 
 const { loadSecrets } = require("../lib/secrets");
-const { load, standIn, makeScene, roomKindOf, roomDescOf, mazeDescOf, hubDoorOf, watchModel, printTold, printRaw,
-    printParts, printRemembered } = require("./lib/chatSample");
+const { load, standIn, makeScene, roomKindOf, roomDescOf, mazeDescOf, hubDoorOf, beginSaid, hearLine, watchModel,
+    printTold, printRaw, printParts, printRemembered } = require("./lib/chatSample");
 
 const DEFAULT_LINES = [
     "hello!",
@@ -127,7 +128,7 @@ export { PetUpsetEnumMap } from "./src/shared/object/types/petUpset";`);
         const entries = makeScene(m, {room, hubDoor: hubDoorOf(roomArgs, room), mazeDesc: mazeDescOf(args), onSecondFloor,
             hasHome});
         return {entries, setting: {room, roomDesc: roomDescOf(m, roomArgs, room), onSecondFloor,
-            around: entries.map(entry => entry.subject), keepsPost: false, staysInRoom: keptByRoom,
+            around: entries.map(entry => entry.subject), keepsPost: false, climbs: true, staysInRoom: keptByRoom,
             goesWithAnother: !keptByRoom && speaker != OWNER, asker: m.ChatVisitorUtil.getAsker(speaker.userID)}};
     });
     const petTypeIndex = m.ObjectTypeConfigMap.getIndexByType(keptByRoom ? "ServerPet" : "Pet");
@@ -175,6 +176,7 @@ export { PetUpsetEnumMap } from "./src/shared/object/types/petUpset";`);
             const now = Date.now() + day * DAY_IN_MS;
             m.ChatMemoryUtil.reset();
             m.PetChatUtil.reset();
+            beginSaid(m, args, speaker.userID, rooms[0].setting.room, now);
             if (talks.length > 1)
                 console.log(`\n  -- day ${day + 1}`);
             for (const {entries, setting} of rooms)
@@ -185,12 +187,14 @@ export { PetUpsetEnumMap } from "./src/shared/object/types/petUpset";`);
                 for (const [i, line] of lines.entries())
                 {
                     const memory = await m.ChatMemoryUtil.open(speaker.userID, memoryKey, now, false);
-                    const about = m.ChatSceneWordsUtil.compose(memory.text, setting, doing, true,
+                    const {said, faced} = hearLine(m, args, speaker.userID, {key: memoryKey, name, isPet: true},
+                        setting.room, line, now);
+                    const about = m.ChatSceneWordsUtil.compose(memory.text, said, setting, doing, true,
                         m.PetChatUtil.getBrokeOff(pet));
                     if (i == 0 && args.includes("--told"))
                         printTold(about);
                     const reply = await m.PetChatUtil.reply(pet, needs, speaker, line, about,
-                        m.ChatSceneWordsUtil.nameWhere(setting));
+                        m.ChatSceneWordsUtil.nameWhere(setting) + faced);
                     const shownLength = m.MessageLinkUtil.getVisibleLength(reply?.text ?? "");
                     console.log(`> ${line}\n  (${String(shownLength).padStart(2)}, ${MOOD_FACES[reply?.mood ?? 0]}) `
                         + `${reply?.text ?? "(no reply)"}`);

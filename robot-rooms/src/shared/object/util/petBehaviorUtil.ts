@@ -483,8 +483,8 @@ const PetBehaviorUtil =
         const b: PetBehavior = {
             objectId, ownerUserID, identity, needs: {...needs}, at: {...at}, facing,
             action: A.Idle, actionSince: now, actionUntil: Infinity, targetId: "", dead: false,
-            path: [], speed: WALK_SPEED, pathRevision: 0, pathEnd: undefined, backingOff: false, standFacing: undefined,
-            turning: false, wayFacing: undefined, dropping: false,
+            path: [], speed: WALK_SPEED, pathRevision: 0, facedPace: 1, pathEnd: undefined, backingOff: false,
+            standFacing: undefined, turning: false, wayFacing: undefined, dropping: false,
             progressFrom: {...at}, progressAt: now, stuck: false,
             saying: "", tone: PetSpeechToneEnumMap.Normal, sayingUntil: 0, bubbleUntil: 0, addressee: "",
             expression: FaceExpressionEnumMap.Neutral, mood: 0, moodUntil: 0, feeling: undefined, startledUntil: 0,
@@ -612,13 +612,14 @@ const PetBehaviorUtil =
     {
         return PET_LEASH_BY_DEPENDENCE[traits.dependence];
     },
-    // How fast it goes along its way now, in world units a second (see PET_POWERLESS_PACE): out of battery, at a speed a
-    // way can be told exactly (see SetObjectPathSignal), which a share of its pace seldom is.
+    // How fast it goes along its way now, in world units a second: slowed (see getPace), at a speed a way can be told
+    // exactly (see SetObjectPathSignal), which a share of its pace seldom is.
     getSpeed: (b: PetBehavior): number =>
     {
-        if (!PetBehaviorUtil.isPowerless(b) || b.enteringUntil > 0)
+        const pace = getPace(b);
+        if (pace == 1 || b.enteringUntil > 0)
             return b.speed;
-        return Math.max(1, Math.round(PET_POWERLESS_PACE * b.speed / PATH_SPEED_STEP)) * PATH_SPEED_STEP;
+        return Math.max(1, Math.round(pace * b.speed / PATH_SPEED_STEP)) * PATH_SPEED_STEP;
     },
     // What it shows the room of itself (see PetShownState).
     getShownState: (b: PetBehavior): PetShownState =>
@@ -638,6 +639,7 @@ const PetBehaviorUtil =
             facing: b.turning ? b.wayFacing : (b.path.length == 0 || b.backingOff) ? b.standFacing : undefined,
             targetId: b.targetId,
             upset: b.dead ? PetUpsetEnumMap.None : b.upset,
+            task: b.task?.kind ?? 0,
         };
     },
     isPowerless: (b: PetBehavior): boolean =>
@@ -3670,6 +3672,15 @@ function aim(b: PetBehavior): void
     b.turning = Math.abs(NpcFacingUtil.getTurn(b.facing, b.wayFacing)) > PET_MAX_DEGREES_OFF_WAY;
 }
 
+// The share of its pace it goes at: out of battery, PET_POWERLESS_PACE; and else as slowed for whoever faces it (see
+// PetBehavior.facedPace), but not leading someone, who faces it all the way.
+function getPace(b: PetBehavior): number
+{
+    if (PetBehaviorUtil.isPowerless(b))
+        return PET_POWERLESS_PACE;
+    return (b.action == A.Lead) ? 1 : b.facedPace;
+}
+
 // A way it has got nowhere along for a while is given up, and at once one that now leads over an edge (the floor ahead
 // gone, or itself thrown onto another one); and whatever it was on told so (see PetBehavior.stuck).
 function trackProgress(b: PetBehavior, s: PetSurroundings): void
@@ -3681,7 +3692,7 @@ function trackProgress(b: PetBehavior, s: PetSurroundings): void
         b.progressFrom = {...b.at};
         b.progressAt = s.now;
     }
-    const patience = STUCK_MS / (PetBehaviorUtil.isPowerless(b) ? PET_POWERLESS_PACE : 1);
+    const patience = STUCK_MS / getPace(b);
     if ((gotOn || s.now - b.progressAt < patience) && !PetBodyUtil.leadsOverEdge(s.voxels, b.at, b.path))
         return;
     setPath(b, [], b.speed);

@@ -5,7 +5,9 @@ import ChatSentMessage from "./chatSentMessage";
 import ClientObjectManager from "../../../../object/clientObjectManager";
 import PeriodicTransformEmitter from "../../../../object/components/periodicTransformEmitter";
 import SpeechBubble from "../../../../object/components/speechBubble";
+import SocketsClient from "../../../../networking/client/socketsClient";
 import { ObjectMetadataKeyEnumMap } from "../../../../../shared/object/types/objectMetadataKey";
+import SetObjectMetadataSignal from "../../../../../shared/object/types/setObjectMetadataSignal";
 import { chatLineObservable, clientFeatureFlagsObservable, gameModeObservable, roomChangedObservable,
     singlePlayerChatLineObservable } from "../../../../system/clientObservables";
 import GameMode from "../../../../system/types/gameMode";
@@ -160,8 +162,9 @@ export default function Chat({hide}: Props)
 }
 
 // Sets the player's SentMessage ("" clears it). Multiplayer persists it via the server echo, and shows the helper that
-// will hear it thinking at once; single-player sets it locally, which drives the bubble and step conditions, and is told
-// to the room's helpers. Without telling the server, multiplayer shows it here alone.
+// will hear it thinking at once; single-player sets it locally, which drives the bubble and step conditions, and tells it
+// to the room's helpers, and to the server, which only notes it (see SaidLinesUtil). Without telling the server,
+// multiplayer shows it here alone.
 function setMyPlayerSentMessage(player: GameObject, message: string, tellServer: boolean = true)
 {
     const room = App.getCurrentRoom();
@@ -170,7 +173,11 @@ function setMyPlayerSentMessage(player: GameObject, message: string, tellServer:
         ClientObjectManager.setObjectMetadata(player.params.objectId,
             ObjectMetadataKeyEnumMap.SentMessage, message, false);
         if (message.length > 0)
+        {
+            SocketsClient.emitSetObjectMetadataSignal(new SetObjectMetadataSignal(room.id, player.params.objectId,
+                ObjectMetadataKeyEnumMap.SentMessage, message));
             singlePlayerChatLineObservable.set(message);
+        }
     }
     else
     {

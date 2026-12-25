@@ -11,6 +11,10 @@ export const WAITING_VIEW_SLACK = 15;
 // One this little farther off the way someone faces than the one most in front of them is as good as faced too, and the
 // nearest of those is the one they face (see findFaced): one just behind another in view isn't.
 export const FACING_TIE_DEGREES = 10;
+// The middle of someone's view reaches this share of the way from its center to either side. One they are talking with
+// goes on answering them while it shows there, whoever else is in front of them (see ChatTalkUtil), and their view turns
+// to an answer that comes from outside it (see PlayerAnswerTurn).
+export const VIEW_MIDDLE_SHARE = 0.5;
 
 // An NPC's Facing: which way across the floor a helper faces as the server plays it (see HelperAgentUtil), shown to its
 // room and never kept. Whole degrees clockwise from north (-z, toward row 0) as seen from above. Decoding is total (a
@@ -55,6 +59,16 @@ const NpcFacingUtil =
             return 0;
         return Math.abs(NpcFacingUtil.getTurn(NpcFacingUtil.getDegrees(facing),
             NpcFacingUtil.getDegrees({x: to.x - from.x, y: 0, z: to.z - from.z})));
+    },
+    // How many degrees to each side of the way someone faces the middle of their view reaches (see VIEW_MIDDLE_SHARE), by
+    // how many the whole of it does; and whether a point is within that.
+    getMiddleDegrees: (viewDegrees: number): number =>
+    {
+        return Math.atan(VIEW_MIDDLE_SHARE * Math.tan(viewDegrees * Math.PI / 180)) * 180 / Math.PI;
+    },
+    isCentered: (from: Vec3, facing: Vec3, to: Vec3, viewDegrees: number): boolean =>
+    {
+        return NpcFacingUtil.getDegreesOff(from, facing, to) <= NpcFacingUtil.getMiddleDegrees(viewDegrees);
     },
     // Of those someone has before them, each so wide to either side of its middle, the ones they face: the most directly
     // faced and any as good as that (see FACING_TIE_DEGREES), the one they face first: one that stood waiting on them as

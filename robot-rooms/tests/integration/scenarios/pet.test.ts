@@ -39,6 +39,7 @@ import PetCheatUtil, { PET_CHEAT_APART, PET_CHEAT_FARTHEST,
     PET_CHEAT_NEAREST } from "../../../src/server/object/util/petCheatUtil";
 import AddObjectSignal from "../../../src/shared/object/types/addObjectSignal";
 import { CannonPhaseEnumMap } from "../../../src/shared/object/types/cannonPhase";
+import { ChatTaskKindEnumMap } from "../../../src/shared/object/types/chatTaskKind";
 import InjectPetSignal from "../../../src/shared/object/types/injectPetSignal";
 import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
 import ObjectTransform from "../../../src/shared/object/types/objectTransform";
@@ -414,6 +415,7 @@ describe("what a pet shows of itself, and how it is", () => {
             {nil: undefined}),
         targetId: fc.constantFrom("", "petAAAA2", "@17"),
         upset: fc.constantFrom(...Object.values(PetUpsetEnumMap)),
+        task: fc.constantFrom(0, ...Object.values(ChatTaskKindEnumMap)),
     });
     const levelArb = fc.integer({min: 0, max: 1000}).map(n => n / 1000);
 

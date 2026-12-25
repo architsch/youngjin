@@ -27,9 +27,9 @@ export const MAX_OBJECT_ID_LENGTH = 64;
 export const MAX_OBJECT_TYPE_LENGTH = 16;
 export const MAX_PICTURE_LENGTH = 32;
 export const MAX_COLOR_INDEX = 93;
-// What is in a helper's room, as ChatSceneUtil lists it at most: things, homes, doors, whoever may move within its reach
-// and beyond it, and a place of each kind.
-const MAX_SCENE = CHAT_SCENE_MAX_THINGS + CHAT_SCENE_MAX_HOMES + CHAT_SCENE_MAX_DOORS + CHAT_SCENE_MAX_MOVERS
+// What is in a helper's room, as ChatSceneUtil lists it at most: whoever it answers, things, homes, doors, whoever else
+// may move within its reach and beyond it, and a place of each kind.
+const MAX_SCENE = 1 + CHAT_SCENE_MAX_THINGS + CHAT_SCENE_MAX_HOMES + CHAT_SCENE_MAX_DOORS + CHAT_SCENE_MAX_MOVERS
     + CHAT_SCENE_MAX_MOVERS_ELSEWHERE + CHAT_PLACE_KINDS.length;
 const TASK_KINDS = Object.values(ChatTaskKindEnumMap);
 // An NPC's look and its BehaviorPrefs, its description with them, as long as its metadata holds them.

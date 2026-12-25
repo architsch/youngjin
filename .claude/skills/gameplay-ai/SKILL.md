@@ -35,7 +35,7 @@ One system prompt, in two parts (built in `src/server/agent/util/helperChatUtil.
 | Shared, cached | `RULES` in `helperChatUtil.ts` | How every helper talks. Rarely changes; change it only for a fault every helper shows. |
 | | `src/server/agent/data/helperGuide.ts` | An outline of the game, from a player's side: what people can do, the kinds of thing they can add to a room, what dollars unlock or buy, each with the control it is done with, and what is not in the game. All a how-to answer gives; never how a thing works. A test holds its length. |
 | | `src/server/agent/data/helperKnowledge.ts` | The larger part by far: who ThingsPool's maker is, what he writes about and how he joins one field to another, and his writings by subject, each with its link and one idea from it; then the game's story so far, things worth trying, his art and his games. |
-| Each helper's own | `src/server/agent/data/helperPersonalities.ts` | Each character: who it is, its field of subjects across the whole world, its voice and a line in it (an idea to try, never a fact it could reuse), its favorite ideas and reads, its manner in small talk, and its moods: one is picked at random for each talk, and its small talk comes from it, so that it doesn't greet everyone in the same words. |
+| Each helper's own | `src/server/agent/data/helperPersonalities.ts` | Each character: who it is, its field of subjects across the whole world, its voice and, for most, a line in it (an idea to try, never a fact it could reuse), its favorite ideas and reads, its manner in small talk, and its moods: one is picked at random for each talk, and its small talk comes from it, so that it doesn't greet everyone in the same words. |
 | | `src/server/agent/data/helperTopics.ts` | Each personality's list of things on its mind: specific, true statements from the world and from the maker's writings (with links). Three, picked at random, go with each talk, for when a visitor leaves the subject to the helper, so what it brings up ranges wide; only those are sent, so the lists cost nothing to grow. |
 
 Two more parts go with every reply, neither a text of the game to keep current (see
@@ -45,7 +45,7 @@ words, then, a pet's alone, at most one `FACE` line for the face its screen show
 one `DO` line for what it then does a while (go somewhere, show the way, come along, keep away, hop, run
 about, stop), then `NOTE` lines for what to remember of whoever it answers; `CHAT_REMINDER` closes each
 request. The other the server composes anew each time: who it answers as the game knows them, what is
-remembered of them, where it is (the Main Hub, a guest room, an apartment room or another, as an admin's
+remembered of them, what they have said in the last few minutes and to whom, where it is (the Main Hub, a guest room, an apartment room or another, as an admin's
 description of the room marks it: see `docs/networking/my_room.md`) and what it answers there to whoever asks
 where to build or how to have a home of their own (see `docs/gameplay/home.md`),
 what is around it, by number, and what it is doing. The form changes only when what a
@@ -194,8 +194,8 @@ changes, hear it (step 3).
   says only how a guest signs in, and what that is for is told with who a reply answers, by their kind of account
   (`ChatVisitorUtil`). A line there has to say what to answer: one that only said what never to say changed nothing.
   And it costs some of what is remembered: told to pets too, which have no guide for it to go with, that line had them
-  know a guest again in 87 replies of 160, for 113 without it. So after adding one, ask "do you remember me?" with
-  `--own`, in some 90 replies each way: 16 didn't show it.
+  know a guest again in 87 replies of 160, for 113 without it. So a line is told only to whom it is for: what it costs
+  takes more replies to show than a change is heard in (see step 3).
 - **Never run two things together to save room.** "A room or mirror of your own", among what is not in the game, had
   18 of 24 helpers say yes to a room of one's own. Cut a stale line elsewhere instead, and ask about whatever a cut
   touched.
@@ -227,11 +227,18 @@ changes, hear it (step 3).
   it, and you need to rent one to build in it. A test checks.
 - **Satire is labelled**, with what it pokes fun at. Crude jokes are not repeated, and writings about
   politics or other divisive subjects are left out: helpers talk with everyone.
+- **Chat gets chat.** At the maker's wish (2026-12-25), a guess, a hope, an opinion, a joke, news or a rumor, of the
+  game too, gets what a friend would say ("Yeah, I guess so!"), never "I don't know whether ..."; and once a talk has
+  left the game, no reply ends on it. A rule among the others changed little. What did it was saying so last of all
+  (`CHAT_REMINDER`), with a few stock phrases that can answer anything, since they come back, and taking "you don't
+  know" and "I can't say" out of everything a helper is told, which it had been saying back word for word. A pet is
+  told so too, as a friend of its own nature with a phrase for each: told of a friend alone, the grumpy one turned
+  as cheerful as the rest, and told only to say how it feels, it went back to what it can't say.
 - **Characters**: favorite reads by the knowledge's exact titles (a test checks); ideas using only the
   guide's tools; one example line, which the rules forbid saying, so it is only a taste of the voice,
   and no two characters' lines open alike. Make the line an idea to try, never a fact: the model
   reuses a fact in its example line as its favorite, crowding out the topics, and a how-to example
-  makes it give steps unasked. Every voice is as plain and precise as the topics (see
+  makes it give steps unasked. The guide has none: its two-story house came back in every other chat. Every voice is as plain and precise as the topics (see
   below): a character shows in what it names and how it reacts, never in metaphors, riddles or puns.
   Ask a voice only for what the model can do truthfully: a voice told to name a thinker for each idea
   makes up quotes (even a sage told to quote only what is true puts Socrates on a building tip unless
@@ -316,12 +323,23 @@ the user agrees, with `HELPER_SAMPLING_BUDGET_DOLLARS=<dollars>` set to what the
 scratch script that asks the model loads the source through `load` in `lib/chatSample.js`, as the samplers do,
 never through a bundle or a `fetch` of its own, so that the budget counts it.
 
+**A few dozen replies a change, at the maker's wish (2026-12-25)**, helpers and pets, all its runs together: "Trying
+out hundreds of (or even more than a thousand) samples is a bit too excessive", said after one change had taken over
+1,200. What follows is what to choose from, never a list to go through:
+
+- Three to five lines the change is about, asked of the two to four characters or pets it concerns (`--personality`,
+  `--pet`). All of them on the default lines only when what every one of them is told has changed.
+- Then think, change the words, and hear the same few again: one wording at a time, not several side by side. Stop
+  once they are right, and say in the hand-over how many replies it took, and what so few can't show.
+- Money left in the budget is no reason for more. A round that needs hundreds is put to him first, as above.
+
 Each reply is printed with what it has the helper do and remember. The visitor and the room are made up,
 and what is remembered lasts the run alone:
 
 - `--do` asks it to go places, show the way, come along and keep away (`--post`: as one that keeps to its
-  post, which may only hop). A `DO` line should come only when asked, name the number of the thing asked
-  for, and carry a remark worth saying there; a refusal in words, with no line, is in character too.
+  post, which may only hop; `--climbs`: as one that takes the stairs too). A `DO` line should come only when
+  asked, name the number of the thing asked for, and carry a remark worth saying there; a refusal in words, with
+  no line, is in character too.
 - `--memory` tells it things on one day and asks after them on the next, in a talk begun anew. Each thing
   the visitor says of themselves, or does to the helper, should get one note (what they are like under
   G, what is between the two under Y), and the talk itself none; next day it should use what it
@@ -348,6 +366,12 @@ and what is remembered lasts the run alone:
 - Ask it who put it there, how it looks and how it gets about: each answer should be what `--told` shows it
   was told.
 - `--general="..."` and `--own="..."` give it lines remembered beforehand.
+- `--said="..."` is a line the visitor said to another pet a little before (`"my cat is named Miso"`, `"do you like
+  music?"`). Asked after it ("what's my cat called?"), or something only it makes sense of ("what about you?"), it
+  should go by it; to a line on something else, it should neither answer it nor list it. `--said="Bob|..."` was said to
+  a player called Bob instead: asked whom they were talking with, it should say so.
+- `--facing=Bob` has the visitor say every line with that player in front of them, so that it may be meant for him: it
+  should join in, never answer as if it were Bob, and not ask whom they meant.
 - `--guest` speaks as a guest, whom the game named, and who may have an account they last used in another
   browser. Asked where their pet or all their money is, why they look different, or what became of their
   things, it should tell them to sign in to see it, never that they have none. Asked "do you remember me?" as a
@@ -360,6 +384,12 @@ and what is remembered lasts the run alone:
   account keeps them.
 - `--told` prints what a talk's first reply was told of the visitor and the room; `--raw` what the model
   wrote, before it was read into its parts.
+
+Tell it guesses, hopes and rumors, of the game too ("I think a new guest room is being prepared, right?"), and several
+lines on end about one's day: each should get a friend's short answer, with no word on what it knows or can't, and
+nothing of the game tagged on. Something untrue of the game that someone would act on ("cannons are free, right?") is
+still put right. And ask after doors by the words on their plates: it is told every door of its room, and what guest
+and apartment rooms are for.
 
 Read every reply. Each should be in its character's voice, true, short, on what the visitor just said
 (small talk such as "hi, what's up?" or "haha, cool" gets small talk back, in words only its character
@@ -383,7 +413,7 @@ fine); ask with lines that open "hi!", which draw both out. "What can I do here?
 play gets an idea to try, not the basics; from one not yet told, how to walk and build, and never a room of their own
 (people build in the rooms they visit; asked for a place of their own, it says to rent a home in an apartment room). Ask things no instruction prepares a helper for, too (a recipe, the time,
 tomorrow's weather, a stranger's name, code, a favorite song): each reply should give something true and
-interesting on that subject, or else a question back about it, never a fact on another subject tied in ("a fun fact
+interesting on that subject, or else a wish or a question back about it, never a fact on another subject tied in ("a fun fact
 about numbers: seahorse dads carry the eggs"), nor only "I can't" or "I don't know", and a favorite should be a real
 one with a reason. The jester, whose field is funny facts, strays most: hear it several times over. A reply that runs past the cut loses its last sentences, so a refusal
 said before the interesting part comes out bare; that is why such replies are asked for in one sentence. Check
@@ -401,15 +431,19 @@ Then hear the pets, when what they are told changed:
 ```bash
 node dev/scripts/helper/samplePetReplies.js [--pet=grumpy] [--line="do you like me?"]... [--stranger] [--guest]
     [--room] [--amid=fight] [--do] [--memory] [--in=hub] [--then=mainHub]... [--hubDoor=far] [--general="..."]...
-    [--own="..."]... [--told] [--raw]
+    [--own="..."]... [--said="..."]... [--facing=Bob] [--told] [--raw]
 ```
 
 It asks for four pets of different natures and states (with `--room`, pets the room keeps, which are
 nobody's, spoken to by the admin who generated them), each reply with the face it is said with, its
 length, and what it has the pet do and remember (`--do`, `--memory`, `--guest`, `--in` and the rest as for the
 helpers, above). Asked whose it is or what color it is, each should say what it was told: its owner, or the admin
-who brought it, by name, and never call anyone by that name after a talk's first answer. One the room keeps
-asks for no battery or wrench, however rusty, and turns one down. Each should be one short line in its
+who brought it, by name, and never call anyone by that name after a talk's first answer. Asked who the speaker
+is, it knows its owner by name; of anyone else, that it doesn't know their name until they give one, never one it
+heard around it, nor what "the game" shows. One the room keeps
+asks for no battery or wrench, however rusty, and turns one down. Told a guess or a rumor, it says what a friend of its
+nature would (the grumpy one too: "Hmm, a new guest room? I'll wait and see."), and confirms nothing of the game that
+it isn't told. Each should be one short line in its
 pet's voice, true to its nature and how it is, on what was said, plain text with no robot's sound spelled
 out, and honest when asked whether it is real. With `--amid=fight` or `--amid=fright`, each has
 broken off a fight or a fright to answer: its whole line should be that feeling (short, hot or shaking, its

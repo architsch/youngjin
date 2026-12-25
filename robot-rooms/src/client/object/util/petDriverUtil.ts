@@ -7,7 +7,7 @@ import type PetGameObject from "../types/gameObject/petGameObject";
 import SocketsClient from "../../networking/client/socketsClient";
 import { cameraModeObservable, cannonBallBounceObservable, cannonBlastObservable, chatLineObservable,
     chatTypingObservable, objectEditObservable, objectPlacedObservable, petInjectedObservable, roomChangedObservable,
-    updateObservable, voxelBlockEditObservable } from "../../system/clientObservables";
+    updateObservable, viewDegreesObservable, voxelBlockEditObservable } from "../../system/clientObservables";
 import Vec3 from "../../../shared/math/types/vec3";
 import EncodableByteString from "../../../shared/networking/types/encodableByteString";
 import ObjectTypeConfigMap from "../../../shared/object/maps/objectTypeConfigMap";
@@ -25,6 +25,7 @@ import RemoveObjectSignal from "../../../shared/object/types/removeObjectSignal"
 import SetObjectMetadataSignal from "../../../shared/object/types/setObjectMetadataSignal";
 import SetObjectPathSignal from "../../../shared/object/types/setObjectPathSignal";
 import { SpeakerActivityEnumMap } from "../../../shared/object/types/speakerActivity";
+import { VIEW_DEGREES } from "../../../shared/object/util/npcFacingUtil";
 import PetBehaviorUtil, { PET_BLAST_FRIGHT, PET_BOUNCE_FRIGHT, PET_GUST_FRIGHT,
     PET_TYPING_WAIT_MS } from "../../../shared/object/util/petBehaviorUtil";
 import PetBodyUtil from "../../../shared/object/util/petBodyUtil";
@@ -439,6 +440,9 @@ function beatPet(room: Room, pet: AddObjectSignal, drive: PetDrive, surroundings
     const b = drive.behavior;
     b.at = PetBodyUtil.getFeet(pet.transform.pos);
     PetListenerUtil.heedTypist(room, pet, b, surroundings.now);
+    // (Only the server is told how wide anyone else's view is.)
+    PetListenerUtil.heedOnlookers(room, pet, b, surroundings.people,
+        userID => (userID == App.getUser().id) ? viewDegreesObservable.peek() : VIEW_DEGREES);
     PetBehaviorUtil.update(b, surroundings, seconds);
     needsByPetId.set(pet.objectId, b.needs);
 

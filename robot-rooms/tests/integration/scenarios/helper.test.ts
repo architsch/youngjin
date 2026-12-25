@@ -34,6 +34,8 @@ import PetChatUtil, { PET_ANSWER_PAUSE_MS } from "../../../src/server/agent/util
 import { CHAT_PROTOCOL } from "../../../src/server/agent/util/chatReplyUtil";
 import { CHAT_MEMORY_GENERAL_KEY } from "../../../src/server/agent/util/chatMemoryUtil";
 import ChatSceneWordsUtil from "../../../src/server/agent/util/chatSceneWordsUtil";
+import { SAID_LINES_TOLD_MS } from "../../../src/server/agent/util/saidLinesUtil";
+import { TALK_KEPT_MS } from "../../../src/shared/object/util/chatTalkUtil";
 import ChatAsker from "../../../src/server/agent/types/chatAsker";
 import { ChatRoomKind } from "../../../src/server/agent/types/chatRoomKind";
 import ChatVisitorUtil from "../../../src/server/agent/util/chatVisitorUtil";
@@ -90,7 +92,9 @@ import NpcFacingUtil from "../../../src/shared/object/util/npcFacingUtil";
 import HoldObjectSignal from "../../../src/shared/object/types/holdObjectSignal";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 import NpcPersonalityMap from "../../../src/shared/object/maps/npcPersonalityMap";
-import HelperBehaviorUtil, { ANSWER_PAUSE_MS, MIN_BUBBLE_MS, TASK_MS } from "../../../src/shared/object/util/helperBehaviorUtil";
+import { FACED_PLAYER_DISTANCE } from "../../../src/shared/object/util/facedPlayerUtil";
+import HelperBehaviorUtil, { ANSWER_PAUSE_MS, HEARING_DISTANCE, MIN_BUBBLE_MS, TASK_MS }
+    from "../../../src/shared/object/util/helperBehaviorUtil";
 import AdminPrefsUtil from "../../../src/shared/object/util/adminPrefsUtil";
 import BehaviorPrefsUtil from "../../../src/shared/object/util/behaviorPrefsUtil";
 import BehaviorPrefs from "../../../src/shared/object/types/behaviorPrefs";
@@ -669,8 +673,10 @@ describe("helpers", () => {
 
     it("greets and answers in the character an admin picked for it, under the rules and guide every helper shares",
         async () => {
-        const mira = standNpc(FIRST_HUB_ID, "Mira", undefined, 0, behaviorPrefs({personality: "jester"}));
-        const bo = standNpc(LATER_HUB_ID, "Bo");
+        // Neither wanders: out of Alice's view, it would greet her and not hear her.
+        const mira = standNpc(FIRST_HUB_ID, "Mira", undefined, 0,
+            behaviorPrefs({personality: "jester", wanderRadius: 0}));
+        const bo = standNpc(LATER_HUB_ID, "Bo", undefined, 0, behaviorPrefs({wanderRadius: 0}));
         await live(1);
         const alice = await joinPerson("Alice");
         await live(8);
@@ -887,6 +893,23 @@ describe("helpers", () => {
         expect(heardBy(claude.requests.at(-1)!.body)).toBe("Cy");
     });
 
+    it.skipIf(FACED_PLAYER_DISTANCE >= HEARING_DISTANCE)("answers a line though another player is more in front of whoever "
+        + "says it, told whom they faced", async () => {
+        await walkIn(await joinPerson("Bob"), 4 + 0.5 * FACED_PLAYER_DISTANCE);
+        const alice = await joinPerson("Alice");
+        await walkIn(alice, 4);
+        const mira = standNpc(FIRST_HUB_ID, "Mira", inFrontOfEntrance(FIRST_HUB_ID, 4 + FACED_PLAYER_DISTANCE), 0,
+            behaviorPrefs({wanderRadius: 0}));
+        await liveUntilQuiet(FIRST_HUB_ID, mira);
+        await turnToward(alice, helperIn(FIRST_HUB_ID, mira).at);
+
+        claude.answers.push("It is a fine hat!");
+        await talk(alice, "nice hat, Bob");
+        await liveUntilSaid(mira, "It is a fine hat!");
+        expect(claude.requests.map(({body}) => body.messages.at(-1).content))
+            .toEqual([expect.stringMatching(/, facing Bob\) nice hat, Bob$/)]);
+    });
+
     it("plays no NPC whose personality isn't played: it neither greets, hears, walks nor turns", async () => {
         const mira = standNpc(FIRST_HUB_ID, "Mira", inFrontOfEntrance(FIRST_HUB_ID, 4), 0,
             behaviorPrefs({personality: "idle"}));
@@ -924,6 +947,23 @@ describe("helpers", () => {
         await harness.joinRoom(alice, FIRST_HUB_ID);
         expect(await answerAlone(alice.user.id, pip, "still here?")).toBe("");
         expect(claude.requests).toHaveLength(1);
+    });
+
+    it("tells a single-player room's helper what was said there before, besides the lines it is asked to answer", async () => {
+        const alice = await joinPerson("Alice");
+        await harness.joinRoom(alice, SANDBOX_SINGLE_PLAYER_MODE);
+        const lines = ["my cat is named Miso", "hi", "what is my cat called?"];
+        for (const line of lines)
+        {
+            const bufferState = EncodingUtil.startEncoding();
+            new SetObjectMetadataSignal(SANDBOX_SINGLE_PLAYER_MODE, "my-player", ObjectMetadataKeyEnumMap.SentMessage, line)
+                .encode(bufferState);
+            await UserSignalDispatchUtil.dispatch(alice.socketUserContext, "setObjectMetadataSignal",
+                EncodingUtil.endEncoding(bufferState));
+        }
+        await answerAlone(alice.user.id, {objectId: "npc", name: "Pip", personality: "guide"}, lines.slice(1).join(" "));
+        const about = aboutIn(claude.requests[0].body);
+        expect(lines.map(line => about.includes(`"${line}"`))).toEqual([true, false, false]);
     });
 
     it("answers through its route only what a browser could ask: a few chat lines, for an NPC by its id and name", async () => {
@@ -1353,7 +1393,8 @@ describe("helpers", () => {
             await harness.joinRoom(alice, SANDBOX_SINGLE_PLAYER_MODE);
             const pip = {objectId: "npc", name: "Pip", personality: "guide"};
             const around: ChatSceneSubject[] = [{objectType: "Place", place: "nook", distance: 5, floors: 0},
-                {objectType: "Label", text: "Welcome", distance: 2, floors: 0}];
+                {objectType: "Label", text: "Welcome", distance: 2, floors: 0},
+                {objectType: "Player", name: "", tie: "speaker", distance: 1, floors: 0}];
 
             claude.write = body => `This way!\nDO LEAD ${numberOf(aboutIn(body), "Welcome")} | Here we are.\n`
                 + "NOTE Y+ Asked the way";
@@ -1415,8 +1456,8 @@ describe("helpers", () => {
             {role: string, content: string}
         {
             const where = ChatSceneWordsUtil.nameWhere({room, roomDesc: "", onSecondFloor, around: [], keepsPost: false,
-                staysInRoom: false, goesWithAnother: false, asker: GUEST});
-            return {role: "user", content: `(${who}, in ${where}) ${text}`};
+                climbs: true, staysInRoom: false, goesWithAnother: false, asker: GUEST});
+            return {role: "user", content: `(${who}, with you in ${where}) ${text}`};
         }
 
         // What a pet's player was told of whoever speaks to it: that they have (""), and then what it answers.
@@ -1459,12 +1500,56 @@ describe("helpers", () => {
             const {body} = claude.requests[0];
             expect(toldIn(body)).toMatch(/Your name is Rex, and your body is [^.]+\. Your owner is Alice\./);
             // Never by name, in what is said to it.
-            expect(body.messages).toEqual([lineTo("someone else", "hello there")]);
+            expect(body.messages).toEqual([lineTo("not your owner", "hello there")]);
             // Without the robot's sound it spelled out, which its voice makes.
             expect(toldOf("petAAAA1")[1]).toEqual({to: alice.user.id, text: "Hello.", mood: 1,
                 speakerObjectId: bobObjectId});
             // Paid for from the helpers' day.
             expect((HelperChatUtil.getUsageToday() as any).replies).toBe(1);
+        });
+
+        it("has the pet someone is talking with go on answering them, though another steps in front of it, until they have "
+            + "been quiet for long", async () => {
+            const alice = await joinPerson("Alice");
+            await walkIn(alice, 4);
+            const petFloor = inFrontOfEntrance(FIRST_HUB_ID, PET_AHEAD);
+            standPet(alice, "petAAAA1", "Rex", petFloor);
+            await turnToward(alice, petFloor);
+            const say = async (text: string) => {
+                await talk(alice, text);
+                await live(PET_ANSWER_SECONDS);
+            };
+
+            await say("hello there");
+            standPet(alice, "petBBBB1", "Dot", inFrontOfEntrance(FIRST_HUB_ID, (4 + PET_AHEAD) / 2));
+            await say("how are you?");
+            await live(Math.ceil(TALK_KEPT_MS / 1000) + 1);
+            await say("anyone here?");
+            expect(claude.requests.map(({body}) => /Your name is (\w+)/.exec(toldIn(body))?.[1])).toEqual(["Rex", "Rex", "Dot"]);
+        });
+
+        it("tells whoever answers someone all they have said in the last few minutes, to whomever", async () => {
+            const alice = await joinPerson("Alice");
+            await walkIn(await joinPerson("Bob"), 4 + 0.5 * FACED_PLAYER_DISTANCE);
+            await walkIn(alice, 4);
+            const petFloor = inFrontOfEntrance(FIRST_HUB_ID, PET_AHEAD);
+            standPet(alice, "petAAAA1", "Rex", petFloor);
+            standNpc(LATER_HUB_ID, "Mira", undefined, 0, behaviorPrefs({wanderRadius: 0}));
+            await talk(alice, "said long ago");
+            await live(Math.ceil(SAID_LINES_TOLD_MS / 1000) + 1);
+            await talk(alice, "what a day");
+            await turnToward(alice, petFloor);
+            await talk(alice, "my cat is named Miso");
+            await live(PET_ANSWER_SECONDS);
+            expect(claude.requests[0].body.messages.at(-1).content).toMatch(/, facing Bob\) my cat is named Miso$/);
+
+            await harness.joinRoom(alice, LATER_HUB_ID);
+            await talk(alice, "Mira, what is my cat called?");
+            await liveUntil(() => claude.requests.length > 1, LONG_WAIT_SECONDS);
+            expect(heardBy(claude.requests[1].body)).toBe("Mira");
+            const said = aboutIn(claude.requests[1].body).split("\n").filter(line => /^- .* to .*: ".*"$/.test(line));
+            expect(said).toEqual([expect.stringMatching(/, they said to nobody in particular: "what a day"$/),
+                expect.stringMatching(/, before they came here, they said to Bob \(another player\) and Rex \(a pet\): "my cat is named Miso"$/)]);
         });
 
         it("has a pet the room keeps answer by itself, turned to whoever spoke to it", async () => {
@@ -1489,6 +1574,36 @@ describe("helpers", () => {
             const state = PetShownStateUtil.getObjectState(room.objectById["petAAAA1"]);
             expect(state.action).toBe(PetActionEnumMap.Chat);
             expect(state.targetId).toBe(playerOf(alice.user.id).objectId);
+        });
+
+        it("tells a pet that it is at what its answer set it about until it is done with that, and no longer", async () => {
+            const alice = await joinPerson("Alice");
+            await walkIn(alice, 4);
+            const room = ServerRoomManager.roomRuntimeMemories[FIRST_HUB_ID].room;
+            const petFloor = inFrontOfEntrance(FIRST_HUB_ID, 6);
+            ServerObjectManager.addObjectAsServer(room, ROOM_KEEPER,
+                petSignal(ROOM_KEEPER, "petAAAA1", "Bolt", petFloor, SERVER_PET_TYPE_INDEX));
+            await live(1);
+            const isHugging = () => PetShownStateUtil.getObjectState(room.objectById["petAAAA1"]).task == K.Hug;
+            const ask = async (text: string) => {
+                // (Out of her view, it wouldn't hear her.)
+                await turnToward(alice, PetBodyUtil.getFeet(room.objectById["petAAAA1"].transform.pos));
+                await talk(alice, text);
+                await live(PET_ANSWER_SECONDS);
+            };
+            const askForHug = async () => {
+                claude.answers.push("+Come here!\nDO HUG\nNOTE none");
+                await ask("can I have a hug?");
+                await liveUntil(isHugging, LONG_WAIT_SECONDS);
+            };
+
+            await askForHug();
+            await liveUntil(() => !isHugging(), LONG_WAIT_SECONDS);
+            await ask("what are you doing?");
+            await askForHug();
+            await ask("what are you doing?");
+            expect(claude.requests.map(({body}) => /^What you are doing now: (\w+)/m.exec(aboutPetIn(body))?.[1]))
+                .toEqual(["nothing", "nothing", "nothing", "hugging"]);
         });
 
         it("reads a pet's line as the sign of its face, then plain words no longer than a bubble", () => {

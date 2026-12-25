@@ -8,27 +8,30 @@
 // environment, or else from Secret Manager, as the dev server gets it (see docs/devOps/local_dev.md):
 //
 //   node dev/scripts/helper/sampleHelperReplies.js [--personality=jester] [--line="how do I build?"]... [--untold]
-//       [--do] [--memory] [--guest] [--post] [--npcDesc="The librarian"] [--in=hub] [--desc="A maze"] [--hubDoor=far]
-//       [--mazeDesc="A maze"] [--secondFloor] [--home] [--general="Likes trains"]... [--own="Was rude to me"]...
-//       [--told] [--raw]
+//       [--do] [--memory] [--guest] [--post] [--climbs] [--npcDesc="The librarian"] [--in=hub] [--desc="A maze"]
+//       [--hubDoor=far] [--mazeDesc="A maze"] [--secondFloor] [--home] [--general="Likes trains"]...
+//       [--own="Was rude to me"]... [--said="I lost my hat"]... [--said="Bob|nice hat"]... [--facing=Bob] [--told] [--raw]
 //
 // Each --line replaces the default lines; each personality hears them in turn, as one conversation. --untold speaks as
 // someone never told how to walk and build (see FTUEElementCodeEnumMap.Basics), as helpers are told of them. --do asks
 // it to go places and keep to people instead, and --memory tells it things on one day and asks after them on the next,
 // in a talk begun anew. --guest speaks as a guest, whom the game has named; --post asks a helper that keeps to its
-// post, and --npcDesc one an admin describes so (see BehaviorPrefs; none by default). --in names the kind of room it
+// post, --climbs one that goes to other floors too, and --npcDesc one an admin describes so (see BehaviorPrefs; by
+// default, one that keeps to its floor and isn't described). --in names the kind of room it
 // stands in (see ChatRoomKind; the Main Hub by default), --desc how an admin describes it (see RoomDescUtil; by
 // default, by the words that mark it as that kind alone), and --hubDoor where the room's door to the Main Hub is: near
 // (within its reach; by default, but in the Main Hub), far or none. The Main Hub has a door to a maze, which nobody has
 // described unless --mazeDesc does, and on the second floor, where --secondFloor has the talk take place, one to a guest
 // room and one to an apartment room. An apartment room has a home for rent and one someone else rents; --home speaks as
-// someone who rents one already. Each --general and --own is a line remembered of the visitor beforehand, by every helper or by this one.
+// someone who rents one already. Each --general and --own is a line remembered of the visitor beforehand, by every helper
+// or by this one, and each --said one they said a little before the talk, to a pet, or to the player named before a "|"
+// (see SaidLinesUtil). --facing has them say every line with that player in front of them (Bob is in the room).
 // --told prints what each talk's first reply was told of itself, the visitor and the room, and --raw what the model
 // wrote for each reply, before it was read into its parts.
 
 const { loadSecrets } = require("../lib/secrets");
-const { load, standIn, makeScene, roomKindOf, roomDescOf, mazeDescOf, hubDoorOf, watchModel, printTold, printRaw,
-    printParts, printRemembered } = require("./lib/chatSample");
+const { load, standIn, makeScene, roomKindOf, roomDescOf, mazeDescOf, hubDoorOf, beginSaid, hearLine, watchModel,
+    printTold, printRaw, printParts, printRemembered } = require("./lib/chatSample");
 
 const DEFAULT_LINES = [
     "hi, what's up?",
@@ -72,7 +75,7 @@ async function main()
     const given = flag => args.filter(arg => arg.startsWith(`--${flag}=`)).map(arg => arg.slice(flag.length + 3));
     const talks = given("line").length > 0 ? [given("line")] : args.includes("--memory") ? MEMORY_LINES
         : [args.includes("--do") ? DO_LINES : DEFAULT_LINES];
-    const speaker = args.includes("--untold") ? "(not yet told how to play)" : "(knows how to play)";
+    const speaker = args.includes("--untold") ? "not yet told how to play" : "knows how to play";
 
     // What each reply was asked with, for the things on the helper's mind, and what the model wrote for it.
     const model = watchModel();
@@ -91,16 +94,18 @@ export { default as NpcObjectTypeConfig } from "./src/shared/object/types/object
         userType: isGuest ? m.UserTypeEnumMap.Guest : m.UserTypeEnumMap.Member}});
     const room = roomKindOf(m, args);
     const keepsPost = args.includes("--post");
+    const climbs = args.includes("--climbs");
     const roomDesc = roomDescOf(m, args, room);
     const onSecondFloor = args.includes("--secondFloor");
-    const entries = makeScene(m, {room, hubDoor: hubDoorOf(args, room), stays: keepsPost, mazeDesc: mazeDescOf(args),
-        onSecondFloor, hasHome});
+    const entries = makeScene(m, {room, hubDoor: hubDoorOf(args, room), stays: keepsPost, climbs,
+        mazeDesc: mazeDescOf(args), onSecondFloor, hasHome});
     // A made-up NPC an admin put there, as its metadata would have it.
     const composer = m.NpcObjectTypeConfig.components.spawnedByAny.instancedMeshComposer;
     const look = m.CompositionMetadataUtil.encode(composer.codecType, composer.codecVersion,
         m.NpcCompositionCodec.getRandomComposition(7, {x: 1, y: 1, z: 1}).params);
     const self = m.HelperSelfWordsUtil.describe("Youngjin", m.PlayerLookUtil.describeStoredInWords(look),
-        {...m.BehaviorPrefsUtil.decode(""), wanderRadius: keepsPost ? 0 : 3, description: given("npcDesc")[0] ?? ""});
+        {...m.BehaviorPrefsUtil.decode(""), wanderRadius: keepsPost ? 0 : 3, canClimb: climbs,
+            description: given("npcDesc")[0] ?? ""});
     const personalities = m.NpcPersonalityMap.getEntries().map(entry => entry.id)
         .filter(id => m.NpcPersonalityMap.isPlayed(id) && (chosen == undefined || id == chosen));
     for (const personality of personalities)
@@ -117,17 +122,20 @@ export { default as NpcObjectTypeConfig } from "./src/shared/object/types/object
             // Each talk on a day of its own, begun anew, with what is remembered read from the row again.
             const now = Date.now() + day * DAY_IN_MS;
             m.ChatMemoryUtil.reset();
+            beginSaid(m, args, VISITOR_ID, room, now);
             let doing = undefined;
             if (talks.length > 1)
                 console.log(`\n  -- day ${day + 1}`);
             for (const [i, line] of lines.entries())
             {
                 const memory = await m.ChatMemoryUtil.open(VISITOR_ID, helper.key, now, true);
-                const about = m.ChatSceneWordsUtil.compose(memory.text, {room, roomDesc, onSecondFloor,
-                    around: entries.map(entry => entry.subject), keepsPost, staysInRoom: true, goesWithAnother: false,
-                    asker: m.ChatVisitorUtil.getAsker(VISITOR_ID)}, doing, true);
+                const {said, faced} = hearLine(m, args, VISITOR_ID, {key: helper.key, name: helper.name, isPet: false}, room,
+                    line, now);
+                const about = m.ChatSceneWordsUtil.compose(memory.text, said, {room, roomDesc, onSecondFloor,
+                    around: entries.map(entry => entry.subject), keepsPost, climbs, staysInRoom: true,
+                    goesWithAnother: false, asker: m.ChatVisitorUtil.getAsker(VISITOR_ID)}, doing, true);
                 const reply = await m.HelperChatUtil.reply(helper, `${VISITOR_ID}-${personality}-${day}`,
-                    `${speaker} ${line}`, about, (isGuest ? GUEST : MEMBER).userName);
+                    `(${speaker}${faced}) ${line}`, about, (isGuest ? GUEST : MEMBER).userName);
                 if (i == 0)
                 {
                     const identity = model.asked?.system.map(block => block.text)

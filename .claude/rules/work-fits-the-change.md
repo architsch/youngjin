@@ -70,7 +70,8 @@ Each once, when the change is whole. While it is being written, only the test fi
   a chance is what the change is about.
 - **More looks**: a second story, other screen sizes (a phone's, upright and sideways, only for a new popup
   or overlay), a rig built anew where one that exists would show it.
-- **More replies from the model** than the few the change is about: each is paid for.
+- **More replies from the model** than the few the change is about, a few dozen at most with all its runs together
+  (the maker's wish, 2026-12-25): each is paid for.
 - **Agents or workflows** to check, review or verify a change.
 - **More tests, or finer ones,** than [`tests-stay-small.md`](tests-stay-small.md) gives a change.
 

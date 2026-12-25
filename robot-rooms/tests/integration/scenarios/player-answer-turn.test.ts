@@ -26,12 +26,12 @@ vi.mock("../../../src/client/networking/client/socketsClient", () => ({ default:
 import * as THREE from "three";
 import GraphicsManager from "../../../src/client/graphics/graphicsManager";
 import ClientObjectManager from "../../../src/client/object/clientObjectManager";
-import PlayerAnswerTurn, { ANSWER_AWAITED_MS, ANSWER_CENTERED_WITHIN, ANSWER_TURN_MAX_SECONDS,
+import PlayerAnswerTurn, { ANSWER_AWAITED_MS, ANSWER_TURN_MAX_SECONDS,
     ANSWER_TURNED_WITHIN } from "../../../src/client/object/components/helpers/player/playerAnswerTurn";
 import GameObject from "../../../src/client/object/types/gameObject/gameObject";
 import { answerShownObservable, cameraModeObservable, chatLineObservable, chatTypingObservable,
     singlePlayerChatLineObservable, viewDegreesObservable } from "../../../src/client/system/clientObservables";
-import { WAITING_VIEW_SLACK } from "../../../src/shared/object/util/npcFacingUtil";
+import { VIEW_MIDDLE_SHARE, WAITING_VIEW_SLACK } from "../../../src/shared/object/util/npcFacingUtil";
 
 const FRAME = 1 / 60;
 const ANSWERER = "an-answerer";
@@ -40,7 +40,7 @@ const DISTANCE = 4;
 // How far to each side the camera shows, in degrees.
 const VIEW = 30;
 // Where whoever answers shows at the side of the view: halfway from the middle part of it to its edge.
-const ASIDE = (1 + ANSWER_CENTERED_WITHIN) / 2;
+const ASIDE = (1 + VIEW_MIDDLE_SHARE) / 2;
 
 let player: GameObject;
 // Whoever may answer, by object id.

@@ -94,8 +94,8 @@ function around(voxels: Voxel[], peopleFeet: Vec3[] = [], others: HelperBehavior
 {
     const people = () => peopleFeet.map(feet => ({x: feet.x, y: feet.y + 0.5 * PLAYER_HEIGHT, z: feet.z}));
     return {voxels, objectById: Object.fromEntries(objects.map(obj => [obj.objectId, obj])), getPeople: people,
-        getPerson: () => undefined, getOtherHelpers: () => others, hasLinesWaiting: () => false, isHeld: () => false,
-        showAt: () => {}, showFacing: () => {}, showSaying: () => {}, showThinking: () => {}};
+        getPerson: () => undefined, getOnlookers: () => [], getOtherHelpers: () => others, hasLinesWaiting: () => false,
+        isHeld: () => false, showAt: () => {}, showFacing: () => {}, showSaying: () => {}, showThinking: () => {}};
 }
 
 // A helper away from home, which it heads back to at once.
@@ -315,7 +315,7 @@ describe.skipIf(FACED_PLAYER_DISTANCE - 0.1 < PLAYER_RADIUS_XZ || FACED_PLAYER_D
     });
 });
 
-describe("whom a line is for, of a helper, a pet and a player before whoever says it", () => {
+describe("whom a line is for, of a helper and a pet before whoever says it", () => {
     const FACING_DEGREES = 90;
     const FEET: Vec3 = {x: 16, y: 0, z: 16};
     const NEAR = 0.5 * HEARING_DISTANCE;
@@ -331,33 +331,47 @@ describe("whom a line is for, of a helper, a pet and a player before whoever say
     const FARTHER: Place = [FAR, 0];
     const LEFT: Place = [NEAR, -ASIDE];
     const RIGHT: Place = [NEAR, ASIDE];
-    const SCENES: {[about: string]: {helper?: Place, pet?: Place, player?: Place, heardBy: string[]}} = {
+    const SCENES: {[about: string]: {helper: Place, pet: Place, heardBy: string[]}} = {
         "a pet in front of a helper": {pet: AHEAD, helper: FARTHER, heardBy: ["helper", "pet"]},
         "a pet right behind a helper": {helper: AHEAD, pet: FARTHER, heardBy: ["helper", "pet"]},
         "a pet ahead, a helper aside": {pet: AHEAD, helper: LEFT, heardBy: ["helper", "pet"]},
         "a helper ahead, a pet aside": {helper: AHEAD, pet: RIGHT, heardBy: ["helper"]},
         "a pet ahead, a helper out of view": {pet: AHEAD, helper: [NEAR, OUT_OF_VIEW], heardBy: ["pet"]},
-        "a player ahead, a helper and a pet aside": {player: AHEAD, helper: LEFT, pet: RIGHT, heardBy: ["pet"]},
-        "a player in front of a helper and a pet": {player: AHEAD, helper: FARTHER, pet: FARTHER, heardBy: ["pet"]},
-        "a player right behind a helper": {helper: AHEAD, player: FARTHER, heardBy: ["helper"]},
-        "a helper ahead, a player aside": {helper: AHEAD, player: RIGHT, heardBy: ["helper"]},
     };
 
+    const placeAt = ([distance, degrees]: Place): Vec3 => {
+        const way = NpcFacingUtil.getDir(FACING_DEGREES + degrees);
+        return {x: FEET.x + distance * way.x, y: FEET.y, z: FEET.z + distance * way.z};
+    };
+    const isInMiddle = (place: Place): boolean =>
+        NpcFacingUtil.isCentered(FEET, NpcFacingUtil.getDir(FACING_DEGREES), placeAt(place), VIEW_DEGREES);
+
     it.skipIf(ASIDE > VIEW_DEGREES || OUT_OF_VIEW > 180)("is the helper they face, whatever pet is more in front of them, "
-        + "unless they face a player more directly, and the pet they face, whatever player is, unless they face that helper "
-        + "clearly more directly", () => {
-        const placeAt = ([distance, degrees]: Place): Vec3 => {
-            const way = NpcFacingUtil.getDir(FACING_DEGREES + degrees);
-            return {x: FEET.x + distance * way.x, y: FEET.y, z: FEET.z + distance * way.z};
-        };
-        for (const [about, {helper, pet, player, heardBy}] of Object.entries(SCENES))
+        + "and the pet they face, unless they face that helper clearly more directly", () => {
+        for (const [about, {helper, pet, heardBy}] of Object.entries(SCENES))
         {
-            const hearing = (pet == undefined) ? [] : [{objectId: "pet", name: "", at: placeAt(pet)}];
-            const picked = HelperBehaviorUtil.pickListener((helper == undefined) ? [] : [helperAt(placeAt(helper), {})],
-                "hello", middleOf(FEET), NpcFacingUtil.getDir(FACING_DEGREES), VIEW_DEGREES,
-                {named: undefined, hearing, waiting: undefined}, (player == undefined) ? undefined : middleOf(placeAt(player)));
+            const picked = HelperBehaviorUtil.pickListener([helperAt(placeAt(helper), {})], "hello", middleOf(FEET),
+                NpcFacingUtil.getDir(FACING_DEGREES), VIEW_DEGREES, {named: undefined, hearing: [{objectId: "pet", name: "",
+                    at: placeAt(pet)}], waiting: undefined}, undefined);
             expect([...(picked.helper == undefined) ? [] : ["helper"], ...(picked.pet == undefined) ? [] : ["pet"]], about)
                 .toEqual(heardBy);
+        }
+    });
+
+    // As far off the way faced as one still in view may be.
+    const AT_EDGE: Place = [NEAR, VIEW_DEGREES - 1];
+    it.skipIf(!isInMiddle(LEFT) || isInMiddle(AT_EDGE) || AT_EDGE[1] < ASIDE)("is the helper and the pet they are talking "
+        + "with, whichever others step in front of them, until they turn away from those", () => {
+        for (const [place, heardBy] of [[LEFT, "mine"], [AT_EDGE, "other"]] as [Place, string][])
+        {
+            const helpers = [{...helperAt(placeAt(AHEAD), {}), objectId: "other-helper"},
+                {...helperAt(placeAt(place), {}), objectId: "mine-helper"}];
+            const hearing = [{objectId: "other-pet", name: "", at: placeAt(AHEAD)},
+                {objectId: "mine-pet", name: "", at: placeAt(place)}];
+            const {helper, pet} = HelperBehaviorUtil.pickListener(helpers, "hello", middleOf(FEET),
+                NpcFacingUtil.getDir(FACING_DEGREES), VIEW_DEGREES, {named: undefined, hearing, waiting: undefined},
+                {objectIds: ["mine-helper", "mine-pet"], at: 0});
+            expect([helper?.objectId, pet?.objectId]).toEqual([`${heardBy}-helper`, `${heardBy}-pet`]);
         }
     });
 });

@@ -1,5 +1,6 @@
 import pictureManifest from "../../../../../public/app/assets/pictures/manifest.json";
 import ColorUtil from "../../../shared/math/util/colorUtil";
+import StringUtil from "../../../shared/math/util/stringUtil";
 import ChatThingSubject from "../../../shared/object/types/chatThingSubject";
 import LabelTextUtil from "../../../shared/object/util/labelTextUtil";
 import { LIGHT_COLOR_PALETTE_NAME } from "../../../shared/system/sharedConstants";
@@ -21,9 +22,11 @@ export const HUE_COLORS: {upTo: number, name: string}[] = [{upTo: 15, name: "red
     {upTo: 345, name: "pink"}];
 export const WHITE_SATURATION = 0.15;
 export const PALE_SATURATION = 0.45;
-// The words on a sign or a door's plate, said only when this short and plain.
+// The words on a sign, said only when this short and plain.
 export const SAYABLE_TEXT_MAX_LENGTH = 24;
 const PLAIN_TEXT = /^[\p{L}\p{N} ,.!?&-]+$/u;
+// Those on a door's plate, which people ask after it by, are told whatever they are, up to this length.
+const TOLD_PLATE_MAX_LENGTH = 60;
 // Words a thing's name keeps as they are in the middle of a sentence: names of peoples, places and brands.
 export const PROPER_WORDS: string[] = ["Japanese", "Mexican", "Italian", "Chinese", "Macintosh"];
 
@@ -44,7 +47,12 @@ const ChatThingUtil =
             return {kind: "object", name: `the ${toMidSentence(withoutHalf(picture.title))}`};
         if (subject.objectType == "Lamp")
             return {kind: "lamp", name: `the ${nameLightColor(subject.color ?? 0)} lamp`};
-        // A sign by its words, and a door by those on its plate, when they are short and plain enough to say.
+        if (subject.objectType == "Door")
+        {
+            // (No brackets, which would make a link or a picture of a control of it.)
+            const plate = StringUtil.toOneLine((subject.text ?? "").replace(/[<>]/g, " "), TOLD_PLATE_MAX_LENGTH);
+            return {kind: "door", name: `the ${(plate.length > 0) ? `'${plate}' ` : ""}door`};
+        }
         const text = LabelTextUtil.toName(subject.text ?? "");
         const words = (text.length > 0 && text.length <= SAYABLE_TEXT_MAX_LENGTH && PLAIN_TEXT.test(text))
             ? `'${text}' ` : "";
@@ -52,8 +60,6 @@ const ChatThingUtil =
             return {kind: "sign", name: `the ${words}sign`};
         if (subject.objectType == "ZoneRent")
             return {kind: "sign", name: `the ${words || "home "}sign`};
-        if (subject.objectType == "Door")
-            return {kind: "door", name: `the ${words}door`};
         if (subject.objectType == "Fan")
             return {kind: "fan", name: "the fan"};
         if (subject.objectType == "Cannon")

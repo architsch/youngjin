@@ -20,6 +20,7 @@ import UserCommandSignal from "../../user/types/userCommandSignal";
 import UserInputSignal from "../../user/types/userInputSignal";
 import FrameRateReportSignal from "../../user/types/frameRateReportSignal";
 import UserViewSignal from "../../user/types/userViewSignal";
+import SetCookieSignal from "../../user/types/setCookieSignal";
 import { LOW_FRAME_RATE_REPORT_INTERVAL_MS } from "../../system/sharedConstants";
 import RequestRoomChangeSignal from "../../room/types/requestRoomChangeSignal";
 import RoomChangedSignal from "../../room/types/roomChangedSignal";
@@ -229,6 +230,12 @@ const signalTypeConfigPairs: [number, SignalTypeConfig][] = [
         signalType: "userViewSignal",
         minClientToServerSendInterval: 0, // never throttled: a dropped last one would leave the server with an older view.
         decode: (bufferState: BufferState) => UserViewSignal.decode(bufferState),
+    }],
+    [33, { // Unidirectional (client <- server)
+        // Server has the client's browser keep a cookie: what the user has said lately (see SaidLinesCookieUtil).
+        signalType: "setCookieSignal",
+        minClientToServerSendInterval: 0, // not used because the client never sends this signal to the server.
+        decode: (bufferState: BufferState) => SetCookieSignal.decode(bufferState),
     }],
 ];
 

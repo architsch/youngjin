@@ -64,6 +64,7 @@ export const AUTH_TOKEN_NAME_BASE = "thingspool_token";
 export const TUTORIAL_FINISHED_COOKIE_NAME_BASE = "thingspool_tutorial_finished";
 export const OAUTH_STATE_COOKIE_NAME_BASE = "thingspool_oauth_state";
 export const OAUTH_RETURN_ROOM_COOKIE_NAME_BASE = "thingspool_oauth_return_room";
+export const SAID_LINES_COOKIE_NAME_BASE = "thingspool_said_lines";
 // Dev-only cookie carrying the DevRunner runtime's boot id (see DevRuntimeUtil).
 export const DEV_BOOT_ID_COOKIE_NAME = "thingspool_dev_boot_id";
 

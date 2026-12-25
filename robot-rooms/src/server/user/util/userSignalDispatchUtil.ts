@@ -163,6 +163,11 @@ const handlers: {[signalType: string]: (ctx: UserContext, bufferState: BufferSta
         if (!UserBudgetUtil.trySpend(ctx.user.id, "speech"))
             return false;
         IdleDepartureUtil.noteAction(ctx);
+        if (ctx.isInSinglePlayerRoom)
+        {
+            HelperAgentUtil.hearAlone(ctx, signal.metadataValue);
+            return true;
+        }
         if (ServerObjectManager.onSetObjectMetadataSignalReceived(ctx, signal))
             PlayerMessageExpiryUtil.noteMessage(ctx.user.id);
         ServerAnalyticsManager.recordMilestone(ctx.user.id, FunnelMilestoneEnumMap.Chatted, ctx);

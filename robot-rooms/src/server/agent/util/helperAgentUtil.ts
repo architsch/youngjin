@@ -46,6 +46,7 @@ import HelperPendingLines from "../types/helperPendingLines";
 import HelperState from "../types/helperState";
 import HelperIdentity from "../types/helperIdentity";
 import { ChatRoomKind } from "../types/chatRoomKind";
+import SaidLine from "../types/saidLine";
 import BehaviorPrefsUtil from "../../../shared/object/util/behaviorPrefsUtil";
 import ChatMemoryUtil from "./chatMemoryUtil";
 import ChatSceneWordsUtil from "./chatSceneWordsUtil";
@@ -55,7 +56,10 @@ import HelperChatUtil from "./helperChatUtil";
 import HelperSelfWordsUtil from "./helperSelfWordsUtil";
 import PlayerLookUtil from "./playerLookUtil";
 import PetChatUtil from "./petChatUtil";
+import SaidLinesCookieUtil from "./saidLinesCookieUtil";
+import SaidLinesUtil from "./saidLinesUtil";
 import PetListener from "../../../shared/object/types/petListener";
+import ChatTalkUtil from "../../../shared/object/util/chatTalkUtil";
 import { PET_TYPING_WAIT_MS } from "../../../shared/object/util/petBehaviorUtil";
 import FacedPlayerUtil from "../../../shared/object/util/facedPlayerUtil";
 import PetListenerUtil from "../../../shared/object/util/petListenerUtil";
@@ -124,7 +128,7 @@ const state = {
     typingUserIDs: new Set<string>(),
     waitingPets: new Map<string, {petObjectId: string, toldAt: number}>(),
     // What each user says that no helper heard as they said it, and the connection they said it on (see hearLateLines).
-    unheardLines: new Map<string, {ctx: UserContext, text: string}>(),
+    unheardLines: new Map<string, {ctx: UserContext, line: SaidLine}>(),
 };
 
 const HelperAgentUtil =
@@ -199,8 +203,9 @@ const HelperAgentUtil =
             HelperBehaviorUtil.act(helper, surroundingsOf(helper), seconds, now);
     },
     // A line someone said, as SocketsServer dispatched it (see UserSignalDispatchUtil), for whichever helper and pet it
-    // is for (see HelperBehaviorUtil.pickListener), each of which answers it; or else for the helper it is for once they
-    // face one nearby (see hearLateLines), but for one said to another player (see FacedPlayerUtil).
+    // is for (see HelperBehaviorUtil.pickListener), each of which answers it, and whom they are talking with from then on;
+    // or else for the helper it is for once they face one nearby (see hearLateLines), but for one said facing another
+    // player (see FacedPlayerUtil), which was for them. Whoever answers them later is told of it too (see SaidLinesUtil).
     // Only a player's own lines come here: what a helper says goes to its room directly (see send), so helpers never
     // hear one another, nor answer one another at the key's expense. A ghost isn't heard while it is one, since an
     // answer would show everyone it is there; nor is a fake player (see FakePlayerUtil), whose chatter nobody means.
@@ -214,13 +219,34 @@ const HelperAgentUtil =
         const text = signal.metadataValue.trim();
         if (text.length == 0)
             return;
+        const now = Date.now();
         const {helper, pet} = findListener(userID, text);
+        const facedPlayerName = findFacedPlayer(userID)?.sourceUserName ?? "";
+        const line = SaidLinesUtil.note(ctx, text, ServerRoomManager.currentRoomIDByUserID[userID], facedPlayerName, now);
+        ctx.chatTalk = ChatTalkUtil.afterLine([helper, pet], now);
         if (pet != undefined)
-            PetChatUtil.hear(ctx, pet.objectId, text);
+            PetChatUtil.hear(ctx, pet.objectId, line);
         if (helper != undefined)
-            keepToAnswer(helper, ctx, text, Date.now());
-        else if (pet == undefined && findFacedPlayer(userID) == undefined)
-            state.unheardLines.set(userID, {ctx, text});
+            keepToAnswer(helper, ctx, line, now);
+        else if (pet == undefined && facedPlayerName.length == 0)
+            state.unheardLines.set(userID, {ctx, line});
+        SaidLinesCookieUtil.keep(ctx);
+    },
+    // A line someone said in a single-player room, whose helpers their browser plays: only noted, for whoever answers them
+    // (see SaidLinesUtil).
+    hearAlone: (ctx: UserContext, text: string): void =>
+    {
+        if (text.trim().length == 0)
+            return;
+        SaidLinesUtil.note(ctx, text.trim(), ctx.singlePlayerMode, "", Date.now());
+        SaidLinesCookieUtil.keep(ctx);
+    },
+    // A helper or a pet has answered someone, which keeps their talk going (see ChatTalkUtil).
+    noteAnswer: (userID: string, answererId: string): void =>
+    {
+        const ctx = ServerUserManager.getSocketUserContext(userID);
+        if (ctx != undefined)
+            ctx.chatTalk = ChatTalkUtil.afterAnswer(ctx.chatTalk, answererId, Date.now());
     },
     // A change in what someone is busy with, as their player shows (see SpeakerActivity): the helper and the pet a line
     // they are typing would be for stand still facing them meanwhile (see waitOnTypists), at once.
@@ -231,7 +257,7 @@ const HelperAgentUtil =
             state.typingUserIDs.delete(userID);
         else if (!state.typingUserIDs.has(userID))
         {
-            // A new line is for whoever they face now, whichever pet stood waiting on their last.
+            // A pet that only stood waiting on their last line has no claim to a new one (see ChatTalkUtil for one that has).
             state.waitingPets.delete(userID);
             state.typingUserIDs.add(userID);
         }
@@ -289,11 +315,16 @@ const HelperAgentUtil =
                 PlayerLookUtil.describeStoredInWords(npc.look ?? ""),
                 (npc.prefs != undefined) ? BehaviorPrefsUtil.decode(npc.prefs) : undefined), personality};
         const tag = needsBasics(ctx) ? UNTOLD_TAG : TOLD_TAG;
+        const lines = SaidLinesUtil.findAsked(ctx, text);
+        for (const line of lines)
+            line.heardBy.push({key: identity.key, name: identity.name, isPet: false});
+        SaidLinesCookieUtil.keep(ctx);
         const memory = await ChatMemoryUtil.open(userID, identity.key, Date.now(), true);
+        const said = SaidLinesUtil.describe(ctx, identity.key, ctx.singlePlayerMode, lines, Date.now());
         const reply = await HelperChatUtil.reply(identity, userID, `(${tag}) ${text}`, ChatSceneWordsUtil.compose(
-            memory.text, {room: "singlePlayer", roomDesc: "", onSecondFloor: false, around: around.subjects,
-                keepsPost: !around.walksOff, staysInRoom: true, goesWithAnother: false,
-                asker: ChatVisitorUtil.getAsker(userID)}, around.doing, true),
+            memory.text, said, {room: "singlePlayer", roomDesc: "", onSecondFloor: false, around: around.subjects,
+                keepsPost: !around.walksOff, climbs: BehaviorPrefsUtil.decode(npc.prefs ?? "").canClimb, staysInRoom: true,
+                goesWithAnother: false, asker: ChatVisitorUtil.getAsker(userID)}, around.doing, true),
             ctx.user.userName);
         if (reply == undefined)
             return {reply: "", task: undefined};
@@ -370,24 +401,26 @@ function findListener(userID: string, text: string, typing: boolean = false):
     {helper: HelperState | undefined, pet: PetListener | undefined}
 {
     const player = ServerUserManager.getPlayerObject(userID);
-    const viewDegrees = ServerUserManager.getSocketUserContext(userID)?.viewDegrees;
+    const ctx = ServerUserManager.getSocketUserContext(userID);
     const roomID = ServerRoomManager.currentRoomIDByUserID[userID];
     const room = ServerRoomManager.roomRuntimeMemories[roomID]?.room;
-    if (player == undefined || viewDegrees == undefined || room == undefined || AdminPrefsUtil.isGhost(player)
+    if (player == undefined || ctx == undefined || room == undefined || AdminPrefsUtil.isGhost(player)
         || FakePlayerUtil.isFakePlayer(userID))
     {
         return NOBODY;
     }
+    const now = Date.now();
+    const {viewDegrees} = ctx;
     const facing = Vector3DUtil.scale(player.transform.dir, -1);
     const waiting = state.waitingPets.get(userID);
-    const waitingPetId = (waiting != undefined && Date.now() - waiting.toldAt <= PET_TYPING_WAIT_MS)
+    const waitingPetId = (waiting != undefined && now - waiting.toldAt <= PET_TYPING_WAIT_MS)
         ? waiting.petObjectId : undefined;
     const inRoom = [...helpers.values()].filter(helper => helper.roomID == roomID);
     const {pos} = player.transform;
     const pets = PetListenerUtil.find(room, text, pos, facing, viewDegrees, waitingPetId);
-    const facedPlayerAt = findFacedPlayer(userID)?.transform.pos;
-    return typing ? HelperBehaviorUtil.pickWaitedOn(inRoom, userID, pos, facing, viewDegrees, pets, facedPlayerAt)
-        : HelperBehaviorUtil.pickListener(inRoom, text, pos, facing, viewDegrees, pets, facedPlayerAt);
+    const talk = ChatTalkUtil.getCurrent(ctx.chatTalk, now);
+    return typing ? HelperBehaviorUtil.pickWaitedOn(inRoom, userID, pos, facing, viewDegrees, pets, talk)
+        : HelperBehaviorUtil.pickListener(inRoom, text, pos, facing, viewDegrees, pets, talk);
 }
 
 // The player right in front of a user, if any, whom they may be talking with (see FacedPlayerUtil).
@@ -416,6 +449,11 @@ function surroundingsOf(helper: HelperState): HelperSurroundings
             .filter((pos): pos is Vec3 => pos != undefined),
         getPerson: (userID: string) => (ServerRoomManager.currentRoomIDByUserID[userID] == helper.roomID)
             ? seenPlayerOf(userID)?.transform.pos : undefined,
+        getOnlookers: () => Object.keys(memory?.participantUserNameByID ?? {}).flatMap(userID => {
+            const player = seenPlayerOf(userID);
+            const ctx = ServerUserManager.getSocketUserContext(userID);
+            return (player == undefined || ctx == undefined) ? [] : [{player, viewDegrees: ctx.viewDegrees}];
+        }),
         getOtherHelpers: () => [...helpers.values()].filter(other => other.roomID == helper.roomID && other !== helper),
         hasLinesWaiting: () => helper.linesByUserID.size > 0,
         isHeld: () => helper.heldBy.size > 0,
@@ -466,8 +504,9 @@ function findHelpers(now: number): void
 // The helper a line someone is typing would be for, if they said it now, stands waiting on them meanwhile, while they
 // face it (see findListener), the first of several typing to it; every other waits on nobody. The pet it would be for is
 // told so (see PetChatUtil), each time, since a telling keeps it only a moment; and from its first telling it keeps their
-// line against any other pet as good as faced, while it still hears them. A player that has left, or arrived anew, is
-// typing no longer, until its user's next word (see PlayerActivityUtil).
+// line against any other pet as good as faced, while it still hears them. Whom they are talking with already, they go on
+// talking with as they type (see ChatTalkUtil). A player that has left, or arrived anew, is typing no longer, until its
+// user's next word (see PlayerActivityUtil).
 function waitOnTypists(now: number): void
 {
     const typistOf = new Map<HelperState, string>();
@@ -484,6 +523,9 @@ function waitOnTypists(now: number): void
             state.typingUserIDs.delete(userID);
             continue;
         }
+        const ctx = ServerUserManager.getSocketUserContext(userID);
+        if (ctx != undefined)
+            ctx.chatTalk = ChatTalkUtil.afterTyping(ctx.chatTalk, now);
         const {helper, pet} = findListener(userID, "", true);
         if (helper != undefined && !typistOf.has(helper))
             typistOf.set(helper, userID);
@@ -511,20 +553,22 @@ function isTyping(userID: string): boolean
 // late: one goes wherever its owner does, and would answer whatever they had last said to anyone.
 function hearLateLines(now: number): void
 {
-    for (const [userID, {ctx, text}] of state.unheardLines)
+    for (const [userID, {ctx, line}] of state.unheardLines)
     {
         // Between rooms, a user has no player for a while.
         const player = ServerUserManager.getPlayerObject(userID);
-        if (ServerUserManager.getSocketUserContext(userID) !== ctx || (player != undefined && !isSaying(player, text)))
+        if (ServerUserManager.getSocketUserContext(userID) !== ctx || (player != undefined && !isSaying(player, line.text)))
         {
             state.unheardLines.delete(userID);
             continue;
         }
-        const {helper} = findListener(userID, text);
+        const {helper} = findListener(userID, line.text);
         if (helper == undefined)
             continue;
         state.unheardLines.delete(userID);
-        keepToAnswer(helper, ctx, text, now);
+        ctx.chatTalk = ChatTalkUtil.afterLine([helper], now);
+        keepToAnswer(helper, ctx, line, now);
+        SaidLinesCookieUtil.keep(ctx);
     }
 }
 
@@ -536,12 +580,13 @@ function isSaying(player: AddObjectSignal, text: string): boolean
 }
 
 // A user's line, kept for a helper to answer once they have paused (see answerSpeakers), which it hears at once.
-function keepToAnswer(helper: HelperState, ctx: UserContext, text: string, now: number): void
+function keepToAnswer(helper: HelperState, ctx: UserContext, line: SaidLine, now: number): void
 {
     const userID = ctx.user.id;
     const pending: HelperPendingLines = helper.linesByUserID.get(userID) ?? {isAgent: ctx instanceof AgentUserContext,
         lines: [], lastAt: now};
-    pending.lines.push(text);
+    line.heardBy.push({key: getMemoryKey(helper), name: helper.name, isPet: false});
+    pending.lines.push(line);
     pending.lastAt = now;
     helper.linesByUserID.set(userID, pending);
     HelperBehaviorUtil.hear(helper, surroundingsOf(helper), userID, now);
@@ -669,6 +714,7 @@ function answerSpeakers(helper: HelperState, now: number): void
         helper.linesByUserID.delete(userID);
         HelperBehaviorUtil.startAnswering(helper, surroundingsOf(helper), userID, now);
         void answer(helper, userID, pending).finally(() => {
+            HelperAgentUtil.noteAnswer(userID, helper.objectId);
             // Shown to the room only while it is still a helper there (see findHelpers).
             if (helpers.get(`${helper.roomID}/${helper.objectId}`) === helper)
                 HelperBehaviorUtil.stopAnswering(helper, surroundingsOf(helper));
@@ -691,18 +737,19 @@ async function answer(helper: HelperState, userID: string, pending: HelperPendin
     // As things stand now: they may have been told how to play while their lines waited.
     const ctx = ServerUserManager.getSocketUserContext(userID);
     const tag = pending.isAgent ? "an AI agent" : (ctx != undefined && needsBasics(ctx)) ? UNTOLD_TAG : TOLD_TAG;
-    const line = `(${tag}) ${pending.lines.join(" ")}`;
+    const line = `(${tag}${SaidLinesUtil.describeFaced(pending.lines)}) ${pending.lines.map(({text}) => text).join(" ")}`;
     const room = ServerRoomManager.roomRuntimeMemories[helper.roomID]?.room;
     const roomKind = ChatSceneWordsUtil.getRoomKind(room);
     const identity = identityOf(helper, roomKind);
     const memory = await ChatMemoryUtil.open(userID, identity.key, Date.now(), true);
     const scene = observe(helper, userID);
     const doing = HelperBehaviorUtil.getTask(helper);
-    const reply = await HelperChatUtil.reply(identity, userID, line, ChatSceneWordsUtil.compose(memory.text,
+    const said = SaidLinesUtil.describe(ctx, identity.key, helper.roomID, pending.lines, Date.now());
+    const reply = await HelperChatUtil.reply(identity, userID, line, ChatSceneWordsUtil.compose(memory.text, said,
         {room: roomKind, roomDesc: room?.roomDesc ?? "", onSecondFloor: ChatSceneUtil.isOnSecondFloor(helper.at),
             around: scene.map(entry => entry.subject), keepsPost: !HelperBehaviorUtil.walksOff(helper),
-            staysInRoom: true, goesWithAnother: false, asker: ChatVisitorUtil.getAsker(userID)}, doing?.kind,
-            doing?.userID == userID),
+            climbs: helper.prefs.canClimb, staysInRoom: true, goesWithAnother: false,
+            asker: ChatVisitorUtil.getAsker(userID)}, doing?.kind, doing?.userID == userID),
         ctx?.user.userName);
     if (!helpers.has(`${helper.roomID}/${helper.objectId}`))
         return;
@@ -769,10 +816,16 @@ async function getRefusalLine(userID: string, isAgent: boolean): Promise<string 
 function identityOf(helper: HelperState, roomKind: ChatRoomKind): HelperIdentity
 {
     const npc = ServerRoomManager.roomRuntimeMemories[helper.roomID]?.room.objectById[helper.objectId];
-    return {key: `${helper.roomID}/${helper.objectId}`, name: helper.name,
+    return {key: getMemoryKey(helper), name: helper.name,
         place: ChatSceneWordsUtil.describeRoom(roomKind), self: HelperSelfWordsUtil.describe(npc?.sourceUserName ?? "",
             (npc != undefined) ? PlayerLookUtil.describeInWords(npc) : "", helper.prefs),
         personality: helper.prefs.personality};
+}
+
+// What it remembers people by (see ChatMemoryUtil).
+function getMemoryKey(helper: HelperState): string
+{
+    return `${helper.roomID}/${helper.objectId}`;
 }
 
 // Where it stands, shown to the room. Its collider goes there too, as each browser's does (see

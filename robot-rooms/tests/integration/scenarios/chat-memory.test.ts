@@ -212,7 +212,7 @@ describe("chat memory", () => {
         const lineOf = (text: string, heading: string): string | undefined =>
             text.split("\n").find(line => line.startsWith(`- ${heading}:`));
 
-        it("tells a helper their name, account, email address, visits and robot, and a pet all but what names them",
+        it("tells a helper their name, account, email address, visits and robot, and a pet nothing of the first three",
             async () => {
             const sam = harness.connectUser({id: "id-Sam", userName: "Sam", userType: UserTypeEnumMap.Member,
                 email: "sam@example.com"});
@@ -229,10 +229,9 @@ describe("chat memory", () => {
             expect(lineOf(named, "Their pets")).toBe("- Their pets: none yet");
 
             const unnamed = ChatVisitorUtil.describe(sam.user.id, false);
-            expect(unnamed).not.toContain("Sam");
-            expect(unnamed).not.toContain("sam@example.com");
-            expect(unnamed.split("\n")).toEqual(named.split("\n").filter(line => !/^- (?:Name|Email|Their pets):/.test(line))
-                .map(line => line.startsWith("- Account:") ? "- Account: a member, signed in" : line));
+            expect(unnamed).not.toMatch(/Sam|sam@example\.com|signed in/);
+            expect(unnamed.split("\n").slice(1)).toEqual(["Visits to the game so far", "Their robot"]
+                .map(heading => lineOf(named, heading)));
             // Told with what is remembered of them, first.
             expect((await told(sam.user.id, MIRA, NOON)).text.startsWith(`${named}\n\n`)).toBe(true);
             expect((await ChatMemoryUtil.open(sam.user.id, MIRA, NOON, false)).text.startsWith(`${unnamed}\n\n`)).toBe(true);

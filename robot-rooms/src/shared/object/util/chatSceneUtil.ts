@@ -7,6 +7,7 @@ import VoxelVertex from "../../voxel/types/voxelVertex";
 import VoxelWalker from "../../voxel/types/voxelWalker";
 import VoxelPathUtil, { NPC_WALKER } from "../../voxel/util/voxelPathUtil";
 import VoxelQueryUtil from "../../voxel/util/voxelQueryUtil";
+import ObjectCategoryConfigMap from "../maps/objectCategoryConfigMap";
 import ObjectTypeConfigMap from "../maps/objectTypeConfigMap";
 import AddObjectSignal from "../types/addObjectSignal";
 import { ChatPlaceKind } from "../types/chatPlaceKind";
@@ -15,6 +16,7 @@ import ChatSceneSubject from "../types/chatSceneSubject";
 import { ChatSceneTie } from "../types/chatSceneTie";
 import ChatTask from "../types/chatTask";
 import { ChatTaskKind, ChatTaskKindEnumMap } from "../types/chatTaskKind";
+import { ObjectCategoryEnumMap } from "../types/objectCategory";
 import { ObjectMetadataKeyEnumMap } from "../types/objectMetadataKey";
 import DoorObjectTypeConfig from "../types/objectTypeConfig/doorObjectTypeConfig";
 import { PLAYER_HEIGHT } from "../types/objectTypeConfig/playerObjectTypeConfig";
@@ -30,11 +32,12 @@ import PetIdentityUtil from "./petIdentityUtil";
 import PetOwnerUtil from "./petOwnerUtil";
 import PetShownStateUtil from "./petShownStateUtil";
 
-// The most things placed in the room, homes, doors, and pets, helpers and people a scene lists within reach, and the most
-// of those out of it: the nearest of each, and of those alike in every way (two lamps of one color) only the nearest.
+// The most things placed in the room, homes, and pets, helpers and people a scene lists within reach, and the most of
+// those out of it: the nearest of each, and of those alike in every way (two lamps of one color) only the nearest.
 export const CHAT_SCENE_MAX_THINGS = 10;
 export const CHAT_SCENE_MAX_HOMES = 6;
-export const CHAT_SCENE_MAX_DOORS = 8;
+// Of doors, all a room can have: asked about one it wasn't told of, a helper says that there is none.
+export const CHAT_SCENE_MAX_DOORS = ObjectCategoryConfigMap.getMaxCountPerRoom(ObjectCategoryEnumMap.Door);
 export const CHAT_SCENE_MAX_MOVERS = 6;
 export const CHAT_SCENE_MAX_MOVERS_ELSEWHERE = 12;
 // Where a door leads out of the game, to a web page (see getDoorDestination): no room's id is this.
@@ -62,10 +65,11 @@ const DIRECTIONS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1],
 // ChatSceneWordsUtil).
 const ChatSceneUtil =
 {
-    // Those within reach first, and those out of it after, marked so. from: its feet. selfObjectId, speakerObjectId: its
-    // own object and the player of whoever it answers, which are left out. helperPlaces: where each helper of the room
-    // stands now, by its NPC's id, which the room keeps at home. range: how far it may go, and climbs: whether to another
-    // floor; no thing beyond either is listed. stays: whether it keeps to its post, which puts all out of its reach.
+    // Whoever it answers first, then the rest within reach, and those out of it after, marked so. from: its feet.
+    // selfObjectId, speakerObjectId: its own object, which is left out, and the player of whoever it answers. helperPlaces:
+    // where each helper of the room stands now, by its NPC's id, which the room keeps at home. range: how far it may go, and
+    // climbs: whether to another floor; no thing beyond either is listed. stays: whether it keeps to its post, which puts
+    // all out of its reach.
     observe: (room: Room, from: Vec3, options: {selfObjectId: string, speakerObjectId: string,
         helperPlaces: {[objectId: string]: Vec3}, range: number, climbs: boolean, walker?: VoxelWalker,
         stays?: boolean}): ChatSceneEntry[] =>
@@ -78,6 +82,7 @@ const ChatSceneUtil =
         const tiedTo = {speaker: speaker?.sourceUserID ?? "", human};
         // (A home is rented under its renter's name.)
         const namesTiedTo = {speaker: speaker?.sourceUserName ?? "", human: (human.length > 0) ? self.sourceUserName : ""};
+        const answered: ChatSceneEntry[] = [];
         const things: ChatSceneEntry[] = [];
         const homes: ChatSceneEntry[] = [];
         const doors: ChatSceneEntry[] = [];
@@ -85,7 +90,7 @@ const ChatSceneUtil =
         const away: ChatSceneEntry[] = [];
         for (const obj of Object.values(objectById))
         {
-            if (obj.objectId == selfObjectId || obj.objectId == speakerObjectId)
+            if (obj.objectId == selfObjectId)
                 continue;
             const mover = describeMover(obj, tiedTo);
             const isKiosk = ZoneRentObjectTypeConfig.util.isKiosk(obj);
@@ -111,6 +116,8 @@ const ChatSceneUtil =
             }
             else if (isKiosk)
                 homes.push(near ? entry : toldOnly(entry));
+            else if (mover?.tie == "speaker")
+                answered.push(near ? entry : toldOnly(entry));
             else if (mover != undefined)
                 (near ? movers : away).push(entry);
             else if (near)
@@ -123,6 +130,7 @@ const ChatSceneUtil =
         const nearestDoors = nearestOfEach(doors).slice(0, CHAT_SCENE_MAX_DOORS);
         const nearestMovers = nearestOfEach(movers);
         const entries = [
+            ...answered,
             ...nearestOfEach(things).slice(0, CHAT_SCENE_MAX_THINGS),
             ...[...nearestHomes, ...nearestDoors].filter(({subject}) => !subject.outOfReach),
             ...nearestMovers.slice(0, CHAT_SCENE_MAX_MOVERS),
@@ -150,12 +158,19 @@ const ChatSceneUtil =
     // What an answer has its speaker do, about the entry of that number in the scene it was asked with (from 1), if it
     // is about one within its reach; undefined where it needs one and names none. Going to someone who may move is
     // joining them, joining what stays put is going to it, and leading someone to a mover leads to where it now stands.
+    // Going to whoever it answers is going along with them, and a hug that names anyone else is going up to that one.
     toTask: (kind: ChatTaskKind, index: number | undefined, remark: string, entries: ChatSceneEntry[]): ChatTask | undefined =>
     {
         const K = ChatTaskKindEnumMap;
-        if (kind != K.Go && kind != K.Lead && kind != K.Join)
-            return {kind, targetId: "", at: undefined, remark};
         const entry = (index == undefined) ? undefined : entries[index - 1];
+        const isToSpeaker = entry?.subject.tie == "speaker";
+        const goes = kind == K.Go || kind == K.Lead || kind == K.Join;
+        // (Its word for getting there is no excuse for leaving them, which is what following ends on.)
+        if (goes && isToSpeaker)
+            return {kind: K.Follow, targetId: "", at: undefined, remark: ""};
+        // (A hug that names a thing has the number wrong: it is for whoever asked.)
+        if (!goes && (kind != K.Hug || !entry?.moves || isToSpeaker))
+            return {kind, targetId: "", at: undefined, remark};
         if (entry == undefined || entry.subject.outOfReach)
             return undefined;
         if (kind == K.Lead)
@@ -165,8 +180,8 @@ const ChatSceneUtil =
 }
 
 // A pet that lives, a helper that is played, or a player that can be seen: by what it is, and its name; a pet with whose
-// it is, by the user ids of whoever the answer is for and of the answering pet's own human ("" for none), and that
-// human with no name, which the pet is told apart (see PetChatUtil).
+// it is, by the user ids of whoever the answer is for and of the answering pet's own human ("" for none), and those two
+// with no name: what either is called is told apart, if at all (see ChatVisitorUtil and PetChatUtil).
 function describeMover(obj: AddObjectSignal, tiedTo: {speaker: string, human: string}):
     Omit<ChatSceneSubject, "distance" | "floors"> | undefined
 {
@@ -189,9 +204,9 @@ function describeMover(obj: AddObjectSignal, tiedTo: {speaker: string, human: st
     if (objectType != "Player" || AdminPrefsUtil.isGhost(obj))
         return undefined;
     const isAgent = (obj.metadata[ObjectMetadataKeyEnumMap.AgentMark]?.str ?? "") == "1";
-    return (tiedTo.human.length > 0 && obj.sourceUserID == tiedTo.human)
-        ? {objectType: isAgent ? "Agent" : "Player", name: "", tie: "yourHuman"}
-        : {objectType: isAgent ? "Agent" : "Player", name: obj.sourceUserName};
+    const tie: ChatSceneTie | undefined = (obj.sourceUserID == tiedTo.speaker) ? "speaker"
+        : (obj.sourceUserID == tiedTo.human) ? "yourHuman" : undefined;
+    return {objectType: isAgent ? "Agent" : "Player", ...(tie == undefined ? {name: obj.sourceUserName} : {name: "", tie})};
 }
 
 // The home a kiosk rents out, if there is one, with whose it is, by the names of whoever the answer is for and of the

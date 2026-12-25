@@ -2,10 +2,11 @@ import App from "../../app";
 import VoxelQuadSelection from "../../graphics/types/gizmo/voxelQuadSelection";
 import ClientInventoryManager from "../../inventory/clientInventoryManager";
 import ObjectPlacementUtil from "../../object/util/objectPlacementUtil";
+import ColorUtil from "../../../shared/math/util/colorUtil";
 import StringUtil from "../../../shared/math/util/stringUtil";
 import PetIdentity from "../../../shared/object/types/petIdentity";
-import PetIdentityUtil, { PET_FIXED_ENERGIES, PET_FIXED_HEALTHS,
-    PET_NAME_MAX_LENGTH } from "../../../shared/object/util/petIdentityUtil";
+import PetIdentityUtil, { PET_COLOR_PALETTE_NAME, PET_FIXED_ENERGIES, PET_FIXED_HEALTHS, PET_NAME_MAX_LENGTH,
+    PET_TRAIT_LEVELS } from "../../../shared/object/util/petIdentityUtil";
 import PetZodiacUtil, { NUM_ZODIAC_SIGNS } from "../../../shared/object/util/petZodiacUtil";
 import { RoomTypeEnumMap } from "../../../shared/room/types/roomType";
 import { PET_PRICE_DOLLARS } from "../../../shared/system/sharedConstants";
@@ -62,6 +63,16 @@ const PetGenerationUtil =
         PopupUtil.openPopup(PetGenerationUtil.needsSignIn()
             ? {popupType: "signInNeeded", params: {message: "You must sign-in to get your own pet"}}
             : {popupType: "generatePet", params: {selection}});
+    },
+    // The color and the trait levels the form opens with, drawn at random so that pets differ even where their users
+    // change nothing.
+    pickColorIndex: (): number =>
+    {
+        return Math.floor(Math.random() * ColorUtil.getPaletteSize(PET_COLOR_PALETTE_NAME));
+    },
+    pickTraitLevels: (): number[] =>
+    {
+        return PET_TRAIT_NAMES.map(() => Math.floor(Math.random() * PET_TRAIT_LEVELS));
     },
     // A name as it is typed: on one line and no longer than a name may be, its spaces left for the words still to come.
     filterName: (typed: string): string =>

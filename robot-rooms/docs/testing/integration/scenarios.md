@@ -56,7 +56,7 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `client-scripts.test.ts` | the client's scripts on the site's CDN (see [deployment.md](../../devOps/vps/deployment.md#client-scripts-on-the-cdn)): what publishing adds, and where the page loads them from |
 | `arrival-log.test.ts` | what the server logs of how long people wait to get into a room, over the real sockets |
 | `frame-rate-log.test.ts` | what the server logs of a page's low frame rate report, over the real sockets |
-| `dropped-connection.test.ts` | a browser's connection dropped unasked, over the real sockets: its player kept, shown away, taken up again or let go |
+| `dropped-connection.test.ts` | a browser's connection dropped unasked, over the real sockets: its player kept, shown away, taken up again or let go; what the user said lately, kept by the browser for its next page |
 | `idle-departure.test.ts` | a player idle for a long while sent out by the server's sweep (see [user_state_management.md](../../networking/user_state_management.md#server-upkeep)), over the real sockets |
 | `socket-refusal.test.ts` | requests the server refuses before any socket is made of them, each answered and logged |
 | `room-api.test.ts` | the room API by caller: creating a room, texture pack and lighting, describing a room, loading a room file |
@@ -71,7 +71,7 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | Suite | Covers |
 |---|---|
 | `voxel-path.test.ts` | walking paths over the grid: gaps, climbs, drops, where a whole body fits |
-| `helper-behavior.test.ts` | how a helper behaves wherever it is played: where it wanders, whom a line is for of a helper, a pet and a player, standing still for its words, what an answer sets it about |
+| `helper-behavior.test.ts` | how a helper behaves wherever it is played: where it wanders, whom a line is for of a helper and a pet, standing still for its words, what an answer sets it about |
 | `chat-scene.test.ts` | what a helper or a pet is told is around it (see [ai_chat.md](../../gameplay/ai_chat.md#what-is-around-it)), and the words it is told in |
 | `pet-task.test.ts` | what a pet's own answer sets it about (see [ai_chat.md](../../gameplay/ai_chat.md#tasks)) |
 | `pet-driver.test.ts` | the user's own pets as their browser plays them, told by the server of a talk, and of what is done to the room's blocks |

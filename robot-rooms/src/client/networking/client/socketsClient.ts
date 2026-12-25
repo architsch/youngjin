@@ -38,6 +38,7 @@ import UserCommandSignal from "../../../shared/user/types/userCommandSignal";
 import UserInputSignal from "../../../shared/user/types/userInputSignal";
 import FrameRateReportSignal from "../../../shared/user/types/frameRateReportSignal";
 import UserViewSignal from "../../../shared/user/types/userViewSignal";
+import SetCookieSignal from "../../../shared/user/types/setCookieSignal";
 import HoldObjectSignal from "../../../shared/object/types/holdObjectSignal";
 import RoomTexturePackChangedSignal from "../../../shared/room/types/roomTexturePackChangedSignal";
 import RoomPrefsChangedSignal from "../../../shared/room/types/roomPrefsChangedSignal";
@@ -122,6 +123,10 @@ const incomingSignalHandlers: {[signalType: string]: (data: EncodableData) => vo
         App.onRoomTexturePackChangedSignalReceived(data as RoomTexturePackChangedSignal),
     "roomPrefsChangedSignal": (data: EncodableData) =>
         App.onRoomPrefsChangedSignalReceived(data as RoomPrefsChangedSignal),
+    "setCookieSignal": (data: EncodableData) =>
+    {
+        document.cookie = (data as SetCookieSignal).cookie;
+    },
 }
 
 const lastSignalSentTimes: {[signalType: string]: number} = {};

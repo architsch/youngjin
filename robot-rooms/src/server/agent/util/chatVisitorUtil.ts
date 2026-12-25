@@ -48,9 +48,9 @@ const SIGN_IN_NOTE = "- Asked where their pet or their money is, why they no lon
 const ChatVisitorUtil =
 {
     // toHelper: with what a pet is never told. Their name and their email address: it says a name it is told in every
-    // line, whatever it is told about saying it, and an address often holds one. And ACCOUNT_NOTES and NO_PETS: it has no
-    // guide for them to go with, and the longer this is, the less it recalls of them. "" for a user who is no longer
-    // connected.
+    // line, whatever it is told about saying it, and an address often holds one. Their account, which it told whoever
+    // asked it who they are ("You are a member, signed in"). And NO_PETS: it has no guide for that to go with, and the
+    // longer this is, the less it recalls of them. "" for a user who is no longer connected.
     describe: (userID: string, toHelper: boolean): string =>
     {
         const ctx = ServerUserManager.getSocketUserContext(userID);
@@ -67,9 +67,9 @@ const ChatVisitorUtil =
         const petsTold = (pets.length > 0) ? pets.join(", ")
             : (toHelper && ServerUserManager.hasReadPlayerMetadata(userID)) ? NO_PETS[userType] : undefined;
         return [
-            "Who you now answer, as the game knows them (for you alone):",
-            ...(toHelper ? [`- Name: ${user.userName}${isGuest ? GIVEN_NAME_NOTE : NAME_NOTE}`] : []),
-            `- Account: ${ACCOUNTS[userType]}${toHelper ? ACCOUNT_NOTES[userType] : ""}`,
+            `Who you now answer${toHelper ? ", as the game knows them" : ""} (for you alone):`,
+            ...(toHelper ? [`- Name: ${user.userName}${isGuest ? GIVEN_NAME_NOTE : NAME_NOTE}`,
+                `- Account: ${ACCOUNTS[userType]}${ACCOUNT_NOTES[userType]}`] : []),
             ...((toHelper && HELPER_TOLD_EMAIL && user.email.length > 0) ? [`- Email: ${user.email}`] : []),
             `- Visits to the game so far: ${Math.max(1, ctx.loginCount)}`,
             ...((player != undefined) ? [`- Their robot: ${PlayerLookUtil.describeInWords(player)}`] : []),

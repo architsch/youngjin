@@ -38,6 +38,8 @@ type PetBehavior = {
     path: Vec3[],
     speed: number,
     pathRevision: number,
+    // The share of its speed it goes at for whoever has it in front of them (see NpcPaceUtil).
+    facedPace: number,
     // Where the way it last set off on ends, by which a way set again is told from another (see PetBehaviorUtil).
     pathEnd: Vec3 | undefined,
     backingOff: boolean,

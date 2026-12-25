@@ -4,13 +4,11 @@ import GraphicsManager from "../../../../graphics/graphicsManager";
 import { DIRECTION_VECTORS } from "../../../../system/clientConstants";
 import { answerShownObservable, cameraModeObservable, chatLineObservable, chatTypingObservable,
     singlePlayerChatLineObservable, viewDegreesObservable } from "../../../../system/clientObservables";
-import { WAITING_VIEW_SLACK } from "../../../../../shared/object/util/npcFacingUtil";
+import { VIEW_MIDDLE_SHARE, WAITING_VIEW_SLACK } from "../../../../../shared/object/util/npcFacingUtil";
 import ClientObjectManager from "../../../clientObjectManager";
 import GameObject from "../../../types/gameObject/gameObject";
 import ChatListenerUtil from "../../../util/chatListenerUtil";
 
-// Whoever answers shows near enough the middle of the view when no farther from it than this share of half its width.
-export const ANSWER_CENTERED_WITHIN = 0.5;
 // An answer is one to a line the user said no longer ago than this.
 export const ANSWER_AWAITED_MS = 60_000;
 // The turn's pace, in radians a second: so many times the angle left to turn, between a least and a most. It is done
@@ -24,9 +22,9 @@ const facingTemp = new THREE.Vector3();
 const placeTemp = new THREE.Vector3();
 
 // Turns the user's player, in the first-person view, to a helper or a pet whose answer to a line of theirs has just come
-// up away from the middle of what they see, so that they see who answered. Only to the one they are talking with: of
-// those their last line was for, or the one they are typing now would be, the one they faced most directly; never to one
-// that answers an earlier line, nor to one out of their view, whom they have turned from. One turn for each line they
+// up away from the middle of what they see, so that they see who answered. Only to the one they are talking with: the
+// first of those their last line was for, or the one they are typing now would be (see ChatListenerUtil.find); never to
+// one that answers an earlier line, nor to one out of their view, whom they have turned from. One turn for each line they
 // said: a bubble marked as an answer to them with no line of theirs before it turns nobody.
 export default class PlayerAnswerTurn
 {
@@ -116,7 +114,7 @@ function isInView(player: GameObject, answerer: GameObject): boolean
 function isCentered(answerer: GameObject): boolean
 {
     answerer.bodyObj.getWorldPosition(placeTemp).project(GraphicsManager.getCamera());
-    return placeTemp.z <= 1 && Math.abs(placeTemp.x) <= ANSWER_CENTERED_WITHIN;
+    return placeTemp.z <= 1 && Math.abs(placeTemp.x) <= VIEW_MIDDLE_SHARE;
 }
 
 // The turn about the up axis, in radians, that brings the player to face something: a player faces along its object's

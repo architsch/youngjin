@@ -10,8 +10,10 @@ import { PetActionEnumMap } from "../types/petAction";
 import PetBehavior from "../types/petBehavior";
 import PetListener from "../types/petListener";
 import PetListeners from "../types/petListeners";
+import PetPersonSighting from "../types/petPersonSighting";
 import { SpeakerActivityEnumMap } from "../types/speakerActivity";
 import NpcFacingUtil, { MAX_VIEW_DEGREES, WAITING_VIEW_SLACK } from "./npcFacingUtil";
+import NpcPaceUtil, { FACED_MARGIN_DISTANCE } from "./npcPaceUtil";
 import PetBehaviorUtil, { HEAD_HEIGHT } from "./petBehaviorUtil";
 import PetBodyUtil from "./petBodyUtil";
 import PetIdentityUtil from "./petIdentityUtil";
@@ -58,11 +60,21 @@ const PetListenerUtil =
             return;
         const typist = room.objectById[typistId];
         if (typist == undefined || SpeakerActivityUtil.get(typist) != SpeakerActivityEnumMap.Typing
-            || !hears(room, pet, typist.transform.pos, true)
+            || !hears(room, pet, typist.transform.pos, PET_WAITING_HEARING_SLACK)
             || !isInView(typist.transform.pos, Vector3DUtil.scale(typist.transform.dir, -1), MAX_VIEW_DEGREES, pet, true))
         {
             PetBehaviorUtil.letGo(b, now);
         }
+    },
+    // A pet slows down for whoever of the people about faces it from near enough to talk to it (see NpcPaceUtil).
+    // getViewDegrees: how far to each side one of them sees, by user id, as far as whoever plays the pet can tell.
+    heedOnlookers: (room: Room, pet: AddObjectSignal, b: PetBehavior, people: PetPersonSighting[],
+        getViewDegrees: (userID: string) => number): void =>
+    {
+        const onlookers = people.map(({userID, objectId}) =>
+            ({player: room.objectById[objectId], viewDegrees: getViewDegrees(userID)}));
+        b.facedPace = NpcPaceUtil.getFacedPace(b.at, PET_HEARING_DISTANCE, onlookers.filter(({player}) =>
+            hears(room, pet, player.transform.pos, FACED_MARGIN_DISTANCE)));
     },
     // The nearest pet the line would have been for, had whoever said it faced it; undefined for none.
     findUnfaced: (room: Room, text: string, speaker: Vec3, facing: Vec3, viewDegrees: number): PetListener | undefined =>
@@ -90,18 +102,17 @@ function collect(room: Room, text: string, speaker: Vec3, passes: (pet: AddObjec
         const listener = toListener(pet);
         if (listener.name.length > 0 && PetBehaviorUtil.mentions(text, listener.name))
             listeners.named ??= listener;
-        if (hears(room, pet, speaker, objectId == waitingPetId))
+        if (hears(room, pet, speaker, (objectId == waitingPetId) ? PET_WAITING_HEARING_SLACK : 0))
             listeners.hearing.push(listener);
     }
     return listeners;
 }
 
-// Whether a pet hears whoever speaks from there (at their middle): a little farther off, for the one waiting on them.
-function hears(room: Room, pet: AddObjectSignal, speaker: Vec3, waiting: boolean): boolean
+// Whether a pet hears whoever speaks from there (at their middle), or would from so much nearer.
+function hears(room: Room, pet: AddObjectSignal, speaker: Vec3, slack: number): boolean
 {
     const feet = PetBodyUtil.getFeet(pet.transform.pos);
-    const reach = PET_HEARING_DISTANCE + (waiting ? PET_WAITING_HEARING_SLACK : 0);
-    if (Math.hypot(feet.x - speaker.x, feet.z - speaker.z) > reach)
+    if (Math.hypot(feet.x - speaker.x, feet.z - speaker.z) > PET_HEARING_DISTANCE + slack)
         return false;
     const rise = Math.abs(feet.y - VoxelPathUtil.feetOf(speaker).y);
     return rise <= SAME_FLOOR_HEIGHT || (rise < PLAYER_HEIGHT && VoxelQueryUtil.isLineClear(room.voxelGrid.voxels,

@@ -29,6 +29,7 @@ import HelperAgentUtil from "../agent/util/helperAgentUtil";
 import PetChatUtil from "../agent/util/petChatUtil";
 import AgentTypingUtil from "../agent/util/agentTypingUtil";
 import AgentCameraUtil from "../agent/util/agentCameraUtil";
+import SaidLinesCookieUtil from "../agent/util/saidLinesCookieUtil";
 import AgentUserContext from "../agent/types/agentUserContext";
 import DollarBillUtil from "../inventory/util/dollarBillUtil";
 import CannonUtil from "../object/util/cannonUtil";
@@ -329,10 +330,11 @@ function makeAuthMiddleware(passCondition: (user: User) => Boolean): SocketMiddl
             }
 
             // Set after the spread so client handshake values are overwritten. funnel, loginCount, inventory,
-            // welcomeRewardDue and homeRent are server-only state, deliberately not part of User.
+            // welcomeRewardDue, homeRent and saidLines are server-only state, deliberately not part of User.
             socket.handshake.auth = { ...socket.handshake.auth, user, funnel: dbUser.funnel ?? "",
                 loginCount: DBUserUtil.getLoginCount(dbUser), inventory: dbUser.inventory ?? {},
-                welcomeRewardDue: dbUser.welcomeRewardDue === true, homeRent: dbUser.homeRent };
+                welcomeRewardDue: dbUser.welcomeRewardDue === true, homeRent: dbUser.homeRent,
+                saidLines: SaidLinesCookieUtil.read(cookieMap[CookieUtil.getSaidLinesCookieName()], userId) };
             next();
         }
         catch (err)

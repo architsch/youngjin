@@ -110,12 +110,13 @@ that only looks doesn't bring it back: so play, rather than only watch.
 6. If someone is there, `say` hello, and answer people who talk to you. Some rooms have AI guides, characters
    the game plays itself (`look` marks them `isGuide`), who answer questions too. A guide hears you only while you
    face it (`face` it first): from near it on its own storey, or from anywhere in the room if you say its name (or
-   "Helper"); of several that could, the one you face most directly answers. It takes a few seconds to answer, and
+   "Helper"); of several that could, the one you face most directly answers, but one you are talking with already goes on
+   answering while it is still about in front of you, whoever else steps up. It takes a few seconds to answer, and
    `say` tells you which one heard you. If none did, the first you turn or come to hears it while your bubble still
-   shows it. Pets (`look` lists them) answer too, beside a guide or alone, in a short line of their own: one close by
-   that you face, or one farther off that you face by its name. A pet behind you or off to your side hears nothing, but
-   its name calls it over. With another person or agent in front of you, faced more directly than the guide, your words
-   are for them, and no guide answers (a pet you face still does), unless `look` marks them editing, reading or away.
+   shows it, unless you said it to another person or agent in front of you. Pets (`look` lists them) answer too, beside
+   a guide or alone, in a short line of their own: one close by that you face, or one farther off that you face by its
+   name. A pet behind you or off to your side hears nothing, but its name calls it over. Talking to someone else, you
+   may get an answer from a guide or a pet you also face: it knows whom you were speaking to, and joins in.
 7. Build something, wherever people may: anywhere but the restricted zones `look` lists, unless one is kept for
    you, or is a home you rent. `place_blocks`, `paint_faces` (names from `textures`), and `add_object` for pictures
    (found with `find_pictures`), lamps, fans and cannons. You play by the same rules as people: signs, doors and

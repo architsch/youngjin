@@ -1,6 +1,7 @@
 import App from "../../app";
 import ClientObjectManager from "../../object/clientObjectManager";
 import NpcGameObject from "../../object/types/gameObject/npcGameObject";
+import ChatListenerUtil from "../../object/util/chatListenerUtil";
 import HelperAPIClient from "../../networking/client/helperAPIClient";
 import FTUEUtil from "../../ui/util/ftueUtil";
 import { chatTypingObservable, roomChangedObservable, singlePlayerChatLineObservable, updateObservable,
@@ -135,7 +136,7 @@ function hear(text: string, now: number): boolean
     const viewDegrees = viewDegreesObservable.peek();
     const helper = (me == undefined || room == undefined) ? undefined
         : HelperBehaviorUtil.pickListener([...helpers.values()], text, me, facing, viewDegrees,
-            PetListenerUtil.find(room, text, me, facing, viewDegrees), undefined).helper;
+            PetListenerUtil.find(room, text, me, facing, viewDegrees), ChatListenerUtil.getTalk()).helper;
     if (helper == undefined || user == undefined || room == undefined)
         return false;
     helper.lines.push(text);
@@ -173,7 +174,7 @@ function waitOnTypist(): void
     const viewDegrees = viewDegreesObservable.peek();
     const listener = (user == undefined || room == undefined || me == undefined || !chatTypingObservable.peek()) ? undefined
         : HelperBehaviorUtil.pickWaitedOn([...helpers.values()], user.id, me, facing, viewDegrees,
-            PetListenerUtil.find(room, "", me, facing, viewDegrees), undefined).helper;
+            PetListenerUtil.find(room, "", me, facing, viewDegrees), ChatListenerUtil.getTalk()).helper;
     for (const helper of helpers.values())
         HelperBehaviorUtil.waitFor(helper, (helper === listener) ? user?.id : undefined);
 }
@@ -286,6 +287,11 @@ function surroundingsOf(helper: SinglePlayerHelper, room: Room): HelperSurroundi
             return (me == undefined) ? [] : [me];
         },
         getPerson: (userID: string) => (userID == App.getUser()?.id) ? getMyPosition() : undefined,
+        getOnlookers: () => {
+            const player = ClientObjectManager.getMyPlayer()?.params;
+            return (player == undefined || AdminPrefsUtil.isGhost(player)) ? []
+                : [{player, viewDegrees: viewDegreesObservable.peek()}];
+        },
         getOtherHelpers: () => [...helpers.values()].filter(other => other !== helper),
         hasLinesWaiting: () => helper.lines.length > 0,
         isHeld: () => NpcGameObject.isHeld(helper.objectId),

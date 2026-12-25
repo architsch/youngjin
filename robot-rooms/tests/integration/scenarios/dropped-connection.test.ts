@@ -24,6 +24,9 @@ vi.mock("socket.io", async importOriginal => {
 
 import { harness } from "../helpers/serverHarness";
 // After the harness, whose mocks the modules these import must be given.
+import HelperAgentUtil from "../../../src/server/agent/util/helperAgentUtil";
+import SaidLinesCookieUtil from "../../../src/server/agent/util/saidLinesCookieUtil";
+import SaidLinesUtil from "../../../src/server/agent/util/saidLinesUtil";
 import DBUserUtil from "../../../src/server/db/util/dbUserUtil";
 import CookieUtil from "../../../src/server/networking/util/cookieUtil";
 import ServerObjectManager from "../../../src/server/object/serverObjectManager";
@@ -39,11 +42,12 @@ import EncodableArray from "../../../src/shared/networking/types/encodableArray"
 import EncodableRawByteNumber from "../../../src/shared/networking/types/encodableRawByteNumber";
 import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
 import ObjectTransform from "../../../src/shared/object/types/objectTransform";
+import SetObjectMetadataSignal from "../../../src/shared/object/types/setObjectMetadataSignal";
 import SetObjectTransformSignal from "../../../src/shared/object/types/setObjectTransformSignal";
 import { SpeakerActivityEnumMap } from "../../../src/shared/object/types/speakerActivity";
 import SpeakerActivityUtil from "../../../src/shared/object/util/speakerActivityUtil";
 import RoomChangedSignal from "../../../src/shared/room/types/roomChangedSignal";
-import { DROPPED_CONNECTION_HOLD_MS, UNIT_VEC3 } from "../../../src/shared/system/sharedConstants";
+import { DROPPED_CONNECTION_HOLD_MS, OBJECT_MESSAGE_MAX_LENGTH, UNIT_VEC3 } from "../../../src/shared/system/sharedConstants";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 
 const HUB_ID = "hubAAAAAAAAAAAAAAAAA";
@@ -84,12 +88,12 @@ function decode(batch: Uint8Array): {signalType: string, signal: any}[]
     return signals;
 }
 
-// A connection of the page named so (none, for a page that names none), saying how its last dropped.
-function open(userID: string, pageID: string | undefined, userAgent: string = COMPUTER, drop?: unknown): Page
+// A connection of the page named so, whose browser also holds this cookie, if any.
+function open(userID: string, pageID: string, cookie: string = ""): Page
 {
-    const socket = io(base, {auth: {targetRoomID: "", page: pageID, drop}, transports: ["websocket"],
-        reconnection: false, forceNew: true, extraHeaders: {"User-Agent": userAgent,
-            Cookie: `${CookieUtil.getAuthTokenName()}=${jwt.sign(userID, process.env.JWT_SECRET_KEY!)}`}});
+    const socket = io(base, {auth: {targetRoomID: "", page: pageID}, transports: ["websocket"],
+        reconnection: false, forceNew: true, extraHeaders: {"User-Agent": COMPUTER,
+            Cookie: `${CookieUtil.getAuthTokenName()}=${jwt.sign(userID, process.env.JWT_SECRET_KEY!)}; ${cookie}`}});
     sockets.push(socket);
     const page: Page = {socket, received: []};
     socket.on("signalBatch", (data: ArrayBuffer) => page.received.push(...decode(new Uint8Array(data))));
@@ -102,9 +106,9 @@ const roomsSent = (page: Page): RoomChangedSignal[] => page.received
     .filter(({signalType}) => signalType == "roomChangedSignal").map(({signal}) => signal);
 
 // A page once the room it is sent first has come.
-async function enter(userID: string, pageID: string | undefined, userAgent?: string, drop?: unknown): Promise<Page>
+async function enter(userID: string, pageID: string, cookie?: string): Promise<Page>
 {
-    const page = open(userID, pageID, userAgent, drop);
+    const page = open(userID, pageID, cookie);
     await until(() => roomsSent(page).length > 0);
     return page;
 }
@@ -246,6 +250,54 @@ describe("a connection that ends otherwise", () => {
         await dropUnasked(page, userID);
         expect(ServerUserManager.getSocketUserContext(userID)).toBeUndefined();
         expect(SeatHoldUtil.isHeld(userID)).toBe(false);
+    });
+});
+
+describe("what a user has said lately", () => {
+    // The last cookie a page was told to keep, once there is one.
+    async function cookieOf(page: Page): Promise<string>
+    {
+        const cookies = () => page.received.filter(({signalType}) => signalType == "setCookieSignal");
+        await until(() => cookies().length > 0);
+        return cookies().at(-1)!.signal.cookie;
+    }
+    const linesOf = (userID: string) => ServerUserManager.getSocketUserContext(userID)!.saidLines;
+
+    it("comes back on a page loaded anew with the cookie their browser kept, and to nobody else", async () => {
+        const userID = await makeGuest();
+        const page = await enter(userID, "a-page");
+        HelperAgentUtil.hear(userID, new SetObjectMetadataSignal(HUB_ID, playerIdOf(userID)!,
+            ObjectMetadataKeyEnumMap.SentMessage, "my cat is named Miso"));
+        const said = linesOf(userID);
+        expect(said.map(({text}) => text)).toEqual(["my cat is named Miso"]);
+        const [cookie] = (await cookieOf(page)).split(";");
+        page.socket.disconnect();
+        await until(() => ServerUserManager.getSocketUserContext(userID) == undefined);
+
+        await enter(userID, "a-page-loaded-anew", cookie);
+        expect(linesOf(userID)).toEqual(said);
+        const otherID = await makeGuest();
+        await enter(otherID, "another-page", cookie);
+        expect(linesOf(otherID)).toEqual([]);
+    });
+
+    it("fits what a browser takes in one cookie, the newest of it kept, however much they said", async () => {
+        const userID = await makeGuest();
+        const page = await enter(userID, "a-page");
+        const ctx = ServerUserManager.getSocketUserContext(userID)!;
+        // Letters that hardly pack, as long as a line may be.
+        for (let i = 0; i < 50; ++i)
+        {
+            SaidLinesUtil.note(ctx, String.fromCharCode(...Array.from({length: OBJECT_MESSAGE_MAX_LENGTH},
+                (_, j) => 0xAC00 + (i * 7919 + j * j * 104729) % 11172)), HUB_ID, "", Date.now());
+        }
+        SaidLinesCookieUtil.keep(ctx);
+
+        const cookie = await cookieOf(page);
+        expect(cookie.length).toBeLessThanOrEqual(4096);
+        const kept = SaidLinesCookieUtil.read(/=([^;]*)/.exec(cookie)![1], userID);
+        expect(kept.length).toBeGreaterThan(0);
+        expect(kept).toEqual(ctx.saidLines.slice(-kept.length));
     });
 });
 

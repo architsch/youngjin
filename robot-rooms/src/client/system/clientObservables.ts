@@ -312,5 +312,6 @@ export const texturePackURLObservable = new Observable<string>("");
 // SinglePlayerManager on step changes.
 export const singlePlayerObservable = new Observable<{mode: string, step: string}>({mode: "", step: ""});
 
-// A line the user said in a single-player room, which no server hears, as it is sent (see SinglePlayerHelperUtil).
+// A line the user said in a single-player room, for its helpers, which are played here, to hear (see
+// SinglePlayerHelperUtil).
 export const singlePlayerChatLineObservable = new Observable<string>("");

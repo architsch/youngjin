@@ -13,6 +13,8 @@ export default defineConfig({
             DB_PREFIX: "dbtest_",
             FIRESTORE_EMULATOR_HOST: process.env.FIRESTORE_EMULATOR_HOST ?? "127.0.0.1:8080",
             GCLOUD_PROJECT: process.env.GCLOUD_PROJECT ?? "thingspool",
+            // The server never starts without one, and signs a cookie with it whenever someone speaks.
+            JWT_SECRET_KEY: "test-secret",
         },
         testTimeout: 30_000,
         hookTimeout: 15_000,

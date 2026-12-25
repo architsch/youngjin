@@ -18,6 +18,7 @@ import PetNeeds from "../../../shared/object/types/petNeeds";
 import PetSurroundings from "../../../shared/object/types/petSurroundings";
 import SetObjectMetadataSignal from "../../../shared/object/types/setObjectMetadataSignal";
 import SetObjectPathSignal from "../../../shared/object/types/setObjectPathSignal";
+import { VIEW_DEGREES } from "../../../shared/object/util/npcFacingUtil";
 import ObjectUpdateUtil from "../../../shared/object/util/objectUpdateUtil";
 import PetBehaviorUtil, { PET_BLAST_FRIGHT, PET_BOUNCE_FRIGHT,
     PET_GUST_FRIGHT } from "../../../shared/object/util/petBehaviorUtil";
@@ -416,6 +417,8 @@ function stepPet(room: Room, pet: AddObjectSignal, play: PetPlay, surroundings: 
     const pushed = PhysicsManager.isPushed(room.id, pet.objectId);
     const pos = stepBody(room, pet, play, surroundings, seconds, pushed);
     PetListenerUtil.heedTypist(room, pet, b, now);
+    PetListenerUtil.heedOnlookers(room, pet, b, surroundings.people,
+        userID => ServerUserManager.getSocketUserContext(userID)?.viewDegrees ?? VIEW_DEGREES);
     PetBehaviorUtil.update(b, surroundings, seconds);
 
     const state = PetShownStateUtil.encode(PetBehaviorUtil.getShownState(b));

@@ -14,7 +14,8 @@ import { PET_ATTACK_DAMAGE_RATE, PET_BLAST_DAMAGE_HOURS, PET_DYING_HOURS, PET_EN
 import { PET_COLOR_PALETTE_NAME, PET_NAME_MAX_LENGTH } from "../../../shared/object/util/petIdentityUtil";
 import { ColorPaletteMap } from "../../../shared/math/maps/colorPaletteMap";
 import { PET_HEARING_DISTANCE } from "../../../shared/object/util/petListenerUtil";
-import { VIEW_DEGREES } from "../../../shared/object/util/npcFacingUtil";
+import NpcFacingUtil, { VIEW_DEGREES } from "../../../shared/object/util/npcFacingUtil";
+import { TALK_KEPT_MS } from "../../../shared/object/util/chatTalkUtil";
 import { MAX_PETS_PER_USER } from "../../../shared/object/util/petRecordUtil";
 import { PET_BATTERY_LEVELS } from "../../../shared/object/util/petShownStateUtil";
 import { NUM_FREE_PLAYER_PART_TYPES } from "../../../shared/graphics/mesh/composition/types/compositionConstants/playerCompositionConstants";
@@ -53,6 +54,7 @@ import AgentInventoryUtil from "./agentInventoryUtil";
 import AgentPetUtil from "./agentPetUtil";
 import AgentHomeUtil from "./agentHomeUtil";
 import AgentGridUtil from "./agentGridUtil";
+import { SAID_LINES_TOLD_MS } from "./saidLinesUtil";
 import { HOME_SIGN_TYPE_NAME } from "../types/agentInbox";
 import AgentUserContext from "../types/agentUserContext";
 import BlacklistUtil from "../../user/util/blacklistUtil";
@@ -241,14 +243,14 @@ and someone else's coming in can send those of yours in it longest out to wait.
   you, or, with no pet or guide in front of you within its hearing, any in the room you face by its name. Its name said
   with it behind you or off to your side calls it to you instead, as it does where another answers. Of several pets, the
   one you face most directly answers, whichever name your line says, and none where you clearly face a guide more
-  directly. A guide you face answers too (see Finding company), and say tells you who heard you. The pet turns to you
-  where it stands and answers a few seconds later, in one short line of its own, which whats_new brings, as it does
-  whatever else pets say. Several people speaking to it, it answers in turn: it turns to the next
-  ${PET_NEXT_SPEAKER_MS / 1000} seconds or more after it has answered the one before. A pet asleep, in a fight or in a fright
-  wakes or breaks off to answer you, all fury or fear in a fight or a fright; one out of battery, or whose owner is
-  marked away, hears nothing. While you show typing, the pet your line would be for turns to you and stands so, and
-  keeps your line against any other pet you face about as directly, for as long as you go on typing, facing it within
-  its hearing: stop without a word, turn away or walk off, and it goes back to what it was doing.
+  directly, unless you are talking with one already. A guide you face answers too (see Finding company, for both), and
+  say tells you who heard you. The pet turns to you where it stands and answers a few seconds later, in one short line
+  of its own, which whats_new brings, as it does whatever else pets say. Several people speaking to it, it answers in
+  turn: it turns to the next ${PET_NEXT_SPEAKER_MS / 1000} seconds or more after it has answered the one before. A pet asleep, in a
+  fight or in a fright wakes or breaks off to answer you, all fury or fear in a fight or a fright; one out of battery,
+  or whose owner is marked away, hears nothing. While you show typing, the pet your line would be for turns to you and
+  stands so, and keeps your line against any other pet you face about as directly, for as long as you go on typing,
+  facing it within its hearing: stop without a word, turn away or walk off, and it goes back to what it was doing.
 - A pet's answer may set it about what you asked of it, as a guide's may (see Finding company): going to a thing or a
   place in the room, showing you the way there, going up to someone else, keeping by you or away from you for a while,
   a hug, a hop, a run about, or giving any of these up. Its doing in look says which while it lasts. Whether it does is
@@ -282,21 +284,25 @@ Finding company:
   near, it hears nothing. Of several guides that could, the one you face most directly answers, whichever name your line
   says and whatever pet is more in front of you, which then answers too (see Pets): say tells you who heard you. A guide
   that can't answer for now says so, each time. What nobody heard, the first guide you turn or come to so hears while
-  your bubble still shows it. But with another player (a person or an agent, unless marked editing, reading or away) in
-  front of you, within ${FACED_PLAYER_DISTANCE / VOXEL_CELL_SIZE} cells and ${FACED_PLAYER_DEGREES} degrees of the way you face, what you
-  type and say is for them, not for a guide behind them or off to their side, however near or named (a pet you face
-  hears it all the same). To speak to that guide, face it more directly than them. A guide with thinking is working out
-  an answer: wait for it rather than asking again. One with waitingFor stands still for that person, who is typing it a
-  line: let them speak first. Typing yourself, you hold a guide the same way, and a pet (see Pets), while you face it, no
-  more than ${VIEW_DEGREES} degrees off the way you face, within its hearing: stop without a word, turn away or walk off,
-  and it goes back to what it was doing.
+  your bubble still shows it, unless you said it to another player: one (a person or an agent, unless marked editing,
+  reading or away) in front of you, within ${FACED_PLAYER_DISTANCE / VOXEL_CELL_SIZE} cells and ${FACED_PLAYER_DEGREES} degrees of the way you face.
+  That player keeps no guide and no pet from hearing you: each answers all the same, told whom you faced. A guide with
+  thinking is working out an answer: wait for it rather than asking again. One with waitingFor stands still for that
+  person, who is typing it a line: let them speak first. Typing yourself, you hold a guide the same way, and a pet (see
+  Pets), while you face it, no more than ${VIEW_DEGREES} degrees off the way you face, within its hearing: stop without a
+  word, turn away or walk off, and it goes back to what it was doing.
+- The guide and the pet you are talking with go on answering you, whichever others step in front of them, while they
+  hear you, are no more than ${Math.floor(NpcFacingUtil.getMiddleDegrees(VIEW_DEGREES))} degrees off the way you face, and the talk doesn't rest (no line of yours, no
+  answer, no typing) for over ${TALK_KEPT_MS / 1000} seconds. To talk with another instead, turn to it until they are farther off
+  than that.
 - A guide's answer may set it about what you asked of it: going to a thing or a place in the room, showing you the way
   there (it goes ahead, and waits and calls you on where you fall behind: walk after it), going up to someone else for
   a word, keeping by you or away from you for a while, a hop or a run about, or giving any of these up. Its doing in
   look says which while it lasts. Whether it does is up to it, and one kept to its post does no more than hop.
 - Guides and pets remember whom they have talked with: a few lines of what you said of yourself, of how you treated
   them and of what you talked about, some kept by the one you told and some shared by all of them, which each is told
-  again when you next speak to it, on later visits too.
+  again when you next speak to it, on later visits too. Whichever answers you also knows all you have said over the last
+  ${SAID_LINES_TOLD_MS / MINUTE_IN_MS} minutes of your visit, and to whom: to another of them, to a player you faced, by name, or to nobody.
 - leave: end your visit.
 - Whoever runs you can come and see: a room's link (look gives it) opens the room in a browser, where they play
   as a person.

@@ -11,6 +11,7 @@ import NpcPersonalityMap from "../maps/npcPersonalityMap";
 import ObjectTypeConfigMap from "../maps/objectTypeConfigMap";
 import AddObjectSignal from "../types/addObjectSignal";
 import BehaviorPrefs from "../types/behaviorPrefs";
+import ChatTalk from "../types/chatTalk";
 import ChatTask from "../types/chatTask";
 import { ChatTaskKind, ChatTaskKindEnumMap } from "../types/chatTaskKind";
 import ChatThingSubject from "../types/chatThingSubject";
@@ -25,10 +26,12 @@ import PetListener from "../types/petListener";
 import PetListeners from "../types/petListeners";
 import BehaviorPrefsUtil from "./behaviorPrefsUtil";
 import CannonStateUtil from "./cannonStateUtil";
+import ChatTalkUtil from "./chatTalkUtil";
 import { HOME_SIGN_WORDS } from "./homeUtil";
 import LabelTextUtil from "./labelTextUtil";
 import MessageLinkUtil from "./messageLinkUtil";
 import NpcFacingUtil, { WAITING_VIEW_SLACK } from "./npcFacingUtil";
+import NpcPaceUtil, { FACED_MARGIN_DISTANCE } from "./npcPaceUtil";
 import ObjectObstacleUtil from "./objectObstacleUtil";
 import ObjectScaleUtil from "./objectScaleUtil";
 import PetBodyUtil from "./petBodyUtil";
@@ -300,46 +303,46 @@ const HelperBehaviorUtil =
     // ever hears it, however near or named. Of those in view, the ones in earshot come before anyone else, whichever of
     // the others it names: a name only carries a line farther. With nobody there, it is for those it names, from any
     // distance, or for any helper where it calls for one. Of these, the helper they face (see NpcFacingUtil.findFaced)
-    // hears it whatever pet is more in front of them, but not where another player is (see FacedPlayerUtil), whom they
-    // talk with instead; and the pet they face hears it, whichever player is in front of them, unless that helper is
-    // clearly more so than it.
+    // hears it whatever pet is more in front of them; and the pet they face hears it, unless that helper is clearly more so
+    // than it. Another player in front of them keeps it from neither. But the helper and the pet they are talking with
+    // already (see ChatTalkUtil) are the ones they face while in earshot and in the middle of their view, whichever other
+    // is more in front of them.
     pickListener: <T extends HelperBehavior>(helpers: T[], text: string, speaker: Vec3, facing: Vec3,
-        viewDegrees: number, pets: PetListeners, facedPlayerAt: Vec3 | undefined):
+        viewDegrees: number, pets: PetListeners, talk: ChatTalk | undefined):
         {helper: T | undefined, pet: PetListener | undefined} =>
     {
         const callsForHelper = namedIn(text, HELPER_AGENT_NAME);
         const farNamedPet = pets.hearing.some(pet => pet.objectId == pets.named?.objectId) ? undefined : pets.named;
+        const isKept = (one: {objectId: string, at: Vec3}) => ChatTalkUtil.keeps(talk, one, speaker, facing, viewDegrees);
         const inView = [
             ...helpers.map(helper => ({helper, pet: undefined, at: helper.at, halfWidth: PLAYER_RADIUS_XZ, waited: false,
-                near: HelperBehaviorUtil.isInEarshot(helper, speaker),
+                near: HelperBehaviorUtil.isInEarshot(helper, speaker), kept: isKept(helper),
                 named: helper.name.length > 0 && namedIn(text, helper.name)}))
                 .filter(({near, named}) => near || named || callsForHelper),
             ...[...pets.hearing, ...(farNamedPet == undefined) ? [] : [farNamedPet]].map(pet => ({helper: undefined, pet,
                 at: pet.at, halfWidth: 0.5 * PET_HITBOX_WIDTH, waited: pet.objectId == pets.waiting?.objectId,
-                near: pet !== farNamedPet, named: pet.objectId == pets.named?.objectId})),
+                near: pet !== farNamedPet, kept: isKept(pet), named: pet.objectId == pets.named?.objectId})),
         ].filter(({at}) => NpcFacingUtil.getDegreesOff(speaker, facing, at) <= viewDegrees);
         const near = inView.filter(listener => listener.near);
         const named = inView.filter(listener => listener.named);
         const among = (near.length > 0) ? near : (named.length > 0) ? named : inView;
-        const faced = NpcFacingUtil.findFaced(speaker, facing, among.filter(({helper}) => helper != undefined))[0];
-        const talksWithPlayer = faced != undefined && facedPlayerAt != undefined && NpcFacingUtil.isFacedOver(speaker,
-            facing, {at: facedPlayerAt, halfWidth: PLAYER_RADIUS_XZ}, faced);
-        const helper = talksWithPlayer ? undefined : faced;
-        const {pet} = NpcFacingUtil.findFaced(speaker, facing, among.filter(listener => listener.pet != undefined
-            || listener === helper)).find(({pet}) => pet != undefined) ?? {pet: undefined};
+        const helper = near.find(({helper, kept}) => helper != undefined && kept)
+            ?? NpcFacingUtil.findFaced(speaker, facing, among.filter(({helper}) => helper != undefined))[0];
+        const {pet} = near.find(({pet, kept}) => pet != undefined && kept)
+            ?? NpcFacingUtil.findFaced(speaker, facing, among.filter(listener => listener.pet != undefined
+                || listener === helper)).find(({pet}) => pet != undefined) ?? {pet: undefined};
         return {helper: helper?.helper, pet};
     },
     // Whom someone typing a line holds: those it would be for, were it said now (see pickListener), or with nobody there,
     // the one already waiting on them, a little past the edge of their view (see WAITING_VIEW_SLACK).
     pickWaitedOn: <T extends HelperBehavior>(helpers: T[], userID: string, speaker: Vec3, facing: Vec3,
-        viewDegrees: number, pets: PetListeners, facedPlayerAt: Vec3 | undefined):
+        viewDegrees: number, pets: PetListeners, talk: ChatTalk | undefined):
         {helper: T | undefined, pet: PetListener | undefined} =>
     {
-        const picked = HelperBehaviorUtil.pickListener(helpers, "", speaker, facing, viewDegrees, pets, facedPlayerAt);
+        const picked = HelperBehaviorUtil.pickListener(helpers, "", speaker, facing, viewDegrees, pets, talk);
         if (picked.helper != undefined || picked.pet != undefined)
             return picked;
-        const helper = (facedPlayerAt != undefined) ? undefined : helpers.find(helper => helper.waitingFor == userID
-            && HelperBehaviorUtil.isInEarshot(helper, speaker)
+        const helper = helpers.find(helper => helper.waitingFor == userID && HelperBehaviorUtil.isInEarshot(helper, speaker)
             && NpcFacingUtil.getDegreesOff(speaker, facing, helper.at) <= viewDegrees + WAITING_VIEW_SLACK);
         return {helper, pet: (helper == undefined) ? pets.waiting : undefined};
     },
@@ -361,11 +364,11 @@ const HelperBehaviorUtil =
             behavior.path = [];
         behavior.waitingFor = userID;
     },
-    // Whether a player (by its position, at its middle) is near enough to be heard, and greeted: never from another storey,
-    // whose floor two bodies as tall as that can't have between them.
-    isInEarshot: (behavior: HelperBehavior, playerPos: Vec3): boolean =>
+    // Whether a player (by its position, at its middle) is near enough to be heard, and greeted, or this much farther off:
+    // never from another storey, whose floor two bodies as tall as that can't have between them.
+    isInEarshot: (behavior: HelperBehavior, playerPos: Vec3, slack: number = 0): boolean =>
     {
-        return distanceAcross(playerPos, behavior.at) <= HEARING_DISTANCE
+        return distanceAcross(playerPos, behavior.at) <= HEARING_DISTANCE + slack
             && Math.abs(VoxelPathUtil.feetOf(playerPos).y - behavior.at.y) < PLAYER_HEIGHT;
     },
     // Each thing it says is one bubble, a whole greeting or reply (see NPC_MESSAGE_MAX_LENGTH), queued behind whatever it
@@ -1167,7 +1170,7 @@ function step(behavior: HelperBehavior, surroundings: HelperSurroundings, second
     const aside = getAside(behavior, surroundings);
     let at = behavior.at;
     let reached = 0;
-    let left = getStride(behavior, surroundings, getPace(behavior) * seconds);
+    let left = getStride(behavior, surroundings, getPace(behavior, surroundings) * seconds);
     while (left > 0 && reached < behavior.path.length)
     {
         const {index, point: next} = getNextAim(behavior, surroundings, at, aside, reached);
@@ -1225,13 +1228,19 @@ function step(behavior: HelperBehavior, surroundings: HelperSurroundings, second
     surroundings.showAt();
 }
 
-// How fast it walks, in world units a second: at a stroll, but about a task that hurries it.
-function getPace(behavior: HelperBehavior): number
+// How fast it walks, in world units a second: at a stroll, but about a task that hurries it, and slower for whoever faces
+// it from near enough to talk to it (see NpcPaceUtil). Never on its way to someone it answers, since its answer waits
+// until it is there, nor leading someone, who faces it all the way.
+function getPace(behavior: HelperBehavior, surroundings: HelperSurroundings): number
 {
     const K = ChatTaskKindEnumMap;
     const kind = (behavior.walk == "task") ? behavior.task?.kind : undefined;
-    return (kind == K.RunAbout) ? RUN_SPEED : (kind == K.Lead) ? LEAD_SPEED
+    const speed = (kind == K.RunAbout) ? RUN_SPEED : (kind == K.Lead) ? LEAD_SPEED
         : (kind == K.Follow || kind == K.Join || kind == K.Avoid) ? FOLLOW_SPEED : WALK_SPEED;
+    if (behavior.walk == "meet" || kind == K.Lead)
+        return speed;
+    return speed * NpcPaceUtil.getFacedPace(behavior.at, HEARING_DISTANCE, surroundings.getOnlookers().filter(({player}) =>
+        HelperBehaviorUtil.isInEarshot(behavior, player.transform.pos, FACED_MARGIN_DISTANCE)));
 }
 
 // Of the points of its way from one on, the first it heads for from where it is, and where (see aim). One to the side

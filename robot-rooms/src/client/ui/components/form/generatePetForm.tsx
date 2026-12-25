@@ -24,11 +24,9 @@ import PetShownStateUtil, { PET_BATTERY_LEVELS } from "../../../../shared/object
 import PetZodiacUtil from "../../../../shared/object/util/petZodiacUtil";
 import { PET_PRICE_DOLLARS } from "../../../../shared/system/sharedConstants";
 
-const MEDIUM_LEVEL = 1;
-
-// What a pet is generated with (see PetGenerationUtil): its name, its color (white, unless they pick another), how
-// much of each trait it has, and, for an admin, whose pets stay with the room, the health and the charge it is kept at
-// (full, unless they pick less) and the sign it is born under (drawn as the form opens, as everyone's is, and shown to
+// What a pet is generated with (see PetGenerationUtil): its name, its color and how much of each trait it has (drawn as
+// the form opens, for them to change), and, for an admin, whose pets stay with the room, the health and the charge it is
+// kept at (full, unless they pick less) and the sign it is born under (drawn likewise, as everyone's is, and shown to
 // nobody else), with a chart of how the signs take to one another. A picture shows the pet as it will look. Given a
 // pet in the place of a face, the form starts from who that pet is, and makes it who the form then says instead (see
 // PetEditUtil).
@@ -37,9 +35,9 @@ export default function GeneratePetForm(props: GeneratePetProps | EditPetProps)
     const editing = "pet" in props;
     const before = editing ? PetIdentityUtil.getObjectIdentity(props.pet.gameObject.params) : undefined;
     const [name, setName] = useState<string>(before?.name ?? "");
-    const [colorIndex, setColorIndex] = useState<number>(before?.colorIndex ?? 0);
-    const [traitLevels, setTraitLevels] = useState<number[]>(before ? PetIdentityUtil.getTraitLevels(before.traits)
-        : PET_TRAIT_NAMES.map(() => MEDIUM_LEVEL));
+    const [colorIndex, setColorIndex] = useState<number>(() => before?.colorIndex ?? PetGenerationUtil.pickColorIndex());
+    const [traitLevels, setTraitLevels] = useState<number[]>(() => before ? PetIdentityUtil.getTraitLevels(before.traits)
+        : PetGenerationUtil.pickTraitLevels());
     const [fixedHealthIndex, setFixedHealthIndex] = useState<number>(before ? Math.max(0, before.fixedHealthLevel - 1)
         : PET_FIXED_HEALTH_LABELS.length - 1);
     const [fixedEnergyIndex, setFixedEnergyIndex] = useState<number>(before ? Math.max(0, before.fixedEnergyLevel - 1)

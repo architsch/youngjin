@@ -11,7 +11,9 @@ import ChatThingUtil, { OWN_AUTHOR, SAYABLE_TEXT_MAX_LENGTH,
     UNSPOKEN_KEYWORDS } from "../../../src/server/agent/util/chatThingUtil";
 import Room from "../../../src/shared/room/types/room";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
+import ObjectCategoryConfigMap from "../../../src/shared/object/maps/objectCategoryConfigMap";
 import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfigMap";
+import { ObjectCategoryEnumMap } from "../../../src/shared/object/types/objectCategory";
 import AddObjectSignal from "../../../src/shared/object/types/addObjectSignal";
 import ChatSceneEntry from "../../../src/shared/object/types/chatSceneEntry";
 import ChatSceneSubject from "../../../src/shared/object/types/chatSceneSubject";
@@ -39,6 +41,7 @@ import { addHomeZone, makeKiosk } from "../helpers/home";
 
 const M = ObjectMetadataKeyEnumMap;
 const K = ChatTaskKindEnumMap;
+const MAX_DOORS = ObjectCategoryConfigMap.getMaxCountPerRoom(ObjectCategoryEnumMap.Door);
 // A painting of the picture map's manifest that has a name to be told by, if it has one now (which pictures are enabled
 // is the author's call); where only a picture's being there matters, any path does.
 const MANIFEST: {images: {path: string, author: string, title: string, keywords?: string,
@@ -189,7 +192,7 @@ describe("what a helper or a pet is told is around it", () => {
         ]);
     });
 
-    it("leaves out itself, whoever it answers, and what nobody could go to", () => {
+    it("tells of whoever it answers first, with no name, and leaves out itself and what nobody could go to", () => {
         const objects = [
             npc("self", FROM, "Mira"),
             player("speaker", east(1), "Sam"),
@@ -203,7 +206,8 @@ describe("what a helper or a pet is told is around it", () => {
             player("seen", east(7), "Bo"),
         ];
         const entries = observe(openGrid(), objects, FROM, {selfObjectId: "self", speakerObjectId: "speaker"});
-        expect(idsOf(entries).filter(objectId => objectId.length > 0)).toEqual(["alive", "seen"]);
+        expect(idsOf(entries).filter(objectId => objectId.length > 0)).toEqual(["speaker", "alive", "seen"]);
+        expect(entries[0].subject).toEqual({objectType: "Player", name: "", tie: "speaker", distance: 1, floors: 0});
     });
 
     it("tells whose each pet is: the room's, theirs, its own human's, or someone else's by their name; and its own human "
@@ -253,7 +257,7 @@ describe("what a helper or a pet is told is around it", () => {
         const homes = ["Home 1", "Home 2", "Home 3", "Home 4"];
         const entries = observe(openGrid(), objects, FROM, {selfObjectId: "self", speakerObjectId: "sam", homes});
         expect(idsOf(entries).filter(objectId => objectId.length > 0))
-            .toEqual(["sign", "forRent", "sams", "anns", "bos", "exit", "ann"]);
+            .toEqual(["sam", "sign", "forRent", "sams", "anns", "bos", "exit", "ann"]);
         const subjectOf = (among: ChatSceneEntry[], objectId: string) =>
             among.find(entry => entry.objectId == objectId)!.subject;
         expect(subjectOf(entries, "forRent")).toEqual({objectType: "ZoneRent", distance: 4, floors: 0});
@@ -283,6 +287,18 @@ describe("what an answer about something around it has its speaker do", () => {
             expect(ChatSceneUtil.toTask(kind, 3, "", SCENE)).toEqual({kind: K.Go, targetId: "", at: PLACE.at, remark: ""});
         }
     });
+
+    it("comes along with whoever it answers, and hugs the one it names", () => {
+        const speaker: ChatSceneEntry = {subject: {objectType: "Player", name: "", tie: "speaker", distance: 1, floors: 0},
+            objectId: "sam", at: {x: 17, y: 0, z: 16}, moves: true};
+        const scene = [speaker, MOVER, THING];
+        for (const kind of [K.Go, K.Lead, K.Join])
+            expect(ChatSceneUtil.toTask(kind, 1, "Here I am!", scene)).toMatchObject({kind: K.Follow});
+        // By no number, by theirs, or by a thing's, which is a wrong one.
+        for (const index of [undefined, 1, 3])
+            expect(ChatSceneUtil.toTask(K.Hug, index, "", scene)).toMatchObject({kind: K.Hug});
+        expect(ChatSceneUtil.toTask(K.Hug, 2, "", scene)).toMatchObject({kind: K.Join, targetId: "husky"});
+    });
 });
 
 describe("the words a reply is told where it is and what is around it in", () => {
@@ -300,12 +316,31 @@ describe("the words a reply is told where it is and what is around it in", () =>
         keepsPost?: boolean, staysInRoom?: boolean, goesWithAnother?: boolean, asker?: Partial<ChatAsker>,
         remembered?: string, doing?: ChatTaskKind, forThem?: boolean} = {}): string
     {
-        return ChatSceneWordsUtil.compose(options.remembered ?? "", {room: options.room ?? "players",
+        return ChatSceneWordsUtil.compose(options.remembered ?? "", "", {room: options.room ?? "players",
             roomDesc: options.roomDesc ?? "", onSecondFloor: options.onSecondFloor ?? false, around,
-            keepsPost: options.keepsPost ?? false, staysInRoom: options.staysInRoom ?? false,
+            keepsPost: options.keepsPost ?? false, climbs: true, staysInRoom: options.staysInRoom ?? false,
             goesWithAnother: options.goesWithAnother ?? false, asker: {...MEMBER, ...options.asker}}, options.doing,
             options.forThem ?? false);
     }
+
+    it("never calls the room a line was said in another one", () => {
+        for (const room of CHAT_ROOM_KINDS)
+        {
+            expect(ChatSceneWordsUtil.nameWhere({room, roomDesc: "", onSecondFloor: false, around: [], keepsPost: false,
+                climbs: true, staysInRoom: true, goesWithAnother: false, asker: MEMBER})).not.toMatch(/\banother\b/i);
+        }
+    });
+
+    it.skipIf(MAX_DOORS < 2)("tells every door a room can have by its plate, which says what an undescribed room is", () => {
+        const plates = ["Bob's Apartment: 1", "Guest Room 202", ...Array.from({length: MAX_DOORS}, (_, i) => `Room ${i}`)]
+            .slice(0, MAX_DOORS);
+        const doors = plates.map((plate, i) => door(`door-${i}`, east(i / MAX_DOORS), plate, {roomID: `room-${i}`}));
+        const told = tell(observe(openGrid(), doors).map(entry => entry.subject));
+        for (const plate of plates)
+            expect(told).toContain(`the '${plate}' door, to `);
+        expect(told).toContain(`the '${plates[0]}' door, to an apartment room`);
+        expect(told).toContain(`the '${plates[1]}' door, to a guest room`);
+    });
 
     describe("where it is", () => {
         const WHERE_TO_BUILD = "- Asked where they can build, or whether they can build here:";
@@ -391,10 +426,10 @@ describe("the name a thing placed in a room is told by", () => {
     });
 
     // (Each of the plain and the fancy texts below is three characters long.)
-    it.skipIf(SAYABLE_TEXT_MAX_LENGTH < 3)("names a sign and a door by the words on them, read as one line, where those "
-        + "are short and plain, and a home's sign as a home's", () => {
+    it.skipIf(SAYABLE_TEXT_MAX_LENGTH < 3)("names a sign by the words on it, read as one line, where those are short and "
+        + "plain, and a home's sign as a home's", () => {
         const fits = "x".repeat(SAYABLE_TEXT_MAX_LENGTH);
-        for (const [objectType, what] of [["Label", "sign"], ["Door", "door"], ["ZoneRent", "sign"]])
+        for (const [objectType, what] of [["Label", "sign"], ["ZoneRent", "sign"]])
         {
             const bare = (objectType == "ZoneRent") ? "the home sign" : `the ${what}`;
             expect(nameOf(objectType, fits)).toBe(`the '${fits}' ${what}`);
