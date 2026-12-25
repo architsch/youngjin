@@ -1,4 +1,5 @@
 import Vec3 from "../../../../shared/math/types/vec3";
+import RoomVolume from "../../../../shared/room/types/roomVolume";
 import Voxel from "../../../../shared/voxel/types/voxel";
 import VoxelQueryUtil from "../../../../shared/voxel/util/voxelQueryUtil";
 import { NUM_COLLISION_LAYERS, NUM_VOXEL_BLOCKS, NUM_VOXEL_COLS, NUM_VOXEL_ROWS, VOXEL_CELL_SIZE }
@@ -25,6 +26,10 @@ const MAX_SQUARED_DISTANCE = 4 * (NUM_VOXEL_COLS * NUM_VOXEL_COLS +
 const MAX_SEEDS = 8;
 
 const UNREACHED = -1;
+
+// Added to an amount of light and taken off again, this leaves it rounded to 2 ** -30, the finest a number of its size
+// holds (Math.round is slower). Sums of such amounts are exact: a light taken out leaves just what the others put in.
+const ROUNDER = 1.5 * 2 ** 22;
 
 // Reused across lights and recomputations to avoid GC churn during lamp drags.
 export class LightPropagationScratch
@@ -53,35 +58,44 @@ export class LightPropagationScratch
 const LightBlockPropagationUtil =
 {
     // Which blocks light can be in: the cell layers holding none. Worked out once per recomputation, since
-    // every pass asks it of every block.
-    markOpen(voxels: Voxel[] | undefined, outIsOpen: Uint8Array)
+    // every pass asks it of every block. Returns the box around the blocks that changed.
+    markOpen(voxels: Voxel[] | undefined, outIsOpen: Uint8Array): RoomVolume
     {
         if (voxels == undefined)
         {
             outIsOpen.fill(0);
-            return;
+            return new RoomVolume(0, NUM_VOXEL_ROWS - 1, 0, NUM_VOXEL_COLS - 1, 0, NUM_COLLISION_LAYERS - 1);
         }
+        const changed = createEmptyVolume();
         // A voxel's blocks are contiguous, and voxels come in the order of their blocks.
         for (let voxelIndex = 0; voxelIndex < voxels.length; ++voxelIndex)
         {
-            const blockLayerMask = voxels[voxelIndex].blockLayerMask;
+            const {row, col, blockLayerMask} = voxels[voxelIndex];
             const firstBlockIndex = voxelIndex * NUM_COLLISION_LAYERS;
             for (let layer = 0; layer < NUM_COLLISION_LAYERS; ++layer)
-                outIsOpen[firstBlockIndex + layer] = ((blockLayerMask >> layer) & 1) ^ 1;
+            {
+                const isOpen = ((blockLayerMask >> layer) & 1) ^ 1;
+                if (outIsOpen[firstBlockIndex + layer] === isOpen)
+                    continue;
+                outIsOpen[firstBlockIndex + layer] = isOpen;
+                includeBlock(changed, row, col, layer);
+            }
         }
+        return changed;
     },
 
     // Adds one light into outLight (linear RGB) and outFlux (direction weighted by arrived luminance, so
-    // the brighter lamp wins where lamps meet), 3 entries per block. Weighting by luminance also keeps
-    // |flux| <= luminance, which LightBlockMap relies on. isOpen: see markOpen.
-    accumulate(isOpen: Uint8Array, light: LightSource,
-        outLight: Float32Array, outFlux: Float32Array,
-        scratch: LightPropagationScratch): void
+    // the brighter lamp wins where lamps meet), 3 entries per block, or takes it out again (sign -1), given
+    // the openness it was added by. Weighting by luminance also keeps |flux| <= luminance, which
+    // LightBlockMap relies on. isOpen: see markOpen. Returns the box around the blocks it got to, if any.
+    accumulate(isOpen: Uint8Array, light: LightSource, sign: 1 | -1,
+        outLight: Float64Array, outFlux: Float64Array,
+        scratch: LightPropagationScratch): RoomVolume | undefined
     {
         const numSeeds = startFill(isOpen, light.outletPos, scratch);
         // A lamp built over lights nothing; not an error.
         if (numSeeds === 0)
-            return;
+            return undefined;
 
         const lightX = toHalfBlocks(light.worldPos.x);
         const lightY = toHalfBlocks(light.worldPos.y);
@@ -98,6 +112,11 @@ const LightBlockPropagationUtil =
         const rangeSquared = rangeInHalfBlocks * rangeInHalfBlocks;
         const luminance = getLightLuminance(light.colorR, light.colorG, light.colorB);
 
+        // The box around the blocks reached (empty at first, see createEmptyVolume), in plain numbers for speed.
+        let rowMin = NUM_VOXEL_ROWS, rowMax = -1;
+        let colMin = NUM_VOXEL_COLS, colMax = -1;
+        let layerMin = NUM_COLLISION_LAYERS, layerMax = -1;
+
         let queueHead = 0;
         let queueTail = numSeeds;
         while (queueHead < queueTail)
@@ -108,6 +127,13 @@ const LightBlockPropagationUtil =
             const columnIndex = (blockIndex - layer) / NUM_COLLISION_LAYERS;
             const col = columnIndex % NUM_VOXEL_COLS;
             const row = (columnIndex - col) / NUM_VOXEL_COLS;
+
+            if (row < rowMin) rowMin = row;
+            if (row > rowMax) rowMax = row;
+            if (col < colMin) colMin = col;
+            if (col > colMax) colMax = col;
+            if (layer < layerMin) layerMin = layer;
+            if (layer > layerMax) layerMax = layer;
 
             // From the light to this block's centre.
             const offsetX = 2 * col + 1 - lightX;
@@ -130,17 +156,17 @@ const LightBlockPropagationUtil =
                 }
 
                 const lightIndex = blockIndex * 3;
-                outLight[lightIndex    ] += light.colorR * brightness;
-                outLight[lightIndex + 1] += light.colorG * brightness;
-                outLight[lightIndex + 2] += light.colorB * brightness;
+                outLight[lightIndex    ] += sign * roundAmount(light.colorR * brightness);
+                outLight[lightIndex + 1] += sign * roundAmount(light.colorG * brightness);
+                outLight[lightIndex + 2] += sign * roundAmount(light.colorB * brightness);
 
                 // Straight-line direction (grid-route directions would band). It fades out inside the
                 // light's own size, where light comes from all sides, which lights the wall a lamp is
                 // mounted on.
                 const weight = luminance * brightness * directionBySquaredDistance[squaredDistance];
-                outFlux[lightIndex    ] += offsetX * weight;
-                outFlux[lightIndex + 1] += offsetY * weight;
-                outFlux[lightIndex + 2] += offsetZ * weight;
+                outFlux[lightIndex    ] += sign * roundAmount(offsetX * weight);
+                outFlux[lightIndex + 1] += sign * roundAmount(offsetY * weight);
+                outFlux[lightIndex + 2] += sign * roundAmount(offsetZ * weight);
             }
 
             // Bounded by straight-line distance, not route length: axis-aligned routes would cut diagonals
@@ -164,7 +190,29 @@ const LightBlockPropagationUtil =
         // Reset only what was reached, so cleanup costs the light's reach, not the room size.
         for (let i = 0; i < queueTail; ++i)
             stepsFromLight[pendingBlockIndices[i]] = UNREACHED;
+        return new RoomVolume(rowMin, rowMax, colMin, colMax, layerMin, layerMax);
     },
+}
+
+function roundAmount(amount: number): number
+{
+    return (amount + ROUNDER) - ROUNDER;
+}
+
+// With no block in it yet, its minimums lie past its maximums: it meets no volume, and adds nothing to a union.
+function createEmptyVolume(): RoomVolume
+{
+    return new RoomVolume(NUM_VOXEL_ROWS, -1, NUM_VOXEL_COLS, -1, NUM_COLLISION_LAYERS, -1);
+}
+
+function includeBlock(volume: RoomVolume, row: number, col: number, layer: number): void
+{
+    volume.rowMin = Math.min(volume.rowMin, row);
+    volume.rowMax = Math.max(volume.rowMax, row);
+    volume.colMin = Math.min(volume.colMin, col);
+    volume.colMax = Math.max(volume.colMax, col);
+    volume.collisionLayerMin = Math.min(volume.collisionLayerMin, layer);
+    volume.collisionLayerMax = Math.max(volume.collisionLayerMax, layer);
 }
 
 // Onto the grid a lamp stands on (see HALF_BLOCK), which also takes out the error a stored position

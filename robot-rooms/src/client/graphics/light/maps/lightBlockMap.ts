@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import RoomVolume from "../../../../shared/room/types/roomVolume";
+import RoomVolumeUtil from "../../../../shared/room/util/roomVolumeUtil";
 import Voxel from "../../../../shared/voxel/types/voxel";
 import Vec3 from "../../../../shared/math/types/vec3";
 import { COLLISION_LAYER_HEIGHT, NUM_COLLISION_LAYERS, NUM_VOXEL_BLOCKS, NUM_VOXEL_COLS,
@@ -19,10 +21,21 @@ import LightSource from "../types/lightSource";
 // @docs/graphics/lighting.md).
 export default class LightBlockMap
 {
-    // Unbounded float accumulation (lamps can overlap); exposed into bytes in uploadTextures.
+    // Each block's light from every lamp, added up. Kept from one update to the next, so that one lamp's can
+    // be taken out and put back in without the others being worked out again.
+    private summedLightBuffer = new Float64Array(NUM_VOXEL_BLOCKS * 3);
+    private summedFluxBuffer = new Float64Array(NUM_VOXEL_BLOCKS * 3);
+
+    // The lights in the sums, each as it was added, with the box around the blocks it got to.
+    private summedLights = new Map<string, {lightSource: LightSource, reach: RoomVolume}>();
+
+    // The sums, smoothed. Unbounded floats (lamps can overlap); exposed into bytes in uploadTextures.
     private blockLightBuffer = new Float32Array(NUM_VOXEL_BLOCKS * 3);
     private blockFluxBuffer = new Float32Array(NUM_VOXEL_BLOCKS * 3);
+
+    // Which blocks are open now, and which were at the update before, by which the lights in the sums were added.
     private openBlocks = new Uint8Array(NUM_VOXEL_BLOCKS);
+    private previousOpenBlocks = new Uint8Array(NUM_VOXEL_BLOCKS);
 
     private scratch = new LightPropagationScratch();
 
@@ -39,20 +52,13 @@ export default class LightBlockMap
     private colorTexture: THREE.Data3DTexture;
     private fluxTexture: THREE.Data3DTexture;
 
-    private lightSourceByObjectId: { [objectId: string]: LightSource } = {};
-
-    // Counted rather than derived, since it is read every frame (see hasLightSources).
-    private numLightSources = 0;
+    private lightSourceByObjectId = new Map<string, LightSource>();
 
     // Held here rather than read from App, which would create an import cycle.
     private voxels: Voxel[] | undefined;
 
     // Consumed once per frame, so many transform updates cost one recomputation.
     private needsRecomputation = true;
-
-    // Whether the last recomputation had any lamp to work from. With none before and none now, the map is
-    // dark already, whatever was done to the blocks (see update).
-    private wasLit = false;
 
     constructor()
     {
@@ -76,8 +82,7 @@ export default class LightBlockMap
     resetForRoom(voxels: Voxel[] | undefined)
     {
         this.voxels = voxels;
-        this.lightSourceByObjectId = {};
-        this.numLightSources = 0;
+        this.lightSourceByObjectId.clear();
         this.needsRecomputation = true;
     }
 
@@ -85,38 +90,31 @@ export default class LightBlockMap
     // AtmosphereMaterialUtil).
     hasLightSources(): boolean
     {
-        return this.numLightSources > 0;
+        return this.lightSourceByObjectId.size > 0;
     }
 
     addLightSource(objectId: string, lightSource: LightSource)
     {
-        if (this.lightSourceByObjectId[objectId] == undefined)
-            ++this.numLightSources;
-        this.lightSourceByObjectId[objectId] = lightSource;
+        this.lightSourceByObjectId.set(objectId, lightSource);
         this.needsRecomputation = true;
     }
 
     removeLightSource(objectId: string)
     {
-        if (this.lightSourceByObjectId[objectId] == undefined)
-            return;
-        delete this.lightSourceByObjectId[objectId];
-        --this.numLightSources;
-        this.needsRecomputation = true;
+        if (this.lightSourceByObjectId.delete(objectId))
+            this.needsRecomputation = true;
     }
 
     // Both of a light's points (see LightSource).
     setLightSourcePosition(objectId: string, worldPos: Vec3, outletPos: Vec3)
     {
-        const lightSource = this.lightSourceByObjectId[objectId];
+        const lightSource = this.lightSourceByObjectId.get(objectId);
         if (lightSource == undefined)
             return;
         if (Vector3DUtil.equal(lightSource.worldPos, worldPos) &&
             Vector3DUtil.equal(lightSource.outletPos, outletPos))
             return;
-        lightSource.worldPos = {x: worldPos.x, y: worldPos.y, z: worldPos.z};
-        lightSource.outletPos = {x: outletPos.x, y: outletPos.y, z: outletPos.z};
-        this.needsRecomputation = true;
+        this.addLightSource(objectId, {...lightSource, worldPos: {...worldPos}, outletPos: {...outletPos}});
     }
 
     // Lamp light near a point (linear space), used by the head light to yield to the room. Trilinearly
@@ -137,6 +135,7 @@ export default class LightBlockMap
         return outLight;
     }
 
+    // Spreading the lamps' light is the costly part, so only the lamps an edit touches are spread again.
     update()
     {
         if (!this.needsRecomputation)
@@ -144,29 +143,16 @@ export default class LightBlockMap
         this.needsRecomputation = false;
 
         // Nothing reads openness where there is no light, so a lampless room's block edits cost nothing.
-        const isLit = this.numLightSources > 0;
-        if (!isLit && !this.wasLit)
+        if (this.lightSourceByObjectId.size === 0 && this.summedLights.size === 0)
             return;
-        this.wasLit = isLit;
-
-        this.blockLightBuffer.fill(0);
-        this.blockFluxBuffer.fill(0);
 
         // Always refreshed, so getNearbyLightAt never answers from a room that was left.
-        LightBlockPropagationUtil.markOpen(this.voxels, this.openBlocks);
+        this.previousOpenBlocks.set(this.openBlocks);
+        const editedVolume = LightBlockPropagationUtil.markOpen(this.voxels, this.openBlocks);
 
-        if (this.voxels != undefined)
-        {
-            for (const objectId in this.lightSourceByObjectId)
-            {
-                LightBlockPropagationUtil.accumulate(this.openBlocks,
-                    this.lightSourceByObjectId[objectId],
-                    this.blockLightBuffer, this.blockFluxBuffer, this.scratch);
-            }
-
-            LightBlockSmoothingUtil.smooth(this.blockLightBuffer, this.blockFluxBuffer,
-                this.openBlocks);
-        }
+        const changedVolume = this.addMissingLights(this.takeOutStaleLights(editedVolume));
+        LightBlockSmoothingUtil.smooth(this.summedLightBuffer, this.summedFluxBuffer, this.openBlocks,
+            changedVolume, this.blockLightBuffer, this.blockFluxBuffer);
 
         LightRegionUtil.averageOverRegions(this.blockLightBuffer, this.openBlocks,
             this.regionLightBuffer, this.openRegions);
@@ -174,6 +160,57 @@ export default class LightBlockMap
             this.openRegions);
 
         this.uploadTextures();
+    }
+
+    // Takes out of the sums the lights that are gone or changed, and those that got as far as the edited
+    // blocks. Returns the volume it was given, widened by all these reached.
+    private takeOutStaleLights(editedVolume: RoomVolume): RoomVolume
+    {
+        // A block opened beside where a light got to lets it further.
+        const volumeNearEdit = RoomVolumeUtil.getExpandedVolume(editedVolume, 1);
+        let staleLights = [...this.summedLights].filter(([objectId, {lightSource, reach}]) =>
+            this.lightSourceByObjectId.get(objectId) !== lightSource ||
+            RoomVolumeUtil.volumesIntersect(reach, volumeNearEdit));
+
+        // Taking a light out costs as much as adding it. So past half of them, it is cheaper to add them all anew.
+        const startsOver = 2 * staleLights.length > this.summedLights.size;
+        if (startsOver)
+        {
+            staleLights = [...this.summedLights];
+            this.summedLightBuffer.fill(0);
+            this.summedFluxBuffer.fill(0);
+        }
+
+        let changedVolume = editedVolume;
+        for (const [objectId, {lightSource, reach}] of staleLights)
+        {
+            if (!startsOver)
+            {
+                LightBlockPropagationUtil.accumulate(this.previousOpenBlocks, lightSource, -1,
+                    this.summedLightBuffer, this.summedFluxBuffer, this.scratch);
+            }
+            this.summedLights.delete(objectId);
+            changedVolume = RoomVolumeUtil.getUnion(changedVolume, reach);
+        }
+        return changedVolume;
+    }
+
+    // Adds the lights not in the sums. Returns the volume it was given, widened by all these reach.
+    private addMissingLights(changedVolume: RoomVolume): RoomVolume
+    {
+        for (const [objectId, lightSource] of this.lightSourceByObjectId)
+        {
+            if (this.summedLights.has(objectId))
+                continue;
+            const reach = LightBlockPropagationUtil.accumulate(this.openBlocks, lightSource, 1,
+                this.summedLightBuffer, this.summedFluxBuffer, this.scratch);
+            // One that lights nothing (a lamp built over) stays missing, and is tried again at the next update.
+            if (reach == undefined)
+                continue;
+            this.summedLights.set(objectId, {lightSource, reach});
+            changedVolume = RoomVolumeUtil.getUnion(changedVolume, reach);
+        }
+        return changedVolume;
     }
 
     // Exposes the accumulated light through the byte range the textures hold.

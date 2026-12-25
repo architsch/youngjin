@@ -29,6 +29,7 @@ import ImageGridChooserForm from "./components/form/imageGridChooserForm";
 import ConsoleLogForm from "./components/form/consoleLogForm";
 import AdminAssetSettingsEditor from "./components/form/adminAssetSettingsEditor";
 import ConfirmForm from "./components/form/confirmForm";
+import NoticeForm from "./components/form/noticeForm";
 import RoomFilePreviewForm from "./components/form/roomFilePreviewForm";
 import WebPageForm from "./components/form/webPageForm";
 import GeneratePetForm from "./components/form/generatePetForm";
@@ -218,6 +219,9 @@ export default function UIRoot({ env, user }: UIRootProps)
                         onConfirm={state.params.onConfirm}
                         onCancel={state.params.onCancel}
                     />
+                </Popup>;
+                case "notice": return <Popup key={i}>
+                    <NoticeForm message={state.params.message}/>
                 </Popup>;
                 case "doorDestination": return <Popup key={i} title="Destination" showCloseButton={true}>
                     <DestinationChooserForm

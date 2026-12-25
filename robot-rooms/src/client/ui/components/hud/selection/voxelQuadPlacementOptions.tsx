@@ -46,6 +46,7 @@ const fanTypeIndex = ObjectTypeConfigMap.getIndexByType("Fan");
 const mirrorTypeIndex = ObjectTypeConfigMap.getIndexByType("Mirror");
 const cannonTypeIndex = ObjectTypeConfigMap.getIndexByType("Cannon");
 const zoneRentTypeIndex = ObjectTypeConfigMap.getIndexByType("ZoneRent");
+const volumeTypeIndex = ObjectTypeConfigMap.getIndexByType("Volume");
 
 // Feature flags whose toggling changes whether this menu's buttons are enabled.
 const placementFeatureFlags = [
@@ -135,11 +136,24 @@ export default function VoxelQuadPlacementOptions(props: {selection: VoxelQuadSe
     // room for it; a guest's button tells them to sign in first.
     const offersPets = PetGenerationUtil.isOffered();
     const canAddPet = PetGenerationUtil.canOpen(props.selection);
+    const generatedPetTypeIndex = ObjectPlacementUtil.getGeneratedPetTypeIndex();
 
-    // A chooser shows only while its type can be added to the selected face.
     const canAdd = new Map([[canvasTypeIndex, canAddCanvas], [propTypeIndex, canAddProp], [lampTypeIndex, canAddLamp],
         [labelTypeIndex, canAddLabel], [doorTypeIndex, canAddDoor], [mirrorTypeIndex, canAddMirror],
-        [zoneRentTypeIndex, canAddZoneRent]]);
+        [zoneRentTypeIndex, canAddZoneRent], [fanTypeIndex, canAddFan], [cannonTypeIndex, canAddCannon],
+        [npcTypeIndex, canAddNpc], [generatedPetTypeIndex, canAddPet], [volumeTypeIndex, canAddVolume]]);
+    // Where the room holds as many of a type as it may, its add button stays enabled on any face, and says so in a
+    // popup instead of adding.
+    const isDisabled = (objectTypeIndex: number) =>
+        !canAdd.get(objectTypeIndex) && !ObjectPlacementUtil.isBlockedByMaxCount(objectTypeIndex);
+    const addUnlessMaxCount = (objectTypeIndex: number, add: () => void) => {
+        if (ObjectPlacementUtil.isBlockedByMaxCount(objectTypeIndex))
+            ObjectPlacementUtil.openMaxCountPopup(objectTypeIndex);
+        else
+            add();
+    };
+
+    // A chooser shows only while its type can be added to the selected face.
     const choosing = (chooser != null && chooser.selection == props.selection && canAdd.get(chooser.typeIndex))
         ? chooser.typeIndex : null;
     const close = () => setChooser(null);
@@ -148,16 +162,18 @@ export default function VoxelQuadPlacementOptions(props: {selection: VoxelQuadSe
     // A chooser's add button leaves any column up, hidden behind the chooser, for putting the chooser away to return to.
     const addButton = (id: string, name: string, objectTypeIndex: number, classNames = KIND_BUTTON_CLASS_NAMES) =>
         <Button id={id} key={id} name={name} mark="add" size="sm" additionalClassNames={classNames}
-            disabled={!canAdd.get(objectTypeIndex)}
-            onClick={() => setChooser({typeIndex: objectTypeIndex, selection: props.selection})}/>;
+            disabled={isDisabled(objectTypeIndex)}
+            onClick={() => addUnlessMaxCount(objectTypeIndex,
+                () => setChooser({typeIndex: objectTypeIndex, selection: props.selection}))}/>;
     // One that adds its object as it is, with nothing to pick first, and puts its kind's column away; with what it
     // costs beside it in a column, or under it in the row, if anything.
-    const plainButton = (id: string, name: string, enabled: boolean, add: () => void, price?: number) => {
+    const plainButton = (id: string, name: string, objectTypeIndex: number, add: () => void, price?: number) => {
         const button = <Button id={id} key={id} name={name} mark="add" size="sm"
-            additionalClassNames={KIND_BUTTON_CLASS_NAMES} disabled={!enabled} onClick={() => {
+            additionalClassNames={KIND_BUTTON_CLASS_NAMES} disabled={isDisabled(objectTypeIndex)}
+            onClick={() => addUnlessMaxCount(objectTypeIndex, () => {
                 setRaisedMenu(null);
                 add();
-            }}/>;
+            })}/>;
         if (price == undefined)
             return button;
         return ADD_BUTTONS_IN_SUBMENUS
@@ -180,14 +196,14 @@ export default function VoxelQuadPlacementOptions(props: {selection: VoxelQuadSe
             isAdmin && addButton("addMirrorButton", "Mirror", mirrorTypeIndex),
         ],
         machine: [
-            plainButton("addFanButton", "Fan", canAddFan, () => ObjectPlacementUtil.tryAddFan(props.selection)),
-            offersCannon && plainButton("addCannonButton", "Cannon", canAddCannon,
+            plainButton("addFanButton", "Fan", fanTypeIndex, () => ObjectPlacementUtil.tryAddFan(props.selection)),
+            offersCannon && plainButton("addCannonButton", "Cannon", cannonTypeIndex,
                 () => ObjectPlacementUtil.tryAddCannon(props.selection), CANNON_PRICE_DOLLARS),
         ],
         companion: [
-            isAdmin && plainButton("addNpcButton", "NPC", canAddNpc,
+            isAdmin && plainButton("addNpcButton", "NPC", npcTypeIndex,
                 () => ObjectPlacementUtil.tryAddNpc(props.selection)),
-            offersPets && plainButton("addPetButton", "Pet", canAddPet,
+            offersPets && plainButton("addPetButton", "Pet", generatedPetTypeIndex,
                 () => PetGenerationUtil.open(props.selection), PET_PRICE_DOLLARS),
         ],
         housing: [
@@ -248,7 +264,8 @@ export default function VoxelQuadPlacementOptions(props: {selection: VoxelQuadSe
             {!ADD_BUTTONS_IN_SUBMENUS && [...addButtons.decoration, ...addButtons.machine, ...addButtons.companion,
                 ...addButtons.housing]}
             {managesVolumes && <IconButton id="addVolumeButton" icon={<AddVolumeIcon/>} size="sm"
-                disabled={!canAddVolume} onClick={() => ObjectPlacementUtil.tryAddVolume(props.selection)}/>}
+                disabled={isDisabled(volumeTypeIndex)} onClick={() => addUnlessMaxCount(volumeTypeIndex,
+                    () => ObjectPlacementUtil.tryAddVolume(props.selection))}/>}
         </SelectionToolRow>}
         {raised != null && choosing == null && <SelectionSubmenu
             anchorId={ADD_MENU_BUTTON_IDS[raised]} id={`${raised}Submenu`}>

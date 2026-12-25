@@ -6,6 +6,7 @@ import EditPetProps from "./editPetProps";
 import GeneratePetProps from "./generatePetProps";
 import ImageChooserProps from "./imageChooserProps";
 import KickOutProps from "./kickOutProps";
+import NoticeProps from "./noticeProps";
 import PetZodiacProps from "./petZodiacProps";
 import RentHomeProps from "./rentHomeProps";
 import RoomFilePreviewProps from "./roomFilePreviewProps";
@@ -18,6 +19,7 @@ type PopupState =
     | { popupType: "none" }
     | { popupType: "authPrompt" }
     | { popupType: "confirm", params: ConfirmProps }
+    | { popupType: "notice"; params: NoticeProps }
     | { popupType: "myRoomWelcome" }
     | { popupType: "imageChooser"; params: ImageChooserProps }
     | { popupType: "doorDestination"; params: DoorDestinationProps }

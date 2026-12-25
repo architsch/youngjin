@@ -3,6 +3,7 @@ import VolumeObjectTypeConfig from "../../../shared/object/types/objectTypeConfi
 import App from "../../app";
 import SocketsClient from "../../networking/client/socketsClient";
 import ObjectTypeConfigMap from "../../../shared/object/maps/objectTypeConfigMap";
+import ObjectCategoryConfigMap from "../../../shared/object/maps/objectCategoryConfigMap";
 import VoxelQueryUtil from "../../../shared/voxel/util/voxelQueryUtil";
 import { ObjectMetadataKeyEnumMap } from "../../../shared/object/types/objectMetadataKey";
 import EncodableByteString from "../../../shared/networking/types/encodableByteString";
@@ -48,6 +49,7 @@ import PetBodyUtil from "../../../shared/object/util/petBodyUtil";
 import NpcFacingUtil from "../../../shared/object/util/npcFacingUtil";
 import ObjectPriceUtil from "../../../shared/object/util/objectPriceUtil";
 import RoomValidationUtil from "../../../shared/room/util/roomValidationUtil";
+import PopupUtil from "../../ui/util/popupUtil";
 
 const canvasTypeIndex = ObjectTypeConfigMap.getIndexByType("Canvas");
 const propTypeIndex = ObjectTypeConfigMap.getIndexByType("Prop");
@@ -88,6 +90,22 @@ const ObjectPlacementUtil =
     canAddVolume: (selection: VoxelQuadSelection): boolean =>
     {
         return getPlaceableVolumeTransform(selection) !== null;
+    },
+    // Whether the room holds as many of a type as it may, so that no face takes another: what the user is to be told
+    // (see openMaxCountPopup), except while a single-player step keeps them from adding anything.
+    isBlockedByMaxCount: (objectTypeIndex: number): boolean =>
+    {
+        const room = App.getCurrentRoom();
+        return room != undefined && !clientFeatureFlagsObservable.has(FeatureFlag.DisableManualObjectAddition)
+            && ObjectUpdateUtil.isMaxCountReached(room, objectTypeIndex);
+    },
+    openMaxCountPopup: (objectTypeIndex: number): void =>
+    {
+        const {category} = ObjectTypeConfigMap.getConfigByIndex(objectTypeIndex);
+        const {pluralDisplayName} = ObjectCategoryConfigMap.getConfig(category);
+        PopupUtil.openPopup({popupType: "notice", params: {
+            message: `There are too many ${pluralDisplayName} in this room. Please delete one of them in order to add a new one.`,
+        }});
     },
     // Whether a prop showing an image fits near the click, at the size the image pins it to: asked once per size, as
     // images share a handful of them.
@@ -220,6 +238,10 @@ const ObjectPlacementUtil =
     {
         return RoomValidationUtil.userIsAdmin(App.getUser());
     },
+    getGeneratedPetTypeIndex: (): number =>
+    {
+        return ObjectPlacementUtil.generatesRoomPets() ? serverPetTypeIndex : petTypeIndex;
+    },
     // Whether a pet can be generated standing on the clicked face: a floor's, with room over it.
     canAddPet: (selection: VoxelQuadSelection): boolean =>
     {
@@ -233,13 +255,9 @@ const ObjectPlacementUtil =
     {
         const metadata = getPetMetadata(identity);
         const tr = getPlaceablePetTransform(selection, metadata);
-        return (tr == null) ? undefined : await addObject(getGeneratedPetTypeIndex(), tr, metadata);
+        return (tr == null) ? undefined
+            : await addObject(ObjectPlacementUtil.getGeneratedPetTypeIndex(), tr, metadata);
     },
-}
-
-function getGeneratedPetTypeIndex(): number
-{
-    return ObjectPlacementUtil.generatesRoomPets() ? serverPetTypeIndex : petTypeIndex;
 }
 
 // Placement transform for an object attached to the clicked face, or null if its type can't face that way
@@ -341,7 +359,7 @@ function getPlaceablePetTransform(selection: VoxelQuadSelection, metadata: Objec
     const facing = (Math.hypot(toward.x, toward.z) > 0.01) ? NpcFacingUtil.getDegrees(toward) : 0;
     const tr = new ObjectTransform(pos, PetBodyUtil.getDir(facing), {...UNIT_VEC3});
     return ObjectUpdateUtil.canAddObject(user, room, new AddObjectSignal(room.id, user.id, user.userName,
-        getGeneratedPetTypeIndex(), ObjectIdUtil.generateRandomObjectId(), tr, metadata)) ? tr : null;
+        ObjectPlacementUtil.getGeneratedPetTypeIndex(), ObjectIdUtil.generateRandomObjectId(), tr, metadata)) ? tr : null;
 }
 
 function getPetMetadata(identity: PetIdentity): ObjectMetadata

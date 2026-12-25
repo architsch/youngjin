@@ -3,6 +3,7 @@ import { describe, it, expect } from "vitest";
 import * as THREE from "three";
 import LightBlockPropagationUtil, { getDistanceAttenuation, LightPropagationScratch }
     from "../../../src/client/graphics/light/util/lightBlockPropagationUtil";
+import LightBlockMapMaterialUtil from "../../../src/client/graphics/light/util/lightBlockMapMaterialUtil";
 import LightSource from "../../../src/client/graphics/light/types/lightSource";
 import LightBlockMap from "../../../src/client/graphics/light/maps/lightBlockMap";
 import Voxel from "../../../src/shared/voxel/types/voxel";
@@ -104,8 +105,8 @@ function distanceBetween(a: Point, b: Point): number
 
 interface PropagationResult
 {
-    light: Float32Array;
-    flux: Float32Array;
+    light: Float64Array;
+    flux: Float64Array;
     isOpen: Uint8Array;
     /** Red channel of the block holding a point, which every fixture here uses as "how much light is in it". */
     at: (point: Point) => number;
@@ -114,13 +115,13 @@ interface PropagationResult
 
 function propagate(voxels: Voxel[], lights: LightSource[]): PropagationResult
 {
-    const light = new Float32Array(NUM_VOXEL_BLOCKS * 3);
-    const flux = new Float32Array(NUM_VOXEL_BLOCKS * 3);
+    const light = new Float64Array(NUM_VOXEL_BLOCKS * 3);
+    const flux = new Float64Array(NUM_VOXEL_BLOCKS * 3);
     const isOpen = new Uint8Array(NUM_VOXEL_BLOCKS);
     LightBlockPropagationUtil.markOpen(voxels, isOpen);
     const scratch = new LightPropagationScratch();
     for (const lightSource of lights)
-        LightBlockPropagationUtil.accumulate(isOpen, lightSource, light, flux, scratch);
+        LightBlockPropagationUtil.accumulate(isOpen, lightSource, 1, light, flux, scratch);
 
     return {
         light,
@@ -316,6 +317,54 @@ describe("Light propagation", () =>
             walled.setLightSourcePosition("lamp", far, {x: 20.25, y: 1.75, z: 20.25});
             walled.update();
             expect(luminanceAt(walled, far)).toBe(0);
+        });
+    });
+
+    describe("an edit in a lit room", () =>
+    {
+        /** A map of these lamps, with its color texture's bytes, which its later updates write into. */
+        function buildMap(voxels: Voxel[], lights: Map<string, LightSource>)
+        {
+            const map = new LightBlockMap();
+            const shader = {uniforms: {} as {[name: string]: {value: THREE.Data3DTexture}}};
+            LightBlockMapMaterialUtil.bindColorUniform(shader as unknown as THREE.WebGLProgramParametersWithUniforms);
+            const bytes = shader.uniforms.lightBlockMapColor.value.image.data as Uint8Array;
+            map.resetForRoom(voxels);
+            lights.forEach((light, id) => map.addLightSource(id, light));
+            map.update();
+            return {map, bytes};
+        }
+
+        it("leaves the light a map made anew has", () =>
+        {
+            // Lamps spread over the room, each reaching none of the others, so that an edit concerns few of them.
+            const voxels = openRoom();
+            const lights = new Map<string, LightSource>();
+            for (let i = 0; i < 16; ++i)
+            {
+                const worldPos = {x: 4.25 + 8 * (i % 4), y: 1.75, z: 4.25 + 8 * Math.floor(i / 4)};
+                lights.set(`lamp${i}`, makeLight({range: 6, worldPos}));
+            }
+            const {map, bytes} = buildMap(voxels, lights);
+
+            const {x, z} = lights.get("lamp5")!.worldPos;
+            const wall = {x: x + 0.75, z: z - 2.25, sizeX: 0.5, sizeZ: 4};
+            const cover = {x: x - 0.25, z: z - 0.25, sizeX: 0.5, sizeZ: 0.5};
+            const raised = makeLight({range: 6, worldPos: {x, y: 3.75, z}});
+            const edits: {[name: string]: () => void} = {
+                "a lamp moved": () => { lights.set("lamp5", raised); map.addLightSource("lamp5", raised); },
+                "a lamp removed": () => { lights.delete("lamp9"); map.removeLightSource("lamp9"); },
+                "a wall put up beside a lamp": () => fill(voxels, wall),
+                "a lamp built over": () => fill(voxels, cover),
+                "both taken down again": () => { carve(voxels, wall); carve(voxels, cover); },
+            };
+            for (const [name, edit] of Object.entries(edits))
+            {
+                edit();
+                map.requestRecomputation();
+                map.update();
+                expect(maxAbsoluteDifference(bytes, buildMap(voxels, lights).bytes), name).toBe(0);
+            }
         });
     });
 

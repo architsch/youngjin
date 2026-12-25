@@ -11,7 +11,7 @@ import StringUtil from "../../../math/util/stringUtil";
 import Vector3DUtil from "../../../math/util/vector3DUtil";
 import Room from "../../../room/types/room";
 import RoomValidationUtil from "../../../room/util/roomValidationUtil";
-import { ATTACHMENT_HITBOX_INSET, BACKWARD_DIR, INSTANCED_EMISSIVE_MATERIAL_ID, LIGHT_COLOR_PALETTE_NAME, UNIT_VEC3,
+import { ATTACHMENT_HITBOX_INSET, BACKWARD_DIR, INSTANCED_EMISSIVE_MATERIAL_ID, LIGHT_COLOR_PALETTE_NAME,
     WALL_DIRECTIONS } from "../../../system/sharedConstants";
 import User from "../../../user/types/user";
 import AddObjectSignal from "../addObjectSignal";
@@ -26,12 +26,15 @@ import ObjectTypeConfig from "./objectTypeConfig";
 
 const COMPOSITION_CODEC_VERSION = 0;
 
+// The one size a kiosk's board comes in, in world units.
+const BOARD_WIDTH = 1.5;
+const BOARD_HEIGHT = 1;
+
 // How far across the floor from a rent kiosk its button shows, in a bubble under it (see ZoneRentGameObject): farther
 // than a door's prompt, so that nobody who walks up to read it misses it.
 export const KIOSK_BUTTON_DISTANCE = 5;
-// Where that bubble hangs from, under the kiosk's middle: the bottom edge of a board of the default size, below all a
-// board of any size says (see HomeKioskLayoutUtil).
-const KIOSK_BUBBLE_Y_OFFSET = -0.5;
+// Where that bubble hangs from, under the kiosk's middle: the board's bottom edge.
+const KIOSK_BUBBLE_Y_OFFSET = -0.5 * BOARD_HEIGHT;
 
 // The pane of rough rolled glass a kiosk's light is behind, rougher than a lamp's (see LampObjectTypeConfig).
 const GLASS: EmissiveGlyph = {kind: "glass", frequency: 20, amplitude: 1.4};
@@ -60,14 +63,6 @@ const ZoneRentObjectTypeConfig =
     persistent: true,
     autoUnload: true,
     category: ObjectCategoryEnumMap.ZoneRent,
-    // Resized in a label's steps (see LabelObjectTypeConfig): from what its words can be read on, up to what the label
-    // atlas holds a room's worth of.
-    scaling: {
-        scaleStep: {x: 0.5, y: 0.5, z: 0},
-        minScale: {x: 1, y: 1, z: 1},
-        maxScale: {x: 2, y: 1.5, z: 1},
-        getDefaultScale: () => ({x: 1.5, y: 1, z: 1}),
-    },
     attachment: {
         allowedDirections: WALL_DIRECTIONS,
     },
@@ -88,7 +83,7 @@ const ZoneRentObjectTypeConfig =
         if (!RoomValidationUtil.userIsAdmin(user))
             return false;
 
-        // It is dragged along the wall by a gizmo, or resized, which are placements rather than motions.
+        // It is dragged along the wall by a gizmo, which is a placement rather than a motion.
         if (!signal.ignorePhysics)
             return false;
 
@@ -116,8 +111,8 @@ const ZoneRentObjectTypeConfig =
         spawnedByAny: {
             collider: {
                 baseHitboxSize: {
-                    sizeX: 1,
-                    sizeY: 1,
+                    sizeX: BOARD_WIDTH,
+                    sizeY: BOARD_HEIGHT,
                     sizeZ: 0.5 * ATTACHMENT_HITBOX_INSET
                 },
                 applyHardCollisionToOthers: false, // pass-through: the wall behind already blocks the player
@@ -165,7 +160,7 @@ const ZoneRentObjectTypeConfig =
                 localTransform: {
                     pos: {x: 0, y: 0, z: FRAMED_PANEL_GLOW_RELIEF + FRAMED_PANEL_CONTENT_LIFT},
                     dir: BACKWARD_DIR,
-                    scale: {...UNIT_VEC3},
+                    scale: {x: BOARD_WIDTH, y: BOARD_HEIGHT, z: 1},
                 },
                 defaultFontColorHex: "#33302c",
             },

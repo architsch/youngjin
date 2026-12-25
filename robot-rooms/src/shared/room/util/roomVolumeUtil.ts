@@ -15,6 +15,15 @@ const RoomVolumeUtil =
         const [rows, cols, layers] = getRangeIntersections(volume1, volume2);
         return rows != null && cols != null && layers != null;
     },
+    // The smallest volume that holds both.
+    getUnion(volume1: RoomVolume, volume2: RoomVolume): RoomVolume
+    {
+        return new RoomVolume(
+            Math.min(volume1.rowMin, volume2.rowMin), Math.max(volume1.rowMax, volume2.rowMax),
+            Math.min(volume1.colMin, volume2.colMin), Math.max(volume1.colMax, volume2.colMax),
+            Math.min(volume1.collisionLayerMin, volume2.collisionLayerMin),
+            Math.max(volume1.collisionLayerMax, volume2.collisionLayerMax));
+    },
     // The volume expanded by `amount` walls on all six sides (negative shrinks): GENERATED_WALL_THICKNESS voxels
     // sideways, and one layer up and down, which is how thick a storey's slab is. So, for volumes laid out in whole
     // walls' thicknesses, expand(a, 1) meets b where the two are less than a wall apart, stacked ones included.

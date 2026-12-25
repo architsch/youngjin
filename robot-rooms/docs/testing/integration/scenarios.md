@@ -122,7 +122,7 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `voxel-texture-pack.test.ts` | the atlases the builder writes, and the shipped packs |
 | `tin-look.test.ts` | the tin's look worked out without the GPU, which a pet's picture is painted by |
 | `instanced-mesh-capacity.test.ts` | the generated mesh capacity table matching current code, and a full room fitting it |
-| `lighting.test.ts` | light propagation a block at a time: occlusion, falloff, direction, accumulation, lamps moved and taken away |
+| `lighting.test.ts` | light propagation a block at a time: occlusion, falloff, direction, accumulation, lamps moved and taken away, the map updated in part |
 | `particle.test.ts` | particles without a GPU: the ring allocator, parameter rows, effect definitions, the events that trigger effects |
 | `audio.test.ts` | sound (see [audio.md](../../audio/audio.md)) without a browser: the bundle builder, the game's own sounds, positioned sounds, voices, the manager |
 | `audio-trigger.test.ts` | which event sounds as what (see [audio.md](../../audio/audio.md#what-sounds)) |

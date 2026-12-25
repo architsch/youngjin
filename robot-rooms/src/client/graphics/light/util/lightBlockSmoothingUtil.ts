@@ -1,9 +1,10 @@
+import RoomVolume from "../../../../shared/room/types/roomVolume";
 import { NUM_COLLISION_LAYERS, NUM_VOXEL_BLOCKS, NUM_VOXEL_COLS, NUM_VOXEL_ROWS }
     from "../../../../shared/system/sharedConstants";
 
 // Smooths the light field across neighbouring blocks. Linear texture filtering has slope
 // discontinuities at block boundaries that read as facets. Separable per-axis sweeps, which visit
-// only the columns of layers that light is in or beside (most of a room is usually dark).
+// only the columns of layers in or beside what changed.
 
 // Narrow tent kernel; wider would visibly shift light away from its lamp.
 export const CENTER_WEIGHT = 0.5;
@@ -23,91 +24,45 @@ const COL_STRIDE = NUM_COLLISION_LAYERS;
 const ROW_STRIDE = NUM_VOXEL_COLS * NUM_COLLISION_LAYERS;
 const NUM_COLUMNS = NUM_VOXEL_COLS * NUM_VOXEL_ROWS;
 
-// Reused across runs (this runs on every lamp drag).
-const lightScratch = new Float32Array(NUM_VOXEL_BLOCKS * 3);
-const fluxScratch = new Float32Array(NUM_VOXEL_BLOCKS * 3);
-
-// The columns each sweep visits: those holding light, then those beside them along x as well (a sweep
-// carries light one column over), then those beside these along z.
-const columnsForLayerSweep = new Uint8Array(NUM_COLUMNS);
-const columnsForColSweep = new Uint8Array(NUM_COLUMNS);
-const columnsForRowSweep = new Uint8Array(NUM_COLUMNS);
+// What the first two sweeps leave for the next, reused across runs (this runs on every lamp drag).
+const lightByLayer = new Float32Array(NUM_VOXEL_BLOCKS * 3);
+const fluxByLayer = new Float32Array(NUM_VOXEL_BLOCKS * 3);
+const lightByCol = new Float32Array(NUM_VOXEL_BLOCKS * 3);
+const fluxByCol = new Float32Array(NUM_VOXEL_BLOCKS * 3);
 
 const LightBlockSmoothingUtil =
 {
-    // In place; 3 entries per block. The direction field is smoothed in step with the light: it would
-    // otherwise band, and its length must stay within the light's (see LightBlockPropagationUtil), which
-    // also means it is dark wherever the light is. isOpen: see LightBlockPropagationUtil.markOpen.
-    smooth(light: Float32Array, flux: Float32Array, isOpen: Uint8Array)
+    // 3 entries per block. Writes the blocks whose smoothed light can differ now that the light, or the
+    // openness, of those in the changed volume does. The direction field is smoothed in step with the
+    // light: it would otherwise band, and its length must stay within the light's (see
+    // LightBlockPropagationUtil). isOpen: see LightBlockPropagationUtil.markOpen.
+    smooth(light: Float64Array, flux: Float64Array, isOpen: Uint8Array, changed: RoomVolume,
+        outLight: Float32Array, outFlux: Float32Array)
     {
-        if (!markLitColumns(light, columnsForLayerSweep))
-            return;
-        spreadColumns(columnsForLayerSweep, columnsForColSweep, 1, NUM_VOXEL_COLS);
-        spreadColumns(columnsForColSweep, columnsForRowSweep, NUM_VOXEL_COLS, NUM_VOXEL_ROWS);
-
-        // A sweep writes only the columns it visits, so its target must already be dark everywhere else.
-        // The fields are; the scratch still holds the last run's light.
-        lightScratch.fill(0);
-        fluxScratch.fill(0);
-
-        sweep(light, lightScratch, flux, fluxScratch, isOpen, columnsForLayerSweep,
+        // A change carries one block along each axis. Each sweep covers what those after it read.
+        sweep(light, lightByLayer, flux, fluxByLayer, isOpen, changed, 2, 2,
             LAYER_STRIDE, NUM_COLLISION_LAYERS);
-        sweep(lightScratch, light, fluxScratch, flux, isOpen, columnsForColSweep,
+        sweep(lightByLayer, lightByCol, fluxByLayer, fluxByCol, isOpen, changed, 2, 1,
             COL_STRIDE, NUM_VOXEL_COLS);
-        sweep(light, lightScratch, flux, fluxScratch, isOpen, columnsForRowSweep,
+        sweep(lightByCol, outLight, fluxByCol, outFlux, isOpen, changed, 1, 1,
             ROW_STRIDE, NUM_VOXEL_ROWS);
-        light.set(lightScratch);
-        flux.set(fluxScratch);
     },
 }
 
-// Returns whether any column holds light at all.
-function markLitColumns(light: Float32Array, outColumns: Uint8Array): boolean
-{
-    const entriesPerColumn = NUM_COLLISION_LAYERS * 3;
-    let anyIsLit = false;
-    for (let column = 0; column < NUM_COLUMNS; ++column)
-    {
-        const first = column * entriesPerColumn;
-        let isLit = 0;
-        for (let entry = first; entry < first + entriesPerColumn; ++entry)
-        {
-            if (light[entry] !== 0)
-            {
-                isLit = 1;
-                anyIsLit = true;
-                break;
-            }
-        }
-        outColumns[column] = isLit;
-    }
-    return anyIsLit;
-}
-
-// Adds to a set of columns those next to them along x or z. columnStride: how far apart, in columns, two
-// such neighbours are.
-function spreadColumns(columns: Uint8Array, outColumns: Uint8Array, columnStride: number, axisLength: number)
-{
-    for (let column = 0; column < NUM_COLUMNS; ++column)
-    {
-        // Prevents wrapping across the grid edge.
-        const positionAlongAxis = Math.floor(column / columnStride) % axisLength;
-        outColumns[column] = (columns[column] !== 0 ||
-            (positionAlongAxis > 0 && columns[column - columnStride] !== 0) ||
-            (positionAlongAxis < axisLength - 1 && columns[column + columnStride] !== 0)) ? 1 : 0;
-    }
-}
-
-// One axis of the kernel, over both fields at once (they share every test of openness). Solid blocks
-// are excluded and weights renormalized, so light never crosses walls while smoothing.
-function sweep(sourceLight: Float32Array, targetLight: Float32Array,
-    sourceFlux: Float32Array, targetFlux: Float32Array, isOpen: Uint8Array, columns: Uint8Array,
-    stride: number, axisLength: number)
+// One axis of the kernel, over both fields at once (they share every test of openness), in the columns
+// of the changed volume and as many rows and cols round it as told. Solid blocks are excluded and weights
+// renormalized, so light never crosses walls while smoothing.
+function sweep(sourceLight: Float32Array | Float64Array, targetLight: Float32Array,
+    sourceFlux: Float32Array | Float64Array, targetFlux: Float32Array, isOpen: Uint8Array,
+    changed: RoomVolume, rowMargin: number, colMargin: number, stride: number, axisLength: number)
 {
     const entryStride = stride * 3;
     for (let column = 0; column < NUM_COLUMNS; ++column)
     {
-        if (columns[column] === 0)
+        const col = column % NUM_VOXEL_COLS;
+        const row = (column - col) / NUM_VOXEL_COLS;
+        if (row < changed.rowMin - rowMargin || row > changed.rowMax + rowMargin ||
+            col < changed.colMin - colMargin || col > changed.colMax + colMargin)
             continue;
 
         const firstBlockIndex = column * NUM_COLLISION_LAYERS;

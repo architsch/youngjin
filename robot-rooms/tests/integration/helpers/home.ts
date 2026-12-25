@@ -11,7 +11,7 @@ import ZoneRentState from "../../../src/shared/object/types/zoneRentState";
 import ZoneRentStateUtil from "../../../src/shared/object/util/zoneRentStateUtil";
 import Vec3 from "../../../src/shared/math/types/vec3";
 import Room from "../../../src/shared/room/types/room";
-import { DEFAULT_HOME_RENT_DOLLARS, HOME_RENT_EXTENSION_INTERVAL_MS, HOME_RENT_PERIOD_MS }
+import { DEFAULT_HOME_RENT_DOLLARS, HOME_RENT_EXTENSION_INTERVAL_MS, HOME_RENT_PERIOD_MS, UNIT_VEC3 }
     from "../../../src/shared/system/sharedConstants";
 import { restrictedZonesChangedObservable } from "../../../src/shared/system/sharedObservables";
 import { makeZoneSignal, NO_ONE, ZoneBlocks } from "./restrictedZone";
@@ -38,7 +38,7 @@ export function makeKiosk(roomID: string, state: Partial<ZoneRentState>,
         sourceUserName?: string} = {}): AddObjectSignal
 {
     return new AddObjectSignal(roomID, sourceUserID, sourceUserName, ObjectTypeConfigMap.getIndexByType("ZoneRent"),
-        objectId, new ObjectTransform({...pos}, {...dir}, {x: 1.5, y: 1, z: 1}),
+        objectId, new ObjectTransform({...pos}, {...dir}, {...UNIT_VEC3}),
         {[ObjectMetadataKeyEnumMap.ZoneRent]: new EncodableByteString(ZoneRentStateUtil.encode({zoneName: "",
             monthlyFee: DEFAULT_HOME_RENT_DOLLARS, renterUserName: "", rentEndTime: 0, ...state}))});
 }

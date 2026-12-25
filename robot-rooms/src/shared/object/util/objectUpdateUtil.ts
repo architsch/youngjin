@@ -52,11 +52,8 @@ const ObjectUpdateUtil =
         if (!ObjectScaleUtil.allowsScale(obj.objectTypeIndex, getStoredMetadata(obj.metadata), obj.transform.scale))
             return false;
 
-        // Check if the room already holds as many of the object's category as it may. The cap belongs to
-        // the category, so every type in one spends it together (see ObjectCategoryConfigMap).
-        const maxCountPerRoom = ObjectCategoryConfigMap.getConfig(config.category).maxCountPerRoom;
-        if (maxCountPerRoom != undefined
-            && room.objectGroup.getCategoryCount(config.category) >= maxCountPerRoom)
+        // Check if the room already holds as many of the object's category as it may.
+        if (ObjectUpdateUtil.isMaxCountReached(room, obj.objectTypeIndex))
             return false;
 
         // Restricted zone check (see @docs/gameplay/restricted_zone.md).
@@ -67,6 +64,14 @@ const ObjectUpdateUtil =
         if (config.attachment)
             return ObjectAttachmentUtil.canPlaceObject(room, obj.objectId, obj.objectTypeIndex, obj.transform);
         return true;
+    },
+    // Whether the room holds as many of a type as it may. The cap belongs to the category, so every type in one
+    // spends it together (see ObjectCategoryConfigMap).
+    isMaxCountReached(room: Room, objectTypeIndex: number): boolean
+    {
+        const {category} = ObjectTypeConfigMap.getConfigByIndex(objectTypeIndex);
+        const {maxCountPerRoom} = ObjectCategoryConfigMap.getConfig(category);
+        return maxCountPerRoom != undefined && room.objectGroup.getCategoryCount(category) >= maxCountPerRoom;
     },
     addObject(user: User, room: Room, obj: AddObjectSignal,
         validate: boolean = true, addToRoomData: boolean = true): boolean
