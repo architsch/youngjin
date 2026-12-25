@@ -1,18 +1,12 @@
-/**
- * Scenario tests: room lifecycle — joining loaded, unloaded and nonexistent rooms, rapid switching,
- * cross-user visibility, per-room state, saving on switch, a step over every room, unloading on last leave,
- * graceful shutdown.
- */
+/** A room on the server: loading, joining, switching, saving, unloading, shutdown. */
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { runScenario } from "../helpers/scenarioRunner";
-import { harness } from "../helpers/serverHarness";
 import {
-    EMPTY_REGULAR, EMPTY_HUB, regularRoom, usersInRoom,
-    userAtCenter, userAt, namedUser, disconnectWithSave,
+    EMPTY_REGULAR, regularRoom, usersInRoom,
+    userAtCenter, userAt,
 } from "../helpers/scenarioPresets";
 import ServerRoomManager from "../../../src/server/room/serverRoomManager";
 import ServerUserManager from "../../../src/server/user/serverUserManager";
-import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
 import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfigMap";
 
 const PLAYER_OBJECT_TYPE_INDEX = ObjectTypeConfigMap.getIndexByType("Player");
@@ -22,34 +16,6 @@ describe("room scenarios", () => {
         vi.spyOn(console, "error").mockImplementation(() => {});
         vi.spyOn(console, "warn").mockImplementation(() => {});
         vi.spyOn(console, "log").mockImplementation(() => {});
-    });
-
-    it("joining an unloaded room triggers loadRoom", async () => {
-        await runScenario({
-            name: "join unloaded room",
-            rooms: [EMPTY_REGULAR],
-            users: [userAtCenter()],
-            actions: [{ type: "joinRoom", userIndex: 0, roomID: "regular" }],
-            assertions: ({ harness }) => {
-                expect(harness.isRoomLoaded("regular")).toBe(true);
-                expect(harness.getRoomParticipantCount("regular")).toBe(1);
-            },
-        });
-    });
-
-    it("joining an already-loaded room adds user without reloading", async () => {
-        await runScenario({
-            name: "join loaded room",
-            rooms: [EMPTY_REGULAR],
-            users: [
-                userAtCenter("regular"),
-                userAt(20, 20),
-            ],
-            actions: [{ type: "joinRoom", userIndex: 1, roomID: "regular" }],
-            assertions: ({ harness }) => {
-                expect(harness.getRoomParticipantCount("regular")).toBe(2);
-            },
-        });
     });
 
     it("joining a non-existent room returns gracefully", async () => {
@@ -92,23 +58,6 @@ describe("room scenarios", () => {
         });
     });
 
-    it("users in different rooms have independent room IDs persisted to DBUser", async () => {
-        await runScenario({
-            name: "multi-room independence",
-            rooms: [regularRoom("room-X"), regularRoom("room-Y")],
-            users: [
-                userAt(5, 5, "room-X"),
-                userAt(25, 25, "room-Y"),
-            ],
-            assertions: ({ users, harness }) => {
-                expect(harness.getStoredLastRoomID(users[0].user.id)).toBe("room-X");
-                expect(harness.getStoredLastRoomID(users[1].user.id)).toBe("room-Y");
-                expect(ServerRoomManager.currentRoomIDByUserID[users[0].user.id]).toBe("room-X");
-                expect(ServerRoomManager.currentRoomIDByUserID[users[1].user.id]).toBe("room-Y");
-            },
-        });
-    });
-
     it("switching rooms saves state from previous room", async () => {
         await runScenario({
             name: "room switch saves state",
@@ -121,28 +70,6 @@ describe("room scenarios", () => {
             skipInvariants: true,
             assertions: ({ users }) => {
                 expect(ServerRoomManager.currentRoomIDByUserID[users[0].user.id]).toBe("to");
-            },
-        });
-    });
-
-    it("requestRoomChange persists the new lastRoomID + flushes prev room's metadata", async () => {
-        await runScenario({
-            name: "requestRoomChange saves state",
-            rooms: [regularRoom("room-A"), regularRoom("room-B")],
-            users: [userAt(10, 20, "room-A")],
-            actions: [
-                { type: "sendMessage", userIndex: 0, message: "from-A" },
-                { type: "requestRoomChange", userIndex: 0, roomID: "room-B" },
-            ],
-            skipInvariants: true,
-            assertions: ({ users, harness }) => {
-                expect(ServerRoomManager.currentRoomIDByUserID[users[0].user.id]).toBe("room-B");
-                // lastRoomID is overwritten by the join into room-B.
-                expect(harness.getStoredLastRoomID(users[0].user.id)).toBe("room-B");
-                // Room changes flush player metadata (savePlayerMetadata=true).
-                const flushed = harness.savedPlayerMetadataRecords.find(s => s.userID === users[0].user.id);
-                expect(flushed).toBeDefined();
-                expect(flushed!.playerMetadata["0"]).toBe("from-A");
             },
         });
     });

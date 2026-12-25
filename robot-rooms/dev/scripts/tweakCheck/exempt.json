@@ -125,11 +125,6 @@
    "why": "The pets' lines are written to fit it, and the server takes none that is longer (see PetObjectTypeConfig): a lower one is a cap they have first to be cut to."
   },
   {
-   "name": "ROOM_BOX_MARGIN_IN_BLOCKS",
-   "dirs": ["down"],
-   "why": "The ray walk never judges the block it ends in, and the block just past the floor is the one the floor tile tops, so its box reaches two blocks past the room."
-  },
-  {
    "name": "OBJECT_MESSAGE_MAX_LENGTH",
    "dirs": ["up"],
    "why": "A room full of players saying the longest messages, every other category at its cap, has to fit MAX_ENCODED_OBJECTS_BYTES (label.test.ts), which a little more overflows; and a player's message is kept in the key that holds an NPC's lines, cut at NPC_MESSAGE_MAX_LENGTH (see ObjectMetadataEntryMap)."
@@ -148,37 +143,6 @@
    "name": "FACING_STEP",
    "dirs": ["down"],
    "why": "A pet's facing is one character of what it shows (PetShownStateUtil), which holds a whole turn only in steps no finer than it has values for."
-  },
-  {
-   "name": "VALUE_NOISE_PERIOD",
-   "why": "The baked noise texture repeats only where it covers whole lattice cells: its size is a whole multiple of the period."
-  },
-  {
-   "name": "VALUE_NOISE_TEXTURE_SIZE",
-   "why": "The baked noise texture repeats only where it covers whole lattice cells: its size is a whole multiple of the period."
-  },
-  {
-   "name": "VALUE_NOISE_FBM_PERIOD",
-   "why": "Drifting air wraps without a seam only where every octave comes back onto itself: the period times each octave's ratio is a whole number."
-  },
-  {
-   "name": "VALUE_NOISE_SECOND_OCTAVE",
-   "why": "Drifting air wraps without a seam only where every octave comes back onto itself: the period times each octave's ratio is a whole number."
-  },
-  {
-   "name": "VALUE_NOISE_THIRD_OCTAVE",
-   "why": "Drifting air wraps without a seam only where every octave comes back onto itself: the period times each octave's ratio is a whole number."
-  },
-  {
-   "name": "MAX_PACKED_DUTY",
-   "dirs": ["up"],
-   "why": "A particle's waveform packs its shape's code with the duty fraction in one number, so the fraction stays below 1."
-  },
-  {
-   "name": "CUTOFF",
-   "file": "ssg/util/audioResampleUtil.ts",
-   "dirs": ["up"],
-   "why": "A share of the lower rate's highest frequency: past 1 the resampler lets through what folds back into what is heard."
   }
  ]
 }

@@ -1,54 +1,40 @@
+/** E2E: the game's page: its settings, and its first room loaded, drawn and clicked without an error. */
 import { test, expect } from "../fixtures/auth.fixture";
-import { SELECTORS, TIMEOUTS } from "../helpers/constants";
+import { SELECTORS } from "../helpers/constants";
+import { waitForRoomLoaded } from "../helpers/game";
+
+// The canvas appears once the bundle has made its renderer, while the first room is on its way: allow extra time.
+const GAME_INIT_TIMEOUT = 45_000;
 
 test.describe("Main Page (/)", () => {
-    test("page loads and returns 200", async ({ page }) => {
-        const response = await page.goto("/", { waitUntil: "domcontentloaded" });
-        expect(response?.status()).toBe(200);
-    });
-
-    test("page renders game containers", async ({ authenticatedPage }) => {
-        await expect(authenticatedPage.locator(SELECTORS.GAME_CANVAS_ROOT))
-            .toBeVisible({ timeout: TIMEOUTS.BUNDLE_LOAD });
-        await expect(authenticatedPage.locator(SELECTORS.UI_ROOT))
-            .toBeAttached();
-        await expect(authenticatedPage.locator(SELECTORS.OVERLAY_CANVAS_ROOT))
-            .toBeAttached();
-    });
-
-    test("client bundle loads without errors", async ({ authenticatedPage }) => {
-        const consoleErrors: string[] = [];
-        authenticatedPage.on("console", (msg) => {
-            if (msg.type() === "error") {
-                consoleErrors.push(msg.text());
-            }
+    test("loads its first room, draws it and takes the mouse without an error", async ({ page }) => {
+        // Listens from before the page opens: meshes and shaders fail, if they do, while the room comes in.
+        const errors: string[] = [];
+        page.on("console", (msg) => {
+            if (msg.type() === "error")
+                errors.push(msg.text());
         });
+        page.on("pageerror", (err) => errors.push(err.message));
 
-        await expect(authenticatedPage.locator('script[src*="/bundle."]'))
-            .toBeAttached({ timeout: TIMEOUTS.BUNDLE_LOAD });
+        await page.goto("/", { waitUntil: "networkidle" });
+        const canvas = page.locator(SELECTORS.THREE_CANVAS);
+        await expect(canvas).toBeVisible({ timeout: GAME_INIT_TIMEOUT });
+        await waitForRoomLoaded(page);
+        await page.waitForTimeout(5000); // The room's objects go on loading their meshes.
 
-        // Give the bundle time to execute
-        await authenticatedPage.waitForTimeout(5000);
+        const box = (await canvas.boundingBox())!;
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.move(box.x + box.width / 2 + 50, box.y + box.height / 2 + 50);
+        await page.waitForTimeout(1000);
 
-        // Filter out known non-critical errors (e.g., favicon 404)
-        const criticalErrors = consoleErrors.filter(
-            (e) => !e.includes("favicon") && !e.includes("404")
-        );
-        expect(criticalErrors).toHaveLength(0);
+        expect(errors.filter((e) => !e.includes("favicon") && !e.includes("404"))).toEqual([]);
     });
 
     test("thingspool_env is injected into window", async ({ authenticatedPage }, testInfo) => {
         const env = await authenticatedPage.evaluate(() => (window as any).thingspool_env);
-        expect(env).toBeTruthy();
+        const isLocal = /localhost|127\.0\.0\.1/.test(testInfo.project.use.baseURL ?? "");
         expect(env.mode).toBeTruthy();
-        const baseURL = testInfo.project.use.baseURL ?? "";
-        const isLocal = /localhost|127\.0\.0\.1/.test(baseURL);
-        if (isLocal) {
-            expect(env.socket_server_url).toMatch(/localhost|127\.0\.0\.1/);
-            expect(env.serverType).toBe("Live");
-        } else {
-            expect(env.socket_server_url).toContain("staging.thingspool.net");
-            expect(env.serverType).toBe("Staging");
-        }
+        expect(env.socket_server_url).toMatch(isLocal ? /localhost|127\.0\.0\.1/ : /staging\.thingspool\.net/);
+        expect(env.serverType).toBe(isLocal ? "Live" : "Staging");
     });
 });

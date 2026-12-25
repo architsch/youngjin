@@ -3,7 +3,8 @@ import { MAX_ROOM_PREFS_STEP } from "../../../room/util/roomPrefsUtil";
 
 // Head light settings: power (amount) and range (reach plus falloff, one question), as with lamps
 // (see LampLightUtil). Power 0 = off (for self-lit rooms). The default steps (two thirds up)
-// reproduce the ordinary head light; higher steps go well beyond it for effect.
+// reproduce the ordinary head light (intensity 4, distance 16, decay 0.5); higher steps go well beyond
+// it for effect.
 const HeadLightUtil =
 {
     // Cubed (like ambient; see RoomPrefsUtil): fine control at the low end, and reaches zero.
@@ -33,11 +34,6 @@ const MIN_RANGE_DISTANCE = 4;
 const MAX_RANGE_DISTANCE = 22;
 const MIN_RANGE_DECAY = 1.1;
 const MAX_RANGE_DECAY = 0.2;
-
-// The ordinary head light that the default steps must reproduce (see RoomPrefsUtil).
-export const ORDINARY_POWER_INTENSITY = 4.0;
-export const ORDINARY_RANGE_DISTANCE = 16;
-export const ORDINARY_RANGE_DECAY = 0.5;
 
 function interpolate(powerStep: number, atNoPower: number, atFullPower: number): number
 {

@@ -10,8 +10,8 @@ closes that gap for one batch of changes: everything that is about to be pushed.
 
 The job is **not** to review the code, propose refactors, or write documentation for its own sake.
 It is narrower and more useful than that: find the places where the change that was just made has
-left a doc describing behaviour that no longer exists, or left a behaviour with no test asserting
-it, and fix exactly those.
+left a doc describing behaviour that no longer exists, a test holding a rule the game no longer has,
+or one of the few things that need a test (see Step 3) without one, and fix exactly those.
 
 Paths and commands here are from `robot-rooms/`, the game's project folder (`cd robot-rooms` first),
 so `/docs` is `robot-rooms/docs`, `/src` is `robot-rooms/src` and `CLAUDE.md` is the game's. Those of
@@ -200,20 +200,28 @@ Read [docs/testing/](../../../robot-rooms/docs/testing/) before adding anything 
 (`tests/integration/helpers/`) matter more than the assertions do, and a test that bypasses them is
 a test that will break for reasons unrelated to what it covers.
 
-Judge coverage by **behaviour, not by line count**. For each behaviour on the Step 1 list:
+The suites are kept few and short. The rule **integration tests stay few and short**, in full at
+[`../../rules/tests-stay-small.md`](../../rules/tests-stay-small.md), says what gets a test, how many a
+change adds and how long one is, and this pass is the one most likely to break it, because "is this
+tested?" can be asked of anything. For each behaviour on the Step 1 list, look for three things:
 
-- Is there a test that would have failed before this change and passes now? If not, that behaviour
-  is untested regardless of what the coverage of the surrounding file looks like.
-- Did the change invalidate an existing test's *premise* — not just its assertions? A test still
-  passing against a flow that no longer exists is worse than no test, because it reports safety.
-- Are the error and rejection paths covered, or only the happy one? This is the usual gap.
+- **A test whose premise is gone**, not just its assertions. One still passing against a flow that no
+  longer exists is worse than no test, because it reports safety. It is changed in a line or two, or
+  removed.
+- **A test of a detail the change moved**: a look, a distance, a timing, a rate, a wording, a rare
+  case. It is removed, or cut down to the rule it was there for, never tuned to the new numbers.
+- **A rule with no test whose breaking unnoticed would do harm**: who may do what, money and
+  ownership, what is stored, two sides that must agree, a crash, a new feature's main flow. It gets
+  one short test. Nothing else does, so most batches add none, and a behaviour without a test is no
+  finding by itself.
 
-Prefer extending an existing scenario file over adding a new one. New files are for genuinely new
-subjects.
+Prefer a new test in place of an old one, in an existing scenario file. New files are for genuinely
+new subjects.
 
-**What not to do:** do not add tests for behaviour the change did not touch, do not convert existing
-tests to a different style, and do not add an e2e test for something an integration test can assert.
-E2E runs are slow, share a real server, and are the suite that blocks a deployment.
+**What not to do:** do not add tests for behaviour the change did not touch, or one for each case of a
+rule, do not convert existing tests to a different style, and do not add an e2e test for something an
+integration test can assert. E2E runs are slow, share a real server, and are the suite that blocks a
+deployment.
 
 ## Step 4 — Verify
 
@@ -229,20 +237,20 @@ client, the server and the tests, and reports all of it in a few lines:
 npm run test:change
 ```
 
-Every test the pass added or changed is then run through the tweak check, by name, which runs it with
-the constants it loads at other values and names each one a test fails for. A test that passes only
-at a constant's present value stops a later commit that changes nothing but that value, which the rule
-**a tweaked constant fails no test**, in full at
+A test the pass added or changed that goes by a number from `src/` is then run through the tweak check,
+by name, which runs it with the constants it loads at other values and names each one a test fails for.
+A test that passes only at a constant's present value stops a later commit that changes nothing but that
+value, which the rule **a tweaked constant fails no test**, in full at
 [`../../rules/tests-and-constants.md`](../../rules/tests-and-constants.md), forbids:
 
 ```bash
 npm run test:tweaks -- --tests <file> -t "<name>"
 ```
 
-And every test it added or changed is run through the repeat check, which runs it a thousand times over and
-names it if any run fails. A test that leaves something to chance, the clock or the machine stops a later
-commit that broke nothing, which the rule **no test is left to luck**, in full at
-[`../../rules/tests-and-luck.md`](../../rules/tests-and-luck.md), forbids:
+And one that draws at random, waits, or has things under way at once is run through the repeat check, which
+runs it a thousand times over and names it if any run fails. A test that leaves something to chance, the
+clock or the machine stops a later commit that broke nothing, which the rule **no test is left to luck**,
+in full at [`../../rules/tests-and-luck.md`](../../rules/tests-and-luck.md), forbids:
 
 ```bash
 npm run test:repeat -- --tests <file> -t "<name>"
@@ -284,19 +292,20 @@ npm run stop || true
 ```
 
 **Report failures as failures.** A suite that does not pass is the finding; do not weaken an
-assertion to make it green, and do not describe a red run as "mostly working".
+assertion to make it green, and do not describe a red run as "mostly working". A test that fails only
+over a detail Step 3 gives no test is removed and named in the report, never quietly loosened.
 
 ## Step 5 — Report
 
-- Behaviours identified, and for each: the doc that was updated (or why none needed to be) and the
-  test that now covers it (or why none was added).
-- Docs edited, tests added or changed, with paths.
+- Behaviours identified, and for each: the doc that was updated (or why none needed to be), and the
+  test that now holds it where it is one of the few that need one.
+- Docs edited, tests added, changed and removed, with paths.
 - **Licensing**: dependencies or assets that arrived, their licenses, and whether the notice files
   needed changing. Say "nothing shipped that changes the boundary" when that is the answer — it is a
   check that was made, not a section to omit. Any non-permissive license goes here as a decision for
   the user.
 - Suite results, quoted.
-- **Gaps you are deliberately leaving**, each with a reason — a behaviour that is genuinely
-  untestable through these harnesses, a doc that needs a decision from the user, an architectural
+- **Gaps you are deliberately leaving**, each with a reason — a rule that needs a test and can't be
+  tested through these harnesses, a doc that needs a decision from the user, an architectural
   invariant the change broke that is out of scope to fix here. This section is the valuable one.
   An empty one had better be true.

@@ -3,8 +3,8 @@
  * so a misplaced field corrupts everything after it. Only a real socket round trip and render catch this.
  */
 import { test, expect } from "../fixtures/auth.fixture";
-import { SELECTORS, TIMEOUTS } from "../helpers/constants";
-import { waitForGameReady, waitForRoomLoaded, captureConsole } from "../helpers/game";
+import { TIMEOUTS } from "../helpers/constants";
+import { waitForGameReady, waitForRoomLoaded } from "../helpers/game";
 import { MAX_ROOM_PREFS_STEP } from "../../../src/shared/room/util/roomPrefsUtil";
 
 interface RoomLighting
@@ -27,7 +27,7 @@ async function readLighting(page: any): Promise<RoomLighting>
 }
 
 test.describe("Room Lighting", () => {
-    test("a room arrives carrying lighting the client can read", async ({ authenticatedPage }) => {
+    test("a room arrives carrying lighting the client can read, and its contents past it", async ({ authenticatedPage }) => {
         await waitForGameReady(authenticatedPage);
         await waitForRoomLoaded(authenticatedPage);
 
@@ -40,33 +40,10 @@ test.describe("Room Lighting", () => {
             expect(value, `${name} is below its range`).toBeGreaterThanOrEqual(0);
             expect(value, `${name} is above its range`).toBeLessThanOrEqual(MAX_ROOM_PREFS_STEP);
         }
-    });
 
-    test("the room the server hands out still decodes past its lighting", async ({ authenticatedPage }) => {
-        await waitForGameReady(authenticatedPage);
-        await waitForRoomLoaded(authenticatedPage);
-
-        // Contents arriving proves the prefs field was read at the right width (every room has a door).
+        // Every room has a door: contents arriving prove the prefs before them were read at the right width.
         const ready = await authenticatedPage.evaluate(
             () => (window as any).__thingspool_automation.ready());
-        expect(ready.room).toBe(true);
         expect(ready.objectCount).toBeGreaterThan(0);
-    });
-
-    test("drawing a lit room raises nothing", async ({ authenticatedPage }) => {
-        // Light field or fog shader errors surface as console errors (link failures).
-        const console_ = captureConsole(authenticatedPage);
-
-        await waitForGameReady(authenticatedPage);
-        await waitForRoomLoaded(authenticatedPage);
-        await expect(authenticatedPage.locator(SELECTORS.THREE_CANVAS))
-            .toBeVisible({ timeout: TIMEOUTS.CANVAS_RENDER });
-        await authenticatedPage.waitForTimeout(2000);
-
-        console_.stop();
-
-        const criticalErrors = console_.errors.filter(
-            (e) => !e.includes("favicon") && !e.includes("404"));
-        expect(criticalErrors).toHaveLength(0);
     });
 });

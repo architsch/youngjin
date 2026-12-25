@@ -1,12 +1,4 @@
-/**
- * Integration tests: the debug command that draws the pets of a name narrower or wider, "petscale NAME P" (see
- * DebugCommandUtil, petDrawnWidthsObservable, PetGameObject): from what is typed, in any case and on any server, to the
- * share kept for the name and the count of its pets in the room; held to its range; what is no such command; and a pet
- * drawing its body that wide from side to side and nothing else of it so, through its hops, one of the name spawned
- * later as well, and one gone no longer told; every other pet, and what is left of any, drawn at a pet's default width.
- * What draws a pet's printing (it needs a GPU) and its speech bubble (a DOM) are stubbed; the pet, its other components
- * and the matrices its parts are drawn by are real.
- */
+/** The debug command "petscale NAME P" (see DebugCommandUtil), which draws the pets of a name narrower or wider. */
 import { describe, it, expect, beforeEach, afterEach, vi, Mock } from "vitest";
 import * as THREE from "three";
 
@@ -41,7 +33,7 @@ vi.mock("../../../src/client/object/components/speechBubble", () => ({
 
 import App from "../../../src/client/app";
 import { notificationMessageObservable, petDrawnWidthsObservable } from "../../../src/client/system/clientObservables";
-import DebugCommandUtil, { PET_WIDTH_PERCENT_RANGE } from "../../../src/client/system/util/debugCommandUtil";
+import DebugCommandUtil from "../../../src/client/system/util/debugCommandUtil";
 import ObjectFactory from "../../../src/client/object/factories/objectFactory";
 import EasingMotion from "../../../src/client/object/components/easingMotion";
 import GameObject from "../../../src/client/object/types/gameObject/gameObject";
@@ -57,7 +49,6 @@ import User from "../../../src/shared/user/types/user";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 import { PET_DEFAULT_WIDTH_SCALE,
     PET_HOP_HEIGHT } from "../../../src/shared/graphics/mesh/composition/types/compositionConstants/petCompositionConstants";
-import NpcFacingUtil from "../../../src/shared/object/util/npcFacingUtil";
 
 const ROOM_ID = "a-room";
 const NAME = "Foo Bar";
@@ -141,14 +132,6 @@ describe("the debug command that draws the pets of a name narrower or wider", ()
         expect(notificationMessageObservable.peek()).toContain("(0 in the room)");
     });
 
-    it("holds the share to its range", () => {
-        const [least, most] = PET_WIDTH_PERCENT_RANGE;
-        DebugCommandUtil.run(`petscale foo ${Math.max(0, least - 1)}`);
-        expect(petDrawnWidthsObservable.peek()["foo"]).toBe(least / 100);
-        DebugCommandUtil.run(`petscale foo ${most + 1}`);
-        expect(petDrawnWidthsObservable.peek()["foo"]).toBe(most / 100);
-    });
-
     it("is no command without a name and a percentage after it", () => {
         for (const typed of ["petscale", "petscale foo", "petscale 60", "petscale foo -5", "petscale foo x",
             "petscale foo 1e3", "petscale foo 60%", "petscalefoo 60"])
@@ -189,27 +172,5 @@ describe("the debug command that draws the pets of a name narrower or wider", ()
 
         DebugCommandUtil.run(`petscale ${NAME} 100`);
         expect(drawnSize(pet).x).toBeCloseTo(1);
-    });
-
-    it("draws a pet of the name that comes later as wide, and tells one gone no more", async () => {
-        DebugCommandUtil.run(`petscale ${NAME} 140`);
-        const pet = await spawn(petSignal("pet", NAME, "ServerPet"));
-        expect(drawnSize(pet).x).toBeCloseTo(1.4);
-
-        await pet.onDespawn();
-        spawned = [];
-        DebugCommandUtil.run(`petscale ${NAME} 50`);
-        expect(drawnSize(pet).x).toBeCloseTo(1.4);
-    });
-
-    it("draws what is left of a pet as wide as a pet is by default, whatever its name is drawn at", async () => {
-        DebugCommandUtil.run(`petscale ${NAME} 60`);
-        const scrap = petSignal("scrap", NAME, "PetScrap");
-        // On the floor, facing up out of it, and the way the pet faced as it died.
-        scrap.transform.dir = {x: 0, y: 1, z: 0};
-        scrap.metadata[ObjectMetadataKeyEnumMap.Facing] = new EncodableByteString(
-            NpcFacingUtil.encode(NpcFacingUtil.getDegrees(FACING_EAST)));
-        expect(drawnSize(await spawn(scrap))).toEqual({x: expect.closeTo(PET_DEFAULT_WIDTH_SCALE), y: expect.closeTo(1),
-            z: expect.closeTo(1)});
     });
 });

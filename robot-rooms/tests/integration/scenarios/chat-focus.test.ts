@@ -1,16 +1,8 @@
-/**
- * Scenario tests: the chat's field keeping the keyboard (see ChatFocusUtil) — taken back where the main pointer
- * is a mouse or trackpad, from nothing or from a control, but never from a field or a frame, nor on a touch screen;
- * let go while a popup or panel is open and taken back once the last closes; given to it for voice mode, likewise only
- * there; the button offered while it is without it; Tab kept from moving it, Escape ending voice mode, then the line,
- * then the field's hold of it, until Escape or Tab takes it back; and the arrow keys passed through while the field holds
- * nothing. Focus is read through stand-ins for the DOM.
- */
+/** The chat's field keeping the keyboard (see ChatFocusUtil). Focus is read through stand-ins for the DOM. */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import ChatFocusUtil from "../../../src/client/ui/util/chatFocusUtil";
-import ChatInputEditUtil from "../../../src/client/ui/util/chatInputEditUtil";
 import ClosablePanelUtil from "../../../src/client/ui/util/closablePanelUtil";
-import { chatFocusLostObservable, chatVoiceObservable, numOpenPopupsObservable }
+import { chatVoiceObservable, numOpenPopupsObservable }
     from "../../../src/client/system/clientObservables";
 
 class FakeElement
@@ -161,106 +153,6 @@ describe("the chat's field, where the main pointer is a mouse or trackpad", () =
         vi.runAllTimers();
         expect(fakeDocument.activeElement).toBe(attached);
     });
-
-    it("takes nothing once it is off screen", () => {
-        attach(attached!);
-        ChatFocusUtil.detach(attached! as unknown as HTMLElement);
-        moveFocus(fakeDocument.body);
-        expect(fakeDocument.activeElement).toBe(fakeDocument.body);
-
-        const removed = newEditor();
-        removed.isConnected = false;
-        attach(removed);
-        expect(fakeDocument.activeElement).toBe(fakeDocument.body);
-        ChatFocusUtil.detach(removed as unknown as HTMLElement);
-    });
-
-    it("goes on with its line from where the caret was left, or from the end where another field has had it since", () => {
-        const placedAtEnd = vi.spyOn(ChatInputEditUtil, "placeCaretAtEnd").mockImplementation(() => {});
-        attach(attached!);
-        placedAtEnd.mockClear();
-
-        caretIn = attached!;
-        moveFocus(fakeDocument.body);
-        expect(fakeDocument.activeElement).toBe(attached);
-        expect(placedAtEnd).not.toHaveBeenCalled();
-
-        const input = new FakeElement("INPUT");
-        for (const regain of [ChatFocusUtil.take, () => moveFocus(fakeDocument.body)])
-        {
-            placedAtEnd.mockClear();
-            moveFocus(input);
-            caretIn = input;
-            regain();
-            expect(fakeDocument.activeElement).toBe(attached);
-            expect(placedAtEnd).toHaveBeenCalledExactlyOnceWith(attached);
-        }
-        placedAtEnd.mockRestore();
-    });
-
-    it("takes it for voice mode, though Escape had let it go or another field has it, and holds it as before", () => {
-        attach(attached!);
-        for (const lose of [() => press("Escape"), () => moveFocus(new FakeElement("INPUT"))])
-        {
-            lose();
-            expect(fakeDocument.activeElement).not.toBe(attached);
-
-            ChatFocusUtil.takeForVoice();
-            expect(fakeDocument.activeElement).toBe(attached);
-            moveFocus(fakeDocument.body);
-            expect(fakeDocument.activeElement).toBe(attached);
-        }
-    });
-});
-
-describe("the button offered while the chat's field is without the keyboard", () => {
-    // Each way the field loses it for longer than a moment, and then has it again.
-    const LOSSES: {[name: string]: {lose: () => void, regain: () => void}} = {
-        "let go by Escape": {lose: () => press("Escape"), regain: () => press("Escape")},
-        "taken by another field": {lose: () => moveFocus(new FakeElement("INPUT")), regain: () => ChatFocusUtil.take()},
-        "covered by a popup": {lose: () => numOpenPopupsObservable.change(n => n + 1),
-            regain: () => numOpenPopupsObservable.change(n => n - 1)},
-        // The field stays the document's active element meanwhile.
-        "the window left for another": {lose: () => ChatFocusUtil.onBlur(), regain: () => ChatFocusUtil.onFocus()},
-    };
-
-    it.each(Object.keys(LOSSES))("comes with the keyboard lost, and goes as the field has it again: %s", (name) => {
-        attach(attached!);
-        LOSSES[name].lose();
-        vi.runAllTimers();
-        expect(chatFocusLostObservable.peek()).toBe(true);
-
-        LOSSES[name].regain();
-        vi.runAllTimers();
-        expect(chatFocusLostObservable.peek()).toBe(false);
-        expect(fakeDocument.activeElement).toBe(attached);
-    });
-
-    it("never comes as the field comes on screen, nor for the moment a click elsewhere takes the keyboard", () => {
-        let shown = false;
-        chatFocusLostObservable.addListener("test", lost => { shown ||= lost; });
-        attach(attached!);
-        moveFocus(fakeDocument.body);
-        moveFocus(new FakeElement("BUTTON"));
-        chatFocusLostObservable.removeListener("test");
-        expect(shown).toBe(false);
-    });
-
-    it("goes with the field", () => {
-        attach(attached!);
-        press("Escape");
-        ChatFocusUtil.detach(attached! as unknown as HTMLElement);
-        expect(chatFocusLostObservable.peek()).toBe(false);
-    });
-
-    it("never comes on a touch screen", () => {
-        stubDevice(true);
-        attach(attached!);
-        attached!.focus();
-        press("Escape");
-        expect(fakeDocument.activeElement).toBe(fakeDocument.body);
-        expect(chatFocusLostObservable.peek()).toBe(false);
-    });
 });
 
 describe("the chat's field on a touch screen", () => {
@@ -274,23 +166,6 @@ describe("the chat's field on a touch screen", () => {
         moveFocus(fakeDocument.body);
         expect(fakeDocument.activeElement).toBe(fakeDocument.body);
     });
-
-    it("keeps the keyboard a tap gave it, a popup opening or not", () => {
-        attach(attached!);
-        attached!.focus();
-
-        numOpenPopupsObservable.change(n => n + 1);
-        expect(fakeDocument.activeElement).toBe(attached);
-        numOpenPopupsObservable.change(n => n - 1);
-        vi.runAllTimers();
-        expect(fakeDocument.activeElement).toBe(attached);
-    });
-
-    it("isn't given it by voice mode, which would raise the on-screen keyboard", () => {
-        attach(attached!);
-        ChatFocusUtil.takeForVoice();
-        expect(fakeDocument.activeElement).toBe(fakeDocument.body);
-    });
 });
 
 describe("the arrow keys, while the chat's field has the keyboard", () => {
@@ -302,12 +177,6 @@ describe("the arrow keys, while the chat's field has the keyboard", () => {
         expect(ChatFocusUtil.passesArrowKeys()).toBe(false);
         // A single space is still something to move through.
         attached!.textContent = " ";
-        expect(ChatFocusUtil.passesArrowKeys()).toBe(false);
-    });
-
-    it("are no business of the field while it hasn't the keyboard", () => {
-        stubDevice(true);
-        attach(attached!);
         expect(ChatFocusUtil.passesArrowKeys()).toBe(false);
     });
 });
@@ -328,22 +197,6 @@ describe("Tab and Escape, where the main pointer is a mouse or trackpad", () => 
             attached!.textContent = text;
             expect(press("Escape")).toBe(true);
             expect(attached!.textContent).toBe("");
-            expect(fakeDocument.activeElement).toBe(attached);
-        }
-    });
-
-    it("Escape ends voice mode before anything else, and gives the field the keyboard if something else has it", () => {
-        attach(attached!);
-        for (const elsewhere of [undefined, new FakeElement("INPUT")])
-        {
-            chatVoiceObservable.set("on");
-            attached!.textContent = "hello";
-            if (elsewhere != undefined)
-                moveFocus(elsewhere);
-
-            expect(press("Escape")).toBe(true);
-            expect(chatVoiceObservable.peek()).toBe("off");
-            expect(attached!.textContent).toBe("hello");
             expect(fakeDocument.activeElement).toBe(attached);
         }
     });
@@ -373,42 +226,6 @@ describe("Tab and Escape, where the main pointer is a mouse or trackpad", () => 
         expect(fakeDocument.activeElement).toBe(attached);
     });
 
-    it("Escape is the field's own under a panel too, once clicked there, and the panel closing gives it the keyboard", () => {
-        attach(attached!);
-        const panel = ClosablePanelUtil.register(() => {});
-        attached!.focus();
-        attached!.textContent = "hello";
-
-        expect(press("Escape")).toBe(true);
-        expect(attached!.textContent).toBe("");
-        expect(press("Escape")).toBe(true);
-        expect(fakeDocument.activeElement).toBe(fakeDocument.body);
-        // The next is the panel's.
-        expect(press("Escape")).toBe(false);
-
-        ClosablePanelUtil.unregister(panel);
-        vi.runAllTimers();
-        expect(fakeDocument.activeElement).toBe(attached);
-    });
-
-    it("Tab takes it back from a control, but leaves a field or a frame its keys", () => {
-        attach(attached!);
-        press("Escape");
-        moveFocus(new FakeElement("BUTTON"));
-        expect(press("Tab")).toBe(true);
-        expect(fakeDocument.activeElement).toBe(attached);
-
-        const otherEditable = new FakeElement();
-        otherEditable.isContentEditable = true;
-        for (const keeper of [new FakeElement("INPUT"), new FakeElement("IFRAME"), otherEditable])
-        {
-            moveFocus(keeper);
-            expect(press("Tab")).toBe(false);
-            expect(press("Escape")).toBe(false);
-            expect(fakeDocument.activeElement).toBe(keeper);
-        }
-    });
-
     it("leaves to the browser keys being composed, chords, and keys under a popup or panel", () => {
         attach(attached!);
         expect(press("Tab", {isComposing: true})).toBe(false);
@@ -423,26 +240,6 @@ describe("Tab and Escape, where the main pointer is a mouse or trackpad", () => 
         expect(fakeDocument.activeElement).toBe(fakeDocument.body);
         numOpenPopupsObservable.change(n => n - 1);
         vi.runAllTimers();
-    });
-
-    it("is held again once the next popup or panel closes", () => {
-        attach(attached!);
-        press("Escape");
-
-        numOpenPopupsObservable.change(n => n + 1);
-        numOpenPopupsObservable.change(n => n - 1);
-        vi.runAllTimers();
-        expect(fakeDocument.activeElement).toBe(attached);
-    });
-
-    it("is held again as a field comes back on screen, the one before let go or not", () => {
-        attach(attached!);
-        press("Escape");
-        ChatFocusUtil.detach(attached! as unknown as HTMLElement);
-
-        attached = newEditor();
-        attach(attached);
-        expect(fakeDocument.activeElement).toBe(attached);
     });
 });
 

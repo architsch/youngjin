@@ -2,7 +2,6 @@
  * Runs declarative scenarios: setup (rooms + users) → actions → invariants → assertions → cleanup.
  * See @docs/testing/integration/framework.md for an example.
  */
-import { expect } from "vitest";
 import { harness, ConnectedUser } from "./serverHarness";
 import { Action, executeAction } from "./actions";
 import { checkInvariants, InvariantSet } from "./invariants";
@@ -172,25 +171,4 @@ export async function runScenario(config: ScenarioConfig): Promise<ScenarioConte
     }
 
     return ctx;
-}
-
-/** Runs each scenario as its own `it` inside a `describe`. */
-export function describeScenarios(suiteName: string, scenarios: ScenarioConfig[]): void
-{
-    const { describe, it, beforeEach, vi } = require("vitest");
-
-    describe(suiteName, () => {
-        beforeEach(() => {
-            vi.spyOn(console, "error").mockImplementation(() => {});
-            vi.spyOn(console, "warn").mockImplementation(() => {});
-            vi.spyOn(console, "log").mockImplementation(() => {});
-        });
-
-        for (const scenario of scenarios)
-        {
-            it(scenario.name, async () => {
-                await runScenario(scenario);
-            });
-        }
-    });
 }

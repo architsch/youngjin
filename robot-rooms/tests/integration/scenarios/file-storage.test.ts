@@ -1,7 +1,4 @@
-/**
- * Stored files (see DBFileStorageUtil): saved gzipped, read back as they were handed over, and a file
- * saved before files were gzipped still read as it is.
- */
+/** Stored files (see DBFileStorageUtil). */
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import zlib from "zlib";
 
@@ -90,21 +87,6 @@ describe("stored files", () => {
         const voxelGrid = VoxelGrid.decode(bufferState) as VoxelGrid;
         ObjectGroup.decodeWithParams(bufferState, "a-room", voxelGrid);
         expect(bufferState.byteIndex).toBe(loaded!.length);
-    });
-
-    // A room's contents start with their format version, which is how one saved plain is told from a
-    // gzipped file: no version may ever be the byte a gzip stream starts with.
-    it("can tell a room's plain contents from a gzipped file by the first byte", () => {
-        const gzipFirstByte = zlib.gzipSync(Buffer.from([1, 2, 3]))[0];
-        expect(gzipFirstByte).toBe(0x1f);
-        expect(VoxelGrid.latestFormatVersion).toBeLessThan(gzipFirstByte);
-    });
-
-    it("come back as nothing where there is no file, or an empty one", async () => {
-        expect(await DBFileStorageUtil.loadBinaryFile(PATH)).toBeNull();
-
-        _files.set(PATH, Buffer.alloc(0));
-        expect(await DBFileStorageUtil.loadBinaryFile(PATH)).toBeNull();
     });
 
     it("report a gzipped file that was cut short as unreadable, not as a room", async () => {

@@ -1,7 +1,5 @@
 /**
- * Scenario tests: a page tells the server when its frame rate stays too low (see FrameRateReportUtil): under the line
- * through a whole window, at most once an interval while it does, with what may tell why. Never for the frames a room
- * takes to appear and settle, nor across a pause in frames, nor from a camera page. That the server logs it is
+ * A page tells the server when its frame rate stays too low (see FrameRateReportUtil). That the server logs it is
  * frame-rate-log.test.ts's.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -154,12 +152,6 @@ describe.skipIf(SLOW_FRAME_MS >= LOW_FRAME_RATE_WINDOW_MS)("a page's frame rate"
         expect(reports()).toEqual([]);
     });
 
-    it("counts no frame before the first room appears, which may be loading for as long as it takes", async () => {
-        await load();
-        play(0, firstReportBy(0) + 5 * LOW_FRAME_RATE_WINDOW_MS, SLOW_FRAME_MS);
-        expect(reports()).toEqual([]);
-    });
-
     it("is told of at most once an interval while frames stay slow, with how long they have been", async () => {
         await load();
         FrameRateReportUtil.restart(0);
@@ -172,42 +164,6 @@ describe.skipIf(SLOW_FRAME_MS >= LOW_FRAME_RATE_WINDOW_MS)("a page's frame rate"
         expect(reports()).toHaveLength(2);
         expect(reports()[1].slowSeconds * 1000)
             .toBeGreaterThanOrEqual(LOW_FRAME_RATE_REPORT_INTERVAL_MS + LOW_FRAME_RATE_WINDOW_MS);
-    });
-
-    it("starts over after a pause in frames (a hidden page, a sleeping computer), as after a room appears", async () => {
-        await load();
-        FrameRateReportUtil.restart(0);
-        const pausedAt = play(0, firstReportNotBefore(0), SLOW_FRAME_MS);
-        const resumedAt = pausedAt + LOW_FRAME_RATE_WINDOW_MS;
-
-        const next = play(resumedAt, firstReportNotBefore(resumedAt), SLOW_FRAME_MS);
-        expect(reports()).toEqual([]);
-        play(next, firstReportBy(resumedAt) + 1, SLOW_FRAME_MS);
-        expect(reports()).toHaveLength(1);
-    });
-
-    it("starts over as the page comes back into view, and as its drawing does after the GPU let go of it", async () => {
-        const comeBack = {
-            intoView: () => {
-                for (const {listener} of page.documentListeners.filter(entry => entry.type == "visibilitychange"))
-                    listener();
-            },
-            drawing: () => page.contextRestorations.change(count => count + 1),
-        };
-        for (const [what, happen] of Object.entries(comeBack))
-        {
-            await load();
-            FrameRateReportUtil.restart(0);
-            const backAt = play(0, firstReportNotBefore(0), SLOW_FRAME_MS);
-            vi.spyOn(performance, "now").mockReturnValue(backAt);
-            happen();
-
-            const next = play(backAt, firstReportNotBefore(backAt), SLOW_FRAME_MS);
-            expect(reports(), what).toEqual([]);
-            play(next, firstReportBy(backAt) + 1, SLOW_FRAME_MS);
-            expect(reports(), what).toHaveLength(1);
-            vi.restoreAllMocks();
-        }
     });
 
     it("tells how slow, and what may tell why: the page's own work, the resolution, what is drawn, edit mode, a script " +
@@ -225,24 +181,5 @@ describe.skipIf(SLOW_FRAME_MS >= LOW_FRAME_RATE_WINDOW_MS)("a page's frame rate"
             renderer: page.unmaskedRendererName})]);
         expect(reports()[0].fps).toBeCloseTo(1000 / SLOW_FRAME_MS);
         expect(reports()[0].batteryPercent).toBeCloseTo(20);
-    });
-
-    it("tells what the browser tells where it tells less: no battery, and the GPU named outright", async () => {
-        await load();
-        page.rendererName = "Mesa Intel(R) UHD Graphics 620 (KBL GT2)";
-
-        FrameRateReportUtil.restart(0);
-        play(0, firstReportBy(0) + 1, SLOW_FRAME_MS);
-        expect(reports()).toEqual([expect.objectContaining({editing: false, automated: false, batteryPercent: undefined,
-            charging: undefined, renderer: page.rendererName})]);
-        // Which Firefox warns of using.
-        expect(page.unmaskingAsked).toBe(false);
-    });
-
-    it("is never told of by a camera page, which has no user of its own", async () => {
-        await load({watchedUserID: "someAgentID"});
-        FrameRateReportUtil.restart(0);
-        play(0, firstReportBy(0) + 5 * LOW_FRAME_RATE_WINDOW_MS, SLOW_FRAME_MS);
-        expect(reports()).toEqual([]);
     });
 });

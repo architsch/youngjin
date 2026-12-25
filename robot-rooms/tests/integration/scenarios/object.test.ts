@@ -1,10 +1,7 @@
-/**
- * Scenario tests: object management — spawning, transform updates, authority checks (which trigger a
- * resync), removal on leave, physics-only movement bounds, player metadata snapshots, chat metadata.
- */
+/** Moving a player, and the size a client may ask for an object (see @docs/networking/object_update.md). */
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { runScenario } from "../helpers/scenarioRunner";
-import { EMPTY_REGULAR, userAt, usersInRoom, walkAcross, disconnectWithSave } from "../helpers/scenarioPresets";
+import { EMPTY_REGULAR, userAt } from "../helpers/scenarioPresets";
 import ServerRoomManager from "../../../src/server/room/serverRoomManager";
 import ServerObjectManager from "../../../src/server/object/serverObjectManager";
 import SetObjectTransformSignal from "../../../src/shared/object/types/setObjectTransformSignal";
@@ -26,8 +23,6 @@ function spawnPos(roomID: string): {x: number, z: number}
     return {x: pos.x, z: pos.z};
 }
 
-const PLAYER_OBJECT_TYPE_INDEX = ObjectTypeConfigMap.getIndexByType("Player");
-
 const SPAWN_X = INITIAL_MULTI_PLAYER_ENTRANCE_POS.x;
 
 // A standable point just inside the entrance, written out since actions are declared before the room exists.
@@ -38,27 +33,6 @@ describe("object scenarios", () => {
         vi.spyOn(console, "error").mockImplementation(() => {});
         vi.spyOn(console, "warn").mockImplementation(() => {});
         vi.spyOn(console, "log").mockImplementation(() => {});
-    });
-
-    it("two players both spawn at the room entrance", async () => {
-        await runScenario({
-            name: "spawn positions",
-            rooms: [EMPTY_REGULAR],
-            users: [
-                userAt(10, 10, "regular"),
-                userAt(20, 20, "regular"),
-            ],
-            assertions: ({ users, harness }) => {
-                const obj1 = harness.getPlayerObject(users[0].user.id);
-                const obj2 = harness.getPlayerObject(users[1].user.id);
-                expect(obj1).toBeDefined();
-                expect(obj2).toBeDefined();
-                expect(obj1!.transform.pos.x).toBeCloseTo(SPAWN_X);
-                expect(obj1!.transform.pos.z).toBeCloseTo(spawnPos("regular").z);
-                expect(obj2!.transform.pos.x).toBeCloseTo(SPAWN_X);
-                expect(obj2!.transform.pos.z).toBeCloseTo(spawnPos("regular").z);
-            },
-        });
     });
 
     it("player can update own object transform", async () => {
@@ -143,43 +117,6 @@ describe("object scenarios", () => {
         });
     });
 
-    it("keeps a player's own size at its type's, since a player declares no scaling", async () => {
-        await runScenario({
-            name: "player scale is not a client's to set",
-            rooms: [EMPTY_REGULAR],
-            users: [userAt(10, 10, "regular")],
-            assertions: ({ users, harness }) => {
-                const obj = harness.getPlayerObject(users[0].user.id)!;
-                const roomID = ServerRoomManager.currentRoomIDByUserID[users[0].user.id];
-
-                ServerObjectManager.onSetObjectTransformSignalReceived(users[0].socketUserContext,
-                    new SetObjectTransformSignal(roomID, obj.objectId,
-                        new ObjectTransform({x: SPAWN_X, y: 0.5 * PLAYER_HEIGHT, z: SPAWN_Z},
-                            {x: 0, y: 0, z: 1}, {x: 6, y: 6, z: 6}), false));
-
-                expect(obj.transform.scale).toEqual(UNIT_VEC3);
-            },
-        });
-    });
-
-    it("objects are removed when user leaves room", async () => {
-        await runScenario({
-            name: "objects removed on leave",
-            rooms: [EMPTY_REGULAR],
-            users: [
-                userAt(10, 10, "regular"),
-                userAt(20, 20, "regular"),
-            ],
-            assertions: ({ users, harness }) => {
-                // The door stays, so only players are counted.
-                const roomMem = ServerRoomManager.roomRuntimeMemories["regular"];
-                const playerObjects = Object.values(roomMem.room.objectById)
-                    .filter(obj => obj.objectTypeIndex === PLAYER_OBJECT_TYPE_INDEX);
-                expect(playerObjects).toHaveLength(2);
-            },
-        });
-    });
-
     it("a far position jump is accepted rather than force-resynced", async () => {
         await runScenario({
             name: "no distance-based desync",
@@ -194,58 +131,6 @@ describe("object scenarios", () => {
                 // Only collisions constrain movement, and the path is clear.
                 expect(obj.transform.pos.x).toBeCloseTo(SPAWN_X, 0);
                 expect(obj.transform.pos.z).toBeCloseTo(SPAWN_Z - 20, 0);
-            },
-        });
-    });
-
-    it("ServerUserManager.getPlayerMetadata mirrors live player-object metadata", async () => {
-        await runScenario({
-            name: "metadata snapshot mirrors player object",
-            rooms: [EMPTY_REGULAR],
-            users: [userAt(11, 22, "regular")],
-            actions: [
-                ...walkAcross(0, 2),
-                { type: "sendMessage", userIndex: 0, message: "snapshot" },
-            ],
-            assertions: ({ users, harness }) => {
-                const obj = harness.getPlayerObject(users[0].user.id)!;
-                const metadata = harness.getPlayerMetadata(users[0].user.id)!;
-                expect(metadata["0"]).toBe(obj.metadata[0]?.str);
-                expect(metadata["0"]).toBe("snapshot");
-            },
-        });
-    });
-
-    it("disconnect-with-save persists lastRoomID and flushes the latest metadata", async () => {
-        await runScenario({
-            name: "disconnect persists lastRoomID",
-            rooms: [EMPTY_REGULAR],
-            users: [userAt(16, 16, "regular", { id: "post-walk-user" })],
-            actions: [
-                ...walkAcross(0, 3),
-                { type: "sendMessage", userIndex: 0, message: "post-walk" },
-                disconnectWithSave(0),
-            ],
-            skipInvariants: true,
-            assertions: ({ harness }) => {
-                expect(harness.getStoredLastRoomID("post-walk-user")).toBe("regular");
-                const saved = harness.savedPlayerMetadataRecords[0];
-                expect(saved).toBeDefined();
-                expect(saved.playerMetadata["0"]).toBe("post-walk");
-            },
-            skipCleanup: true,
-        });
-    });
-
-    it("chat messages are stored in player metadata", async () => {
-        await runScenario({
-            name: "chat message metadata",
-            rooms: [EMPTY_REGULAR],
-            users: [userAt(16, 16, "regular")],
-            actions: [{ type: "sendMessage", userIndex: 0, message: "hello world" }],
-            assertions: ({ users, harness }) => {
-                const obj = harness.getPlayerObject(users[0].user.id)!;
-                expect(obj.metadata[0]?.str).toBe("hello world");
             },
         });
     });

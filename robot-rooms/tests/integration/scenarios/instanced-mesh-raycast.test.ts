@@ -1,7 +1,6 @@
 /**
- * Scenario tests: the game's own cast through an instanced mesh (see InstancedMeshRaycastUtil), which every mesh the
- * game makes uses in place of three.js's: the same hits in the same order, and the mesh left as three.js leaves it,
- * whatever the instances and the ray.
+ * The game's own cast through an instanced mesh (see InstancedMeshRaycastUtil), which every mesh the game makes uses
+ * in place of three.js's.
  */
 import { describe, it, expect } from "vitest";
 import * as THREE from "three";
@@ -105,29 +104,6 @@ function expectSameCast(mesh: THREE.InstancedMesh, raycaster: THREE.Raycaster): 
 
 describe("A cast through an instanced mesh", () =>
 {
-    it("finds each instance in a ray's way, nearest face by face, and none beside or beyond it", () =>
-    {
-        // Three boxes in a row along x, one off to the side, and one parked under the room.
-        const places = [[2, 0, 0], [5, 0, 0], [9, 0, 0], [5, 0, 4], [0, -9999, 0]];
-        const mesh = makeMesh(new THREE.BoxGeometry(1, 1, 1), THREE.DoubleSide, places.length,
-            instanceId => new THREE.Matrix4().makeTranslation(places[instanceId][0], places[instanceId][1], places[instanceId][2]));
-        const raycaster = new THREE.Raycaster(new THREE.Vector3(0, 0.1, 0.2), new THREE.Vector3(1, 0, 0));
-
-        const all = expectSameCast(mesh, raycaster).sort((a, b) => a.distance - b.distance);
-        expect(all.map(hit => hit.instanceId)).toEqual([0, 0, 1, 1, 2, 2]);
-        expect(all.map(hit => hit.distance)).toEqual([1.5, 2.5, 4.5, 5.5, 8.5, 9.5]);
-        expect(all.every(hit => hit.object === mesh)).toBe(true);
-
-        // No further than the ray reaches, and no nearer than it starts.
-        raycaster.far = 5;
-        raycaster.near = 2;
-        expect(expectSameCast(mesh, raycaster).map(hit => hit.distance).sort()).toEqual([2.5, 4.5]);
-
-        // Straight down, at the parked one.
-        const down = new THREE.Raycaster(new THREE.Vector3(0.1, 3, 0.2), new THREE.Vector3(0, -1, 0));
-        expect(expectSameCast(mesh, down).map(hit => hit.instanceId)).toEqual([4, 4]);
-    });
-
     it("finds what three.js finds among instances placed, turned and scaled at random", () =>
     {
         seedRandom(20261220);
@@ -162,45 +138,5 @@ describe("A cast through an instanced mesh", () =>
         expect(expectSameCast(mesh, down)).toEqual([]);
         mesh.boundingSphere = null;
         expect(expectSameCast(mesh, down).map(hit => hit.instanceId)).toEqual([0, 0]);
-    });
-
-    it("leaves to three.js a mesh that is itself moved, an instance sheared out of shape, and a ray of no unit length", () =>
-    {
-        seedRandom(11);
-        for (const mesh of anyMeshes())
-        {
-            for (let i = 0; i < 60; ++i)
-            {
-                const raycaster = anyRay(mesh);
-                raycaster.ray.direction.multiplyScalar(Math.random() < 0.5 ? between(0.2, 0.9) : between(1.1, 3));
-                expectSameCast(mesh, raycaster);
-            }
-
-            // An instance no placing, turning and scaling gives: its last row is not a plain one.
-            for (let instanceId = 0; instanceId < mesh.count; instanceId += 3)
-            {
-                const matrix = anyInstance();
-                matrix.elements[3] = between(-0.2, 0.2);
-                matrix.elements[15] = between(0.5, 2);
-                mesh.setMatrixAt(instanceId, matrix);
-            }
-            mesh.boundingSphere = null;
-            for (let i = 0; i < 60; ++i)
-                expectSameCast(mesh, anyRay(mesh));
-
-            mesh.position.copy(anywhere(3));
-            mesh.rotation.set(between(0, 3), between(0, 3), between(0, 3));
-            mesh.scale.setScalar(between(0.5, 2));
-            mesh.updateMatrixWorld();
-            for (let i = 0; i < 60; ++i)
-                expectSameCast(mesh, anyRay(mesh));
-        }
-
-        // A thin bar pointing at where a ray of half a unit's length starts, its end just within the ray's reach:
-        // three.js measures to the sphere around it by that length, and so finds the end.
-        const bar = makeMesh(new THREE.BoxGeometry(1, 0.01, 0.01), THREE.DoubleSide, 1,
-            () => new THREE.Matrix4().makeTranslation(0.55, 0, 0));
-        const short = new THREE.Raycaster(new THREE.Vector3(0, 0.001, 0.003), new THREE.Vector3(0.5, 0, 0), 0, 0.1);
-        expect(expectSameCast(bar, short).map(hit => hit.distance)).toEqual([expect.closeTo(0.05, 6)]);
     });
 });

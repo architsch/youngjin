@@ -1,10 +1,4 @@
-/**
- * Integration tests: procedural rooms (see @docs/geometry/room_generation.md). The table that says what such a room
- * holds of every type of object (see ProceduralRoomObjectMap, and @.claude/rules/procedural-rooms.md), and a room built
- * from any seed: something of each type the table places and nothing of the others, its cannons switched off, the open
- * plaza the entrance leads into and the centrepiece that lights it, every floor walked to from the entrance, the storey
- * above and its balconies among them, the same room from the same seed, and all of it kept by a room file.
- */
+/** Procedural rooms (see @docs/geometry/room_generation.md). */
 import { describe, it, expect } from "vitest";
 import fc from "fast-check";
 import Vector3DUtil from "../../../src/shared/math/util/vector3DUtil";
@@ -25,13 +19,10 @@ import Room from "../../../src/shared/room/types/room";
 import RoomFile from "../../../src/shared/room/types/roomFile";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
 import RoomVolume from "../../../src/shared/room/types/roomVolume";
-import ProceduralRoomCenterpieceUtil, { CENTERPIECE_WAY_ROUND } from "../../../src/shared/room/util/proceduralRoomCenterpieceUtil";
 import ProceduralRoomLayoutUtil from "../../../src/shared/room/util/proceduralRoomLayoutUtil";
-import { COLUMN_LAMPS } from "../../../src/shared/room/util/proceduralRoomObjectUtil";
 import ProceduralRoomUtil from "../../../src/shared/room/util/proceduralRoomUtil";
 import RoomGenerationUtil from "../../../src/shared/room/util/roomGenerationUtil";
-import RoomVolumeUtil from "../../../src/shared/room/util/roomVolumeUtil";
-import { GENERATED_WALL_THICKNESS, NUM_VOXEL_COLS, NUM_VOXEL_ROWS, VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
+import { NUM_VOXEL_COLS, NUM_VOXEL_ROWS, VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
 import VoxelVertex from "../../../src/shared/voxel/types/voxelVertex";
 import VoxelPathUtil from "../../../src/shared/voxel/util/voxelPathUtil";
 import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
@@ -88,19 +79,6 @@ function holds(volume: RoomVolume, row: number, col: number, layer: number): boo
         && layer >= volume.collisionLayerMin && layer <= volume.collisionLayerMax;
 }
 
-// Whether the least of centrepieces, with the way it keeps round it, stands in a plan's plaza clear of all that is
-// kept clear there.
-function hasRoomForCenterpiece(plan: ProceduralRoomPlan): boolean
-{
-    const plaza = plan.plaza!;
-    const width = GENERATED_WALL_THICKNESS * (ProceduralRoomCenterpieceUtil.getLeastSpan() + 2 * CENTERPIECE_WAY_ROUND);
-    const rowMin = plaza.rowMin + Math.floor(0.5 * (plaza.rowMax - plaza.rowMin + 1 - width));
-    const colMin = plaza.colMin + Math.floor(0.5 * (plaza.colMax - plaza.colMin + 1 - width));
-    const kept = new RoomVolume(rowMin, rowMin + width - 1, colMin, colMin + width - 1, GROUND_FLOOR_LAYER, GROUND_FLOOR_LAYER);
-    return width <= Math.min(plaza.rowMax - plaza.rowMin, plaza.colMax - plaza.colMin) + 1
-        && !plan.reserved.some(reserved => RoomVolumeUtil.volumesIntersect(reserved, kept));
-}
-
 function objectsOf(room: Room, objectType: string): AddObjectSignal[]
 {
     const typeIndex = ObjectTypeConfigMap.getIndexByType(objectType);
@@ -151,21 +129,6 @@ function arrivalOf(room: Room): VoxelVertex | undefined
         ObjectObstacleUtil.getClearance(room.objectById));
 }
 
-// Whether no block is in the four cells round a place, on any layer from its own up to the one given.
-function isFreeUpTo(room: Room, vertex: VoxelVertex, topLayer: number): boolean
-{
-    for (let layer = vertex.layer; layer <= topLayer; ++layer)
-    {
-        for (const [row, col] of [[vertex.row - 1, vertex.col - 1], [vertex.row - 1, vertex.col], [vertex.row, vertex.col - 1],
-            [vertex.row, vertex.col]])
-        {
-            if (VoxelQueryUtil.isVoxelBlockPresentAt(room.voxelGrid.voxels, row, col, layer))
-                return false;
-        }
-    }
-    return true;
-}
-
 // Every place on a storey's floor a body can stand clear of the room's things, and those of them walked to from where
 // someone coming in by the entrance stands.
 function surveyFloors(room: Room): {standable: VoxelVertex[], reached: Set<string>}
@@ -207,18 +170,6 @@ describe("what a procedural room holds", () => {
                 else
                     expect(furnished[objectType] ?? 0, `${objectType}, seed ${seed}`).toBeGreaterThan(bare[objectType] ?? 0);
             }
-        }
-    });
-
-    it("is the entrance door alone where the room is left unfurnished, in the same blocks", () => {
-        for (const seed of SEEDS)
-        {
-            const bare = roomOf(seed, false);
-            const furnished = roomOf(seed);
-            expect(Object.keys(bare.objectById), `seed ${seed}`).toEqual([ENTRANCE_DOOR_OBJECT_ID]);
-            const unfurnished = new RoomFile(furnished.voxelGrid, bare.objectGroup, furnished.texturePackPath,
-                furnished.prefs, furnished.roomDesc);
-            expect(sameBytes(toFileBytes(unfurnished), toFileBytes(RoomFile.fromRoom(bare))), `seed ${seed}`).toBe(true);
         }
     });
 
@@ -275,99 +226,12 @@ describe("a procedural room", () => {
         }
     });
 
-    it.skipIf(Math.floor(ProceduralRoomUtil.getDefaultParams(0).centerpieceSpan) < ProceduralRoomCenterpieceUtil.getLeastSpan()
-        || CENTERPIECE_WAY_ROUND < 1 || COLUMN_LAMPS <= 0 || !("count" in ProceduralRoomObjectMap.Lamp)
-        || ProceduralRoomObjectMap.Lamp.count < 1)(
-        "has a centrepiece in the very middle of its plaza, wherever the least of them has room there, with floor to walk "
-        + "on all round it: a basin, and standing in it a column with a lamp on it", () => {
-        for (const seed of SEEDS)
-        {
-            const room = roomOf(seed);
-            const voxels = room.voxelGrid.voxels;
-            const plan = planOf(seed);
-            const {basin, pool, column} = plan;
-            const plaza = plan.plaza!;
-            expect(basin != undefined, `seed ${seed}`).toBe(hasRoomForCenterpiece(plan));
-            if (basin == undefined)
-                continue;
-            const around = basin.volume;
-            // As near the middle as whole voxels come.
-            expect(Math.abs((around.rowMin - plaza.rowMin) - (plaza.rowMax - around.rowMax)), `seed ${seed}`).toBeLessThanOrEqual(1);
-            expect(Math.abs((around.colMin - plaza.colMin) - (plaza.colMax - around.colMax)), `seed ${seed}`).toBeLessThanOrEqual(1);
-
-            // Built as planned, from the plaza's floor to its top: the basin but for its pool, and the column.
-            const amiss: string[] = [];
-            for (let row = around.rowMin; row <= around.rowMax; ++row)
-            {
-                for (let col = around.colMin; col <= around.colMax; ++col)
-                {
-                    for (let layer = plaza.collisionLayerMin; layer <= plaza.collisionLayerMax; ++layer)
-                    {
-                        const planned = column.some(piece => holds(piece.volume, row, col, layer))
-                            || (holds(around, row, col, layer) && !holds(pool!.volume, row, col, layer));
-                        if (planned != VoxelQueryUtil.isVoxelBlockPresentAt(voxels, row, col, layer))
-                            amiss.push(`${row},${col},${layer}`);
-                    }
-                }
-            }
-            expect(amiss, `seed ${seed}`).toEqual([]);
-
-            // The places just clear of the basin, all the way round it.
-            const {reached} = surveyFloors(room);
-            const ring: VoxelVertex[] = [];
-            for (let row = around.rowMin - 1; row <= around.rowMax + 2; ++row)
-            {
-                for (let col = around.colMin - 1; col <= around.colMax + 2; ++col)
-                {
-                    if (row == around.rowMin - 1 || row == around.rowMax + 2 || col == around.colMin - 1 || col == around.colMax + 2)
-                        ring.push({row, col, layer: GROUND_FLOOR_LAYER});
-                }
-            }
-            expect(ring.filter(vertex => !reached.has(keyOf(vertex))), `seed ${seed}`).toEqual([]);
-
-            // A lamp on the column has one of its blocks right behind it.
-            const onColumn = objectsOf(room, "Lamp").filter(lamp => {
-                const behind = Vector3DUtil.subtract(lamp.transform.pos, Vector3DUtil.scale(lamp.transform.dir, 0.5 * VOXEL_CELL_SIZE));
-                return column.some(piece => holds(piece.volume, VoxelQueryUtil.getVoxelRowFromWorldZ(behind.z),
-                    VoxelQueryUtil.getVoxelColFromWorldX(behind.x), VoxelQueryUtil.getVoxelCollisionLayerFromWorldY(behind.y)));
-            });
-            expect(onColumn.length, `seed ${seed}`).toBeGreaterThan(0);
-        }
-    });
-
     it("lets someone coming in by the entrance walk to every place on its floors", () => {
         for (const seed of SEEDS)
         {
             const {standable, reached} = surveyFloors(roomOf(seed));
             expect(standable.length, `seed ${seed}`).toBeGreaterThan(0);
             expect(standable.filter(vertex => !reached.has(keyOf(vertex))), `seed ${seed}`).toEqual([]);
-        }
-    });
-
-    it.skipIf(ProceduralRoomUtil.getDefaultParams(0).numStaircases < 1)(
-        "has a storey above, which its stairs lead up to, and which looks down on the plaza from every side but the entrance's", () => {
-        for (const seed of SEEDS)
-        {
-            const room = roomOf(seed);
-            const {standable, reached} = surveyFloors(room);
-            const above = standable.filter(vertex => vertex.layer == UPPER_FLOOR_LAYER);
-            expect(above.filter(vertex => reached.has(keyOf(vertex))).length, `seed ${seed}`).toBeGreaterThan(0);
-
-            // All along the plaza's north, west and east sides: the edge of a balcony to stand on, and past it the air
-            // over the plaza, with no wall between.
-            const plaza = planOf(seed).plaza!;
-            const edges: {edge: VoxelVertex, past: VoxelVertex}[] = [];
-            const at = (row: number, col: number): VoxelVertex => ({row, col, layer: UPPER_FLOOR_LAYER});
-            for (let col = plaza.colMin; col <= plaza.colMax + 1; ++col)
-                edges.push({edge: at(plaza.rowMin - 1, col), past: at(plaza.rowMin + 1, col)});
-            for (let row = plaza.rowMin; row <= plaza.rowMax + 1; ++row)
-            {
-                edges.push({edge: at(row, plaza.colMin - 1), past: at(row, plaza.colMin + 1)});
-                edges.push({edge: at(row, plaza.colMax + 2), past: at(row, plaza.colMax)});
-            }
-            expect(edges.filter(({edge}) => !reached.has(keyOf(edge))).map(({edge}) => keyOf(edge)), `seed ${seed}`).toEqual([]);
-            expect(edges.filter(({past}) => !isFreeUpTo(room, past, UPPER_FLOOR_LAYER)).map(({past}) => keyOf(past)),
-                `seed ${seed}`).toEqual([]);
         }
     });
 

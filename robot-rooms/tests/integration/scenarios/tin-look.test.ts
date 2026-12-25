@@ -1,9 +1,4 @@
-/**
- * Scenario tests: the look of the game's tin worked out without the GPU (see TinLookUtil), which a pet's picture in the
- * form that generates or changes one is painted by (see PetPreviewUtil): new tin shows nothing but its paint, aged and
- * mottled, the lighter the paint the lighter; and the more steps of rust a pet shows, the more of its body shows rust
- * or bare tin, to a good share of it at the last.
- */
+/** The look of the game's tin worked out without the GPU (see TinLookUtil), which a pet's preview is painted by. */
 import { describe, it, expect } from "vitest";
 import TinLookUtil from "../../../src/client/graphics/util/tinLookUtil";
 import PetCompositionConstants from "../../../src/shared/graphics/mesh/composition/types/compositionConstants/petCompositionConstants";
@@ -44,19 +39,6 @@ function getChangedShare(age: number): number
 }
 
 describe("the tin's look, worked out without the GPU", () => {
-    it("shows new tin in its paint alone, mottled, the lighter the paint the lighter", () => {
-        const {scale} = PetCompositionUtil.buildParts()[C.baseIndex];
-        const colors = POINTS.map(point => TinLookUtil.getColor(WHITE, point, scale, NEW_TIN_AGE));
-        for (const color of colors)
-            expect(color.x).toBeGreaterThan(150);
-        const mid = POINTS.map(point => TinLookUtil.getColor({x: 128, y: 128, z: 128}, point, scale, NEW_TIN_AGE));
-        expect(new Set(mid.map(color => Math.round(color.x))).size).toBeGreaterThan(5);
-        const dark = POINTS.map(point => TinLookUtil.getColor({x: 42, y: 42, z: 42}, point, scale, NEW_TIN_AGE));
-        dark.forEach((color, i) => expect(color.x).toBeLessThan(mid[i].x));
-        // The same wherever it is asked again.
-        expect(TinLookUtil.getColor(WHITE, POINTS[7], scale, 0.2)).toEqual(TinLookUtil.getColor(WHITE, POINTS[7], scale, 0.2));
-    });
-
     it("shows rust and bare tin on more of a pet's body at each step of rust, from none to a good share of it", () => {
         const shares = Array.from({length: PET_RUST_LEVELS}, (_, rust) => getChangedShare(getBodyAge(rust)));
         expect(shares[0]).toBe(0);

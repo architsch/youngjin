@@ -59,9 +59,4 @@ export default class SpriteHandle
         this.batch = undefined;
         this.onRelease(this);
     }
-
-    isReleased(): boolean
-    {
-        return this.batch == undefined;
-    }
 }

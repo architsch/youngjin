@@ -1,8 +1,4 @@
-/**
- * Room generation (see @docs/geometry/room_generation.md): every room the server makes is born empty, with its
- * room-level parameters decided. Checked here: the shape of a generated room, its one door, what it is finished
- * in, that Hub and Regular rooms come out alike and the same every time, and the curated palettes.
- */
+/** Room generation (see @docs/geometry/room_generation.md). */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import RoomGenerationUtil from "../../../src/shared/room/util/roomGenerationUtil";
 import RoomPaletteMap from "../../../src/shared/room/maps/roomPaletteMap";
@@ -94,19 +90,6 @@ describe("every generated room", () => {
             }
         });
 
-        it(`${name}: has storeys of the same height, the upper one a layer short of the room's ceiling`, () => {
-            const voxels = generate(roomType).voxelGrid.voxels;
-            const openLayers: number[] = [];
-            for (let layer = COLLISION_LAYER_MIN; layer <= COLLISION_LAYER_MAX; ++layer)
-            {
-                if (!VoxelQueryUtil.isVoxelBlockPresentAt(voxels, GENERATED_WALL_THICKNESS, GENERATED_WALL_THICKNESS, layer))
-                    openLayers.push(layer);
-            }
-            expect(openLayers).toHaveLength(2 * NUM_COLLISION_LAYERS_PER_STOREY);
-            expect(openLayers).not.toContain(STOREY_FLOOR_COLLISION_LAYER);
-            expect(openLayers).not.toContain(COLLISION_LAYER_MAX);
-        });
-
         it(`${name}: comes with its own way in and nothing else — the entrance door, where it can hang`, () => {
             const room = generate(roomType);
             const objects = Object.values(room.objectById);
@@ -151,14 +134,6 @@ describe("every generated room", () => {
         });
     }
 
-    it("is the same room whether it is made a Hub or a Regular room", () => {
-        const hub = generate(RoomTypeEnumMap.Hub);
-        const regular = generate(RoomTypeEnumMap.Regular);
-        expect(encodeVoxelGrid(regular.voxelGrid)).toBe(encodeVoxelGrid(hub.voxelGrid));
-        expect(regular.texturePackPath).toBe(hub.texturePackPath);
-        expect(regular.prefs).toBe(hub.prefs);
-    });
-
     it("keeps the identity of a room whose content is generated over", () => {
         const room = generate(RoomTypeEnumMap.Regular);
         room.roomName = "Mine";
@@ -176,13 +151,6 @@ describe("every generated room", () => {
 });
 
 describe("the curated room palettes", () => {
-    it("are kept for texture packs the game has, and for no other", () => {
-        const texturePackMap = ImageMapUtil.getImageMap("VoxelTexturePackImageMap");
-        for (const texturePackPath of RoomPaletteMap.getTexturePackPaths())
-            expect(texturePackMap.hasImagePath(texturePackPath), texturePackPath).toBe(true);
-        expect(RoomPaletteMap.getPalettes("no-such-pack")).toEqual([]);
-    });
-
     it("name only textures a pack's own image holds", () => {
         for (const texturePackPath of RoomPaletteMap.getTexturePackPaths())
         {

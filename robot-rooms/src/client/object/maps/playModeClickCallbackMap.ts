@@ -4,7 +4,7 @@ import PlayModeClickCallbackEntry from "../../graphics/types/playModeClickCallba
 import type CannonGameObject from "../types/gameObject/cannonGameObject";
 
 // What clicking an object does in play mode, by object type, when the click doesn't select it (see
-// GameObject.onClick). A variant that stops existing (e.g. a deleted prop image) is caught by the tests.
+// GameObject.onClick).
 const PlayModeClickCallbackMap: {[objectType: string]: PlayModeClickCallbackEntry} =
 {
     Prop: {

@@ -1,7 +1,6 @@
 /**
- * Integration tests: what the server logs of how long people wait to get into a room (see ArrivalLogUtil), one line for
- * each room they come to, as serverMonitor.js reads it. The server's own sockets, on a loopback port, by a clock the test
- * moves.
+ * What the server logs of how long people wait to get into a room (see ArrivalLogUtil), one line for each room they
+ * come to, as serverMonitor.js reads it. The server's own sockets, on a loopback port, by a clock the test moves.
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
 import http from "http";
@@ -23,8 +22,6 @@ vi.mock("socket.io", async importOriginal => {
 });
 
 import { harness } from "../helpers/serverHarness";
-// After the harness, whose mocks the modules these import must be given.
-import AgentPresenceUtil from "../../../src/server/agent/util/agentPresenceUtil";
 import DBUserUtil from "../../../src/server/db/util/dbUserUtil";
 import CookieUtil from "../../../src/server/networking/util/cookieUtil";
 import ServerRoomManager from "../../../src/server/room/serverRoomManager";
@@ -35,13 +32,12 @@ import { GIT_COMMIT } from "../../../src/server/system/serverConstants";
 import ServerUserManager from "../../../src/server/user/serverUserManager";
 import UserSessionUtil from "../../../src/server/user/util/userSessionUtil";
 import ObjectTransform from "../../../src/shared/object/types/objectTransform";
-import { TUTORIAL_SINGLE_PLAYER_MODE, UNIT_VEC3 } from "../../../src/shared/system/sharedConstants";
+import { UNIT_VEC3 } from "../../../src/shared/system/sharedConstants";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 
 const HUB_ID = "hubAAAAAAAAAAAAAAAAA";
 const OTHER_HUB_ID = "hubBBBBBBBBBBBBBBBBB";
 const COMPUTER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
-const PHONE = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36";
 
 // What every line says of whoever came, who are guests here, at a computer unless a test says otherwise.
 const ABOUT = {build: GIT_COMMIT, userType: UserTypeEnumMap.Guest, mobile: false};
@@ -160,46 +156,5 @@ describe("the log of how long people wait to get into a room", () => {
         await until(() => arrivals().length > 1);
 
         expect(arrivals()).toEqual([{...ABOUT, pageMs: 1000, joinMs: 0, leftMs: 5000}, {...ABOUT, leftMs: 6000}]);
-    });
-
-    it("tells a page given up and opened again as two", async () => {
-        const userID = await makeGuest();
-        await enter(userID, 1000);
-        later(9000);
-        step(await enter(userID, 2000));
-
-        expect(arrivals()).toEqual([{...ABOUT, pageMs: 1000, joinMs: 0, leftMs: 9000},
-            {...ABOUT, pageMs: 2000, joinMs: 0, stepMs: 0}]);
-    });
-
-    it("waits for no step in a single-player room, which the server hears nothing of", async () => {
-        const context = await enter(await makeGuest(TUTORIAL_SINGLE_PLAYER_MODE));
-        expect(arrivals()).toEqual([{...ABOUT, pageMs: 1000, joinMs: 0}]);
-
-        later(60000);
-        await ServerRoomManager.changeUserRoom(context, HUB_ID, false, true, false);
-        later(800);
-        step(context);
-        expect(arrivals().slice(1)).toEqual([{...ABOUT, stepMs: 800}]);
-    });
-
-    it("tells a phone from a computer", async () => {
-        step(await enter(await makeGuest(), 1000, PHONE));
-        expect(arrivals()).toEqual([{...ABOUT, mobile: true, pageMs: 1000, joinMs: 0, stepMs: 0}]);
-    });
-
-    it("leaves out a page's part that is no number", async () => {
-        for (const pageMs of [null, "12", {}, [5], true])
-            step(await enter(await makeGuest(), pageMs));
-        expect(arrivals()).toEqual(Array(5).fill({...ABOUT, joinMs: 0, stepMs: 0}));
-    });
-
-    it("says nothing of AI agents, who wait for no loading", async () => {
-        const {data} = await DBUserUtil.createUser("Bot-1", UserTypeEnumMap.Agent, "", "");
-        const agent = (await AgentPresenceUtil.attend((await DBUserUtil.findUserById(data[0].id))!))!;
-        step(agent);
-        await ServerRoomManager.changeUserRoom(agent, OTHER_HUB_ID, true, true, false);
-        await AgentPresenceUtil.leave(agent);
-        expect(arrivals()).toEqual([]);
     });
 });

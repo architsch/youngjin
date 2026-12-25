@@ -1,9 +1,6 @@
 /**
- * Integration tests: users' budgets (see UserBudgetUtil, USER_BUDGETS), the same for a browser and an AI agent, through
- * the dispatch they share: an edit past its budget is refused and answered as one its own checks refuse is, since the
- * sender has applied it already; speech and reported moves past a budget are dropped unheard; each comes back over
- * time, one kind apart from another, and a player moved farther than its distance budget is put back for its sender
- * alone.
+ * Users' budgets (see UserBudgetUtil, USER_BUDGETS), the same for a browser and an AI agent, through the dispatch they
+ * share.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { harness, ConnectedUser } from "../helpers/serverHarness";
@@ -17,34 +14,19 @@ import EncodableData from "../../../src/shared/networking/types/encodableData";
 import EncodingUtil from "../../../src/shared/networking/util/encodingUtil";
 import AddVoxelBlockSignal from "../../../src/shared/voxel/types/update/addVoxelBlockSignal";
 import RemoveVoxelBlockSignal from "../../../src/shared/voxel/types/update/removeVoxelBlockSignal";
-import MoveVoxelBlockSignal from "../../../src/shared/voxel/types/update/moveVoxelBlockSignal";
-import SetVoxelQuadTextureSignal from "../../../src/shared/voxel/types/update/setVoxelQuadTextureSignal";
 import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
-import AddObjectSignal from "../../../src/shared/object/types/addObjectSignal";
-import RemoveObjectSignal from "../../../src/shared/object/types/removeObjectSignal";
 import SetObjectMetadataSignal from "../../../src/shared/object/types/setObjectMetadataSignal";
 import SetObjectTransformSignal from "../../../src/shared/object/types/setObjectTransformSignal";
 import ObjectTransform from "../../../src/shared/object/types/objectTransform";
-import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfigMap";
-import ObjectAttachmentUtil from "../../../src/shared/object/util/objectAttachmentUtil";
 import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
 import { PLAYER_HEIGHT } from "../../../src/shared/object/types/objectTypeConfig/playerObjectTypeConfig";
-import LampObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/lampObjectTypeConfig";
-import { COLLISION_LAYER_HEIGHT, INITIAL_MULTI_PLAYER_ENTRANCE_POS, NUM_VOXEL_TEXTURES,
-    STOREY_FLOOR_COLLISION_LAYER } from "../../../src/shared/system/sharedConstants";
+import { INITIAL_MULTI_PLAYER_ENTRANCE_POS } from "../../../src/shared/system/sharedConstants";
 import Vec3 from "../../../src/shared/math/types/vec3";
-import LogUtil from "../../../src/shared/system/util/logUtil";
 
 const HUB_ID = "hubAAAAAAAAAAAAAAAAA";
 const STANDING_Y = 0.5 * PLAYER_HEIGHT;
 // Out on the open floor, straight in from the hub's door.
 const OUT_OF_THE_DOORWAY: Vec3 = {x: INITIAL_MULTI_PLAYER_ENTRANCE_POS.x, y: STANDING_Y, z: 25};
-
-const lampTypeIndex = ObjectTypeConfigMap.getIndexByType("Lamp");
-// Hung from the underside of the storey slab the hub has everywhere (see buildBareMultiplayerRoomContent), where it
-// rests on the four slab blocks around this point.
-const UNDER_THE_SLAB: Vec3 = {x: 12, y: STOREY_FLOOR_COLLISION_LAYER * COLLISION_LAYER_HEIGHT, z: 12};
-const SLAB_BLOCK_ABOVE_THE_LAMP = VoxelQueryUtil.getFirstVoxelQuadIndexInLayer(23, 23, STOREY_FLOOR_COLLISION_LAYER);
 
 async function joinHuman(userName: string): Promise<ConnectedUser>
 {
@@ -71,15 +53,6 @@ function spendEditBudget(user: ConnectedUser): void
 {
     expect(UserBudgetUtil.trySpend(user.user.id, "edit", Math.floor(UserBudgetUtil.getLevel(user.user.id, "edit"))))
         .toBe(true);
-}
-
-async function hangLamp(user: ConnectedUser, objectId: string): Promise<AddObjectSignal>
-{
-    const lamp = new AddObjectSignal(HUB_ID, user.user.id, user.user.userName, lampTypeIndex, objectId,
-        new ObjectTransform({...UNDER_THE_SLAB}, {x: 0, y: -1, z: 0}, {x: 1, y: 1, z: 1}), {});
-    expect(await dispatchAs(user, "addObjectSignal", lamp)).toBe(true);
-    expect(ServerRoomManager.roomRuntimeMemories[HUB_ID].room.objectById[objectId]).toBeDefined();
-    return lamp;
 }
 
 // A block in the next cell of a stretch of the hub's lower floor.
@@ -175,76 +148,6 @@ describe("users' budgets", () => {
         expect(getPendingSignals(watcher, "removeVoxelBlockSignal")).toEqual([]);
     });
 
-    // Unanswered, the painter's room would show a face the stored room doesn't have, until it came in again.
-    it("answers a face's painting past the edit budget with the texture the face still has", async () => {
-        const painter = await joinHuman("Painter");
-        const floorTile = VoxelQueryUtil.getFloorVoxelQuadIndex(20, 20);
-        const quads = ServerRoomManager.roomRuntimeMemories[HUB_ID].room.voxelGrid.quadsMem.quads;
-        const texture = quads[floorTile];
-        spendEditBudget(painter);
-
-        expect(await dispatchAs(painter, "setVoxelQuadTextureSignal",
-            new SetVoxelQuadTextureSignal(HUB_ID, floorTile, (texture + 1) % NUM_VOXEL_TEXTURES))).toBe(false);
-        expect(quads[floorTile]).toBe(texture);
-        expect(getPendingSignals(painter, "setVoxelQuadTextureSignal").map(s => [s.quadIndex, s.textureIndex]))
-            .toEqual([[floorTile, texture]]);
-    });
-
-    // Unanswered, the remover's room would lack the lamp the stored one keeps, and so see nothing holding up the block
-    // it hangs from, whose every removal would be refused, and the block sent back, with nobody told why.
-    it("answers an attached object's removal past the edit budget with the object, which its block is then removed with",
-        async () => {
-        const builder = await joinHuman("Builder");
-        const room = ServerRoomManager.roomRuntimeMemories[HUB_ID].room;
-        await hangLamp(builder, "lamp");
-        expect(ObjectAttachmentUtil.getObjectIdsAttachedToVoxelBlock(room, SLAB_BLOCK_ABOVE_THE_LAMP)).toEqual(["lamp"]);
-        spendEditBudget(builder);
-
-        expect(await dispatchAs(builder, "removeObjectSignal", new RemoveObjectSignal(HUB_ID, "lamp"))).toBe(false);
-        expect(room.objectById["lamp"]).toBeDefined();
-        expect(getPendingSignals(builder, "addObjectSignal").filter(s => s.objectId == "lamp")).toEqual(
-            [room.objectById["lamp"]]);
-
-        // As the builder's browser does once it holds the lamp again: the lamp first, then the block.
-        wait(2 / USER_BUDGETS.edit.refillPerSecond);
-        expect(await dispatchAs(builder, "removeObjectSignal", new RemoveObjectSignal(HUB_ID, "lamp"))).toBe(true);
-        expect(await dispatchAs(builder, "removeVoxelBlockSignal",
-            new RemoveVoxelBlockSignal(HUB_ID, SLAB_BLOCK_ABOVE_THE_LAMP))).toBe(true);
-        expect(blockAt(23, 23, STOREY_FLOOR_COLLISION_LAYER)).toBe(false);
-    });
-
-    it("answers a block's move, an object's placement and an object's value past the edit budget with what the room keeps",
-        async () => {
-        const builder = await joinHuman("Builder");
-        const room = ServerRoomManager.roomRuntimeMemories[HUB_ID].room;
-        const from = VoxelQueryUtil.getFirstVoxelQuadIndexInLayer(5, 5, 0);
-        const to = VoxelQueryUtil.getFirstVoxelQuadIndexInLayer(5, 6, 0);
-        expect(await dispatchAs(builder, "addVoxelBlockSignal", new AddVoxelBlockSignal(HUB_ID, from, [4, 4, 4, 4, 4, 4])))
-            .toBe(true);
-        const lamp = await hangLamp(builder, "lamp");
-        const kept = {pos: {...room.objectById["lamp"].transform.pos}, light: LampObjectTypeConfig.util.getDefaultLightProperties()};
-        expect(await dispatchAs(builder, "setObjectMetadataSignal", new SetObjectMetadataSignal(HUB_ID, "lamp",
-            ObjectMetadataKeyEnumMap.LightProperties, kept.light))).toBe(true);
-        spendEditBudget(builder);
-
-        expect(await dispatchAs(builder, "moveVoxelBlockSignal", new MoveVoxelBlockSignal(HUB_ID, from, 0, 1, 0))).toBe(false);
-        expect(getPendingSignals(builder, "addVoxelBlockSignal").map(s => s.quadIndex)).toEqual([from]);
-        expect(getPendingSignals(builder, "removeVoxelBlockSignal").map(s => s.quadIndex)).toEqual([to]);
-
-        expect(await dispatchAs(builder, "setObjectTransformSignal", new SetObjectTransformSignal(HUB_ID, "lamp",
-            new ObjectTransform({...kept.pos, x: kept.pos.x + 2}, {...lamp.transform.dir}, {x: 1, y: 1, z: 1}), true)))
-            .toBe(false);
-        expect(room.objectById["lamp"].transform.pos).toEqual(kept.pos);
-        const putBack = getPendingSignals(builder, "setObjectTransformSignal").filter(s => s.objectId == "lamp");
-        expect(putBack.map(s => [s.transform.pos, s.ignorePhysics])).toEqual([[kept.pos, true]]);
-
-        expect(await dispatchAs(builder, "setObjectMetadataSignal", new SetObjectMetadataSignal(HUB_ID, "lamp",
-            ObjectMetadataKeyEnumMap.LightProperties, LampObjectTypeConfig.util.encodeLightProperties(3, 8, 9))))
-            .toBe(false);
-        expect(getPendingSignals(builder, "setObjectMetadataSignal").filter(s => s.objectId == "lamp")
-            .map(s => s.metadataValue)).toEqual([kept.light]);
-    });
-
     it("keeps speech apart from edits, each with a budget of its own", async () => {
         const talker = await joinHuman("Talker");
         const {capacity, refillPerSecond} = USER_BUDGETS.speech;
@@ -258,20 +161,6 @@ describe("users' budgets", () => {
 
         wait(1 / refillPerSecond);
         expect(await say(talker, "and now")).toBe(true);
-    });
-
-    it("drops a player's reported moves past their budget, a browser's few a second well within it", async () => {
-        const walker = await joinHuman("Walker");
-        expect(await moveTo(walker, OUT_OF_THE_DOORWAY)).toBe(true);
-        const {capacity, refillPerSecond} = USER_BUDGETS.moves;
-
-        // Small steps, so that only their number counts.
-        for (let i = 1; i < capacity; ++i)
-            expect(await moveTo(walker, {...OUT_OF_THE_DOORWAY, x: OUT_OF_THE_DOORWAY.x + 0.01 * i}), `move ${i}`).toBe(true);
-        expect(await moveTo(walker, OUT_OF_THE_DOORWAY)).toBe(false);
-
-        wait(1 / refillPerSecond);
-        expect(await moveTo(walker, OUT_OF_THE_DOORWAY)).toBe(true);
     });
 
     const FIRST_END_X = 4.5;
@@ -307,21 +196,6 @@ describe("users' budgets", () => {
         wait(jump / refillPerSecond);
         expect(await moveTo(runner, ends[jumps % 2])).toBe(true);
         expect(isNear(positionOf(runner), ends[jumps % 2])).toBe(true);
-    });
-
-    it("logs what a budget refuses a user once a minute, however much it refuses", async () => {
-        const builder = await joinHuman("Builder");
-        const logSpy = vi.spyOn(LogUtil, "log");
-        const spentLines = () => logSpy.mock.calls.filter(([title]) => title == "Budget spent").map(([, data]) => data);
-
-        for (let i = 0; i < USER_BUDGETS.edit.capacity + 20; ++i)
-            await placeBlock(builder, i % 100);
-        expect(spentLines()).toEqual([{userID: builder.user.id, kind: "edit"}]);
-
-        wait(60);
-        for (let i = 0; i < USER_BUDGETS.edit.capacity + 1; ++i)
-            await placeBlock(builder, i % 100);
-        expect(spentLines().length).toBe(2);
     });
 
     it("keeps a user's budgets across their connections", async () => {

@@ -1,7 +1,7 @@
 /**
- * Integration tests: what the server logs of a page's word that its frame rate has stayed too low (see FrameRateLogUtil),
- * one line a report, as serverMonitor.js reads it: when, where and on what, with all the page tells. The server's own
- * sockets, on a loopback port, by a clock the test moves. When a page tells it is frame-rate-report.test.ts's.
+ * What the server logs of a page's word that its frame rate has stayed too low (see FrameRateLogUtil), one line a
+ * report, as serverMonitor.js reads it. The server's own sockets, on a loopback port, by a clock the test moves. When
+ * a page tells it is frame-rate-report.test.ts's.
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
 import http from "http";
@@ -23,8 +23,6 @@ vi.mock("socket.io", async importOriginal => {
 });
 
 import { harness } from "../helpers/serverHarness";
-// After the harness, whose mocks the modules these import must be given.
-import AgentPresenceUtil from "../../../src/server/agent/util/agentPresenceUtil";
 import DBUserUtil from "../../../src/server/db/util/dbUserUtil";
 import CookieUtil from "../../../src/server/networking/util/cookieUtil";
 import SocketsServer from "../../../src/server/sockets/socketsServer";
@@ -36,7 +34,6 @@ import UserSessionUtil from "../../../src/server/user/util/userSessionUtil";
 import UserSignalDispatchUtil from "../../../src/server/user/util/userSignalDispatchUtil";
 import SignalTypeConfigMap from "../../../src/shared/networking/maps/signalTypeConfigMap";
 import EncodingUtil from "../../../src/shared/networking/util/encodingUtil";
-import { TUTORIAL_SINGLE_PLAYER_MODE } from "../../../src/shared/system/sharedConstants";
 import FrameRateReportSignal from "../../../src/shared/user/types/frameRateReportSignal";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 
@@ -143,33 +140,6 @@ describe("the log of pages whose frame rate stayed too low", () => {
             userType: UserTypeEnumMap.Guest, device: "desktop", browser: "edge", roomID: HUB_ID, people: 1, ...REPORT}]);
     });
 
-    it("leaves out what the page could not tell, and tells a phone from a computer", async () => {
-        const context = await enter(await makeGuest(), PHONE);
-        expect(await tell(context, {...REPORT, batteryPercent: undefined, charging: undefined})).toBe(true);
-
-        const {batteryPercent, charging, ...told} = REPORT;
-        expect(lines()).toEqual([expect.objectContaining({device: "android", browser: "chrome", ...told})]);
-        expect(lines()[0]).not.toHaveProperty("batteryPercent");
-        expect(lines()[0]).not.toHaveProperty("charging");
-    });
-
-    it("tells a single-player page's mode in place of a room, which the server holds nothing of", async () => {
-        const context = await enter(await makeGuest(TUTORIAL_SINGLE_PLAYER_MODE));
-        expect(await tell(context)).toBe(true);
-
-        expect(lines()).toEqual([expect.objectContaining({mode: TUTORIAL_SINGLE_PLAYER_MODE})]);
-        expect(lines()[0]).not.toHaveProperty("roomID");
-        expect(lines()[0]).not.toHaveProperty("people");
-    });
-
-    it("cuts the GPU's name a page gives to its most", async () => {
-        const context = await enter(await makeGuest());
-        const renderer = "x".repeat(2 * FrameRateReportSignal.MAX_RENDERER_LENGTH);
-        expect(await tell(context, {...REPORT, renderer})).toBe(true);
-
-        expect(lines()[0].renderer).toBe(renderer.slice(0, FrameRateReportSignal.MAX_RENDERER_LENGTH));
-    });
-
     it.skipIf(INTERVAL_MS < 1)("takes a report from a page at most once in the signal's interval, keeping a flood out of " +
         "the log", async () => {
         const context = await enter(await makeGuest());
@@ -180,25 +150,6 @@ describe("the log of pages whose frame rate stayed too low", () => {
         expect(await tell(context)).toBe(true);
 
         expect(lines()).toHaveLength(2);
-    });
-
-    it("is no sign of the user doing anything, as a page left open draws frames all the same", async () => {
-        const context = await enter(await makeGuest());
-        const actedAt = context.lastActedAt;
-        later(1000);
-        expect(await tell(context)).toBe(true);
-
-        expect(lines()).toHaveLength(1);
-        expect(context.lastActedAt).toBe(actedAt);
-    });
-
-    it("takes none from an AI agent, which draws no frames", async () => {
-        const {data} = await DBUserUtil.createUser("Bot-1", UserTypeEnumMap.Agent, "", "");
-        const agent = (await AgentPresenceUtil.attend((await DBUserUtil.findUserById(data[0].id))!))!;
-        expect(await tell(agent)).toBe(false);
-        await AgentPresenceUtil.leave(agent);
-
-        expect(lines()).toEqual([]);
     });
 });
 

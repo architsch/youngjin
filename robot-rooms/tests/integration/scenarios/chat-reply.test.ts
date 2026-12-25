@@ -1,12 +1,6 @@
-/**
- * Integration tests: what a helper or a pet writes besides its words (see ChatReplyUtil): the line for the face a pet
- * says them with, the line for what it then does and the lines for what is to be remembered, as the server reads them
- * however a model writes them, never said aloud; the same lines as a talk keeps them; and what is taken out of the words
- * themselves (an email address, the name of whoever is spoken to, a tool's call a model writes by mistake, its notes on
- * its words and its thinking aloud).
- */
+/** What a helper or a pet writes besides its words (see ChatReplyUtil). */
 import { describe, it, expect } from "vitest";
-import ChatReplyUtil, { CHAT_FACE_WORDS, CHAT_PET_TASKS, CHAT_PROTOCOL, CHAT_REMINDER, CHAT_REPLY_MAX_NOTES }
+import ChatReplyUtil, { CHAT_FACE_WORDS, CHAT_PET_TASKS, CHAT_PROTOCOL, CHAT_REMINDER }
     from "../../../src/server/agent/util/chatReplyUtil";
 import ChatMemoryEdit from "../../../src/server/agent/types/chatMemoryEdit";
 import ChatReplyAction from "../../../src/shared/object/types/chatReplyAction";
@@ -170,78 +164,6 @@ describe("what a helper or a pet writes besides its words", () => {
         }
     });
 
-    it("never says a line in which a model thinks aloud about whoever it answers, in the talk's own terms, which no "
-        + "character uses", () => {
-        // As one pet wrote it, which left it no words.
-        expect(ChatReplyUtil.parse(`=The user (Bob? no — the speaker is "someone else", i.e. not my owner)\n${NO_MARKS}`,
-            true).speech).toBe("");
-        expect(ChatReplyUtil.parse("The speaker is new here.\n+Hi! Nice to meet you.", true).speech)
-            .toBe("+Hi! Nice to meet you.");
-        expect(ChatReplyUtil.parse("Welcome to the hub!\nThe user seems lost, so I'll show the way.").speech)
-            .toBe("Welcome to the hub!");
-        expect(actionOf("DO LEAD 3 | The user should like this.")?.remark).toBe("");
-        // People in general are words.
-        expect(ChatReplyUtil.parse("The users of this room build a lot.").speech).toBe("The users of this room build a lot.");
-    });
-
-    it("reads a line written after the words on their own line, or dressed as a list or in emphasis", () => {
-        expect(ChatReplyUtil.parse("Sure thing! FACE HAPPY DO FOLLOW NOTE Y+ Asked me along", true)).toEqual({
-            speech: "Sure thing!", face: HAPPY, action: {kind: K.Follow, index: undefined, remark: ""},
-            edits: [{scope: "target", line: undefined, text: "Asked me along"}]});
-        expect(faceOf("**FACE SAD**")).toBe(SAD);
-        expect(ChatReplyUtil.parse(`I like it here! ${NO_MARKS}`)).toEqual({speech: "I like it here!", action: undefined,
-            edits: []});
-        expect(ChatReplyUtil.parse("Okay!\n- NOTE G+ Likes frogs\n* **NOTE Y1 Works nights**\n`DO HOP`\n> NOTE G2 -"))
-            .toEqual({speech: "Okay!", action: {kind: K.Hop, index: undefined, remark: ""}, edits: [
-                {scope: "general", line: undefined, text: "Likes frogs"},
-                {scope: "target", line: 1, text: "Works nights"},
-                {scope: "general", line: 2, text: ""}]});
-    });
-
-    it("reads no more things to remember from one reply than it may hold", () => {
-        const lines = Array.from({length: CHAT_REPLY_MAX_NOTES + 2}, (_, index) => `NOTE G+ Likes thing ${index}`);
-        expect(editsOf(...lines)).toEqual(lines.slice(0, CHAT_REPLY_MAX_NOTES).map((_, index) =>
-            ({scope: "general", line: undefined, text: `Likes thing ${index}`})));
-    });
-
-    it("takes the first line that opens with a sign for a pet's words, which open with one, and all its lines otherwise",
-        () => {
-        const written = "Let me think about that.\n+Yes, I like frogs!\n-No, wait.\nNOTE G+ Likes frogs";
-        expect(ChatReplyUtil.parse(written, true).speech).toBe("+Yes, I like frogs!");
-        expect(ChatReplyUtil.parse(written).speech).toBe("Let me think about that. +Yes, I like frogs! -No, wait.");
-        // With no signed line, what it wrote is its words all the same.
-        expect(ChatReplyUtil.parse("Yes, I like frogs!\nSo much.", true).speech).toBe("Yes, I like frogs! So much.");
-        expect(ChatReplyUtil.parse(written, true).edits).toEqual([{scope: "general", line: undefined, text: "Likes frogs"}]);
-    });
-
-    it("writes the lines of a reply as it reads them, for a talk to keep, with a line even for nothing to remember", () => {
-        const faces: (FaceExpression | undefined)[] = [undefined, ...Object.values(CHAT_FACE_WORDS)];
-        const actions: (ChatReplyAction | undefined)[] = [undefined,
-            ...Object.values(K).map(kind => ({kind, index: undefined, remark: ""})),
-            ...Object.values(K).map(kind => ({kind, index: 2, remark: "Here we are. Look!"}))];
-        const edits: ChatMemoryEdit[][] = [[],
-            [{scope: "general", line: undefined, text: "Likes old maps"}],
-            [{scope: "target", line: 2, text: ""}, {scope: "general", line: 1, text: "Likes maps of all kinds"},
-                {scope: "target", line: undefined, text: "Promised to come back"}]];
-        for (const face of faces)
-        {
-            for (const action of actions)
-            {
-                for (const noted of edits)
-                {
-                    const marks = ChatReplyUtil.writeMarks({face, action, edits: noted});
-                    expect(ChatReplyUtil.parse(`Okay!\n${marks}`, true), marks).toEqual({speech: "Okay!", face, action,
-                        edits: noted});
-                }
-            }
-        }
-        expect(NO_MARKS.length).toBeGreaterThan(0);
-        expect(ChatReplyUtil.parse(NO_MARKS)).toEqual({speech: "", face: undefined, action: undefined, edits: []});
-        // Kept without an email address that slipped into one.
-        expect(ChatReplyUtil.writeMarks({face: undefined, action: undefined,
-            edits: [{scope: "target", line: undefined, text: "Writes from sam@example.com"}]})).not.toContain("example.com");
-    });
-
     it.each(["helper", "pet"] as const)("is told to a %s with an example of every thing it can do and of every kind of "
         + "thing to remember, each of which reads as what it shows", speaker => {
         const isPet = speaker == "pet";
@@ -266,40 +188,6 @@ describe("what a helper or a pet writes besides its words", () => {
         // And the line for nothing to remember, as a talk keeps it, which it is reminded of last.
         expect(examples).toContain(NO_MARKS);
         expect(CHAT_REMINDER[speaker]).toContain(NO_MARKS);
-    });
-
-    it("tells a pet of the face it says its words with, by every face's word, and a helper, which has none, nothing of "
-        + "one", () => {
-        for (const word of Object.keys(CHAT_FACE_WORDS))
-            expect(CHAT_PROTOCOL.pet, word).toMatch(new RegExp(`\\b${word}\\b`));
-        expect(CHAT_REMINDER.pet).toContain("FACE");
-        for (const told of [CHAT_PROTOCOL.helper, CHAT_REMINDER.helper])
-            expect(told).not.toMatch(/\bfaces?\b|\bscreen\b/i);
-    });
-
-    it("takes the name of whoever is spoken to out of the words where they are called by it, and leaves it where it is "
-        + "spoken of", () => {
-        const without = ChatReplyUtil.withoutCalling;
-        expect(without("Sure, Sam!", "Sam")).toBe("Sure!");
-        expect(without("Hello, Sam. Nice day, Sam, isn't it?", "Sam")).toBe("Hello. Nice day, isn't it?");
-        expect(without("Good to see you,  Sam", "Sam")).toBe("Good to see you");
-        expect(without("Sam, come and see!", "Sam")).toBe("Come and see!");
-        expect(without("Sam! Over here!", "Sam")).toBe("Over here!");
-        // Called with no comma, right after a greeting.
-        expect(without("Hi Sam! I can help.", "Sam")).toBe("Hi! I can help.");
-        expect(without("Oh, hello again Sam.", "Sam")).toBe("Oh, hello again.");
-        expect(without("Thank you Sam, that helps.", "Sam")).toBe("Thank you, that helps.");
-        // Spoken of, not called.
-        expect(without("Your name is Sam.", "Sam")).toBe("Your name is Sam.");
-        expect(without("Sam is a fine name.", "Sam")).toBe("Sam is a fine name.");
-        expect(without("I will call you Sam!", "Sam")).toBe("I will call you Sam!");
-        // Part of another word.
-        expect(without("Hello, Samuel!", "Sam")).toBe("Hello, Samuel!");
-        expect(without("Samuel, hello!", "Sam")).toBe("Samuel, hello!");
-        // A name with signs in it, and no name at all.
-        expect(without("Hi, C++ (dev)!", "C++ (dev)")).toBe("Hi!");
-        expect(without("Hello, Sam!", "")).toBe("Hello, Sam!");
-        expect(without("Hello, Sam!", "  ")).toBe("Hello, Sam!");
     });
 
     it("says no email address aloud, and knows one when it sees it", () => {

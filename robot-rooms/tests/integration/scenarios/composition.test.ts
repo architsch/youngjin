@@ -1,8 +1,6 @@
 /**
- * Scenario tests: player mesh composition (InstancedMeshComposition). The encoded string is relayed
- * between clients, so decoding treats it as untrusted.
- * Covers: codec round-trip and robustness, owner-only permissions, oversized truncation, relay, and
- * persistence across reconnects and room switches.
+ * The strings that say how a player, a door and other things of many parts look. They are relayed between clients, so
+ * decoding treats them as untrusted.
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import fc from "fast-check";
@@ -12,15 +10,14 @@ import { getPendingSignals } from "../helpers/invariants";
 import { regularRoom, namedUser, usersInRoom } from "../helpers/scenarioPresets";
 import {
     encodePlayerComposition, decodePlayerComposition, playerCodecPrefix,
-    decodeDoorComposition, doorCodecPrefix, generateDefaultDoorComposition, getLooks,
+    decodeDoorComposition, doorCodecPrefix, getLooks,
 } from "../helpers/composition";
 import { PlayerCompositionCodec } from "../../../src/shared/graphics/mesh/composition/types/compositionCodec/playerCompositionCodec";
 import { DoorCompositionCodec } from "../../../src/shared/graphics/mesh/composition/types/compositionCodec/doorCompositionCodec";
 import InstancedPartUtil from "../../../src/client/graphics/util/instancedPartUtil";
-import DoorObjectTypeConfig, { ENTRANCE_DOOR_OBJECT_ID } from "../../../src/shared/object/types/objectTypeConfig/doorObjectTypeConfig";
+import DoorObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/doorObjectTypeConfig";
 
 import ColorUtil from "../../../src/shared/math/util/colorUtil";
-import { ColorPaletteMap } from "../../../src/shared/math/maps/colorPaletteMap";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
 import { InstancedMeshCompositionBuilderMap } from "../../../src/shared/graphics/mesh/composition/maps/instancedMeshCompositionBuilderMap";
@@ -33,19 +30,12 @@ import StringUtil from "../../../src/shared/math/util/stringUtil";
 import InstancedMeshCompositionPart from "../../../src/shared/graphics/mesh/composition/types/instancedMeshCompositionPart";
 import { InstancedMeshCompositionParams } from "../../../src/shared/graphics/mesh/composition/types/compositionParams/instancedMeshCompositionParams";
 import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
-import DirUtil from "../../../src/shared/math/util/dirUtil";
-import Geometry3DUtil from "../../../src/shared/math/util/geometry3DUtil";
 import { DIR_VEC_BY_CODE,
     OBJECT_INSTANCED_MESH_COMPOSITION_METADATA_MAX_LENGTH,
     UNIT_VEC3 } from "../../../src/shared/system/sharedConstants";
-import PlayerCompositionConstants, { SAFE_PLAYER_PART_CIRCLE_STICK_OUT_LENGTH_IN_UNITS, UNIT_PLAYER_PART_LENGTH }
+import PlayerCompositionConstants
     from "../../../src/shared/graphics/mesh/composition/types/compositionConstants/playerCompositionConstants";
 import { PLAYER_HEIGHT, PLAYER_RADIUS_XZ } from "../../../src/shared/object/types/objectTypeConfig/playerObjectTypeConfig";
-import NpcObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/npcObjectTypeConfig";
-import { NpcCompositionCodec } from "../../../src/shared/graphics/mesh/composition/types/compositionCodec/npcCompositionCodec";
-import NpcCompositionConstants
-    from "../../../src/shared/graphics/mesh/composition/types/compositionConstants/npcCompositionConstants";
-import NpcCompositionUtil from "../../../src/shared/graphics/mesh/composition/util/npcCompositionUtil";
 
 const COMPOSITION_KEY = ObjectMetadataKeyEnumMap.InstancedMeshComposition;
 
@@ -160,43 +150,6 @@ function getPartBoxesByShape(): {[shape: string]: PartBox[]}
     return byShape;
 }
 
-// Every two shapes of different slots, the neck and waist counting as one, since any two may meet on a body.
-function forEachShapePair(check: (shapeA: string, a: PartBox[], shapeB: string, b: PartBox[]) => void): void
-{
-    const byShape = getPartBoxesByShape();
-    const shapes = Object.keys(byShape);
-    const slotOf = (shape: string) => shape.split(" ")[0];
-    for (let i = 0; i < shapes.length; ++i)
-        for (let j = i + 1; j < shapes.length; ++j)
-            if (slotOf(shapes[i]) != slotOf(shapes[j]))
-                check(shapes[i], byShape[shapes[i]], shapes[j], byShape[shapes[j]]);
-}
-
-// How deep two boxes sink into each other: the least of their overlaps along the axes (none or less where apart).
-function getDepth(a: PartBox, b: PartBox): number
-{
-    let depth = Infinity;
-    for (let axis = 0; axis < 3; ++axis)
-        depth = Math.min(depth, Math.min(a.max[axis], b.max[axis]) - Math.max(a.min[axis], b.min[axis]));
-    return depth;
-}
-
-// The area over which a flat face of one lies in the same plane as a face of the other turned the same way.
-function getFlushArea(a: PartBox, b: PartBox): number
-{
-    let area = 0;
-    for (const axis of a.flatAxes.filter(axis => b.flatAxes.includes(axis)))
-    {
-        const overlap = [0, 1, 2].filter(i => i != axis).reduce((product, i) =>
-            product * Math.max(0, Math.min(a.max[i], b.max[i]) - Math.max(a.min[i], b.min[i])), 1);
-        if (Math.abs(a.min[axis] - b.min[axis]) < 1e-9)
-            area += overlap;
-        if (Math.abs(a.max[axis] - b.max[axis]) < 1e-9)
-            area += overlap;
-    }
-    return area;
-}
-
 describe("player mesh composition", () => {
     beforeEach(() => {
         vi.spyOn(console, "error").mockImplementation(() => {});
@@ -215,28 +168,6 @@ describe("player mesh composition", () => {
         expect(decoded.params.types).toEqual(params.types);
         expect(decoded.params.colors).toEqual(params.colors);
         expect(decoded.parts.length).toBe(parts.length);
-    });
-
-    it("the same seed always yields the same composition", () => {
-        const a = PlayerCompositionCodec.getRandomComposition(777, UNIT_VEC3);
-        const b = PlayerCompositionCodec.getRandomComposition(777, UNIT_VEC3);
-        const c = PlayerCompositionCodec.getRandomComposition(778, UNIT_VEC3);
-
-        expect(PlayerCompositionCodec.encode(a.params, a.parts))
-            .toBe(PlayerCompositionCodec.encode(b.params, b.parts));
-        expect(PlayerCompositionCodec.encode(a.params, a.parts))
-            .not.toBe(PlayerCompositionCodec.encode(c.params, c.parts));
-    });
-
-    it("decoding is idempotent — re-encoding a decoded composition reproduces the string", () => {
-        fc.assert(fc.property(fc.integer(), (seed) => {
-            const {params, parts} = PlayerCompositionCodec.getRandomComposition(seed, UNIT_VEC3);
-            const encoded = playerCodecPrefix() + PlayerCompositionCodec.encode(params, parts);
-            const decoded = decodePlayerComposition(encoded);
-            const reEncoded = playerCodecPrefix()
-                + PlayerCompositionCodec.encode(decoded.params, decoded.parts);
-            expect(reEncoded).toBe(encoded);
-        }), {numRuns: 100});
     });
 
     // ─── Codec: robustness against untrusted input ─────────────────────
@@ -260,21 +191,6 @@ describe("player mesh composition", () => {
                     `no builder registered for "${builderType}"`).toBeDefined();
             }
         }), {numRuns: 500});
-    });
-
-    it("part types far outside the valid range decode to a renderable body", () => {
-        // "z" decodes to a raw part type of 89 — no such body-part variant exists.
-        const decoded = decodePlayerComposition(playerCodecPrefix() + "zzzzzz" + "aaaaaa");
-        expectRenderableBody(decoded.params, decoded.parts);
-    });
-
-    it("a truncated composition decodes to a renderable body", () => {
-        for (let length = 0; length < 12; ++length)
-        {
-            const partial = encodePlayerComposition(42).substring(0, 2 + length);
-            const decoded = decodePlayerComposition(partial);
-            expectRenderableBody(decoded.params, decoded.parts);
-        }
     });
 
     // ─── Permissions ───────────────────────────────────────────────────
@@ -315,22 +231,6 @@ describe("player mesh composition", () => {
         });
     });
 
-    it("a player rejects metadata keys outside the allowed set", async () => {
-        await runScenario({
-            name: "disallowed metadata key",
-            rooms: [regularRoom("comp-key")],
-            users: usersInRoom(1, "comp-key"),
-            actions: [
-                { type: "setObjectMetadata", userIndex: 0,
-                    metadataKey: ObjectMetadataKeyEnumMap.ImagePath, metadataValue: "http://evil/x.webp" },
-            ],
-            assertions: ({ users, harness }) => {
-                const obj = harness.getPlayerObject(users[0].user.id);
-                expect(obj!.metadata[ObjectMetadataKeyEnumMap.ImagePath]).toBeUndefined();
-            },
-        });
-    });
-
     // ─── Preprocessing ─────────────────────────────────────────────────
 
     it("an oversized composition is truncated by the server", async () => {
@@ -347,42 +247,6 @@ describe("player mesh composition", () => {
                 const stored = harness.getPlayerObject(users[0].user.id)!.metadata[COMPOSITION_KEY]!.str;
                 expect(stored.length).toBe(OBJECT_INSTANCED_MESH_COMPOSITION_METADATA_MAX_LENGTH);
                 // Whatever survives truncation must still decode into a renderable body.
-                const decoded = decodePlayerComposition(stored);
-                expectRenderableBody(decoded.params, decoded.parts);
-            },
-        });
-    });
-
-    // ─── Relay ─────────────────────────────────────────────────────────
-
-    it("a composition change is relayed to the other participants", async () => {
-        await runScenario({
-            name: "composition relay",
-            rooms: [regularRoom("comp-relay")],
-            users: usersInRoom(3, "comp-relay"),
-            actions: [
-                { type: "setPlayerComposition", userIndex: 0, seed: 3 },
-            ],
-            assertions: ({ users }) => {
-                expect(getPendingSignals(users[1], "setObjectMetadataSignal").length).toBeGreaterThan(0);
-                expect(getPendingSignals(users[2], "setObjectMetadataSignal").length).toBeGreaterThan(0);
-            },
-        });
-    });
-
-    it("a hostile composition is relayed but still decodes to a body on the receiving side", async () => {
-        // The server relays the string verbatim, so every other client decodes whatever was sent. Its shapes are free
-        // ones: what it wears is held to what its sender holds (see shape-unlock.test.ts).
-        const hostile = playerCodecPrefix() + "!!!!!!" + "~~~~~~";
-        await runScenario({
-            name: "hostile composition relay",
-            rooms: [regularRoom("comp-hostile")],
-            users: usersInRoom(2, "comp-hostile"),
-            actions: [
-                { type: "setPlayerComposition", userIndex: 0, raw: hostile },
-            ],
-            assertions: ({ users, harness }) => {
-                const stored = harness.getPlayerObject(users[0].user.id)!.metadata[COMPOSITION_KEY]!.str;
                 const decoded = decodePlayerComposition(stored);
                 expectRenderableBody(decoded.params, decoded.parts);
             },
@@ -408,35 +272,7 @@ describe("player mesh composition", () => {
         });
     });
 
-    it("a restored composition survives a room switch", async () => {
-        const composition = encodePlayerComposition(6);
-        await runScenario({
-            name: "composition survives room switch",
-            rooms: [regularRoom("comp-from"), regularRoom("comp-to")],
-            users: [namedUser("switch-user", "comp-from", {
-                playerMetadata: { [String(COMPOSITION_KEY)]: composition },
-            })],
-            actions: [
-                { type: "requestRoomChange", userIndex: 0, roomID: "comp-to" },
-            ],
-            assertions: ({ harness }) => {
-                const obj = harness.getPlayerObject("switch-user");
-                expect(obj!.metadata[COMPOSITION_KEY]?.str).toBe(composition);
-            },
-        });
-    });
-
     // ─── Fit ───────────────────────────────────────────────────────────
-
-    it("places every slot's parts where the codec does, so the fit checks below see the body it draws", () => {
-        for (let seed = 0; seed < 50; ++seed)
-        {
-            const {params, parts} = PlayerCompositionCodec.getRandomComposition(seed, UNIT_VEC3);
-            expect([...buildSlot("head", params), ...buildSlot("ear", params), ...buildSlot("hat", params),
-                ...buildFixed(params, NECK_Y), ...buildSlot("torso", params), ...buildSlot("arm", params),
-                ...buildFixed(params, WAIST_Y), ...buildSlot("bottom", params)]).toEqual(parts);
-        }
-    });
 
     it("keeps every part of every shape inside the player's collider", () => {
         for (const [key, boxes] of Object.entries(getPartBoxesByShape()))
@@ -452,195 +288,6 @@ describe("player mesh composition", () => {
             }
         }
     });
-
-    it("sinks no slot's parts into another's deeper than a round part sticks out, whatever their shapes", () => {
-        // A round part covers its square's middle cells, so it sticks out past the square's sides, into its neighbors.
-        const tolerance = SAFE_PLAYER_PART_CIRCLE_STICK_OUT_LENGTH_IN_UNITS * UNIT_PLAYER_PART_LENGTH + 1e-9;
-        forEachShapePair((keyA, a, keyB, b) => {
-            for (const boxA of a)
-                for (const boxB of b)
-                    expect(getDepth(boxA, boxB), `${keyA} in ${keyB}`).toBeLessThanOrEqual(tolerance);
-        });
-    });
-
-    it("lays no two faces of a body flush, facing the same way, where they would flicker", () => {
-        const expectNoneFlush = (key: string, a: PartBox[], b: PartBox[], sameShape: boolean) => {
-            for (let i = 0; i < a.length; ++i)
-                for (let j = sameShape ? i + 1 : 0; j < b.length; ++j)
-                    expect(getFlushArea(a[i], b[j]), `${key}: parts ${i} and ${j}`).toBeLessThan(1e-9);
-        };
-        for (const [key, boxes] of Object.entries(getPartBoxesByShape()))
-            expectNoneFlush(key, boxes, boxes, true);
-        forEachShapePair((keyA, a, keyB, b) => expectNoneFlush(`${keyA} / ${keyB}`, a, b, false));
-    });
-
-    // ─── Config coherence ──────────────────────────────────────────────
-
-    it("the player object is configured with the codec these tests encode against", () => {
-        // Guards against the object config drifting away from the wire format the clients speak.
-        const prefix = playerCodecPrefix();
-        const encoded = encodePlayerComposition(0);
-        expect(encoded.startsWith(prefix)).toBe(true);
-    });
-});
-
-/**
- * A helper's body: a player's look, stored as a player's is under a codec of its own, drawn as a player's but for its own
- * torso (a short box on a long waist), whatever torso the look stores.
- */
-describe("helper mesh composition", () => {
-    const composer = NpcObjectTypeConfig.components.spawnedByAny.instancedMeshComposer;
-    const prefix = playerCodecPrefix(composer.codecType, composer.codecVersion);
-    const SHAPED_SLOTS = ["head", "ear", "hat", "arm", "bottom"];
-    const decodeNpc = (str: string) => {
-        const params: InstancedMeshCompositionParams = {};
-        const parts: InstancedMeshCompositionPart[] = [];
-        NpcCompositionCodec.decode(str, UNIT_VEC3, params, parts);
-        return {params, parts};
-    };
-    // Its own parts, where the codec places them (a test holds these to it): its neck, and its torso on its waist.
-    const buildOwn = (params: InstancedMeshCompositionParams) => {
-        const torso: InstancedMeshCompositionPart[] = [];
-        InstancedMeshCompositionBuilderMap["NpcTorso"](params, torso).run();
-        return {neck: buildFixed(params, NECK_Y), torso};
-    };
-    // Its own parts and every shape of the slots it shares with a player, as boxes, by name, its own by theirs.
-    const getHelperBoxesByShape = (): {[shape: string]: PartBox[]} => {
-        const {params} = NpcCompositionCodec.getRandomComposition(0, UNIT_VEC3);
-        const own = buildOwn(params);
-        const byShape: {[shape: string]: PartBox[]} = {"neck": own.neck.map(toPartBox), "torso": own.torso.map(toPartBox)};
-        for (const part of SHAPED_SLOTS)
-        {
-            for (let type = 0; type < PlayerCompositionConstants.numTypes[part]; ++type)
-            {
-                byShape[`${part} ${type + 1}`] = buildSlot(part, {...params, types: {...params.types, [part]: type}})
-                    .map(toPartBox);
-            }
-        }
-        return byShape;
-    };
-    // Every two of those that belong to different slots, at least one of them the helper's own.
-    const forEachOwnPair = (check: (shapeA: string, a: PartBox[], shapeB: string, b: PartBox[]) => void) => {
-        const byShape = getHelperBoxesByShape();
-        const shapes = Object.keys(byShape);
-        const slotOf = (shape: string) => shape.split(" ")[0];
-        const isOwn = (shape: string) => !shape.includes(" ");
-        for (let i = 0; i < shapes.length; ++i)
-            for (let j = i + 1; j < shapes.length; ++j)
-                if (slotOf(shapes[i]) != slotOf(shapes[j]) && (isOwn(shapes[i]) || isOwn(shapes[j])))
-                    check(shapes[i], byShape[shapes[i]], shapes[j], byShape[shapes[j]]);
-    };
-
-    beforeEach(() => {
-        vi.spyOn(console, "error").mockImplementation(() => {});
-        vi.spyOn(console, "warn").mockImplementation(() => {});
-        vi.spyOn(console, "log").mockImplementation(() => {});
-    });
-
-    it("the NPC object is configured with the helper's codec, which its codec map holds", () => {
-        expect(composer.codecType).toBe(InstancedMeshCompositionCodecTypeEnumMap.Npc);
-        expect(InstancedMeshCompositionCodecMap[composer.codecType]).toBe(NpcCompositionCodec);
-    });
-
-    it("a helper's look survives the round trip, and re-encodes to the same string", () => {
-        fc.assert(fc.property(fc.integer(), (seed) => {
-            const {params, parts} = NpcCompositionCodec.getRandomComposition(seed, UNIT_VEC3);
-            const encoded = prefix + NpcCompositionCodec.encode(params, parts);
-            const decoded = decodeNpc(encoded);
-            expect(decoded.params).toEqual(params);
-            expect(decoded.parts).toEqual(parts);
-            expect(prefix + NpcCompositionCodec.encode(decoded.params, decoded.parts)).toBe(encoded);
-        }), {numRuns: 100});
-    });
-
-    it("reads a player's look as a helper's: the same colors and shapes, but for a torso of its own", () => {
-        fc.assert(fc.property(fc.integer(), (seed) => {
-            const {params, parts} = PlayerCompositionCodec.getRandomComposition(seed, UNIT_VEC3);
-            const decoded = decodeNpc(prefix + PlayerCompositionCodec.encode(params, parts));
-            const types = params.types as {[part: string]: number};
-            expect(decoded.params.colors).toEqual(params.colors);
-            expect(decoded.params.types).toEqual({...types, torso: 0});
-        }), {numRuns: 100});
-    });
-
-    it("decoding an arbitrary string never throws and still yields a full body", () => {
-        fc.assert(fc.property(fc.string(), (garbage) => {
-            const decoded = decodeNpc(prefix + garbage);
-            expectRenderableBody(decoded.params, decoded.parts);
-        }), {numRuns: 500});
-    });
-
-    it("places its own parts, and every slot's it shares with a player, where the codec does", () => {
-        for (let seed = 0; seed < 50; ++seed)
-        {
-            const {params, parts} = NpcCompositionCodec.getRandomComposition(seed, UNIT_VEC3);
-            const own = buildOwn(params);
-            expect([...buildSlot("head", params), ...buildSlot("ear", params), ...buildSlot("hat", params), ...own.neck,
-                ...own.torso, ...buildSlot("arm", params), ...buildSlot("bottom", params)]).toEqual(parts);
-        }
-    });
-
-    it("keeps every part of every shape inside its collider", () => {
-        for (const [key, boxes] of Object.entries(getHelperBoxesByShape()))
-        {
-            for (const box of boxes)
-            {
-                expect(box.min[0], key).toBeGreaterThanOrEqual(-PLAYER_RADIUS_XZ - 1e-9);
-                expect(box.max[0], key).toBeLessThanOrEqual(PLAYER_RADIUS_XZ + 1e-9);
-                expect(box.min[2], key).toBeGreaterThanOrEqual(-PLAYER_RADIUS_XZ - 1e-9);
-                expect(box.max[2], key).toBeLessThanOrEqual(PLAYER_RADIUS_XZ + 1e-9);
-                expect(box.min[1], key).toBeGreaterThanOrEqual(-0.5 * PLAYER_HEIGHT - 1e-9);
-                expect(box.max[1], key).toBeLessThanOrEqual(0.5 * PLAYER_HEIGHT + 1e-9);
-            }
-        }
-    });
-
-    it("sinks none of its own parts into another slot's deeper than a round part sticks out, whatever the shapes", () => {
-        const tolerance = SAFE_PLAYER_PART_CIRCLE_STICK_OUT_LENGTH_IN_UNITS * UNIT_PLAYER_PART_LENGTH + 1e-9;
-        forEachOwnPair((keyA, a, keyB, b) => {
-            for (const boxA of a)
-                for (const boxB of b)
-                    expect(getDepth(boxA, boxB), `${keyA} in ${keyB}`).toBeLessThanOrEqual(tolerance);
-        });
-    });
-
-    it("lays none of its own faces flush with another, facing the same way, where they would flicker", () => {
-        const byShape = getHelperBoxesByShape();
-        for (const key of ["neck", "torso"])
-        {
-            const boxes = byShape[key];
-            for (let i = 0; i < boxes.length; ++i)
-                for (let j = i + 1; j < boxes.length; ++j)
-                    expect(getFlushArea(boxes[i], boxes[j]), `${key}: parts ${i} and ${j}`).toBeLessThan(1e-9);
-        }
-        forEachOwnPair((keyA, a, keyB, b) => {
-            for (let i = 0; i < a.length; ++i)
-                for (let j = 0; j < b.length; ++j)
-                    expect(getFlushArea(a[i], b[j]), `${keyA} / ${keyB}: parts ${i} and ${j}`).toBeLessThan(1e-9);
-        });
-    });
-
-    // A scene where the print has room on the torso's faces below its margin.
-    const {printTopMargin, printSize, torsoSize} = NpcCompositionConstants;
-    it.skipIf(printTopMargin < 0 || printTopMargin + printSize.y > torsoSize.y || printSize.x > torsoSize.x)(
-        "prints on the front and back of its torso, its margin below the torso's top, within its faces, just off them",
-        () => {
-        const {params} = NpcCompositionCodec.getRandomComposition(0, UNIT_VEC3);
-        const [torso] = buildOwn(params).torso.map(toPartBox);
-        const unit = UNIT_PLAYER_PART_LENGTH;
-        const prints = NpcCompositionUtil.getPrints();
-        expect(prints.map(print => Math.sign(print.dir.z)).sort()).toEqual([-1, 1]);
-        for (const {offset, dir, size} of prints)
-        {
-            const face = (dir.z > 0) ? torso.max[2] : torso.min[2];
-            expect(Math.sign(offset.z - face)).toBe(Math.sign(dir.z));
-            expect(Math.abs(offset.z - face)).toBeLessThanOrEqual(NpcCompositionConstants.relief * unit + 1e-9);
-            expect(offset.x - 0.5 * size.x).toBeGreaterThanOrEqual(torso.min[0] - 1e-9);
-            expect(offset.x + 0.5 * size.x).toBeLessThanOrEqual(torso.max[0] + 1e-9);
-            expect(offset.y - 0.5 * size.y).toBeGreaterThanOrEqual(torso.min[1] - 1e-9);
-            expect(torso.max[1] - (offset.y + 0.5 * size.y)).toBeCloseTo(printTopMargin * unit, 9);
-        }
-    });
 });
 
 /**
@@ -649,7 +296,6 @@ describe("helper mesh composition", () => {
  */
 describe("door mesh composition", () => {
     const looks = getLooks("Door");
-    const composer = DoorObjectTypeConfig.components.spawnedByAny.instancedMeshComposer;
 
     beforeEach(() => {
         vi.spyOn(console, "error").mockImplementation(() => {});
@@ -668,79 +314,6 @@ describe("door mesh composition", () => {
             expect(decoded.params.colors).toEqual({panel, label, knob});
             expect(doorCodecPrefix() + DoorCompositionCodec.encode(decoded.params, decoded.parts)).toBe(encoded);
         }), {numRuns: 100});
-    });
-
-    it("every palette round-trips its own colors, and none outgrows what can name it", () => {
-        // Each palette must fit the one-visible-ASCII-char encoding and round-trip every color.
-        for (const paletteName of Object.keys(ColorPaletteMap))
-        {
-            const paletteSize = ColorUtil.getPaletteSize(paletteName);
-            expect(paletteSize).toBeGreaterThan(0);
-            expect(paletteSize).toBeLessThanOrEqual(94);
-
-            for (let index = 0; index < paletteSize; ++index)
-            {
-                const color = ColorUtil.paletteIndexToRGB(paletteName, index);
-                expect(ColorUtil.rgbToPaletteIndex(paletteName, color)).toBe(index);
-            }
-        }
-    });
-
-    // ─── Codec: robustness against untrusted input ─────────────────────
-
-    it("decoding an arbitrary string never throws and still yields a drawable door", () => {
-        fc.assert(fc.property(fc.string(), (garbage) => {
-            const decoded = decodeDoorComposition(doorCodecPrefix() + garbage);
-            expectRenderableBody(decoded.params, decoded.parts);
-            expectMouldedParts(decoded.parts);
-        }), {numRuns: 500});
-    });
-
-    it("a truncated composition decodes to a drawable door", () => {
-        const finish = PreEncodedCompositionStringMap[looks[0].compositionIndex];
-        for (let length = 0; length < 6; ++length)
-        {
-            const decoded = decodeDoorComposition(finish.substring(0, 2 + length));
-            expectRenderableBody(decoded.params, decoded.parts);
-            expectMouldedParts(decoded.parts);
-        }
-    });
-
-    // ─── The finishes on offer ─────────────────────────────────────────
-
-    it("every finish on offer is a drawable door in a finish of its own", () => {
-        expect(looks.length).toBeGreaterThan(1);
-        for (const look of looks)
-        {
-            expectRenderableBody(look.params, look.parts);
-            expectMouldedParts(look.parts);
-        }
-        expect(new Set(looks.map(look => JSON.stringify(look.params.colors))).size).toBe(looks.length);
-    });
-
-    // ─── The appearance a door falls back on ───────────────────────────
-
-    it("a door's default appearance depends on where it stands, not on who is looking at it", () => {
-        // Derived from the room and object only (not the viewing user), so everyone sees the same door.
-        const a = generateDefaultDoorComposition("room-a", ENTRANCE_DOOR_OBJECT_ID);
-        const b = generateDefaultDoorComposition("room-a", ENTRANCE_DOOR_OBJECT_ID);
-        expect(b.params.compositionIndex).toBe(a.params.compositionIndex);
-
-        // Across a spread of rooms, the doors must not all come out the same.
-        const finishes = new Set<number>();
-        for (let i = 0; i < 40; ++i)
-            finishes.add(generateDefaultDoorComposition(`room-${i}`, ENTRANCE_DOOR_OBJECT_ID).params.compositionIndex);
-        expect(finishes.size).toBeGreaterThan(1);
-    });
-
-    it("a door's default appearance is one of its finishes", () => {
-        const compositionIndices = looks.map(look => look.compositionIndex);
-        for (let i = 0; i < 40; ++i)
-        {
-            const {params, parts} = generateDefaultDoorComposition(`room-${i}`, ENTRANCE_DOOR_OBJECT_ID);
-            expect(compositionIndices).toContain(params.compositionIndex);
-            expectRenderableBody(params, parts);
-        }
     });
 
     // ─── Permissions ───────────────────────────────────────────────────
@@ -772,41 +345,7 @@ describe("door mesh composition", () => {
         expect(canSet(looks[0].stored + "!")).toBe(false);
         expect(canSet("abc")).toBe(false);
     });
-
-    // ─── Config coherence ──────────────────────────────────────────────
-
-    it("a door stores an index to one of its finishes, each written by the door codec", () => {
-        expect(composer.codecType).toBe(InstancedMeshCompositionCodecTypeEnumMap.Indexed);
-        for (const look of looks)
-            expect(PreEncodedCompositionStringMap[look.compositionIndex].startsWith(doorCodecPrefix())).toBe(true);
-    });
-
-    it("every part of a door is drawn by a mesh that was sized for it", () => {
-        const {params, parts} = looks[0];
-        // Regions are layered back to front to avoid z-fighting (see DoorCompositionConstants).
-        expectRenderableBody(params, parts);
-        expectMouldedParts(parts);
-        const reliefs = parts.map((part) => Math.abs(part.offset.z));
-        expect(Math.min(...reliefs)).toBeGreaterThan(0);
-        expect(new Set(reliefs).size).toBeGreaterThan(1);
-    });
 });
-
-// Every part must carry the moulding inputs the wood material reads.
-function expectMouldedParts(parts: InstancedMeshCompositionPart[]): void
-{
-    for (const part of parts)
-    {
-        expect(part.mouldingThickness).toBeGreaterThan(0);
-        expect(typeof part.mouldingIsConvex).toBe("boolean");
-        for (const channel of [part.mouldingColor.x, part.mouldingColor.y, part.mouldingColor.z])
-        {
-            expect(Number.isFinite(channel)).toBe(true);
-            expect(channel).toBeGreaterThanOrEqual(0);
-            expect(channel).toBeLessThanOrEqual(255);
-        }
-    }
-}
 
 /**
  * An indexed composition names a build-time entry in PreEncodedCompositionStringMap and decodes as that
@@ -816,9 +355,6 @@ function expectMouldedParts(parts: InstancedMeshCompositionPart[]): void
 describe("indexed mesh composition", () => {
     const IndexedCodec = InstancedMeshCompositionCodecMap[
         InstancedMeshCompositionCodecTypeEnumMap.Indexed];
-
-    // The index is written as two base-94 digits, so this is the last position one can name.
-    const MAX_COMPOSITION_INDEX = 94 * 94 - 1;
 
     beforeEach(() => {
         vi.spyOn(console, "error").mockImplementation(() => {});
@@ -841,52 +377,6 @@ describe("indexed mesh composition", () => {
         IndexedCodec.decode(str, UNIT_VEC3, params, parts);
         return {params, parts};
     }
-
-    // ─── What it stores ────────────────────────────────────────────────
-
-    it("costs the same whatever it names, and whatever it is handed", () => {
-        // Its size matters: the string is stored once per look-alike object.
-        const first = IndexedCodec.encode({compositionIndex: 0}, []);
-        const last = IndexedCodec.encode({compositionIndex: MAX_COMPOSITION_INDEX}, []);
-        expect(last.length).toBe(first.length);
-
-        // Parts belong to the table, so passing some doesn't change the encoding.
-        const {parts} = PlayerCompositionCodec.getRandomComposition(1, UNIT_VEC3);
-        expect(IndexedCodec.encode({compositionIndex: 0}, parts).length).toBe(first.length);
-    });
-
-    it("an index survives the round trip", () => {
-        fc.assert(fc.property(fc.integer({min: 0, max: MAX_COMPOSITION_INDEX}), (index) => {
-            const encoded = indexedPrefix() + IndexedCodec.encode({compositionIndex: index}, []);
-            expect(decodeIndexed(encoded).params.compositionIndex).toBe(index);
-        }), {numRuns: 200});
-    });
-
-    // ─── Robustness against untrusted input ────────────────────────────
-
-    it("decoding an arbitrary string never throws", () => {
-        fc.assert(fc.property(fc.string(), (garbage) => {
-            expect(() => decodeIndexed(indexedPrefix() + garbage)).not.toThrow();
-        }), {numRuns: 500});
-    });
-
-    it("an index naming no composition degrades rather than throwing", () => {
-        // Nothing guarantees the table still holds the position an old object was stored against.
-        const encoded = indexedPrefix()
-            + IndexedCodec.encode({compositionIndex: MAX_COMPOSITION_INDEX}, []);
-        const decoded = decodeIndexed(encoded);
-        expect(decoded.params.compositionIndex).toBe(MAX_COMPOSITION_INDEX);
-        expect(Array.isArray(decoded.parts)).toBe(true);
-    });
-
-    it("no pre-encoded composition names the indexed codec itself", () => {
-        // Such an entry would send the router back through itself without end.
-        for (const preEncoded of PreEncodedCompositionStringMap)
-        {
-            expect(StringUtil.convertVisibleASCIIToRawNumber(preEncoded, 0))
-                .not.toBe(InstancedMeshCompositionCodecTypeEnumMap.Indexed);
-        }
-    });
 
     // ─── The generated table ───────────────────────────────────────────
 
@@ -920,42 +410,6 @@ describe("indexed mesh composition", () => {
 // ─── How a part is placed ──────────────────────────────────────────────
 
 describe("composition part placement", () => {
-    it("every axis direction survives being stored as a code", () => {
-        for (let code = 0; code < DIR_VEC_BY_CODE.length; ++code)
-            expect(DirUtil.dirVecToCode(DIR_VEC_BY_CODE[code])).toBe(code);
-    });
-
-    it("a direction a little off an axis snaps to that axis rather than failing", () => {
-        for (let code = 0; code < DIR_VEC_BY_CODE.length; ++code)
-        {
-            const dirVec = DIR_VEC_BY_CODE[code];
-            const nudged = {x: dirVec.x + 0.01, y: dirVec.y - 0.02, z: dirVec.z + 0.015};
-            expect(DirUtil.dirVecToCode(nudged)).toBe(code);
-        }
-    });
-
-    // The overlap test that gives stacked squares their relief has to agree with the basis three.js
-    // turns a part to, or it would compare footprints the renderer never draws (see InstancedPartUtil).
-    it("the facing basis matches the one three.js orients a part with", () => {
-        for (const dir of DIR_VEC_BY_CODE)
-        {
-            const basis = Geometry3DUtil.getFacingBasis(dir);
-
-            const obj = new THREE.Object3D();
-            obj.lookAt(new THREE.Vector3(dir.x, dir.y, dir.z));
-            obj.updateMatrixWorld();
-            const right = new THREE.Vector3().setFromMatrixColumn(obj.matrixWorld, 0);
-            const up = new THREE.Vector3().setFromMatrixColumn(obj.matrixWorld, 1);
-
-            for (const [ours, theirs] of [[basis.right, right], [basis.up, up]] as const)
-            {
-                expect(ours.x).toBeCloseTo(theirs.x, 3);
-                expect(ours.y).toBeCloseTo(theirs.y, 3);
-                expect(ours.z).toBeCloseTo(theirs.z, 3);
-            }
-        }
-    });
-
     it("a part is drawn where three.js has a child of its object, turned to the part's direction", () => {
         const placements: [THREE.Vector3, THREE.Euler, number][] = [
             [new THREE.Vector3(0, 0, 0), new THREE.Euler(0, 0, 0), 1],

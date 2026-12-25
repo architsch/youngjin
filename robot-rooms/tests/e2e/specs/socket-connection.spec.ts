@@ -1,5 +1,6 @@
-import { test, expect } from "@playwright/test";
+import { test } from "@playwright/test";
 import { TIMEOUTS } from "../helpers/constants";
+import { captureConsole } from "../helpers/game";
 import { disconnectSocket } from "../fixtures/auth.fixture";
 
 // Uses `page` directly (with setup cookies), since console capture must start before navigation.
@@ -8,52 +9,8 @@ test.afterEach(async ({ page }) => {
     await disconnectSocket(page);
 });
 
-test.describe("Socket.IO Connection", () => {
-    test("client establishes socket connection to server", async ({ page }) => {
-        const consoleLogs: string[] = [];
-        page.on("console", (msg) => consoleLogs.push(msg.text()));
-
-        await page.goto("/", { waitUntil: "networkidle" });
-
-        // Check if the connection log appeared during page load
-        const connectionLog = consoleLogs.find((log) =>
-            log.includes("Successfully connected to socket server")
-        );
-
-        if (connectionLog) {
-            expect(connectionLog).toContain("Successfully connected to socket server");
-            return;
-        }
-
-        // If not yet connected, wait a bit longer
-        const connectionMessage = await page.waitForEvent("console", {
-            predicate: (msg) =>
-                msg.text().includes("Successfully connected to socket server"),
-            timeout: TIMEOUTS.SOCKET_CONNECT,
-        });
-        expect(connectionMessage.text()).toContain("Successfully connected to socket server");
-    });
-
-    test("socket connection uses websocket transport", async ({ page }) => {
-        const consoleLogs: string[] = [];
-        page.on("console", (msg) => consoleLogs.push(msg.text()));
-
-        await page.goto("/", { waitUntil: "networkidle" });
-
-        const connectionLog = consoleLogs.find((log) =>
-            log.includes("Successfully connected to socket server")
-        );
-
-        if (connectionLog) {
-            expect(connectionLog).toContain("transport: websocket");
-            return;
-        }
-
-        const connectionMessage = await page.waitForEvent("console", {
-            predicate: (msg) =>
-                msg.text().includes("Successfully connected to socket server"),
-            timeout: TIMEOUTS.SOCKET_CONNECT,
-        });
-        expect(connectionMessage.text()).toContain("transport: websocket");
-    });
+test("the client connects to the socket server over a websocket", async ({ page }) => {
+    const console = captureConsole(page);
+    await page.goto("/", { waitUntil: "networkidle" });
+    await console.waitFor("transport: websocket", TIMEOUTS.SOCKET_CONNECT);
 });

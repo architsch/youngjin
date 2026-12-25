@@ -69,8 +69,9 @@ commit. At the recorded value it runs and fails like any other.
   again, either way): these are owed. `wide` are tests that hold at that change and fail only at a threefold
   one: excused alike, since the maker's changes are sometimes that large, and owed nothing yet.
 - **The lists only shrink.** No new test goes on either, and none is put back.
-- **A debt is paid by rewriting the test** to follow the constant, as above. `npm run test:tweaks -- --debts`
-  then tries every listed test with nothing excused, and takes off each that no longer fails.
+- **A debt is paid by rewriting the test** to follow the constant, as above, or by removing it where it holds what
+  [`tests-stay-small.md`](tests-stay-small.md) gives no test. `npm run test:tweaks -- --debts` then tries every listed
+  test with nothing excused, and takes off each that no longer fails or is gone.
 - **A constant changed since** leaves its tests skipped where they fail at the new value. The same command
   records the new value for a constant whose tests all hold at it, so that they guard it again.
 - A session that rewrites a listed test pays its debt in the same change, and says so in the hand-over. A debt
@@ -83,8 +84,9 @@ commit. At the recorded value it runs and fails like any other.
 [`workflow.md`](../../robot-rooms/docs/testing/integration/workflow.md)) gives the constants a test file loads
 other values in memory, runs the file, and names each constant that fails a test alone, with the tests.
 
-- **Every new or changed test is run through it before the hand-over**, by its name:
-  `npm run test:tweaks -- --tests <file> -t "<name>"`, or the whole file where that is quick.
+- **A new or changed test that goes by a number from `src/`** (in its scene, its waits or what it expects) is run
+  through it once before the hand-over, by its name: `npm run test:tweaks -- --tests <file> -t "<name>"`. Any other is
+  only read for the rule.
 - A change that adds constants to `src/` runs it for those constants alone (`--name <constant>`), on the test
   files that load them.
 - **At the usual change only.** A wider one (`--factor 3`) is run at the maker's word: what it finds is owed

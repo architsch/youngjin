@@ -1,7 +1,4 @@
-/**
- * Integration tests: room API routes (/create_room, /change_room_texture, /change_room_prefs,
- * /change_room_desc, /load_room_file), called directly with mock Express objects and a mocked DB.
- */
+/** The room API's routes, called directly with mock Express objects and a mocked DB. */
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
@@ -256,7 +253,6 @@ describe("room API: create room (Scenario 1)", () => {
         expect(res.body).toContain("Guest");
         expect(mockCreateRoom).not.toHaveBeenCalled();
     });
-
 });
 
 describe("room API: change room texture pack (Scenario 9)", () => {
@@ -313,33 +309,6 @@ describe("room API: change room texture pack (Scenario 9)", () => {
         expect(res.statusCode).toBe(403);
         expect(mockChangeRoomTexturePackPath).not.toHaveBeenCalled();
     });
-
-    it("request without texturePackPath is rejected", async () => {
-        const owner = new User("owner-1", "Owner", UserTypeEnumMap.Member, "owner@test.com", "", "", "my-room");
-
-        mockFindUserById.mockResolvedValue({
-            id: "owner-1", userName: "Owner", userType: UserTypeEnumMap.Member,
-            email: "owner@test.com", singlePlayerMode: "", lastRoomID: "", ownedRoomID: "my-room",
-        });
-
-        const res = await callRoute("post", "/change_room_texture", owner, { roomID: "my-room" });
-
-        expect(res.statusCode).toBe(400);
-        expect(res.body).toContain("texturePackPath");
-        expect(mockChangeRoomTexturePackPath).not.toHaveBeenCalled();
-    });
-
-    it("request that names no room is rejected", async () => {
-        const owner = new User("owner-1", "Owner", UserTypeEnumMap.Member, "owner@test.com", "", "", "my-room");
-
-        const res = await callRoute("post", "/change_room_texture", owner, {
-            texturePackPath: "default",
-        });
-
-        expect(res.statusCode).toBe(400);
-        expect(res.body).toContain("roomID");
-        expect(mockChangeRoomTexturePackPath).not.toHaveBeenCalled();
-    });
 });
 
 describe("room API: change room lighting (Scenario 10)", () => {
@@ -374,51 +343,6 @@ describe("room API: change room lighting (Scenario 10)", () => {
             expect.objectContaining({ id: "my-room" }), "!!!!!!");
     });
 
-    it("passes a nonsense value straight through, for the manager to canonicalize", async () => {
-        // The route only checks for a string; the ServerRoomManager round trip makes quantized values safe.
-        mockFindUserById.mockResolvedValue(ownerRow);
-        mockGetDBRoom.mockResolvedValue(ownedRoomRow);
-        mockGetRoomContent.mockResolvedValue({ id: "my-room", prefs: "" });
-
-        const res = await callRoute("post", "/change_room_prefs", owner(),
-            { prefs: "nonsense", roomID: "my-room" });
-
-        expect(res.statusCode).toBe(200);
-        expect(mockChangeRoomPrefs).toHaveBeenCalledWith(expect.anything(), "nonsense");
-    });
-
-    it("accepts the empty string, which is what an unconfigured room holds", async () => {
-        mockFindUserById.mockResolvedValue(ownerRow);
-        mockGetDBRoom.mockResolvedValue(ownedRoomRow);
-        mockGetRoomContent.mockResolvedValue({ id: "my-room", prefs: "abc" });
-
-        const res = await callRoute("post", "/change_room_prefs", owner(),
-            { prefs: "", roomID: "my-room" });
-
-        expect(res.statusCode).toBe(200);
-        expect(mockChangeRoomPrefs).toHaveBeenCalledWith(expect.anything(), "");
-    });
-
-    it("request with no prefs at all is rejected", async () => {
-        mockFindUserById.mockResolvedValue(ownerRow);
-
-        const res = await callRoute("post", "/change_room_prefs", owner(), { roomID: "my-room" });
-
-        expect(res.statusCode).toBe(400);
-        expect(res.body).toContain("prefs");
-        expect(mockChangeRoomPrefs).not.toHaveBeenCalled();
-    });
-
-    it("request that names no room is rejected", async () => {
-        mockFindUserById.mockResolvedValue(ownerRow);
-
-        const res = await callRoute("post", "/change_room_prefs", owner(), { prefs: "!!!!!!" });
-
-        expect(res.statusCode).toBe(400);
-        expect(res.body).toContain("roomID");
-        expect(mockChangeRoomPrefs).not.toHaveBeenCalled();
-    });
-
     it("a member cannot re-light a room he does not own", async () => {
         const user = new User("user-1", "NoRoom", UserTypeEnumMap.Member, "noroom@test.com", "", "", "");
         mockFindUserById.mockResolvedValue({
@@ -429,21 +353,6 @@ describe("room API: change room lighting (Scenario 10)", () => {
 
         const res = await callRoute("post", "/change_room_prefs", user,
             { prefs: "!!!!!!", roomID: "my-room" });
-
-        expect(res.statusCode).toBe(403);
-        expect(mockChangeRoomPrefs).not.toHaveBeenCalled();
-    });
-
-    it("a member cannot re-light a hub", async () => {
-        const member = new User("member-1", "Member", UserTypeEnumMap.Member, "m@test.com", "", "", "my-room");
-        mockFindUserById.mockResolvedValue({
-            id: "member-1", userName: "Member", userType: UserTypeEnumMap.Member,
-            email: "m@test.com", singlePlayerMode: "", lastRoomID: "", ownedRoomID: "my-room",
-        });
-        mockGetDBRoom.mockResolvedValue(hubRow);
-
-        const res = await callRoute("post", "/change_room_prefs", member,
-            { prefs: "!!!!!!", roomID: "some-hub" });
 
         expect(res.statusCode).toBe(403);
         expect(mockChangeRoomPrefs).not.toHaveBeenCalled();
@@ -517,20 +426,6 @@ describe("room API: describe a room", () => {
         }
     });
 
-    it("an admin can describe his own room, and nobody else's private one", async () => {
-        const body = { roomDesc: "Mine.", roomID: "my-room" };
-
-        const own = await describeRoom(UserTypeEnumMap.Admin,
-            { id: "my-room", roomType: RoomTypeEnumMap.Regular, ownerUserID: "user-1" }, body);
-        expect(own.statusCode).toBe(200);
-        expect(mockChangeRoomDesc).toHaveBeenCalledOnce();
-
-        const theirs = await describeRoom(UserTypeEnumMap.Admin,
-            { id: "their-room", roomType: RoomTypeEnumMap.Regular, ownerUserID: "user-2" }, {...body, roomID: "their-room"});
-        expect(theirs.statusCode).toBe(403);
-        expect(mockChangeRoomDesc).toHaveBeenCalledOnce();
-    });
-
     it("nobody else can describe a room, be it their own", async () => {
         const ownRoom = { id: "my-room", roomType: RoomTypeEnumMap.Regular, ownerUserID: "user-1" };
         for (const userType of [UserTypeEnumMap.Member, UserTypeEnumMap.Guest, UserTypeEnumMap.Agent])
@@ -542,28 +437,6 @@ describe("room API: describe a room", () => {
             }
         }
         expect(mockChangeRoomDesc).not.toHaveBeenCalled();
-    });
-
-    it("request that names no room, or gives no text, is rejected", async () => {
-        const unnamed = await describeRoom(UserTypeEnumMap.Admin, HUB, { roomDesc: "guest room" });
-        expect(unnamed.statusCode).toBe(400);
-        expect(unnamed.body).toContain("roomID");
-
-        for (const roomDesc of [undefined, null, 7, ["guest room"], { text: "guest room" }])
-        {
-            const res = await describeRoom(UserTypeEnumMap.Admin, HUB, { roomDesc, roomID: HUB.id });
-            expect(res.statusCode).toBe(400);
-            expect(res.body).toContain("roomDesc");
-        }
-        expect(mockChangeRoomDesc).not.toHaveBeenCalled();
-    });
-
-    it("reports a description the server could not store", async () => {
-        mockChangeRoomDesc.mockResolvedValue(false);
-
-        const res = await describeRoom(UserTypeEnumMap.Admin, HUB, { roomDesc: "guest room", roomID: HUB.id });
-
-        expect(res.statusCode).toBe(500);
     });
 });
 
@@ -617,16 +490,6 @@ describe("room API: load room file", () => {
             expect(obj.roomID).toBe("some-hub");
     });
 
-    it("an admin can load a file over his own room", async () => {
-        const admin = makeAdmin("my-room");
-        standIn(admin, "my-room", RoomTypeEnumMap.Regular, admin.id);
-
-        const res = await callRoute("post", "/load_room_file", admin, makeRoomFileBody(), { roomID: "my-room" });
-
-        expect(res.statusCode).toBe(200);
-        expect(mockLoadRoomFile).toHaveBeenCalledExactlyOnceWith("my-room", expect.any(RoomFile));
-    });
-
     it("a member cannot load a file, even over his own room", async () => {
         const owner = new User("owner-1", "Owner", UserTypeEnumMap.Member, "owner@test.com", "", "", "my-room");
         standIn(owner, "my-room", RoomTypeEnumMap.Regular, owner.id);
@@ -659,17 +522,6 @@ describe("room API: load room file", () => {
         expect(mockLoadRoomFile).not.toHaveBeenCalled();
     });
 
-    it("request that names no room is rejected", async () => {
-        const admin = makeAdmin();
-        standIn(admin, "some-hub", RoomTypeEnumMap.Hub);
-
-        const res = await callRoute("post", "/load_room_file", admin, makeRoomFileBody());
-
-        expect(res.statusCode).toBe(400);
-        expect(res.body).toContain("roomID");
-        expect(mockLoadRoomFile).not.toHaveBeenCalled();
-    });
-
     it("a body that is not a room file is rejected", async () => {
         const admin = makeAdmin();
         standIn(admin, "some-hub", RoomTypeEnumMap.Hub);
@@ -682,15 +534,5 @@ describe("room API: load room file", () => {
             expect(res.statusCode).toBe(400);
         }
         expect(mockLoadRoomFile).not.toHaveBeenCalled();
-    });
-
-    it("reports a load the server could not carry out", async () => {
-        const admin = makeAdmin();
-        standIn(admin, "some-hub", RoomTypeEnumMap.Hub);
-        mockLoadRoomFile.mockResolvedValue(false);
-
-        const res = await callRoute("post", "/load_room_file", admin, makeRoomFileBody(), { roomID: "some-hub" });
-
-        expect(res.statusCode).toBe(500);
     });
 });

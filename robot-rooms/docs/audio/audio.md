@@ -5,7 +5,7 @@ Reference: @src/client/audio/audioManager.ts , @src/client/audio/util/audioTrigg
 `AudioManager` plays sound in the browser; the server plays none. Short clips are cut from one bundled file on the static site, downloaded and decoded once; long ones stream from files of their own.
 
 ## Playing
-- Each sound is a voice its owner keeps to change its volume or stop it: a clip once, one clip looping, several in an endless shuffled sequence (each once a round, never one twice in a row), or a phrase of the bundle's clips, each once at its own time, rate and loudness, all scheduled as it starts. Any but a phrase at a fixed volume or at a position in the world, a phrase at a position. A voice may play faster, and so higher.
+- Each sound is a voice its owner keeps to stop it: a clip once, one clip looping, several in an endless shuffled sequence (each once a round, never one twice in a row), or a phrase of the bundle's clips, each once at its own time, rate and loudness, all scheduled as it starts. Any but a phrase at a fixed volume or at a position in the world, a phrase at a position. A voice may play faster, and so higher.
 - A positioned voice's position is its owner's to move as its source does. After each frame is drawn it is heard from the camera (`SpatialAudioUtil`):
   - fading with distance, to silence at its range;
   - quieter and duller for each wall in between: a block the line enters through a drawn face, as the eye would meet it, so a wall hidden from the orbit camera muffles nothing;

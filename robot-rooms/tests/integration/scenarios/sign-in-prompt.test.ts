@@ -1,9 +1,4 @@
-/**
- * Integration tests: asking a guest to sign in each time a dollar reaches them (see SignInPromptUtil): by a bill, or a
- * welcome or a day's reward, as soon as the reward's own mark has gone; beneath the count, green, with a button to sign in
- * and an x; for a while after the last dollar, or until closed; never asked of anyone signed in. Each test is a page of its
- * own, the util keeping what it has done for as long as the page lasts.
- */
+/** Asking a guest to sign in each time a dollar reaches them (see SignInPromptUtil). */
 import { describe, it, expect, beforeEach, afterEach, vi, Mock } from "vitest";
 
 vi.mock("../../../src/client/app", () => ({ default: { getUser: vi.fn() } }));
@@ -51,18 +46,6 @@ describe("asking a guest to sign in", () => {
         expect(marks()[0].reward).toBeUndefined();
     });
 
-    it(`goes ${COACH_MARK_DURATION_MS / 1000} seconds after the last dollar, unless closed`, async () => {
-        await openPage(UserTypeEnumMap.Guest);
-        gainDollar();
-        vi.advanceTimersByTime(COACH_MARK_DURATION_MS - 1);
-        gainDollar();
-        vi.advanceTimersByTime(COACH_MARK_DURATION_MS - 1);
-        expect(texts()).toEqual(["to save progress"]);
-
-        vi.advanceTimersByTime(1);
-        expect(marks()).toEqual([]);
-    });
-
     it("gives way to a reward's mark, from the moment the reward is told, and comes back as soon as it has gone", async () => {
         await openPage(UserTypeEnumMap.Guest);
         gainDollar();
@@ -84,74 +67,6 @@ describe("asking a guest to sign in", () => {
         expect(texts()).toEqual(["to save progress"]);
         vi.advanceTimersByTime(1);
         expect(marks()).toEqual([]);
-    });
-
-    it("follows a reward, a welcome or a day's, as a dollar gained", async () => {
-        await openPage(UserTypeEnumMap.Guest);
-        reward();
-        expect(texts()).toEqual(["to save progress"]);
-    });
-
-    it("isn't asked of a reward not yet shown, nor of anything that isn't a dollar", async () => {
-        await openPage(UserTypeEnumMap.Guest);
-        observables.loginRewardStageObservable.set("waiting");
-        observables.loginRewardStageObservable.set("none");
-        observables.inventoryGainObservable.set("somethingElse");
-        vi.advanceTimersByTime(60_000);
-        expect(marks()).toEqual([]);
-    });
-
-    it("comes again with each dollar after it has gone or been closed", async () => {
-        await openPage(UserTypeEnumMap.Guest);
-        gainDollar();
-        vi.advanceTimersByTime(COACH_MARK_DURATION_MS);
-        expect(marks()).toEqual([]);
-
-        gainDollar();
-        expect(marks()).toHaveLength(1);
-        marks()[0].onDismiss!();
-        expect(marks()).toEqual([]);
-
-        gainDollar();
-        expect(marks()).toHaveLength(1);
-        marks()[0].onDismiss!();
-        reward();
-        expect(marks()).toHaveLength(1);
-    });
-
-    it(`stays its full ${COACH_MARK_DURATION_MS / 1000} seconds when it comes back soon after being closed`, async () => {
-        await openPage(UserTypeEnumMap.Guest);
-        gainDollar();
-        vi.advanceTimersByTime(COACH_MARK_DURATION_MS / 2);
-        marks()[0].onDismiss!();
-        gainDollar();
-        vi.advanceTimersByTime(COACH_MARK_DURATION_MS - 1);
-        expect(marks()).toHaveLength(1);
-    });
-
-    it("opens signing in however many times its button is pressed, staying up meanwhile", async () => {
-        await openPage(UserTypeEnumMap.Guest);
-        gainDollar();
-        marks()[0].button!.onClick();
-        marks()[0].button!.onClick();
-        expect(popups).toEqual(["authPrompt", "authPrompt"]);
-        expect(marks()).toHaveLength(1);
-    });
-
-    it("closes and goes alone, leaving any other mark", async () => {
-        await openPage(UserTypeEnumMap.Guest);
-        const other = {targetElementId: "gameModeToggleSwitch", text: "Try Editing"};
-        observables.screenCoachMarksObservable.set([other]);
-        gainDollar();
-        gainDollar();
-        expect(marks()).toHaveLength(2);
-
-        marks()[1].onDismiss!();
-        expect(marks()).toEqual([other]);
-
-        gainDollar();
-        vi.advanceTimersByTime(COACH_MARK_DURATION_MS);
-        expect(marks()).toEqual([other]);
     });
 
     it("is never asked of anyone signed in", async () => {

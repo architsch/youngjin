@@ -20,7 +20,7 @@ The body is built from primitives placed on a discrete grid. Offsets are counted
 - **Eyes on a cylinder**: the head's side is padded with a box so the flat eyes have a flat surface.
 
   ![Player Eyes on a Cylinder](figures/player_customization_3.jpg)
-- **Fit**: every part stays inside the player's collider, and so below its top, where speech bubbles start. Parts of different slots sink into each other no deeper than a round part sticks out, and no two faces lie flush facing the same way (they flicker). The integration tests hold every shape to these.
+- **Fit**: every part stays inside the player's collider, and so below its top, where speech bubbles start. Parts of different slots sink into each other no deeper than a round part sticks out, and no two faces lie flush facing the same way (they flicker). An integration test holds every shape to the collider; the rest is for the eye.
 - **Left and right**: the left ear and arm are mirror images of the right ones, so a design may differ front to back.
 - **Nothing face-like**: a head adds no nose, mouth or brow, which would read as an expression.
 - **Wheels**: external ones turn outside the body, internal ones between fork legs that hold their axles from both sides. Either kind spans about the bottom's full width, and a slab over internal ones spans just the fork legs under it.

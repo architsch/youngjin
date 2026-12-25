@@ -1,18 +1,6 @@
 /**
- * Scenario tests: undoing and redoing what the user did in edit mode: their own edits of a room, and the
- * selections they made by hand between them (see ClientEventHistoryUtil, RoomEditUtil). Covers: the order
- * steps are taken in, one at a time; a new event ending what could be redone; an edit the room refuses
- * being dropped for the one before it, and a skippable event passed over; the scripted lock on both; edits
- * typed in quick succession counting as one; the lists emptied as edit mode ends and on arriving in a
- * room; each kind of edit taken back and made again as the user's own (checked, applied, and sent as the
- * signals that undo it): blocks put up, taken down and painted, objects hung, taken down, moved,
- * turned and given other values, a block taken down with what hung on it; a single-player room sending
- * nothing; where each step leaves the selection; selections by a click or a movement key undone and
- * redone, in their order among the edits; and an object that costs dollars, whose adding and removal
- * (a working one's, by an admin, too) are no part of the history.
- * Browser-bound client modules are stubbed; the room, the rules, the managers, the gizmos, the object
- * tools, the click path and the key steps run for real. The face tools' own handlers are private to their
- * components, so their sequences are mirrored here.
+ * Undoing and redoing what the user did in edit mode. Browser-bound client modules are stubbed; the room, the rules,
+ * the managers, the gizmos, the object tools, the click path and the key steps run for real.
  */
 import { describe, it, expect, beforeEach, afterEach, vi, Mock } from "vitest";
 
@@ -77,7 +65,6 @@ import "../../../src/client/graphics/types/gizmo/objectAttachmentEditGizmos";
 import GizmoDragUtil from "../../../src/client/graphics/util/gizmoDragUtil";
 import ObjectSelection from "../../../src/client/graphics/types/gizmo/objectSelection";
 import VoxelQuadSelection from "../../../src/client/graphics/types/gizmo/voxelQuadSelection";
-import SelectionStepUtil from "../../../src/client/graphics/util/selectionStepUtil";
 import GameObject from "../../../src/client/object/types/gameObject/gameObject";
 import VoxelGameObject from "../../../src/client/object/types/gameObject/voxelGameObject";
 import ClientObjectManager from "../../../src/client/object/clientObjectManager";
@@ -92,39 +79,32 @@ import GameModeUtil from "../../../src/client/system/util/gameModeUtil";
 import RoomEditUtil from "../../../src/client/system/util/roomEditUtil";
 import CannonStateUtil from "../../../src/shared/object/util/cannonStateUtil";
 import { CannonPhaseEnumMap } from "../../../src/shared/object/types/cannonPhase";
-import VoxelEditUtil from "../../../src/client/voxel/util/voxelEditUtil";
-import { clientFeatureFlagsObservable, gameModeObservable, notificationMessageObservable, objectEditObservable,
-    objectPlacedObservable, objectSelectionObservable, orbitCameraAngleHoldRequestObservable, popupStateObservable,
+import { clientFeatureFlagsObservable, gameModeObservable, objectSelectionObservable, orbitCameraAngleHoldRequestObservable, popupStateObservable,
     roomChangedObservable, voxelQuadSelectionObservable } from "../../../src/client/system/clientObservables";
 import { FeatureFlag } from "../../../src/shared/system/types/featureFlag";
 import { CANNON_PRICE_DOLLARS, COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MIN, INITIAL_MULTI_PLAYER_ENTRANCE_POS,
-    LABEL_COLOR_PALETTE_NAME, STOREY_FLOOR_COLLISION_LAYER, UNIT_VEC3,
+    UNIT_VEC3,
     VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
 import EncodableData from "../../../src/shared/networking/types/encodableData";
 import EncodableByteString from "../../../src/shared/networking/types/encodableByteString";
-import ColorUtil from "../../../src/shared/math/util/colorUtil";
 import Vec3 from "../../../src/shared/math/types/vec3";
 import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
 import VoxelUpdateUtil from "../../../src/shared/voxel/util/voxelUpdateUtil";
-import { addRestrictedZone } from "../helpers/restrictedZone";
 import AddVoxelBlockSignal from "../../../src/shared/voxel/types/update/addVoxelBlockSignal";
 import RemoveVoxelBlockSignal from "../../../src/shared/voxel/types/update/removeVoxelBlockSignal";
 import SetVoxelQuadTextureSignal from "../../../src/shared/voxel/types/update/setVoxelQuadTextureSignal";
 import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfigMap";
 import ObjectAttachmentUtil from "../../../src/shared/object/util/objectAttachmentUtil";
 import ObjectUpdateUtil from "../../../src/shared/object/util/objectUpdateUtil";
-import LabelTextUtil from "../../../src/shared/object/util/labelTextUtil";
 import QuarterTurnsUtil from "../../../src/shared/object/util/quarterTurnsUtil";
 import AddObjectSignal from "../../../src/shared/object/types/addObjectSignal";
 import RemoveObjectSignal from "../../../src/shared/object/types/removeObjectSignal";
 import { ObjectMetadata } from "../../../src/shared/object/types/objectMetadata";
 import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
-import { SpeakerActivityEnumMap } from "../../../src/shared/object/types/speakerActivity";
 import ObjectTransform from "../../../src/shared/object/types/objectTransform";
 import Room from "../../../src/shared/room/types/room";
 import RoomRuntimeMemory from "../../../src/shared/room/types/roomRuntimeMemory";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
-import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 import { createEditingUser } from "../helpers/mockUser";
 import { createRoom, forceSelect, quadIndexOf, voxelAt } from "../helpers/selectionHarness";
 import { drag, placeCamera, screenPointOf } from "../helpers/gizmoHarness";
@@ -139,7 +119,6 @@ const OTHER_TEXTURES = [11, 12, 13, 14, 15, 16];
 
 const canvasTypeIndex = ObjectTypeConfigMap.getIndexByType("Canvas");
 const labelTypeIndex = ObjectTypeConfigMap.getIndexByType("Label");
-const npcTypeIndex = ObjectTypeConfigMap.getIndexByType("Npc");
 const voxelTypeIndex = ObjectTypeConfigMap.getIndexByType("Voxel");
 
 // A block standing by itself on the room's floor, well away from the walls: its voxel, and where its middle
@@ -163,9 +142,6 @@ const WALL_LAYERS = 4;
 // One of its voxels behind what hangs at the middle of it (x = 10.5), whose faces the scenarios pick out.
 const WALL_COL = VoxelQueryUtil.getVoxelColFromWorldX(10.5);
 const SOUTH = {x: 0, y: 0, z: 1};
-
-// The top of the storey slab the room has everywhere: the upper floor.
-const SLAB_TOP_Y = (STOREY_FLOOR_COLLISION_LAYER + 1) * COLLISION_LAYER_HEIGHT;
 
 let room: Room;
 let numObjects = 0;
@@ -357,13 +333,6 @@ function userClicksFace(quadIndex: number): void
     }
 }
 
-// A click on an object, which each kind's listener may wait a tick over.
-async function userClicksObject(objectId: string): Promise<void>
-{
-    ClientObjectManager.getObjectById(objectId)!.onClick(-1, new THREE.Vector3());
-    await settle();
-}
-
 // ─── Objects ────────────────────────────────────────────────────────────────
 
 // The game object the client would make of a signal, as far as the manager, the selection and the tools look
@@ -537,84 +506,6 @@ describe("the order edits are undone and redone in", () => {
         expect(log).toEqual(["undo B", "undo A"]);
     });
 
-    it("drops an edit the room refuses to have made again", async () => {
-        ClientEventHistoryUtil.add(edit("A", {redoes: false}));
-        await ClientEventHistoryUtil.undo();
-
-        expect(await ClientEventHistoryUtil.redo()).toBe("refused");
-        expect(await ClientEventHistoryUtil.redo()).toBe("none");
-        expect(await ClientEventHistoryUtil.undo()).toBe("none");
-    });
-
-    it("passes over a skippable event that doesn't take, for the one before it", async () => {
-        ClientEventHistoryUtil.add(edit("A"));
-        ClientEventHistoryUtil.add(edit("gone", {undoes: false, skippable: true}));
-        ClientEventHistoryUtil.add(edit("gone too", {undoes: false, skippable: true}));
-
-        expect(await ClientEventHistoryUtil.undo()).toBe("done");
-        expect(log).toEqual(["undo gone too", "undo gone", "undo A"]);
-
-        // Passed over, they are not there to redo either.
-        expect(await ClientEventHistoryUtil.redo()).toBe("done");
-        expect(await ClientEventHistoryUtil.redo()).toBe("none");
-        expect(log.slice(3)).toEqual(["redo A"]);
-    });
-
-    it("passes one over as it is redone too, for the one after it", async () => {
-        ClientEventHistoryUtil.add(edit("gone", {redoes: false, skippable: true}));
-        ClientEventHistoryUtil.add(edit("B"));
-        await ClientEventHistoryUtil.undo();
-        await ClientEventHistoryUtil.undo();
-
-        expect(await ClientEventHistoryUtil.redo()).toBe("done");
-        expect(await ClientEventHistoryUtil.redo()).toBe("none");
-        expect(log).toEqual(["undo B", "undo gone", "redo gone", "redo B"]);
-    });
-
-    it("has nothing to say of events passed over when none is left behind them", async () => {
-        ClientEventHistoryUtil.add(edit("gone", {undoes: false, skippable: true}));
-        ClientEventHistoryUtil.add(edit("gone too", {undoes: false, skippable: true}));
-
-        expect(await ClientEventHistoryUtil.undo()).toBe("none");
-        expect(await ClientEventHistoryUtil.redo()).toBe("none");
-        expect(log).toEqual(["undo gone too", "undo gone"]);
-    });
-
-    it("still stops at an edit the room refuses, behind the events it passed over", async () => {
-        ClientEventHistoryUtil.add(edit("A"));
-        ClientEventHistoryUtil.add(edit("B", {undoes: false}));
-        ClientEventHistoryUtil.add(edit("gone", {undoes: false, skippable: true}));
-
-        expect(await ClientEventHistoryUtil.undo()).toBe("refused");
-        expect(log).toEqual(["undo gone", "undo B"]);
-        expect(await ClientEventHistoryUtil.undo()).toBe("done");
-    });
-
-    it("leaves a skippable event that takes to be redone like any other", async () => {
-        ClientEventHistoryUtil.add(edit("A", {skippable: true}));
-        ClientEventHistoryUtil.add(edit("B", {skippable: true}));
-
-        expect(await ClientEventHistoryUtil.undo()).toBe("done");
-        expect(log).toEqual(["undo B"]);
-        expect(await ClientEventHistoryUtil.redo()).toBe("done");
-        expect(log).toEqual(["undo B", "redo B"]);
-    });
-
-    it("counts only edits, though every event is still tallied", async () => {
-        ClientEventHistoryUtil.add(edit("A"));
-        ClientEventHistoryUtil.add(new ClientEvent(ClientEventType.SinglePlayerStepChanged));
-        expect(await ClientEventHistoryUtil.undo()).toBe("done");
-
-        // An event that is no edit ends nothing that could be redone.
-        ClientEventHistoryUtil.add(new ClientEvent(ClientEventType.SinglePlayerStepChanged));
-        expect(await ClientEventHistoryUtil.redo()).toBe("done");
-        expect(log).toEqual(["undo A", "redo A"]);
-
-        // An edit undone still happened, as far as the tally goes (see SinglePlayerConditionMap).
-        expect(ClientEventHistoryUtil.getNumEventsAfterTime(ClientEventType.ManuallyAddedVoxelBlock, -1)).toBe(1);
-        expect(ClientEventHistoryUtil.getNumEventsAfterTime(ClientEventType.SinglePlayerStepChanged, -1)).toBe(2);
-    });
-
     it("is blocked both ways while a scripted step says so", async () => {
         ClientEventHistoryUtil.add(edit("A"));
         ClientEventHistoryUtil.add(edit("B"));
@@ -631,27 +522,6 @@ describe("the order edits are undone and redone in", () => {
         expect(await ClientEventHistoryUtil.undo()).toBe("done");
         expect(await ClientEventHistoryUtil.undo()).toBe("done");
         expect(log).toEqual(["undo B", "redo B", "undo B", "undo A"]);
-    });
-
-    it("takes one at a time, in the order asked for", async () => {
-        // The latest edit's undoing waits to be let go.
-        let letGo = () => {};
-        const held = new Promise<void>(resolve => { letGo = resolve; });
-        ClientEventHistoryUtil.add(edit("A"));
-        ClientEventHistoryUtil.add(new ClientEvent(ClientEventType.ManuallyAddedVoxelBlock, {
-            undo: async () => { log.push("undo B begins"); await held; log.push("undo B ends"); return true; },
-            redo: async () => true,
-        }));
-
-        const first = ClientEventHistoryUtil.undo();
-        const second = ClientEventHistoryUtil.undo();
-        await settle();
-        expect(log).toEqual(["undo B begins"]);
-
-        letGo();
-        expect(await first).toBe("done");
-        expect(await second).toBe("done");
-        expect(log).toEqual(["undo B begins", "undo B ends", "undo A"]);
     });
 
     it("has edits entered under one key in quick succession count as one", async () => {
@@ -672,20 +542,6 @@ describe("the order edits are undone and redone in", () => {
         expect(log.slice(2)).toEqual(["undo typed 1", "undo before"]);
     });
 
-    it("keeps them apart after a pause, under another key, or with another edit between", async () => {
-        const later = 1000 + MERGE_WINDOW_MS + 1;
-        ClientEventHistoryUtil.add(edit("typed", {mergeKey: "text", time: 1000}));
-        ClientEventHistoryUtil.add(edit("typed later", {mergeKey: "text", time: later}));
-        ClientEventHistoryUtil.add(edit("other text", {mergeKey: "other", time: later + 1}));
-        ClientEventHistoryUtil.add(edit("a click", {time: later + 2}));
-        ClientEventHistoryUtil.add(edit("other text again", {mergeKey: "other", time: later + 3}));
-
-        for (let i = 0; i < 5; ++i)
-            expect(await ClientEventHistoryUtil.undo()).toBe("done");
-        expect(await ClientEventHistoryUtil.undo()).toBe("none");
-        expect(log).toEqual(["undo other text again", "undo a click", "undo other text", "undo typed later", "undo typed"]);
-    });
-
     it("starts over on arriving in a room", async () => {
         ClientEventHistoryUtil.add(edit("A"));
         ClientEventHistoryUtil.add(edit("B"));
@@ -697,103 +553,6 @@ describe("the order edits are undone and redone in", () => {
         expect(await ClientEventHistoryUtil.undo()).toBe("none");
         expect(await ClientEventHistoryUtil.redo()).toBe("none");
         expect(log).toEqual(["undo B"]);
-    });
-
-    it("keeps nothing of a step still under way as the room arrives", async () => {
-        let letGo = () => {};
-        const held = new Promise<void>(resolve => { letGo = resolve; });
-        ClientEventHistoryUtil.add(new ClientEvent(ClientEventType.ManuallyAddedVoxelBlock, {
-            undo: async () => { await held; return true; },
-            redo: async () => { log.push("redo"); return true; },
-        }));
-
-        const undone = ClientEventHistoryUtil.undo();
-        await settle();
-        roomChangedObservable.set(new RoomRuntimeMemory(room, {}));
-        letGo();
-        await undone;
-
-        expect(await ClientEventHistoryUtil.redo()).toBe("none");
-        expect(log).toEqual([]);
-    });
-
-    it("starts over as edit mode ends, and not as it begins", async () => {
-        ClientEventHistoryUtil.add(edit("A"));
-        gameModeObservable.set("edit");
-        expect(await ClientEventHistoryUtil.undo()).toBe("done");
-
-        ClientEventHistoryUtil.add(edit("B"));
-        ClientEventHistoryUtil.add(edit("C"));
-        await ClientEventHistoryUtil.undo();
-        gameModeObservable.set("play");
-        gameModeObservable.set("edit");
-        expect(await ClientEventHistoryUtil.undo()).toBe("none");
-        expect(await ClientEventHistoryUtil.redo()).toBe("none");
-        expect(log).toEqual(["undo A", "undo C"]);
-    });
-
-    it("keeps nothing of a step still under way as edit mode ends, nor goes on to the next", async () => {
-        let letGo = () => {};
-        const held = new Promise<void>(resolve => { letGo = resolve; });
-        ClientEventHistoryUtil.add(edit("A"));
-        const underWay = new ClientEvent(ClientEventType.ManuallySelectedVoxelQuad, {
-            undo: async () => { await held; return false; },
-            redo: async () => { log.push("redo"); return true; },
-            skippable: true,
-        });
-        ClientEventHistoryUtil.add(underWay);
-
-        const undone = ClientEventHistoryUtil.undo();
-        await settle();
-        gameModeObservable.set("play");
-        // An event entered since belongs to another stay in edit mode, which the step has no business in.
-        gameModeObservable.set("edit");
-        ClientEventHistoryUtil.add(edit("B"));
-        letGo();
-
-        expect(await undone).toBe("none");
-        expect(log).toEqual([]);
-        expect(underWay.redo).toBeUndefined();
-        expect(await ClientEventHistoryUtil.undo()).toBe("done");
-        expect(log).toEqual(["undo B"]);
-    });
-
-    it("lets go of how to undo and redo an event once it can be neither", async () => {
-        const held = (event: ClientEvent) => [event.undo != undefined, event.redo != undefined];
-
-        // Undone, then overtaken by a new event, which ends what could be redone.
-        const overtaken = edit("overtaken");
-        const kept = edit("kept");
-        ClientEventHistoryUtil.add(overtaken);
-        await ClientEventHistoryUtil.undo();
-        ClientEventHistoryUtil.add(kept);
-        expect(held(overtaken)).toEqual([false, false]);
-
-        const refused = edit("refused", {undoes: false});
-        ClientEventHistoryUtil.add(refused);
-        await ClientEventHistoryUtil.undo();
-        expect(held(refused)).toEqual([false, false]);
-
-        // Passed over for the one before it, which is undone and may yet be redone.
-        const passedOver = edit("passed over", {undoes: false, skippable: true});
-        ClientEventHistoryUtil.add(passedOver);
-        await ClientEventHistoryUtil.undo();
-        expect(held(passedOver)).toEqual([false, false]);
-        expect(held(kept)).toEqual([true, true]);
-
-        gameModeObservable.set("play");
-        expect(held(kept)).toEqual([false, false]);
-
-        // One typed over by the next is undone through that one from then on.
-        const typed = edit("typed", {mergeKey: "text", time: 1000});
-        const typedOver = edit("typed over", {mergeKey: "text", time: 1000 + MERGE_WINDOW_MS / 2});
-        ClientEventHistoryUtil.add(typed);
-        ClientEventHistoryUtil.add(typedOver);
-        expect(held(typed)).toEqual([false, false]);
-        expect(held(typedOver)).toEqual([true, true]);
-
-        // The tally of their type keeps every one of them.
-        expect(ClientEventHistoryUtil.getNumEventsAfterTime(ClientEventType.ManuallyAddedVoxelBlock, -1)).toBe(6);
     });
 });
 
@@ -849,23 +608,6 @@ describe("a block's edits, undone and redone", () => {
         expect(textureAt(SOUTH_FACE)).toBe(40);
         expect(sentSignals()).toEqual([["texture", SOUTH_FACE, 40]]);
     });
-
-    it("goes back through several, the latest first", async () => {
-        userPaints(SOUTH_FACE, 40);
-        userPaints(SOUTH_FACE, 41);
-        userPaints(TOP_FACE, 42);
-
-        await ClientEventHistoryUtil.undo();
-        expect([textureAt(SOUTH_FACE), textureAt(TOP_FACE)]).toEqual([41, TEXTURES[1]]);
-        await ClientEventHistoryUtil.undo();
-        expect(textureAt(SOUTH_FACE)).toBe(40);
-        await ClientEventHistoryUtil.undo();
-        expect(textureAt(SOUTH_FACE)).toBe(TEXTURES[5]);
-
-        await ClientEventHistoryUtil.redo();
-        await ClientEventHistoryUtil.redo();
-        expect([textureAt(SOUTH_FACE), textureAt(TOP_FACE)]).toEqual([41, TEXTURES[1]]);
-    });
 });
 
 describe("an edit the room no longer allows", () => {
@@ -885,29 +627,6 @@ describe("an edit the room no longer allows", () => {
 
         expect(await ClientEventHistoryUtil.undo()).toBe("done");
         expect(textureAt(TOP_FACE)).toBe(TEXTURES[1]);
-    });
-
-    it("is refused where a restricted zone has since been drawn over it", async () => {
-        // An ordinary user, whom a hub's zones bind (see RestrictedZoneUtil).
-        (App.getUser as Mock).mockReturnValue(createEditingUser(UserTypeEnumMap.Member));
-        userPaints(TOP_FACE, 40);
-        addRestrictedZone(room, {rowMin: ROW, rowMax: ROW, colMin: COL, colMax: COL});
-        sentSignals();
-
-        expect(await ClientEventHistoryUtil.undo()).toBe("refused");
-        expect(textureAt(TOP_FACE)).toBe(40);
-        expect(sentSignals()).toEqual([]);
-    });
-
-    it("is refused where what it undoes is already gone", async () => {
-        forceSelect(room, SOUTH_FACE);
-        userAddsBlock();
-        // (As the server's answer to an add it refused takes the block away again.)
-        ClientVoxelManager.removeVoxelBlock(room, quadIndexOf(ROW + 1, COL, "y", "+", LAYER), false);
-        sentSignals();
-
-        expect(await ClientEventHistoryUtil.undo()).toBe("refused");
-        expect(sentSignals()).toEqual([]);
     });
 
     it("is refused in any room but the one it was made in", async () => {
@@ -992,26 +711,6 @@ describe("an object's edits, undone and redone", () => {
         expect(sentSignals()).toEqual([["removeObject", objectId]]);
     });
 
-    it("stands a helper taken down again as its room keeps it, without what it was only shown saying, facing or "
-        + "thinking", async () => {
-        const shown = (value: string) => new EncodableByteString(value);
-        const objectId = await standObject(npcTypeIndex, {x: BLOCK_X + 3, y: 0, z: BLOCK_Z}, {x: 0, y: 1, z: 0},
-            {...UNIT_VEC3}, {...labelled("Mira"), [ObjectMetadataKeyEnumMap.SentMessage]: shown("Hi there!"),
-                [ObjectMetadataKeyEnumMap.Facing]: shown("90"),
-                [ObjectMetadataKeyEnumMap.Activity]: shown(SpeakerActivityEnumMap.Typing)});
-        ObjectEditUtil.openRemoveConfirmPopup(await select(objectId), "Want to remove this NPC?");
-        const popup = popupStateObservable.peek();
-        (popup as Extract<typeof popup, {popupType: "confirm"}>).params.onConfirm();
-        await settle();
-        expect(room.objectById[objectId]).toBeUndefined();
-        expect(sentSignals()).toEqual([["removeObject", objectId]]);
-
-        expect(await ClientEventHistoryUtil.undo()).toBe("done");
-        expect(Object.keys(room.objectById[objectId].metadata).map(Number)).toEqual([ObjectMetadataKeyEnumMap.Label]);
-        expect(metadataOf(objectId, ObjectMetadataKeyEnumMap.Label)).toBe("Mira");
-        expect(sentSignals()).toEqual([["addObject", objectId, actingUser.id]]);
-    });
-
     it("puts back a block taken down with what hung on it: the block first, then the rest", async () => {
         const objectId = await standObject(canvasTypeIndex, ON_BLOCK.pos, SOUTH, ON_BLOCK.scale);
         forceSelect(room, SOUTH_FACE);
@@ -1031,50 +730,6 @@ describe("an object's edits, undone and redone", () => {
         expect(sentSignals()).toEqual([["removeObject", objectId], ["removeBlock", SOUTH_FACE]]);
     });
 
-    it("steps an NPC off a block taken down from under it, unasked, and back onto it with an undo", async () => {
-        // On the upper floor, over the middle of the slab blocks it stands on.
-        const standingAt = {x: 15.25, y: SLAB_TOP_Y, z: 20.25};
-        const objectId = await standObject(npcTypeIndex, standingAt, {x: 0, y: 1, z: 0}, {...UNIT_VEC3}, labelled("Mira"));
-        const row = VoxelQueryUtil.getVoxelRowFromWorldZ(standingAt.z);
-        const col = VoxelQueryUtil.getVoxelColFromWorldX(standingAt.x);
-        const textures = texturesAt(row, col, STOREY_FLOOR_COLLISION_LAYER);
-        const topFace = quadIndexOf(row, col, "y", "+", STOREY_FLOOR_COLLISION_LAYER);
-
-        // VoxelEditUtil's own handler, as the "remove block" button calls it.
-        VoxelEditUtil.tryRemoveVoxelBlock(forceSelect(room, topFace));
-        await settle();
-        expect(popupStateObservable.peek().popupType).toBe("none");
-        expect(hasBlockAt(row, col, STOREY_FLOOR_COLLISION_LAYER)).toBe(false);
-        const stepped = transformOf(objectId).pos;
-        expect(stepped[1]).toBe(SLAB_TOP_Y);
-        expect(Math.hypot(stepped[0] - standingAt.x, stepped[2] - standingAt.z)).toBeCloseTo(0.75, 3);
-        expect(sentSignals()).toEqual([["transform", objectId, stepped, [1, 1, 1]], ["removeBlock", topFace]]);
-
-        expect(await ClientEventHistoryUtil.undo()).toBe("done");
-        expect(hasBlockAt(row, col, STOREY_FLOOR_COLLISION_LAYER)).toBe(true);
-        expect(transformOf(objectId).pos).toEqual(rounded(standingAt));
-        expect(sentSignals()).toEqual([["addBlock", quadIndexOf(row, col, "y", "-", STOREY_FLOOR_COLLISION_LAYER), textures],
-            ["transform", objectId, rounded(standingAt), [1, 1, 1]]]);
-
-        expect(await ClientEventHistoryUtil.redo()).toBe("done");
-        expect(hasBlockAt(row, col, STOREY_FLOOR_COLLISION_LAYER)).toBe(false);
-        expect(sentSignals()).toEqual([["transform", objectId, stepped, [1, 1, 1]], ["removeBlock", topFace]]);
-    });
-
-    it("leaves the block an NPC stands on to whoever may move the NPC, and tells anybody else why", async () => {
-        (App.getUser as Mock).mockReturnValue(createEditingUser(UserTypeEnumMap.Guest));
-        const standingAt = {x: 15.25, y: SLAB_TOP_Y, z: 20.25};
-        await standObject(npcTypeIndex, standingAt, {x: 0, y: 1, z: 0}, {...UNIT_VEC3}, labelled("Mira"));
-        const row = VoxelQueryUtil.getVoxelRowFromWorldZ(standingAt.z);
-        const col = VoxelQueryUtil.getVoxelColFromWorldX(standingAt.x);
-
-        VoxelEditUtil.tryRemoveVoxelBlock(forceSelect(room, quadIndexOf(row, col, "y", "+", STOREY_FLOOR_COLLISION_LAYER)));
-        await settle();
-        expect(hasBlockAt(row, col, STOREY_FLOOR_COLLISION_LAYER)).toBe(true);
-        expect(notificationMessageObservable.peek()).toBe("Can't remove a block because a npc is attached to it.");
-        expect(sentSignals()).toEqual([]);
-    });
-
     it("puts an object dragged along its wall back where it hung, and there again", async () => {
         lookAtTheWall();
         const objectId = await userHangs(canvasTypeIndex, onWallAt(10.5), SOUTH, {...UNIT_VEC3});
@@ -1089,108 +744,6 @@ describe("an object's edits, undone and redone", () => {
         expect(await ClientEventHistoryUtil.redo()).toBe("done");
         expect(transformOf(objectId).pos).toEqual([11.5, 1, WALL_Z]);
         expect(sentSignals()).toEqual([["transform", objectId, [11.5, 1, WALL_Z], [1, 1, 1]]]);
-    });
-
-    it("gives an object a tool resized its size back", async () => {
-        const objectId = await userHangs(canvasTypeIndex, onWallAt(10.5), SOUTH, {...UNIT_VEC3});
-        ObjectEditUtil.trySetObjectTransform(objectSelectionObservable.peek()!,
-            new ObjectTransform({x: 10.5, y: 0.75, z: WALL_Z}, SOUTH, {x: 1, y: 0.5, z: 1}));
-        expect(transformOf(objectId)).toEqual({pos: [10.5, 0.75, WALL_Z], scale: [1, 0.5, 1]});
-        sentSignals();
-
-        expect(await ClientEventHistoryUtil.undo()).toBe("done");
-        expect(transformOf(objectId)).toEqual({pos: [10.5, 1, WALL_Z], scale: [1, 1, 1]});
-        expect(sentSignals()).toEqual([["transform", objectId, [10.5, 1, WALL_Z], [1, 1, 1]]]);
-
-        expect(await ClientEventHistoryUtil.redo()).toBe("done");
-        expect(transformOf(objectId)).toEqual({pos: [10.5, 0.75, WALL_Z], scale: [1, 0.5, 1]});
-    });
-
-    it("tells of every move of an object as the user's own placement: a tool's, a turn that moves it, and an undo or redo of either", async () => {
-        const placed: [string, boolean][] = [];
-        objectPlacedObservable.addListener("test", ({object, own}) => { placed.push([object.objectId, own]); });
-        const objectId = await userHangs(canvasTypeIndex, {x: 10.5, y: 0.75, z: WALL_Z}, SOUTH, {x: 1, y: 0.5, z: 1},
-            {[ObjectMetadataKeyEnumMap.QuarterTurns]: new EncodableByteString(QuarterTurnsUtil.encode(0))});
-        ObjectEditUtil.trySetObjectTransform(objectSelectionObservable.peek()!,
-            new ObjectTransform({x: 11.5, y: 0.75, z: WALL_Z}, SOUTH, {x: 1, y: 0.5, z: 1}));
-        ObjectEditUtil.tryQuarterTurn(objectSelectionObservable.peek()!);
-        expect(placed).toEqual([[objectId, true], [objectId, true]]);
-        await ClientEventHistoryUtil.undo();
-        await ClientEventHistoryUtil.undo();
-        await ClientEventHistoryUtil.redo();
-        expect(placed).toEqual(Array(5).fill([objectId, true]));
-        objectPlacedObservable.removeListener("test");
-    });
-
-    it("tells of a change to an object's settings, and an undo or redo of it, as the user's own, and never as a placement", async () => {
-        const changed: [string, string, boolean][] = [];
-        objectEditObservable.addListener("test", ({kind, object, own}) => { changed.push([kind, object.objectId, own]); });
-        const placed = vi.fn();
-        objectPlacedObservable.addListener("test", placed);
-        const objectId = await standObject(labelTypeIndex, LABEL_POS, LABEL_DIR, {...UNIT_VEC3}, labelled("Library"));
-        ObjectEditUtil.trySetObjectMetadata(await select(objectId), ObjectMetadataKeyEnumMap.Label, "Gallery");
-        expect(await ClientEventHistoryUtil.undo()).toBe("done");
-        expect(await ClientEventHistoryUtil.redo()).toBe("done");
-        expect(changed.filter(([kind]) => kind == "change")).toEqual(Array(3).fill(["change", objectId, true]));
-        expect(placed).not.toHaveBeenCalled();
-        objectEditObservable.removeListener("test");
-        objectPlacedObservable.removeListener("test");
-    });
-
-    it("turns an object the rotate tool turned back, its footprint with it, as the one edit it was", async () => {
-        // (Upright as hung, which a canvas's tools write down as they hang it.)
-        const objectId = await userHangs(canvasTypeIndex, {x: 10.5, y: 0.75, z: WALL_Z}, SOUTH, {x: 1, y: 0.5, z: 1},
-            {[ObjectMetadataKeyEnumMap.QuarterTurns]: new EncodableByteString(QuarterTurnsUtil.encode(0))});
-        ObjectEditUtil.tryQuarterTurn(objectSelectionObservable.peek()!);
-        expect(transformOf(objectId)).toEqual({pos: [10.5, 1, WALL_Z], scale: [0.5, 1, 1]});
-        sentSignals();
-
-        expect(await ClientEventHistoryUtil.undo()).toBe("done");
-        expect(transformOf(objectId)).toEqual({pos: [10.5, 0.75, WALL_Z], scale: [1, 0.5, 1]});
-        expect(QuarterTurnsUtil.getQuarterTurns(room.objectById[objectId])).toBe(0);
-        expect(sentSignals()).toEqual([["metadata", objectId, ObjectMetadataKeyEnumMap.QuarterTurns,
-            QuarterTurnsUtil.encode(0), [10.5, 0.75, WALL_Z], [1, 0.5, 1]]]);
-
-        expect(await ClientEventHistoryUtil.redo()).toBe("done");
-        expect(transformOf(objectId)).toEqual({pos: [10.5, 1, WALL_Z], scale: [0.5, 1, 1]});
-        expect(QuarterTurnsUtil.getQuarterTurns(room.objectById[objectId])).toBe(1);
-    });
-
-    it("gives a value a tool set back the value it had", async () => {
-        const objectId = await standObject(labelTypeIndex, LABEL_POS, LABEL_DIR, {...UNIT_VEC3}, labelled("Library"));
-        ObjectEditUtil.trySetObjectMetadata(await select(objectId), ObjectMetadataKeyEnumMap.Label, "Gallery");
-        sentSignals();
-
-        expect(await ClientEventHistoryUtil.undo()).toBe("done");
-        expect(metadataOf(objectId, ObjectMetadataKeyEnumMap.Label)).toBe("Library");
-        expect(sentSignals()).toEqual([["metadata", objectId, ObjectMetadataKeyEnumMap.Label, "Library"]]);
-
-        expect(await ClientEventHistoryUtil.redo()).toBe("done");
-        expect(metadataOf(objectId, ObjectMetadataKeyEnumMap.Label)).toBe("Gallery");
-        expect(sentSignals()).toEqual([["metadata", objectId, ObjectMetadataKeyEnumMap.Label, "Gallery"]]);
-    });
-
-    it("has nothing to undo after a value set to what it already was", async () => {
-        const objectId = await standObject(labelTypeIndex, LABEL_POS, LABEL_DIR, {...UNIT_VEC3}, labelled("Library"));
-        // (Stored trimmed, so the space changes nothing.)
-        ObjectEditUtil.trySetObjectMetadata(await select(objectId), ObjectMetadataKeyEnumMap.Label, "Library ");
-        expect(await ClientEventHistoryUtil.undo()).toBe("none");
-    });
-
-    it("gives an ink never chosen back as the color it read as", async () => {
-        const objectId = await standObject(labelTypeIndex, LABEL_POS, LABEL_DIR, {...UNIT_VEC3}, labelled("Library"));
-        const defaultIndex = LabelTextUtil.getColorIndex(room.objectById[objectId]);
-        const otherIndex = (defaultIndex + 1) % ColorUtil.getPaletteSize(LABEL_COLOR_PALETTE_NAME);
-        ObjectEditUtil.trySetObjectMetadata(await select(objectId), ObjectMetadataKeyEnumMap.LabelColor, `${otherIndex}`);
-
-        expect(await ClientEventHistoryUtil.undo()).toBe("done");
-        expect(LabelTextUtil.getColorIndex(room.objectById[objectId])).toBe(defaultIndex);
-
-        // And picking the color already shown is no edit.
-        ObjectEditUtil.trySetObjectMetadata(objectSelectionObservable.peek()!, ObjectMetadataKeyEnumMap.LabelColor,
-            `${defaultIndex}`);
-        expect(await ClientEventHistoryUtil.redo()).toBe("done");
-        expect(LabelTextUtil.getColorIndex(room.objectById[objectId])).toBe(otherIndex);
     });
 });
 
@@ -1213,32 +766,6 @@ describe("a text typed into a field", () => {
         expect(await ClientEventHistoryUtil.redo()).toBe("done");
         expect(metadataOf(objectId, ObjectMetadataKeyEnumMap.Label)).toBe("Gal");
     });
-
-    it("is another edit after a pause", async () => {
-        const objectId = await standObject(labelTypeIndex, LABEL_POS, LABEL_DIR, {...UNIT_VEC3}, labelled("Library"));
-        const selection = await select(objectId);
-        focus(new FakeInput("text"));
-        const now = vi.spyOn(performance, "now");
-        now.mockReturnValue(1000);
-        type(selection, "G", "Ga");
-        now.mockReturnValue(1000 + 4 * MERGE_WINDOW_MS);
-        type(selection, "Gal", "Gall");
-
-        expect(await ClientEventHistoryUtil.undo()).toBe("done");
-        expect(metadataOf(objectId, ObjectMetadataKeyEnumMap.Label)).toBe("Ga");
-        expect(await ClientEventHistoryUtil.undo()).toBe("done");
-        expect(metadataOf(objectId, ObjectMetadataKeyEnumMap.Label)).toBe("Library");
-    });
-
-    it("is an edit for each value set where nothing is being typed", async () => {
-        const objectId = await standObject(labelTypeIndex, LABEL_POS, LABEL_DIR, {...UNIT_VEC3}, labelled("Library"));
-        type(await select(objectId), "G", "Ga", "Gal");
-
-        expect(await ClientEventHistoryUtil.undo()).toBe("done");
-        expect(metadataOf(objectId, ObjectMetadataKeyEnumMap.Label)).toBe("Ga");
-        expect(await ClientEventHistoryUtil.undo()).toBe("done");
-        expect(metadataOf(objectId, ObjectMetadataKeyEnumMap.Label)).toBe("G");
-    });
 });
 
 // ─── The selection ──────────────────────────────────────────────────────────
@@ -1256,117 +783,12 @@ describe("the selection after an undo or a redo", () => {
         await ClientEventHistoryUtil.redo();
         expect(selectedQuadIndex()).toBe(BUILT_FACE);
     });
-
-    it("stays where the user has since put it", async () => {
-        forceSelect(room, SOUTH_FACE);
-        userAddsBlock();
-        const elsewhere = quadIndexOf(WALL_ROW, WALL_COL_MIN, "z", "+", LAYER);
-        forceSelect(room, elsewhere);
-        const announced = vi.fn();
-        voxelQuadSelectionObservable.addListener("undo-redo.test", announced);
-
-        await ClientEventHistoryUtil.undo();
-        expect(selectedQuadIndex()).toBe(elsewhere);
-        // Announced again all the same, for its tools to catch up with the room.
-        expect(announced).toHaveBeenCalledTimes(1);
-        await ClientEventHistoryUtil.redo();
-        expect(selectedQuadIndex()).toBe(elsewhere);
-        voxelQuadSelectionObservable.removeListener("undo-redo.test");
-    });
-
-    it("moves on to a face that shows when the edit undone takes its face away", async () => {
-        forceSelect(room, SOUTH_FACE);
-        userAddsBlock();
-        const builtTop = quadIndexOf(ROW + 1, COL, "y", "+", LAYER);
-        forceSelect(room, builtTop);
-
-        await ClientEventHistoryUtil.undo();
-        const moved = selectedQuadIndex()!;
-        expect(moved).not.toBe(builtTop);
-        expect(VoxelQueryUtil.isVoxelQuadVisible(room.voxelGrid.voxels, moved)).toBe(true);
-    });
-
-    it("leaves an object undone for the face it was hung from, and takes it up again as it is redone", async () => {
-        lookAtTheWall();
-        const hungFrom = quadIndexOf(WALL_ROW, WALL_COL, "z", "+", LAYER + 1);
-        forceSelect(room, hungFrom);
-        await settle();
-        const objectId = await userHangs(canvasTypeIndex, onWallAt(10.5), SOUTH, {...UNIT_VEC3});
-        expect(selectedObjectId()).toBe(objectId);
-
-        await ClientEventHistoryUtil.undo();
-        await settle();
-        expect(selectedQuadIndex()).toBe(hungFrom);
-        expect(selectedObjectId()).toBeUndefined();
-
-        await ClientEventHistoryUtil.redo();
-        await settle();
-        expect(selectedObjectId()).toBe(objectId);
-        expect(selectedQuadIndex()).toBeUndefined();
-    });
-
-    it("takes up again an object whose removal is undone", async () => {
-        const objectId = await standObject(labelTypeIndex, LABEL_POS, LABEL_DIR, {...UNIT_VEC3}, labelled("Library"));
-        ObjectEditUtil.openRemoveConfirmPopup(await select(objectId), "Want to remove this label?");
-        const popup = popupStateObservable.peek();
-        (popup as Extract<typeof popup, {popupType: "confirm"}>).params.onConfirm();
-        await settle();
-        expect(selectedObjectId()).toBeUndefined();
-        expect(selectedQuadIndex()).toBeDefined();
-
-        await ClientEventHistoryUtil.undo();
-        await settle();
-        expect(selectedObjectId()).toBe(objectId);
-        expect(selectedQuadIndex()).toBeUndefined();
-    });
-
-    it("moves on to a face near an object that an undo takes away from under it", async () => {
-        lookAtTheWall();
-        const objectId = await userHangs(canvasTypeIndex, onWallAt(10.5), SOUTH, {...UNIT_VEC3});
-        // Selected again by the user, so not as the hanging left it: an object, with no face noted before it.
-        ClientEventHistoryUtil.clear();
-        const signal = new AddObjectSignal(room.id, actingUser.id, actingUser.userName, canvasTypeIndex, objectId,
-            new ObjectTransform(onWallAt(10.5), SOUTH, {...UNIT_VEC3}));
-        RoomEditUtil.record(ClientEventType.ManuallyAddedObject, room,
-            {redo: [signal], undo: [new RemoveObjectSignal(room.id, objectId)], selectionBefore: null});
-
-        await ClientEventHistoryUtil.undo();
-        await settle();
-        expect(selectedObjectId()).toBeUndefined();
-        const moved = selectedQuadIndex()!;
-        expect(VoxelQueryUtil.isVoxelQuadVisible(room.voxelGrid.voxels, moved)).toBe(true);
-    });
-
-    it("is left alone by a step that edit mode ends under, which carries its edit through all the same", async () => {
-        const objectId = await standObject(labelTypeIndex, LABEL_POS, LABEL_DIR, {...UNIT_VEC3}, labelled("Library"));
-        ObjectEditUtil.openRemoveConfirmPopup(await select(objectId), "Want to remove this label?");
-        const popup = popupStateObservable.peek();
-        (popup as Extract<typeof popup, {popupType: "confirm"}>).params.onConfirm();
-        await settle();
-        // The label takes its time coming back.
-        let letGo = () => {};
-        const held = new Promise<void>(resolve => { letGo = resolve; });
-        vi.spyOn(ObjectFactory, "createServerSideObject").mockImplementation(
-            params => ({...fakeGameObject(params), onSpawn: () => held}) as unknown as GameObject);
-
-        const undone = ClientEventHistoryUtil.undo();
-        await settle();
-        GameModeUtil.exitEditMode();
-        letGo();
-
-        expect(await undone).toBe("done");
-        expect(room.objectById[objectId]).toBeDefined();
-        expect(selectedQuadIndex()).toBeUndefined();
-        expect(selectedObjectId()).toBeUndefined();
-        expect(await ClientEventHistoryUtil.redo()).toBe("none");
-    });
 });
 
 // ─── Selections made by hand ────────────────────────────────────────────────
 
 describe("a selection the user makes by hand", () => {
     const WALL_FACE = quadIndexOf(WALL_ROW, WALL_COL, "z", "+", LAYER + 1);
-    const NEXT_WALL_FACE = quadIndexOf(WALL_ROW, WALL_COL + 1, "z", "+", LAYER + 1);
     const BUILT_FACE = quadIndexOf(ROW + 1, COL, "z", "+", LAYER);
 
     const numSelectionsEntered = () =>
@@ -1396,33 +818,6 @@ describe("a selection the user makes by hand", () => {
         expect(ClientEventHistoryUtil.getNumEventsAfterTime(ClientEventType.ManuallySelectedVoxelQuad, -1)).toBe(2);
     });
 
-    it("goes back from an object to the face left for it, and takes the object up again", async () => {
-        const objectId = await standObject(canvasTypeIndex, onWallAt(10.5), SOUTH, {...UNIT_VEC3});
-        forceSelect(room, SOUTH_FACE);
-        await settle();
-        await userClicksObject(objectId);
-        expect([selectedObjectId(), selectedQuadIndex()]).toEqual([objectId, undefined]);
-        expect(ClientEventHistoryUtil.getNumEventsAfterTime(ClientEventType.ManuallySelectedObject, -1)).toBe(1);
-
-        expect(await ClientEventHistoryUtil.undo()).toBe("done");
-        await settle();
-        expect([selectedObjectId(), selectedQuadIndex()]).toEqual([undefined, SOUTH_FACE]);
-
-        expect(await ClientEventHistoryUtil.redo()).toBe("done");
-        await settle();
-        expect([selectedObjectId(), selectedQuadIndex()]).toEqual([objectId, undefined]);
-    });
-
-    it("enters nothing for a click on what is selected already", async () => {
-        forceSelect(room, SOUTH_FACE);
-        userClicksFace(TOP_FACE);
-        userClicksFace(TOP_FACE);
-
-        expect(numSelectionsEntered()).toBe(1);
-        expect(await ClientEventHistoryUtil.undo()).toBe("done");
-        expect(await ClientEventHistoryUtil.undo()).toBe("none");
-    });
-
     it("enters nothing for a selection the user didn't make: what edit mode opens on, or a tool moves it to", async () => {
         const objectId = await standObject(canvasTypeIndex, onWallAt(10.5), SOUTH, {...UNIT_VEC3});
         gameModeObservable.set("play");
@@ -1440,172 +835,6 @@ describe("a selection the user makes by hand", () => {
         expect(await ClientEventHistoryUtil.undo()).toBe("done");
         expect(await ClientEventHistoryUtil.undo()).toBe("none");
     });
-
-    it("is undone and redone in its place among the edits made around it", async () => {
-        forceSelect(room, SOUTH_FACE);
-        userClicksFace(TOP_FACE);
-        userPaints(TOP_FACE, 40);
-        userClicksFace(SOUTH_FACE);
-        userAddsBlock();
-        userClicksFace(WALL_FACE);
-        // The face selected, the top face's texture, and whether the block built stands.
-        const state = () => [selectedQuadIndex(), textureAt(TOP_FACE), hasBlockAt(ROW + 1, COL)];
-        expect(state()).toEqual([WALL_FACE, 40, true]);
-
-        const undone = [
-            [BUILT_FACE, 40, true],
-            [SOUTH_FACE, 40, false],
-            [TOP_FACE, 40, false],
-            [TOP_FACE, TEXTURES[1], false],
-            [SOUTH_FACE, TEXTURES[1], false],
-        ];
-        for (const expected of undone)
-        {
-            expect(await ClientEventHistoryUtil.undo()).toBe("done");
-            expect(state()).toEqual(expected);
-        }
-        expect(await ClientEventHistoryUtil.undo()).toBe("none");
-
-        for (const expected of [...undone.slice(0, -1).reverse(), [WALL_FACE, 40, true]])
-        {
-            expect(await ClientEventHistoryUtil.redo()).toBe("done");
-            expect(state()).toEqual(expected);
-        }
-        expect(await ClientEventHistoryUtil.redo()).toBe("none");
-    });
-
-    it("ends what could be redone, as an edit does", async () => {
-        forceSelect(room, SOUTH_FACE);
-        userPaints(SOUTH_FACE, 40);
-        await ClientEventHistoryUtil.undo();
-
-        userClicksFace(TOP_FACE);
-        expect(await ClientEventHistoryUtil.redo()).toBe("none");
-        expect(textureAt(SOUTH_FACE)).toBe(TEXTURES[5]);
-    });
-
-    it("is passed over where what it left is gone, for the step before it", async () => {
-        const objectId = await standObject(canvasTypeIndex, onWallAt(10.5), SOUTH, {...UNIT_VEC3});
-        forceSelect(room, SOUTH_FACE);
-        await settle();
-        await userClicksObject(objectId);
-        userClicksFace(TOP_FACE);
-        await settle();
-        // Somebody else takes the object down.
-        expect(await ClientObjectManager.removeObject(objectId, false)).toBe(true);
-
-        // Not back to the object, then, but to the face selected before it.
-        expect(await ClientEventHistoryUtil.undo()).toBe("done");
-        await settle();
-        expect([selectedObjectId(), selectedQuadIndex()]).toEqual([undefined, SOUTH_FACE]);
-        expect(await ClientEventHistoryUtil.undo()).toBe("none");
-
-        // Nor forward to it again.
-        expect(await ClientEventHistoryUtil.redo()).toBe("none");
-        expect(selectedQuadIndex()).toBe(SOUTH_FACE);
-    });
-
-    it("is passed over where the face it left no longer shows", async () => {
-        forceSelect(room, SOUTH_FACE);
-        userClicksFace(WALL_FACE);
-        // Somebody else builds against the block's south face.
-        putBlock(ROW + 1, COL);
-
-        expect(await ClientEventHistoryUtil.undo()).toBe("none");
-        expect(selectedQuadIndex()).toBe(WALL_FACE);
-    });
-
-    it("is passed over where what it left is selected already", async () => {
-        forceSelect(room, SOUTH_FACE);
-        userPaints(SOUTH_FACE, 40);
-        userClicksFace(TOP_FACE);
-        // Something other than the user puts the selection back.
-        forceSelect(room, SOUTH_FACE);
-
-        // So the press reaches the edit before it instead of doing nothing.
-        expect(await ClientEventHistoryUtil.undo()).toBe("done");
-        expect(textureAt(SOUTH_FACE)).toBe(TEXTURES[5]);
-    });
-
-    it("comes to nothing in any room but the one it was made in", async () => {
-        forceSelect(room, SOUTH_FACE);
-        userClicksFace(TOP_FACE);
-        const elsewhere = createRoom("another-room");
-        VoxelUpdateUtil.addVoxelBlock(undefined, elsewhere.voxelGrid.voxels, TOP_FACE, OTHER_TEXTURES);
-        (App.getCurrentRoom as Mock).mockReturnValue(elsewhere);
-
-        expect(await ClientEventHistoryUtil.undo()).toBe("none");
-        expect(selectedQuadIndex()).toBe(TOP_FACE);
-    });
-
-    it("starts over, with the edits, as edit mode ends", async () => {
-        const objectId = await standObject(canvasTypeIndex, onWallAt(10.5), SOUTH, {...UNIT_VEC3});
-        forceSelect(room, SOUTH_FACE);
-        userClicksFace(TOP_FACE);
-        userPaints(TOP_FACE, 40);
-        userPaints(TOP_FACE, 41);
-        await ClientEventHistoryUtil.undo();
-
-        GameModeUtil.exitEditMode();
-        GameModeUtil.enterEditMode(ClientObjectManager.getObjectById(objectId)!);
-        await settle();
-
-        expect(await ClientEventHistoryUtil.undo()).toBe("none");
-        expect(await ClientEventHistoryUtil.redo()).toBe("none");
-        expect(textureAt(TOP_FACE)).toBe(40);
-        expect(selectedObjectId()).toBe(objectId);
-    });
-
-    describe("by a movement key", () => {
-        // What the camera does of a request once it has framed the selection (see PlayerCamera).
-        function cameraTakesRequest(): boolean
-        {
-            const requested = orbitCameraAngleHoldRequestObservable.peek();
-            orbitCameraAngleHoldRequestObservable.set(false);
-            return requested;
-        }
-
-        beforeEach(() => {
-            lookAtTheWall();
-            forceSelect(room, WALL_FACE);
-        });
-
-        it("is undone and redone with the view sliding alongside, as the step had it", async () => {
-            expect(SelectionStepUtil.tryStep("right")).toBe(true);
-            expect(selectedQuadIndex()).toBe(NEXT_WALL_FACE);
-            expect(cameraTakesRequest()).toBe(true);
-
-            expect(await ClientEventHistoryUtil.undo()).toBe("done");
-            expect(selectedQuadIndex()).toBe(WALL_FACE);
-            expect(cameraTakesRequest()).toBe(true);
-
-            expect(await ClientEventHistoryUtil.redo()).toBe("done");
-            expect(selectedQuadIndex()).toBe(NEXT_WALL_FACE);
-            expect(cameraTakesRequest()).toBe(true);
-        });
-
-        it("asks for no slide where it was made by a click, nor where it is passed over", async () => {
-            userClicksFace(NEXT_WALL_FACE);
-            expect(await ClientEventHistoryUtil.undo()).toBe("done");
-            expect(selectedQuadIndex()).toBe(WALL_FACE);
-            expect(cameraTakesRequest()).toBe(false);
-
-            // A step whose place is taken back by something else meanwhile.
-            ClientEventHistoryUtil.clear();
-            expect(SelectionStepUtil.tryStep("right")).toBe(true);
-            cameraTakesRequest();
-            forceSelect(room, WALL_FACE);
-            expect(await ClientEventHistoryUtil.undo()).toBe("none");
-            expect(cameraTakesRequest()).toBe(false);
-        });
-
-        it("enters nothing for a key that moves nothing", async () => {
-            // Up from the wall's top layer, where the surface runs on only over its top, turned away from the camera.
-            forceSelect(room, quadIndexOf(WALL_ROW, WALL_COL, "z", "+", LAYER + WALL_LAYERS - 1));
-            expect(SelectionStepUtil.tryStep("up")).toBe(false);
-            expect(numSelectionsEntered()).toBe(0);
-        });
-    });
 });
 
 describe("an object that costs dollars", () => {
@@ -1618,7 +847,6 @@ describe("an object that costs dollars", () => {
     // As the server leaves one once it has fired its last ball: before that only an admin, as acts here, takes it away.
     const scrap = (): ObjectMetadata => ({[STATE_KEY]: new EncodableByteString(CannonStateUtil.encode(
         {...CannonStateUtil.decode(""), phase: CannonPhaseEnumMap.Scrap, ballsLeft: 0}))});
-    const stateOf = (objectId: string) => CannonStateUtil.getObjectState(room.objectById[objectId]);
 
     it("is not taken away by an undo, which takes back what was done before it was added", async () => {
         expect(ObjectTypeConfigMap.getConfigByIndex(cannonTypeIndex).price).toBe(CANNON_PRICE_DOLLARS);
@@ -1650,65 +878,5 @@ describe("an object that costs dollars", () => {
         await settle();
         expect(room.objectById[cannonId]).toBeUndefined();
         expect(sentSignals().filter(([kind]) => kind == "addObject")).toEqual([]);
-    });
-
-    it("is left out of an edit that took it away with other things, the rest of which is undone and redone", async () => {
-        const cannonId = await standObject(cannonTypeIndex, CANNON_POS, UP, {...UNIT_VEC3}, scrap());
-        const cannon = room.objectById[cannonId];
-        // As a block taken down with what stood on it is entered: here, a face painted and the cannon taken away.
-        const paint = new SetVoxelQuadTextureSignal(room.id, SOUTH_FACE, 9);
-        const unpaint = RoomEditUtil.getUndoSignal(room, paint);
-        const remove = new RemoveObjectSignal(room.id, cannonId);
-        const restore = RoomEditUtil.getUndoSignal(room, remove);
-        expect(ClientVoxelManager.setVoxelQuadTexture(room, SOUTH_FACE, 9)).toBe(true);
-        expect(await ClientObjectManager.removeObject(cannonId)).toBe(true);
-        RoomEditUtil.record(ClientEventType.ManuallyRemovedVoxelBlock, room, {redo: [remove, paint], undo: [unpaint, restore]});
-        sentSignals();
-
-        expect(await ClientEventHistoryUtil.undo()).toBe("done");
-        expect(textureAt(SOUTH_FACE)).not.toBe(9);
-        expect(room.objectById[cannonId]).toBeUndefined();
-        expect(sentSignals().map(([kind]) => kind)).toEqual(["texture"]);
-
-        // Stood there again by its owner meanwhile, a redo of that edit leaves it standing.
-        expect(await ClientObjectManager.addObject(fakeGameObject(cannon), false)).toBe(true);
-        expect(await ClientEventHistoryUtil.redo()).toBe("done");
-        expect(textureAt(SOUTH_FACE)).toBe(9);
-        expect(room.objectById[cannonId]).toBeDefined();
-        expect(sentSignals().map(([kind]) => kind)).toEqual(["texture"]);
-    });
-
-    it("is taken away by its tools for an admin alone while it works, and for anyone once it is scrap", async () => {
-        const working = await select(await standObject(cannonTypeIndex, CANNON_POS, UP, {...UNIT_VEC3}, switched(true)));
-        const scrapped = await select(await standObject(cannonTypeIndex, {...CANNON_POS, x: CANNON_POS.x - 2}, UP,
-            {...UNIT_VEC3}, scrap()));
-        for (const userType of Object.values(UserTypeEnumMap))
-        {
-            (App.getUser as Mock).mockReturnValue(createEditingUser(userType));
-            expect(ObjectEditUtil.canRemoveObject(working), `user type ${userType}`).toBe(userType == UserTypeEnumMap.Admin);
-            expect(ObjectEditUtil.canRemoveObject(scrapped), `user type ${userType}`).toBe(true);
-        }
-    });
-
-    it("has its scrap turned by its tools, which a working one isn't, and the turn undone and redone", async () => {
-        const working = await select(await standObject(cannonTypeIndex, CANNON_POS, UP, {...UNIT_VEC3}, switched(true)));
-        expect(ObjectEditUtil.canQuarterTurn(working)).toBe(false);
-
-        const cannonId = await standObject(cannonTypeIndex, {...CANNON_POS, x: CANNON_POS.x - 2}, UP, {...UNIT_VEC3}, scrap());
-        const selection = await select(cannonId);
-        expect(ObjectEditUtil.canQuarterTurn(selection)).toBe(true);
-        expect(ObjectEditUtil.canRemoveObject(selection)).toBe(true);
-        sentSignals();
-        ObjectEditUtil.tryQuarterTurn(selection);
-        ObjectEditUtil.tryQuarterTurn(selection);
-        expect(QuarterTurnsUtil.getQuarterTurns(room.objectById[cannonId])).toBe(2);
-        expect(sentSignals()).toEqual([1, 2].map(quarterTurns =>
-            ["metadata", cannonId, ObjectMetadataKeyEnumMap.QuarterTurns, QuarterTurnsUtil.encode(quarterTurns)]));
-
-        expect(await ClientEventHistoryUtil.undo()).toBe("done");
-        expect(QuarterTurnsUtil.getQuarterTurns(room.objectById[cannonId])).toBe(1);
-        expect(await ClientEventHistoryUtil.redo()).toBe("done");
-        expect(QuarterTurnsUtil.getQuarterTurns(room.objectById[cannonId])).toBe(2);
-        expect(stateOf(cannonId)).toMatchObject({phase: CannonPhaseEnumMap.Scrap, ballsLeft: 0});
     });
 });

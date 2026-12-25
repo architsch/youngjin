@@ -1,6 +1,6 @@
 /** Reusable room, user and action presets for concise scenarios. */
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
-import { RoomConfig, UserConfig, VoxelPlacement } from "./scenarioRunner";
+import { RoomConfig, UserConfig } from "./scenarioRunner";
 import { Action } from "./actions";
 import { MockUserOverrides } from "./mockUser";
 
@@ -17,21 +17,6 @@ export function regularRoom(id: string): RoomConfig
 export function hubRoom(id: string): RoomConfig
 {
     return { id, type: RoomTypeEnumMap.Hub };
-}
-
-/** A room with a wall segment at the given position (4 stacked blocks). */
-export function roomWithWall(id: string, row: number, col: number): RoomConfig
-{
-    const voxels: VoxelPlacement[] = [];
-    for (let layer = 0; layer < 4; layer++)
-        voxels.push({ row, col, layer });
-    return { id, type: RoomTypeEnumMap.Regular, voxels };
-}
-
-/** Multiple rooms for multi-room testing. */
-export function multipleRooms(count: number, prefix: string = "room"): RoomConfig[]
-{
-    return Array.from({ length: count }, (_, i) => regularRoom(`${prefix}-${i}`));
 }
 
 // ─── User Presets ──────────────────────────────────────────────────────────
@@ -127,12 +112,6 @@ export function disconnectWithSave(userIndex: number): Action
     return { type: "disconnect", userIndex, saveState: true };
 }
 
-/** Disconnect a user without state save. */
-export function disconnectWithoutSave(userIndex: number): Action
-{
-    return { type: "disconnect", userIndex, saveState: false };
-}
-
 /** Execute multiple action groups concurrently (for race condition testing). */
 export function parallel(...groups: Action[][]): Action
 {
@@ -157,41 +136,4 @@ export function disableLatency(): Action
 export function setOwner(userIndex: number, roomID: string): Action
 {
     return { type: "setRoomOwner", userIndex, roomID };
-}
-
-// ─── Composite Action Sequences ──────────────────────────────────────────
-
-/** Add a voxel block, then set a texture on one of its faces. */
-export function addAndTextureVoxel(
-    userIndex: number, row: number, col: number, layer: number,
-    quadOffset: number, textureIndex: number,
-): Action[]
-{
-    return [
-        { type: "addVoxel", userIndex, row, col, layer },
-        { type: "setVoxelTexture", userIndex, row, col, layer, quadOffset, textureIndex },
-    ];
-}
-
-/** Build a wall, then move one block from it to an adjacent position. */
-export function buildAndMoveBlock(
-    userIndex: number, row: number, col: number,
-    dRow: number, dCol: number, dLayer: number,
-): Action[]
-{
-    return [
-        ...buildColumn(userIndex, row, col, 1),
-        { type: "moveVoxel", userIndex, row, col, layer: 0, dRow, dCol, dLayer },
-    ];
-}
-
-/** Connect a user, join a room, and set their role. */
-export function connectWithRole(
-    roomID: string, role: number, overrides?: MockUserOverrides,
-): Action[]
-{
-    return [
-        { type: "connect", overrides: { ...overrides } },
-        // userIndex will be the last connected user — caller handles the actual index
-    ];
 }

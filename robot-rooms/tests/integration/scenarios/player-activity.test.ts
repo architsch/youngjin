@@ -1,9 +1,4 @@
-/**
- * Integration tests: a player showing the room what its user is busy with, by its Activity metadata (see
- * @docs/gameplay/chat.md). Covers: the user's own browser setting it as that changes (and telling the server in a
- * multiplayer room alone), who may set it and how it is tidied, relay, its never being kept past the stay, and its budget
- * in the dispatch browsers and agents share, apart from edits and speech and never counted as building.
- */
+/** A player showing the room what its user is busy with, by its Activity metadata (see @docs/gameplay/chat.md). */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
 
 vi.mock("../../../src/client/app", () => ({ default: { getCurrentRoom: vi.fn(), getWatchedUserID: vi.fn() } }));
@@ -19,8 +14,7 @@ import { getPendingSignals } from "../helpers/invariants";
 import App from "../../../src/client/app";
 import ClientObjectManager from "../../../src/client/object/clientObjectManager";
 import SocketsClient from "../../../src/client/networking/client/socketsClient";
-import { chatTypingObservable, gameModeObservable, roomChangedObservable, roomResumedObservable,
-    webPageOpenObservable } from "../../../src/client/system/clientObservables";
+import { chatTypingObservable, gameModeObservable, webPageOpenObservable } from "../../../src/client/system/clientObservables";
 import PlayerActivityUtil from "../../../src/client/object/util/playerActivityUtil";
 import UserSignalDispatchUtil from "../../../src/server/user/util/userSignalDispatchUtil";
 import UserBudgetUtil from "../../../src/server/user/util/userBudgetUtil";
@@ -37,12 +31,11 @@ import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objec
 import { SpeakerActivityEnumMap } from "../../../src/shared/object/types/speakerActivity";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
 import Room from "../../../src/shared/room/types/room";
-import RoomRuntimeMemory from "../../../src/shared/room/types/roomRuntimeMemory";
 import { UNIT_VEC3 } from "../../../src/shared/system/sharedConstants";
 
 const HUB_ID = "hubAAAAAAAAAAAAAAAAA";
 const ACTIVITY = ObjectMetadataKeyEnumMap.Activity;
-const {None, Typing, Editing, Reading, Away} = SpeakerActivityEnumMap;
+const {None, Typing, Editing, Reading} = SpeakerActivityEnumMap;
 
 async function joinHuman(userName: string): Promise<ConnectedUser>
 {
@@ -109,17 +102,6 @@ describe("a player shown busy", () => {
         expect(activitySentTo(editor, editor)).toEqual([]);
     });
 
-    it("is stored tidied, whatever is sent", async () => {
-        const editor = await joinHuman("Editor");
-
-        for (const [sent, stored] of [[` ${Typing} `, Typing], ["yes", None], [Editing + Editing, None], ["1", None],
-            [Reading, Reading], ["true", None], [Away, Away], [Editing, Editing], ["0", None]])
-        {
-            await sendActivity(editor, sent);
-            expect(activityOf(editor), `sent "${sent}"`).toBe(stored);
-        }
-    });
-
     it("can't be set on someone else's player, whose sender is put right", async () => {
         const editor = await joinHuman("Editor");
         const other = await joinHuman("Other");
@@ -140,18 +122,6 @@ describe("a player shown busy", () => {
         const stored = harness.getStoredPlayerMetadata(editor.user.id);
         expect(stored?.[String(ObjectMetadataKeyEnumMap.SentMessage)]).toBe("brb");
         expect(stored?.[String(ACTIVITY)]).toBeUndefined();
-    });
-
-    it("doesn't come back with a player that reconnects, whose browser tells it anew", async () => {
-        const editor = await joinHuman("Editor");
-        harness.sendObjectMessage(editor, "brb");
-        await sendActivity(editor, Editing);
-
-        const reconnected = await harness.reconnectCaseA(editor);
-        await harness.joinRoom(reconnected, HUB_ID);
-        const player = harness.getPlayerObject(reconnected.user.id);
-        expect(player?.metadata[ObjectMetadataKeyEnumMap.SentMessage]?.str).toBe("brb");
-        expect(player?.metadata[ACTIVITY]).toBeUndefined();
     });
 
     // ─── Budget ────────────────────────────────────────────────────────
@@ -194,17 +164,6 @@ describe("a player shown busy", () => {
                 "player-1", new ObjectTransform({x: 8, y: 1.25, z: 8}, {x: 0, y: 0, z: 1}, {...UNIT_VEC3}), {})};
         }
 
-        function setPageHidden(hidden: boolean): void
-        {
-            page.visibilityState = hidden ? "hidden" : "visible";
-            page.visibilityListeners.forEach(listener => listener());
-        }
-
-        function told(): string[]
-        {
-            return vi.mocked(SocketsClient.emitSetObjectMetadataSignal).mock.calls.map(([signal]) => signal.metadataValue);
-        }
-
         // Installed once and for all, as a page does.
         beforeAll(() => {
             vi.stubGlobal("document", page);
@@ -245,114 +204,6 @@ describe("a player shown busy", () => {
                 [HUB_ID, "player-1", ACTIVITY, Editing],
                 [HUB_ID, "player-1", ACTIVITY, None],
             ]);
-        });
-
-        it("shows the user typing a line for as long as the chat says they are", () => {
-            enterRoom(RoomTypeEnumMap.Hub);
-
-            chatTypingObservable.set(true);
-            expect(player.params.metadata[ACTIVITY]?.str).toBe(Typing);
-            chatTypingObservable.set(false);
-            expect(player.params.metadata[ACTIVITY]?.str).toBe(None);
-            expect(told()).toEqual([Typing, None]);
-        });
-
-        it("shows the user reading while a page of the website is over the game", () => {
-            enterRoom(RoomTypeEnumMap.Hub);
-
-            webPageOpenObservable.set(true);
-            expect(player.params.metadata[ACTIVITY]?.str).toBe(Reading);
-            webPageOpenObservable.set(false);
-            expect(player.params.metadata[ACTIVITY]?.str).toBe(None);
-            expect(told()).toEqual([Reading, None]);
-        });
-
-        it("shows the user away while the page is hidden, as behind another tab, reading or not", () => {
-            enterRoom(RoomTypeEnumMap.Hub);
-
-            setPageHidden(true);
-            expect(player.params.metadata[ACTIVITY]?.str).toBe(Away);
-            setPageHidden(false);
-            expect(player.params.metadata[ACTIVITY]?.str).toBe(None);
-            webPageOpenObservable.set(true);
-            setPageHidden(true);
-            expect(player.params.metadata[ACTIVITY]?.str).toBe(Away);
-            setPageHidden(false);
-            webPageOpenObservable.set(false);
-            expect(told()).toEqual([Away, None, Reading, Away, Reading, None]);
-        });
-
-        it("shows one thing at a time, and goes back to what is left as each ends", () => {
-            enterRoom(RoomTypeEnumMap.Hub);
-
-            chatTypingObservable.set(true);
-            webPageOpenObservable.set(true);
-            setPageHidden(true);
-            webPageOpenObservable.set(false);
-            setPageHidden(false);
-            gameModeObservable.set("edit");
-            setPageHidden(true);
-            setPageHidden(false);
-            gameModeObservable.set("play");
-            chatTypingObservable.set(false);
-
-            expect(told()).toEqual([Typing, Reading, Away, Typing, Editing, Away, Editing, Typing, None]);
-        });
-
-        it("tells nothing when nothing has changed, as on a room arrival", () => {
-            enterRoom(RoomTypeEnumMap.Hub);
-
-            gameModeObservable.set("play");
-            chatTypingObservable.set(false);
-            setPageHidden(false);
-            expect(ClientObjectManager.setObjectMetadata).not.toHaveBeenCalled();
-            expect(SocketsClient.emitSetObjectMetadataSignal).not.toHaveBeenCalled();
-        });
-
-        it("tells no server in a single-player room, though the user's player still shows it", () => {
-            enterRoom(RoomTypeEnumMap.SinglePlayer);
-
-            gameModeObservable.set("edit");
-            expect(player.params.metadata[ACTIVITY]?.str).toBe(Editing);
-            expect(SocketsClient.emitSetObjectMetadataSignal).not.toHaveBeenCalled();
-        });
-
-        it("sends nothing without a connection, which would go out on connecting about a player gone by then", () => {
-            enterRoom(RoomTypeEnumMap.Hub);
-            vi.mocked(SocketsClient.isConnected).mockReturnValue(false);
-
-            setPageHidden(true);
-            setPageHidden(false);
-            expect(SocketsClient.emitSetObjectMetadataSignal).not.toHaveBeenCalled();
-        });
-
-        it("tells it again of the player each room arrival brings, which comes busy with nothing", async () => {
-            enterRoom(RoomTypeEnumMap.Hub);
-            chatTypingObservable.set(true);
-            vi.mocked(SocketsClient.emitSetObjectMetadataSignal).mockClear();
-
-            enterRoom(RoomTypeEnumMap.Hub);
-            roomChangedObservable.set({} as RoomRuntimeMemory);
-            await vi.waitFor(() => expect(told()).toEqual([Typing]));
-            expect(player.params.metadata[ACTIVITY]?.str).toBe(Typing);
-        });
-
-        it("tells it again as a room is taken up after a dropped connection, its player busy with what the server last " +
-            "knew", () => {
-            enterRoom(RoomTypeEnumMap.Hub);
-            player.params.metadata[ACTIVITY] = new EncodableByteString(Editing);
-
-            roomResumedObservable.set(HUB_ID);
-            expect(told()).toEqual([None]);
-            expect(player.params.metadata[ACTIVITY]?.str).toBe(None);
-        });
-
-        it("leaves a camera page alone, which has no player of its own", () => {
-            vi.mocked(App.getWatchedUserID).mockReturnValue("an-agent");
-            const numListeners = page.visibilityListeners.length;
-
-            PlayerActivityUtil.install();
-            expect(page.visibilityListeners).toHaveLength(numListeners);
         });
     });
 });

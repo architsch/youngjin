@@ -1,11 +1,11 @@
 # Test Scenario Coverage
 
-A map of the suites in `tests/integration/scenarios/`: one row a suite, its subject in a line. The test names inside each file are the detailed catalog, so read the file itself before extending it. A new suite gets a row, a new subject of an old suite a word in its row, and a case nothing.
+A map of the suites in `tests/integration/scenarios/`: one row a suite, its subject in a line. The test names inside each file are the detailed catalog, so read them before adding one: most new tests belong in place of an old one (see [Adding tests](framework.md#adding-tests)). A new suite gets a row, a new subject of an old suite a word in its row, and a case nothing.
 
 ## Server gameplay (through the harness)
 | Suite | Covers |
 |---|---|
-| `connection.test.ts` | connecting, disconnecting (saved or not) and reconnecting, a join cut short, metadata on join and chat |
+| `connection.test.ts` | connecting, disconnecting and reconnecting, a join cut short, what a player keeps across them |
 | `message-link.test.ts` | links in messages (see [chat.md](../../gameplay/chat.md#links)): how the markup is read, what becomes a link, what a link shows as |
 | `room.test.ts` | a room on the server: loading, joining, switching, saving, unloading, shutdown |
 | `room-population.test.ts` | the player cap, hub picking, where a connection starts out, the page addresses served |
@@ -15,34 +15,34 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `helper.test.ts` | helpers, the NPCs the server plays as AI guides (see [agents.md](../../networking/agents.md#helpers)): home and shown steps, greetings, who a line is for, replies through a stand-in for Claude, limits and budget |
 | `chat-reply.test.ts` | what a helper or a pet writes besides its words (see [ai_chat.md](../../gameplay/ai_chat.md#one-reply-in-parts)), and what is taken out of the words |
 | `chat-memory.test.ts` | what helpers and pets remember of whoever they answer (see [ai_chat.md](../../gameplay/ai_chat.md#memory)) |
-| `object.test.ts` | adding, removing and moving objects, with rollbacks, and the sizes a client may ask for |
+| `object.test.ts` | moving one's own player and nobody else's, and the size a client may ask for an object |
 | `object-ownership.test.ts` | whose name an object may be added, removed or changed in, and the values an add may carry |
 | `user-budget.test.ts` | each user's budgets through the dispatch browsers and agents share: what is refused past one, and how it is answered |
-| `voxel.test.ts` | block add, remove, move and texture operations with rollbacks, the boundary wall, what a block holds up, the encoded grid |
-| `signals.test.ts` | signal relay: what a transform carries, the sender left out, refusals answered to the sender alone, no cross-room leaks, batch order |
-| `permissions.test.ts`, `permissions-extended.test.ts` | anyone may build in Hub and Regular rooms, and ownership is never a per-operation condition |
-| `restricted-zones.test.ts` | zones as volumes kept for a user: the blocks one covers, and the edits refused in it |
+| `voxel.test.ts` | block add, remove and move, taken or answered with what the room holds, what a block holds up, the encoded grid |
+| `signals.test.ts` | signal relay: the sender left out, a desync sent to everyone, no cross-room leaks, batch order |
+| `permissions.test.ts` | anyone may build in Hub and Regular rooms, and ownership is never a per-operation condition |
+| `restricted-zones.test.ts` | zones as volumes kept for a user: who may edit in one, what is refused in it, and a save keeping it |
 | `restricted-zone-outline.test.ts` | zones as the room's faces show them, in edit mode |
-| `door.test.ts` | doors: who may add, move and edit them, their metadata, the entrance door, the wall one needs, where players arrive, leaving through one |
-| `npc.test.ts` | NPCs: who may lay and edit one, where one may stand, its body, what it takes with a block, the room keeping it |
+| `door.test.ts` | doors: who may add, move and edit them, their metadata, where players arrive, leaving through one, out to a web page too |
+| `npc.test.ts` | NPCs: who may lay and edit one, where one may stand, how it is played, the room keeping it |
 | `volume.test.ts` | volumes: the box between two corners, stored and read back, and who may lay one |
 | `object-tags.test.ts` | tags: the stored string, an admin's alone to set, an object found by one |
 | `ghost-mode.test.ts` | admin-only ghost mode: its codec, relay, saving and restoring, a ghost and other players passing through each other |
 | `player-message-expiry.test.ts` | a player's message clearing itself after a while, through the shared dispatch |
 | `player-activity.test.ts` | a player showing what its user is busy with (see [chat.md](../../gameplay/chat.md#what-a-speaker-is-busy-with)) |
 | `player-answer-turn.test.ts` | the user's player turning to the one they are talking with as it answers (see [chat.md](../../gameplay/chat.md#messages)) |
-| `lamp.test.ts` | lamps: permissions, the per-category cap, emitted light and glow, sizes and looks |
-| `fan.test.ts` | fans: permissions and cap, the stored setting and color, what one shows of its wind, its push through the real physics |
-| `mirror.test.ts` | mirrors: an admin's alone, one a room, sizes and looks, the geometry of the reflection and what it shows |
+| `lamp.test.ts` | lamps: permissions, the per-category cap, the stored light |
+| `fan.test.ts` | fans: permissions, the stored setting and color, their push through the real physics |
+| `mirror.test.ts` | mirrors: an admin's alone, their cap, their looks and color |
 | `inventory.test.ts` | what users hold and the dollar bills that fill it (see [inventory.md](../../gameplay/inventory.md)): signals and paths, a bill's flight, bills in a room, collecting, rewards, what lasts |
 | `cannon.test.ts` | cannons and their balls (see [cannon.md](../../gameplay/cannon.md)): stored state, geometry, what a ball strikes and a blast reaches, permissions and price, the cannon and the ball as the server plays them |
-| `cannon-client.test.ts` | cannon balls, counters and switches as a browser shows them |
+| `cannon-client.test.ts` | cannon balls and switches as a browser shows them |
 | `pet.test.ts` | pets (see [pet.md](../../gameplay/pet.md)): identity and shown state, the record, sale and injection, needs and frights, being spoken to, its words, its ways and the edges it keeps off, entrance, owning one, room pets, the share of a room's places, cheats |
-| `home.test.ts` | homes and their rent kiosks (see [home.md](../../gameplay/home.md)): who is offered what at what price, what a kiosk keeps and how it glows, renting, extending and ending through the real dispatch, a rent's end, room files |
-| `state-persistence.test.ts` | metadata and voxels across reconnects, empty-room saves, extended invariants, shutdown |
+| `home.test.ts` | homes and their rent kiosks (see [home.md](../../gameplay/home.md)): who is offered what at what price, what a kiosk keeps, renting, extending and ending through the real dispatch, a rent's end, room files |
+| `state-persistence.test.ts` | what a room and its users keep across reconnects and an empty room, extended invariants |
 | `room-file.test.ts` | the room file: its layout and round trip, what it leaves out, older files converted, loading one over a room |
-| `race-conditions.test.ts` | concurrency: joins, unloads, simultaneous edits, transitions, disconnects, churn, shutdown, latency, travel while a room is being stored |
-| `property-based.test.ts` | random action sequences across weight profiles, every grid staying storable, block edits against an independent model of their rules |
+| `race-conditions.test.ts` | concurrency: joins, unloads, simultaneous edits, disconnects, shutdown, latency, travel while a room is being stored |
+| `property-based.test.ts` | random action sequences across weight profiles, block edits against an independent model of their rules |
 | `single-player.test.ts` | the single-player server contract, the wire format, the tutorial room as its file holds it |
 
 ## Server routes, commands and DB
@@ -63,7 +63,7 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `ftue.test.ts` | client recording and coach-mark lifecycle, client/server agreement, the add-element command, persistence and migration |
 | `maintenance.test.ts` | an admin closing the game and opening it again (see [user_state_management.md](../../networking/user_state_management.md#closing-the-game-for-maintenance)), over the real routes and sockets |
 | `kick-out.test.ts` | an admin kicking a user out, the blacklist and a user's details (see [user_state_management.md](../../networking/user_state_management.md#kicking-out-and-the-blacklist)), over the real routes and sockets, and the game's page visited by Back |
-| `acquisition-analytics.test.ts` | ref sanitizing, count-once milestones, returns, session cache, chat vs. build, user migration |
+| `acquisition-analytics.test.ts` | ref sanitizing, arrival cohorts, count-once milestones, returns |
 | `db.test.ts` | the real query runners on the Firestore emulator (skipped without one; `npm run test:integration:db`): CRUD, batches, the cache, the query rate monitor, row migrations, sign-in's writes, the transactions and counters written beside them |
 | `file-storage.test.ts` | stored files against a stand-in bucket: gzipped and read back, a plain one, a cut-short one |
 
@@ -71,7 +71,7 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | Suite | Covers |
 |---|---|
 | `voxel-path.test.ts` | walking paths over the grid: gaps, climbs, drops, where a whole body fits |
-| `helper-behavior.test.ts` | how a helper wanders wherever it is played: where to, idling, passing other helpers, whom a line is for of a helper, a pet and a player, waiting on someone typing, its words and answers, what an answer sets it about |
+| `helper-behavior.test.ts` | how a helper behaves wherever it is played: where it wanders, whom a line is for of a helper, a pet and a player, standing still for its words, what an answer sets it about |
 | `chat-scene.test.ts` | what a helper or a pet is told is around it (see [ai_chat.md](../../gameplay/ai_chat.md#what-is-around-it)), and the words it is told in |
 | `pet-task.test.ts` | what a pet's own answer sets it about (see [ai_chat.md](../../gameplay/ai_chat.md#tasks)) |
 | `pet-driver.test.ts` | the user's own pets as their browser plays them, told by the server of a talk, and of what is done to the room's blocks |
@@ -90,10 +90,10 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `room-preview.test.ts` | the picture of a room file's room, up to its drawing |
 | `voxel-grid-migration.test.ts` | fixture blobs written by earlier encoders, each read back as its version held it |
 | `object-group-owners.test.ts` | the owners an object group stores, read back whole from the current layout and the older one |
-| `object-transform-migration.test.ts` | transform ranges and their migration, and what older lamps come back as |
+| `object-transform-migration.test.ts` | object groups stored by earlier versions, read back with their objects where they stood |
 | `voxel-quad-index-encoding.test.ts` | quad index encoding and validation, and the bytes block edits are sent as |
 | `voxel-surface.test.ts` | what counts as a block, where a quad lies, the face a face runs on into along the room's surface |
-| `voxel-quad-visibility.test.ts` | which quads a room draws, and what an edit announces for redrawing |
+| `voxel-quad-visibility.test.ts` | which quads a room draws, kept through any run of edits |
 | `voxel-quad-reselection.test.ts` | where the selection goes once an edit or a removal interrupts it, and what an automatic selection settles on |
 | `client-signal-reception.test.ts` | what a browser does with what the server says of its room: helpers' shown moves, others' changes, bills, rewards, arrivals, door exits |
 | `sign-in-prompt.test.ts` | asking a guest to sign in, and giving way to a reward's mark |
@@ -101,36 +101,36 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `cheat-debug-command.test.ts` | `rosebud`: off the live server, from what is typed to the dollars added; `test env`: a dev server's alone, from what is typed to the test room asked for |
 | `pet-scale-debug-command.test.ts` | `petscale`: the width a name's pets are drawn at |
 | `shape-unlock.test.ts` | buying a locked shape (see [inventory.md](../../gameplay/inventory.md)), through the real dispatch |
-| `home-kiosk.test.ts` | a rent kiosk in a browser (see [home.md](../../gameplay/home.md#on-screen)): what it says, its layout, the color it glows in and its preview, the server's clock, its buttons and what a press asks |
+| `home-kiosk.test.ts` | a rent kiosk in a browser (see [home.md](../../gameplay/home.md#on-screen)): the server's clock, its buttons and what a press asks |
 | `selection-step.test.ts` | the selection stepped by a movement key, as a real camera shows it |
 | `game-mode.test.ts` | play and edit mode (see [game_mode.md](../../gameplay/game_mode.md)): transitions, what edit mode opens on, the cameras, selections made by hand, scripted holds, the user's own character and others' |
 | `object-edit-gizmos.test.ts` | the selected attached object dragged, resized and turned by its outline, through real presses and drags |
 | `gizmo-drag.test.ts` | pointer arbitration between gizmo drags and the camera |
 | `zoom-input.test.ts` | the wheel and the pinch as the camera reads them, on the canvas and over the 2D UI |
 | `object-attachment.test.ts` | attached objects: the frame each facing lays one out on, which faces hold which types, placement, resizing, quarter-turns, a prop pinned to its image |
-| `image-map-editor.test.ts` | the image map editor's processing core: sampling, backgrounds, selections, colors, the source library, entries, building a map |
-| `image-prep.test.ts` | the picture preparation tool: cut-outs, squaring up, rounding, painting over, its commands |
-| `orbit-camera.test.ts` | how close zoom brings the orbit camera to a target, and the distance range it is held in |
+| `image-map-editor.test.ts` | the image map editor's processing core: sampling, the source library, entries, building a map |
+| `image-prep.test.ts` | the picture preparation tool: cut-outs, and a plan carried out |
+| `orbit-camera.test.ts` | the orbit camera kept out of what it frames |
 | `orbit-occlusion.test.ts` | what the orbit hides to see its target, and its cone of sight |
-| `line-of-sight.test.ts` | lines of sight through room geometry: block boundaries, doors, thin walls and posts |
+| `line-of-sight.test.ts` | lines of sight through room geometry: doors, the storeys' floors |
 | `instanced-mesh-raycast.test.ts` | the game's own cast through an instanced mesh against three.js's |
-| `composition.test.ts` | player, door and indexed mesh composition codecs, and a helper's body |
+| `composition.test.ts` | player, door and indexed mesh composition codecs, and who may set one |
 | `canvas-frame.test.ts` | the framed panel codecs, a canvas's looks, defaults, permissions, quarter-turns, migrations |
-| `picture.test.ts` | the picture map and the two types that show it: tabs, scale, disabled and staging images, categories, recipes and notices, canvases and props |
-| `label.test.ts` | labels: permissions, lettering settings, the name one reads as, text length |
+| `picture.test.ts` | the picture map and the two types that show it: tabs, disabled and staging images, categories, recipes and notices, canvases and props |
+| `label.test.ts` | labels: permissions, lettering settings, a room full of the longest text |
 | `texture-atlas.test.ts` | atlas allocation and entries, layout on a quad, cut-out pictures, label lettering, the label font |
-| `voxel-texture-pack.test.ts` | the procedural voxel textures, the atlases the builder writes, what a build redoes, the shipped packs |
+| `voxel-texture-pack.test.ts` | the atlases the builder writes, and the shipped packs |
 | `tin-look.test.ts` | the tin's look worked out without the GPU, which a pet's picture is painted by |
 | `instanced-mesh-capacity.test.ts` | the generated mesh capacity table matching current code, and a full room fitting it |
-| `lighting.test.ts` | light propagation a block at a time: occlusion, falloff, direction, accumulation, smoothing, thin walls |
-| `particle.test.ts` | particles and animated sprites without a GPU: the ring allocator, sprite slots, waveforms, effect definitions, the events that trigger effects, emitters |
+| `lighting.test.ts` | light propagation a block at a time: occlusion, falloff, direction, accumulation, lamps moved and taken away |
+| `particle.test.ts` | particles without a GPU: the ring allocator, parameter rows, effect definitions, the events that trigger effects |
 | `audio.test.ts` | sound (see [audio.md](../../audio/audio.md)) without a browser: the bundle builder, the game's own sounds, positioned sounds, voices, the manager |
 | `audio-trigger.test.ts` | which event sounds as what (see [audio.md](../../audio/audio.md#what-sounds)) |
 | `pet-voice.test.ts` | a pet's voice (see [audio.md](../../audio/audio.md)), with the audio stood in for |
-| `room-prefs.test.ts` | room prefs encoding and defaults, the light and atmosphere palettes, colors carried over from older ones |
+| `room-prefs.test.ts` | room prefs encoding and defaults, and what older versions stored carried over |
 | `room-lighting-edit.test.ts` | client lighting edits and the pending-save rule |
 | `range-input.test.ts` | typed slider values |
-| `shortcut-keys.test.ts` | which key press goes to which control, the open panels that keep a key from the tools beneath, and a run of quick Escapes heard as one |
+| `shortcut-keys.test.ts` | which key press goes to which control, and the open panels that keep a key from the tools beneath |
 | `chat-focus.test.ts` | the chat's field keeping the keyboard where the main pointer is a mouse or trackpad, the button it offers without it, and what each Escape ends |
 | `chat-voice.test.ts` | voice mode in the chat (see [chat.md](../../gameplay/chat.md#messages)), with a stand-in for the browser's recognizer |
 | `undo-redo.test.ts` | the user's edits and selections undone and redone (see [game_mode.md](../../gameplay/game_mode.md#undo-and-redo)) |

@@ -256,7 +256,7 @@ changes, hear it (step 3).
   - An idea from a writing is a whole entry, as in the knowledge (title, kind, the link, the idea),
     retold as the writing has it, satire as satire. A writing may be in the knowledge and a topic too:
     the topic puts one more idea of it on a helper's mind for a talk.
-  - No entry appears twice across the lists (a test checks).
+  - No entry appears twice across the lists.
 - **The pets' fixed lines** follow their own rules (see "The pets" above): plain and true likewise,
   and far shorter. Nothing is claimed to have happened in the
   game that didn't ("someone built a castle today"), and no visitor is described.

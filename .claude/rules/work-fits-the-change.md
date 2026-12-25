@@ -45,7 +45,7 @@ Each once, when the change is whole. While it is being written, only the test fi
 | What the change touches | Its checks |
 |---|---|
 | Code under `robot-rooms/src/` | `npm run test:change` in `robot-rooms/`: the type-checks of the client, the server and the tests, then the whole integration suite, in one short report |
-| A test it added or rewrote | `npm run test:change -- <its file>` where no source changed; and the tweak check and the repeat check of those tests, by name (see [`tests-and-constants.md`](tests-and-constants.md) and [`tests-and-luck.md`](tests-and-luck.md)) |
+| A test it added or rewrote | `npm run test:change -- <its file>` where no source changed; the tweak check only where the test goes by a number from `src/` (see [`tests-and-constants.md`](tests-and-constants.md)), and the repeat check only where it draws at random, waits, or has things under way at once (see [`tests-and-luck.md`](tests-and-luck.md)), each by the test's name |
 | What a person sees and no test can tell (a layout, a look, a motion) | also one look at it in the running game, in the states the change touches |
 | What a helper or a pet is told through the model | also their sampler, on the questions the change is about |
 | The game's sounds | also the listing of obsolete audio files (see [`audio-files.md`](audio-files.md)) |
@@ -72,7 +72,7 @@ Each once, when the change is whole. While it is being written, only the test fi
   or overlay), a rig built anew where one that exists would show it.
 - **More replies from the model** than the few the change is about: each is paid for.
 - **Agents or workflows** to check, review or verify a change.
-- **Tests of what no rule of the game decides** (see the next section).
+- **More tests, or finer ones,** than [`tests-stay-small.md`](tests-stay-small.md) gives a change.
 
 His word widens any of this ("thoroughly", "make sure that", a check a plan names). So does a change whose
 mistake a later commit cannot take back: a stored format or its migration, a write to the live server or
@@ -81,13 +81,9 @@ hand-over says what was added.
 
 ## The tests a change gets
 
-- **One for each thing the change makes the game do, or stop doing**, that a later change could break
-  unnoticed. A fix gets the test that fails without it.
-- **One a rule, not one an input**: the inputs go in a table or a property.
-- **An older test of the changed behavior is rewritten or removed**, never kept beside a new one.
-- **None** for a wording no code reads, a color, a size or an order on the screen (a look is checked by
-  looking), for what the type-checker already holds, for what a test already covers, or for a setting's
-  value.
+None for most small ones, one for a fix, two to five for a feature, each short, and none tuned until it passes:
+[`tests-stay-small.md`](tests-stay-small.md) says what gets a test and what does not. An older test of the changed behavior
+is rewritten or removed, never kept beside a new one.
 
 ## The docs a change gets
 

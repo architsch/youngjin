@@ -1,8 +1,6 @@
 /**
- * Integration tests: what the game's page tells search engines the game is, as structured data in its head — to a crawler
- * and to a browser, at the front door and at a room's address, among what the public site's page alone carries — and that
- * the site's own page of the game says the same of it; and the key the server answers with when a search engine checks a
- * ping for the game's address (IndexNow), the site's own. The server's own pages, on a loopback port.
+ * What the game's page tells search engines the game is, as structured data in its head, and the site's own page of
+ * the game with it. The server's own pages, on a loopback port.
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
 import fs from "fs";

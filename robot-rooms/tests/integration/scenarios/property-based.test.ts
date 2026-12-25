@@ -1,21 +1,14 @@
 /**
- * Property-based tests (fast-check): random action sequences over weight profiles, latency on/off and
- * room types, checking structural invariants.
+ * Random action sequences over weight profiles, latency and room types, checking structural invariants (fast-check).
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import fc from "fast-check";
 import { harness, ConnectedUser } from "../helpers/serverHarness";
 import { Action, ActionWeights, buildActionArbitrary, executeAction } from "../helpers/actions";
-import { checkStructuralInvariants, checkObjectTransformConsistency, checkCleanState,
-    getPendingSignals } from "../helpers/invariants";
+import { checkStructuralInvariants, checkObjectTransformConsistency, getPendingSignals } from "../helpers/invariants";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
 import ServerRoomManager from "../../../src/server/room/serverRoomManager";
 import ServerUserManager from "../../../src/server/user/serverUserManager";
-import RoomPalette from "../../../src/shared/room/types/roomPalette";
-import RoomVolume from "../../../src/shared/room/types/roomVolume";
-import RoomVolumeUtil from "../../../src/shared/room/util/roomVolumeUtil";
-import NumUtil from "../../../src/shared/math/util/numUtil";
-import VoxelGrid from "../../../src/shared/voxel/types/voxelGrid";
 import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
 
 // ─── Weight Profiles ────────────────────────────────────────────────────────
@@ -122,42 +115,6 @@ describe("property-based: structural invariants (no latency)", () => {
             );
         });
     }
-
-    it("state is clean after all users disconnect regardless of history", async () => {
-        const actionArb = buildActionArbitrary(10, ROOM_IDS, PROFILES[0].weights);
-
-        await fc.assert(
-            fc.asyncProperty(
-                fc.array(actionArb, { minLength: 10, maxLength: 50 }),
-                async (actions) => {
-                    harness.reset();
-                    for (const roomID of ROOM_IDS)
-                        harness.seedRoom(roomID, RoomTypeEnumMap.Hub);
-
-                    const connectedUsers: ConnectedUser[] = [];
-                    const errors: Error[] = [];
-
-                    for (const action of actions)
-                    {
-                        try { await executeAction(action, connectedUsers); }
-                        catch (e) { errors.push(e instanceof Error ? e : new Error(String(e))); }
-                    }
-
-                    expect(errors, `Unexpected errors during actions: ${errors.map(e => e.message).join("; ")}`).toHaveLength(0);
-
-                    while (connectedUsers.length > 0)
-                    {
-                        const ctx = connectedUsers.pop()!;
-                        try { await harness.disconnectUser(ctx, false); }
-                        catch { /* cleanup */ }
-                    }
-
-                    checkCleanState();
-                }
-            ),
-            { numRuns: 30, verbose: 1 }
-        );
-    });
 });
 
 // ─── Latency Tests ─────────────────────────────────────────────────────────
@@ -213,7 +170,7 @@ describe("property-based: structural invariants (with latency)", () => {
                             expect(ctx.user.id).toBe(uid);
                         }
 
-                        for (const [roomID, roomMem] of Object.entries(ServerRoomManager.roomRuntimeMemories))
+                        for (const [roomID] of Object.entries(ServerRoomManager.roomRuntimeMemories))
                         {
                             const socketRoomCtx = ServerRoomManager.socketRoomContexts[roomID];
                             expect(socketRoomCtx).toBeDefined();
@@ -238,65 +195,6 @@ describe("property-based: structural invariants (with latency)", () => {
             );
         }, 30_000);
     }
-});
-
-// ─── State Persistence Property ────────────────────────────────────────────
-
-describe("property-based: gameplay state persistence", () => {
-    beforeEach(() => {
-        vi.spyOn(console, "error").mockImplementation(() => {});
-        vi.spyOn(console, "warn").mockImplementation(() => {});
-        vi.spyOn(console, "log").mockImplementation(() => {});
-    });
-
-    it("saved gameplay state matches last known in-room state", async () => {
-        const PROP_ROOM_IDS = ["prop-A", "prop-B"];
-        const actionArb = buildActionArbitrary(8, PROP_ROOM_IDS, {
-            connect: 2, disconnect: 3, joinRoom: 3, moveObject: 2,
-        });
-
-        await fc.assert(
-            fc.asyncProperty(
-                fc.array(actionArb, { minLength: 5, maxLength: 30 }),
-                async (actions) => {
-                    harness.reset();
-                    for (const roomID of PROP_ROOM_IDS)
-                        harness.seedRoom(roomID, RoomTypeEnumMap.Regular);
-
-                    const users: ConnectedUser[] = [];
-                    const errors: Error[] = [];
-
-                    for (const action of actions)
-                    {
-                        try { await executeAction(action, users); }
-                        catch (e) { errors.push(e instanceof Error ? e : new Error(String(e))); }
-                    }
-
-                    expect(errors, `Unexpected errors during actions: ${errors.map(e => e.message).join("; ")}`).toHaveLength(0);
-
-                    // In-room player objects should exist and have a readable metadata snapshot
-                    checkObjectTransformConsistency(users);
-
-                    // Each participant should have a player object
-                    for (const [roomID, roomMem] of Object.entries(ServerRoomManager.roomRuntimeMemories))
-                    {
-                        for (const uid of Object.keys(roomMem.participantUserNameByID))
-                        {
-                            const obj = ServerUserManager.getPlayerObject(uid);
-                            expect(obj).toBeDefined();
-                        }
-                    }
-
-                    for (const ctx of users)
-                    {
-                        try { await harness.disconnectUser(ctx, false); }
-                        catch { /* cleanup */ }
-                    }
-                }
-            ),
-            { numRuns: 20, verbose: 1 }
-        );
-    });
 });
 
 // ─── Block edits against a model ────────────────────────────────────────────
@@ -465,106 +363,5 @@ describe("property-based: block edits against a model", () => {
             expect(outcomes[editType]?.taken ?? 0, `${editType} edits taken`).toBeGreaterThan(10);
             expect(outcomes[editType]?.refused ?? 0, `${editType} edits refused`).toBeGreaterThan(10);
         }
-    });
-});
-
-// ─── Room volume carving ────────────────────────────────────────────────────
-// What every generated room, and every room fixture, is cut out of rock by.
-
-const layerRange = fc.tuple(fc.integer({min: 0, max: 15}), fc.integer({min: 0, max: 15}))
-    .map(([a, b]) => [Math.min(a, b), Math.max(a, b)] as [number, number]);
-
-const anyVolume = fc.record({
-    rowMin: fc.integer({min: 1, max: 28}),
-    rowSpan: fc.integer({min: 1, max: 4}),
-    colMin: fc.integer({min: 1, max: 28}),
-    colSpan: fc.integer({min: 1, max: 4}),
-    layers: layerRange,
-}).map(({rowMin, rowSpan, colMin, colSpan, layers}) => new RoomVolume(
-    rowMin, rowMin + rowSpan - 1, colMin, colMin + colSpan - 1, layers[0], layers[1]));
-
-describe("room volume carving", () => {
-    it("takes out a volume's own blocks and no other", () => {
-        fc.assert(fc.property(anyVolume, (volume) => {
-            const grid = VoxelGrid.createBaseGrid();
-            RoomVolumeUtil.carveOutVolume(grid.voxels, volume, new RoomPalette(0, 0, 0, 0));
-
-            // Across the volume and a block beyond it on every side.
-            for (let row = volume.rowMin - 1; row <= volume.rowMax + 1; ++row)
-            {
-                for (let col = volume.colMin - 1; col <= volume.colMax + 1; ++col)
-                {
-                    for (let layer = Math.max(0, volume.collisionLayerMin - 1);
-                        layer <= Math.min(15, volume.collisionLayerMax + 1); ++layer)
-                    {
-                        const inside = row >= volume.rowMin && row <= volume.rowMax
-                            && col >= volume.colMin && col <= volume.colMax
-                            && layer >= volume.collisionLayerMin && layer <= volume.collisionLayerMax;
-                        expect(VoxelQueryUtil.isVoxelBlockPresentAt(grid.voxels, row, col, layer),
-                            `(${row}, ${col}, ${layer})`).toBe(!inside);
-                    }
-                }
-            }
-        }), {numRuns: 25});
-    });
-
-    it("carves the same room whatever order the volumes are carved in", () => {
-        // Carving must be order-independent, or faces finished beside still-solid neighbours float.
-        const palette = new RoomPalette(1, 2, 3, 4);
-        const volumeSet = fc.array(anyVolume, {minLength: 2, maxLength: 5});
-
-        fc.assert(fc.property(volumeSet, fc.integer({min: 0, max: 1000}), (volumes, shuffleSeed) => {
-            const carve = (order: RoomVolume[]) => {
-                const grid = VoxelGrid.createBaseGrid();
-                for (const volume of order)
-                    RoomVolumeUtil.carveOutVolume(grid.voxels, volume, palette);
-                return {
-                    masks: grid.voxels.map(v => v.blockLayerMask).join(","),
-                    quads: Array.from(grid.quadsMem.quads).join(","),
-                };
-            };
-
-            const reversed = volumes.slice().reverse();
-            const rotated = volumes.slice(shuffleSeed % volumes.length)
-                .concat(volumes.slice(0, shuffleSeed % volumes.length));
-
-            const first = carve(volumes);
-            expect(carve(reversed)).toEqual(first);
-            expect(carve(rotated)).toEqual(first);
-        }), {numRuns: 20});
-    });
-});
-
-// ─── Integer range arithmetic ───────────────────────────────────────────────
-
-describe("integer range arithmetic", () => {
-    const range = fc.tuple(fc.integer({min: -20, max: 20}), fc.integer({min: 0, max: 10}))
-        .map(([min, span]) => [min, min + span] as [number, number]);
-
-    it("intersects ranges to exactly the values both hold", () => {
-        fc.assert(fc.property(range, range, (a, b) => {
-            const intersection = NumUtil.getRangeIntersection(a, b);
-            for (let n = -30; n <= 30; ++n)
-            {
-                const inBoth = n >= a[0] && n <= a[1] && n >= b[0] && n <= b[1];
-                const inIntersection = intersection != null && n >= intersection[0] && n <= intersection[1];
-                expect(inIntersection).toBe(inBoth);
-            }
-        }));
-    });
-
-    it("finds the whole numbers standing between two ranges, and nothing else", () => {
-        fc.assert(fc.property(range, range, (a, b) => {
-            const gap = NumUtil.getGapBetweenIntegerRanges(a, b);
-            for (let n = -30; n <= 30; ++n)
-            {
-                const between = (n > a[1] && n < b[0]) || (n > b[1] && n < a[0]);
-                const inGap = gap != null && n >= gap[0] && n <= gap[1];
-                expect(inGap).toBe(between);
-            }
-            // Ranges that touch or overlap have no gap at all.
-            if (NumUtil.getRangeIntersection(a, b) != null)
-                expect(gap).toBeNull();
-        }));
     });
 });

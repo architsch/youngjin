@@ -3,11 +3,9 @@ import AudioPhrasePart from "./audioPhrasePart";
 
 // How long a sound cut short fades out over, so that stopping it never clicks.
 export const AUDIO_STOP_FADE_SECONDS = 0.05;
-// How quickly a sound follows a change of its volume.
-export const AUDIO_VOLUME_SMOOTHING_SECONDS = 0.02;
 
 // A sound AudioManager plays: a clip once, a clip over and over, several clips one after another in an endless
-// shuffled order, or a phrase of clips. Its owner keeps it to change or stop it. Until AudioManager starts it, it only
+// shuffled order, or a phrase of clips. Its owner keeps it to stop it. Until AudioManager starts it, it only
 // remembers what it is told.
 export default class AudioVoice
 {
@@ -39,13 +37,6 @@ export default class AudioVoice
     isEnded(): boolean
     {
         return this.stopped || this.finished;
-    }
-
-    setVolume(volume: number): void
-    {
-        this.volume = volume;
-        if (this.output != undefined && !this.stopped)
-            this.output.gain.setTargetAtTime(volume, this.context!.currentTime, AUDIO_VOLUME_SMOOTHING_SECONDS);
     }
 
     stop(fadeSeconds: number = AUDIO_STOP_FADE_SECONDS): void

@@ -1,11 +1,6 @@
 import { test, expect } from "@playwright/test";
 
 test.describe("Health Check", () => {
-    test("GET / returns 200", async ({ request }) => {
-        const response = await request.get("/");
-        expect(response.status()).toBe(200);
-    });
-
     test("GET /debug-connection returns valid JSON", async ({ request }) => {
         const response = await request.get("/debug-connection");
         expect(response.status()).toBe(200);

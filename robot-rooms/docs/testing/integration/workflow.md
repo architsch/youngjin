@@ -15,7 +15,7 @@
 
 - Arguments after `--` go to vitest (`npm run test:integration -- <file> -t "<name>"`), and `test:change` takes the same: it then runs the type-checks and those tests only. `npm run test:change -- --types` runs the type-checks alone.
 - `test:change` prints a line for the type-checks and one for the tests, then each failure with its message. A name that matches no test fails it. Each one's whole output stays under `temp/check-change/`.
-- How much a change is checked, and what is run only when asked: `.claude/rules/work-fits-the-change.md`.
+- How much a change is checked, and what is run only when asked: `.claude/rules/work-fits-the-change.md`. Which tests it adds: `.claude/rules/tests-stay-small.md`.
 
 ## The Tweak Check
 No test may fail only because a constant under `src/` took another value (the rule, and how a test is written to keep it: `.claude/rules/tests-and-constants.md`). `dev/scripts/tweakCheck/tweakCheck.js` checks it:
@@ -25,12 +25,12 @@ No test may fail only because a constant under `src/` took another value (the ru
 
 | Command | Purpose |
 |---|---|
-| `npm run test:tweaks -- --tests lamp,fan` | only these test files: what every new or changed test is run through |
-| `npm run test:tweaks -- --tests pet -t "leash"` | only the tests of those files whose names match |
+| `npm run test:tweaks -- --tests pet -t "leash"` | only the tests of those files whose names match: what a new or changed test that goes by a constant is run through |
+| `npm run test:tweaks -- --tests lamp,fan` | only these test files |
 | `npm run test:tweaks -- --src lampLightUtil --name MAX_LAMP_RANGE` | only these `src/` files' constants, or only the named ones |
 | `npm run test:tweaks` | every test file: minutes while nothing fails, far longer while much does |
 | `npm run test:tweaks -- --limits` | re-runs the listed limits, to find those no test fails for any more |
-| `npm run test:tweaks -- --debts` | re-runs the tests still owed a rewrite with nothing excused, and takes off the list each that no longer fails |
+| `npm run test:tweaks -- --debts` | re-runs the tests still owed a rewrite with nothing excused, and takes off the list each that no longer fails or is gone |
 
 - `--factor` (1.5 by default) is how far a value goes, up and down; whole numbers stay whole, and zero stays zero.
 - `--mixed` (2) is the number of rounds in which each constant goes its own way: two settings a test compares pass while both grow, and fail once one shrinks. `--each` tries every constant alone against the whole file instead (thorough, very slow), and `--coarse` stops at the constant, with no second run to confirm a failure and no try of its numbers one by one (a first look at a file where much fails).
@@ -45,7 +45,7 @@ No test may pass in one run and fail in the next with nothing changed (the rule,
 
 | Command | Purpose |
 |---|---|
-| `npm run test:repeat -- --tests pet -t "leash"` | the tests of those files whose names match: what every new or changed test is run through |
+| `npm run test:repeat -- --tests pet -t "leash"` | the tests of those files whose names match: what a new or changed test that draws at random, waits, or has things under way at once is run through |
 | `npm run test:repeat -- --tests lamp` | a whole file, where it is quick |
 
 - `--times` (1000 by default) is how many runs, shared among as many processes as run at once, each repeating the test with its hooks around every run. A test that fails 1 run in a third of that many is caught 19 times out of 20, a rarer one less often.

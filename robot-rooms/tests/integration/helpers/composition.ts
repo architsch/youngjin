@@ -4,10 +4,7 @@
  * (doors, canvases, labels) as those objects store and decode them.
  */
 import PlayerObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/playerObjectTypeConfig";
-import DoorObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/doorObjectTypeConfig";
 import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfigMap";
-import AddObjectSignal from "../../../src/shared/object/types/addObjectSignal";
-import ObjectTransform from "../../../src/shared/object/types/objectTransform";
 import { getRandomFreeComposition, PlayerCompositionCodec } from "../../../src/shared/graphics/mesh/composition/types/compositionCodec/playerCompositionCodec";
 import { DoorCompositionCodec } from "../../../src/shared/graphics/mesh/composition/types/compositionCodec/doorCompositionCodec";
 import { InstancedMeshCompositionCodecTypeEnumMap } from "../../../src/shared/graphics/mesh/composition/types/instancedMeshCompositionCodecType";
@@ -50,8 +47,6 @@ export function decodePlayerComposition(str: string):
     return {params, parts};
 }
 
-const doorComposerConfig = DoorObjectTypeConfig.components.spawnedByAny!.instancedMeshComposer!;
-
 /** The two-character prefix a door's finish starts with inside each of its pre-encoded looks. */
 export function doorCodecPrefix(): string
 {
@@ -66,16 +61,6 @@ export function decodeDoorComposition(str: string):
     const parts: InstancedMeshCompositionPart[] = [];
     DoorCompositionCodec.decode(str, UNIT_VEC3, params, parts);
     return {params, parts};
-}
-
-/** The composition a door falls back on when it carries no metadata of its own. */
-export function generateDefaultDoorComposition(roomID: string, objectId: string):
-    {params: InstancedMeshCompositionParams, parts: InstancedMeshCompositionPart[]}
-{
-    return doorComposerConfig.generateDefaultParts(
-        new AddObjectSignal(roomID, "", "",
-            ObjectTypeConfigMap.getIndexByType("Door"), objectId,
-            new ObjectTransform({x: 0, y: 0, z: 0}, {x: 0, y: 0, z: -1}, {...UNIT_VEC3})));
 }
 
 /**

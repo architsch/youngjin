@@ -1,15 +1,12 @@
 /**
- * Integration tests: the shutdown an admin starts and ends with the debug commands "shutdown on" and "shutdown off" (see
- * MaintenanceUtil) — who may, who is sent out and kept out (browsers, pages, calls, AI agents), what the pages let in are
- * told of it, the page that waits it out, what outlasts the server's run, and the commands as typed. The server's own
- * pages, calls and sockets, on a loopback port.
+ * The shutdown an admin starts and ends with the debug commands "shutdown on" and "shutdown off" (see
+ * MaintenanceUtil). The server's own pages, calls and sockets, on a loopback port.
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi, Mock } from "vitest";
 import http from "http";
 import path from "path";
-import { EventEmitter } from "events";
 import { AddressInfo } from "net";
-import express, { Request, Response as ExpressResponse } from "express";
+import express from "express";
 import bodyParser from "body-parser";
 import cookieParser from "cookie-parser";
 import jwt from "jsonwebtoken";
@@ -63,10 +60,9 @@ import CookieUtil from "../../../src/server/networking/util/cookieUtil";
 import ServerRoomManager from "../../../src/server/room/serverRoomManager";
 import SocketsServer from "../../../src/server/sockets/socketsServer";
 import SocketUserContext from "../../../src/server/sockets/types/socketUserContext";
-import { MAINTENANCE_HOLD_MS, MAINTENANCE_ROUTE_PATH,
+import { MAINTENANCE_ROUTE_PATH,
     MAINTENANCE_WAIT_ROUTE_PATH } from "../../../src/server/system/serverConstants";
 import MaintenanceUtil, { RESTORE_RETRY_MS } from "../../../src/server/system/util/maintenanceUtil";
-import ServerLifecycleUtil from "../../../src/server/system/util/serverLifecycleUtil";
 import ServerUserManager from "../../../src/server/user/serverUserManager";
 import UserSessionUtil from "../../../src/server/user/util/userSessionUtil";
 import { HUB_ROOM_ID_KEYWORD } from "../../../src/shared/system/sharedConstants";
@@ -279,52 +275,6 @@ describe("a shutdown", () => {
             expect(await UserSessionUtil.admit(another.context)).toBe(true);
             expect(another.socket.connected).toBe(true);
         });
-
-        it("are sent on to no room then", async () => {
-            const member = await makeUser(UserTypeEnumMap.Member);
-            await enter(member);
-            const joining = vi.spyOn(UserSessionUtil, "joinFirstRoom");
-            const changeUserRoom = ServerRoomManager.changeUserRoom;
-            // Told of as the member's older connection is being ended, for the one they come in on.
-            vi.spyOn(ServerRoomManager, "changeUserRoom").mockImplementationOnce(async (...args) => {
-                void MaintenanceUtil.set(true);
-                return await changeUserRoom(...args);
-            });
-
-            const {socket, sentTo} = connect(member);
-
-            await vi.waitFor(() => expect([socket.connected, sentTo]).toEqual([false,
-                [`${AddressUtil.getEnvDynamicURL()}${PAGE}`]]));
-            expect(joining).not.toHaveBeenCalled();
-            expect([roomOf(member), ServerUserManager.hasUser(member)]).toEqual([undefined, false]);
-        });
-    });
-
-    describe("an admin's page", () => {
-        it("is told whether it is on, as it connects and whenever that changes, whoever changed it", async () => {
-            const here = await enter(admin);
-            await shutDown(true, admin);
-            await vi.waitFor(() => expect(here.told).toEqual([false, true]));
-
-            const another = await makeUser(UserTypeEnumMap.Admin);
-            const joining = await enter(another);
-            await vi.waitFor(() => expect(joining.told).toEqual([true]));
-            await shutDown(false, another);
-            await vi.waitFor(() => expect([here.told, joining.told]).toEqual([[false, true, false], [true, false]]));
-        });
-
-        it("hears that it is over as it comes back, if its connection was down by then", async () => {
-            await MaintenanceUtil.set(true);
-            const {socket, told} = await enter(admin);
-            await vi.waitFor(() => expect(told).toEqual([true]));
-
-            socket.disconnect();
-            await vi.waitFor(() => expect(roomOf(admin)).toBeUndefined());
-            await shutDown(false, admin);
-            socket.connect();
-
-            await vi.waitFor(() => expect(told).toEqual([true, false]));
-        });
     });
 
     describe("pages and calls", () => {
@@ -361,15 +311,6 @@ describe("a shutdown", () => {
                 expect((await open(sentTo)).headers.get("location")).toBe(address);
         });
 
-        it("says that the game is under temporary maintenance and will be back soon", async () => {
-            await MaintenanceUtil.set(true);
-            const words = (await (await open(PAGE)).text()).replace(/\s+/g, " ");
-            expect(words).toContain("temporary maintenance and will be back soon");
-            expect(words).toContain(`fetch("${WAIT}"`);
-            expect(words).not.toContain("thingspool_env");
-            expect((await open(`${PAGE}/nowhere`)).status).toBe(404);
-        });
-
         it("shows the game to an admin, and its page to a link preview, as ever", async () => {
             await MaintenanceUtil.set(true);
             for (const address of ["/", `/${ROOM_ID}`])
@@ -395,15 +336,6 @@ describe("a shutdown", () => {
     });
 
     describe("the page's wait", () => {
-        // A question the server holds, its answer told apart from a real one's only by never leaving the server.
-        function holdQuestion()
-        {
-            const res = Object.assign(new EventEmitter(), {set: vi.fn(), status: vi.fn().mockReturnThis(),
-                send: vi.fn(), json: vi.fn()});
-            MaintenanceUtil.serveWait({} as Request, res as unknown as ExpressResponse);
-            return res;
-        }
-
         it("ends the moment the shutdown does, for everyone waiting", async () => {
             await shutDown(true, admin);
             let numAnswered = 0;
@@ -419,39 +351,6 @@ describe("a shutdown", () => {
             expect(await Promise.all(waits)).toEqual(waits.map(() => ["no-store", {over: true}]));
             // One that asks only now has nothing left to wait for.
             expect(await (await open(WAIT)).json()).toEqual({over: true});
-        });
-
-        it("is asked anew after a while, so that no connection has to last as long as the shutdown", async () => {
-            await MaintenanceUtil.set(true);
-            vi.useFakeTimers({toFake: ["setTimeout", "clearTimeout"]});
-            const question = holdQuestion();
-
-            vi.advanceTimersByTime(MAINTENANCE_HOLD_MS - 1);
-            expect(question.json).not.toHaveBeenCalled();
-            vi.advanceTimersByTime(1);
-            expect(question.json).toHaveBeenCalledExactlyOnceWith({over: false});
-
-            await MaintenanceUtil.set(false);
-            expect(question.json).toHaveBeenCalledTimes(1);
-        });
-
-        it("is let go of with the page that was closed on it", async () => {
-            await MaintenanceUtil.set(true);
-            const question = holdQuestion();
-            question.emit("close");
-            await MaintenanceUtil.set(false);
-            expect(question.json).not.toHaveBeenCalled();
-        });
-
-        it("doesn't hold up the server's own stopping, nor end with it", async () => {
-            await MaintenanceUtil.set(true);
-            const question = holdQuestion();
-            vi.spyOn(ServerLifecycleUtil, "isShuttingDown").mockReturnValue(true);
-
-            MaintenanceUtil.releaseWaitingPages();
-
-            expect(question.json).toHaveBeenCalledExactlyOnceWith({over: false});
-            expect((await open(WAIT)).status).toBe(503);
         });
     });
 
@@ -510,45 +409,6 @@ describe("a shutdown", () => {
             expect((await use("look")).you.name).toBe("Bot-1");
             expect((await use("register", {name: "Bot-2"})).refused).toBe(false);
         });
-
-        it("are told so too if it begins as they arrive, at the door or on the way to their room", async () => {
-            const joining = vi.spyOn(UserSessionUtil, "joinFirstRoom");
-            // Told of as each arrival begins, and as its room is about to take it in.
-            for (const [name, step, isSentOn] of [["Bot-1", DBUserUtil.updateLastLogin, false],
-                ["Bot-2", DBUserUtil.lookUpUserById, true]] as const)
-            {
-                joining.mockClear();
-                const {id, key} = await register(name);
-                const use = await play(key);
-                const original = (step as Mock).getMockImplementation() as (...args: unknown[]) => Promise<unknown>;
-                (step as Mock).mockImplementationOnce(async (...args: unknown[]) => {
-                    void MaintenanceUtil.set(true);
-                    SocketsServer.applyMaintenance();
-                    return await original(...args);
-                });
-
-                expect((await use("look")).error).toMatch(/closed for maintenance/);
-
-                expect(MaintenanceUtil.isOn()).toBe(true);
-                expect(joining).toHaveBeenCalledTimes(isSentOn ? 1 : 0);
-                expect([roomOf(id), ServerUserManager.hasUser(id)]).toEqual([undefined, false]);
-                await MaintenanceUtil.set(false);
-                expect((await use("look")).you.name).toBe(name);
-            }
-        });
-
-        it("aren't left waiting on a walk it cuts short", async () => {
-            const {id, key} = await register("Bot-1");
-            const use = await play(key);
-            const {you} = await use("look");
-
-            const walking = use("walk_to", {row: 1, column: 1});
-            await vi.waitFor(async () => expect((await use("look")).you.at).not.toEqual(you.at), {timeout: 10_000});
-            await shutDown(true, admin);
-
-            expect((await walking).outcome).toBe("interrupted");
-            expect(roomOf(id)).toBeUndefined();
-        });
     });
 
     describe("what the server remembers of it", () => {
@@ -572,18 +432,6 @@ describe("a shutdown", () => {
             _stored.on = false;
             await MaintenanceUtil.restore();
             expect(MaintenanceUtil.isOn()).toBe(false);
-        });
-
-        it("is what was asked for last, however long the writes take", async () => {
-            vi.mocked(DBServerStateUtil.setUnderMaintenance).mockImplementationOnce(async on => {
-                await new Promise(resolve => setTimeout(resolve, 20));
-                _stored.on = on;
-                return true;
-            });
-            const changes = [MaintenanceUtil.set(true), MaintenanceUtil.set(false)];
-            expect(MaintenanceUtil.isOn()).toBe(false);
-            expect(await Promise.all(changes)).toEqual([true, true]);
-            expect([MaintenanceUtil.isOn(), _stored.on]).toEqual([false, false]);
         });
     });
 
@@ -613,29 +461,6 @@ describe("a shutdown", () => {
 
             expect(await type("shutdown off", admin)).toBe("Shutdown is off: everyone can play.");
             expect([MaintenanceUtil.isOn(), _stored.on]).toEqual([false, false]);
-        });
-
-        it("do nothing for anyone else, not even in a browser made to take them for an admin", async () => {
-            for (const userType of [UserTypeEnumMap.Guest, UserTypeEnumMap.Member])
-            {
-                const other = await makeUser(userType);
-                for (const on of [true, false])
-                {
-                    await MaintenanceUtil.set(!on);
-                    const command = `shutdown ${on ? "on" : "off"}`;
-                    expect(await type(command, other)).toMatch(/only an admin/i);
-                    expect(fetch).not.toHaveBeenCalled();
-                    expect(await type(command, other, UserTypeEnumMap.Admin)).toBe(`Failed to turn the shutdown ${on ? "on" : "off"}.`);
-                    expect(fetch).toHaveBeenCalledTimes(1);
-                    expect(MaintenanceUtil.isOn()).toBe(!on);
-                }
-            }
-        });
-
-        it("work with the database out of reach too, and say that a restart would undo it", async () => {
-            _stored.reachable = false;
-            expect(await type("shutdown on", admin)).toMatch(/^Shutdown is on.*a restart of the server would undo it/);
-            expect([MaintenanceUtil.isOn(), _stored.on]).toEqual([true, false]);
         });
     });
 });

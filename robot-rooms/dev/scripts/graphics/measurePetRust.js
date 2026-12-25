@@ -2,7 +2,7 @@
 // tin's rust over the pet's tin parts (its labels aside) as it is drawn by default, with the game's own baked noise, and
 // prints the age at each of a pet's steps of rust that rusts that step's share of it: RUST_AGES in PetCompositionUtil.
 // The game draws from that table alone, so nothing changed here shows until the line this prints is copied there; it
-// says when the two differ, and so does a test.
+// says when the two differ, and nothing else does.
 // Run it again after changing the tin's rust, the steps, a pet's parts or the width it is drawn at:
 //
 //   node dev/scripts/graphics/measurePetRust.js [--curve]

@@ -48,7 +48,8 @@ Paths here are from `robot-rooms/`, where the game's commands run too, but for `
      software gets one.
 5. **`server.json`**, the endpoint's entry in the MCP Registry, whose description and header description
    stay true (Glama copies them), and the section for AI agents in the game's `README.md`.
-6. **`docs/networking/agents.md`**, and **tests** in `tests/integration/scenarios/agent.test.ts`.
+6. **`docs/networking/agents.md`**, where a line of it is now untrue, and a **test** in
+   `tests/integration/scenarios/agent.test.ts` where [`tests-stay-small.md`](tests-stay-small.md) gives the change one.
 
 Find every line that names the feature, by its new words and its old ones, in `INSTRUCTIONS`, the tools'
 descriptions and the manual, not only where the feature now fits (the sweep in

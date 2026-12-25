@@ -1,7 +1,6 @@
 /**
- * Integration tests: which requests for the game's page make an account, a guest counted as an arrival under its tag
- * (see @docs/devOps/analytics.md). A browser's GET does. A HEAD doesn't, from a browser either (link checkers send
- * them, some from their own visitors' browsers), and is answered as the page is.
+ * Which requests for the game's page make an account, a guest counted as an arrival under its tag (see
+ * @docs/devOps/analytics.md). The server's own pages, on a loopback port.
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
 import http from "http";

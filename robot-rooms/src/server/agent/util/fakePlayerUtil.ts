@@ -1,3 +1,5 @@
+import Vec3 from "../../../shared/math/types/vec3";
+import NumUtil from "../../../shared/math/util/numUtil";
 import Vector3DUtil from "../../../shared/math/util/vector3DUtil";
 import ObjectTypeConfigMap from "../../../shared/object/maps/objectTypeConfigMap";
 import AddObjectSignal from "../../../shared/object/types/addObjectSignal";
@@ -48,9 +50,11 @@ import PlayerLookUtil from "./playerLookUtil";
 export const FAKE_PLAYER_NAMES = ["FakePlayer1", "FakePlayer2", "FakePlayer3"];
 // How far from everyone in the room one is put down at the least as it comes in, in world units.
 export const FAKE_PLAYER_ARRIVAL_GAP = 4;
+// The nearest one walks to anyone real of its own accord, in world units.
+export const FAKE_PLAYER_PERSON_GAP = 5;
 // Seconds one rests between two things it does, and types before it says a line.
-export const FAKE_PLAYER_REST_SECONDS_MIN = 2;
-export const FAKE_PLAYER_REST_SECONDS_MAX = 9;
+export const FAKE_PLAYER_REST_SECONDS_MIN = 10;
+export const FAKE_PLAYER_REST_SECONDS_MAX = 45;
 export const FAKE_PLAYER_TYPING_SECONDS_MIN = 1.5;
 export const FAKE_PLAYER_TYPING_SECONDS_MAX = 4;
 // Seconds it shows itself editing before what it builds appears, and again after.
@@ -100,9 +104,10 @@ export const FAKE_PLAYER_ACTIONS: {name: string, weight: number, act: (fake: Fak
 ];
 
 // A dev server's fake players, for trying what several people at once bring about (see TestEnvUtil): users with no
-// one behind them, present as agents are (see AgentUserContext), who walk about, talk, build and change how they look
-// at random, through the tools an agent plays by, each with pets of its own, which the server plays. They are told
-// apart from people by their names alone, and no helper or pet answers them (see HelperAgentUtil.hear).
+// one behind them, present as agents are (see AgentUserContext), who now and then walk about, talk, build or change how
+// they look, at random, through the tools an agent plays by, each with pets of its own, which the server plays. None
+// walks up to anyone real. They are told apart from people by their names alone, and no helper or pet answers them (see
+// HelperAgentUtil.hear).
 const FakePlayerUtil =
 {
     isFakePlayer: (userID: string): boolean =>
@@ -258,11 +263,15 @@ function step(fake: FakePlayer, elapsedSeconds: number): void
         }
         return;
     }
-    if (fake.busy)
-        return;
-    fake.rest -= elapsedSeconds;
-    if (fake.rest <= 0)
-        void act(fake, pickAction(fake));
+    if (!fake.busy)
+    {
+        fake.rest -= elapsedSeconds;
+        if (fake.rest <= 0)
+            void act(fake, pickAction(fake));
+    }
+    // A walk only just begun too: its body takes no step before this (see SocketsServer).
+    if (isWalkingUpToSomeone(fake))
+        AgentBodyUtil.stop(fake.ctx);
 }
 
 function hasSomeoneReal(roomID: string): boolean
@@ -308,14 +317,15 @@ async function act(fake: FakePlayer, action: (fake: FakePlayer) => Promise<unkno
 
 function wander(fake: FakePlayer): Promise<unknown>
 {
-    const goal = pick(getReach(fake, WANDER_DISTANCE)?.vertices ?? []);
+    // (The first is where it stands.)
+    const goal = pick(getReach(fake, WANDER_DISTANCE)?.vertices.slice(1) ?? []);
     return (goal == undefined) ? Promise.resolve() : during(fake, AgentBodyUtil.walk(fake.ctx, goal));
 }
 
-// Walks up to someone and greets them, or wanders where it is alone.
+// Walks up to another of its own kind and greets it, or wanders where it is the only one.
 async function visit(fake: FakePlayer): Promise<void>
 {
-    const who = pick(getOtherPlayers(fake))?.sourceUserName;
+    const who = pick(getOtherPlayers(fake).filter(player => fakePlayers.has(player.sourceUserID)))?.sourceUserName;
     const greeting = pick(FakePlayerLines.greetings);
     const typingSeconds = drawBetween(FAKE_PLAYER_TYPING_SECONDS_MIN, FAKE_PLAYER_TYPING_SECONDS_MAX);
     if (who == undefined || greeting == undefined)
@@ -509,7 +519,8 @@ function getPictureIds(pictureKind: string): string[]
     return pictureIdsByKind[pictureKind];
 }
 
-// Where it can walk to from where it stands, by a walk no longer than that.
+// Where it can walk to from where it stands, by a walk no longer than that which keeps clear of anyone real: nowhere,
+// beside one.
 function getReach(fake: FakePlayer, maxDistance: number): VoxelReach | undefined
 {
     const room = AgentRoomUtil.getCurrentRoom(fake.ctx);
@@ -519,7 +530,25 @@ function getReach(fake: FakePlayer, maxDistance: number): VoxelReach | undefined
     const voxels = room.voxelGrid.voxels;
     const isOpen = ObjectObstacleUtil.getClearance(room.objectById);
     const start = VoxelPathUtil.findStandingVertexNear(voxels, VoxelPathUtil.feetOf(me.transform.pos), undefined, isOpen);
-    return (start == undefined) ? undefined : VoxelPathUtil.findReach(voxels, start, maxDistance, undefined, isOpen);
+    const people = getPeopleFeet(fake);
+    return (start == undefined) ? undefined : VoxelPathUtil.findReach(voxels, start, maxDistance, vertex =>
+        people.every(feet => getDistance(feet, VoxelPathUtil.toWorld(vertex)) >= FAKE_PLAYER_PERSON_GAP), isOpen);
+}
+
+// Whether what is left of its walk brings it nearer to someone real than it may walk, and than it already is: it goes on
+// away from one who has come up to it.
+function isWalkingUpToSomeone(fake: FakePlayer): boolean
+{
+    const me = AgentRoomUtil.getMyPlayer(fake.ctx);
+    const walk = fake.ctx.motion?.walk;
+    if (me == undefined || walk == undefined)
+        return false;
+    const at = VoxelPathUtil.feetOf(me.transform.pos);
+    const way = [at, ...walk.waypoints.slice(walk.next)];
+    return getPeopleFeet(fake).some(feet => {
+        const nearest = Math.min(...way.slice(1).map((to, i) => getDistanceToLine(feet, way[i], to)));
+        return nearest < FAKE_PLAYER_PERSON_GAP && nearest < getDistance(feet, at);
+    });
 }
 
 // The players it sees in its room, as an agent does: every other but a ghost (see AdminPrefsUtil).
@@ -530,12 +559,23 @@ function getOtherPlayers(fake: FakePlayer): AddObjectSignal[]
         && obj.sourceUserID != fake.ctx.user.id && !AdminPrefsUtil.isGhost(obj));
 }
 
+// Those of them who are real.
+function getPeople(fake: FakePlayer): AddObjectSignal[]
+{
+    return getOtherPlayers(fake).filter(player => !FakePlayerUtil.isFakePlayer(player.sourceUserID));
+}
+
+function getPeopleFeet(fake: FakePlayer): Vec3[]
+{
+    return getPeople(fake).map(person => VoxelPathUtil.feetOf(person.transform.pos));
+}
+
 // The last person to have said something within earshot since it last did anything, by name: no pet, no helper, and
 // none of its own kind, who would go on answering one another.
 function takeSpeakerNearby(fake: FakePlayer): string | undefined
 {
     const me = AgentRoomUtil.getMyPlayer(fake.ctx);
-    const people = getOtherPlayers(fake).filter(player => !fakePlayers.has(player.sourceUserID));
+    const people = getPeople(fake);
     const spoken = fake.ctx.inbox.take().filter(event => event.kind == "speech" && !event.whoIsPet).reverse();
     if (me == undefined)
         return undefined;
@@ -558,6 +598,19 @@ function pause(fake: FakePlayer, seconds: number): Promise<void>
     return new Promise(resume => {
         fake.pause = {left: seconds, resume};
     });
+}
+
+function getDistance(a: Vec3, b: Vec3): number
+{
+    return Math.sqrt(Vector3DUtil.distSqr(a, b));
+}
+
+// From a point to the nearest one of a straight line between two others.
+function getDistanceToLine(point: Vec3, from: Vec3, to: Vec3): number
+{
+    const line = Vector3DUtil.subtract(to, from);
+    const along = Vector3DUtil.dot(Vector3DUtil.subtract(point, from), line) / (Vector3DUtil.lengthSqr(line) || 1);
+    return getDistance(point, Vector3DUtil.add(from, Vector3DUtil.scale(line, NumUtil.clampInRange(along, 0, 1))));
 }
 
 function drawBetween(min: number, max: number): number

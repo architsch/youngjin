@@ -9,7 +9,6 @@ import SetObjectMetadataSignal from "../../../src/shared/object/types/setObjectM
 import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
 import { encodePlayerComposition } from "./composition";
 import RequestRoomChangeSignal from "../../../src/shared/room/types/requestRoomChangeSignal";
-import VoxelUpdateUtil from "../../../src/shared/voxel/util/voxelUpdateUtil";
 import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
 import ServerRoomManager from "../../../src/server/room/serverRoomManager";
 import ServerObjectManager from "../../../src/server/object/serverObjectManager";

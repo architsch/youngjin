@@ -44,9 +44,8 @@ Such a test passes on the day it is written, and nearly every day after.
 [`workflow.md`](../../robot-rooms/docs/testing/integration/workflow.md)) runs tests a thousand times over, the seeded
 ones at other seeds, and names each that fails in some of the runs.
 
-- **Every new or changed test is run through it before the hand-over**, beside the tweak check (see
-  [`tests-and-constants.md`](tests-and-constants.md)): by its name, or the whole file where that is quick. `--times`
-  asks less of a slow one.
+- **A new or changed test that draws at random, waits, or has things under way at once** is run through it once before
+  the hand-over, by its name. `--times` asks less of a slow one. Any other is only read for the three things above.
 - **It also lists the numbers compared that changed from run to run**, the nearest to failing first, where luck too rare
   to fail a test in those runs shows. For each that a new or changed test compares, either the code itself keeps it
   from failing, however near it comes, or its odds are worked out (see *Where the line falls*). Those of older tests
@@ -63,6 +62,7 @@ A test that failed and passes when run again has been caught, not cleared.
   maker with what was seen, for a session of its own (see [`work-fits-the-change.md`](work-fits-the-change.md)). It is
   never just run again, and never given a retry, a skip, more samples or a wider margin.
 - First find what is left to luck: the test, or the game. A race the test is right about is a bug to fix in `src/`.
+- A test of something that needs none (see [`tests-stay-small.md`](tests-stay-small.md)) is removed, not mended.
 - The check shows how often it fails, and that the mended one no longer does.
 - The mended test still has to notice what it is there for: break the code it covers, in a scratch copy, and see it
   fail. A draw held in the wrong place, or one lucky seed, lets anything pass.

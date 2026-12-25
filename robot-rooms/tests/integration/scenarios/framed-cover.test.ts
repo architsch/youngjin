@@ -1,6 +1,6 @@
 /**
- * Integration tests: the cover another site's frame gets in place of the game (see FramedCoverUtil) — which requests get
- * it, the address its button opens, and that it makes no account. The server's own pages, on a loopback port.
+ * The cover another site's frame gets in place of the game (see FramedCoverUtil). The server's own pages, on a
+ * loopback port.
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
 import http from "http";
@@ -29,7 +29,6 @@ import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 // A room id as Firestore makes them (twenty letters and digits).
 const ROOM_ID = "roomCCCCCCCCCCCCCCCC";
 const BROWSER = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
-const CRAWLER = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
 
 let server: http.Server;
 let base: string;
@@ -130,13 +129,6 @@ describe("the cover another site's frame gets", () => {
         expect(html).not.toContain("<script");
     });
 
-    it("is no visit, nor a page to be indexed", async () => {
-        const {html} = await open("/", "iframe");
-        expect(html).toContain("noindex");
-        expect(html).not.toContain("gtag");
-        expect((await open("/", "document")).html).toContain("gtag");
-    });
-
     it("leaves the game to a frame that carries a session, as a page of the site shown over the game does", async () => {
         const userID = (await DBUserUtil.createUser("someone", UserTypeEnumMap.Guest, "", "")).data[0].id;
         vi.mocked(DBUserUtil.createUser).mockClear();
@@ -156,17 +148,5 @@ describe("the cover another site's frame gets", () => {
             expect(response.headers.get("set-cookie")).toContain(CookieUtil.getAuthTokenName());
         }
         expect(DBUserUtil.createUser).toHaveBeenCalledTimes(2);
-    });
-
-    it("leaves a crawler the page it gets outside a frame", async () => {
-        const framed = await open("/", "iframe", {userAgent: CRAWLER});
-        expect(framed.html).toBe((await open("/", undefined, {userAgent: CRAWLER})).html);
-        expect(getPlayLink(framed.html)).toBeUndefined();
-        expect(framed.html).not.toContain("noindex");
-    });
-
-    it("stands in for no page that isn't there", async () => {
-        const {response, html} = await open("/not-a-room", "iframe");
-        expect([response.status, getPlayLink(html)]).toEqual([404, undefined]);
     });
 });

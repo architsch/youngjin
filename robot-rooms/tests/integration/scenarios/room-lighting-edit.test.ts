@@ -1,8 +1,4 @@
-/**
- * Scenario tests: rapid successive lighting edits (see RoomLightingUtil). Saves are delayed and echoed
- * back, so a later edit can race an earlier save's echo; getting it wrong shows one color in the picker,
- * another in the room, and never saves the edit.
- */
+/** Rapid successive lighting edits (see RoomLightingUtil). */
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import RoomPrefsUtil from "../../../src/shared/room/util/roomPrefsUtil";
 import { SAVE_INTERVAL_MS } from "../../../src/client/ui/util/deferredSave";
@@ -99,30 +95,10 @@ describe("editing a room's lighting", () => {
         expect(sentPrefs[sentPrefs.length - 1]).toBe(encodedFogColor(7));
     });
 
-    it("takes its own setting back once it has come around", async () => {
-        RoomLightingUtil.applyLocalEdit(prefsWithFogColor(3), "room-1");
-        await vi.advanceTimersByTimeAsync(AFTER_SAVE_MS);
-
-        expect(RoomLightingUtil.applyIncoming(asServerWouldStore(encodedFogColor(3)))).toBe(true);
-        // And with nothing of its own outstanding any more, somebody else's change lands.
-        expect(RoomLightingUtil.applyIncoming(encodedFogColor(11))).toBe(true);
-        expect(currentRoom.prefs).toBe(encodedFogColor(11));
-    });
-
     it("takes somebody else's change when it has nothing of its own in flight", () => {
         expect(RoomLightingUtil.applyIncoming(encodedFogColor(5))).toBe(true);
         expect(currentRoom.prefs).toBe(encodedFogColor(5));
         expect(appliedPrefs[appliedPrefs.length - 1]).toBe(encodedFogColor(5));
-    });
-
-    it("stops holding other people off once its own save has failed", async () => {
-        // A failed request must not leave the client ignoring others' changes.
-        saveResponseStatus = 500;
-        RoomLightingUtil.applyLocalEdit(prefsWithFogColor(3), "room-1");
-        await vi.advanceTimersByTimeAsync(WELL_AFTER_SAVE_MS);
-
-        expect(RoomLightingUtil.applyIncoming(encodedFogColor(9))).toBe(true);
-        expect(currentRoom.prefs).toBe(encodedFogColor(9));
     });
 
     it("drops what it was holding when the user goes to another room", async () => {

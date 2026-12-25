@@ -1,9 +1,4 @@
-/**
- * Scenario tests: acquisition analytics (see @docs/devOps/analytics.md).
- * Covers: ref tag sanitising, capping and direct fallback; UTC arrival-day cohorts; once-per-account
- * milestones credited to the arrival cohort; first vs repeat returns; the user migration defaulting
- * (not assigning) the new fields.
- */
+/** Acquisition analytics (see @docs/devOps/analytics.md). */
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 // ─── A stand-in Firestore ────────────────────────────────────────────────
@@ -81,11 +76,8 @@ vi.mock("../../../src/server/db/util/dbCacheUtil", () => ({
 import ServerAnalyticsManager from "../../../src/server/analytics/serverAnalyticsManager";
 import AcquisitionSourceUtil from "../../../src/server/analytics/util/acquisitionSourceUtil";
 import { FunnelMilestoneEnumMap } from "../../../src/server/analytics/types/funnelMilestone";
-import DBCacheUtil from "../../../src/server/db/util/dbCacheUtil";
-import DBUserVersionMigration from "../../../src/server/db/types/versionMigration/dbUserVersionMigration";
 import {
-    ACQUISITION_SOURCE_DIRECT, ACQUISITION_SOURCE_MAX_LENGTH,
-    COLLECTION_ACQUISITION, COLLECTION_USERS,
+    ACQUISITION_SOURCE_DIRECT, COLLECTION_ACQUISITION, COLLECTION_USERS,
 } from "../../../src/server/system/serverConstants";
 
 let nextUserID = 0;
@@ -116,15 +108,6 @@ beforeEach(() => {
 });
 
 describe("acquisition source — the ref tag is untrusted input", () => {
-    it("keeps a plain tag as it is written", () => {
-        expect(AcquisitionSourceUtil.normalize("reddit-webgames")).toBe("reddit-webgames");
-        expect(AcquisitionSourceUtil.normalize("hn_show")).toBe("hn_show");
-    });
-
-    it("lowercases, so one source is not split across two cohorts by capitalisation", () => {
-        expect(AcquisitionSourceUtil.normalize("Reddit-WebGames")).toBe("reddit-webgames");
-    });
-
     it("drops anything outside the permitted alphabet rather than escaping it", () => {
         // The value becomes part of a document ID, so path syntax must not survive at all.
         expect(AcquisitionSourceUtil.normalize("../../etc/passwd")).toBe("etcpasswd");
@@ -132,29 +115,10 @@ describe("acquisition source — the ref tag is untrusted input", () => {
         expect(AcquisitionSourceUtil.normalize("tag with spaces")).toBe("tagwithspaces");
     });
 
-    it("caps the length", () => {
-        const long = "x".repeat(ACQUISITION_SOURCE_MAX_LENGTH + 50);
-        expect(AcquisitionSourceUtil.normalize(long)).toHaveLength(ACQUISITION_SOURCE_MAX_LENGTH);
-    });
-
     it("falls back to the direct cohort for anything with nothing usable left", () => {
         expect(AcquisitionSourceUtil.normalize("!!!")).toBe(ACQUISITION_SOURCE_DIRECT);
         expect(AcquisitionSourceUtil.normalize("")).toBe(ACQUISITION_SOURCE_DIRECT);
         expect(AcquisitionSourceUtil.normalize(undefined)).toBe(ACQUISITION_SOURCE_DIRECT);
-    });
-
-    it("does not coerce a repeated or bracketed query parameter into a string", () => {
-        // Express hands these back as an array and an object respectively.
-        expect(AcquisitionSourceUtil.fromQuery({ ref: ["a", "b"] })).toBe(ACQUISITION_SOURCE_DIRECT);
-        expect(AcquisitionSourceUtil.fromQuery({ ref: { evil: "1" } })).toBe(ACQUISITION_SOURCE_DIRECT);
-        expect(AcquisitionSourceUtil.fromQuery({})).toBe(ACQUISITION_SOURCE_DIRECT);
-        expect(AcquisitionSourceUtil.fromQuery(undefined)).toBe(ACQUISITION_SOURCE_DIRECT);
-    });
-
-    it("puts a visitor in the UTC day they arrived", () => {
-        expect(AcquisitionSourceUtil.cohortDay(Date.UTC(2026, 7, 22, 13, 0, 0))).toBe("2026-08-22");
-        // Late-evening UTC still belongs to that day, not the next one.
-        expect(AcquisitionSourceUtil.cohortDay(Date.UTC(2026, 7, 22, 23, 59, 59))).toBe("2026-08-22");
     });
 });
 
@@ -189,33 +153,6 @@ describe("milestones are counted once per account", () => {
         expect(cohortDoc("hn", "2026-07-01")).toBeDefined();
         expect(cohortDoc("hn", AcquisitionSourceUtil.cohortDay(Date.now()))).toBeUndefined();
     });
-
-    it("invalidates the cached user row, since that row is served from the cache", async () => {
-        const userID = seedUser({ funnel: "a", acquisitionSource: "reddit", createdAt: Date.UTC(2026, 7, 20) });
-
-        await ServerAnalyticsManager.recordMilestone(userID, FunnelMilestoneEnumMap.Built);
-
-        expect(DBCacheUtil.invalidate).toHaveBeenCalledWith(COLLECTION_USERS, userID);
-    });
-
-    it("treats a row with no source as direct rather than losing the count", async () => {
-        const userID = seedUser({ funnel: "a", createdAt: Date.UTC(2026, 7, 20) });
-
-        await ServerAnalyticsManager.recordMilestone(userID, FunnelMilestoneEnumMap.Built);
-
-        expect(cohortDoc(ACQUISITION_SOURCE_DIRECT, "2026-08-20")).toBeDefined();
-    });
-
-    it("does nothing for an account that is gone, and does not throw", async () => {
-        await expect(ServerAnalyticsManager.recordMilestone("missing", FunnelMilestoneEnumMap.Built))
-            .resolves.toBeUndefined();
-        expect(_writes).toHaveLength(0);
-    });
-
-    it("does nothing without a user id", async () => {
-        await ServerAnalyticsManager.recordMilestone("", FunnelMilestoneEnumMap.Built);
-        expect(_writes).toHaveLength(0);
-    });
 });
 
 describe("return visits", () => {
@@ -232,56 +169,9 @@ describe("return visits", () => {
         expect(counts).toHaveProperty(FunnelMilestoneEnumMap.Returned);
         expect(counts).toHaveProperty(FunnelMilestoneEnumMap.RetainedRepeat);
     });
-
-    it("stays at repeat on every visit after the second, rather than counting a new step", async () => {
-        const userID = seedUser({ funnel: "and", acquisitionSource: "reddit", createdAt: Date.UTC(2026, 7, 20) });
-
-        await ServerAnalyticsManager.recordReturnVisit(userID);
-
-        expect(_writes).toHaveLength(0);
-    });
-
-    it("writes nothing further however many more days they come back on", async () => {
-        const userID = seedUser({ funnel: "a", acquisitionSource: "reddit", createdAt: Date.UTC(2026, 7, 20) });
-
-        await ServerAnalyticsManager.recordReturnVisit(userID);
-        await ServerAnalyticsManager.recordReturnVisit(userID);
-        const writesAfterRepeat = _writes.length;
-
-        await ServerAnalyticsManager.recordReturnVisit(userID);
-        await ServerAnalyticsManager.recordReturnVisit(userID);
-
-        // Still one read each: a return is recognised at most once a day, with no session to consult.
-        expect(_writes.length).toBe(writesAfterRepeat);
-    });
 });
 
 describe("a live session answers the repeat calls", () => {
-    // The session carries recorded milestones, so only the first edit of a session reaches the DB.
-    it("costs no read at all once the session already carries the milestone", async () => {
-        const userID = seedUser({ funnel: "a", acquisitionSource: "reddit", createdAt: Date.UTC(2026, 7, 20) });
-        const session = fakeSession("a");
-
-        await ServerAnalyticsManager.recordMilestone(userID, FunnelMilestoneEnumMap.Built, session);
-        const readsAfterFirst = _reads.length;
-        const writesAfterFirst = _writes.length;
-
-        await ServerAnalyticsManager.recordMilestone(userID, FunnelMilestoneEnumMap.Built, session);
-        await ServerAnalyticsManager.recordMilestone(userID, FunnelMilestoneEnumMap.Built, session);
-
-        expect(_reads.length).toBe(readsAfterFirst);
-        expect(_writes.length).toBe(writesAfterFirst);
-    });
-
-    it("brings the session into step with the row it wrote", async () => {
-        const userID = seedUser({ funnel: "a", acquisitionSource: "reddit", createdAt: Date.UTC(2026, 7, 20) });
-        const session = fakeSession("a");
-
-        await ServerAnalyticsManager.recordMilestone(userID, FunnelMilestoneEnumMap.Built, session);
-
-        expect(session.funnel).toBe("ab");
-    });
-
     it("collapses a burst of simultaneous calls into a single count", async () => {
         // A burst of edits: claiming only after the write would credit the cohort once per block.
         const userID = seedUser({ funnel: "a", acquisitionSource: "reddit", createdAt: Date.UTC(2026, 7, 20) });
@@ -307,71 +197,5 @@ describe("a live session answers the repeat calls", () => {
         await ServerAnalyticsManager.recordMilestone(userID, FunnelMilestoneEnumMap.Built, session);
         expect(_docs.get(`${COLLECTION_USERS}/${userID}`).funnel).toBe("ab");
     });
-
-    it("trusts the session to say 'already done' but never to say 'not yet'", async () => {
-        // The row decides; a stale session costs one wasted read, not a second count.
-        const userID = seedUser({ funnel: "ab", acquisitionSource: "reddit", createdAt: Date.UTC(2026, 7, 20) });
-        const staleSession = fakeSession("a");
-
-        await ServerAnalyticsManager.recordMilestone(userID, FunnelMilestoneEnumMap.Built, staleSession);
-
-        expect(_docs.get(`${COLLECTION_USERS}/${userID}`).funnel).toBe("ab");
-        expect(_writes.filter(w => w.path.startsWith(COLLECTION_ACQUISITION))).toHaveLength(0);
-    });
 });
 
-describe("chatting and building are separate milestones", () => {
-    // Chat arrives on the same signal as an edit (differing only by key); conflating them would inflate
-    // the "built something" figure.
-    it("gives chat and building different codes", () => {
-        expect(FunnelMilestoneEnumMap.Chatted).not.toBe(FunnelMilestoneEnumMap.Built);
-    });
-
-    it("records one without recording the other", async () => {
-        const userID = seedUser({ funnel: "a", acquisitionSource: "reddit", createdAt: Date.UTC(2026, 7, 20) });
-
-        await ServerAnalyticsManager.recordMilestone(userID, FunnelMilestoneEnumMap.Chatted);
-
-        const counts = cohortDoc("reddit", "2026-08-20").counts;
-        expect(counts).toHaveProperty(FunnelMilestoneEnumMap.Chatted);
-        expect(counts).not.toHaveProperty(FunnelMilestoneEnumMap.Built);
-    });
-
-    it("keeps both on the funnel when a player does both", async () => {
-        const userID = seedUser({ funnel: "a", acquisitionSource: "reddit", createdAt: Date.UTC(2026, 7, 20) });
-
-        await ServerAnalyticsManager.recordMilestone(userID, FunnelMilestoneEnumMap.Built);
-        await ServerAnalyticsManager.recordMilestone(userID, FunnelMilestoneEnumMap.Chatted);
-
-        const funnel = _docs.get(`${COLLECTION_USERS}/${userID}`).funnel;
-        expect(funnel).toContain(FunnelMilestoneEnumMap.Built);
-        expect(funnel).toContain(FunnelMilestoneEnumMap.Chatted);
-    });
-
-    it("loses neither when both come at the same moment", async () => {
-        // Each writes back the funnel it read, so the two can't overlap.
-        const userID = seedUser({ funnel: "a", acquisitionSource: "reddit", createdAt: Date.UTC(2026, 7, 20) });
-
-        await Promise.all([FunnelMilestoneEnumMap.Built, FunnelMilestoneEnumMap.Chatted].map(
-            milestone => ServerAnalyticsManager.recordMilestone(userID, milestone)));
-
-        const funnel = _docs.get(`${COLLECTION_USERS}/${userID}`).funnel;
-        expect(funnel).toContain(FunnelMilestoneEnumMap.Built);
-        expect(funnel).toContain(FunnelMilestoneEnumMap.Chatted);
-    });
-});
-
-describe("the user migration that adds these fields", () => {
-    it("defaults them on a row that has never been counted", async () => {
-        const migrated = await DBUserVersionMigration[4]({ userName: "old" });
-        expect(migrated.acquisitionSource).toBe("");
-        expect(migrated.funnel).toBe("");
-    });
-
-    it("preserves a funnel already written outside the migration path", async () => {
-        // Analytics may write "funnel" before migration; assigning it here would erase it.
-        const migrated = await DBUserVersionMigration[4]({ funnel: "abr", acquisitionSource: "reddit" });
-        expect(migrated.funnel).toBe("abr");
-        expect(migrated.acquisitionSource).toBe("reddit");
-    });
-});

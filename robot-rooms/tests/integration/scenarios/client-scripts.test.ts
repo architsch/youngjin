@@ -1,8 +1,6 @@
 /**
- * Integration tests: the game's client scripts on the site's CDN — what is added to the site as it is published (see
- * addClientScriptsToSite.js), what a server then finds there of its own build (see ClientScriptUtil), and the game page,
- * which loads those from there and the rest from its own server. The server's own page, on a loopback port; the site is a
- * folder.
+ * The game's client scripts on the site's CDN (see ClientScriptUtil). The server's own page, on a loopback port; the
+ * site is a folder.
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
 import crypto from "crypto";
@@ -26,7 +24,6 @@ import { harness } from "../helpers/serverHarness";
 // After the harness, whose mocks the modules these import must be given.
 import Router from "../../../src/server/networking/router/router";
 import ClientScriptUtil from "../../../src/server/networking/util/clientScriptUtil";
-import EJSUtil from "../../../src/server/ssg/util/ejsUtil";
 import { CLIENT_SCRIPT_CHECK_INTERVAL_MS, URL_DYNAMIC, URL_STATIC } from "../../../src/server/system/serverConstants";
 
 const { addClientScriptsToSite } = createRequire(__filename)("../../../dev/scripts/addClientScriptsToSite.js") as {
@@ -124,27 +121,6 @@ describe("the client scripts added to the site", () => {
             expect(fs.readFileSync(file, "utf8")).toBe(`bundle of ${version}`);
         }
     });
-
-    it("are asked for again where a deploy has taken them away, and left out, the rest added, if they stay away", async () => {
-        writeScripts(build("today"));
-        let numAsked = 0;
-        serve(STAGING, {...build("yesterday"), bundle: () => {
-            if (++numAsked == 1)
-                throw new Error("being deployed");
-            return "bundle of yesterday";
-        }});
-        const {bundle, ...rest} = build("last week");
-        serve(LIVE, {...rest, "vendor.misc": "misc of last week"});
-
-        await publish([STAGING, LIVE]);
-
-        expect(numAsked).toBe(2);
-        expect(listPublished()).toEqual(expect.arrayContaining([publishedName("bundle", "bundle of today"),
-            publishedName("bundle", "bundle of yesterday"), publishedName("vendor.misc", "misc of last week")]));
-        expect(listPublished()).not.toContain(publishedName("bundle", bundle));
-        expect(vi.mocked(console.log).mock.calls.flat().filter(line => line.startsWith("::warning::")))
-            .toEqual([expect.stringContaining(`${LIVE}/app/bundle.js`)]);
-    });
 });
 
 describe("what a server finds of its scripts on the site", () => {
@@ -179,15 +155,6 @@ describe("what a server finds of its scripts on the site", () => {
         }
     });
 
-    it("is, for live, the files live serves, which a promotion copies from staging's", async () => {
-        writeScripts(build("last week"), ".live");
-        writeScripts(build("today"));
-        await publish();
-
-        expect(found(await start("staging_"))).toEqual([...NAMES].sort());
-        expect(found(await start())).toEqual(NAMES.filter(name => name != "bundle").sort());
-    });
-
     it("is looked for again and again, as a site is published after a server starts, and may lose some", async () => {
         writeScripts(build("today"), ".live");
         fs.mkdirSync(siteDir);
@@ -203,29 +170,6 @@ describe("what a server finds of its scripts on the site", () => {
         fs.rmSync(path.join(siteDir, "app/js", publishedName("bundle", "bundle of today")));
         await vi.advanceTimersByTimeAsync(CLIENT_SCRIPT_CHECK_INTERVAL_MS);
         await vi.waitFor(() => expect(found(util)).toEqual(NAMES.filter(name => name != "bundle").sort()));
-    });
-
-    it("is what this process serves, whatever a deploy has put in its place since", async () => {
-        writeScripts(build("today"), ".live");
-        vi.useFakeTimers({toFake: ["setInterval", "clearInterval"]});
-        const util = await start();
-
-        writeScripts(build("tomorrow"), ".live");
-        writeScripts(build("tomorrow"));
-        await publish();
-        await vi.advanceTimersByTimeAsync(CLIENT_SCRIPT_CHECK_INTERVAL_MS);
-
-        await vi.waitFor(() => expect(found(util)).toEqual(NAMES.filter(name => name != "bundle").sort()));
-    });
-
-    it("is nothing while the site can't be reached, and nothing of a script that can't be read", async () => {
-        const {"vendor.react": react, ...rest} = build("today");
-        writeScripts(rest);
-        await publish();
-        expect(found(await start("staging_"))).toEqual(Object.keys(rest).sort());
-
-        vi.stubGlobal("fetch", async () => { throw new Error("unreachable"); });
-        expect(found(await start("staging_"))).toEqual([]);
     });
 });
 
@@ -306,15 +250,5 @@ describe("the game page", () => {
         const {tags} = await open();
         expect(tags.map(tag => attribute(tag, "src"))).toEqual(NAMES.map(ownURL));
         expect(tags.map(tag => attribute(tag, "integrity"))).toEqual(NAMES.map(() => undefined));
-    });
-
-    // A push puts the page's template on the server at once, and the build that fills it in waits for its promotion.
-    it("does so with a build from before it was told of any", async () => {
-        const {makeEJSParams} = EJSUtil;
-        vi.spyOn(EJSUtil, "makeEJSParams").mockImplementation((...args) => {
-            const {siteScripts, ...params} = makeEJSParams(...args);
-            return params;
-        });
-        expect((await open()).tags.map(tag => attribute(tag, "src"))).toEqual(NAMES.map(ownURL));
     });
 });

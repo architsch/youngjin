@@ -1,7 +1,4 @@
-/**
- * How an object group stores its objects' owners (see ObjectGroup): each owner once, and each object by its
- * owner's index, so a room built by many users still reads back whole.
- */
+/** How an object group stores its objects' owners (see ObjectGroup). */
 import { describe, it, expect, vi } from "vitest";
 import BufferState from "../../../src/shared/networking/types/bufferState";
 import AddObjectSignal from "../../../src/shared/object/types/addObjectSignal";

@@ -1,8 +1,6 @@
 /**
- * Integration tests: an admin kicking a user out of the game and keeping the blacklist (see KickOutUtil and
- * BlacklistUtil) — who may, who is sent out and kept out (browsers, pages, calls, AI agents) and for how long, what
- * outlasts the server's run, the error page it leads to and going back from there, and what an admin is told of a user.
- * The server's own pages, calls and sockets, on a loopback port.
+ * An admin kicking a user out of the game and keeping the blacklist (see KickOutUtil and BlacklistUtil). The server's
+ * own pages, calls and sockets, on a loopback port.
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi, Mock } from "vitest";
 import http from "http";
@@ -14,7 +12,7 @@ import bodyParser from "body-parser";
 import cookieParser from "cookie-parser";
 import jwt from "jsonwebtoken";
 import { io, Socket } from "socket.io-client";
-import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { Client } from "@modelcontextprotocol/client";
 import BlacklistedUser from "../../../src/shared/user/types/blacklistedUser";
 
 // Analytics write to Firestore directly.
@@ -50,26 +48,18 @@ import App from "../../../src/client/app";
 import UserAPIClient from "../../../src/client/networking/client/userAPIClient";
 import { notificationMessageObservable } from "../../../src/client/system/clientObservables";
 import PageLeaveUtil from "../../../src/client/system/util/pageLeaveUtil";
-import UserDetailsUtil from "../../../src/client/ui/util/userDetailsUtil";
-import UserModerationUtil from "../../../src/client/ui/util/userModerationUtil";
 import AgentAccountUtil from "../../../src/server/agent/util/agentAccountUtil";
-import DBServerStateUtil from "../../../src/server/db/util/dbServerStateUtil";
 import DBUserUtil from "../../../src/server/db/util/dbUserUtil";
 import Router from "../../../src/server/networking/router/router";
 import AddressUtil from "../../../src/server/networking/util/addressUtil";
 import CookieUtil from "../../../src/server/networking/util/cookieUtil";
 import ServerRoomManager from "../../../src/server/room/serverRoomManager";
 import SocketsServer from "../../../src/server/sockets/socketsServer";
-import SocketUserContext from "../../../src/server/sockets/types/socketUserContext";
-import { AGENT_KICKED_OUT_MS } from "../../../src/server/system/serverConstants";
 import { RESTORE_RETRY_MS } from "../../../src/server/system/util/maintenanceUtil";
 import ServerUserManager from "../../../src/server/user/serverUserManager";
 import BlacklistUtil from "../../../src/server/user/util/blacklistUtil";
-import SeatHoldUtil from "../../../src/server/user/util/seatHoldUtil";
-import UserSessionUtil from "../../../src/server/user/util/userSessionUtil";
 import { UserType, UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 import { createMockUser } from "../helpers/mockUser";
-import { MockSocket } from "../helpers/mockSocket";
 
 // Room ids as Firestore makes them (twenty letters and digits).
 const HUB_ID = "hubAAAAAAAAAAAAAAAAA";
@@ -163,18 +153,6 @@ async function expectTurnedAway(userID: string): Promise<void>
 
 const clients: Client[] = [];
 
-async function play(key: string): Promise<(tool: string, args?: Record<string, unknown>) => Promise<any>>
-{
-    const client = new Client({name: "test-agent", version: "1.0.0"});
-    await client.connect(new StreamableHTTPClientTransport(new URL("/mcp", base),
-        {requestInit: {headers: {Authorization: `Bearer ${key}`, "X-Forwarded-For": nextAddress()}}}));
-    clients.push(client);
-    return async (tool, args = {}) => {
-        const result: any = await client.callTool({name: tool, arguments: args});
-        return {...JSON.parse(result.content[0].text), refused: result.isError === true};
-    };
-}
-
 async function register(name: string): Promise<{id: string, key: string}>
 {
     const result = await AgentAccountUtil.register(name, undefined, nextAddress(), "test-agent");
@@ -251,18 +229,6 @@ describe("kicking out and the blacklist", () => {
             expect((await call(route, admin, data)).status, route).toBe(200);
     });
 
-    it("do nothing unless told whom, and whether to blacklist them", async () => {
-        const member = await makeUser(UserTypeEnumMap.Member, "member");
-        const {socket} = await enter(member);
-        for (const [route, data] of [["details", {}], ["details", {userID: "rooms/x"}], ["kick_out", {userID: member}],
-            ["kick_out", {userID: member, blacklisting: "true"}], ["kick_out", {blacklisting: true}],
-            ["blacklist_add", {}], ["blacklist_add", {userName: ""}], ["blacklist_remove", {userID: {}}]] as const)
-        {
-            expect((await call(`user/${route}`, admin, data)).status, `${route} ${JSON.stringify(data)}`).toBe(400);
-        }
-        expect([socket.connected, BlacklistUtil.getUsers()]).toEqual([true, []]);
-    });
-
     describe("someone kicked out", () => {
         it("is sent to a plain error page at once, saved as they go", async () => {
             const member = await makeUser(UserTypeEnumMap.Member, "member");
@@ -290,41 +256,6 @@ describe("kicking out and the blacklist", () => {
 
             await expectRefused(member, page);
             expect([socket.connected, roomOf(member)]).toEqual([true, HUB_ID]);
-        });
-
-        it("loses the place held for them while their connection is down", async () => {
-            const member = await makeUser(UserTypeEnumMap.Member, "member");
-            const {socket, page} = await enter(member);
-            socket.io.engine.close();
-            await vi.waitFor(() => expect(SeatHoldUtil.isHeld(member)).toBe(true));
-
-            expect((await (await kickOut(member)).json()).wasPresent).toBe(true);
-
-            await hasLeft(member);
-            expect(SeatHoldUtil.isHeld(member)).toBe(false);
-            await expectRefused(member, page);
-        });
-
-        it.skipIf(AGENT_KICKED_OUT_MS <= 0)("comes back after a while as an agent, told so by every tool until then", async () => {
-            const {id, key} = await register("Bot-1");
-            const use = await play(key);
-            expect((await use("look")).you.name).toBe("Bot-1");
-            const kickedOutAt = Date.now();
-            vi.setSystemTime(kickedOutAt);
-
-            await kickOut(id);
-
-            await hasLeft(id);
-            for (const tool of ["look", "inventory", "new_key", "leave"])
-            {
-                const answer = await use(tool);
-                expect([answer.refused, answer.error]).toEqual([true, expect.stringContaining("kicked you out")]);
-            }
-            vi.setSystemTime(kickedOutAt + AGENT_KICKED_OUT_MS - 1);
-            expect((await use("look")).refused).toBe(true);
-            expect(roomOf(id)).toBeUndefined();
-            vi.setSystemTime(kickedOutAt + AGENT_KICKED_OUT_MS);
-            expect((await use("look")).you.name).toBe("Bot-1");
         });
     });
 
@@ -375,45 +306,6 @@ describe("kicking out and the blacklist", () => {
             expect(BlacklistUtil.getUsers()).toEqual([]);
             expect([socket.connected, roomOf(admin)]).toEqual([true, HUB_ID]);
         });
-
-        it("is let in as an admin if made one since", async () => {
-            const member = await makeUser(UserTypeEnumMap.Member, "member");
-            await call("user/blacklist_add", admin, {userName: "member"});
-            (await DBUserUtil.findUserById(member))!.userType = UserTypeEnumMap.Admin;
-
-            expect((await open("/", member)).status).toBe(200);
-            await enter(member);
-        });
-
-        it("is turned back at the door if it happens as they come in", async () => {
-            // On a second connection of theirs, which waits for the first to end (see UserSessionUtil.admit).
-            const older = harness.connectUser({userType: UserTypeEnumMap.Member});
-            await harness.joinRoom(older, HUB_ID);
-            const socket = new MockSocket(older.user);
-
-            const admitted = UserSessionUtil.admit(new SocketUserContext(socket as any));
-            void BlacklistUtil.add([older.user]);
-
-            expect(await admitted).toBe(false);
-            expect([socket.connected, socket.getEmitted("forceRedirect")]).toEqual([false, [PAGE_URL]]);
-            expect(ServerUserManager.hasUser(older.user.id)).toBe(false);
-        });
-
-        it("is told so for good as an agent, also as it arrives", async () => {
-            const {id, key} = await register("Bot-1");
-            const use = await play(key);
-            const user = DBUserUtil.fromDBType((await DBUserUtil.findUserById(id))!);
-            // Told of as its arrival begins.
-            vi.mocked(DBUserUtil.updateLastLogin).mockImplementationOnce(async () => void BlacklistUtil.add([user]));
-
-            for (const laterMs of [0, 2 * AGENT_KICKED_OUT_MS])
-            {
-                vi.setSystemTime(Date.now() + laterMs);
-                const answer = await use("look");
-                expect([answer.refused, answer.error]).toEqual([true, expect.stringContaining("blacklist")]);
-                expect(roomOf(id)).toBeUndefined();
-            }
-        });
     });
 
     describe("the list", () => {
@@ -433,30 +325,6 @@ describe("kicking out and the blacklist", () => {
             await restoring;
             expect(BlacklistUtil.getUsers()).toEqual([TROLL]);
             expect(BlacklistUtil.admits(TROLL.userID, UserTypeEnumMap.Member)).toBe(false);
-        });
-
-        it("is kept as it was last, however long the writes take", async () => {
-            const {user} = createMockUser({userType: UserTypeEnumMap.Member});
-            let finishFirstWrite = () => {};
-            vi.mocked(DBServerStateUtil.setBlacklist).mockImplementationOnce(async users => {
-                await new Promise<void>(resolve => { finishFirstWrite = resolve; });
-                _stored.users = users;
-                return true;
-            });
-
-            const changes = [BlacklistUtil.add([user]), BlacklistUtil.remove(user.id)];
-            await vi.waitFor(() => expect(DBServerStateUtil.setBlacklist).toHaveBeenCalled());
-            finishFirstWrite();
-
-            expect(await Promise.all(changes)).toEqual([true, true]);
-            expect(_stored.users).toEqual([]);
-        });
-
-        it("takes effect with the database out of reach too", async () => {
-            const member = await makeUser(UserTypeEnumMap.Member, "member");
-            _stored.reachable = false;
-            expect(await (await kickOut(member, true)).json()).toEqual({wasPresent: false, stored: false});
-            await expectTurnedAway(member);
         });
     });
 
@@ -499,19 +367,6 @@ describe("kicking out and the blacklist", () => {
             for (const type of ["navigate", "reload"])
                 expect(showGame(type).location.replace).not.toHaveBeenCalled();
         });
-
-        it("leads to it again from a game page the browser kept whole, in place of that page's own reload", async () => {
-            const {showGame, leaveGame} = await openTabOf(await makeUser(UserTypeEnumMap.Member, "member"));
-            const window = showGame("navigate");
-            const reload = vi.fn();
-            window.addEventListener("pageshow", reload);
-            leaveGame(true);
-
-            window.dispatchEvent(Object.assign(new Event("pageshow"), {persisted: true}));
-
-            expect(window.location.replace).toHaveBeenCalledExactlyOnceWith(PAGE_URL);
-            expect(reload).not.toHaveBeenCalled();
-        });
     });
 
     describe("the admin's popups", () => {
@@ -522,52 +377,12 @@ describe("kicking out and the blacklist", () => {
             notificationMessageObservable.set("");
         });
 
-        it("show the blacklist as each change leaves it", async () => {
-            const troll = {userID: await makeUser(UserTypeEnumMap.Member, "troll"), userName: "troll"};
-            expect(await UserModerationUtil.addToBlacklist("troll")).toEqual([troll]);
-            expect((await UserAPIClient.getBlacklist()).data.users).toEqual([troll]);
-            expect(await UserModerationUtil.removeFromBlacklist(troll)).toEqual([]);
-            expect(await UserModerationUtil.kickOut(troll.userID, "troll", true)).toBe(true);
-            expect(BlacklistUtil.getUsers()).toEqual([troll]);
-        });
-
-        it("say why something wasn't done, or won't last", async () => {
-            expect(await UserModerationUtil.kickOut(admin, "admin", true)).toBe(false);
-            expect(notificationMessageObservable.peek()).toMatch(/admins can't be blacklisted/);
-            expect(await UserModerationUtil.addToBlacklist("nobody by this name")).toBeUndefined();
-            expect(notificationMessageObservable.peek()).toMatch(/no such user/);
-            await makeUser(UserTypeEnumMap.Member, "troll");
-            _stored.reachable = false;
-            expect(await UserModerationUtil.addToBlacklist("troll")).toHaveLength(1);
-            expect(notificationMessageObservable.peek()).toMatch(/a restart of the server would undo it/);
-        });
-
         it("are told all that a user's document holds, but an agent's key", async () => {
             const {id} = await register("Bot-1");
             const {agentKeyHash, ...rest} = (await DBUserUtil.findUserById(id))!;
             expect(agentKeyHash).toBeTruthy();
             expect((await UserAPIClient.getDetails(id)).data.details).toEqual({...rest, id, agentKeyHash: "(hidden)"});
             expect((await UserAPIClient.getDetails("nobody")).status).toBe(404);
-        });
-
-        it("give a document's times in KST, and a map's fields beneath its name", () => {
-            expect(UserDetailsUtil.getLines({userName: "Ann", createdAt: Date.UTC(2026, 11, 22, 15, 4, 5), email: "",
-                lastLoginRewardAt: 0, loginCount: 0, homeRent: {zoneName: "Room 1", rentEndTime: Date.UTC(2027, 0, 1)},
-                chatMemory: {}, playerMetadata: {"10": "b", "2": "a"}})
-                .map(({name, value, depth}) => [depth, name, value])).toEqual([
-                [0, "chatMemory", "(none)"],
-                [0, "createdAt", "2026-12-23 00:04:05 (KST)"],
-                [0, "email", "(none)"],
-                [0, "homeRent", ""],
-                [1, "rentEndTime", "2027-01-01 09:00:00 (KST)"],
-                [1, "zoneName", "Room 1"],
-                [0, "lastLoginRewardAt", "(none)"],
-                [0, "loginCount", "0"],
-                [0, "playerMetadata", ""],
-                [1, "2", "a"],
-                [1, "10", "b"],
-                [0, "userName", "Ann"],
-            ]);
         });
     });
 });

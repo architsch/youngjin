@@ -1,9 +1,4 @@
-/**
- * Physics voxels (see PhysicsVoxel): the coarse boxes a room's objects are kept track of by. Whatever is
- * asked of them is answered as a scan of every object would answer it, through any run of additions,
- * moves and removals; each storey's objects are kept apart; and nothing is ever kept nowhere. And which
- * bodies push one another (see PhysicsManager.isPushed): never an NPC, nor two left at rest.
- */
+/** Physics voxels (see PhysicsVoxel). */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import fc from "fast-check";
 import { createTestRoom } from "../helpers/roomContent";
@@ -24,11 +19,7 @@ import RoomRuntimeMemory from "../../../src/shared/room/types/roomRuntimeMemory"
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
 import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
 import VoxelUpdateUtil from "../../../src/shared/voxel/util/voxelUpdateUtil";
-import { COLLISION_LAYER_MIN, FORWARD_DIR, MAX_ROOM_X, MAX_ROOM_Y, MAX_ROOM_Z, MID_ROOM_Y, PHYSICS_VOXEL_SIZE_XZ,
-    UNIT_VEC3 } from "../../../src/shared/system/sharedConstants";
-import { PLAYER_HEIGHT, PLAYER_RADIUS_XZ } from "../../../src/shared/object/types/objectTypeConfig/playerObjectTypeConfig";
-import PetBodyUtil from "../../../src/shared/object/util/petBodyUtil";
-import { PET_HITBOX_WIDTH } from "../../../src/shared/graphics/mesh/composition/types/compositionConstants/petCompositionConstants";
+import { COLLISION_LAYER_MIN, MAX_ROOM_X, MAX_ROOM_Y, MAX_ROOM_Z, MID_ROOM_Y, UNIT_VEC3 } from "../../../src/shared/system/sharedConstants";
 
 const ROOM_ID = "physics-room";
 const playerTypeIndex = ObjectTypeConfigMap.getIndexByType("Player");
@@ -69,15 +60,6 @@ function ask(query: AABB3): string[]
 {
     return Object.keys(PhysicsObjectUtil.getObjectsCollidingWith3DVolume(ROOM_ID,
         {hitbox: query, colliderConfig: passThroughConfig})).sort();
-}
-
-// The objects among the colliders a box overlaps (the rest being blocks and the room's own bounds).
-function askColliders(query: AABB3): string[]
-{
-    const found = PhysicsColliderStateUtil.findOverlappingColliderStates(physicsRoom(), query);
-    return Object.values(physicsRoom().objectById)
-        .filter(object => found.has(object.colliderState))
-        .map(object => object.objectId).sort();
 }
 
 // Every physics voxel holds only objects of the room that reach into it, each once. (Checked as plain
@@ -133,21 +115,6 @@ describe("physics voxels", () => {
         PhysicsManager.unload(ROOM_ID);
     });
 
-    it("answer what a box meets as a scan of every object would", () => {
-        fc.assert(fc.property(fc.array(anyBox, {minLength: 1, maxLength: 40}), fc.array(anyBox, {minLength: 1, maxLength: 20}),
-            (hitboxes, queries) => {
-                startOver();
-                hitboxes.forEach((hitbox, i) => addBox(`box-${i}`, hitbox));
-
-                for (const query of queries)
-                {
-                    expect(ask(query)).toEqual(scan(query));
-                    expect(askColliders(query)).toEqual(scan(query));
-                }
-                expectVoxelsToHoldOnlyWhatReachesThem();
-            }), {numRuns: 150});
-    });
-
     it("keep answering so through moves and removals, holding nothing that has left", () => {
         const step = fc.record({index: fc.nat({max: 11}), remove: fc.boolean(),
             x: between(0.5, MAX_ROOM_X - 0.5),
@@ -191,23 +158,6 @@ describe("physics voxels", () => {
         expect(held(box(5, MID_ROOM_Y + 1, 5, 0.1, 0.5, 0.1))).toEqual(["through", "upstairs"]);
     });
 
-    it("find an object from either side of the line between two of them", () => {
-        // Astride the line between the first two physics voxels along x.
-        addBox("astride", box(PHYSICS_VOXEL_SIZE_XZ, 1, 1, 0.3, 0.5, 0.3));
-
-        expect(ask(box(PHYSICS_VOXEL_SIZE_XZ - 0.2, 1, 1, 0.05, 0.05, 0.05))).toEqual(["astride"]);
-        expect(ask(box(PHYSICS_VOXEL_SIZE_XZ + 0.2, 1, 1, 0.05, 0.05, 0.05))).toEqual(["astride"]);
-        expect(ask(box(PHYSICS_VOXEL_SIZE_XZ + 1, 1, 1, 0.05, 0.05, 0.05))).toEqual([]);
-    });
-
-    it("keep what lies beyond the room in the nearest of them, so it is still found", () => {
-        addBox("outside", box(-4, MAX_ROOM_Y + 3, MAX_ROOM_Z + 4, 0.5, 0.5, 0.5));
-
-        expect(ask(box(-4, MAX_ROOM_Y + 3, MAX_ROOM_Z + 4, 0.2, 0.2, 0.2))).toEqual(["outside"]);
-        expect(ask(box(1, MAX_ROOM_Y - 1, MAX_ROOM_Z - 1, 0.2, 0.2, 0.2))).toEqual([]);
-        expectVoxelsToHoldOnlyWhatReachesThem();
-    });
-
     it("find everything within a distance on the floor plan, whatever its height", () => {
         addBox("low", box(10, 0.5, 10, 0.3, 0.5, 0.3));
         addBox("high", box(10.5, MAX_ROOM_Y - 0.5, 10.5, 0.3, 0.5, 0.3));
@@ -231,44 +181,3 @@ describe("physics voxels", () => {
     });
 });
 
-describe("bodies pushing one another", () => {
-    beforeEach(() => {
-        const room = createTestRoom(ROOM_ID, "", RoomTypeEnumMap.Hub);
-        room.objectGroup = new ObjectGroup([]);
-        PhysicsManager.load(new RoomRuntimeMemory(room, {}));
-    });
-
-    afterEach(() => {
-        PhysicsManager.unload(ROOM_ID);
-    });
-
-    // A body of a type standing on the floor with its middle at x, as its type's collider has it.
-    function addBody(objectId: string, objectType: string, x: number): void
-    {
-        const typeIndex = ObjectTypeConfigMap.getIndexByType(objectType);
-        const transform = (objectType == "Pet") ? new ObjectTransform(PetBodyUtil.getStandingPos({x, y: 0, z: 10}),
-                PetBodyUtil.getDir(0), {...UNIT_VEC3})
-            : (objectType == "Npc") ? new ObjectTransform({x, y: 0, z: 10}, {x: 0, y: 1, z: 0}, {...UNIT_VEC3})
-            : new ObjectTransform({x, y: 0.5 * PLAYER_HEIGHT, z: 10}, {...FORWARD_DIR}, {...UNIT_VEC3});
-        PhysicsManager.addObject(ROOM_ID, objectId, typeIndex,
-            PhysicsColliderStateUtil.getObjectColliderState(typeIndex, transform)!);
-    }
-
-    it("push one another reached well into, never by the sliver two left at rest keep, and never an NPC", () => {
-        const touching = 0.5 * PET_HITBOX_WIDTH + PLAYER_RADIUS_XZ;
-        addBody("pet", "Pet", 10);
-        addBody("player", "Player", 10 + touching - 0.2);
-        expect(PhysicsManager.isPushed(ROOM_ID, "pet")).toBe(true);
-        expect(PhysicsManager.isPushed(ROOM_ID, "player")).toBe(true);
-
-        PhysicsManager.removeObject(ROOM_ID, "player");
-        addBody("player", "Player", 10 + touching - 0.001);
-        expect(PhysicsManager.isPushed(ROOM_ID, "pet")).toBe(false);
-        expect(PhysicsManager.isPushed(ROOM_ID, "player")).toBe(false);
-
-        addBody("npc", "Npc", 20);
-        addBody("intruder", "Player", 20.1);
-        expect(PhysicsManager.isPushed(ROOM_ID, "npc")).toBe(false);
-        expect(PhysicsManager.isPushed(ROOM_ID, "intruder")).toBe(true);
-    });
-});

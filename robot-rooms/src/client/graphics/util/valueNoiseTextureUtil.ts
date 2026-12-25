@@ -10,8 +10,8 @@ import * as THREE from "three";
 // period would repeat clouds visibly.
 export const VALUE_NOISE_PERIOD = 16;
 
-// Texels per period: trades interpolation accuracy against period length. Kept small so the texture
-// (about 1MB) stays in cache for scattered fragment reads.
+// Texels per period, a whole multiple of it or the field wouldn't tile: trades interpolation accuracy
+// against period length. Kept small so the texture (about 1MB) stays in cache for scattered fragment reads.
 const VALUE_NOISE_TEXTURE_SIZE = 64;
 
 // Holder never replaced (three.js re-reads "value"; see AtmosphereMaterialUtil).

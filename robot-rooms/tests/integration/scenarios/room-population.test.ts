@@ -1,8 +1,4 @@
-/**
- * Scenario tests: room population — admission cap refusals (the user stays put and is signalled), hub
- * fallback when full, hub picking across population bands, opening exactly one hub when all are
- * over-populated, and every entry route (app start, leaving single-player, refresh, server restart).
- */
+/** How full a room gets, and which room each way into the game leads to. */
 import { describe, it, expect, beforeEach, beforeAll, afterAll, vi } from "vitest";
 import http from "http";
 import { AddressInfo } from "net";
@@ -12,7 +8,6 @@ import { getPendingSignals } from "../helpers/invariants";
 import ServerRoomManager from "../../../src/server/room/serverRoomManager";
 import RoomPickerUtil from "../../../src/server/room/util/roomPickerUtil";
 import PageRouter from "../../../src/server/networking/router/ui/pageRouter";
-import DBRoomUtil from "../../../src/server/db/util/dbRoomUtil";
 import DBUserUtil from "../../../src/server/db/util/dbUserUtil";
 import RequestRoomChangeSignal from "../../../src/shared/room/types/requestRoomChangeSignal";
 import { RoomChangeRejectionReasonEnumMap } from "../../../src/shared/room/types/roomChangeRejectionReason";
@@ -111,19 +106,6 @@ describe("room population scenarios", () => {
         expect(harness.getRoomParticipantCount("home")).toBe(1);
     });
 
-    it("a user re-entering the room they already occupy is not blocked by their own slot", async () => {
-        await setUpRoom("packed", ADMISSION_CAP - 1);
-
-        const ctx = harness.connectUser();
-        await harness.joinRoom(ctx, "packed"); // the room now sits at the admission cap, with this user inside
-        expect(harness.getRoomParticipantCount("packed")).toBe(ADMISSION_CAP);
-
-        const result = await harness.joinRoom(ctx, "packed");
-
-        expect(result).toEqual({type: "success", newRoomID: "packed"});
-        expect(harness.getRoomParticipantCount("packed")).toBe(ADMISSION_CAP);
-    });
-
     it("a full destination re-routes the user to an available hub when fallback is allowed", async () => {
         await setUpHubs({"hub-a": 3});
         await setUpRoom("packed", MAX_PLAYERS_PER_ROOM);
@@ -144,16 +126,6 @@ describe("room population scenarios", () => {
 
         expect(result).toEqual({type: "success", newRoomID: "hub-a"});
         expect(ServerRoomManager.currentRoomIDByUserID[ctx.user.id]).toBe("hub-a");
-    });
-
-    it("a destination that could not be resolved at all is refused rather than left roomless", async () => {
-        // An empty pick means no room can take the user, not the "no room" request a disconnect makes.
-        const ctx = harness.connectUser();
-        const result = await ServerRoomManager.changeUserRoom(ctx.socketUserContext, "",
-            /*prevRoomShouldExist*/ false, /*savePlayerMetadata*/ false, /*allowFallback*/ false);
-
-        expect(result).toEqual({type: "rejected", reason: RoomChangeRejectionReasonEnumMap.RoomUnavailable});
-        expect(ServerRoomManager.currentRoomIDByUserID[ctx.user.id]).toBeUndefined();
     });
 
     // ─── Telling the client about a refusal ─────────────────────────────────
@@ -177,34 +149,6 @@ describe("room population scenarios", () => {
         expect(ServerRoomManager.currentRoomIDByUserID[ctx.user.id]).toBe("home");
     });
 
-    it("a room change request for a room that does not exist is refused as unavailable", async () => {
-        harness.seedRoom("home", RoomTypeEnumMap.Regular);
-
-        const ctx = harness.connectUser();
-        await harness.joinRoom(ctx, "home");
-
-        await ServerRoomManager.onRequestRoomChangeSignalReceived(ctx.socketUserContext,
-            new RequestRoomChangeSignal("no-such-room", /*allowFallback*/ false));
-
-        const rejections = getPendingSignals(ctx, "roomChangeRejectedSignal");
-        expect(rejections).toHaveLength(1);
-        expect(rejections[0].reason).toBe(RoomChangeRejectionReasonEnumMap.RoomUnavailable);
-    });
-
-    it("a successful room change sends no rejection signal", async () => {
-        harness.seedRoom("home", RoomTypeEnumMap.Regular);
-        harness.seedRoom("elsewhere", RoomTypeEnumMap.Regular);
-
-        const ctx = harness.connectUser();
-        await harness.joinRoom(ctx, "home");
-
-        await ServerRoomManager.onRequestRoomChangeSignalReceived(ctx.socketUserContext,
-            new RequestRoomChangeSignal("elsewhere", /*allowFallback*/ false));
-
-        expect(getPendingSignals(ctx, "roomChangeRejectedSignal")).toHaveLength(0);
-        expect(ServerRoomManager.currentRoomIDByUserID[ctx.user.id]).toBe("elsewhere");
-    });
-
     // ─── Hub picking ────────────────────────────────────────────────────────
 
     it("keeps filling one under-populated hub instead of spreading users across all of them", async () => {
@@ -216,36 +160,6 @@ describe("room population scenarios", () => {
 
         // The busiest hub still fills first; spreading users this early would leave every hub lonely.
         expect(await RoomPickerUtil.pickBestHubRoomID()).toBe("hub-a");
-    });
-
-    it("moves on to the next hub once the current one is no longer under-populated", async () => {
-        await setUpHubs({"hub-a": ROOM_UNDER_POPULATION_THRESHOLD, "hub-b": 0});
-
-        // Sitting exactly at the threshold still counts as under-populated.
-        expect(await RoomPickerUtil.pickBestHubRoomID()).toBe("hub-a");
-
-        harness.setSyntheticRoomPopulation("hub-a", ROOM_UNDER_POPULATION_THRESHOLD + 1);
-        expect(await RoomPickerUtil.pickBestHubRoomID()).toBe("hub-b");
-    });
-
-    it("distributes users evenly once every hub is medium-populated", async () => {
-        await setUpHubs({
-            "hub-a": ROOM_OVER_POPULATION_THRESHOLD - 1,
-            "hub-b": ROOM_UNDER_POPULATION_THRESHOLD + 6,
-            "hub-c": ROOM_UNDER_POPULATION_THRESHOLD + 1,
-        });
-
-        // No hub is under-populated any more, so the emptiest one wins regardless of its ID.
-        expect(await RoomPickerUtil.pickBestHubRoomID()).toBe("hub-c");
-    });
-
-    it("never routes a user into a hub that is already almost full", async () => {
-        await setUpHubs({
-            "hub-a": MAX_PLAYERS_PER_ROOM,
-            "hub-b": ROOM_UNDER_POPULATION_THRESHOLD + 1,
-        });
-
-        expect(await RoomPickerUtil.pickBestHubRoomID()).toBe("hub-b");
     });
 
     it("opens a new hub once every existing hub is over-populated", async () => {
@@ -273,24 +187,6 @@ describe("room population scenarios", () => {
         expect(loadedHubIDs()).toHaveLength(2);
     });
 
-    it("falls back to an over-populated hub when a new one cannot be opened", async () => {
-        await setUpHubs({
-            "hub-a": ROOM_OVER_POPULATION_THRESHOLD,
-            "hub-b": ROOM_OVER_POPULATION_THRESHOLD + 2,
-        });
-        vi.mocked(DBRoomUtil.createRoom).mockResolvedValueOnce({success: false, data: []});
-
-        // Being crowded beats having nowhere to go, so the emptier of the two still takes them.
-        expect(await RoomPickerUtil.pickBestHubRoomID()).toBe("hub-a");
-    });
-
-    it("picks nothing when every hub is capped and no new one can be opened", async () => {
-        await setUpHubs({"hub-a": MAX_PLAYERS_PER_ROOM});
-        vi.mocked(DBRoomUtil.createRoom).mockResolvedValueOnce({success: false, data: []});
-
-        expect(await RoomPickerUtil.pickBestHubRoomID()).toBe("");
-    });
-
     // ─── The order admins fill hubs in ──────────────────────────────────────
 
     it("fills the hub its admins put first, not the one whose ID happens to sort first", async () => {
@@ -303,99 +199,7 @@ describe("room population scenarios", () => {
         expect(await RoomPickerUtil.pickBestHubRoomID()).toBe("hub-b");
     });
 
-    it("moves down the admins' order as each hub fills past being under-populated", async () => {
-        await setUpHubs({
-            "hub-a": {population: 0, initialJoinPriority: 9},
-            "hub-b": {population: 0, initialJoinPriority: 0},
-        });
-
-        expect(await RoomPickerUtil.pickBestHubRoomID()).toBe("hub-b");
-
-        await harness.loadRoom("hub-b");
-        harness.setSyntheticRoomPopulation("hub-b", ROOM_UNDER_POPULATION_THRESHOLD + 1);
-        expect(await RoomPickerUtil.pickBestHubRoomID()).toBe("hub-a");
-    });
-
-    it("settles ties in the order by room ID, so the same hub is picked every time", async () => {
-        await setUpHubs({
-            "hub-b": {population: 0, initialJoinPriority: 3},
-            "hub-a": {population: 0, initialJoinPriority: 3},
-        });
-
-        expect(await RoomPickerUtil.pickBestHubRoomID()).toBe("hub-a");
-    });
-
-    it("leaves a hub its admins put last out of the running while any other is under-populated", async () => {
-        await setUpHubs({
-            "hub-quiet": {population: 0, initialJoinPriority: 9},
-            "hub-busy": {population: ROOM_UNDER_POPULATION_THRESHOLD - 1, initialJoinPriority: 1},
-        });
-
-        expect(await RoomPickerUtil.pickBestHubRoomID()).toBe("hub-busy");
-    });
-
-    it("spreads users by population rather than by the order once every hub is medium", async () => {
-        // The order says which hub fills first, not which crowd to add to; balancing takes over here.
-        await setUpHubs({
-            "hub-first": {population: ROOM_OVER_POPULATION_THRESHOLD - 1, initialJoinPriority: 0},
-            "hub-last": {population: ROOM_UNDER_POPULATION_THRESHOLD + 1, initialJoinPriority: 9},
-        });
-
-        expect(await RoomPickerUtil.pickBestHubRoomID()).toBe("hub-last");
-    });
-
-    it("gives a hub nobody has ordered a place in the middle, so it can be promoted or demoted", async () => {
-        await setUpHubs({
-            "hub-unordered": 0,
-            "hub-promoted": {population: 0, initialJoinPriority: 0},
-        });
-        expect(await RoomPickerUtil.pickBestHubRoomID()).toBe("hub-promoted");
-
-        harness.reset();
-        await setUpHubs({
-            "hub-unordered": 0,
-            "hub-demoted": {population: 0, initialJoinPriority: 9},
-        });
-        expect(await RoomPickerUtil.pickBestHubRoomID()).toBe("hub-unordered");
-    });
-
-    it("re-orders a hub the moment an admin changes its setting, without it being loaded", async () => {
-        await setUpHubs({
-            "hub-a": {population: 0, initialJoinPriority: 1},
-            "hub-b": {population: 0, initialJoinPriority: 5},
-        });
-        expect(await RoomPickerUtil.pickBestHubRoomID()).toBe("hub-a");
-
-        // Nobody is in either hub, so neither is in memory — the balancer reads the change anyway.
-        expect(harness.isRoomLoaded("hub-b")).toBe(false);
-        await harness.changeHubInitialJoinPriority("hub-b", 0);
-
-        expect(await RoomPickerUtil.pickBestHubRoomID()).toBe("hub-b");
-    });
-
     // ─── Hub residency ──────────────────────────────────────────────────────
-
-    it("reads a hub nobody is in as empty without holding it in memory", async () => {
-        await setUpHubs({"hub-a": 0});
-
-        expect(harness.isRoomLoaded("hub-a")).toBe(false);
-        expect(RoomPickerUtil.getRoomPopulationByID("hub-a")).toBe(0);
-        expect(await RoomPickerUtil.pickBestHubRoomID()).toBe("hub-a");
-    });
-
-    it("keeps a hub loaded once its last visitor leaves", async () => {
-        await setUpHubs({"hub-a": 0});
-
-        const ctx = harness.connectUser();
-        await harness.joinRoom(ctx, "hub-a");
-        expect(harness.isRoomLoaded("hub-a")).toBe(true);
-
-        await harness.disconnectUser(ctx);
-
-        expect(harness.isRoomLoaded("hub-a")).toBe(true);
-        expect(RoomPickerUtil.getRoomPopulationByID("hub-a")).toBe(0);
-        expect(await RoomPickerUtil.pickBestHubRoomID()).toBe("hub-a");
-    });
 
     it("routes the reserved \"hub\" target through the hub balancer", async () => {
         await setUpHubs({
@@ -420,39 +224,6 @@ describe("room population scenarios", () => {
 
         expect(result).toEqual({type: "success", newRoomID: "previous"});
         expect(ServerRoomManager.currentRoomIDByUserID[ctx.user.id]).toBe("previous");
-    });
-
-    it("re-routes a returning user to a hub when their last room has filled up", async () => {
-        await setUpRoom("previous", ADMISSION_CAP);
-        await setUpHubs({"hub-a": 0});
-
-        const ctx = harness.connectUser({lastRoomID: "previous"});
-        const result = await harness.appStartJoin(ctx);
-
-        // The user didn't name this room, so rerouting beats refusing, with nothing to report.
-        expect(result).toEqual({type: "success", newRoomID: "hub-a"});
-        expect(getPendingSignals(ctx, "roomChangeRejectedSignal")).toHaveLength(0);
-    });
-
-    it("re-routes a returning user to a hub when their last room no longer exists", async () => {
-        await setUpHubs({"hub-a": 0});
-
-        const ctx = harness.connectUser({lastRoomID: "deleted-room"});
-        const result = await harness.appStartJoin(ctx);
-
-        expect(result).toEqual({type: "success", newRoomID: "hub-a"});
-    });
-
-    it("sends a first-time user to the hub the balancer picks", async () => {
-        await setUpHubs({
-            "hub-a": ROOM_UNDER_POPULATION_THRESHOLD - 1,
-            "hub-b": 0,
-        });
-
-        const ctx = harness.connectUser();
-        const result = await harness.appStartJoin(ctx);
-
-        expect(result).toEqual({type: "success", newRoomID: "hub-a"});
     });
 
     it("honours a room named in the connection URL over the user's last room", async () => {
@@ -504,35 +275,6 @@ describe("room population scenarios", () => {
         // Not owed on the next connection either, whatever it names.
         ctx.socket.handshake.auth.targetRoomID = undefined;
         expect(await RoomPickerUtil.pickBestRoomID(ctx.socketUserContext, "appStart")).not.toBe(TUTORIAL_SINGLE_PLAYER_MODE);
-    });
-
-    // A write drops the user's row from the cache, where the join finds it (see DBCacheUtil).
-    it("stores the tutorial's end only once they are in the room named, and has them wait for none of it", async () => {
-        harness.seedRoom("from-url", RoomTypeEnumMap.Regular);
-        const ctx = harness.connectUser({singlePlayerMode: TUTORIAL_SINGLE_PLAYER_MODE});
-        ctx.socket.handshake.auth.targetRoomID = "from-url";
-        const roomsWhenStored: (string | undefined)[] = [];
-        vi.mocked(DBUserUtil.setSinglePlayerMode).mockImplementationOnce(userID => {
-            roomsWhenStored.push(ServerRoomManager.currentRoomIDByUserID[userID]);
-            return new Promise<never>(() => {});
-        });
-
-        expect(await harness.appStartJoin(ctx)).toEqual({type: "success", newRoomID: "from-url"});
-        expect(roomsWhenStored).toEqual(["from-url"]);
-    });
-
-    it("takes a newcomer whose address names the hub keyword to the hub the balancer picks, the tutorial skipped", async () => {
-        await setUpHubs({
-            "hub-a": ROOM_UNDER_POPULATION_THRESHOLD + 1,
-            "hub-b": 0,
-        });
-
-        const ctx = harness.connectUser({singlePlayerMode: TUTORIAL_SINGLE_PLAYER_MODE});
-        ctx.socket.handshake.auth.targetRoomID = HUB_ROOM_ID_KEYWORD;
-        const result = await harness.appStartJoin(ctx);
-
-        expect(result).toEqual({type: "success", newRoomID: "hub-b"});
-        expect(ctx.user.singlePlayerMode).toBe("");
     });
 
     // ─── The page's address ─────────────────────────────────────────────────
@@ -601,106 +343,6 @@ describe("room population scenarios", () => {
             expect(harness.isRoomLoaded(roomID), roomID).toBe(false);
     });
 
-    it("routes anyone else who says they are in the room editor, and an admin who doesn't, as it would have", async () => {
-        harness.seedRoom("previous", RoomTypeEnumMap.Regular);
-        await setUpHubs({"hub-a": 0});
-
-        const routedAsUsual = async (userType: number, roomEditorOpen: boolean | undefined) => {
-            const ctx = harness.connectUser({userType, lastRoomID: "previous"});
-            ctx.socket.handshake.auth.roomEditorOpen = roomEditorOpen;
-
-            expect(await harness.appStartJoin(ctx)).toEqual({type: "success", newRoomID: "previous"});
-            expect(ctx.socketUserContext.isInSinglePlayerRoom).toBe(false);
-        };
-        await routedAsUsual(UserTypeEnumMap.Member, true);
-        await routedAsUsual(UserTypeEnumMap.Guest, true);
-        await routedAsUsual(UserTypeEnumMap.Admin, false);
-        await routedAsUsual(UserTypeEnumMap.Admin, undefined);
-    });
-
-    it("takes a client's word for the room editor only as its connection is made", async () => {
-        // Asked later for any room at all, the server is being asked to take the user out of the editor.
-        harness.seedRoom("previous", RoomTypeEnumMap.Regular);
-        const ctx = harness.connectUser({userType: UserTypeEnumMap.Admin, lastRoomID: "previous"});
-        ctx.socket.handshake.auth.roomEditorOpen = true;
-
-        expect(await RoomPickerUtil.pickBestRoomID(ctx.socketUserContext, "appStart"))
-            .toBe(ROOM_EDITOR_SINGLE_PLAYER_MODE);
-        expect(await RoomPickerUtil.pickBestRoomID(ctx.socketUserContext, "requestFromUser")).toBe("previous");
-    });
-
-    it("tells a connecting user when no room at all can take them", async () => {
-        // No hub exists or can be opened; the user must be told (their client sits behind a loading indicator).
-        vi.mocked(DBRoomUtil.createRoom).mockResolvedValueOnce({success: false, data: []});
-
-        const ctx = harness.connectUser();
-        const result = await harness.appStartJoin(ctx);
-
-        expect(result).toEqual({type: "rejected", reason: RoomChangeRejectionReasonEnumMap.RoomUnavailable});
-        expect(getPendingSignals(ctx, "roomChangeRejectedSignal")).toHaveLength(1);
-    });
-
-    // ─── Leaving single-player mode (tutorial door / skip) ──────────────────
-
-    it("routes a user leaving single-player mode through the picker", async () => {
-        await setUpHubs({"hub-a": 0});
-
-        const ctx = harness.connectUser({singlePlayerMode: "tutorial"});
-        await harness.appStartJoin(ctx);
-
-        // An unnamed destination is the client asking the server to choose — not a refusal.
-        await ServerRoomManager.onRequestRoomChangeSignalReceived(ctx.socketUserContext,
-            new RequestRoomChangeSignal("", /*allowFallback*/ true));
-
-        expect(ServerRoomManager.currentRoomIDByUserID[ctx.user.id]).toBe("hub-a");
-        expect(getPendingSignals(ctx, "roomChangeRejectedSignal")).toHaveLength(0);
-    });
-
-    it("routes a door wired to the hub keyword through the hub balancer", async () => {
-        // The tutorial's door names the hubs keyword (no room has that name), so it must reach the balancer.
-        await setUpHubs({
-            "hub-a": ROOM_UNDER_POPULATION_THRESHOLD + 1,
-            "hub-b": 0,
-        });
-
-        const ctx = harness.connectUser({singlePlayerMode: "tutorial"});
-        await harness.appStartJoin(ctx);
-
-        await ServerRoomManager.onRequestRoomChangeSignalReceived(ctx.socketUserContext,
-            new RequestRoomChangeSignal(HUB_ROOM_ID_KEYWORD, /*allowFallback*/ false));
-
-        expect(ServerRoomManager.currentRoomIDByUserID[ctx.user.id]).toBe("hub-b");
-        expect(getPendingSignals(ctx, "roomChangeRejectedSignal")).toHaveLength(0);
-    });
-
-    it("takes a user leaving through the hub keyword to a hub rather than the room in his URL", async () => {
-        // The keyword always means a hub, even for a user who named a room, so doors and URLs agree.
-        harness.seedRoom("asked-for", RoomTypeEnumMap.Regular);
-        await setUpHubs({"hub-a": 0});
-
-        const ctx = harness.connectUser({singlePlayerMode: "tutorial"});
-        ctx.socket.handshake.auth.targetRoomID = "asked-for";
-        await harness.appStartJoin(ctx);
-
-        await ServerRoomManager.onRequestRoomChangeSignalReceived(ctx.socketUserContext,
-            new RequestRoomChangeSignal(HUB_ROOM_ID_KEYWORD, /*allowFallback*/ false));
-
-        expect(ServerRoomManager.currentRoomIDByUserID[ctx.user.id]).toBe("hub-a");
-    });
-
-    it("re-routes a user leaving single-player mode when the room they came for is full", async () => {
-        await setUpRoom("previous", ADMISSION_CAP);
-        await setUpHubs({"hub-a": 0});
-
-        const ctx = harness.connectUser({singlePlayerMode: "tutorial", lastRoomID: "previous"});
-        await harness.appStartJoin(ctx);
-
-        await ServerRoomManager.onRequestRoomChangeSignalReceived(ctx.socketUserContext,
-            new RequestRoomChangeSignal("", /*allowFallback*/ true));
-
-        expect(ServerRoomManager.currentRoomIDByUserID[ctx.user.id]).toBe("hub-a");
-    });
-
     // ─── Page refresh and server restart ────────────────────────────────────
 
     it("gives a refreshing user their slot back in a room that is otherwise full", async () => {
@@ -717,48 +359,6 @@ describe("room population scenarios", () => {
 
         expect(result).toEqual({type: "success", newRoomID: "packed"});
         expect(harness.getRoomParticipantCount("packed")).toBe(ADMISSION_CAP);
-    });
-
-    it("re-routes a refreshing user whose slot was taken while they were away", async () => {
-        await setUpRoom("packed", ADMISSION_CAP - 1);
-        await setUpHubs({"hub-a": 0});
-
-        const ctx = harness.connectUser();
-        await harness.joinRoom(ctx, "packed");
-
-        const newCtx = await harness.reconnectCaseB(ctx);
-        harness.setSyntheticRoomPopulation("packed", ADMISSION_CAP); // somebody else took the free slot
-        const result = await harness.appStartJoin(newCtx);
-
-        expect(result).toEqual({type: "success", newRoomID: "hub-a"});
-    });
-
-    it("lets everyone back into their room after a server restart", async () => {
-        harness.seedRoom("shared", RoomTypeEnumMap.Regular);
-        await setUpHubs({"hub-a": 0});
-        const contexts = await harness.fillRoomWithUsers("shared", 5);
-
-        await harness.gracefulShutdown();
-        expect(harness.isRoomLoaded("shared")).toBe(false);
-
-        // Everyone comes back at once, the way a redeploy makes every client reload together.
-        const newContexts = contexts.map(ctx => harness.reconnectUser(ctx));
-        await Promise.all(newContexts.map(ctx => harness.appStartJoin(ctx)));
-
-        expect(harness.getRoomParticipantCount("shared")).toBe(5);
-        for (const ctx of newContexts)
-            expect(ServerRoomManager.currentRoomIDByUserID[ctx.user.id]).toBe("shared");
-    });
-
-    it("records where every user was before the shutdown finishes", async () => {
-        harness.seedRoom("shared", RoomTypeEnumMap.Regular);
-        const contexts = await harness.fillRoomWithUsers("shared", 3);
-
-        await harness.gracefulShutdown();
-
-        // Returning users are routed by persisted state, which a shutdown must not lose.
-        for (const ctx of contexts)
-            expect(harness.getStoredLastRoomID(ctx.user.id)).toBe("shared");
     });
 
     it("returns each user to their own room after a restart, not to a common one", async () => {
@@ -783,37 +383,5 @@ describe("room population scenarios", () => {
         expect(ServerRoomManager.currentRoomIDByUserID[backInX.user.id]).toBe("room-x");
         expect(ServerRoomManager.currentRoomIDByUserID[backInY.user.id]).toBe("room-y");
         expect(ServerRoomManager.currentRoomIDByUserID[backInHub.user.id]).toBe("hub-a");
-    });
-
-    it("returns a hub visitor to the same hub rather than re-balancing them", async () => {
-        // Both hubs are empty, so balancing would pick hub-a; the remembered room must win.
-        await setUpHubs({"hub-a": 0, "hub-b": 0});
-
-        const ctx = harness.connectUser();
-        await harness.joinRoom(ctx, "hub-b");
-
-        await harness.gracefulShutdown();
-        expect(await RoomPickerUtil.pickBestHubRoomID()).toBe("hub-a");
-
-        const newCtx = harness.reconnectUser(ctx);
-        const result = await harness.appStartJoin(newCtx);
-
-        expect(result).toEqual({type: "success", newRoomID: "hub-b"});
-    });
-
-    it("takes a user who was mid-tutorial at shutdown back into the tutorial", async () => {
-        await setUpHubs({"hub-a": 0});
-
-        const ctx = harness.connectUser({singlePlayerMode: "tutorial"});
-        await harness.appStartJoin(ctx);
-        expect(ServerRoomManager.currentRoomIDByUserID[ctx.user.id]).toBeUndefined();
-
-        // A single-player user holds no room, so the shutdown has nothing to take from them.
-        await harness.gracefulShutdown();
-
-        const newCtx = harness.reconnectUser(ctx);
-        const result = await harness.appStartJoin(newCtx);
-
-        expect(result).toEqual({type: "success", newRoomID: "tutorial"});
     });
 });

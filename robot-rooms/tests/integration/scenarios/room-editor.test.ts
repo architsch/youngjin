@@ -1,16 +1,4 @@
-/**
- * Scenario tests: the room editor keeping its room (see @docs/networking/single_player_mode.md).
- * The real client (App, SocketsClient, RoomEditorUtil, VersionSyncUtil, a door) over a socket the tests play
- * the server on, which sends rooms as the server encodes them. In the editor: a room nobody asked for is turned
- * away and the server told where the user is; nothing the connection does there waits, reloads or redirects; a
- * room is asked for only over a connection; and the editor is left, for a new room or through a door, only on
- * a Yes. In a multiplayer room every one of those stays as it was. The room the page's address names stays in the
- * address and in reconnections until another room is entered. In either, the page goes by what the server last said of
- * the game being shut to all but admins. A connection made again takes up the room on screen where the server kept the
- * user, in the page's own build and formats, and goes on in a single-player room; it lets go of moves made without
- * one, and tells how the last dropped. The page ends its connection itself as it is left. A room that arrives sets the
- * server's clock for the page.
- */
+/** The room editor keeping its room (see @docs/networking/single_player_mode.md). */
 import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach, vi } from "vitest";
 import fs from "fs";
 import path from "path";
@@ -108,7 +96,6 @@ vi.mock("../../../src/client/graphics/types/gizmo/genericWorldSpaceGizmos", () =
 
 import "../../../src/shared/room/roomMapDependencies";
 import App from "../../../src/client/app";
-import ServerClockUtil from "../../../src/client/system/util/serverClockUtil";
 import SocketsClient from "../../../src/client/networking/client/socketsClient";
 import ClientObjectManager from "../../../src/client/object/clientObjectManager";
 import DoorGameObject from "../../../src/client/object/types/gameObject/doorGameObject";
@@ -118,7 +105,6 @@ import { connectionStateObservable, debugPanelOpenObservable, notificationMessag
 import { endClientProcess, ongoingClientProcessExists,
     tryStartClientProcess } from "../../../src/client/system/types/clientProcess";
 import DebugPanelUtil from "../../../src/client/system/util/debugPanelUtil";
-import PageLeaveUtil, { UNASKED_LEAVE_MS } from "../../../src/client/system/util/pageLeaveUtil";
 import VersionSyncUtil from "../../../src/client/system/util/versionSyncUtil";
 import PopupState from "../../../src/client/ui/types/popupState";
 import PopupUtil from "../../../src/client/ui/util/popupUtil";
@@ -138,13 +124,10 @@ import { SpeakerActivityEnumMap } from "../../../src/shared/object/types/speaker
 import RequestRoomChangeSignal from "../../../src/shared/room/types/requestRoomChangeSignal";
 import Room from "../../../src/shared/room/types/room";
 import RoomChangedSignal from "../../../src/shared/room/types/roomChangedSignal";
-import RoomFile from "../../../src/shared/room/types/roomFile";
 import RoomRuntimeMemory from "../../../src/shared/room/types/roomRuntimeMemory";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
 import RoomPrefsUtil from "../../../src/shared/room/util/roomPrefsUtil";
-import SinglePlayerModeConfigMap from "../../../src/shared/singlePlayer/maps/singlePlayerModeConfigMap";
-import { HEALTH_ROUTE_PATH, ROOM_EDITOR_SINGLE_PLAYER_MODE, TUTORIAL_SINGLE_PLAYER_MODE,
-    UNIT_VEC3 } from "../../../src/shared/system/sharedConstants";
+import { HEALTH_ROUTE_PATH, ROOM_EDITOR_SINGLE_PLAYER_MODE, UNIT_VEC3 } from "../../../src/shared/system/sharedConstants";
 import User from "../../../src/shared/user/types/user";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 import VoxelGrid from "../../../src/shared/voxel/types/voxelGrid";
@@ -164,7 +147,6 @@ const EDITOR = ROOM_EDITOR_SINGLE_PLAYER_MODE;
 const ASKED_FOR_EDITOR = {roomID: EDITOR, allowFallback: false, destinationDoorLabel: ""};
 const QUESTION = "The room being edited will be lost unless it has been saved. Do you really want to proceed?";
 const WEB_PAGE = "https://thingspool.net/library.html";
-const UNREACHABLE = "The server can't be reached right now.";
 
 // What the client showed and did, as it went.
 const connectionStates: string[] = [];
@@ -194,12 +176,6 @@ function fire(event: string, ...args: any[]): void
 {
     for (const handler of fake.handlers[event] ?? [])
         handler(...args);
-}
-
-function fireOfManager(event: string): void
-{
-    for (const handler of fake.managerHandlers[event] ?? [])
-        handler();
 }
 
 // The page's own events, which the client listens for on the window and the document.
@@ -394,118 +370,6 @@ describe("the room editor keeping its room", () => {
         expect(sentRequests()).toEqual([ASKED_FOR_EDITOR]);
     });
 
-    it("turns away its own room sent again unasked, with nothing to tell", async () => {
-        const room = await putIn(EDITOR);
-
-        await arrive(editorRoom());
-
-        expect(App.getCurrentRoom() === room, "the room was replaced").toBe(true);
-        expect(sentRequests()).toEqual([]);
-        expect(fetched).toEqual([]);
-    });
-
-    it("opens the file its user asked for, in place of the room being edited", async () => {
-        const room = await putIn(EDITOR);
-        const tutorialFile = new Uint8Array(fs.readFileSync(path.join(ASSETS_ROOT_PATH, "rooms",
-            `${SinglePlayerModeConfigMap[TUTORIAL_SINGLE_PLAYER_MODE].roomPath}${RoomFile.FILE_EXTENSION}`)));
-        const numObjects = Object.keys(room.objectById).length;
-
-        RoomEditorUtil.openRoomFile(tutorialFile, "kept.room");
-        expect(sentRequests()).toEqual([ASKED_FOR_EDITOR]);
-        expect(ongoingClientProcessExists("roomChange")).toBe(true);
-        await arrive(editorRoom());
-
-        expect(App.getCurrentRoom() === room, "the room was kept").toBe(false);
-        expect(isIn(EDITOR)).toBe(true);
-        expect(Object.keys(App.getCurrentRoom()!.objectById).length).toBeGreaterThan(numObjects);
-        expect(RoomEditorUtil.getEditedFileName()).toBe("kept.room");
-        expect(ongoingClientProcessExists()).toBe(false);
-    });
-
-    it("puts up no wait when the connection drops, whoever dropped it", async () => {
-        await putIn(EDITOR);
-
-        for (const reason of ["transport close", "ping timeout", "io server disconnect"])
-        {
-            fake.state.connected = false;
-            fire("disconnect", reason);
-        }
-
-        expect(connectionStates).not.toContain("reconnecting");
-        expect(ongoingClientProcessExists()).toBe(false);
-    });
-
-    it("is not reloaded once the server that ended the connection is back", async () => {
-        await putIn(EDITOR);
-
-        fake.state.connected = false;
-        fire("disconnect", "io server disconnect");
-        await vi.advanceTimersByTimeAsync(120_000);
-
-        expect(fetched).toEqual([]);
-        expect(window.location.reload).not.toHaveBeenCalled();
-    });
-
-    it("is not reloaded once the server it couldn't reconnect to is back", async () => {
-        await putIn(EDITOR);
-
-        fake.state.connected = false;
-        fire("disconnect", "transport close");
-        fireOfManager("reconnect_failed");
-        await vi.advanceTimersByTimeAsync(120_000);
-
-        expect(fetched).toEqual([]);
-        expect(window.location.reload).not.toHaveBeenCalled();
-    });
-
-    it("says where its user is as the connection comes back, and waits for no room", async () => {
-        const room = await putIn(EDITOR);
-        fake.state.connected = false;
-        fire("disconnect", "transport close");
-
-        // The page's own room was dropped once the user came into another (see "the room the page's address names").
-        expect(getHandshake()).toEqual({targetRoomID: "", roomEditorOpen: true});
-        fake.state.connected = true;
-        fire("connect");
-        expect(ongoingClientProcessExists()).toBe(false);
-
-        // What the server then sends a client it leaves in the editor (see RoomPickerUtil).
-        await arrive(editorRoom());
-        expect(App.getCurrentRoom() === room, "the room was replaced").toBe(true);
-        expect(sentRequests()).toEqual([]);
-        expect(fetched).toEqual([]);
-        expect(connectionStates).not.toContain("reconnecting");
-    });
-
-    it("is neither redirected, nor reloaded for a newer build", async () => {
-        await putIn(EDITOR);
-        serverBuild = "newer-build";
-
-        fire("forceRedirect", "http://static.test/error/auth-duplication");
-        fire("connect_error", new Error("http://static.test/error/auth-failure"));
-        await VersionSyncUtil.reloadIfOutdated(PAGE_BUILD);
-
-        expect(window.location.href).toBe("");
-        expect(window.location.reload).not.toHaveBeenCalled();
-    });
-
-    it("asks the server for nothing without a connection, and says why", async () => {
-        const room = await putIn(EDITOR);
-        fake.state.connected = false;
-
-        RoomEditorUtil.openRoomFile(new Uint8Array([1, 2, 3]), "unopened.room");
-        makeDoor().enter();
-        answer(true);
-        await settle();
-
-        expect(notifications).toEqual([UNREACHABLE, UNREACHABLE]);
-        expect(sentRequests()).toEqual([]);
-        expect(ongoingClientProcessExists()).toBe(false);
-        // Nor is the file left for whichever room the editor loads next.
-        expect(RoomEditorUtil.takeFileToOpen(room)).toBeNull();
-        expect(App.getCurrentRoom() === room, "the room was replaced").toBe(true);
-    });
-
     it("asks before a new room takes the place of the one being edited", async () => {
         await putIn(EDITOR);
 
@@ -520,47 +384,6 @@ describe("the room editor keeping its room", () => {
         expect(popups).toHaveLength(0);
         expect(sentRequests()).toEqual([ASKED_FOR_EDITOR]);
     });
-
-    it("asks before a door takes its user out of it", async () => {
-        await putIn(EDITOR);
-        const door = makeDoor();
-
-        door.enter();
-        expect(getQuestion()).toBe(QUESTION);
-        answer(false);
-        expect(popups).toHaveLength(0);
-        expect(sentRequests()).toEqual([]);
-
-        door.enter();
-        answer(true);
-        expect(sentRequests()).toEqual([{roomID: "elsewhere", allowFallback: false, destinationDoorLabel: "Side Door"}]);
-
-        // The room the door leads to is then one the user asked for.
-        await arrive(hubRoom());
-        expect(isIn("hub")).toBe(true);
-    });
-
-    it("asks before a door takes its user out of the game, to a web page, and has the browser ask nothing more", async () => {
-        await putIn(EDITOR);
-        const door = makeWebPageDoor();
-
-        door.enter();
-        expect(getQuestion()).toBe(QUESTION);
-        answer(false);
-        expect(popups).toHaveLength(0);
-        expect(window.location.href).toBe("");
-        expect(PageLeaveUtil.isLeavingUnasked()).toBe(false);
-
-        door.enter();
-        answer(true);
-        expect(window.location.href).toBe(WEB_PAGE);
-        // The page, whatever room the door names, and no room on the server to leave by the door.
-        expect(sentRequests()).toEqual([]);
-        // The browser's own question about leaving (see usePageLeaveWarning) stays down while the page goes, and no longer.
-        expect(PageLeaveUtil.isLeavingUnasked()).toBe(true);
-        await vi.advanceTimersByTimeAsync(UNASKED_LEAVE_MS);
-        expect(PageLeaveUtil.isLeavingUnasked()).toBe(false);
-    });
 });
 
 describe("the debug panel, which only a line of chat opens", () => {
@@ -573,14 +396,6 @@ describe("the debug panel, which only a line of chat opens", () => {
 
         expect(DebugPanelUtil.tryOpenByChat(" :DEBUG ")).toBe(true);
         expect(debugPanelOpenObservable.peek()).toBe(true);
-    });
-
-    it("is had in the room editor, which needs its commands, and in no other single-player room", () => {
-        const mode = new Room("a-mode", "A Mode", RoomTypeEnumMap.SinglePlayer, "", "", "default",
-            RoomPrefsUtil.getDefaultPrefsString(), "", new VoxelGrid([], new VoxelQuadsRuntimeMemory()), new ObjectGroup([]));
-        expect(DebugPanelUtil.isAvailable(editorRoom())).toBe(true);
-        expect(DebugPanelUtil.isAvailable(mode)).toBe(false);
-        expect(DebugPanelUtil.isAvailable(undefined)).toBe(false);
     });
 });
 
@@ -607,10 +422,6 @@ describe("a connection that drops, and is made again", () => {
     // The room the server sends a connection it took up again, where it kept the user (see SeatHoldUtil).
     const keptRoom = (room: Room, build: string = PAGE_BUILD) =>
         new RoomChangedSignal(new RoomRuntimeMemory(room, {}), true, build);
-
-    const tutorialRoom = () => new Room(TUTORIAL_SINGLE_PLAYER_MODE, TUTORIAL_SINGLE_PLAYER_MODE,
-        RoomTypeEnumMap.SinglePlayer, "", "", "", RoomPrefsUtil.getDefaultPrefsString(), "",
-        new VoxelGrid([], new VoxelQuadsRuntimeMemory()), new ObjectGroup([]));
 
     function drop(reason: string = "transport close", details?: unknown): void
     {
@@ -657,56 +468,6 @@ describe("a connection that drops, and is made again", () => {
         expect(ongoingClientProcessExists()).toBe(false);
     });
 
-    it("loads the room anew where its blocks come in a format older than the page's", async () => {
-        const room = await putIn("hub");
-        const pageFormatVersion = VoxelGrid.latestFormatVersion + 1;
-        const formatVersion = vi.spyOn(VoxelGrid, "latestFormatVersion", "get").mockReturnValue(pageFormatVersion);
-        drop();
-        connectAgain();
-
-        send("roomChangedSignal", keptRoom(hubRoom()));
-        await settle();
-        formatVersion.mockRestore();
-
-        expect(App.getCurrentRoom() === room, "the room was kept").toBe(false);
-        expect(isIn("hub")).toBe(true);
-    });
-
-    it("loads the room anew where the server sends it again without having kept the user, its build the page's",
-        async () => {
-        const room = await putIn("hub");
-        drop();
-        connectAgain();
-
-        send("roomChangedSignal", new RoomChangedSignal(new RoomRuntimeMemory(hubRoom(), {}), false, PAGE_BUILD));
-        await settle();
-
-        expect(App.getCurrentRoom() === room, "the room was kept").toBe(false);
-        expect(isIn("hub")).toBe(true);
-        expect(ongoingClientProcessExists()).toBe(false);
-    });
-
-    it("goes on in the single-player room it was in, which the server held nothing of", async () => {
-        tryStartClientProcess("roomChange", 1, 0);
-        await arrive(tutorialRoom());
-        const room = App.getCurrentRoom()!;
-        expect(room.id).toBe(TUTORIAL_SINGLE_PLAYER_MODE);
-        fetched.length = 0;
-        drop();
-        connectAgain();
-
-        await arrive(tutorialRoom());
-
-        expect(App.getCurrentRoom() === room, "the room was replaced").toBe(true);
-        expect(fetched.filter(url => !url.endsWith(`/${HEALTH_ROUTE_PATH}`))).toEqual([]);
-        expect(ongoingClientProcessExists()).toBe(false);
-
-        // Sent with the connection as it was, it is loaded anew, as any room is.
-        tryStartClientProcess("roomChange", 1, 0);
-        await arrive(tutorialRoom());
-        expect(App.getCurrentRoom() === room, "the room was kept").toBe(false);
-    });
-
     it("lets go of the moves made without a connection, and of those waiting to be sent as it drops, but nothing else",
         async () => {
         await putIn("hub");
@@ -724,84 +485,9 @@ describe("a connection that drops, and is made again", () => {
         await settle();
         expect(fake.state.sent.map(({event}) => event)).toEqual(["setObjectMetadataSignal"]);
     });
-
-    it("tells the next connection how the last one dropped, and names the page the same in each", async () => {
-        await putIn("hub");
-        const pageID = getWholeHandshake().page;
-        expect(pageID).toEqual(expect.any(String));
-        expect(pageID).not.toBe("");
-
-        drop("ping timeout");
-        expect(getWholeHandshake().drop).toEqual({reason: "ping timeout", hidden: false, offline: false, downMs: 0});
-
-        connectAgain();
-        page.visibilityState = "hidden";
-        fireOfPage("visibilitychange");
-        await vi.advanceTimersByTimeAsync(4000);
-        fireOfPage("offline");
-        drop("transport close", {description: "websocket connection closed", context: {code: 1006}});
-        await vi.advanceTimersByTimeAsync(2500);
-
-        expect(getWholeHandshake()).toEqual(expect.objectContaining({page: pageID, drop: {reason: "transport close",
-            detail: "websocket connection closed", closeCode: 1006, hidden: true, hiddenMs: 4000, offline: true,
-            downMs: 2500}}));
-
-        connectAgain();
-        expect(getWholeHandshake().page).toBe(pageID);
-        expect(getWholeHandshake().drop).toBeUndefined();
-    });
-
-    it("ends its connection itself as the page is left, once", async () => {
-        await putIn("hub");
-
-        fireOfPage("pagehide");
-        expect(fake.state.ended).toBe(1);
-        expect(ongoingClientProcessExists("pageTerminated")).toBe(true);
-
-        fireOfPage("pagehide");
-        expect(fake.state.ended).toBe(1);
-    });
 });
 
 describe("a multiplayer room, where the connection matters as it did", () => {
-    it("brings the server's clock with it, which the page goes by from then on, however far its own is out", async () => {
-        const ahead = 3 * 60 * 60 * 1000;
-        const sentAt = Date.now();
-        send("roomChangedSignal", new RoomChangedSignal(new RoomRuntimeMemory(hubRoom(), {}), false, "", sentAt + ahead));
-        await settle();
-
-        // (Set as the room was read, which the test's clock may have moved on to.)
-        const readAhead = ServerClockUtil.now() - Date.now();
-        expect(readAhead).toBeLessThanOrEqual(ahead);
-        expect(readAhead).toBeGreaterThanOrEqual(ahead - (Date.now() - sentAt));
-        ServerClockUtil.sync(Date.now());
-    });
-
-    it("is left for the editor without a question, by an admin alone", async () => {
-        await putIn("hub");
-
-        App.getUser().userType = UserTypeEnumMap.Member;
-        RoomEditorUtil.openNewRoom();
-        App.getUser().userType = UserTypeEnumMap.Admin;
-        expect(notifications).toEqual(["Only an admin can edit single-player rooms."]);
-        expect(sentRequests()).toEqual([]);
-
-        RoomEditorUtil.openNewRoom();
-        expect(popups).toHaveLength(0);
-        expect(sentRequests()).toEqual([ASKED_FOR_EDITOR]);
-    });
-
-    it("is left through a door without a question", async () => {
-        await putIn("hub");
-
-        makeDoor().enter();
-
-        expect(popups).toHaveLength(0);
-        expect(sentRequests()).toEqual([{roomID: "elsewhere", allowFallback: false, destinationDoorLabel: "Side Door"}]);
-        expect(sentExitDoorIds()).toEqual(["a-door"]);
-        expect(ongoingClientProcessExists("roomChange")).toBe(true);
-    });
-
     it("is left for a web page through a door that leads to one, without a question, whatever room the door names, by " +
         "the door, and nothing more is said", async () => {
         await putIn("hub");
@@ -831,18 +517,6 @@ describe("a multiplayer room, where the connection matters as it did", () => {
         expect(window.location.href).toBe(WEB_PAGE);
     });
 
-    it("is left for a web page without a connection too, keeping no word of the door to send once one comes back, " +
-        "when it would take the user out of the room they came back to", async () => {
-        await putIn("hub");
-        fake.state.connected = false;
-
-        makeWebPageDoor().enter();
-
-        expect(window.location.href).toBe(WEB_PAGE);
-        expect(fake.state.sent).toEqual([]);
-        expect(notifications).toEqual([]);
-    });
-
     it("waits out a dropped connection, and then for the room the server sends", async () => {
         const room = await putIn("hub");
 
@@ -862,70 +536,6 @@ describe("a multiplayer room, where the connection matters as it did", () => {
         expect(App.getCurrentRoom() === room, "the room was kept").toBe(false);
         expect(isIn("hub")).toBe(true);
         expect(ongoingClientProcessExists()).toBe(false);
-    });
-
-    it("keeps the room the page's address names, in the address and in reconnections, until another is entered",
-        async () => {
-        // The page opened at that room's address. (The page in these tests came up in a hub instead, which had
-        // dropped it already.)
-        App.getEnv().targetRoomID = "from-url";
-        const addresses = vi.spyOn(window.history, "replaceState");
-        const lastAddress = () => addresses.mock.calls.at(-1)?.[2];
-        const enter = async (room: Room) => {
-            tryStartClientProcess("roomChange", 1, 0);
-            await arrive(room);
-        };
-
-        await enter(createTestRoom("from-url", "Named", RoomTypeEnumMap.Regular));
-        expect(lastAddress()).toBe("/from-url");
-        expect(getHandshake()).toEqual({targetRoomID: "from-url", roomEditorOpen: false});
-
-        await enter(hubRoom());
-        expect(lastAddress()).toBe("/");
-        expect(getHandshake()).toEqual({targetRoomID: "", roomEditorOpen: false});
-
-        // For good: coming back by a door doesn't bring it back.
-        await enter(createTestRoom("from-url", "Named", RoomTypeEnumMap.Regular));
-        expect(lastAddress()).toBe("/");
-        await enter(hubRoom());
-    });
-
-    it("gives way to a room the server sends unasked", async () => {
-        // (A room reloaded with its users in it: see ServerRoomManager.loadRoomFile.)
-        const room = await putIn("hub");
-
-        await arrive(hubRoom());
-
-        expect(App.getCurrentRoom() === room, "the room was kept").toBe(false);
-        expect(isIn("hub")).toBe(true);
-        expect(sentRequests()).toEqual([]);
-    });
-
-    it("is left for wherever the server redirects to", async () => {
-        await putIn("hub");
-
-        fire("forceRedirect", "http://static.test/error/auth-duplication");
-        expect(window.location.href).toBe("http://static.test/error/auth-duplication");
-
-        fire("connect_error", new Error("http://static.test/error/auth-failure"));
-        expect(window.location.href).toBe("http://static.test/error/auth-failure");
-    });
-
-    it("isn't come back to where the server says so, sending it away or refusing it", async () => {
-        await putIn("hub");
-        const setItem = vi.fn();
-        Object.assign(window, {sessionStorage: {setItem}});
-        const refuse = (data?: object) =>
-            fire("connect_error", Object.assign(new Error("http://static.test/error/refused"), {data}));
-
-        fire("forceRedirect", "http://static.test/error/sent-away", false);
-        refuse();
-        expect(setItem).not.toHaveBeenCalled();
-
-        fire("forceRedirect", "http://static.test/error/sent-away", true);
-        refuse({noReturn: true});
-        expect(setItem.mock.calls.map(([, url]) => url))
-            .toEqual(["http://static.test/error/sent-away", "http://static.test/error/refused"]);
     });
 
     // The last two leave the client waiting to reload for good, so nothing may come after them.

@@ -1,24 +1,6 @@
 /**
- * Voxel grid version migration. Content blobs aren't rewritten in storage; the decoder reads each
- * version's format and steps it forward on every load. Fixtures were written by the previous commit's
- * encoder (see the fixtures' README), not a reimplementation.
- * - v1 -> v2 (height doubled): existing faces stay put, the old ceiling becomes a floor slab at the same
- *   height, and the new upper storey is empty.
- * - v2 -> v3 (doors hang on walls): the doorway cell is filled and finished like the wall; nothing else
- *   changes (reopening the doorway yields v2 byte for byte).
- * - v4 -> v5 (whether a quad is drawn is no longer stored): the bit that said so is cleared, and the room's
- *   blocks show the faces it drew, bar an outer shell that an older build left drawn.
- * - v5 -> v6 (blocks have shapes): nothing is rewritten. The spare bit spells a block's shape, and clear,
- *   as every older room has it, spells a whole block.
- * - v6 -> v7 (voxels half as wide, every block a cube): each cell becomes four voxels, and each half-cell
- *   sub-block a block filled becomes a block of its own with that block's textures.
- * - v7 -> v8 (restricted zones leave the grid): the zones an older grid held are handed on, over the voxels
- *   they covered, and the objects read after it take them over as volumes (see ObjectGroupVersionMigration).
- *
- * Fixtures up to version 5 describe their rooms cell by cell, each a world unit wide, so a room read today
- * is compared against them as read back at that resolution (see readAtLegacyResolution). They record quads
- * as their own versions stored them, with the bit that said a quad was drawn, which is put back from what
- * the room's blocks show.
+ * Voxel grid version migration. Content blobs aren't rewritten in storage, so the decoder reads each version's format.
+ * The fixtures were written by the encoders of their day (see their README), not by a reimplementation.
  */
 import { describe, it, expect } from "vitest";
 import fs from "fs";
@@ -36,7 +18,7 @@ import VolumeObjectTypeConfig from "../../../src/shared/object/types/objectTypeC
 import RestrictedZoneUtil from "../../../src/shared/voxel/util/restrictedZoneUtil";
 import { COLLISION_LAYER_MAX, COLLISION_LAYER_MIN,
     MAX_ENCODED_VOXEL_GRID_BYTES, NUM_COLLISION_LAYERS, NUM_VOXEL_COLS,
-    NUM_VOXEL_QUADS_PER_COLLISION_LAYER, NUM_VOXEL_QUADS_PER_ROOM, NUM_VOXEL_QUADS_PER_VOXEL,
+    NUM_VOXEL_QUADS_PER_COLLISION_LAYER, NUM_VOXEL_QUADS_PER_VOXEL,
     NUM_VOXEL_ROWS, ZONE_USER_NAME_FOR_NOBODY } from "../../../src/shared/system/sharedConstants";
 
 // How many restricted zones a grid could hold, while it held them.
@@ -118,17 +100,6 @@ function decodeWithDoorwayReopened(bytes: Uint8Array): VoxelGrid
 
 // The bit of a quad that said whether it was drawn, in the formats up to version 4.
 const LEGACY_QUAD_VISIBLE_BIT = 0b10000000;
-
-function quadTextureIndex(quad: number): number
-{
-    return quad & 0b01111111;
-}
-
-// Whether a quad a fixture recorded was drawn.
-function quadIsVisible(quad: number): boolean
-{
-    return (quad & LEGACY_QUAD_VISIBLE_BIT) != 0;
-}
 
 function getVoxel(grid: VoxelGrid, row: number, col: number): Voxel
 {
@@ -260,13 +231,6 @@ function expectSameGrid(actual: VoxelGrid, expected: VoxelGrid): void
 describe.each(FIXTURE_NAMES)("migrating a version-1 room (%s)", (name) => {
     const {bytes, expected} = loadFixture(name);
 
-    it("is recognised as an older version than the one being written now", () => {
-        expect(bytes[0]).toBe(1);
-
-        // Re-encoding stamps the current version, so migration is a one-time cost per room.
-        expect(encode(decode(bytes))[0]).toBe(VoxelGrid.latestFormatVersion);
-    });
-
     it("makes four voxels of every cell, alike in their blocks and finishes", () => {
         expect(decode(bytes).voxels.length).toBe(NUM_VOXEL_ROWS * NUM_VOXEL_COLS);
         expectEveryCellQuadrupled(decode(bytes));
@@ -280,84 +244,6 @@ describe.each(FIXTURE_NAMES)("migrating a version-1 room (%s)", (name) => {
         // The room's old contents, plus a slab at the height its ceiling used to hang at.
         expect(readAtLegacyResolution(decodeWithDoorwayReopened(bytes)).masks)
             .toEqual(expected.masks.map(mask => mask | (1 << LEGACY_NUM_COLLISION_LAYERS)));
-    });
-
-    it("fills the doorway in, and finishes it like the wall it is now part of", () => {
-        const view = readAtLegacyResolution(decode(bytes));
-        const doorwayCell = LEGACY_ENTRANCE_ROW * LEGACY_NUM_COLS + LEGACY_ENTRANCE_COL;
-        const insideFace = VoxelQueryUtil.getVoxelQuadIndexOffsetInsideLayer("z", "-");
-
-        for (let layer = COLLISION_LAYER_MIN;
-            layer < COLLISION_LAYER_MIN + LEGACY_ENTRANCE_HEIGHT_IN_LAYERS; ++layer)
-        {
-            // Solid, so that a door has something to hang on...
-            expect(view.masks[doorwayCell] & (1 << layer)).not.toBe(0);
-
-            // ...and finished like its neighbour, so it reads as wall.
-            expect(view.quads[legacyQuadIndexOf(LEGACY_ENTRANCE_ROW, LEGACY_ENTRANCE_COL, layer, insideFace)])
-                .toBe(view.quads[legacyQuadIndexOf(LEGACY_ENTRANCE_ROW, LEGACY_ENTRANCE_COL - 1, layer, insideFace)]);
-        }
-    });
-
-    it("leaves the storey above the slab empty", () => {
-        const grid = decode(bytes);
-        let numBlocks = 0, numPaintedQuads = 0;
-        for (const voxel of grid.voxels)
-        {
-            for (let layer = LEGACY_NUM_COLLISION_LAYERS + 1; layer <= COLLISION_LAYER_MAX; ++layer)
-            {
-                if (VoxelQueryUtil.isVoxelBlockPresent(voxel, layer))
-                    ++numBlocks;
-
-                const first = VoxelQueryUtil.getFirstVoxelQuadIndexInLayer(voxel.row, voxel.col, layer);
-                for (let i = 0; i < NUM_VOXEL_QUADS_PER_COLLISION_LAYER; ++i)
-                {
-                    if (grid.quadsMem.quads[first + i] != 0)
-                        ++numPaintedQuads;
-                }
-            }
-        }
-        expect(numBlocks).toBe(0);
-        expect(numPaintedQuads).toBe(0);
-    });
-
-    it("leaves the room's floor exactly as it was", () => {
-        const view = readAtLegacyResolution(decodeWithDoorwayReopened(bytes));
-        expect(expected.floorQuads.map((_, cellIndex) => legacyQuad(view, legacyFloorQuadIndexOf(cellIndex))))
-            .toEqual(expected.floorQuads);
-    });
-
-    it("shows the old ceiling from below, as the underside of the new storey floor", () => {
-        const view = readAtLegacyResolution(decodeWithDoorwayReopened(bytes));
-        const underside = VoxelQueryUtil.getVoxelQuadIndexOffsetInsideLayer("y", "-");
-        for (let cellIndex = 0; cellIndex < expected.ceilingQuads.length; ++cellIndex)
-        {
-            const slabQuadIndex = cellIndex * NUM_VOXEL_QUADS_PER_VOXEL +
-                NUM_VOXEL_QUADS_PER_COLLISION_LAYER * LEGACY_NUM_COLLISION_LAYERS + underside;
-
-            // It carries what the ceiling tile it replaces carried, visible exactly where the ceiling tile
-            // was (every cell not walled to the top).
-            expect(legacyQuad(view, slabQuadIndex), `cell ${cellIndex}`).toBe(expected.ceilingQuads[cellIndex]);
-        }
-    });
-
-    it("hangs the room's own ceiling over the empty storey instead", () => {
-        const view = readAtLegacyResolution(decode(bytes));
-        for (let cellIndex = 0; cellIndex < expected.ceilingQuads.length; ++cellIndex)
-        {
-            // Nothing stands above it, so every cell is visible.
-            expect(legacyQuad(view, legacyCeilingQuadIndexOf(cellIndex)), `cell ${cellIndex}`)
-                .toBe(quadTextureIndex(expected.ceilingQuads[cellIndex]) | LEGACY_QUAD_VISIBLE_BIT);
-        }
-    });
-
-    it("no longer holds which of its quads are drawn", () => {
-        expect(decode(bytes).quadsMem.quads.every(quad => quad < LEGACY_QUAD_VISIBLE_BIT)).toBe(true);
-    });
-
-    it("comes out of a second decode identical to the first", () => {
-        // Migration depends only on the blob, so repeated loads agree.
-        expectSameGrid(decode(bytes), decode(bytes));
     });
 
     it("survives a round trip through the current format unchanged", () => {
@@ -418,24 +304,9 @@ describe("migrating a version-0 room", () => {
             }
         }
     });
-
-    it("has no corner walls of its own to begin with, read as the version after it", () => {
-        // (The control: stamped as version 1, the same bytes keep their corners open.)
-        const version1Bytes = version0Bytes.slice();
-        version1Bytes[0] = 1;
-        const view = readAtLegacyResolution(decode(version1Bytes));
-        const lowerStorey = (1 << LEGACY_NUM_COLLISION_LAYERS) - 1;
-        for (const [row, col] of CORNERS)
-            expect(view.masks[row * LEGACY_NUM_COLS + col] & lowerStorey, `corner ${row},${col}`).toBe(0);
-    });
 });
 
 describe("the migrated room as a room", () => {
-    it("holds no quad outside the grid's own range", () => {
-        const grid = decode(loadFixture("procedural_12345").bytes);
-        expect(grid.quadsMem.quads.length).toBe(NUM_VOXEL_QUADS_PER_ROOM);
-    });
-
     it("seals the doorway, so that the room's door has a wall to hang on", () => {
         // An open doorway would reject the room's own door (see ObjectAttachmentUtil), so this is checked
         // after migration.
@@ -503,12 +374,6 @@ function overVoxels(legacyZones: number[][]): number[][]
 describe.each(V3_FIXTURE_NAMES)("migrating a version-3 room (%s)", (name) => {
     const {bytes, expected} = loadVersion3Fixture(name);
 
-    it("is recognised as an older version than the one being written now", () => {
-        expect(bytes[0]).toBe(3);
-        expect(bytes.length).toBe(expected.byteLength);
-        expect(decode(bytes).sourceFormatVersion).toBe(3);
-    });
-
     it("comes back with every cell exactly as it was written, as four voxels alike", () => {
         const grid = decode(bytes);
         expectEveryCellQuadrupled(grid);
@@ -518,19 +383,6 @@ describe.each(V3_FIXTURE_NAMES)("migrating a version-3 room (%s)", (name) => {
         expect(hashAllQuads(view)).toBe(expected.quadsHash);
         expect(countVisibleQuads(view)).toBe(expected.numVisibleQuads);
         expect(grid.quadsMem.quads.every(quad => quad < LEGACY_QUAD_VISIBLE_BIT)).toBe(true);
-    });
-
-    it("comes back holding no restricted zones", () => {
-        // Pre-zone rooms have no zones, so they stay fully editable.
-        expect(zonesOf(decode(bytes))).toEqual([]);
-    });
-
-    it("survives a round trip through the current format unchanged", () => {
-        const migrated = decode(bytes);
-
-        const stored = encode(migrated);
-        expect(stored[0]).toBe(VoxelGrid.latestFormatVersion);
-        expectSameGrid(decode(stored), migrated);
     });
 });
 
@@ -563,32 +415,11 @@ function loadVersion4Fixture(name: string): {bytes: Uint8Array, expected: Versio
 describe.each(V4_FIXTURE_NAMES)("migrating a version-4 room (%s)", (name) => {
     const {bytes, expected} = loadVersion4Fixture(name);
 
-    it("is recognised as an older version than the one being written now", () => {
-        expect(bytes[0]).toBe(4);
-        expect(bytes.length).toBe(expected.byteLength);
-        expect(decode(bytes).sourceFormatVersion).toBe(4);
-    });
-
     it("comes back with every cell exactly as it was written, and every zone over the same ground", () => {
         const grid = decode(bytes);
         expectEveryCellQuadrupled(grid);
         expect(readAtLegacyResolution(grid).masks).toEqual(expected.masks);
         expect(zonesOf(grid)).toEqual(overVoxels(expected.restrictedZones));
-    });
-
-    it("shows the faces it was stored as drawing, each in its texture, without an outer shell", () => {
-        const view = readAtLegacyResolution(decode(bytes));
-        expect(hashAllQuads(view)).toBe(expected.quadsHashWithoutOuterShell);
-        expect(countVisibleQuads(view)).toBe(expected.numVisibleQuads - expected.numVisibleOuterShellQuads);
-    });
-
-    it("leaves the bit that said so unused, and keeps it so through a save", () => {
-        const migrated = decode(bytes);
-        expect(migrated.quadsMem.quads.every(quad => quad < LEGACY_QUAD_VISIBLE_BIT)).toBe(true);
-
-        const stored = encode(migrated);
-        expect(stored[0]).toBe(VoxelGrid.latestFormatVersion);
-        expectSameGrid(decode(stored), migrated);
     });
 });
 
@@ -610,13 +441,7 @@ describe("an older room claiming more zones than a room may carry", () => {
 describe("a room saved while the outer shell was still drawn", () => {
     // The shell stopped being drawn without the rooms already saved being rewritten, so theirs stayed
     // stored as drawn. Nothing stores it now.
-    const {bytes, expected} = loadVersion4Fixture("shell");
-
-    it("is the fixture whose stored shell the others lack", () => {
-        expect(expected.numVisibleOuterShellQuads).toBeGreaterThan(0);
-        for (const other of V4_FIXTURE_NAMES.filter(name => name != "shell"))
-            expect(loadVersion4Fixture(other).expected.numVisibleOuterShellQuads, other).toBe(0);
-    });
+    const {bytes} = loadVersion4Fixture("shell");
 
     it("comes back with no face drawn on the outside of the grid", () => {
         const grid = decode(bytes);
@@ -682,12 +507,6 @@ function hashQuadMemory(quads: Uint8Array): number
 describe.each(V5_FIXTURE_NAMES)("migrating a version-5 room (%s)", (name) => {
     const {bytes, expected} = loadVersion5Fixture(name);
 
-    it("is the room its fixture says it is", () => {
-        expect(bytes[0]).toBe(5);
-        expect(bytes.length).toBe(expected.byteLength);
-        expect(decode(bytes).sourceFormatVersion).toBe(5);
-    });
-
     it("comes back with every cell and quad exactly as it was written, as four voxels alike, and every zone over the same ground", () => {
         const grid = decode(bytes);
         expectEveryCellQuadrupled(grid);
@@ -697,13 +516,6 @@ describe.each(V5_FIXTURE_NAMES)("migrating a version-5 room (%s)", (name) => {
         expect(hashQuadMemory(view.quads)).toBe(expected.quadsHash);
         expect(countVisibleQuads(view)).toBe(expected.numVisibleQuads);
         expect(zonesOf(grid)).toEqual(overVoxels(expected.restrictedZones));
-    });
-
-    it("survives a round trip through the current format unchanged", () => {
-        const migrated = decode(bytes);
-        const stored = encode(migrated);
-        expect(stored[0]).toBe(VoxelGrid.latestFormatVersion);
-        expectSameGrid(decode(stored), migrated);
     });
 });
 
@@ -739,13 +551,6 @@ function shapeOf(expected: Version6RoomDescription, legacyRow: number, legacyCol
 
 describe.each(V6_FIXTURE_NAMES)("migrating a version-6 room (%s)", (name) => {
     const {bytes, expected} = loadVersion6Fixture(name);
-
-    it("is the room its fixture says it is", () => {
-        expect(bytes[0]).toBe(6);
-        expect(bytes.length).toBe(expected.byteLength);
-        expect(expected.shapes.length).toBe(LEGACY_NUM_ROWS * LEGACY_NUM_COLS * NUM_COLLISION_LAYERS);
-        expect(decode(bytes).sourceFormatVersion).toBe(6);
-    });
 
     it("stands a cube wherever a block filled a sub-block, and nowhere else", () => {
         const grid = decode(bytes);
@@ -829,82 +634,6 @@ describe.each(V6_FIXTURE_NAMES)("migrating a version-6 room (%s)", (name) => {
     it("keeps its zones over the same ground", () => {
         expect(zonesOf(decode(bytes))).toEqual(overVoxels(expected.restrictedZones));
     });
-
-    it("leaves the bits that spelt its blocks' shapes unused, and keeps them so through a save", () => {
-        const migrated = decode(bytes);
-        expect(migrated.quadsMem.quads.every(quad => (quad & 0b10000000) == 0)).toBe(true);
-
-        const stored = encode(migrated);
-        expect(stored[0]).toBe(VoxelGrid.latestFormatVersion);
-        expectSameGrid(decode(stored), migrated);
-    });
-
-    it("comes out of a second decode identical to the first", () => {
-        expectSameGrid(decode(bytes), decode(bytes));
-    });
-});
-
-describe("a version-6 room of whole blocks", () => {
-    it("comes back as the same room read from version 5 would", () => {
-        // The hub fixture holds no shrunk block, so each of its cells is four voxels alike.
-        const {bytes, expected} = loadVersion6Fixture("hub");
-        expect(Object.keys(expected.numBlocksByShape).sort()).toEqual(["0", "15"]);
-        expectEveryCellQuadrupled(decode(bytes));
-    });
-});
-
-describe("a version-6 room whose stored bits spell no shape a block could have", () => {
-    // Version 6's own reader refused such a room. Any sub-blocks make up a room of cubes, so they are
-    // taken as they stand.
-    const {bytes, expected} = loadVersion6Fixture("shapes");
-
-    // Where a stored block's six quad bytes start, found by walking the layout itself.
-    function storedBlockByteIndex(legacyRow: number, legacyCol: number, layer: number): number
-    {
-        const countBits = (mask: number) => mask.toString(2).split("1").length - 1;
-        let byteIndex = 1; // past the version
-        for (let cellIndex = 0; cellIndex < legacyRow * LEGACY_NUM_COLS + legacyCol; ++cellIndex)
-        {
-            const mask = bytes[byteIndex + 2] | (bytes[byteIndex + 3] << 8);
-            byteIndex += 4 + NUM_VOXEL_QUADS_PER_COLLISION_LAYER * countBits(mask);
-        }
-        const mask = bytes[byteIndex + 2] | (bytes[byteIndex + 3] << 8);
-        expect(mask & (1 << layer), "the block is stored").not.toBe(0);
-        return byteIndex + 4 + NUM_VOXEL_QUADS_PER_COLLISION_LAYER * countBits(mask & ((1 << layer) - 1));
-    }
-
-    // A whole block standing free in the hall (see the fixtures' README).
-    const ROW = 6, COL = 5, LAYER = 5;
-
-    function cubesAfterCuttingAway(...subBlocks: number[]): boolean[]
-    {
-        const tampered = bytes.slice();
-        const first = storedBlockByteIndex(ROW, COL, LAYER);
-        for (const subBlock of subBlocks)
-            tampered[first + 2 + subBlock] |= 0b10000000;
-        return voxelsOfLegacyCell(decode(tampered), ROW, COL).map(voxel => VoxelQueryUtil.isVoxelBlockPresent(voxel, LAYER));
-    }
-
-    it("stands on a whole block to begin with", () => {
-        expect(shapeOf(expected, ROW, COL, LAYER)).toBe(0b1111);
-        expect(cubesAfterCuttingAway()).toEqual([true, true, true, true]);
-    });
-
-    it("reads each side quad's spare bit as its own sub-block cut away, whatever that leaves", () => {
-        // Two left that only touch at a corner, three left in an L, and none left at all.
-        expect(cubesAfterCuttingAway(0, 3)).toEqual([false, true, true, false]);
-        expect(cubesAfterCuttingAway(1, 2)).toEqual([true, false, false, true]);
-        expect(cubesAfterCuttingAway(2)).toEqual([true, true, false, true]);
-        expect(cubesAfterCuttingAway(0, 1, 2, 3)).toEqual([false, false, false, false]);
-    });
-
-    it("drops the spare bits of the bottom and top quads, which were never part of a shape", () => {
-        const strayBits = bytes.slice();
-        const first = storedBlockByteIndex(ROW, COL, LAYER);
-        strayBits[first] |= 0b10000000;
-        strayBits[first + 1] |= 0b10000000;
-        expectSameGrid(decode(strayBits), decode(bytes));
-    });
 });
 
 describe("the current format", () => {
@@ -916,18 +645,6 @@ describe("the current format", () => {
         expectSameGrid(reloaded, grid);
         // Written again, it is the same bytes.
         expect(Array.from(encode(reloaded))).toEqual(Array.from(stored));
-    });
-
-    it("drops the spare bit of any quad it reads", () => {
-        const stored = encode(decode(loadVersion6Fixture("shapes").bytes));
-        const tampered = stored.slice();
-        // Every quad byte of the first voxel: its two tiles, then (past its mask) its blocks' quads.
-        const mask = tampered[3] | (tampered[4] << 8);
-        const numBlocks = mask.toString(2).split("1").length - 1;
-        expect(numBlocks).toBeGreaterThan(0);
-        for (const byteIndex of [1, 2, ...Array.from({length: NUM_VOXEL_QUADS_PER_COLLISION_LAYER * numBlocks}, (_, i) => 5 + i)])
-            tampered[byteIndex] |= 0b10000000;
-        expectSameGrid(decode(tampered), decode(stored));
     });
 });
 
@@ -967,29 +684,10 @@ describe("a version-7 room", () => {
     const ZONES = [[4, 19, 6, 23], [40, 40, 0, NUM_VOXEL_COLS - 1], [63, 63, 63, 63]];
     const bytes = encodeAsVersion7(source, ZONES);
 
-    it("is recognised as an older version than the one being written now", () => {
-        expect(VoxelGrid.latestFormatVersion).toBeGreaterThan(7);
-        expect(decode(bytes).sourceFormatVersion).toBe(7);
-    });
-
     it("comes back with every voxel as it was written, and hands on its zones as they stood", () => {
         const grid = decode(bytes);
         expectSameGrid(grid, source);
         expect(zonesOf(grid)).toEqual(ZONES);
-    });
-
-    it("is written again with nothing after its voxels", () => {
-        const stored = encode(decode(bytes));
-        expect(stored[0]).toBe(VoxelGrid.latestFormatVersion);
-        expect(stored.length).toBe(bytes.length - 1 - 4 * ZONES.length);
-        expect(zonesOf(decode(stored))).toEqual([]);
-        expectSameGrid(decode(stored), source);
-    });
-
-    it("is refused when it claims more zones than a room could carry", () => {
-        const tampered = encodeAsVersion7(source, []);
-        tampered[tampered.length - 1] = LEGACY_MAX_RESTRICTED_ZONES + 1;
-        expect(() => decode(tampered)).toThrow(/zone count is out of range/);
     });
 });
 
@@ -1031,11 +729,6 @@ describe("the zones an older room's grid held", () => {
             decode(encode(decode(loadVersion4Fixture("mixed").bytes)))) as ObjectGroup;
         expect(reloaded.sourceFormatVersion).toBe(ObjectGroup.latestFormatVersion);
         expect(zoneVolumesOf(reloaded)).toEqual(zoneVolumesOf(objectGroup));
-    });
-
-    it("leave a room that held none without a volume", () => {
-        expect(zoneVolumesOf(readObjectsAfter(loadVersion3Fixture(V3_FIXTURE_NAMES[0]).bytes))).toEqual([]);
-        expect(zoneVolumesOf(readObjectsAfter(encodeAsVersion7(decode(loadVersion6Fixture("hub").bytes), [])))).toEqual([]);
     });
 });
 

@@ -36,16 +36,6 @@ export async function waitForRoomLoaded(page: Page): Promise<void>
         .toBeHidden({ timeout: TIMEOUTS.ROOM_LOAD });
 }
 
-/** Wait for the Socket.IO instance to exist on the page. */
-export async function waitForSocketInstance(page: Page): Promise<void>
-{
-    await page.waitForFunction(
-        () => (window as any).__socket_io_instance != null,
-        null,
-        { timeout: TIMEOUTS.SOCKET_CONNECT },
-    );
-}
-
 // ─── Game State Queries ─────────────────────────────────────────────────
 
 /** Returns true if the socket is currently connected. */
@@ -57,16 +47,10 @@ export async function isSocketConnected(page: Page): Promise<boolean>
     });
 }
 
-/** Returns the injected environment config from the page. */
-export async function getGameEnv(page: Page): Promise<Record<string, any> | null>
-{
-    return page.evaluate(() => (window as any).thingspool_env ?? null);
-}
-
 // ─── Console Log Capture ────────────────────────────────────────────────
 
 /**
- * Console capture: `logs`, `errors`, `stop()`, `find(sub)`, `findAll(sub)`, `waitFor(sub, timeout)`.
+ * Console capture: `logs`, `errors`, `stop()`, `waitFor(sub, timeout)`.
  */
 export function captureConsole(page: Page)
 {
@@ -87,8 +71,6 @@ export function captureConsole(page: Page)
         logs,
         errors,
         stop: () => page.off("console", handler),
-        find: (sub: string) => logs.find(l => l.includes(sub)),
-        findAll: (sub: string) => logs.filter(l => l.includes(sub)),
         waitFor: async (sub: string, timeout: number = TIMEOUTS.SOCKET_CONNECT): Promise<void> => {
             // Check the buffer first: the message may have been logged before waitFor was called.
             if (logs.some(l => l.includes(sub)) || errors.some(e => e.includes(sub)))

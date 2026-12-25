@@ -51,7 +51,7 @@ A room with a bit of everything in it, for trying features among the rest of the
 - **Made as the server starts**, at random from a seed its log tells (see [room_generation.md](../geometry/room_generation.md#procedural-rooms)), with something of every type of object. One stored hub: each fresh `npm run dev` makes another, and a restart of the server alone keeps it, with what was built in it.
 - **Plain rooms instead**: `npm run devplain`, or `SKIP_TEST_ENV=true` before another command. The hub is then the empty room every hub starts as. E2E runs start their stack this way.
 - **Pets** of every kind of owner are there for whoever comes in (`PetCheatUtil`): the room's own, their own (a guest has none) and the fake players'.
-- **Fake players** are put down about the room once someone comes in (`FakePlayerUtil`), their pets beside them: members nobody plays, who walk about, chat, build and change how they look, at random. They leave a while after the last person does, and a restart of the server ends them until someone next comes in.
+- **Fake players** are put down about the room once someone comes in (`FakePlayerUtil`), their pets beside them: members nobody plays, who now and then walk about, chat, build or change how they look, at random, and never walk up to a real person. They leave a while after the last person does, and a restart of the server ends them until someone next comes in.
 
 To build the room anew without a restart, send `:debug` as a chat line in a multiplayer room, then type in the panel's command field:
 ```

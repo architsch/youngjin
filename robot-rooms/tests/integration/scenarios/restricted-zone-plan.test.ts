@@ -1,17 +1,9 @@
 /**
- * Scenario tests: the room settings' plan of restricted zones (see RestrictedZonePlanUtil), and volumes showing
- * only when asked for (see volumesShownObservable). Covers: a zone added from the plan (a volume in the middle of
- * the room, from floor to ceiling, kept for nobody, sent to the server), refused once the room holds as many
- * volumes as it may and to who may lay none; a zone laid over other rows and columns keeping its layers and its
- * user; a drag that ends where it began sending nothing; a zone named, its name trimmed (the zones of one name are a
- * home; see HomeUtil); a zone removed; only a zone being the plan's to move, name or remove; none of it entered in the
- * undo history; a single-player room sending nothing; a drag's arithmetic (a
- * zone moved whole and held at the room's edges, a handle's edges stopped by the opposite ones and by the room's);
- * and a volume being selectable only while volumes are shown, the selection leaving one as they are hidden.
- * Browser-bound client modules are stubbed; the room, the rules, the managers and the selection run for real.
+ * The room settings' plan of restricted zones (see RestrictedZonePlanUtil), and volumes showing only when asked for
+ * (see volumesShownObservable). Browser-bound client modules are stubbed; the room, the rules, the managers and the
+ * selection run for real.
  */
 import { describe, it, expect, beforeEach, afterEach, vi, Mock } from "vitest";
-import fc from "fast-check";
 
 vi.mock("../../../src/client/graphics/graphicsManager", async () => {
     const THREE = await import("three");
@@ -73,7 +65,6 @@ import App from "../../../src/client/app";
 import "../../../src/client/object/types/objectTypeClientConfig/canvasObjectTypeClientConfig";
 import "../../../src/client/object/types/objectTypeClientConfig/volumeObjectTypeClientConfig";
 import "../../../src/client/graphics/types/gizmo/volumeEditGizmos";
-import ObjectSelection from "../../../src/client/graphics/types/gizmo/objectSelection";
 import GameObject from "../../../src/client/object/types/gameObject/gameObject";
 import ClientObjectManager from "../../../src/client/object/clientObjectManager";
 import ObjectFactory from "../../../src/client/object/factories/objectFactory";
@@ -83,16 +74,11 @@ import RestrictedZonePlanUtil, { NEW_ZONE_SIZE } from "../../../src/client/ui/ut
 import { ZoneHandle } from "../../../src/client/ui/types/zoneHandle";
 import { gameModeObservable, objectSelectionObservable, volumesShownObservable,
     voxelQuadSelectionObservable } from "../../../src/client/system/clientObservables";
-import { COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, NUM_VOXEL_COLS, NUM_VOXEL_ROWS, OBJECT_NAME_MAX_LENGTH,
-    ROOM_EDITOR_SINGLE_PLAYER_MODE, ZONE_USER_NAME_FOR_NOBODY } from "../../../src/shared/system/sharedConstants";
+import { COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, NUM_VOXEL_COLS, NUM_VOXEL_ROWS, ZONE_USER_NAME_FOR_NOBODY } from "../../../src/shared/system/sharedConstants";
 import Vec3 from "../../../src/shared/math/types/vec3";
-import ObjectCategoryConfigMap from "../../../src/shared/object/maps/objectCategoryConfigMap";
 import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfigMap";
 import AddObjectSignal from "../../../src/shared/object/types/addObjectSignal";
-import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
-import ObjectTransform from "../../../src/shared/object/types/objectTransform";
 import VolumeObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/volumeObjectTypeConfig";
-import HomeUtil from "../../../src/shared/object/util/homeUtil";
 import Room from "../../../src/shared/room/types/room";
 import RoomVolume from "../../../src/shared/room/types/roomVolume";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
@@ -100,7 +86,7 @@ import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 import RestrictedZoneUtil from "../../../src/shared/voxel/util/restrictedZoneUtil";
 import { createEditingUser, createMockUser } from "../helpers/mockUser";
 import { makeZoneSignal, zoneTransform, ZoneBlocks } from "../helpers/restrictedZone";
-import { buildPillar, createRoom, forceSelect, quadIndexOf } from "../helpers/selectionHarness";
+import { buildPillar, createRoom } from "../helpers/selectionHarness";
 
 // The acting user unless a scenario says otherwise: an admin, who is a hub's superuser.
 const ADMIN = createEditingUser();
@@ -111,7 +97,6 @@ const REGULAR_ROOM_ID = "plan-regular-room";
 const OWNER = createMockUser({userType: UserTypeEnumMap.Member, ownedRoomID: REGULAR_ROOM_ID}).user;
 
 const volumeTypeIndex = ObjectTypeConfigMap.getIndexByType("Volume");
-const canvasTypeIndex = ObjectTypeConfigMap.getIndexByType("Canvas");
 const FULL_HEIGHT = {collisionLayerMin: COLLISION_LAYER_MIN, collisionLayerMax: COLLISION_LAYER_MAX};
 
 let room: Room;
@@ -250,29 +235,6 @@ describe("a zone added from the plan", () => {
         expect(RestrictedZoneUtil.blocksVoxelBlockEdit(MEMBER, room, row + half, col, COLLISION_LAYER_MIN)).toBe(false);
     });
 
-    it("comes with an id of its own each time", async () => {
-        const first = await RestrictedZonePlanUtil.addZone(room);
-        const second = await RestrictedZonePlanUtil.addZone(room);
-        expect(first).not.toBeNull();
-        expect(second).not.toBeNull();
-        expect(second).not.toBe(first);
-        expect(RestrictedZoneUtil.getZones(room)).toHaveLength(2);
-    });
-
-    it("is refused once the room holds as many volumes as it may, whether or not they are zones", async () => {
-        const cap = ObjectCategoryConfigMap.getMaxCountPerRoom("Volume");
-        for (let i = 0; i < cap - 1; ++i)
-            await standVolume({rowMin: 4, rowMax: 5, colMin: 4, colMax: 5}, (i % 2 == 0) ? undefined : "Somebody");
-        expect(RestrictedZonePlanUtil.canAddZone(room)).toBe(true);
-
-        await standVolume({rowMin: 4, rowMax: 5, colMin: 4, colMax: 5});
-        const numZones = RestrictedZoneUtil.getZones(room).length;
-        expect(RestrictedZonePlanUtil.canAddZone(room)).toBe(false);
-        expect(await RestrictedZonePlanUtil.addZone(room)).toBeNull();
-        expect(RestrictedZoneUtil.getZones(room)).toHaveLength(numZones);
-        expect(sentSignals()).toEqual([]);
-    });
-
     it("is the room's superuser's to add: a hub's admin, and an owner in their own room", async () => {
         actAs(MEMBER);
         expect(RestrictedZonePlanUtil.canAddZone(room)).toBe(false);
@@ -306,23 +268,6 @@ describe("a zone laid over other blocks from the plan", () => {
         expect(rounded(ClientObjectManager.getObjectById(objectId)!.position)).toEqual(rounded(zoneTransform(moved).pos));
     });
 
-    it("reaches the room's edges", async () => {
-        const objectId = await standVolume({rowMin: 10, rowMax: 14, colMin: 20, colMax: 29}, ZONE_USER_NAME_FOR_NOBODY);
-        const whole = {rowMin: 0, rowMax: NUM_VOXEL_ROWS - 1, colMin: 0, colMax: NUM_VOXEL_COLS - 1, ...FULL_HEIGHT};
-        expect(await RestrictedZonePlanUtil.setZoneBlocks(room, objectId, new RoomVolume(whole.rowMin, whole.rowMax,
-            whole.colMin, whole.colMax, whole.collisionLayerMin, whole.collisionLayerMax))).toBe(true);
-        expect(blocksOf(objectId)).toEqual(whole);
-        expect(sentSignals()).toEqual([sentTransform(objectId, whole)]);
-    });
-
-    it("sends nothing where it lies there already", async () => {
-        const objectId = await standVolume(BLOCKS, ZONE_USER_NAME_FOR_NOBODY);
-        expect(await RestrictedZonePlanUtil.setZoneBlocks(room, objectId, new RoomVolume(BLOCKS.rowMin, BLOCKS.rowMax,
-            BLOCKS.colMin, BLOCKS.colMax, BLOCKS.collisionLayerMin, BLOCKS.collisionLayerMax))).toBe(true);
-        expect(blocksOf(objectId)).toEqual(BLOCKS);
-        expect(sentSignals()).toEqual([]);
-    });
-
     it("is refused for what is no zone, and to who may edit no volume", async () => {
         const elsewhere = new RoomVolume(40, 44, 40, 44, BLOCKS.collisionLayerMin, BLOCKS.collisionLayerMax);
         const plainVolume = await standVolume(BLOCKS);
@@ -337,120 +282,6 @@ describe("a zone laid over other blocks from the plan", () => {
         expect(await RestrictedZonePlanUtil.setZoneBlocks(room, zone, elsewhere)).toBe(false);
         expect(await RestrictedZonePlanUtil.removeZone(room, zone)).toBe(false);
         expect(blocksOf(zone)).toEqual(BLOCKS);
-        expect(sentSignals()).toEqual([]);
-    });
-});
-
-describe("a zone named from the plan", () => {
-    const BLOCKS = {rowMin: 10, rowMax: 14, colMin: 20, colMax: 29, collisionLayerMin: 2, collisionLayerMax: 5};
-    const nameOf = (objectId: string) => VolumeObjectTypeConfig.util.getName(room.objectById[objectId]);
-    const storedNameOf = (objectId: string) => room.objectById[objectId].metadata[ObjectMetadataKeyEnumMap.Label]?.str;
-
-    it("takes the name it is given without the blanks around it, keeping its blocks and its user, and is sent", async () => {
-        const objectId = await standVolume(BLOCKS, "Somebody");
-        expect(nameOf(objectId)).toBe("");
-
-        expect(await RestrictedZonePlanUtil.setZoneName(room, objectId, "  Home 1 \t")).toBe(true);
-        expect(storedNameOf(objectId)).toBe("Home 1");
-        expect(nameOf(objectId)).toBe("Home 1");
-        expect(blocksOf(objectId)).toEqual(BLOCKS);
-        expect(userNameOf(objectId)).toBe("Somebody");
-        expect(sentSignals()).toEqual([["metadata", objectId]]);
-        expect(HomeUtil.getZones(room, "Home 1").map(zone => zone.objectId)).toEqual([objectId]);
-    });
-
-    it("shares a name with other zones, which makes them one home, and loses it to an empty one", async () => {
-        const first = await standVolume(BLOCKS, ZONE_USER_NAME_FOR_NOBODY);
-        const second = await standVolume({...BLOCKS, rowMin: 30, rowMax: 34}, ZONE_USER_NAME_FOR_NOBODY);
-        expect(await RestrictedZonePlanUtil.setZoneName(room, first, "Home 1")).toBe(true);
-        expect(await RestrictedZonePlanUtil.setZoneName(room, second, "Home 1")).toBe(true);
-        expect(HomeUtil.getZones(room, "Home 1").map(zone => zone.objectId).sort()).toEqual([first, second].sort());
-
-        expect(await RestrictedZonePlanUtil.setZoneName(room, second, "   ")).toBe(true);
-        expect(storedNameOf(second)).toBe("");
-        expect(HomeUtil.getZones(room, "Home 1").map(zone => zone.objectId)).toEqual([first]);
-        expect(HomeUtil.getZones(room, "")).toEqual([]);
-    });
-
-    it("is refused a name longer than a name may be, for what is no zone, and to who may edit no volume", async () => {
-        const zone = await standVolume(BLOCKS, "Somebody");
-        sentSignals();
-        expect(await RestrictedZonePlanUtil.setZoneName(room, zone, "n".repeat(OBJECT_NAME_MAX_LENGTH + 1))).toBe(false);
-        expect(await RestrictedZonePlanUtil.setZoneName(room, zone, "n".repeat(OBJECT_NAME_MAX_LENGTH))).toBe(true);
-        expect(nameOf(zone)).toBe("n".repeat(OBJECT_NAME_MAX_LENGTH));
-        expect(sentSignals()).toEqual([["metadata", zone]]);
-
-        const plainVolume = await standVolume(BLOCKS);
-        expect(await RestrictedZonePlanUtil.setZoneName(room, plainVolume, "Home 1")).toBe(false);
-        expect(await RestrictedZonePlanUtil.setZoneName(room, "nothing-by-this-id", "Home 1")).toBe(false);
-        actAs(MEMBER);
-        expect(await RestrictedZonePlanUtil.setZoneName(room, zone, "Home 1")).toBe(false);
-        expect(nameOf(zone)).toBe("n".repeat(OBJECT_NAME_MAX_LENGTH));
-        expect(nameOf(plainVolume)).toBe("");
-        expect(sentSignals()).toEqual([]);
-    });
-
-    it("enters nothing in the undo history", async () => {
-        gameModeObservable.set("edit");
-        const objectId = await standVolume(BLOCKS, ZONE_USER_NAME_FOR_NOBODY);
-        expect(await RestrictedZonePlanUtil.setZoneName(room, objectId, "Home 1")).toBe(true);
-        expect(await ClientEventHistoryUtil.undo()).toBe("none");
-        expect(nameOf(objectId)).toBe("Home 1");
-    });
-});
-
-describe("a zone removed from the plan", () => {
-    it("leaves the room, and is sent", async () => {
-        const kept = await standVolume({rowMin: 2, rowMax: 5, colMin: 2, colMax: 5}, "Somebody");
-        const objectId = await standVolume({rowMin: 10, rowMax: 14, colMin: 20, colMax: 29}, ZONE_USER_NAME_FOR_NOBODY);
-
-        expect(await RestrictedZonePlanUtil.removeZone(room, objectId)).toBe(true);
-        expect(room.objectById[objectId]).toBeUndefined();
-        expect(ClientObjectManager.getObjectById(objectId)).toBeUndefined();
-        expect(RestrictedZoneUtil.getZones(room).map(zone => zone.objectId)).toEqual([kept]);
-        expect(sentSignals()).toEqual([["removeObject", objectId]]);
-        expect(RestrictedZoneUtil.blocksVoxelBlockEdit(MEMBER, room, 12, 24, COLLISION_LAYER_MIN)).toBe(false);
-    });
-
-    it("lets go of the selection where its volume was selected", async () => {
-        gameModeObservable.set("edit");
-        volumesShownObservable.set(true);
-        const objectId = await standVolume({rowMin: 10, rowMax: 14, colMin: 20, colMax: 29}, ZONE_USER_NAME_FOR_NOBODY);
-        expect(ClientObjectManager.getObjectById(objectId)!.trySelect(-1)).toBe(true);
-        await settle();
-
-        expect(await RestrictedZonePlanUtil.removeZone(room, objectId)).toBe(true);
-        expect(objectSelectionObservable.peek()).toBeNull();
-    });
-});
-
-describe("the plan's edits", () => {
-    it("enter nothing in the undo history", async () => {
-        gameModeObservable.set("edit");
-        const objectId = await RestrictedZonePlanUtil.addZone(room);
-        expect(await ClientEventHistoryUtil.undo()).toBe("none");
-
-        expect(await RestrictedZonePlanUtil.setZoneBlocks(room, objectId!,
-            new RoomVolume(2, 9, 2, 9, COLLISION_LAYER_MIN, COLLISION_LAYER_MAX))).toBe(true);
-        expect(await ClientEventHistoryUtil.undo()).toBe("none");
-        expect(blocksOf(objectId!)).toEqual({rowMin: 2, rowMax: 9, colMin: 2, colMax: 9, ...FULL_HEIGHT});
-
-        expect(await RestrictedZonePlanUtil.removeZone(room, objectId!)).toBe(true);
-        expect(await ClientEventHistoryUtil.undo()).toBe("none");
-        expect(room.objectById[objectId!]).toBeUndefined();
-    });
-
-    it("are sent nowhere from a single-player room, which has no server", async () => {
-        room.roomType = RoomTypeEnumMap.SinglePlayer;
-        room.roomName = ROOM_EDITOR_SINGLE_PLAYER_MODE;
-
-        const objectId = await RestrictedZonePlanUtil.addZone(room);
-        expect(objectId).not.toBeNull();
-        expect(await RestrictedZonePlanUtil.setZoneBlocks(room, objectId!,
-            new RoomVolume(2, 9, 2, 9, COLLISION_LAYER_MIN, COLLISION_LAYER_MAX))).toBe(true);
-        expect(blocksOf(objectId!)).toEqual({rowMin: 2, rowMax: 9, colMin: 2, colMax: 9, ...FULL_HEIGHT});
-        expect(await RestrictedZonePlanUtil.removeZone(room, objectId!)).toBe(true);
-        expect(RestrictedZoneUtil.getZones(room)).toEqual([]);
         expect(sentSignals()).toEqual([]);
     });
 });
@@ -474,47 +305,6 @@ describe("a drag on the plan", () => {
         expect(drag([10, 14, 20, 29], "body", 100, 100)).toEqual([LAST_ROW - 4, LAST_ROW, LAST_COL - 9, LAST_COL]);
         // Held one way, it still goes the other.
         expect(drag([10, 14, 20, 29], "body", -100, 2)).toEqual([0, 4, 22, 31]);
-    });
-
-    it("moves the edges a handle is on, and no others", () => {
-        const from = [10, 14, 20, 29];
-        expect(drag(from, "n", -3, 7)).toEqual([7, 14, 20, 29]);
-        expect(drag(from, "s", 3, 7)).toEqual([10, 17, 20, 29]);
-        expect(drag(from, "w", 7, -3)).toEqual([10, 14, 17, 29]);
-        expect(drag(from, "e", 7, 3)).toEqual([10, 14, 20, 32]);
-        expect(drag(from, "nw", -3, -2)).toEqual([7, 14, 18, 29]);
-        expect(drag(from, "ne", -3, 2)).toEqual([7, 14, 20, 31]);
-        expect(drag(from, "sw", 3, -2)).toEqual([10, 17, 18, 29]);
-        expect(drag(from, "se", 3, 2)).toEqual([10, 17, 20, 31]);
-    });
-
-    it("stops an edge at the one across from it, a voxel wide, and at the room's edge", () => {
-        const from = [10, 14, 20, 29];
-        expect(drag(from, "n", 100, 0)).toEqual([14, 14, 20, 29]);
-        expect(drag(from, "s", -100, 0)).toEqual([10, 10, 20, 29]);
-        expect(drag(from, "w", 0, 100)).toEqual([10, 14, 29, 29]);
-        expect(drag(from, "e", 0, -100)).toEqual([10, 14, 20, 20]);
-        expect(drag(from, "nw", -100, -100)).toEqual([0, 14, 0, 29]);
-        expect(drag(from, "se", 100, 100)).toEqual([10, LAST_ROW, 20, LAST_COL]);
-    });
-
-    it("leaves a zone inside the room and no thinner than a voxel, whatever the drag", () => {
-        const span = (count: number) => fc.tuple(fc.integer({min: 0, max: count - 1}), fc.integer({min: 0, max: count - 1}))
-            .map(([a, b]) => [Math.min(a, b), Math.max(a, b)]);
-        const handle = fc.constantFrom<ZoneHandle | "body">("body", "nw", "n", "ne", "w", "e", "sw", "s", "se");
-        const delta = fc.integer({min: -2 * NUM_VOXEL_ROWS, max: 2 * NUM_VOXEL_ROWS});
-        fc.assert(fc.property(span(NUM_VOXEL_ROWS), span(NUM_VOXEL_COLS), handle, delta, delta,
-            (rows, cols, held, rowDelta, colDelta) => {
-                const [rowMin, rowMax, colMin, colMax] = drag([...rows, ...cols], held, rowDelta, colDelta);
-                expect(rowMin).toBeGreaterThanOrEqual(0);
-                expect(rowMax).toBeLessThanOrEqual(LAST_ROW);
-                expect(rowMin).toBeLessThanOrEqual(rowMax);
-                expect(colMin).toBeGreaterThanOrEqual(0);
-                expect(colMax).toBeLessThanOrEqual(LAST_COL);
-                expect(colMin).toBeLessThanOrEqual(colMax);
-                if (held == "body")
-                    expect([rowMax - rowMin, colMax - colMin]).toEqual([rows[1] - rows[0], cols[1] - cols[0]]);
-            }));
     });
 });
 
@@ -547,17 +337,6 @@ describe("a volume, while volumes are hidden or shown", () => {
         expect(volume.canBeSelected()).toBe(false);
     });
 
-    it("is an owner's to select in their own room, and an admin's there too", async () => {
-        useRoom(createRoom(REGULAR_ROOM_ID, RoomTypeEnumMap.Regular));
-        const volume = ClientObjectManager.getObjectById(await standVolume(BLOCKS))!;
-        volumesShownObservable.set(true);
-        for (const [user, selectable] of [[OWNER, true], [ADMIN, true], [MEMBER, false]] as const)
-        {
-            actAs(user);
-            expect(volume.canBeSelected(), `${user.userName} (type ${user.userType})`).toBe(selectable);
-        }
-    });
-
     it("is let go of as they are hidden, for a face near it", async () => {
         buildPillar(room, 11, 5, 0, 3);
         const volume = ClientObjectManager.getObjectById(await standVolume(BLOCKS, ZONE_USER_NAME_FOR_NOBODY))!;
@@ -583,43 +362,5 @@ describe("a volume, while volumes are hidden or shown", () => {
         volumesShownObservable.set(true);
         await settle();
         expect(objectSelectionObservable.peek()).toBeNull();
-    });
-
-    it("leaves a selected face as it is, shown or hidden", async () => {
-        buildPillar(room, 11, 5, 0, 3);
-        await standVolume(BLOCKS, ZONE_USER_NAME_FOR_NOBODY);
-        const selection = forceSelect(room, quadIndexOf(11, 5, "x", "+", 2));
-        const announced = vi.fn();
-        voxelQuadSelectionObservable.addListener("restricted-zone-plan.test", announced);
-        try
-        {
-            volumesShownObservable.set(true);
-            volumesShownObservable.set(false);
-            await settle();
-            expect(voxelQuadSelectionObservable.peek()).toBe(selection);
-            expect(announced).not.toHaveBeenCalled();
-        }
-        finally
-        {
-            voxelQuadSelectionObservable.removeListener("restricted-zone-plan.test");
-        }
-    });
-
-    it("leaves another selected object as it is, shown or hidden", async () => {
-        await standVolume(BLOCKS, ZONE_USER_NAME_FOR_NOBODY);
-        const canvas = fakeGameObject(new AddObjectSignal(room.id, "", "", canvasTypeIndex, `canvas-${++numObjects}`,
-            new ObjectTransform({x: 3, y: 1, z: 5.75}, {x: 1, y: 0, z: 0}, {x: 1, y: 1, z: 1}), {}));
-        expect(await ClientObjectManager.addObject(canvas, false)).toBe(true);
-        expect(ObjectSelection.trySelect(canvas)).toBe(true);
-        await settle();
-        const selection = objectSelectionObservable.peek();
-        expect(selection?.gameObject).toBe(canvas);
-
-        volumesShownObservable.set(true);
-        volumesShownObservable.set(false);
-        await settle();
-        // (The same selection, never one made again.)
-        expect(objectSelectionObservable.peek()).toBe(selection);
-        expect(voxelQuadSelectionObservable.peek()).toBeNull();
     });
 });

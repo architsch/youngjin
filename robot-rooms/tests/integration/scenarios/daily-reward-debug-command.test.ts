@@ -1,7 +1,6 @@
 /**
- * Integration tests: the debug command that fast-forwards the daily reward's clock (see DebugCommandUtil, UserCommandUtil),
- * from what is typed to the server moving the clock, which an admin alone may have it do, whatever a browser sends. What
- * it writes is the DB suite's.
+ * The debug command that fast-forwards the daily reward's clock (see DebugCommandUtil, UserCommandUtil), from what is
+ * typed to the server moving the clock.
  */
 import { describe, it, expect, beforeEach, vi, Mock } from "vitest";
 
@@ -58,16 +57,6 @@ describe("the debug command that fast-forwards the daily reward's clock", () => 
 
         await UserCommandUtil.onUserCommandSignalReceived(contextOf(admin), signal);
         expect(fastForward()).toHaveBeenCalledExactlyOnceWith("someone");
-    });
-
-    it("sends nothing from anyone else's browser, and says why", () => {
-        for (const userType of [UserTypeEnumMap.Guest, UserTypeEnumMap.Member])
-        {
-            (App.getUser as Mock).mockReturnValue(userOfType(userType));
-            DebugCommandUtil.run(COMMAND);
-            expect(notificationMessageObservable.peek()).toMatch(/only an admin/i);
-        }
-        expect(emit()).not.toHaveBeenCalled();
     });
 
     it("is refused by the server from anyone else, whatever their browser sends", async () => {

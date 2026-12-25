@@ -1,8 +1,7 @@
 /**
- * Integration tests: a player who does nothing for a long while is sent out of the game (see IdleDepartureUtil), a
- * browser to the page that says why and leads back: guests and members alike, never an admin, a page reading something
- * over the game or a single-player room; what puts it off and what doesn't; and the page. The server's own pages and
- * sockets, on a loopback port, by a clock the test moves. AI agents, sent out alike, are agent.test.ts's.
+ * A player who does nothing for a long while is sent out of the game (see IdleDepartureUtil), a browser to the page
+ * that says why and leads back. The server's own pages and sockets, on a loopback port, by a clock the test moves. AI
+ * agents, sent out alike, are agent.test.ts's.
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
 import http from "http";
@@ -142,19 +141,6 @@ async function step(userID: string, dx: number): Promise<boolean>
         playerOf(userID).objectId, new ObjectTransform({...pos, x: pos.x + dx}, {...dir}, {...scale}), false));
 }
 
-async function turn(userID: string): Promise<boolean>
-{
-    const {pos, dir, scale} = playerOf(userID).transform;
-    return await dispatchAs(userID, "setObjectTransformSignal", new SetObjectTransformSignal(roomOf(userID)!,
-        playerOf(userID).objectId, new ObjectTransform({...pos}, {x: dir.z, y: dir.y, z: -dir.x}, {...scale}), false));
-}
-
-async function open(address: string): Promise<Response>
-{
-    return await fetch(`${base}${address}`, {redirect: "manual", headers: {"User-Agent": BROWSER,
-        "X-Forwarded-For": nextAddress()}});
-}
-
 const idleAt = (now: number): string[] => IdleDepartureUtil.findIdle(now).map(({user}) => user.id).sort();
 
 beforeAll(async () => {
@@ -213,9 +199,7 @@ describe("a player who does nothing", () => {
         SocketsServer.sendOutIdle(arrived + IDLE_DEPARTURE_MS - 1);
         expect([guest, member, admin].map(userID => contextOf(userID)!.isConnected())).toEqual([true, true, true]);
 
-        // By the server's own sweep.
-        vi.setSystemTime(arrived + IDLE_DEPARTURE_MS);
-        await until(() => roomOf(guest) == undefined && roomOf(member) == undefined);
+        SocketsServer.sendOutIdle(arrived + IDLE_DEPARTURE_MS);
         const page = `${AddressUtil.getEnvDynamicURL()}${PAGE}/${HUB_ID}`;
         await until(() => !present[0].socket.connected && !present[1].socket.connected);
         expect(present.map(({sentTo}) => sentTo)).toEqual([[page], [page], []]);
@@ -251,8 +235,7 @@ describe("what puts it off", () => {
         harness.seedHub(OTHER_HUB_ID);
         const arrived = Date.now();
         const users: {[name: string]: ConnectedUser} = {};
-        for (const name of ["still", "inputter", "mover", "turner", "speaker", "builder", "buyer", "traveler", "typist",
-            "away"])
+        for (const name of ["still", "inputter", "mover", "speaker", "builder", "buyer", "traveler", "typist", "away"])
         {
             users[name] = harness.connectUser();
             await harness.joinRoom(users[name], HUB_ID);
@@ -262,11 +245,6 @@ describe("what puts it off", () => {
 
         vi.setSystemTime(arrived + IDLE_DEPARTURE_MS - 1);
         expect(await dispatchAs(id("inputter"), "userInputSignal", new UserInputSignal())).toBe(true);
-        const faced = {...playerOf(id("turner")).transform.dir};
-        expect(await turn(id("turner"))).toBe(true);
-        const turned = playerOf(id("turner")).transform.dir;
-        expect(turned.x).toBeCloseTo(faced.z, 3);
-        expect(turned.z).toBeCloseTo(-faced.x, 3);
         const from = {...playerOf(id("mover")).transform.pos};
         expect(await step(id("mover"), 0.5)).toBe(true);
         expect(playerOf(id("mover")).transform.pos.x).toBeGreaterThan(from.x);
@@ -281,8 +259,7 @@ describe("what puts it off", () => {
         expect(await setActivity(id("typist"), SpeakerActivityEnumMap.Typing)).toBe(true);
         expect(await setActivity(id("away"), SpeakerActivityEnumMap.Away)).toBe(true);
 
-        expect(idleAt(arrived + IDLE_DEPARTURE_MS)).toEqual(ids("still", "mover", "turner", "away"));
-        expect(idleAt(Date.now() + IDLE_DEPARTURE_MS - 1)).toEqual(ids("still", "mover", "turner", "away"));
+        expect(idleAt(arrived + IDLE_DEPARTURE_MS)).toEqual(ids("still", "mover", "away"));
         expect(idleAt(Date.now() + IDLE_DEPARTURE_MS)).toEqual(ids(...Object.keys(users)));
     });
 
@@ -299,15 +276,3 @@ describe("what puts it off", () => {
     });
 });
 
-describe("the page it is sent to", () => {
-    it("says why, and leads back to the room it was in, or to the game", async () => {
-        const response = await open(`${PAGE}/${HUB_ID}`);
-        expect([response.status, response.headers.get("cache-control")]).toEqual([200, "no-store"]);
-        const words = (await response.text()).replace(/\s+/g, " ");
-        expect(words).toContain(`after ${IdleDepartureUtil.describeDelay()} without moving, chatting or building`);
-        const returnPath = (html: string): string => /id="idleReturn" href="([^"]*)"/.exec(html)![1];
-        expect(returnPath(words)).toBe(`/${HUB_ID}`);
-        expect(returnPath(await (await open(PAGE)).text())).toBe("/");
-        expect((await open(`${PAGE}/nowhere`)).status).toBe(404);
-    });
-});

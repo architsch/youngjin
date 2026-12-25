@@ -2,246 +2,6 @@
  "about": "Tests still laid out around a constant's value, by constant, with the value each scene was laid out for (see .claude/rules/tests-and-constants.md). One that fails once its constant has changed is reported as skipped, not failed (tests/integration/helpers/tweakDebts.ts). \"debts\" fail at the usual change of half as much again, and are owed a rewrite: a test is rewritten to follow the constant, and `npm run test:tweaks -- --debts` then takes it off. \"wide\" hold at that change and fail only at a threefold one: excused alike, and owed nothing yet. The lists only shrink, and no new test goes on either.",
  "debts": [
   {
-   "constant": "NEARBY_LIGHT_SPREAD",
-   "file": "src/client/graphics/light/util/lightBlockDilationUtil.ts",
-   "written": "3.5",
-   "tests": {
-    "lighting.test.ts": [
-     "Light propagation > reading the map back > goes on reporting a lamp past its own light, and lets go of it gradually"
-    ]
-   }
-  },
-  {
-   "constant": "MIN_UPPER_FLOOR_SHARE",
-   "file": "src/client/graphics/preview/util/roomPreviewVoxelUtil.ts",
-   "written": "0.2",
-   "tests": {
-    "room-preview.test.ts": [
-     "the storeys a room is shown as > are apart at the floor most of the room has"
-    ]
-   }
-  },
-  {
-   "constant": "VIEW_ALIGNMENT_PENALTY",
-   "file": "src/client/graphics/types/gizmo/voxelQuadSelection.ts",
-   "written": "0.5 * VOXEL_CELL_SIZE",
-   "tests": {
-    "voxel-quad-reselection.test.ts": [
-     "reselection after the user's own voxel edit > keeps a selection after removing a wall block from each of the four walls",
-     "reselection from a selected object > takes the selection over from the object",
-     "what an automatic selection settles on > counts a face up to half covered as clear, so the nearer of them wins",
-     "what an automatic selection settles on > passes over a face an object mostly covers for one right by it",
-     "what an automatic selection settles on > takes the face an object lay on once the room no longer holds the object",
-     "what an automatic selection settles on, by how a quad faces the view > keeps to the quad an edit names, from wherever the camera looks at it"
-    ]
-   }
-  },
-  {
-   "constant": "VIEW_BOX",
-   "file": "src/client/graphics/util/mirrorProjectionUtil.ts",
-   "written": "new THREE.Box2(new THREE.Vector2(-1, -1), new THREE.Vector2(1, 1))",
-   "tests": {
-    "mirror.test.ts": [
-     "the reflection a mirror shows > covers only what the view shows of the glass, and nothing of a glass out of view"
-    ]
-   }
-  },
-  {
-   "constant": "FOLLOW_MARGIN_SHARE",
-   "file": "src/client/graphics/util/selectionEditGizmoUtil.ts",
-   "written": "0.15",
-   "tests": {
-    "object-edit-gizmos.test.ts": [
-     "the view following the pointer that drags an object to its edge > turns the faster the further into the margin the pointer is"
-    ]
-   }
-  },
-  {
-   "constant": "HANDLE_MIN_SPACING_PX",
-   "file": "src/client/graphics/util/selectionEditGizmoUtil.ts",
-   "written": "2 * TOUCH_HANDLE_REACH_PX",
-   "tests": {
-    "object-edit-gizmos.test.ts": [
-     "the corner handles of an object far from the camera > are drawn only while they are offered",
-     "the corner handles of an object far from the camera > are offered further off to an object large enough on screen, until its corners show too close together",
-     "the corner handles of an object far from the camera > are offered nearer than that however close together they show",
-     "the corner handles of an object far from the camera > are offered to a small object as far off as they can be held, and no further",
-     "the corner handles of an object far from the camera > leave a press on a corner to move the object, at the size it has"
-    ]
-   }
-  },
-  {
-   "constant": "TOUCH_HANDLE_REACH_PX",
-   "file": "src/client/graphics/util/selectionEditGizmoUtil.ts",
-   "written": "28",
-   "tests": {
-    "object-edit-gizmos.test.ts": [
-     "the corner handles of an object far from the camera > are drawn only while they are offered",
-     "the corner handles of an object far from the camera > are offered further off to an object large enough on screen, until its corners show too close together",
-     "the corner handles of an object far from the camera > are offered to a small object as far off as they can be held, and no further",
-     "the corner handles of an object far from the camera > leave a press on a corner to move the object, at the size it has"
-    ]
-   }
-  },
-  {
-   "constant": "SELECTION_ORBIT_MIN_DISTANCE",
-   "file": "src/client/graphics/util/worldSpaceSelectionUtil.ts",
-   "written": "5",
-   "tests": {
-    "game-mode.test.ts": [
-     "the camera as edit mode opens > keeps the camera where it was when the user stands close to the wall"
-    ]
-   }
-  },
-  {
-   "constant": "freeFallClearance",
-   "file": "src/client/object/components/helpers/player/firstPersonCameraPose.ts",
-   "written": "1.2 * COLLISION_LAYER_HEIGHT",
-   "tests": {
-    "game-mode.test.ts": [
-     "a click in play mode > follows the user's height without a jump while a force of the room's holds them up, where a fall of their own snaps it down"
-    ]
-   }
-  },
-  {
-   "constant": "maxPolarAngle",
-   "file": "src/client/object/components/helpers/player/orbitCameraPose.ts",
-   "written": "Math.PI * 0.75",
-   "tests": {
-    "game-mode.test.ts": [
-     "the camera as edit mode opens > keeps the camera where it was when the user stands close to the wall",
-     "the camera as edit mode opens > keeps the camera where it was when the wall faced is as far off as edit mode looks",
-     "the camera as edit mode opens > leaves a camera already within the range a step asks for where it was",
-     "the orbit following the selection to another face > begins from where the camera stands though a step was taken before its first frame, when it has no angles yet to hold"
-    ]
-   }
-  },
-  {
-   "constant": "maxZoomDistanceFactor",
-   "file": "src/client/object/components/helpers/player/orbitCameraPose.ts",
-   "written": "5",
-   "tests": {
-    "game-mode.test.ts": [
-     "the camera as edit mode opens > keeps the camera where it was when the user stands close to the wall"
-    ]
-   }
-  },
-  {
-   "constant": "ABSORB_VANISHING_SHARE",
-   "file": "src/client/object/util/dollarBillPoseUtil.ts",
-   "written": "0.75",
-   "tests": {
-    "inventory.test.ts": [
-     "a bill being drawn in > shrinks only at the end",
-     "a bill being drawn in > starts where it lies at its full size and ends at its collector at none at all"
-    ]
-   }
-  },
-  {
-   "constant": "FLIGHT_BOW",
-   "file": "src/client/object/util/dollarBillPoseUtil.ts",
-   "written": "0.35",
-   "tests": {
-    "client-signal-reception.test.ts": [
-     "a dollar bill collected, in a browser > flies straight to the count, nearer every frame and past no body, and counts only as it arrives"
-    ]
-   }
-  },
-  {
-   "constant": "LEANS",
-   "file": "src/client/object/util/dollarBillPoseUtil.ts",
-   "written": "[-1, 0, 1]",
-   "tests": {
-    "client-signal-reception.test.ts": [
-     "a dollar bill collected, in a browser > comes in over the edge of the screen from under the view, one at the user's feet not being in it"
-    ]
-   }
-  },
-  {
-   "constant": "MAX_FLIGHT_START",
-   "file": "src/client/object/util/dollarBillPoseUtil.ts",
-   "written": "1.2",
-   "tests": {
-    "client-signal-reception.test.ts": [
-     "a dollar bill collected, in a browser > comes in over the edge of the screen from under the view, one at the user's feet not being in it",
-     "a dollar bill collected, in a browser > sets off to the count of whoever collected it looking just as it did where it lay, however it lay"
-    ]
-   }
-  },
-  {
-   "constant": "VANISHING_SHARE",
-   "file": "src/client/object/util/dollarBillPoseUtil.ts",
-   "written": "0.8",
-   "tests": {
-    "client-signal-reception.test.ts": [
-     "a dollar bill collected, in a browser > comes in over the edge of the screen from under the view, one at the user's feet not being in it",
-     "a dollar bill collected, in a browser > flies straight to the count, nearer every frame and past no body, and counts only as it arrives",
-     "a dollar bill collected, in a browser > sets off the same in the middle of a gust",
-     "a dollar bill collected, in a browser > sets off to the count of whoever collected it looking just as it did where it lay, however it lay"
-    ],
-    "inventory.test.ts": [
-     "a bill flying to the count on the screen > comes up to size, shrinks from then on, and most of all as it is sucked up at the end",
-     "a bill flying to the count on the screen > sets off at the size it is given, there being no gap between the bill lying and the bill flying, and ends at the count at no size at all"
-    ]
-   }
-  },
-  {
-   "constant": "AUTO_SELECTION_MAX_DISTANCE",
-   "file": "src/client/system/clientConstants.ts",
-   "written": "1.25",
-   "tests": {
-    "voxel-quad-reselection.test.ts": [
-     "what an automatic selection settles on > takes a clear face a world unit along the wall before an object nearer by",
-     "what an automatic selection settles on > takes an object near there when no quad near is clear enough"
-    ]
-   }
-  },
-  {
-   "constant": "AUTO_SELECTION_MIN_COVERAGE_FREE_RATIO",
-   "file": "src/client/system/clientConstants.ts",
-   "written": "0.5",
-   "tests": {
-    "voxel-quad-reselection.test.ts": [
-     "what an automatic selection settles on > counts a face up to half covered as clear, so the nearer of them wins"
-    ]
-   }
-  },
-  {
-   "constant": "EDIT_MODE_OPENING_REACH",
-   "file": "src/client/system/clientConstants.ts",
-   "written": "8",
-   "tests": {
-    "game-mode.test.ts": [
-     "the camera as edit mode opens > brings the camera in on a wall as far off as edit mode looks, as far as a step asks"
-    ]
-   }
-  },
-  {
-   "constant": "LIGHT_REGION_SIZE_XZ",
-   "file": "src/client/system/clientConstants.ts",
-   "written": "1",
-   "tests": {
-    "lighting.test.ts": [
-     "Light propagation > nearness > never carries light through a wall, be it a region thick or half of one",
-     "Light propagation > nearness > reads a region as the mean of its open blocks, and one no more than half open as a wall",
-     "Light propagation > reading the map back > still reads the light standing where no region around is open"
-    ]
-   }
-  },
-  {
-   "constant": "SELECTION_HANDLE_MAX_DISTANCE",
-   "file": "src/client/system/clientConstants.ts",
-   "written": "12",
-   "tests": {
-    "object-edit-gizmos.test.ts": [
-     "the corner handles of an object far from the camera > are drawn only while they are offered",
-     "the corner handles of an object far from the camera > are offered further off to an object large enough on screen, until its corners show too close together",
-     "the corner handles of an object far from the camera > are offered to a small object as far off as they can be held, and no further",
-     "the corner handles of an object far from the camera > leave a press on a corner to move the object, at the size it has"
-    ]
-   }
-  },
-  {
    "constant": "SELECTION_STEP_OBJECT_REACH",
    "file": "src/client/system/clientConstants.ts",
    "written": "3",
@@ -263,52 +23,12 @@
    }
   },
   {
-   "constant": "CLEARANCE",
-   "file": "src/server/inventory/util/dollarBillFlightUtil.ts",
-   "written": "0.3",
-   "tests": {
-    "inventory.test.ts": [
-     "a bill's flight > blows the way there is room to go, if it can, with nobody about"
-    ]
-   }
-  },
-  {
    "constant": "FLIGHT_STEP",
    "file": "src/server/inventory/util/dollarBillFlightUtil.ts",
    "written": "0.1",
    "tests": {
     "inventory.test.ts": [
      "a fan's stream > blows a bill lying in it along it, to the end of its reach and down"
-    ]
-   }
-  },
-  {
-   "constant": "GUST_MIN_ROOM",
-   "file": "src/server/inventory/util/dollarBillFlightUtil.ts",
-   "written": "0.5",
-   "tests": {
-    "inventory.test.ts": [
-     "a bill's flight > blows the way there is room to go, if it can, with nobody about"
-    ]
-   }
-  },
-  {
-   "constant": "GUST_INTERVAL_MS",
-   "file": "src/server/inventory/util/dollarBillUtil.ts",
-   "written": "[9_000, 26_000]",
-   "tests": {
-    "inventory.test.ts": [
-     "a gust > isn't followed by another until a while after it has landed, however long it blew for"
-    ]
-   }
-  },
-  {
-   "constant": "REACH_UPWARD",
-   "file": "src/server/inventory/util/dollarBillUtil.ts",
-   "written": "0.5 * PLAYER_HEIGHT + 0.35",
-   "tests": {
-    "inventory.test.ts": [
-     "collecting a bill > doesn't work from any higher over them"
     ]
    }
   },
@@ -333,55 +53,12 @@
    }
   },
   {
-   "constant": "CONCRETE_PARAMS",
-   "file": "src/server/ssg/util/proceduralTextureUtil.ts",
-   "written": "{ paintedConcrete: {broadRelief: 0.14, fineCells: 12, fineRelief: 0.05, poresPerSide: 30, poreMinRadius: 0.3, poreMaxRadius: 0.9, poreRelief: 0.07, poreShadow: 0.07, mottle: 0.03, grain: 0.012, tint: 0, gloss: 130}, rawConcrete: {broadRelief: 0.12, fineCells: 16, fineRelief: 0.06, poresPerSide: 15, poreMinRadius: 0.3, poreMaxRadius: 1.5, poreRelief: 0.12, poreShadow: 0.16, mottle: 0.09, grain: 0.035, tint: 0.012, gloss: 0}, }",
-   "tests": {
-    "voxel-texture-pack.test.ts": [
-     "building a pack's atlas > puts each procedural texture at its texture index",
-     "procedural voxel textures > average to their color",
-     "procedural voxel textures > leave no part of a painted wall flat"
-    ]
-   }
-  },
-  {
-   "constant": "METAL_PARAMS",
-   "file": "src/server/ssg/util/proceduralTextureUtil.ts",
-   "written": "{lines: 0.04, streakCols: 3, streakRows: 50, streakMinLength: 24, streakMaxLength: 110, streakMinThickness: 0.6, streakMaxThickness: 1.4, streakMinStrength: 0.45, streaks: 0.19, bandRadius: 4, gloss: 135}",
-   "tests": {
-    "voxel-texture-pack.test.ts": [
-     "procedural voxel textures > give a metal bright streaks all over, and no sheen broad enough to show where it repeats"
-    ]
-   }
-  },
-  {
-   "constant": "AGENT_NAME_MIN_LENGTH",
-   "file": "src/server/system/serverConstants.ts",
-   "written": "3",
-   "tests": {
-    "agent.test.ts": [
-     "AI agents > dollar bills > says so when someone else gets there first"
-    ]
-   }
-  },
-  {
    "constant": "HELPER_MODEL_PRICES",
    "file": "src/server/system/serverConstants.ts",
    "written": "{input: 0.1, output: 0.5, cacheWrite: 0.125, cacheRead: 0.01}",
    "tests": {
     "helper.test.ts": [
      "helpers > keeps the day's spending through a restart, and has a new budget the next day"
-    ]
-   }
-  },
-  {
-   "constant": "ALLOWANCE",
-   "file": "src/server/user/util/playerMotionCheckUtil.ts",
-   "written": "{capacity: 1.25 * WALK_SPEED, refillPerSecond: 1.25 * WALK_SPEED}",
-   "tests": {
-    "inventory.test.ts": [
-     "believing how someone got near a bill > believes a body climbing two steps in one go and off their far side, in a fan's stream or out of one",
-     "believing how someone got near a bill > believes a walk whose moves arrive together after a stall the allowance can take at once"
     ]
    }
   },
@@ -406,33 +83,12 @@
    }
   },
   {
-   "constant": "configByCategory",
-   "file": "src/shared/object/maps/objectCategoryConfigMap.ts",
-   "written": "{ // The grid is one object, and nobody may add another. [ObjectCategoryEnumMap.Voxel]: {}, // Sizes the mesh instance pools (see InstancedMeshCapacityBuilder); also the room balancer's cap // (see RoomPickerUtil). [ObjectCategoryEnumMap.Player]: {maxCountPerRoom: 64}, // Canvases and props together: enough to build shelves, aisles and machine fronts out of many images, and no // more than the picture atlas they share always shows, each image drawn smaller if need be (see // PictureGameObject). Also sizes the mesh instance pools (see InstancedMeshCapacityBuilder). [ObjectCategoryEnumMap.Picture]: {maxCountPerRoom: 256}, // Sizes the shared mesh instance pools (see InstancedMeshCapacityBuilder). [ObjectCategoryEnumMap.Door]: {maxCountPerRoom: 16}, // Bounded by the mesh pool, propagation cost, clutter and stored size (the block map itself doesn't // scale with lamp count). [ObjectCategoryEnumMap.Lamp]: {maxCountPerRoom: 64}, // With the doors and the rent kiosks, as many labels as the label atlas always has room for, even all at their // largest (see LabelText). [ObjectCategoryEnumMap.Label]: {maxCountPerRoom: 16}, // Characters a room's script plays, counted apart from the players it admits. Sizes the mesh instance pools // they share with them (see InstancedMeshCapacityBuilder). [ObjectCategoryEnumMap.Npc]: {maxCountPerRoom: 16}, // As many as can still be told apart by their outlines (see VolumeGameObject). [ObjectCategoryEnumMap.Volume]: {maxCountPerRoom: 32}, // No more than the particle ring holds the winds of, all in view at their longest (see ParticleSystem). [ObjectCategoryEnumMap.Fan]: {maxCountPerRoom: 16}, // One reflection is drawn a frame, into the one render target (see MirrorReflectionUtil). Also sizes the glass's // mesh and the frames' share of the shared mesh pools (see InstancedMeshCapacityBuilder). [ObjectCategoryEnumMap.Mirror]: {maxCountPerRoom: 1}, // What lies about a room to be collected at once, kept by its saves but no part of what is built (see // ObjectTypeConfigMap.isStoredWithRoom): the few the room brings by itself (see DOLLAR_BILL_SPAWN_CAP), and those // cannon balls leave behind. Also sizes the bills' mesh (see DollarBillGameObject). [ObjectCategoryEnumMap.Collectible]: {maxCountPerRoom: 8}, // As many as a room has room to dodge the balls of. Also sizes the meshes they are composed of (see // InstancedMeshCapacityBuilder). [ObjectCategoryEnumMap.Cannon]: {maxCountPerRoom: 8}, // More than a room's cannons keep in the air at once, each firing its next before its last has flown out of // sight. Kept by the room's saves as bills are. Also sizes the balls' mesh (see InstancedMeshCapacityBuilder). [ObjectCategoryEnumMap.CannonBall]: {maxCountPerRoom: 32}, // The pets that follow their owners in: several owners' worth, each up to MAX_PETS_PER_USER, shared equally among // the owners in the room when there are more (see PetShareUtil). One that finds the room, or its owner's share of it, // full waits outside (see PetDriverUtil). Sizes the meshes pets are composed of (see InstancedMeshCapacityBuilder), // as the two below do, and the atlas their names are printed in (see PetNamePlate). [ObjectCategoryEnumMap.Pet]: {maxCountPerRoom: 64}, // The pets an admin leaves with a room, which the server plays while anyone is there (see PetPlayUtil). Their cost // to it grows faster than their number, as they set one another off and each fright or fight plans a new way. [ObjectCategoryEnumMap.ServerPet]: {maxCountPerRoom: 32}, // What is left of pets that died there, until their owners clear it away. [ObjectCategoryEnumMap.PetScrap]: {maxCountPerRoom: 16}, // A kiosk for each home a room rents out. As many as the label atlas has room for beside the doors and the labels, // all at their largest (see LabelText). [ObjectCategoryEnumMap.ZoneRent]: {maxCountPerRoom: 16}, }",
-   "tests": {
-    "room-population.test.ts": [
-     "room population scenarios > falls back to an over-populated hub when a new one cannot be opened"
-    ]
-   }
-  },
-  {
    "constant": "CANNON_MAX_PITCH",
    "file": "src/shared/object/types/objectTypeConfig/cannonObjectTypeConfig.ts",
    "written": "0.5 * Math.PI",
    "tests": {
     "cannon.test.ts": [
-     "a cannon the server plays > fires from a wall as from a floor",
      "where a cannon's barrel points > is told in the frame of the face it stands on, and read back from any way it can tilt to"
-    ]
-   }
-  },
-  {
-   "constant": "CANNON_MIN_PITCH",
-   "file": "src/shared/object/types/objectTypeConfig/cannonObjectTypeConfig.ts",
-   "written": "-0.25 * Math.PI",
-   "tests": {
-    "cannon.test.ts": [
-     "where a cannon's barrel points > can't be turned further into its face than its lowest tilt, and says so"
     ]
    }
   },
@@ -449,7 +105,6 @@
      "where the user's own player arrives, in a browser > walks a player put down behind the door out into the room, the way the door faces"
     ],
     "door.test.ts": [
-     "arriving through a doorway something solid fills > keeps putting him behind the door while his walk out ends clear, however near the blocks come",
      "choosing where a player arrives > puts him behind the door he was sent to, wherever that door is",
      "leaving through a door > walks a body onto the line arrivals walk out along, no nearer the door than it was, and in to where they start"
     ],
@@ -463,24 +118,8 @@
    "file": "src/shared/object/types/objectTypeConfig/doorObjectTypeConfig.ts",
    "written": "0.5",
    "tests": {
-    "agent.test.ts": [
-     "AI agents > pets > an agent's pet is played by the server, and comes into the next room after it for nothing, out of the door it came by"
-    ],
-    "door.test.ts": [
-     "arriving through a doorway something solid fills > puts him beside a block at his feet, which he couldn't step up onto from inside the wall"
-    ],
     "pet.test.ts": [
      "coming into a room after their owner > a pet whose owner came in by a door is put behind it, to walk straight out of it, and on to wherever it is bound"
-    ]
-   }
-  },
-  {
-   "constant": "DEFAULT_COLOR_INDEX",
-   "file": "src/shared/object/types/objectTypeConfig/fanObjectTypeConfig.ts",
-   "written": "2",
-   "tests": {
-    "fan.test.ts": [
-     "a fan's color > is a mid grey where none is stored, as a new fan stores it"
     ]
    }
   },
@@ -490,175 +129,7 @@
    "written": "FAN_SETTINGS[1]",
    "tests": {
     "fan.test.ts": [
-     "a fan blowing upward > throws a player who walks across it up and over: still rising once past it, then down to the floor beyond",
-     "a fan's push > is read from the room as it stands: a new setting, a move and a removal take effect at once",
-     "a fan's push > throws a body down its stream and beyond, to slide to a stop: farther the stronger it is"
-    ]
-   }
-  },
-  {
-   "constant": "FAN_SETTINGS",
-   "file": "src/shared/object/types/objectTypeConfig/fanObjectTypeConfig.ts",
-   "written": "[ {blades: 1, strength: 3, range: 3}, {blades: 2, strength: 5, range: 5}, {blades: 3, strength: 7, range: 7}, ]",
-   "tests": {
-    "fan.test.ts": [
-     "a fan blowing upward > bounces whoever stands on it, and goes on bouncing them: off the floor where it is weak, in the air where it is strong",
-     "a fan blowing upward > lifts a body least where it has one blade, back onto the floor each time, and higher with each blade more",
-     "a fan blowing upward > throws a player who walks across it up and over: still rising once past it, then down to the floor beyond",
-     "a fan's push > eases off where a body has little room left ahead of it, to nothing against whatever stops it",
-     "a fan's push > is stopped by a block only where the block lies across it, so a body behind one is pushed by what gets past",
-     "what a fan shows of its wind > sets its blades round the middle of its plate, each wholly on it and clear of the others, one size at any setting",
-     "what a fan shows of its wind > turns as many blades as it is set to have, all at one steady rate whatever the setting"
-    ],
-    "inventory.test.ts": [
-     "believing how someone got near a bill > believes a body climbing two steps in one go and off their far side, in a fan's stream or out of one",
-     "believing how someone got near a bill > believes a body tossed up by a fan on the floor, or thrown across the room by one on a wall"
-    ]
-   }
-  },
-  {
-   "constant": "FULL_STRENGTH",
-   "file": "src/shared/object/types/objectTypeConfig/fanObjectTypeConfig.ts",
-   "written": "9",
-   "tests": {
-    "fan.test.ts": [
-     "a fan blowing upward > bounces whoever stands on it, and goes on bouncing them: off the floor where it is weak, in the air where it is strong",
-     "a fan blowing upward > eases off under a ceiling, and takes the rise out of a body that hits one",
-     "a fan blowing upward > lifts a body least where it has one blade, back onto the floor each time, and higher with each blade more",
-     "a fan blowing upward > makes up for gravity by the same measure as it pushes: any setting lifts at its face, none at its range's end",
-     "a fan blowing upward > throws a player who walks across it up and over: still rising once past it, then down to the floor beyond"
-    ],
-    "inventory.test.ts": [
-     "believing how someone got near a bill > believes a body climbing two steps in one go and off their far side, in a fan's stream or out of one"
-    ]
-   }
-  },
-  {
-   "constant": "FULL_STRENGTH_ACCELERATION",
-   "file": "src/shared/object/types/objectTypeConfig/fanObjectTypeConfig.ts",
-   "written": "144",
-   "tests": {
-    "fan.test.ts": [
-     "a fan blowing upward > lifts a body least where it has one blade, back onto the floor each time, and higher with each blade more",
-     "a fan blowing upward > makes up for gravity by the same measure as it pushes: any setting lifts at its face, none at its range's end"
-    ],
-    "inventory.test.ts": [
-     "believing how someone got near a bill > believes a body climbing two steps in one go and off their far side, in a fan's stream or out of one"
-    ]
-   }
-  },
-  {
-   "constant": "SIDEWAYS_PUSH_SCALE",
-   "file": "src/shared/object/types/objectTypeConfig/fanObjectTypeConfig.ts",
-   "written": "3",
-   "tests": {
-    "inventory.test.ts": [
-     "believing how someone got near a bill > believes a body climbing two steps in one go and off their far side, in a fan's stream or out of one"
-    ]
-   }
-  },
-  {
-   "constant": "UPWARD_PUSH_SCALE",
-   "file": "src/shared/object/types/objectTypeConfig/fanObjectTypeConfig.ts",
-   "written": "1",
-   "tests": {
-    "fan.test.ts": [
-     "a fan blowing upward > eases off under a ceiling, and takes the rise out of a body that hits one",
-     "a fan blowing upward > lifts a body least where it has one blade, back onto the floor each time, and higher with each blade more",
-     "a fan blowing upward > throws a player who walks across it up and over: still rising once past it, then down to the floor beyond"
-    ]
-   }
-  },
-  {
-   "constant": "VENT_SCALE",
-   "file": "src/shared/object/types/objectTypeConfig/fanObjectTypeConfig.ts",
-   "written": "0.45",
-   "tests": {
-    "fan.test.ts": [
-     "what a fan shows of its wind > sets its blades round the middle of its plate, each wholly on it and clear of the others, one size at any setting"
-    ]
-   }
-  },
-  {
-   "constant": "DEFAULT_COLOR_INDEX",
-   "file": "src/shared/object/types/objectTypeConfig/mirrorObjectTypeConfig.ts",
-   "written": "2",
-   "tests": {
-    "mirror.test.ts": [
-     "a mirror's surface > is a plain mirror where none is stored, a mid grey for when it is made to show, as a new mirror stores it"
-    ]
-   }
-  },
-  {
-   "constant": "PLAYER_EYE_HEIGHT",
-   "file": "src/shared/object/types/objectTypeConfig/playerObjectTypeConfig.ts",
-   "written": "0.3 * PLAYER_HEIGHT",
-   "tests": {
-    "game-mode.test.ts": [
-     "a click in play mode > follows the user's height without a jump while a force of the room's holds them up, where a fall of their own snaps it down"
-    ]
-   }
-  },
-  {
-   "constant": "PLAYER_MAX_WALK_INPUT",
-   "file": "src/shared/object/types/objectTypeConfig/playerObjectTypeConfig.ts",
-   "written": "0.6",
-   "tests": {
-    "fan.test.ts": [
-     "a fan blowing upward > throws a player who walks across it up and over: still rising once past it, then down to the floor beyond",
-     "a fan's push > throws a body down its stream and beyond, to slide to a stop: farther the stronger it is"
-    ],
-    "inventory.test.ts": [
-     "believing how someone got near a bill > believes a body climbing two steps in one go and off their far side, in a fan's stream or out of one",
-     "believing how someone got near a bill > believes a body its physics holds up against a wall, off a step, for as long as it walks into the wall",
-     "believing how someone got near a bill > believes a body left standing on a mere corner of a block, as its physics holds it there",
-     "believing how someone got near a bill > believes a body tossed up by a fan on the floor, or thrown across the room by one on a wall"
-    ]
-   }
-  },
-  {
-   "constant": "PLAYER_WALK_SPEED_PER_INPUT",
-   "file": "src/shared/object/types/objectTypeConfig/playerObjectTypeConfig.ts",
-   "written": "9",
-   "tests": {
-    "fan.test.ts": [
-     "a fan blowing upward > throws a player who walks across it up and over: still rising once past it, then down to the floor beyond",
-     "a fan's push > throws a body down its stream and beyond, to slide to a stop: farther the stronger it is"
-    ],
-    "inventory.test.ts": [
-     "believing how someone got near a bill > believes a body climbing two steps in one go and off their far side, in a fan's stream or out of one",
-     "believing how someone got near a bill > believes a body its physics holds up against a wall, off a step, for as long as it walks into the wall",
-     "believing how someone got near a bill > believes a body left standing on a mere corner of a block, as its physics holds it there",
-     "believing how someone got near a bill > believes a body tossed up by a fan on the floor, or thrown across the room by one on a wall"
-    ]
-   }
-  },
-  {
-   "constant": "PlayerObjectTypeConfig",
-   "file": "src/shared/object/types/objectTypeConfig/playerObjectTypeConfig.ts",
-   "written": "{ objectType: \"Player\", persistent: false, autoUnload: true, category: ObjectCategoryEnumMap.Player, // No user may add or remove a player character: the server spawns one as its user joins and removes it as // they leave (see ServerObjectManager.addObjectAsServer). canUserAddObject: (user: User, room: Room, obj: AddObjectSignal) => { return false; }, canUserRemoveObject: (user: User, room: Room, obj: AddObjectSignal) => { return false; }, canUserSetObjectTransform: (user: User, room: Room, obj: AddObjectSignal, signal: SetObjectTransformSignal) => { // User can only move his/her own player character if (obj.sourceUserID != user.id) return false; // Player movement must obey the laws of physics if (signal.ignorePhysics) return false; return true; }, canUserSetObjectMetadata: (user: User, room: Room, obj: AddObjectSignal, signal: SetObjectMetadataSignal) => { // User can only set the metadata of his/her own player character if (obj.sourceUserID != user.id) return false; // Of their pets (see PetRecordUtil), a report of how they are alone: which pets they own is the server's to say. if (signal.metadataKey == ObjectMetadataKeyEnumMap.Pets) return PetRecordUtil.isReport(signal.metadataValue); // User can only set the player's message, appearance, activity or admin prefs (admins only; see // ObjectMetadataEntryMap), nothing else if (signal.metadataKey != ObjectMetadataKeyEnumMap.SentMessage && signal.metadataKey != ObjectMetadataKeyEnumMap.InstancedMeshComposition && signal.metadataKey != ObjectMetadataKeyEnumMap.Activity && signal.metadataKey != ObjectMetadataKeyEnumMap.AdminPrefs) return false; // A player's message shows no more than the chat input takes, a link counting as its label (see // MessageLinkUtil), though the key holds an NPC's longer lines. if (signal.metadataKey == ObjectMetadataKeyEnumMap.SentMessage && MessageLinkUtil.getVisibleLength(signal.metadataValue.trim()) > OBJECT_MESSAGE_MAX_LENGTH) { return false; } return true; }, components: { spawnedByAny: { instancedMeshGraphics: {}, instancedMeshComposer: { codecType: InstancedMeshCompositionCodecTypeEnumMap.Player, codecVersion: 0, generateDefaultParts: (obj: AddObjectSignal) => getRandomFreeComposition(StringUtil.getHashCode(obj.sourceUserID)), }, collider: { baseHitboxSize: {sizeX: 2 * PLAYER_RADIUS_XZ, sizeY: PLAYER_HEIGHT, sizeZ: 2 * PLAYER_RADIUS_XZ}, shape: \"cylinder\", // round to a cannon ball, which strikes it by its side wherever it comes from applyHardCollisionToOthers: false, outgoingSoftCollisionForceMultiplier: 1, outgoingSoftCollisionForceLimit: {x: 1, y: 0, z: 1}, incomingSoftCollisionForceMultiplier: 1, maxClimbableHeight: 0.2 * PLAYER_HEIGHT + 0.1, // a little bit more than the height of a voxel block, which is (0.2 * PLAYER_HEIGHT). }, speechBubble: { yOffset: 0.5*PLAYER_HEIGHT, checkLineOfSight: true, prependUserNameToMessage: true, }, playerProximityDetector: { // This is to prevent the mesh of any nearby player from clipping through the camera's view. maxDist: 0.45, maxLookAngle: -1, maxFaceAngle: -1, checkLineOfSight: false, // A body this close to the camera is in the way whether it is in view or not. }, easingMotion: {}, }, spawnedByMe: { playerController: {}, periodicTransformEmitter: {}, rigidbody: {}, }, spawnedByOther: { periodicTransformReceiver: {}, }, }, } satisfies ObjectTypeConfig",
-   "tests": {
-    "agent.test.ts": [
-     "AI agents > pets > an agent's pet is played by the server, and comes into the next room after it for nothing, out of the door it came by"
-    ],
-    "door.test.ts": [
-     "the wall a door needs > lets whoever arrives behind it walk out in front of it, however thin"
-    ],
-    "inventory.test.ts": [
-     "believing how someone got near a bill > believes a body climbing two steps in one go and off their far side, in a fan's stream or out of one",
-     "believing how someone got near a bill > believes a body left standing on a mere corner of a block, as its physics holds it there",
-     "believing how someone got near a bill > doesn't believe rising with nothing underfoot"
-    ]
-   }
-  },
-  {
-   "constant": "DEFAULT_WANDER_RADIUS",
-   "file": "src/shared/object/util/behaviorPrefsUtil.ts",
-   "written": "3",
-   "tests": {
-    "helper.test.ts": [
-     "helpers > takes its collider where it is shown, as each browser's goes, and home again with it, while the room keeps it at home",
-     "helpers > walks toward someone it answers from farther off, stopping within its wander radius, and home again a while after, while the room keeps it at home"
+     "a fan's push > is read from the room as it stands: a new setting, a move and a removal take effect at once"
     ]
    }
   },
@@ -668,20 +139,9 @@
    "written": "5",
    "tests": {
     "helper.test.ts": [
-     "helpers > faces the way it walks, step by step, never one of four ways only",
-     "helpers > goes back home, the way it was put, and falls silent, once an admin makes it idle",
-     "helpers > holds still for everyone while an admin holds it, the drop included, and goes on once let go",
+     "helpers > holds still for everyone while an admin holds it, and goes on once let go",
      "helpers > is let go of by an admin who leaves its room",
-     "helpers > is shown taking its steps by moves its room doesn't keep, which nobody else may make",
-     "helpers > keeps a little way off from whom it answers: stays put for someone near, stops short of someone farther off",
-     "helpers > never steps up closer than a few steps to anyone in its way",
-     "helpers > stands at home, the way it was put, for everyone, as soon as an admin takes hold of it",
-     "helpers > takes its collider where it is shown, as each browser's goes, and home again with it, while the room keeps it at home",
-     "helpers > tells someone who comes into its room where it stands, when that isn't home, right after the room, each time they come in",
-     "helpers > walks on past an admin in ghost mode in its way, whom it doesn't see",
-     "helpers > walks round a cannon in its way, which is as solid as a block, never through it",
-     "helpers > walks round blocks in its way, never into one",
-     "helpers > walks toward someone it answers from farther off, stopping within its wander radius, and home again a while after, while the room keeps it at home"
+     "helpers > tells someone who comes into its room where it stands, when that isn't home"
     ]
    }
   },
@@ -691,89 +151,9 @@
    "written": "8",
    "tests": {
     "helper.test.ts": [
-     "helpers > goes back home, the way it was put, and falls silent, once an admin makes it idle",
-     "helpers > holds still for everyone while an admin holds it, the drop included, and goes on once let go",
-     "helpers > is heard by an agent as the guide it faces, which it turns to by name",
+     "helpers > holds still for everyone while an admin holds it, and goes on once let go",
      "helpers > is let go of by an admin who leaves its room",
-     "helpers > keeps a little way off from whom it answers: stays put for someone near, stops short of someone farther off",
-     "helpers > starts over at the home a file loaded over its room keeps it at, the way it was put there and silent, still knowing whom it has greeted",
-     "helpers > walks toward someone it answers from farther off, stopping within its wander radius, and home again a while after, while the room keeps it at home",
      "helpers > wanders to no place farther from home than an admin sets, and nowhere at all when that is none"
-    ]
-   }
-  },
-  {
-   "constant": "HELPER_SPACE",
-   "file": "src/shared/object/util/helperBehaviorUtil.ts",
-   "written": "1",
-   "tests": {
-    "helper-behavior.test.ts": [
-     "how a helper wanders > falls in behind another helper walking its way abreast of it, where the way is too narrow for two",
-     "how a helper wanders > goes on past another helper coming the other way, however narrow the way, so that neither waits on the other for good",
-     "how a helper wanders > passes one coming the other way on its own right where there is room, a body's width or more from it"
-    ]
-   }
-  },
-  {
-   "constant": "MEETING_DISTANCE",
-   "file": "src/shared/object/util/helperBehaviorUtil.ts",
-   "written": "3.5",
-   "tests": {
-    "helper.test.ts": [
-     "helpers > holds still for everyone while an admin holds it, the drop included, and goes on once let go",
-     "helpers > takes its collider where it is shown, as each browser's goes, and home again with it, while the room keeps it at home",
-     "helpers > walks round a cannon in its way, which is as solid as a block, never through it",
-     "helpers > walks round blocks in its way, never into one",
-     "helpers > walks toward someone it answers from farther off, stopping within its wander radius, and home again a while after, while the room keeps it at home"
-    ]
-   }
-  },
-  {
-   "constant": "PERSONAL_SPACE",
-   "file": "src/shared/object/util/helperBehaviorUtil.ts",
-   "written": "3",
-   "tests": {
-    "helper.test.ts": [
-     "helpers > holds still for everyone while an admin holds it, the drop included, and goes on once let go",
-     "helpers > never steps up closer than a few steps to anyone in its way",
-     "helpers > takes its collider where it is shown, as each browser's goes, and home again with it, while the room keeps it at home",
-     "helpers > walks round a cannon in its way, which is as solid as a block, never through it",
-     "helpers > walks round blocks in its way, never into one",
-     "helpers > walks toward someone it answers from farther off, stopping within its wander radius, and home again a while after, while the room keeps it at home"
-    ]
-   }
-  },
-  {
-   "constant": "WALK_SPEED",
-   "file": "src/shared/object/util/helperBehaviorUtil.ts",
-   "written": "2",
-   "tests": {
-    "helper-behavior.test.ts": [
-     "how a helper wanders > falls in behind another helper walking its way abreast of it, where the way is too narrow for two",
-     "how a helper wanders > turns the way it was put as soon as it is home from a walk, though it talked a moment ago, with nobody near to look at"
-    ],
-    "helper.test.ts": [
-     "helpers > faces the way it walks, step by step, never one of four ways only"
-    ]
-   }
-  },
-  {
-   "constant": "YIELDING_PACE",
-   "file": "src/shared/object/util/helperBehaviorUtil.ts",
-   "written": "0.5",
-   "tests": {
-    "helper-behavior.test.ts": [
-     "how a helper wanders > falls in behind another helper walking its way abreast of it, where the way is too narrow for two"
-    ]
-   }
-  },
-  {
-   "constant": "ENTERING_SPEED",
-   "file": "src/shared/object/util/petBehaviorUtil.ts",
-   "written": "1.6",
-   "tests": {
-    "agent.test.ts": [
-     "AI agents > pets > an agent's pet is played by the server, and comes into the next room after it for nothing, out of the door it came by"
     ]
    }
   },
@@ -814,8 +194,7 @@
    "written": "7",
    "tests": {
     "agent.test.ts": [
-     "AI agents > pets > an agent's pet is played by the server, and comes into the next room after it for nothing, out of the door it came by",
-     "AI agents > pets > an agent's pets out of battery follow it all the same: gone from the room with it, and each out of the door into the next, even with its back to the room"
+     "AI agents > pets > an agent's pet is played by the server, and comes into the next room after it for nothing"
     ],
     "pet.test.ts": [
      "a room's places for the pets that follow their owners, shared among the owners in it > keeps out a pet coming in past its owner's share, which comes in once the share grows",
@@ -838,9 +217,7 @@
    "written": "8",
    "tests": {
     "agent.test.ts": [
-     "AI agents > pets > an agent's pet is played by the server, and comes into the next room after it for nothing, out of the door it came by",
-     "AI agents > pets > an agent's pets out of battery follow it all the same: gone from the room with it, and each out of the door into the next, even with its back to the room",
-     "AI agents > pets > an agent's pets past its share of a room crowded with owners go out to wait, and come back in as they were once there is room",
+     "AI agents > pets > an agent's pet is played by the server, and comes into the next room after it for nothing",
      "AI agents > pets > generate_pet buys one that stands on a floor, named and of the nature asked for, which look lists",
      "AI agents > pets > inject_pet charges or mends any pet the better for it, and sell_pet sells one's own, as remove_object says"
     ],
@@ -872,69 +249,6 @@
     "pet.test.ts": [
      "what a pet shows of itself, and how it is > lights a cell of its indicator for each third of a charge it reaches into, and none once it is spent",
      "who a pet is > is kept at a health and a charge of its own only where it says which, counted from one"
-    ]
-   }
-  },
-  {
-   "constant": "voxelBlockColliderConfig",
-   "file": "src/shared/physics/util/physicsColliderStateUtil.ts",
-   "written": "{ baseHitboxSize: {sizeX: VOXEL_CELL_SIZE, sizeY: COLLISION_LAYER_HEIGHT, sizeZ: VOXEL_CELL_SIZE}, applyHardCollisionToOthers: true, outgoingSoftCollisionForceMultiplier: 1, incomingSoftCollisionForceMultiplier: 0, maxClimbableHeight: 0, }",
-   "tests": {
-    "door.test.ts": [
-     "the wall a door needs > lets whoever arrives behind it walk out in front of it, however thin"
-    ]
-   }
-  },
-  {
-   "constant": "CUSHION_LENGTH",
-   "file": "src/shared/physics/util/physicsForceUtil.ts",
-   "written": "1",
-   "tests": {
-    "fan.test.ts": [
-     "a fan blowing upward > eases off under a ceiling, and takes the rise out of a body that hits one",
-     "a fan blowing upward > goes on bouncing them under a low ceiling too, rather than pinning them to it",
-     "a fan blowing upward > makes up for gravity by the same measure as it pushes: any setting lifts at its face, none at its range's end"
-    ]
-   }
-  },
-  {
-   "constant": "DRAG",
-   "file": "src/shared/physics/util/physicsForceUtil.ts",
-   "written": "4",
-   "tests": {
-    "inventory.test.ts": [
-     "believing how someone got near a bill > believes a body climbing two steps in one go and off their far side, in a fan's stream or out of one"
-    ]
-   }
-  },
-  {
-   "constant": "FULL_EXPOSURE",
-   "file": "src/shared/physics/util/physicsForceUtil.ts",
-   "written": "0.5",
-   "tests": {
-    "inventory.test.ts": [
-     "believing how someone got near a bill > believes a body climbing two steps in one go and off their far side, in a fan's stream or out of one"
-    ]
-   }
-  },
-  {
-   "constant": "GRAVITY_PULL",
-   "file": "src/shared/physics/util/physicsForceUtil.ts",
-   "written": "30",
-   "tests": {
-    "fan.test.ts": [
-     "a fan blowing upward > lifts a body least where it has one blade, back onto the floor each time, and higher with each blade more",
-     "a fan blowing upward > makes up for gravity by the same measure as it pushes: any setting lifts at its face, none at its range's end"
-    ]
-   }
-  },
-  {
-   "constant": "CLIMB_SPEED",
-   "file": "src/shared/system/sharedConstants.ts",
-   "written": "3",
-   "tests": {
-    "inventory.test.ts": [
-     "believing how someone got near a bill > believes a body climbing two steps in one go and off their far side, in a fan's stream or out of one"
     ]
    }
   },
@@ -974,260 +288,12 @@
    "written": "8",
    "tests": {
     "voxel-texture-pack.test.ts": [
-     "building a pack's atlas > builds the packs' image map of the atlases, each previewed whole",
-     "building a pack's atlas > leaves the pack's image as it is and keeps its cells where they were, under the procedural rows",
-     "building a pack's atlas > puts each procedural texture at its texture index",
-     "building only what changed > gives an atlas what that image holds, drawing it again only when it is missing, another size, or everything is rebuilt",
-     "building only what changed > keeps the procedural rows as an image of their own, exactly as drawn",
-     "building only what changed > leaves an atlas newer than its pack's image and the rows, and builds one older than either, or missing",
-     "procedural voxel textures > are as continuous across the edge they tile at as anywhere inside",
-     "procedural voxel textures > give a metal bright streaks all over, and no sheen broad enough to show where it repeats",
-     "procedural voxel textures > leave no part of a painted wall flat"
-    ]
-   }
-  },
-  {
-   "constant": "ROOM_OVER_POPULATION_THRESHOLD",
-   "file": "src/shared/system/sharedConstants.ts",
-   "written": "50",
-   "tests": {
-    "room-population.test.ts": [
-     "room population scenarios > falls back to an over-populated hub when a new one cannot be opened"
-    ]
-   }
-  },
-  {
-   "constant": "SIGNAL_BATCH_SEND_INTERVAL",
-   "file": "src/shared/system/sharedConstants.ts",
-   "written": "200",
-   "tests": {
-    "inventory.test.ts": [
-     "believing how someone got near a bill > believes a body climbing two steps in one go and off their far side, in a fan's stream or out of one"
+     "building a pack's atlas > leaves the pack's image as it is and keeps its cells where they were, under the procedural rows"
     ]
    }
   }
  ],
  "wide": [
-  {
-   "constant": "minSecondsPerFrame",
-   "file": "src/client/app.ts",
-   "written": "1 / maxFramesPerSecond",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "AUDIO_MARKER_MIN_PEAK",
-   "file": "src/client/audio/util/audioBundleUtil.ts",
-   "written": "0.25",
-   "tests": {
-    "audio.test.ts": [
-     "where a decoder put the clips > is unknown when the click is missing or too faint, and never taken from a clip past it"
-    ]
-   }
-  },
-  {
-   "constant": "PARTICLE_LAMP_TINT",
-   "file": "src/client/graphics/particle/util/particleMaterialUtil.ts",
-   "written": "0.7",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "MIN_UPPER_FLOOR_SHARE",
-   "file": "src/client/graphics/preview/util/roomPreviewVoxelUtil.ts",
-   "written": "0.2",
-   "tests": {
-    "room-preview.test.ts": [
-     "the storeys a room is shown as > are one while a floor covers little of the room, and two once it covers enough"
-    ]
-   }
-  },
-  {
-   "constant": "ATMOSPHERE_CLOUD_DRIFT",
-   "file": "src/client/graphics/shaders/atmosphereGLSL.ts",
-   "written": "{ x: 1, y: 0.4, z: -0.7 }",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "ATMOSPHERE_COVERAGE_LEVEL",
-   "file": "src/client/graphics/shaders/atmosphereGLSL.ts",
-   "written": "0.52",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "ATMOSPHERE_GROUND_CREST",
-   "file": "src/client/graphics/shaders/atmosphereGLSL.ts",
-   "written": "0.14",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "ATMOSPHERE_GROUND_SPREAD",
-   "file": "src/client/graphics/shaders/atmosphereGLSL.ts",
-   "written": "0.008",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "ATMOSPHERE_SMOKE_CHURN",
-   "file": "src/client/graphics/shaders/atmosphereGLSL.ts",
-   "written": "0.35",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "ATMOSPHERE_SMOKE_HIGH",
-   "file": "src/client/graphics/shaders/atmosphereGLSL.ts",
-   "written": "0.72",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "ATMOSPHERE_SMOKE_LOW",
-   "file": "src/client/graphics/shaders/atmosphereGLSL.ts",
-   "written": "0.30",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "EMISSIVE_BLINK_SECONDS",
-   "file": "src/client/graphics/shaders/instancedEmissiveShader.ts",
-   "written": "0.13",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "EMISSIVE_GLARE_OUTLINE_FULL",
-   "file": "src/client/graphics/shaders/instancedEmissiveShader.ts",
-   "written": "16",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "EMISSIVE_GLARE_OUTLINE_START",
-   "file": "src/client/graphics/shaders/instancedEmissiveShader.ts",
-   "written": "12",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "GLARE_OUTLINE_WIDTH",
-   "file": "src/client/graphics/shaders/instancedEmissiveShader.ts",
-   "written": "0.03",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "INSTANCE_OUTLINE_WIDTH",
-   "file": "src/client/graphics/shaders/instanceOutlineShader.ts",
-   "written": "0.0125",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "CORE_WIDTH",
-   "file": "src/client/graphics/types/gizmo/generic/worldSpaceOutlineRect.ts",
-   "written": "0.03",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "OUTSET",
-   "file": "src/client/graphics/types/gizmo/generic/worldSpaceOutlineRect.ts",
-   "written": "0.5 * HALO_WIDTH",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "HIDDEN_INSTANCE_Y",
-   "file": "src/client/graphics/types/mesh/instancedMeshBinding.ts",
-   "written": "-9999",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "maxTrackedUpdateRanges",
-   "file": "src/client/graphics/types/mesh/instancedMeshBinding.ts",
-   "written": "256",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "SKY_RENDER_ORDER",
-   "file": "src/client/graphics/util/atmosphereMaterialUtil.ts",
-   "written": "1000",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "ASPECT_SNAP_TOLERANCE",
-   "file": "src/client/graphics/util/textureAtlasLayoutUtil.ts",
-   "written": "0.02",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
   {
    "constant": "AGE_RUST_SHIFT",
    "file": "src/client/graphics/util/tinLookUtil.ts",
@@ -1239,506 +305,12 @@
    }
   },
   {
-   "constant": "PATINA_TINT",
-   "file": "src/client/graphics/util/tinLookUtil.ts",
-   "written": "{x: 0.88, y: 0.84, z: 0.72}",
-   "tests": {
-    "tin-look.test.ts": [
-     "the tin's look, worked out without the GPU > shows new tin in its paint alone, mottled, the lighter the paint the lighter"
-    ]
-   }
-  },
-  {
-   "constant": "TURN_TOLERANCE",
-   "file": "src/client/graphics/util/worldSpaceSelectionUtil.ts",
-   "written": "1e-6",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "ANSWER_TIMEOUT_MS",
-   "file": "src/client/inventory/util/purchaseWaitUtil.ts",
-   "written": "5000",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "easingRateUnderForce",
-   "file": "src/client/object/components/helpers/player/firstPersonCameraPose.ts",
-   "written": "0.5 * easingRate",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "freeFallClearance",
-   "file": "src/client/object/components/helpers/player/firstPersonCameraPose.ts",
-   "written": "1.2 * COLLISION_LAYER_HEIGHT",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "groundProbe",
-   "file": "src/client/object/components/helpers/player/firstPersonCameraPose.ts",
-   "written": "{ center: {x: 0, y: 0, z: 0}, halfSize: { x: PLAYER_RADIUS_XZ - groundProbeInset, y: 0.5 * freeFallClearance, z: PLAYER_RADIUS_XZ - groundProbeInset, }, }",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "lookPitchLimit",
-   "file": "src/client/object/components/helpers/player/firstPersonCameraPose.ts",
-   "written": "1.3",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "lookUpAfterFallTolerance",
-   "file": "src/client/object/components/helpers/player/firstPersonCameraPose.ts",
-   "written": "0.1",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "DEFAULT_POS",
-   "file": "src/client/object/components/helpers/player/freeCameraPose.ts",
-   "written": "{ x: 0.5 * MAX_ROOM_X, y: 0.5 * MAX_ROOM_Y, z: 0.5 * MAX_ROOM_Z, }",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "minTargetClearance",
-   "file": "src/client/object/components/helpers/player/orbitCameraPose.ts",
-   "written": "0.25",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "minZoomDistanceFactor",
-   "file": "src/client/object/components/helpers/player/orbitCameraPose.ts",
-   "written": "1 / maxZoomDistanceFactor",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "orbitDistancePerTargetReach",
-   "file": "src/client/object/components/helpers/player/orbitCameraPose.ts",
-   "written": "2.4",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "orbitPivotHeightPerTargetHalfHeight",
-   "file": "src/client/object/components/helpers/player/orbitCameraPose.ts",
-   "written": "0.2",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "orbitSensitivity",
-   "file": "src/client/object/components/helpers/player/orbitCameraPose.ts",
-   "written": "(2 * Math.PI) / orbitPixelsPerFullTurn",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "cameraRestDistSqr",
-   "file": "src/client/object/components/helpers/player/orbitOcclusionHider.ts",
-   "written": "0.0001",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
    "constant": "maxSweepInterval",
    "file": "src/client/object/components/helpers/player/orbitOcclusionHider.ts",
    "written": "0.5",
    "tests": {
     "orbit-occlusion.test.ts": [
-     "the cone of sight > and the room's own ceiling > is opened over a camera above it, to either side of what the samples open",
-     "the cone of sight > and the room's own floor > is opened under a camera beneath it, to either side of what the samples open",
-     "the cone of sight > opens them wider, the faster it widens",
-     "the cone of sight > takes a prop along with its wall, though no sample's ray meets it"
-    ]
-   }
-  },
-  {
-   "constant": "minBlockedSampleRatio",
-   "file": "src/client/object/components/helpers/player/orbitOcclusionHider.ts",
-   "written": "0.04",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "numSilhouetteColumns",
-   "file": "src/client/object/components/helpers/player/orbitOcclusionHider.ts",
-   "written": "7",
-   "tests": {
-    "orbit-occlusion.test.ts": [
-     "the cone of sight > leaves a selected face's own wall standing however aslant it is seen, and takes what stands out from it"
-    ]
-   }
-  },
-  {
-   "constant": "protectedNeighborhood",
-   "file": "src/client/object/components/helpers/player/orbitOcclusionHider.ts",
-   "written": "{ center: {x: 0, y: 0, z: 0}, halfSize: {x: 2.5 * VOXEL_CELL_SIZE, y: 1.5 * COLLISION_LAYER_HEIGHT, z: 2.5 * VOXEL_CELL_SIZE}, }",
-   "tests": {
-    "orbit-occlusion.test.ts": [
-     "the cone of sight > leaves a selected face's own wall standing however aslant it is seen, and takes what stands out from it",
-     "the cone of sight > leaves standing what stands near a selected block, and takes what stands further off in its way"
-    ],
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "maxViewReferenceDistance",
-   "file": "src/client/object/components/helpers/player/playerCamera.ts",
-   "written": "8",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "shakeAngle",
-   "file": "src/client/object/components/helpers/player/playerCamera.ts",
-   "written": "0.06",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "trailRate",
-   "file": "src/client/object/components/helpers/player/playerCamera.ts",
-   "written": "12",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "dragReferenceLengthPx",
-   "file": "src/client/object/components/helpers/player/pointer/pointerDragInput.ts",
-   "written": "120",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "mouseDragMultiplier",
-   "file": "src/client/object/components/helpers/player/pointer/pointerDragInput.ts",
-   "written": "0.6",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "minPinchDistancePx",
-   "file": "src/client/object/components/helpers/player/pointer/pointerZoomInput.ts",
-   "written": "24",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ],
-    "zoom-input.test.ts": [
-     "a pinch > holds the zoom still while its fingers are too close to tell their ratio"
-    ]
-   }
-  },
-  {
-   "constant": "wheelLinesPerNotch",
-   "file": "src/client/object/components/helpers/player/pointer/pointerZoomInput.ts",
-   "written": "3",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "minSyncDistSqr",
-   "file": "src/client/object/components/periodicTransformEmitter.ts",
-   "written": "0.0001",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "minMeasurableLength",
-   "file": "src/client/object/components/playerProximityDetector.ts",
-   "written": "0.001",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "ACTIVITY_DOTS_CYCLE_MS",
-   "file": "src/client/object/components/speechBubble.ts",
-   "written": "1200",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "EXPECTED_THINKING_MS",
-   "file": "src/client/object/components/speechBubble.ts",
-   "written": "3000",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "MAX_WIDENING",
-   "file": "src/client/object/components/speechBubble.ts",
-   "written": "2",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "VIEW_MARGIN_PX",
-   "file": "src/client/object/components/speechBubble.ts",
-   "written": "8",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "GLIDE_SECONDS",
-   "file": "src/client/object/types/gameObject/npcGameObject.ts",
-   "written": "0.25",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "MAX_GLIDE_STEP",
-   "file": "src/client/object/types/gameObject/npcGameObject.ts",
-   "written": "1.5",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "TURN_SECONDS",
-   "file": "src/client/object/types/gameObject/npcGameObject.ts",
-   "written": "0.1",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "WANDER_CIRCLE_LIFT",
-   "file": "src/client/object/types/gameObject/npcGameObject.ts",
-   "written": "0.02",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "MAX_FLIGHT_START",
-   "file": "src/client/object/util/dollarBillPoseUtil.ts",
-   "written": "1.2",
-   "tests": {
-    "inventory.test.ts": [
-     "a bill flying to the count on the screen > comes in over the nearest edge from under the view, as one at the user's feet does",
-     "a bill flying to the count on the screen > starts where the bill is, if it can be seen"
-    ]
-   }
-  },
-  {
-   "constant": "LINE_SPACING",
-   "file": "src/client/object/util/labelTextLayoutUtil.ts",
-   "written": "1.15",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ],
-    "texture-atlas.test.ts": [
-     "label lettering layout > evens words out over the lines instead of leaving the last one alone"
-    ]
-   }
-  },
-  {
-   "constant": "ENTRANCE_GAP_MS",
-   "file": "src/client/object/util/petDriverUtil.ts",
-   "written": "500",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "GUST_CHECK_INTERVAL_MS",
-   "file": "src/client/object/util/petDriverUtil.ts",
-   "written": "600",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "MIN_EXTRA_STEP_SECONDS",
-   "file": "src/client/object/util/petDriverUtil.ts",
-   "written": "0.01",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "REPORT_INTERVAL_MS",
-   "file": "src/client/object/util/petDriverUtil.ts",
-   "written": "10_000",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "RETRY_MS",
-   "file": "src/client/object/util/petLineLoadUtil.ts",
-   "written": "5000",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "MAX_LINES_ASKED",
-   "file": "src/client/singlePlayer/util/singlePlayerHelperUtil.ts",
-   "written": "4",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "NUM_FETCH_ATTEMPTS",
-   "file": "src/client/singlePlayer/util/singlePlayerRoomLoadUtil.ts",
-   "written": "3",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "AUTO_SELECTION_MAX_DISTANCE",
-   "file": "src/client/system/clientConstants.ts",
-   "written": "1.25",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "AUTO_SELECTION_MIN_COVERAGE_FREE_RATIO",
-   "file": "src/client/system/clientConstants.ts",
-   "written": "0.5",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "EDIT_MODE_OPENING_TILT",
-   "file": "src/client/system/clientConstants.ts",
-   "written": "THREE.MathUtils.degToRad(15)",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "LIGHT_BLOCK_MAP_AMBIENT_SHARE",
-   "file": "src/client/system/clientConstants.ts",
-   "written": "0.45",
-   "tests": {
-    "lighting.test.ts": [
-     "Light propagation > never darkening what it reaches > never leaves a surface darker for another lamp having been installed"
+     "the cone of sight > and the room's own floor > is opened under a camera beneath it, to either side of what the samples open"
     ]
    }
   },
@@ -1748,75 +320,8 @@
    "written": "1",
    "tests": {
     "lighting.test.ts": [
-     "Light propagation > nearness > agrees with a search of the whole room, in an open room",
-     "Light propagation > nearness > never reports less light near a point than stands at it",
-     "Light propagation > reading the map back > changes smoothly rather than region by region",
-     "Light propagation > reading the map back > clamps to the room's edge rather than failing outside it",
-     "Light propagation > reading the map back > does not read a wall as darkness",
      "Light propagation > reading the map back > follows a lamp that is moved, by both of its points",
-     "Light propagation > reading the map back > goes dark again once its last lamp is taken away, and stays so through block edits",
-     "Light propagation > reading the map back > reports more light near a lamp than far from one"
-    ]
-   }
-  },
-  {
-   "constant": "MOUSE_DRAG_THRESHOLD_PX",
-   "file": "src/client/system/clientConstants.ts",
-   "written": "4",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "REORDER_HOLD_MS",
-   "file": "src/client/system/clientConstants.ts",
-   "written": "300",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "SELECTION_STEP_OBJECT_REACH",
-   "file": "src/client/system/clientConstants.ts",
-   "written": "3",
-   "tests": {
-    "room-editor.test.ts": [
-     "the room editor keeping its room > is not reloaded once the server that ended the connection is back"
-    ]
-   }
-  },
-  {
-   "constant": "GRAVITY",
-   "file": "src/client/ui/util/unlockBurstUtil.ts",
-   "written": "360",
-   "tests": {
-    "shape-unlock.test.ts": [
-     "the burst over a tile just unlocked > plays slower on slow frames, rather than cutting its sparks short"
-    ]
-   }
-  },
-  {
-   "constant": "HOLD_SECONDS",
-   "file": "src/client/ui/util/unlockBurstUtil.ts",
-   "written": "1.5",
-   "tests": {
-    "shape-unlock.test.ts": [
-     "the burst over a tile just unlocked > holds the screen through its pop and bloom, by its own clock, and lets go long before it is over"
-    ]
-   }
-  },
-  {
-   "constant": "SPARK_LIFE",
-   "file": "src/client/ui/util/unlockBurstUtil.ts",
-   "written": "[1.8, 3]",
-   "tests": {
-    "shape-unlock.test.ts": [
-     "the burst over a tile just unlocked > lets its sparks spread and burn for seconds, rather than stopping a moment after it starts",
-     "the burst over a tile just unlocked > plays slower on slow frames, rather than cutting its sparks short"
+     "Light propagation > reading the map back > goes dark again once its last lamp is taken away, and stays so through block edits"
     ]
    }
   },
@@ -1826,102 +331,7 @@
    "written": "Math.PI / 4",
    "tests": {
     "agent.test.ts": [
-     "AI agents > cannons > walk_to goes round a cannon in the way, which is as solid as a block, and stops beside one it is sent into",
-     "AI agents > helpers > hear what an agent said that none heard once it walks up to one with its bubble still showing it",
-     "AI agents > the camera > shows a page what the agent does itself too, which the agent isn't sent back",
-     "AI agents > walking > walk_to goes round what stands in the way",
      "AI agents > walking > walk_to takes the agent across the room, to the row, column and layer given"
-    ]
-   }
-  },
-  {
-   "constant": "WALK_TIMEOUT_MS",
-   "file": "src/server/agent/util/agentBodyUtil.ts",
-   "written": "30_000",
-   "tests": {
-    "agent.test.ts": [
-     "AI agents > walking > walk_to goes round what stands in the way"
-    ]
-   }
-  },
-  {
-   "constant": "MAX_TRIES",
-   "file": "src/server/agent/util/agentInventoryUtil.ts",
-   "written": "3",
-   "tests": {
-    "agent.test.ts": [
-     "AI agents > dollar bills > goes on to another bill if it finds no way to the nearest"
-    ]
-   }
-  },
-  {
-   "constant": "MAX_TOOL_INPUT_ELEMENTS",
-   "file": "src/server/agent/util/agentMcpUtil.ts",
-   "written": "48",
-   "tests": {
-    "agent.test.ts": [
-     "AI agents > the MCP endpoint > changes an agent's appearance, every part at once, and refuses a shape past the last"
-    ]
-   }
-  },
-  {
-   "constant": "BARE_REFUSAL_MAX_CHARS",
-   "file": "src/server/agent/util/helperChatUtil.ts",
-   "written": "100",
-   "tests": {
-    "helper.test.ts": [
-     "helpers > asks once more for a fuller reply where the first only says what it can't do or doesn't know, and says the first if that one is no better"
-    ]
-   }
-  },
-  {
-   "constant": "BLOW_CHANCE",
-   "file": "src/server/inventory/util/dollarBillFlightUtil.ts",
-   "written": "0.3",
-   "tests": {
-    "inventory.test.ts": [
-     "a bill's flight > on a gust > is sometimes a blow, going several times as far as a gust does, as one path"
-    ]
-   }
-  },
-  {
-   "constant": "BLOW_PUSH_LIFT",
-   "file": "src/server/inventory/util/dollarBillFlightUtil.ts",
-   "written": "[0.5, 4]",
-   "tests": {
-    "inventory.test.ts": [
-     "a bill's flight > on a gust > takes a different curve each time: rising early or late, and bending either way"
-    ]
-   }
-  },
-  {
-   "constant": "CLEARANCE",
-   "file": "src/server/inventory/util/dollarBillFlightUtil.ts",
-   "written": "0.3",
-   "tests": {
-    "inventory.test.ts": [
-     "a bill's flight > is as clear of blocks on a gust, and on its way down, whatever the curve",
-     "collecting a bill > works with any of it in sight, however little shows past what is in the way"
-    ]
-   }
-  },
-  {
-   "constant": "PUSH_SECONDS",
-   "file": "src/server/inventory/util/dollarBillFlightUtil.ts",
-   "written": "[0.5, 1.2]",
-   "tests": {
-    "inventory.test.ts": [
-     "a bill's flight > on a gust > is sometimes a blow, going several times as far as a gust does, as one path"
-    ]
-   }
-  },
-  {
-   "constant": "PUSH_SPEED",
-   "file": "src/server/inventory/util/dollarBillFlightUtil.ts",
-   "written": "[3.5, 7.5]",
-   "tests": {
-    "inventory.test.ts": [
-     "a bill's flight > on a gust > is sometimes a blow, going several times as far as a gust does, as one path"
     ]
    }
   },
@@ -1930,15 +340,8 @@
    "file": "src/server/inventory/util/dollarBillUtil.ts",
    "written": "Math.PI / 4",
    "tests": {
-    "agent.test.ts": [
-     "AI agents > dollar bills > are collected by coming near one and facing it, as a person does, whats_new telling how many it holds then"
-    ],
     "inventory.test.ts": [
-     "bills in a room > neither come nor move with only a ghost in the room, though the ghost collects one left there",
-     "collecting a bill > doesn't work on one behind them, touching them or not, until they turn to it",
-     "collecting a bill > doesn't work with someone else standing in the way, and does once they step aside",
-     "collecting a bill > goes to one looking at it, not to one nearer with their back to it",
-     "collecting a bill > works with a ghost in the way, whom nobody sees"
+     "collecting a bill > doesn't work on one behind them, touching them or not, until they turn to it"
     ]
    }
   },
@@ -1949,23 +352,11 @@
    "tests": {
     "inventory.test.ts": [
      "believing how someone got near a bill > keeps a bill from someone who leapt to it, until a while after, through the moves the server is sent",
-     "believing how someone got near a bill > lets someone who walked up to a bill collect it as they come within reach",
-     "bills in a room > come back as they lay when the room loads again, and are collected as any",
-     "bills in a room > neither come nor move with only a ghost in the room, though the ghost collects one left there",
      "collecting a bill > counts up, once each, and keeps count in the row at once",
      "collecting a bill > doesn't work on one behind them, touching them or not, until they turn to it",
-     "collecting a bill > doesn't work with a helper in the way",
-     "collecting a bill > doesn't work with someone else standing in the way, and does once they step aside",
-     "collecting a bill > goes by the way they face across the room alone",
-     "collecting a bill > goes to one looking at it, not to one nearer with their back to it",
      "collecting a bill > goes to the nearest of two who have it before them, once",
-     "collecting a bill > is done by a ghost as by anyone, told to the ghost alone: everyone else sees the bill only go",
      "collecting a bill > shows the whole room it gone, and tells only whoever collected it what they hold",
-     "collecting a bill > takes having it right ahead, at the farthest of a reach well past touching",
-     "collecting a bill > tells everyone who collected it, just before it goes, and only then what its collector holds",
-     "collecting a bill > works on one at their feet, under the bottom of their view",
-     "collecting a bill > works on one in the air, about as high over them as their own height",
-     "collecting a bill > works with a ghost in the way, whom nobody sees"
+     "collecting a bill > takes having it right ahead, at the farthest of a reach well past touching"
     ]
    }
   },
@@ -1974,22 +365,8 @@
    "file": "src/server/inventory/util/dollarBillUtil.ts",
    "written": "1.5",
    "tests": {
-    "agent.test.ts": [
-     "AI agents > dollar bills > are collected by coming near one and facing it, as a person does, whats_new telling how many it holds then",
-     "AI agents > dollar bills > tell whats_new nothing as they come and go, being nobody's edit"
-    ],
     "inventory.test.ts": [
      "bills in a room > come at places someone can walk to, in no block and at no one's feet, each new each time"
-    ]
-   }
-  },
-  {
-   "constant": "MAX_STRIKES_PER_STEP",
-   "file": "src/server/object/util/cannonBallUtil.ts",
-   "written": "4",
-   "tests": {
-    "cannon.test.ts": [
-     "a cannon ball the server flies > bounces off an NPC as off a round body, off its side where it strikes it, as level as it came and faster by what a bounce adds, and the room is told how it now goes: nothing bursts, and no bill is left"
     ]
    }
   },
@@ -2019,22 +396,7 @@
    "written": "32",
    "tests": {
     "acquisition-analytics.test.ts": [
-     "acquisition source — the ref tag is untrusted input > drops anything outside the permitted alphabet rather than escaping it",
-     "acquisition source — the ref tag is untrusted input > keeps a plain tag as it is written",
-     "acquisition source — the ref tag is untrusted input > lowercases, so one source is not split across two cohorts by capitalisation"
-    ],
-    "agent.test.ts": [
-     "AI agents > registration > counts its arrival under the agents' own source, with the ref it gives"
-    ]
-   }
-  },
-  {
-   "constant": "AGENT_LOOK_MAX_PEOPLE",
-   "file": "src/server/system/serverConstants.ts",
-   "written": "16",
-   "tests": {
-    "agent.test.ts": [
-     "AI agents > tools > look reports only the nearest people, however many there are"
+     "acquisition source — the ref tag is untrusted input > drops anything outside the permitted alphabet rather than escaping it"
     ]
    }
   },
@@ -2044,34 +406,23 @@
    "written": "24",
    "tests": {
     "agent.test.ts": [
-     "AI agents > appearance > tells all it holds, and everything still for sale, by the numbers appearance gives",
-     "AI agents > appearance > won't put on a locked shape, says what will, and spends nothing",
-     "AI agents > building > a prop is as large as its picture, and a lamp and a fan go up as a person's would",
      "AI agents > limits > lets no more agents in than may be present at once, while those present carry on",
      "AI agents > registration > an agent names itself and gets a key that finds it again",
-     "AI agents > registration > counts its arrival under the agents' own source, with the ref it gives",
      "AI agents > registration > finds nobody by a key that isn't exactly one issued",
      "AI agents > registration > refuses a name anyone already has, agent or person",
      "AI agents > registration > replaces a key that may have been seen, the agent's account kept, and the old key stops working at once",
      "AI agents > the MCP endpoint > answers the calls the agents' manual shows curl making, as it says it does",
-     "AI agents > the MCP endpoint > builds as the tools do, boxes and faces given as the instructions describe them",
      "AI agents > the MCP endpoint > caps an agent's calls, those of the tools that look apart from the rest, and says when to call again",
-     "AI agents > the MCP endpoint > changes an agent's appearance, every part at once, and refuses a shape past the last",
      "AI agents > the MCP endpoint > gives an agent a new key when asked, after which only the new one plays",
-     "AI agents > the MCP endpoint > knows a present agent by its key without reading its row, and brings it back by its row once gone",
      "AI agents > the MCP endpoint > plays with the key in the address, for hosts that can't send a header",
-     "AI agents > the MCP endpoint > refuses input a tool doesn't take",
      "AI agents > the MCP endpoint > registers an agent without a key, which then plays with it",
      "AI agents > the MCP endpoint > signing in, for hosts that do (OAuth) > connects a new agent the person names, its host given the agent's key once for a token",
      "AI agents > the MCP endpoint > signing in, for hosts that do (OAuth) > connects an agent the person has by its key, refuses a key no agent has, and takes no for an answer",
-     "AI agents > the MCP endpoint > signing in, for hosts that do (OAuth) > counts a new agent against the caps of the person's own browser, where the page is answered",
-     "AI agents > the MCP endpoint > tells of inventory and collecting a bill through the tools, as a read and an action",
-     "AI agents > the MCP endpoint > unlocks a shape, by its part's name as appearance gives it, and refuses what can't be"
+     "AI agents > the MCP endpoint > signing in, for hosts that do (OAuth) > counts a new agent against the caps of the person's own browser, where the page is answered"
     ],
     "helper.test.ts": [
      "helpers > answers an agent near it as it would a person, saying it is one, and greets it by name, never telling it how to walk and build, which it does through tools",
-     "helpers > keeps to an agent's hourly limit, telling it so (not at every line), and renews it the next hour",
-     "helpers > lets an agent hear a control it shows as the control's words, a picture being nothing to an agent"
+     "helpers > keeps to an agent's hourly limit, telling it so (not at every line), and renews it the next hour"
     ]
    }
   },
@@ -2083,12 +434,6 @@
     "agent.test.ts": [
      "AI agents > appearance > buys a locked shape and puts it on, as a click in the panel does, for the people there to see",
      "AI agents > appearance > changes its own look as a person does in the customize panel, which the people there see, and keeps it for its next visit",
-     "AI agents > appearance > just puts on a shape that is free, whatever it has",
-     "AI agents > appearance > refuses what its parts can't take, and spends nothing when nothing changes",
-     "AI agents > appearance > says what is wrong with what it can't buy, spending nothing",
-     "AI agents > appearance > says when the row won't have it, spending nothing",
-     "AI agents > appearance > takes off what it bought and puts it on again for nothing",
-     "AI agents > appearance > tells how someone in the room looks, by name, but nothing of a ghost",
      "AI agents > appearance > tells its own look as people see it, part by part as the customize panel has them, with every shape and color each can take",
      "AI agents > building > add_object hangs a painting find_pictures found, and the people in the room are sent it",
      "AI agents > building > look_blocks tells a region's blocks as boxes, with the textures their showing sides have",
@@ -2096,92 +441,39 @@
      "AI agents > building > paint_faces gives the showing sides of a box's blocks a texture, the room's own floor too",
      "AI agents > building > place_blocks does as much as the agent's edits pay for, and finishes the box once they have come back",
      "AI agents > building > place_blocks fills a box's empty cells, each block sent to the room as a person's is",
-     "AI agents > building > place_blocks gives new blocks the texture of what they stand on, unless told one",
      "AI agents > building > place_blocks skips filled cells, cells someone stands in, and cells a zone keeps from the agent",
      "AI agents > building > remove_blocks takes a box's blocks out, but those something hangs on only when told to take that too",
-     "AI agents > building > tells an agent of an edit of its own the server refused only through the tool that made it",
      "AI agents > building > whats_new tells of what others built, one thing after another as one, but nothing of the agent's own",
-     "AI agents > cannons > a ball's burst throws an agent's body, which the server moves, and whats_new tells it so",
-     "AI agents > cannons > add_object sets one on a floor or a wall for its price, which whoever holds less is refused",
+     "AI agents > cannons > add_object sets one on a floor for its price, which whoever holds less is refused",
      "AI agents > cannons > edit_object switches one off and on, move_object rehangs it, and remove_object takes it only once it is scrap",
-     "AI agents > cannons > look lists a room's cannons with their switch and the balls they have left, and the balls in the air",
-     "AI agents > cannons > look marks a cannon that is scrap, with what that means and the way it lies, edit_object refuses its switch, saying why, and turns it, a room full of scrap says so, and remove_object takes it",
-     "AI agents > cannons > tells of the server's own words about a cannon as no one's edit, and of a switch thrown as one",
-     "AI agents > cannons > walk_to goes round a cannon in the way, which is as solid as a block, and stops beside one it is sent into",
-     "AI agents > cannons > whats_new tells of a cannon turning to scrap as a change to it, once, and of nothing taken away",
-     "AI agents > dollar bills > are collected by coming near one and facing it, as a person does, whats_new telling how many it holds then",
-     "AI agents > dollar bills > come to an agent that comes back as a reward, which whats_new tells apart from collecting one",
-     "AI agents > dollar bills > gives up at once on a walk that was cut short, as by another tool",
-     "AI agents > dollar bills > go to the agent one at a time, the nearest first",
-     "AI agents > dollar bills > goes on to another bill if it finds no way to the nearest",
      "AI agents > dollar bills > look lists them by where they are and tells how many dollars the agent holds",
-     "AI agents > dollar bills > says when there is none to go after, without moving",
-     "AI agents > dollar bills > tell whats_new nothing as they come and go, being nobody's edit",
-     "AI agents > dollar bills > walks after a bill the wind moved, but not for ever",
-     "AI agents > helpers > are heard as anyone is, while their own steps and turns aren't told as edits",
      "AI agents > helpers > are seen among the people, marked as guides, and not among the things placed",
-     "AI agents > helpers > are seen standing still for whoever types one a line, by their name",
-     "AI agents > helpers > are shown to an agent's camera saying what they say, which the room it is sent doesn't keep",
-     "AI agents > helpers > are told by name how they look, as people see them",
-     "AI agents > helpers > aren't played when Idle, and are then seen among the things placed, still and silent, and not among the people",
-     "AI agents > helpers > can be walked up to by name",
-     "AI agents > helpers > hear what an agent said that none heard once it walks up to one with its bubble still showing it",
-     "AI agents > helpers > stand still for an agent typing one a line, until it says it, or its typing runs out",
      "AI agents > helpers > tell an agent's say that one heard it",
-     "AI agents > helpers > tell an agent's say, when none heard it, how far off the nearest is and how to be heard",
      "AI agents > limits > lets no more agents in than may be present at once, while those present carry on",
      "AI agents > limits > tells an agent when it talks faster than anyone may, rather than letting it speak unheard",
-     "AI agents > limits > tells an agent whose edits have run out when it may place something again",
-     "AI agents > pets > a room's pet is seen as nobody's, as who an admin has changed it to, and its words are told under its new name",
      "AI agents > pets > say tells which pet heard it, and whats_new brings what the pet answers, as a pet's words",
-     "AI agents > pets > typing holds the pet the agent faces, which look shows turned to it, and its line is then for that pet",
      "AI agents > presence > counts a quiet agent as gone, until its next request comes in time",
      "AI agents > presence > keeps one presence across requests, and arrivals asked for together share one",
      "AI agents > presence > puts an agent's player in a hub on its first request, marked as an agent",
-     "AI agents > presence > takes a quiet agent out when released, as the stale-connection sweep does",
      "AI agents > presence > takes the player out on leave, and a later request brings the agent back to its last room",
-     "AI agents > presence > tells the people in the room of the agent, marked",
      "AI agents > registration > refuses a name anyone already has, agent or person",
      "AI agents > registration > refuses the name helpers are called by, in any case, so that no agent can pass for one",
      "AI agents > registration > shares the guests' per-IP account cap, charged only for accounts made",
      "AI agents > the MCP endpoint > signing in, for hosts that do (OAuth) > refuses what the client didn't ask for: a redirect it never named, no PKCE, another verifier",
      "AI agents > the MCP endpoint > signing in, for hosts that do (OAuth) > signs in as the official SDK's client does, from the first challenge to the agent playing",
-     "AI agents > the camera > follows the agent on its trips",
      "AI agents > the camera > gives the agent a private link, the same while it is here, that opens no one else's",
      "AI agents > the camera > goes off when the agent leaves, its link with it, and the agent comes back with a new one",
      "AI agents > the camera > its page > is the game, watching through the agent's eyes, for nobody: no session, no guest",
-     "AI agents > the camera > its page > says why it shows nothing: the agent has gone, or a newer page took its place",
      "AI agents > the camera > shows a page the agent's room at once, then what the agent is sent, adding nobody to the room",
-     "AI agents > the camera > shows a page the agent's words clearing once their time is up, as the room and look have it",
-     "AI agents > the camera > shows a page what the agent does itself too, which the agent isn't sent back",
-     "AI agents > tools > look reports only the nearest people, however many there are",
-     "AI agents > tools > look shows a person in edit mode as editing, without the words their bubble no longer shows, and whats_new tells nothing of it",
-     "AI agents > tools > look shows a person reading likewise, and a person typing with their words still up",
      "AI agents > tools > look tells the room, where the agent stands, and the people nearest it with their speech",
-     "AI agents > tools > say gives a web address as a link, which counts as its label, and says when what it shows is too long",
      "AI agents > tools > say sets the speech bubble the people in the room are sent, and records the agent as having chatted",
-     "AI agents > tools > say stops the dots, for free, while a line that isn't said leaves them up",
-     "AI agents > tools > tools other than travel say so while the agent is in no room",
-     "AI agents > tools > travel is throttled as a person's room changes are",
      "AI agents > tools > travel refuses what isn't a room, single-player modes included, and says why a room refused",
      "AI agents > tools > travel takes a room's id or its link, to a hub or anyone's room",
-     "AI agents > tools > typing lasts its stay in a room, and shows nothing where the agent arrives next",
      "AI agents > tools > typing shows the room dots by the agent's name until it stops them, and tells nobody it is news",
-     "AI agents > tools > typing stops by itself once its time is up, and only then, each call giving it its time again",
-     "AI agents > walking > ends a walk when the agent travels on",
-     "AI agents > walking > face says what it needs, and who isn't there",
      "AI agents > walking > face turns the agent where it stands, toward a person, a place or a direction, as look then says",
-     "AI agents > walking > look gives a door that leads out of the game by its web page's address, and use_door tells that address and leaves the agent where it stands",
      "AI agents > walking > look lists the doors and where they lead, and use_door walks through one, as the others see it go",
-     "AI agents > walking > pushes an agent at rest that a person stands in at once, and the room sees it go",
-     "AI agents > walking > puts an agent arriving through a doorway blocks fill past them, where it walks nowhere",
-     "AI agents > walking > sends nothing about an agent at rest",
-     "AI agents > walking > use_door refuses a locked door and one that isn't there",
-     "AI agents > walking > walk_to a person stops beside them, facing them",
-     "AI agents > walking > walk_to goes round what stands in the way",
      "AI agents > walking > walk_to says there is no way to where nobody could reach from here",
      "AI agents > walking > walk_to takes the agent across the room, to the row, column and layer given",
-     "AI agents > what an agent hears > names another agent as one, and never repeats its own words back to it",
      "AI agents > what an agent hears > nothing of an admin in ghost mode, whom nobody sees: not in look, nor found by name, nor heard",
      "AI agents > what an agent hears > others' arrivals, speech and departures, by name"
     ]
@@ -2214,24 +506,16 @@
    "tests": {
     "agent.test.ts": [
      "AI agents > building > place_blocks does as much as the agent's edits pay for, and finishes the box once they have come back",
-     "AI agents > building > place_blocks skips filled cells, cells someone stands in, and cells a zone keeps from the agent",
-     "AI agents > limits > tells an agent whose edits have run out when it may place something again"
+     "AI agents > building > place_blocks skips filled cells, cells someone stands in, and cells a zone keeps from the agent"
     ],
     "helper.test.ts": [
-     "helpers > greets someone across the room only once they come near, and a guest without a name",
-     "helpers > hears a line no helper heard as it was said once its speaker comes near while it is still up, and only once",
-     "helpers > hears someone far off only when they name it, or call for a helper",
-     "helpers > hears, of what someone said that no helper heard, only what is still up as they come near, and that once",
-     "helpers > waits, of the helpers near someone typing, on the one their line would be for, the one they face, and never on one out of earshot, a ghost or one gone",
-     "helpers > with pets in the room, which answer through Claude too > has a pet hear only who speaks near it on its floor, charged, asleep, fighting or frightened alike, or whoever says its name",
-     "helpers > with pets in the room, which answer through Claude too > has no pet hear anyone while its owner's page is hidden, whose browser plays none of their pets meanwhile, but one the room keeps"
+     "helpers > hears someone far off only when they name it, or call for a helper"
     ],
     "object.test.ts": [
      "object scenarios > a far position jump is accepted rather than force-resynced"
     ],
     "player-activity.test.ts": [
-     "a player shown busy > is paid for from a budget of its own, past which a change is dropped unheard, and is never an edit",
-     "a player shown busy > is stored tidied, whatever is sent"
+     "a player shown busy > is paid for from a budget of its own, past which a change is dropped unheard, and is never an edit"
     ],
     "signals.test.ts": [
      "signal emission scenarios > object transform multicast reaches all except sender"
@@ -2244,28 +528,7 @@
    "written": "{capacity: 1.25 * WALK_SPEED, refillPerSecond: 1.25 * WALK_SPEED}",
    "tests": {
     "inventory.test.ts": [
-     "believing how someone got near a bill > keeps a bill from someone who leapt to it, until a while after, through the moves the server is sent",
-     "believing how someone got near a bill > lets someone who walked up to a bill collect it as they come within reach"
-    ]
-   }
-  },
-  {
-   "constant": "BLAST_GRACE_MS",
-   "file": "src/server/user/util/playerMotionCheckUtil.ts",
-   "written": "2000",
-   "tests": {
-    "cannon.test.ts": [
-     "a cannon ball the server flies > throws a player hard: more than twice their height across the room, and higher than they stand where there is room over them, all of which the server believes of them"
-    ]
-   }
-  },
-  {
-   "constant": "DOOR_FOOTPRINT_WIDTH",
-   "file": "src/shared/graphics/mesh/composition/types/compositionConstants/doorCompositionConstants.ts",
-   "written": "1.5",
-   "tests": {
-    "lamp.test.ts": [
-     "lamp permissions > spends the lamp cap on lamps alone, leaving the room's other categories untouched"
+     "believing how someone got near a bill > keeps a bill from someone who leapt to it, until a while after, through the moves the server is sent"
     ]
    }
   },
@@ -2275,11 +538,7 @@
    "written": "0.16",
    "tests": {
     "canvas-frame.test.ts": [
-     "a canvas's looks > a canvas's default frame depends on where it hangs, is a framed look, and varies across canvases",
-     "a canvas's looks > the first is the picture alone, and every other a frame in a finish of its own",
-     "framed panel composition > a truncated look decodes to a drawable panel",
-     "framed panel composition > decoding an arbitrary string never throws and still yields a drawable panel",
-     "framed panel composition > even the widest band leaves room inside it at the smallest size of every framed type"
+     "a canvas's looks > a canvas's default frame depends on where it hangs, is a framed look, and varies across canvases"
     ]
    }
   },
@@ -2289,10 +548,7 @@
    "written": "0.04",
    "tests": {
     "canvas-frame.test.ts": [
-     "a canvas's looks > a canvas's default frame depends on where it hangs, is a framed look, and varies across canvases",
-     "a canvas's looks > the first is the picture alone, and every other a frame in a finish of its own",
-     "framed panel composition > a truncated look decodes to a drawable panel",
-     "framed panel composition > decoding an arbitrary string never throws and still yields a drawable panel"
+     "a canvas's looks > a canvas's default frame depends on where it hangs, is a framed look, and varies across canvases"
     ]
    }
   },
@@ -2314,76 +570,13 @@
    "tests": {
     "agent.test.ts": [
      "AI agents > appearance > buys a locked shape and puts it on, as a click in the panel does, for the people there to see",
-     "AI agents > appearance > changes its own look as a person does in the customize panel, which the people there see, and keeps it for its next visit",
-     "AI agents > appearance > just puts on a shape that is free, whatever it has",
-     "AI agents > appearance > refuses what its parts can't take, and spends nothing when nothing changes",
-     "AI agents > appearance > says what is wrong with what it can't buy, spending nothing",
-     "AI agents > appearance > says when the row won't have it, spending nothing",
-     "AI agents > appearance > takes off what it bought and puts it on again for nothing",
-     "AI agents > appearance > tells all it holds, and everything still for sale, by the numbers appearance gives",
-     "AI agents > appearance > won't put on a locked shape, says what will, and spends nothing",
-     "AI agents > the MCP endpoint > changes an agent's appearance, every part at once, and refuses a shape past the last",
-     "AI agents > the MCP endpoint > unlocks a shape, by its part's name as appearance gives it, and refuses what can't be"
-    ],
-    "db.test.ts": [
-     "DB query layer (Firestore emulator) > update > keeps a look's locked shapes for whoever wore them as shapes came to be bought"
+     "AI agents > appearance > changes its own look as a person does in the customize panel, which the people there see, and keeps it for its next visit"
     ],
     "shape-unlock.test.ts": [
-     "a look its wearer doesn't hold > is judged by what browsers would draw, not by what it claims",
      "a look its wearer doesn't hold > is refused for a locked shape, told to nobody, and put back for the one who sent it",
-     "a look its wearer doesn't hold > is refused for every part alike",
-     "a look its wearer doesn't hold > leaves a shape they took off bought, to put on again for nothing",
-     "a look its wearer doesn't hold > lets a look from before shapes were bought change, but not take another locked shape",
-     "a saved look from before shapes were bought > keeps what the row holds already",
-     "spending dollars on a shape > can spend the very last of them",
      "spending dollars on a shape > charges nothing for a shape already held, and says they have it, so that a repeated request is harmless",
      "spending dollars on a shape > never takes more than they have, however requests for different shapes cross",
-     "spending dollars on a shape > spends nothing when the row says it is held already",
      "spending dollars on a shape > takes its price and gives it, and answers after telling what they now hold"
-    ]
-   }
-  },
-  {
-   "constant": "CYLINDER_SEARCH_STEPS",
-   "file": "src/shared/math/util/geometry3DUtil.ts",
-   "written": "48",
-   "tests": {
-    "cannon.test.ts": [
-     "a sphere swept through a room > strikes an upright cylinder where it first touches it, as a slow walk along the same way finds, with the way out of it there: level off its side, straight up or down off an end",
-     "a sphere swept through a room > strikes that cylinder's side at its radius from it whichever way it comes, misses the corners of the box it stands in, and comes off the rim of its top between up and out",
-     "what a ball strikes in a room, and what a blast reaches > is an NPC it closes on, round as a player is, and never one it leaves, even from inside it",
-     "what a ball strikes in a room, and what a blast reaches > meets a player as a round body: by their side at its radius from their middle line whichever way it comes, past the corners of their box, and by the top of their head from above"
-    ]
-   }
-  },
-  {
-   "constant": "CANNON_BALL_SPEED",
-   "file": "src/shared/object/types/objectTypeConfig/cannonBallObjectTypeConfig.ts",
-   "written": "3",
-   "tests": {
-    "cannon.test.ts": [
-     "a cannon ball the server flies > bounces off another ball as a billiard ball does, the two pushed apart by what a bounce adds, and neither bursts",
-     "a cannon ball the server flies > flies straight at the speed it was fired at, 9 units a second, with no weight"
-    ]
-   }
-  },
-  {
-   "constant": "CANNON_BLAST_LIFT_SPEED",
-   "file": "src/shared/object/types/objectTypeConfig/cannonBallObjectTypeConfig.ts",
-   "written": "44",
-   "tests": {
-    "cannon.test.ts": [
-     "a cannon ball the server flies > throws a player hard: more than twice their height across the room, and higher than they stand where there is room over them, all of which the server believes of them"
-    ]
-   }
-  },
-  {
-   "constant": "CANNON_MAX_PITCH",
-   "file": "src/shared/object/types/objectTypeConfig/cannonObjectTypeConfig.ts",
-   "written": "0.5 * Math.PI",
-   "tests": {
-    "cannon.test.ts": [
-     "where a cannon's barrel points > turns the shorter way round, by no more than it is let, and comes to rest exactly where it was sent"
     ]
    }
   },
@@ -2393,31 +586,7 @@
    "written": "16",
    "tests": {
     "cannon.test.ts": [
-     "a cannon the server plays > turning after someone it may not fire at > goes on turning from where its room kept it, if kept as it turned",
-     "a cannon the server plays > turning after someone it may not fire at > goes on with someone farther off than 48 units, whom it never fires at, and has them in its sights only from where they come within that",
-     "a cannon the server plays > turning after someone it may not fire at > goes on with someone it has no clear line to, from its barrel's mouth to their middle, and has them in its sights only from where the line is clear",
-     "a cannon the server plays > turning after someone it may not fire at > keeps still with only a ghost there, who is nobody to it, and turns to whoever else comes"
-    ]
-   }
-  },
-  {
-   "constant": "CANNON_MIN_PITCH",
-   "file": "src/shared/object/types/objectTypeConfig/cannonObjectTypeConfig.ts",
-   "written": "-0.25 * Math.PI",
-   "tests": {
-    "cannon.test.ts": [
-     "where a cannon's barrel points > turns the shorter way round, by no more than it is let, and comes to rest exactly where it was sent"
-    ]
-   }
-  },
-  {
-   "constant": "CANNON_MIN_RANGE",
-   "file": "src/shared/object/types/objectTypeConfig/cannonObjectTypeConfig.ts",
-   "written": "2",
-   "tests": {
-    "cannon.test.ts": [
-     "a cannon the server plays > staying on whoever it turns to > starts that over for another, though they stand on the line it points along",
-     "a cannon the server plays > turns to another as soon as they are the nearest"
+     "a cannon the server plays > turning after someone it may not fire at > goes on with someone it has no clear line to, from its barrel's mouth to their middle, and has them in its sights only from where the line is clear"
     ]
    }
   },
@@ -2427,19 +596,7 @@
    "written": "0.5",
    "tests": {
     "cannon.test.ts": [
-     "a cannon the server plays > staying on whoever it turns to > is aimed only once it has pointed at them for 1 s without a break, telling the room nothing meanwhile",
-     "a cannon the server plays > staying on whoever it turns to > starts that over for another, though they stand on the line it points along",
      "a cannon the server plays > turning after someone it may not fire at > goes on with someone it has no clear line to, from its barrel's mouth to their middle, and has them in its sights only from where the line is clear"
-    ]
-   }
-  },
-  {
-   "constant": "CANNON_SHOTS_IN_A_ROW",
-   "file": "src/shared/object/types/objectTypeConfig/cannonObjectTypeConfig.ts",
-   "written": "4",
-   "tests": {
-    "cannon.test.ts": [
-     "a cannon the server plays > staying on whoever it turns to > is aimed only once it has pointed at them for 1 s without a break, telling the room nothing meanwhile"
     ]
    }
   },
@@ -2448,15 +605,8 @@
    "file": "src/shared/object/types/objectTypeConfig/dollarBillObjectTypeConfig.ts",
    "written": "4",
    "tests": {
-    "agent.test.ts": [
-     "AI agents > dollar bills > are collected by coming near one and facing it, as a person does, whats_new telling how many it holds then",
-     "AI agents > dollar bills > tell whats_new nothing as they come and go, being nobody's edit"
-    ],
     "inventory.test.ts": [
-     "collecting a bill > doesn't work with a helper in the way",
-     "collecting a bill > doesn't work with someone else standing in the way, and does once they step aside",
-     "collecting a bill > goes to the nearest of two who have it before them, once",
-     "collecting a bill > works with a ghost in the way, whom nobody sees"
+     "collecting a bill > goes to the nearest of two who have it before them, once"
     ]
    }
   },
@@ -2466,19 +616,7 @@
    "written": "0.5 * DOLLAR_BILL_LENGTH * Math.sin(DOLLAR_BILL_REST_SLOPE)",
    "tests": {
     "inventory.test.ts": [
-     "a bill's flight > is as clear of blocks on a gust, and on its way down, whatever the curve",
-     "a bill's flight > never passes through a block or stops in the air, however the room is strewn with them",
-     "collecting a bill > sees from their eyes, over what their middle couldn't see past"
-    ]
-   }
-  },
-  {
-   "constant": "ENTRANCE_DIST_IN_FRONT_OF_DOOR",
-   "file": "src/shared/object/types/objectTypeConfig/doorObjectTypeConfig.ts",
-   "written": "0.5",
-   "tests": {
-    "door.test.ts": [
-     "arriving through a doorway something solid fills > puts him wherever in front of the door the room leaves room for him, and behind it otherwise"
+     "a bill's flight > never passes through a block or stops in the air, however the room is strewn with them"
     ]
    }
   },
@@ -2489,42 +627,14 @@
    "tests": {
     "agent.test.ts": [
      "AI agents > building > place_blocks skips filled cells, cells someone stands in, and cells a zone keeps from the agent",
-     "AI agents > cannons > a ball's burst throws an agent's body, which the server moves, and whats_new tells it so",
-     "AI agents > cannons > walk_to goes round a cannon in the way, which is as solid as a block, and stops beside one it is sent into",
-     "AI agents > dollar bills > are collected by coming near one and facing it, as a person does, whats_new telling how many it holds then",
-     "AI agents > dollar bills > gives up at once on a walk that was cut short, as by another tool",
-     "AI agents > dollar bills > go to the agent one at a time, the nearest first",
-     "AI agents > dollar bills > goes on to another bill if it finds no way to the nearest",
      "AI agents > dollar bills > look lists them by where they are and tells how many dollars the agent holds",
-     "AI agents > dollar bills > tell whats_new nothing as they come and go, being nobody's edit",
-     "AI agents > dollar bills > walks after a bill the wind moved, but not for ever",
-     "AI agents > helpers > can be walked up to by name",
-     "AI agents > helpers > hear what an agent said that none heard once it walks up to one with its bubble still showing it",
-     "AI agents > the camera > shows a page what the agent does itself too, which the agent isn't sent back",
-     "AI agents > walking > ends a walk when the agent travels on",
      "AI agents > walking > face turns the agent where it stands, toward a person, a place or a direction, as look then says",
-     "AI agents > walking > look gives a door that leads out of the game by its web page's address, and use_door tells that address and leaves the agent where it stands",
      "AI agents > walking > look lists the doors and where they lead, and use_door walks through one, as the others see it go",
-     "AI agents > walking > walk_to a person stops beside them, facing them",
-     "AI agents > walking > walk_to goes round what stands in the way",
      "AI agents > walking > walk_to takes the agent across the room, to the row, column and layer given"
     ],
-    "door.test.ts": [
-     "arriving through a doorway something solid fills > puts him anywhere in the room nothing fills when nothing in front of the door will do, and behind it when nothing anywhere will",
-     "arriving through a doorway something solid fills > puts him wherever in front of the door the room leaves room for him, and behind it otherwise"
-    ],
     "helper.test.ts": [
-     "helpers > greeting several at once, looks at each in turn while it speaks",
-     "helpers > greets someone across the room only once they come near, and a guest without a name",
-     "helpers > hears a line no helper heard as it was said once its speaker comes near while it is still up, and only once",
      "helpers > hears someone far off only when they name it, or call for a helper",
-     "helpers > hears, of what someone said that no helper heard, only what is still up as they come near, and that once",
-     "helpers > is heard, of the helpers in earshot, as the one the speaker faces, though another is nearer, and of two about as much in front, as the nearer",
-     "helpers > waits, of the helpers near someone typing, on the one their line would be for, the one they face, and never on one out of earshot, a ghost or one gone",
-     "helpers > with pets in the room, which answer through Claude too > has a pet hear only who speaks near it on its floor, charged, asleep, fighting or frightened alike, or whoever says its name"
-    ],
-    "inventory.test.ts": [
-     "bills in a room > go with the old room when a room file is loaded over it"
+     "helpers > is heard, of the helpers in earshot, as the one the speaker faces, though another is nearer, and of two about as much in front, as the nearer"
     ],
     "object.test.ts": [
      "object scenarios > a far position jump is accepted rather than force-resynced",
@@ -2540,22 +650,8 @@
    "file": "src/shared/object/types/objectTypeConfig/fanObjectTypeConfig.ts",
    "written": "FAN_SETTINGS[1]",
    "tests": {
-    "agent.test.ts": [
-     "AI agents > building > a prop is as large as its picture, and a lamp and a fan go up as a person's would"
-    ],
     "audio-trigger.test.ts": [
-     "a fan's own sound > is its wind where it blows, louder and higher the more blades it has, moving with it, until it goes"
-    ],
-    "ghost-mode.test.ts": [
-     "ghost mode > still lets a block stop a ghost, and an NPC and a fan push it"
-    ],
-    "inventory.test.ts": [
-     "a fan's stream > carries it faster the stronger the fan",
-     "a fan's stream > has no hold on a bill out of its reach",
-     "a fan's stream > leaves a bill to the strongest of fans overlapping, and everyone sees the same of it, however long",
-     "a fan's stream > lifts a bill over an upward fan and lets it drop back, over and over",
-     "a fan's stream > stops with a wall in its way, and sends nothing while there is nowhere to go",
-     "a fan's stream > takes a bill out of a gust's flight as it crosses it"
+     "a fan's own sound > is its wind from where it stands, moving with it, until it goes"
     ]
    }
   },
@@ -2565,70 +661,9 @@
    "written": "[ {blades: 1, strength: 3, range: 3}, {blades: 2, strength: 5, range: 5}, {blades: 3, strength: 7, range: 7}, ]",
    "tests": {
     "fan.test.ts": [
-     "a fan blowing upward > eases off under a ceiling, and takes the rise out of a body that hits one",
-     "a fan blowing upward > goes on bouncing them under a low ceiling too, rather than pinning them to it",
-     "a fan blowing upward > leaves a body standing in its stream weighing nothing, so that it lifts off at once",
-     "a fan blowing upward > leaves gravity on: a body is pulled down by it wherever it is, and is never stopped dead in the air",
-     "a fan blowing upward > makes up for gravity by the same measure as it pushes: any setting lifts at its face, none at its range's end",
-     "a fan's color > paints the housing in it at any setting, the setting reading as it was",
      "a fan's push > is read from the room as it stands: a new setting, a move and a removal take effect at once",
-     "a fan's push > throws a body down its stream and beyond, to slide to a stop: farther the stronger it is",
      "a fan's setting > comes back exactly as it was set",
-     "a fan's setting > reads as one of its settings whatever is stored, and is stored as it reads",
-     "what a fan shows of its wind > lets out the same puffs at any setting, going faster and closer together the stronger it is, never far from the default"
-    ],
-    "inventory.test.ts": [
-     "a fan's stream > carries it faster the stronger the fan"
-    ]
-   }
-  },
-  {
-   "constant": "FULL_STRENGTH_ACCELERATION",
-   "file": "src/shared/object/types/objectTypeConfig/fanObjectTypeConfig.ts",
-   "written": "144",
-   "tests": {
-    "fan.test.ts": [
-     "a fan blowing upward > leaves gravity on: a body is pulled down by it wherever it is, and is never stopped dead in the air"
-    ]
-   }
-  },
-  {
-   "constant": "SIDEWAYS_PUSH_SCALE",
-   "file": "src/shared/object/types/objectTypeConfig/fanObjectTypeConfig.ts",
-   "written": "3",
-   "tests": {
-    "fan.test.ts": [
-     "a fan's setting > pushes harder across the room than up or down, and up at least as hard as down, by the same many times at any setting"
-    ]
-   }
-  },
-  {
-   "constant": "WIND_DENSITY_PER_STRENGTH",
-   "file": "src/shared/object/types/objectTypeConfig/fanObjectTypeConfig.ts",
-   "written": "0.075",
-   "tests": {
-    "fan.test.ts": [
-     "what a fan shows of its wind > lets out the same puffs at any setting, going faster and closer together the stronger it is, never far from the default"
-    ]
-   }
-  },
-  {
-   "constant": "WIND_PACE_PER_STRENGTH",
-   "file": "src/shared/object/types/objectTypeConfig/fanObjectTypeConfig.ts",
-   "written": "0.125",
-   "tests": {
-    "fan.test.ts": [
-     "what a fan shows of its wind > lets out the same puffs at any setting, going faster and closer together the stronger it is, never far from the default"
-    ]
-   }
-  },
-  {
-   "constant": "NUM_MIRROR_OPACITY_STEPS",
-   "file": "src/shared/object/types/objectTypeConfig/mirrorObjectTypeConfig.ts",
-   "written": "21",
-   "tests": {
-    "agent.test.ts": [
-     "AI agents > building > sees a mirror an admin hung, told what it shows, and may not add, change, move or remove one"
+     "a fan's setting > reads as one of its settings whatever is stored, and is stored as it reads"
     ]
    }
   },
@@ -2637,32 +672,13 @@
    "file": "src/shared/object/types/objectTypeConfig/playerObjectTypeConfig.ts",
    "written": "0.3 * PLAYER_HEIGHT",
    "tests": {
-    "agent.test.ts": [
-     "AI agents > dollar bills > are collected by coming near one and facing it, as a person does, whats_new telling how many it holds then",
-     "AI agents > dollar bills > tell whats_new nothing as they come and go, being nobody's edit"
-    ],
     "inventory.test.ts": [
      "believing how someone got near a bill > keeps a bill from someone who leapt to it, until a while after, through the moves the server is sent",
-     "believing how someone got near a bill > lets someone who walked up to a bill collect it as they come within reach",
-     "bills in a room > come back as they lay when the room loads again, and are collected as any",
-     "bills in a room > neither come nor move with only a ghost in the room, though the ghost collects one left there",
      "collecting a bill > counts up, once each, and keeps count in the row at once",
      "collecting a bill > doesn't work on one behind them, touching them or not, until they turn to it",
-     "collecting a bill > doesn't work with a helper in the way",
-     "collecting a bill > doesn't work with someone else standing in the way, and does once they step aside",
-     "collecting a bill > goes by the way they face across the room alone",
-     "collecting a bill > goes to one looking at it, not to one nearer with their back to it",
      "collecting a bill > goes to the nearest of two who have it before them, once",
-     "collecting a bill > is done by a ghost as by anyone, told to the ghost alone: everyone else sees the bill only go",
-     "collecting a bill > sees from their eyes, over what their middle couldn't see past",
      "collecting a bill > shows the whole room it gone, and tells only whoever collected it what they hold",
-     "collecting a bill > takes having it right ahead, at the farthest of a reach well past touching",
-     "collecting a bill > tells everyone who collected it, just before it goes, and only then what its collector holds",
-     "collecting a bill > works on one at their feet, under the bottom of their view",
-     "collecting a bill > works on one in the air, about as high over them as their own height",
-     "collecting a bill > works past a low step, which the eyes look over",
-     "collecting a bill > works with a ghost in the way, whom nobody sees",
-     "collecting a bill > works with any of it in sight, however little shows past what is in the way"
+     "collecting a bill > takes having it right ahead, at the farthest of a reach well past touching"
     ]
    }
   },
@@ -2671,9 +687,6 @@
    "file": "src/shared/object/types/objectTypeConfig/playerObjectTypeConfig.ts",
    "written": "0.6",
    "tests": {
-    "cannon.test.ts": [
-     "a cannon ball the server flies > throws a player hard: more than twice their height across the room, and higher than they stand where there is room over them, all of which the server believes of them"
-    ],
     "inventory.test.ts": [
      "believing how someone got near a bill > keeps a bill from someone who leapt to it, until a while after, through the moves the server is sent"
     ]
@@ -2684,9 +697,6 @@
    "file": "src/shared/object/types/objectTypeConfig/playerObjectTypeConfig.ts",
    "written": "9",
    "tests": {
-    "cannon.test.ts": [
-     "a cannon ball the server flies > throws a player hard: more than twice their height across the room, and higher than they stand where there is room over them, all of which the server believes of them"
-    ],
     "inventory.test.ts": [
      "believing how someone got near a bill > keeps a bill from someone who leapt to it, until a while after, through the moves the server is sent"
     ]
@@ -2703,46 +713,13 @@
    }
   },
   {
-   "constant": "LONGEST_IDLE_TIME",
-   "file": "src/shared/object/util/behaviorPrefsUtil.ts",
-   "written": "30",
-   "tests": {
-    "helper-behavior.test.ts": [
-     "how a helper wanders > stays still a while when there is nowhere it can wander to, and tries again later"
-    ]
-   }
-  },
-  {
-   "constant": "MAX_WANDER_RADIUS",
-   "file": "src/shared/object/util/behaviorPrefsUtil.ts",
-   "written": "45",
-   "tests": {
-    "npc.test.ts": [
-     "NPCs > take how they are played (character, how far they wander, whether they climb, whether home holds them, how long they idle) from an admin alone, as the nearest it can be"
-    ]
-   }
-  },
-  {
-   "constant": "SHORTEST_IDLE_TIME",
-   "file": "src/shared/object/util/behaviorPrefsUtil.ts",
-   "written": "1",
-   "tests": {
-    "helper-behavior.test.ts": [
-     "how a helper wanders > idles between wanders a while picked at random between the least and the most an admin sets, taking new times up at once"
-    ]
-   }
-  },
-  {
    "constant": "ANSWER_PAUSE_MS",
    "file": "src/shared/object/util/helperBehaviorUtil.ts",
    "written": "1500",
    "tests": {
     "helper.test.ts": [
-     "helpers > hears a line no helper heard as it was said once its speaker comes near while it is still up, and only once",
-     "helpers > hears a line no helper heard from someone who comes near still saying it from another room, but not one said before a reconnect",
      "helpers > hears someone far off only when they name it, or call for a helper",
-     "helpers > is shown thinking of an answer the moment it hears a line, before the pause it waits for",
-     "helpers > saves what it spent every so often, and the rest as it stops"
+     "helpers > is shown thinking of an answer the moment it hears a line, before the pause it waits for"
     ]
    }
   },
@@ -2757,33 +734,13 @@
    }
   },
   {
-   "constant": "FACING_TIE_DEGREES",
-   "file": "src/shared/object/util/npcFacingUtil.ts",
-   "written": "10",
-   "tests": {
-    "helper.test.ts": [
-     "helpers > is heard, of the helpers in earshot, as the one the speaker faces, though another is nearer, and of two about as much in front, as the nearer"
-    ]
-   }
-  },
-  {
    "constant": "HEARING_DISTANCE",
    "file": "src/shared/object/util/helperBehaviorUtil.ts",
    "written": "8",
    "tests": {
-    "agent.test.ts": [
-     "AI agents > helpers > hear what an agent said that none heard once it walks up to one with its bubble still showing it",
-     "AI agents > helpers > tell an agent's say, when none heard it, how far off the nearest is and how to be heard"
-    ],
     "helper.test.ts": [
-     "helpers > greeting several at once, looks at each in turn while it speaks",
-     "helpers > greets someone across the room only once they come near, and a guest without a name",
-     "helpers > hears a line no helper heard as it was said once its speaker comes near while it is still up, and only once",
      "helpers > hears someone far off only when they name it, or call for a helper",
-     "helpers > hears, of what someone said that no helper heard, only what is still up as they come near, and that once",
-     "helpers > is heard, of the helpers in earshot, as the one the speaker faces, though another is nearer, and of two about as much in front, as the nearer",
-     "helpers > turns to face whoever it greets, whichever way that is, and keeps them in view as they move",
-     "helpers > waits, of the helpers near someone typing, on the one their line would be for, the one they face, and never on one out of earshot, a ghost or one gone"
+     "helpers > is heard, of the helpers in earshot, as the one the speaker faces, though another is nearer, and of two about as much in front, as the nearer"
     ]
    }
   },
@@ -2794,55 +751,17 @@
    "tests": {
     "helper-behavior.test.ts": [
      "how a helper wanders > gives up a way a block has come to stand in, and wanders off somewhere else instead",
-     "how a helper wanders > goes home after each place it wanders to when anchored there, and wanders on from place to place when not",
-     "how a helper wanders > goes on where it was headed once whoever stood in its way steps aside in time",
-     "how a helper wanders > idles between wanders a while picked at random between the least and the most an admin sets, taking new times up at once",
-     "how a helper wanders > never wanders to where another helper stands, or is going",
-     "how a helper wanders > picks somewhere else at once, far from where it was headed, once someone has stood in its way a while"
-    ],
-    "helper.test.ts": [
-     "helpers > stands still a while at the home an admin moves it to, then wanders near it now and then"
+     "how a helper wanders > goes home after each place it wanders to when anchored there, and wanders on from place to place when not"
     ]
    }
   },
   {
-   "constant": "PASSING_LOOKAHEAD",
-   "file": "src/shared/object/util/helperBehaviorUtil.ts",
-   "written": "3",
-   "tests": {
-    "helper-behavior.test.ts": [
-     "how a helper wanders > passes one coming the other way on its own right where there is room, a body's width or more from it"
-    ]
-   }
-  },
-  {
-   "constant": "PERSONAL_SPACE",
-   "file": "src/shared/object/util/helperBehaviorUtil.ts",
-   "written": "3",
-   "tests": {
-    "helper-behavior.test.ts": [
-     "how a helper wanders > wanders off far from home instead while someone stands on its home, once it has waited a moment"
-    ]
-   }
-  },
-  {
-   "constant": "REPICK_DISTANCE",
-   "file": "src/shared/object/util/helperBehaviorUtil.ts",
-   "written": "2 * PERSONAL_SPACE",
-   "tests": {
-    "helper-behavior.test.ts": [
-     "how a helper wanders > picks somewhere else at once, far from where it was headed, once someone has stood in its way a while",
-     "how a helper wanders > wanders off far from home instead while someone stands on its home, once it has waited a moment"
-    ]
-   }
-  },
-  {
-   "constant": "STAY_AFTER_TALK_MS",
-   "file": "src/shared/object/util/helperBehaviorUtil.ts",
-   "written": "30_000",
+   "constant": "FACING_TIE_DEGREES",
+   "file": "src/shared/object/util/npcFacingUtil.ts",
+   "written": "10",
    "tests": {
     "helper.test.ts": [
-     "helpers > turns to face whoever it greets, whichever way that is, and keeps them in view as they move"
+     "helpers > is heard, of the helpers in earshot, as the one the speaker faces, though another is nearer, and of two about as much in front, as the nearer"
     ]
    }
   },
@@ -2887,16 +806,6 @@
    }
   },
   {
-   "constant": "PET_HEARING_DISTANCE",
-   "file": "src/shared/object/util/petListenerUtil.ts",
-   "written": "5",
-   "tests": {
-    "agent.test.ts": [
-     "AI agents > pets > typing holds the pet the agent faces, which look shows turned to it, and its line is then for that pet"
-    ]
-   }
-  },
-  {
    "constant": "PET_RUST_LEVELS",
    "file": "src/shared/object/util/petShownStateUtil.ts",
    "written": "10",
@@ -2910,85 +819,13 @@
    }
   },
   {
-   "constant": "CONTACT_DISTANCE",
-   "file": "src/shared/physics/util/physicsForceUtil.ts",
-   "written": "0.02",
-   "tests": {
-    "fan.test.ts": [
-     "a fan blowing upward > bounces whoever stands on it, and goes on bouncing them: off the floor where it is weak, in the air where it is strong"
-    ]
-   }
-  },
-  {
-   "constant": "CUSHION_LENGTH",
-   "file": "src/shared/physics/util/physicsForceUtil.ts",
-   "written": "1",
-   "tests": {
-    "fan.test.ts": [
-     "a fan blowing upward > leaves a body standing in its stream weighing nothing, so that it lifts off at once",
-     "a fan's push > is stopped by a block only where the block lies across it, so a body behind one is pushed by what gets past"
-    ]
-   }
-  },
-  {
-   "constant": "DRAG",
-   "file": "src/shared/physics/util/physicsForceUtil.ts",
-   "written": "4",
-   "tests": {
-    "agent.test.ts": [
-     "AI agents > cannons > a ball's burst throws an agent's body, which the server moves, and whats_new tells it so"
-    ],
-    "cannon.test.ts": [
-     "a cannon ball the server flies > throws a player hard: more than twice their height across the room, and higher than they stand where there is room over them, all of which the server believes of them"
-    ],
-    "fan.test.ts": [
-     "a fan's push > gives a body a speed that builds up, and that the body keeps until drag has worn it away",
-     "a fan's push > throws a body down its stream and beyond, to slide to a stop: farther the stronger it is"
-    ]
-   }
-  },
-  {
    "constant": "FULL_EXPOSURE",
    "file": "src/shared/physics/util/physicsForceUtil.ts",
    "written": "0.5",
    "tests": {
     "fan.test.ts": [
-     "a fan blowing upward > bounces whoever stands on it, and goes on bouncing them: off the floor where it is weak, in the air where it is strong",
-     "a fan blowing upward > leaves a body standing in its stream weighing nothing, so that it lifts off at once",
-     "a fan blowing upward > leaves gravity on: a body is pulled down by it wherever it is, and is never stopped dead in the air",
-     "a fan blowing upward > throws a player who walks across it up and over: still rising once past it, then down to the floor beyond",
-     "a fan's push > eases off where a body has little room left ahead of it, to nothing against whatever stops it",
-     "a fan's push > is found again when the room's physics is rebuilt, and two fans push together",
      "a fan's push > is read from the room as it stands: a new setting, a move and a removal take effect at once",
-     "a fan's push > is stopped by a block only where the block lies across it, so a body behind one is pushed by what gets past",
-     "a fan's push > never pulls: with no strength or no range to its push, it does nothing at all",
-     "a fan's push > pushes a body by as much of it as its stream reaches, across it and up it: in full from a share of the most it could",
-     "a fan's push > speeds a body up along its facing, as hard at its face as its strength makes it",
-     "a fan's push > thins out evenly to nothing at the end of its range, at every setting, and reaches nothing behind it"
-    ]
-   }
-  },
-  {
-   "constant": "GRAVITY_PULL",
-   "file": "src/shared/physics/util/physicsForceUtil.ts",
-   "written": "30",
-   "tests": {
-    "fan.test.ts": [
-     "a fan blowing upward > bounces whoever stands on it, and goes on bouncing them: off the floor where it is weak, in the air where it is strong",
-     "a fan blowing upward > leaves a body standing in its stream weighing nothing, so that it lifts off at once"
-    ]
-   }
-  },
-  {
-   "constant": "GRAVITY_SPEED",
-   "file": "src/shared/system/sharedConstants.ts",
-   "written": "6",
-   "tests": {
-    "cannon.test.ts": [
-     "a cannon ball the server flies > throws a player hard: more than twice their height across the room, and higher than they stand where there is room over them, all of which the server believes of them"
-    ],
-    "fan.test.ts": [
-     "a fan blowing upward > leaves gravity on: a body is pulled down by it wherever it is, and is never stopped dead in the air"
+     "a fan's push > speeds a body up along its facing, as hard at its face as its strength makes it"
     ]
    }
   },
@@ -2997,19 +834,11 @@
    "file": "src/shared/system/sharedConstants.ts",
    "written": "24",
    "tests": {
-    "agent.test.ts": [
-     "AI agents > tools > say gives a web address as a link, which counts as its label, and says when what it shows is too long"
-    ],
-    "connection.test.ts": [
-     "connection scenarios > a player's message counts a link as its label: an address past the length is taken, as a link"
-    ],
     "helper.test.ts": [
-     "helpers > gives an address in a reply only as a link, and cuts a long reply short without cutting one",
-     "helpers > says each reply whole in one bubble, links and all, longer than a person's, and gives it time to be read before the next"
+     "helpers > gives an address in a reply only as a link, and cuts a long reply short without cutting one"
     ],
     "message-link.test.ts": [
-     "message links > are found where written, labelled as written or by their site (a label too long for a button said before it), and nothing else is one",
-     "message links > are kept whole when a reply is shortened, after its last sentence that fits or else its last word",
+     "message links > are found where written, labelled as written or by their site, and nothing else is one",
      "message links > are made of bare web addresses, the punctuation after one left as text, and never from inside a word",
      "message links > are stored whole or not at all, in a message cut to what it may show",
      "message links > count toward a message's length as their labels, never their addresses",
@@ -3032,24 +861,9 @@
    "file": "src/shared/system/sharedConstants.ts",
    "written": "200",
    "tests": {
-    "connection.test.ts": [
-     "connection scenarios > a player's message counts a link as its label: an address past the length is taken, as a link"
-    ],
     "helper.test.ts": [
-     "helpers > asks once more for a fuller reply where the first only says what it can't do or doesn't know, and says the first if that one is no better",
      "helpers > has a character to play for every personality an admin is offered that is played, each greeting a crowd in one bubble",
      "helpers > names no keyboard key in anything a helper is told or says, since many play on phones, and tells the basics in one bubble in every played character's words"
-    ]
-   }
-  },
-  {
-   "constant": "OBJECT_MESSAGE_MAX_LENGTH",
-   "file": "src/shared/system/sharedConstants.ts",
-   "written": "140",
-   "tests": {
-    "agent.test.ts": [
-     "AI agents > the MCP endpoint > refuses input a tool doesn't take",
-     "AI agents > tools > say gives a web address as a link, which counts as its label, and says when what it shows is too long"
     ]
    }
   },
@@ -3062,17 +876,8 @@
      "NPCs > are an admin's alone to lay, in a hub or in somebody's own room",
      "NPCs > are kept with the room, and counted apart from its players",
      "NPCs > are moved across floors and removed by an admin alone",
-     "NPCs > need a floor under their feet",
-     "NPCs > need room for their whole body over the floor they stand on",
-     "NPCs > rest on the blocks they stand on",
-     "NPCs > rest on the blocks under where their room keeps them, and take up that room, wherever a helper is shown",
-     "NPCs > say as much as an NPC may, as the server or a room's script has them, kept whole by whoever is shown it",
      "NPCs > step to the nearest floor that takes them as the block they stand on goes, for whoever may move them",
-     "NPCs > take a short name, their looks and the way they face from an admin, and nothing from anybody else",
-     "NPCs > take how they are played (character, how far they wander, whether they climb, whether home holds them, how long they idle) from an admin alone, as the nearest it can be"
-    ],
-    "volume.test.ts": [
-     "volumes > are found by name: the first of a name, and none by no name"
+     "NPCs > take a short name, their looks and the way they face from an admin, and nothing from anybody else"
     ]
    }
   },
@@ -3087,31 +892,10 @@
    }
   },
   {
-   "constant": "ROOM_UNDER_POPULATION_THRESHOLD",
-   "file": "src/shared/system/sharedConstants.ts",
-   "written": "20",
-   "tests": {
-    "room-population.test.ts": [
-     "room population scenarios > distributes users evenly once every hub is medium-populated",
-     "room population scenarios > moves on to the next hub once the current one is no longer under-populated",
-     "room population scenarios > never routes a user into a hub that is already almost full",
-     "room population scenarios > spreads users by population rather than by the order once every hub is medium"
-    ]
-   }
-  },
-  {
    "constant": "SIGNAL_BATCH_SEND_INTERVAL",
    "file": "src/shared/system/sharedConstants.ts",
    "written": "200",
    "tests": {
-    "cannon.test.ts": [
-     "a cannon ball the server flies > goes on faster from each bounce, off whatever it is, as the room is told each time",
-     "a cannon the server plays > staying on whoever it turns to > starts that over for another, though they stand on the line it points along"
-    ],
-    "inventory.test.ts": [
-     "believing how someone got near a bill > doesn't believe hanging in the air over a drop, past a moment",
-     "believing how someone got near a bill > lets someone who walked up to a bill collect it as they come within reach"
-    ],
     "pet.test.ts": [
      "an admin's pets, which stay with the room > are pushed at once by a person who walks into them, which the room is told as soon"
     ]

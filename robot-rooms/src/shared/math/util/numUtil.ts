@@ -24,15 +24,6 @@ const NumUtil =
         const max = Math.min(range1[1], range2[1]);
         return (min <= max) ? [min, max] : null;
     },
-    // Returns NULL if there is no gap between the ranges.
-    getGapBetweenIntegerRanges: (range1: [number, number], range2: [number, number]): [number, number] | null =>
-    {
-        if (range1[1] < range2[0] - 1)
-            return [range1[1] + 1, range2[0] - 1];
-        if (range2[1] < range1[0] - 1)
-            return [range2[1] + 1, range1[0] - 1];
-        return null;
-    },
     // Shortest angular difference (radians).
     getAngleDifference: (a: number, b: number): number =>
     {

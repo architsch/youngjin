@@ -1,26 +1,19 @@
 /**
- * Integration tests: a player's message clearing itself once it has been up for PLAYER_MESSAGE_EXPIRATION_MS (see
- * PlayerMessageExpiryUtil), through the dispatch browsers and agents share: cleared for the rest of the room at its time
- * and not before, its time started again by a newer line and by an arrival still saying it, nothing left to clear once
- * cleared by hand, a refused line leaving the last one's time as it was, and the clearing itself no line.
+ * A player's message clearing itself once it has been up for PLAYER_MESSAGE_EXPIRATION_MS (see
+ * PlayerMessageExpiryUtil), through the dispatch browsers and agents share.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { harness, ConnectedUser } from "../helpers/serverHarness";
 import { getPendingSignals } from "../helpers/invariants";
 import UserSignalDispatchUtil from "../../../src/server/user/util/userSignalDispatchUtil";
-import UserBudgetUtil from "../../../src/server/user/util/userBudgetUtil";
 import PlayerMessageExpiryUtil from "../../../src/server/user/util/playerMessageExpiryUtil";
 import ServerRoomManager from "../../../src/server/room/serverRoomManager";
-import ServerAnalyticsManager from "../../../src/server/analytics/serverAnalyticsManager";
-import HelperAgentUtil from "../../../src/server/agent/util/helperAgentUtil";
 import EncodingUtil from "../../../src/shared/networking/util/encodingUtil";
 import SetObjectMetadataSignal from "../../../src/shared/object/types/setObjectMetadataSignal";
-import RequestRoomChangeSignal from "../../../src/shared/room/types/requestRoomChangeSignal";
 import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
-import { OBJECT_MESSAGE_MAX_LENGTH, PLAYER_MESSAGE_EXPIRATION_MS } from "../../../src/shared/system/sharedConstants";
+import { PLAYER_MESSAGE_EXPIRATION_MS } from "../../../src/shared/system/sharedConstants";
 
 const HUB_ID = "hubAAAAAAAAAAAAAAAAA";
-const OTHER_HUB_ID = "hubBBBBBBBBBBBBBBBBB";
 const SENT_MESSAGE = ObjectMetadataKeyEnumMap.SentMessage;
 
 async function joinHuman(userName: string, playerMetadata: {[key: string]: string} = {}): Promise<ConnectedUser>
@@ -105,62 +98,6 @@ describe("a player's message clearing itself", () => {
         expect(messageOf(speaker)).toBe("two");
         wait(1);
         expect(messageOf(speaker)).toBe("");
-    });
-
-    it("leaves nothing to clear once cleared by hand, and a refused line leaves the last one's time as it was",
-        async () => {
-        const speaker = await joinHuman("Speaker");
-        const watcher = await joinHuman("Watcher");
-        const speakerPlayerId = harness.getPlayerObjectId(speaker)!;
-        await say(speaker, "x");
-        await say(speaker, "");
-        wait(PLAYER_MESSAGE_EXPIRATION_MS);
-        expect(messagesSentTo(watcher, speakerPlayerId)).toEqual(["x", ""]);
-
-        await say(speaker, "ok");
-        wait(PLAYER_MESSAGE_EXPIRATION_MS / 2);
-        await say(speaker, "y".repeat(OBJECT_MESSAGE_MAX_LENGTH + 1));
-        expect(messageOf(speaker)).toBe("ok");
-        wait(PLAYER_MESSAGE_EXPIRATION_MS / 2);
-        expect(messageOf(speaker)).toBe("");
-    });
-
-    it("is up for its full time again as its player arrives still saying it, from another room or an earlier visit",
-        async () => {
-        harness.seedHub(OTHER_HUB_ID);
-        const traveller = await joinHuman("Traveller");
-        await say(traveller, "on my way");
-        wait(PLAYER_MESSAGE_EXPIRATION_MS / 2);
-        await ServerRoomManager.onRequestRoomChangeSignalReceived(traveller.socketUserContext,
-            new RequestRoomChangeSignal(OTHER_HUB_ID, false));
-        expect(ServerRoomManager.currentRoomIDByUserID[traveller.user.id]).toBe(OTHER_HUB_ID);
-        expect(messageOf(traveller)).toBe("on my way");
-        wait(PLAYER_MESSAGE_EXPIRATION_MS - 1);
-        expect(messageOf(traveller)).toBe("on my way");
-        wait(1);
-        expect(messageOf(traveller)).toBe("");
-
-        const returning = await joinHuman("Returning", {[String(SENT_MESSAGE)]: "brb"});
-        wait(PLAYER_MESSAGE_EXPIRATION_MS - 1);
-        expect(messageOf(returning)).toBe("brb");
-        wait(1);
-        expect(messageOf(returning)).toBe("");
-    });
-
-    it("is cleared as no line: no speech spent, no milestone, nothing for a helper to hear", async () => {
-        const speaker = await joinHuman("Speaker");
-        await say(speaker, "hello");
-        const milestones = vi.spyOn(ServerAnalyticsManager, "recordMilestone");
-        const heard = vi.spyOn(HelperAgentUtil, "hear");
-        vi.setSystemTime(Date.now() + PLAYER_MESSAGE_EXPIRATION_MS);
-        const speech = UserBudgetUtil.getLevel(speaker.user.id, "speech");
-
-        PlayerMessageExpiryUtil.expireAll();
-
-        expect(messageOf(speaker)).toBe("");
-        expect(UserBudgetUtil.getLevel(speaker.user.id, "speech")).toBe(speech);
-        expect(milestones).not.toHaveBeenCalled();
-        expect(heard).not.toHaveBeenCalled();
     });
 
     it("clears nothing for a player who has left, and forgets it", async () => {

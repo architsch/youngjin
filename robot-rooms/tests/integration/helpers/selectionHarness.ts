@@ -51,13 +51,6 @@ export function floorQuadIndexOf(row: number, col: number): number
         NUM_VOXEL_QUADS_PER_COLLISION_LAYER * (COLLISION_LAYER_MAX + 1) + 1;
 }
 
-/** The room's own ceiling tile over a voxel (belongs to no collision layer). */
-export function ceilingQuadIndexOf(row: number, col: number): number
-{
-    return VoxelQueryUtil.getFirstVoxelQuadIndexInVoxel(row, col) +
-        NUM_VOXEL_QUADS_PER_COLLISION_LAYER * (COLLISION_LAYER_MAX + 1);
-}
-
 export function isQuadVisible(room: Room, quadIndex: number): boolean
 {
     return VoxelQueryUtil.isVoxelQuadVisible(room.voxelGrid.voxels, quadIndex);

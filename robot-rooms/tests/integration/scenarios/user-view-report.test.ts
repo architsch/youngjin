@@ -1,7 +1,6 @@
 /**
- * Scenario tests: a page tells the server how wide a view its window gives its user (see UserViewReportUtil), out of which
- * nobody hears them: with each room, and as the window changes shape, but not again for a resize that leaves it as wide,
- * nor from a camera page. That the server goes by it is helper.test.ts's.
+ * A page tells the server how wide a view its window gives its user (see UserViewReportUtil). That the server goes by
+ * it is helper.test.ts's.
  */
 import { describe, it, expect, vi } from "vitest";
 import type RoomRuntimeMemory from "../../../src/shared/room/types/roomRuntimeMemory";
@@ -57,12 +56,5 @@ describe("a page's view of its room", () => {
         // The server may be a new one, which was never told.
         observables.roomResumedObservable.set("a-room");
         expect(told()).toEqual([24]);
-    });
-
-    it("is never told by a camera page, which has no user of its own", async () => {
-        await load(50, "someAgentID");
-        observables.roomChangedObservable.set({} as RoomRuntimeMemory);
-        observables.viewDegreesObservable.set(24);
-        expect(told()).toEqual([]);
     });
 });

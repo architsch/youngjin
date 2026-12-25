@@ -4,8 +4,9 @@
 // relation between settings, or builds its scene around one.
 //
 //   npm run test:tweaks                              every test file (minutes once clean; far longer while much fails)
-//   npm run test:tweaks -- --tests lamp,fan          only these test files: what a new or changed test is run through
-//   npm run test:tweaks -- --tests pet -t "leash"    only the tests of those files whose names match
+//   npm run test:tweaks -- --tests lamp,fan          only these test files
+//   npm run test:tweaks -- --tests pet -t "leash"    only the tests of those files whose names match: what a new or
+//                                                    changed test that goes by a constant is run through
 //   npm run test:tweaks -- --src lampLightUtil       only the constants of these src files
 //   npm run test:tweaks -- --name MAX_LAMP_RANGE     only these constants
 //
@@ -16,7 +17,8 @@
 //   --coarse         stops at the constant: no second run to confirm a failure, and no try of its numbers one by one
 //   --limits         re-runs the exemptions listed as limits, to find those that no longer fail anything
 //   --debts          re-runs the tests still owed a rewrite (tests/integration/tweakDebts.json) with nothing excused,
-//                    and takes off the list each that no longer fails; --record-debts adds what a run found to it
+//                    and takes off the list each that no longer fails or is gone; --record-debts adds what a run
+//                    found to it
 //   --resume         goes on from the results of a run that was cut short
 //   --concurrency N  vitest runs at once
 //
@@ -24,7 +26,8 @@
 // of the runs, and to list the numbers compared that changed from run to run and came near failing (see
 // .claude/rules/tests-and-luck.md).
 //
-//   npm run test:repeat -- --tests pet -t "leash"    a new or changed test, by its name, or a whole file that is quick
+//   npm run test:repeat -- --tests pet -t "leash"    a new or changed test that draws, waits or overlaps, by its name,
+//                                                    or a whole file that is quick
 //   --times 1000     how many runs, shared among as many processes as run at once
 //   --fresh          a process for each run (100, unless --times says), for a test that can't be run twice in one
 //

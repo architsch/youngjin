@@ -1,7 +1,6 @@
 /**
- * Integration tests: requests to the sockets' address that the server refuses before any socket is made of them. Each is
- * answered and logged: an error thrown on the way leaves it unanswered, and ends the server's process for everyone. The
- * server's own sockets, on a loopback port.
+ * Requests to the sockets' address that the server refuses before any socket is made of them. The server's own
+ * sockets, on a loopback port.
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
 import http from "http";

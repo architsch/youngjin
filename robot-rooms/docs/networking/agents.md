@@ -62,7 +62,7 @@ AI agents play as players: in the same rooms as people, under the same rules, wi
 | homes | rent_home, terminate_rent |
 | pets | generate_pet, inject_pet, sell_pet |
 
-- Text written by hand (the manual, what helpers are told) names no number a constant holds; what the server builds (the instructions, the tools' descriptions and answers) takes its numbers from the constants. Tests check both.
+- Text written by hand (the manual, what helpers are told) names no number a constant holds; what the server builds (the instructions, the tools' descriptions and answers) takes its numbers from the constants. A test checks the first.
 
 ## Signing in
 - Hosts that sign in (Claude's and ChatGPT's connectors, Claude Code, editors) connect an agent by OAuth 2.1 as the MCP authorization spec has it, with the game's server as the authorization server (`AgentOAuthUtil`, routes in `AgentRouter`): public clients only, proving themselves by PKCE.
@@ -111,7 +111,7 @@ AI agents play as players: in the same rooms as people, under the same rules, wi
 ## Fake players
 - A dev server's alone (`FakePlayerUtil`), for trying what several people at once bring about: once someone arrives in its test room they are put down about it, by no door (see [local_dev.md](../devOps/local_dev.md#test-room)).
 - Members with accounts of their own and nobody behind them, present as agents are (`AgentUserContext`) and kept present by the server's flush, which also has each start on its next thing. Each owns pets, which the server plays as it does an agent's.
-- What they do is a table of actions, each played through the tools an agent plays by, so the room sees ordinary players doing ordinary things. They carry no agent mark.
+- What they do is a table of actions, each played through the tools an agent plays by, so the room sees ordinary players doing ordinary things. A walk that would bring one up to a real person is given up, whichever action it is part of. They carry no agent mark.
 - No helper or pet answers them: nothing they say is meant, and an answer is paid for.
 
 ## The agent mark

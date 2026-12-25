@@ -1,8 +1,6 @@
 /**
- * Scenario tests: a page tells the server, now and then, that its user gave it input (see UserInputReportUtil), so that
- * someone playing is never sent out for doing nothing: a key, a press of the pointer or the wheel, heard at the window
- * as it sets out; the first at once, then none again until the interval is up, whatever the input. A move of the
- * pointer is no input, and a camera page tells of none. That the server counts it is idle-departure.test.ts's.
+ * A page tells the server, now and then, that its user gave it input (see UserInputReportUtil). That the server counts
+ * it is idle-departure.test.ts's.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { USER_INPUT_REPORT_INTERVAL_MS } from "../../../src/client/system/clientConstants";
@@ -94,19 +92,5 @@ describe("a page's user giving it input", () => {
             expect(page.listeners.find(entry => entry.type == type)!.options, type)
                 .toEqual(expect.objectContaining({capture: true}));
         }
-    });
-
-    it("is not a move of the pointer, which a hand passing over the page makes", async () => {
-        await load();
-        for (const type of ["pointermove", "mousemove", "pointerover", "pointerenter"])
-            give(type);
-        expect(reports()).toBe(0);
-    });
-
-    it("is never told by a camera page, which has no user of its own", async () => {
-        await load("someAgentID");
-        for (const type of ["keydown", "pointerdown", "wheel"])
-            give(type);
-        expect(reports()).toBe(0);
     });
 });

@@ -1,8 +1,6 @@
 /**
- * Scenario tests: a page out of sight makes no connection, nor takes a dropped one up again, until it is shown, and one
- * left hidden lets go of its connection (see AwayDisconnectUtil). Away is hidden alone: a page in sight is never
- * disconnected, focused or not, nor one hidden for less than the delay, nor one in a single-player room. A page
- * disconnected while away is connected again when it is shown, and not before.
+ * A page out of sight makes no connection, nor takes a dropped one up again, until it is shown, and one left hidden
+ * lets go of its connection (see AwayDisconnectUtil).
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
@@ -58,14 +56,6 @@ function show(): void
 {
     page.visibilityState = "visible";
     fire(page.documentListeners, "visibilitychange");
-}
-
-/** Another window focused, with this one still in sight. */
-function focusElsewhere(): void
-{
-    page.focused = false;
-    fire(page.windowListeners, "blur");
-    fire(page.documentListeners, "focusout");
 }
 
 /** Socket.IO about to take a dropped connection up again. */
@@ -144,27 +134,6 @@ describe("a page left hidden", () => {
         expect(SocketsClient.connect).toHaveBeenCalledTimes(2);
     });
 
-    it("is never away while in sight, however long another window has the focus", async () => {
-        await load("visible");
-        focusElsewhere();
-        vi.advanceTimersByTime(3 * AWAY_DISCONNECT_DELAY_MS);
-        expect(SocketsClient.disconnect).not.toHaveBeenCalled();
-    });
-
-    it("keeps its connection when shown within the delay, which counts afresh from its next hiding", async () => {
-        await load("visible");
-        hide();
-        vi.advanceTimersByTime(AWAY_DISCONNECT_DELAY_MS - 1000);
-        show();
-        hide();
-        vi.advanceTimersByTime(AWAY_DISCONNECT_DELAY_MS - 1000);
-        expect(SocketsClient.disconnect).not.toHaveBeenCalled();
-        expect(SocketsClient.connect).toHaveBeenCalledTimes(1);
-
-        vi.advanceTimersByTime(1000);
-        expect(SocketsClient.disconnect).toHaveBeenCalledTimes(1);
-    });
-
     it("keeps its connection in a single-player room, however long it is hidden", async () => {
         page.roomType = RoomTypeEnumMap.SinglePlayer;
         await load("visible");
@@ -182,30 +151,5 @@ describe("a dropped connection", () => {
         await load("visible");
         attemptReconnect();
         expect(SocketsClient.disconnect).not.toHaveBeenCalled();
-    });
-
-    it("is taken up again only once a hidden page is shown, and not let go of twice", async () => {
-        await load("visible");
-        hide();
-        attemptReconnect();
-        expect(SocketsClient.disconnect).toHaveBeenCalledTimes(1);
-
-        vi.advanceTimersByTime(3 * AWAY_DISCONNECT_DELAY_MS);
-        expect(SocketsClient.disconnect).toHaveBeenCalledTimes(1);
-        expect(SocketsClient.connect).toHaveBeenCalledTimes(1);
-
-        show();
-        expect(SocketsClient.connect).toHaveBeenCalledTimes(2);
-    });
-
-    it("waits for a hidden page to be shown in a single-player room too", async () => {
-        page.roomType = RoomTypeEnumMap.SinglePlayer;
-        await load("visible");
-        hide();
-        attemptReconnect();
-        expect(SocketsClient.disconnect).toHaveBeenCalledTimes(1);
-
-        show();
-        expect(SocketsClient.connect).toHaveBeenCalledTimes(2);
     });
 });

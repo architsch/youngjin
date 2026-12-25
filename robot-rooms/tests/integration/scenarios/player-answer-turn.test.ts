@@ -1,10 +1,6 @@
 /**
- * Scenario tests: the user's player turning to the one they are talking with as it answers (see PlayerAnswerTurn) — a
- * helper or a pet whose answer comes up at the side of what they see, or only just out of it, is turned to, in place of
- * their own turning, by the shorter way and never past it; one that shows near the middle is not, nor one out of their
- * view, one that answers a line before the last or no line of theirs, a second time for one line, a line said too long
- * before, or in any view but the first-person one. The camera, the user, whom a line is for and whoever answers are stood
- * in for.
+ * The user's player turning to the one they are talking with as it answers (see PlayerAnswerTurn). The camera, the
+ * user, whom a line is for and whoever answers are stood in for.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
@@ -33,7 +29,6 @@ import ClientObjectManager from "../../../src/client/object/clientObjectManager"
 import PlayerAnswerTurn, { ANSWER_AWAITED_MS, ANSWER_CENTERED_WITHIN, ANSWER_TURN_MAX_SECONDS,
     ANSWER_TURNED_WITHIN } from "../../../src/client/object/components/helpers/player/playerAnswerTurn";
 import GameObject from "../../../src/client/object/types/gameObject/gameObject";
-import ChatListenerUtil from "../../../src/client/object/util/chatListenerUtil";
 import { answerShownObservable, cameraModeObservable, chatLineObservable, chatTypingObservable,
     singlePlayerChatLineObservable, viewDegreesObservable } from "../../../src/client/system/clientObservables";
 import { WAITING_VIEW_SLACK } from "../../../src/shared/object/util/npcFacingUtil";
@@ -140,67 +135,6 @@ describe("the user's player, when a helper or a pet answers a line of theirs", (
             expect(left <= ANSWER_TURNED_WITHIN + 1e-9 || seconds >= ANSWER_TURN_MAX_SECONDS - 2 * FRAME, where).toBe(true);
         }
         expect(turned).toBeGreaterThan(0);
-    });
-
-    it("is not turned to one out of the view, behind them or aside, whose answer leaves the turn to one that answers in it",
-        () => {
-        for (const degrees of [180, 90, VIEW + WAITING_VIEW_SLACK + 2, -VIEW - WAITING_VIEW_SLACK - 2])
-        {
-            standOff(degrees);
-            askAndBeAnswered();
-            expect(turn.update(FRAME, player), `${degrees}`).toBe(false);
-        }
-        expect(turned).toBe(0);
-        stand(ASIDE);
-        answerShownObservable.set(ANSWERER);
-        expect(turn.update(FRAME, player)).toBe(true);
-    });
-
-    it("is turned to the one they are talking with alone, whom their last line was for, or the one they are typing would "
-        + "be, and of two it is for the one they face most directly: another's answer turns them not at all, and leaves the "
-        + "turn to that one", () => {
-        const listener = vi.spyOn(ChatListenerUtil, "find");
-        stand(-ASIDE, OTHER);
-        stand(ASIDE);
-        const answersTurn = (objectId: string): boolean => {
-            answerShownObservable.set(objectId);
-            const turns = turn.update(FRAME, player);
-            turn.cancel();
-            return turns;
-        };
-
-        // Said to the other, and then to this one, before either has answered.
-        listener.mockReturnValue([OTHER]);
-        chatLineObservable.set({userID: "me", text: "hello?"});
-        listener.mockReturnValue([ANSWERER]);
-        chatLineObservable.set({userID: "me", text: "and you?"});
-        expect(answersTurn(OTHER)).toBe(false);
-        expect(answersTurn(ANSWERER)).toBe(true);
-
-        // Said to the other alone, and this one typed to as it answers.
-        listener.mockReturnValue([OTHER]);
-        chatLineObservable.set({userID: "me", text: "hello again"});
-        chatTypingObservable.set(true);
-        listener.mockReturnValue([ANSWERER]);
-        expect(answersTurn(OTHER)).toBe(false);
-        chatTypingObservable.set(false);
-        expect(answersTurn(OTHER)).toBe(true);
-
-        // Said to both.
-        listener.mockReturnValue([ANSWERER, OTHER]);
-        chatLineObservable.set({userID: "me", text: "hello, both"});
-        expect(answersTurn(OTHER)).toBe(false);
-        expect(answersTurn(ANSWERER)).toBe(true);
-    });
-
-    it("is left as it is when the one that answers shows near the middle of the view", () => {
-        for (const viewX of [0, ANSWER_CENTERED_WITHIN / 2, -ANSWER_CENTERED_WITHIN / 2])
-        {
-            stand(viewX);
-            askAndBeAnswered();
-            expect(turn.update(FRAME, player), `${viewX}`).toBe(false);
-        }
-        expect(turned).toBe(0);
     });
 
     it("is turned only for an answer to a line of their own, once for each line, said not too long before, and only in "

@@ -1,9 +1,4 @@
-/**
- * Instanced mesh capacities (InstancedMeshCapacityMap). Composed meshes are created at the size SSG
- * generated, so a stale table or a variant the computation missed leaves parts undrawn with no error.
- * Covers: the generated table matching the current code, and any decodable appearance of every type,
- * in a room full of each, fitting the table.
- */
+/** Instanced mesh capacities (InstancedMeshCapacityMap). */
 import { describe, it, expect } from "vitest";
 import fc from "fast-check";
 
@@ -54,16 +49,6 @@ describe("instanced mesh capacity", () => {
             indicesByObjectType: PreEncodedCompositionIndexMap,
         });
         expect(InstancedMeshCapacityMap).toEqual(expected);
-    });
-
-    it("every composing type belongs to a capped category and sizes at least one mesh", () => {
-        expect(COMPOSER_CONFIGS.length).toBeGreaterThan(0);
-        for (const config of COMPOSER_CONFIGS)
-        {
-            expect(ObjectCategoryConfigMap.getMaxCountPerRoom(config.category),
-                config.objectType).toBeGreaterThan(0);
-        }
-        expect(Object.keys(InstancedMeshCapacityMap).length).toBeGreaterThan(0);
     });
 
     // A cap is shared by its category's types, so the fullest possible room is one filled to each

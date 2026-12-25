@@ -1,7 +1,6 @@
 /** Invariants that must hold after any valid action sequence (structural, signal, physics, permission). */
 import { expect } from "vitest";
-import { harness, ConnectedUser } from "./serverHarness";
-import { MockSocket } from "./mockSocket";
+import { ConnectedUser } from "./serverHarness";
 import ServerRoomManager from "../../../src/server/room/serverRoomManager";
 import ServerUserManager from "../../../src/server/user/serverUserManager";
 import PhysicsManager from "../../../src/shared/physics/physicsManager";
@@ -175,27 +174,6 @@ export function checkMulticastSignalReach(
         else if (!isInRoom)
         {
             expect(pending.length, `User ${ctx.user.id} (not in room) should NOT have received ${signalType}`).toBe(0);
-        }
-    }
-}
-
-/** A unicast signal reached only the target user. */
-export function checkUnicastSignalReach(
-    targetUserID: string,
-    signalType: string,
-    connectedUsers: ConnectedUser[],
-): void
-{
-    for (const ctx of connectedUsers)
-    {
-        const pending = getPendingSignals(ctx, signalType);
-        if (ctx.user.id === targetUserID)
-        {
-            expect(pending.length, `Target user ${targetUserID} should have received ${signalType}`).toBeGreaterThan(0);
-        }
-        else
-        {
-            expect(pending.length, `Non-target user ${ctx.user.id} should NOT have received ${signalType}`).toBe(0);
         }
     }
 }

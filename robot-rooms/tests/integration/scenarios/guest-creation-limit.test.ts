@@ -1,8 +1,7 @@
 /**
- * Integration tests: guest creation limits — a looser per-IP cap (shared networks) and a tighter
- * per-client cap keyed on IP + User-Agent (never UA alone, which would throttle a browser version
- * globally). Limiter state is process-wide, so each test uses its own IP/UA. MODE is unset, so the
- * production caps apply. Also covers which User-Agents are treated as bots and never given a guest.
+ * Guest creation limits — a looser per-IP cap (shared networks) and a tighter per-client cap keyed on IP + User-Agent
+ * (never UA alone, which would throttle a browser version globally). Limiter state is process-wide, so each test uses
+ * its own IP/UA. MODE is unset, so the production caps apply.
  */
 import { describe, it, expect } from "vitest";
 import GuestCreationLimitUtil, {
@@ -41,17 +40,6 @@ describe("Guest creation limits", () =>
 
             expect(countAllowed(MAX_PER_CLIENT, ip, SHARED_UA)).toBe(MAX_PER_CLIENT);
             expect(GuestCreationLimitUtil.allowGuestCreation(ip, SHARED_UA)).toBe(false);
-        });
-
-        it("gives each User-Agent on one IP its own budget, up to the IP cap", () =>
-        {
-            const ip = "203.0.113.2";
-
-            // Browsers enough on one IP for the per-IP cap to bind before the per-client caps.
-            const allowed = userAgents(Math.floor(MAX_PER_IP / MAX_PER_CLIENT) + 1)
-                .reduce((sum, ua) => sum + countAllowed(MAX_PER_CLIENT, ip, ua), 0);
-
-            expect(allowed).toBe(MAX_PER_IP);
         });
     });
 

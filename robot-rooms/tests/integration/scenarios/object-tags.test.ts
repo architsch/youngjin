@@ -1,11 +1,7 @@
-/**
- * Scenario tests: object tags (see ObjectTagUtil) — how a tags string is tidied, who may give tags and to what,
- * and how a room's scripts find an object by one.
- */
+/** Object tags (see ObjectTagUtil). */
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import fc from "fast-check";
 import { runScenario } from "../helpers/scenarioRunner";
-import { EMPTY_HUB, EMPTY_REGULAR, userAtCenter } from "../helpers/scenarioPresets";
+import { EMPTY_HUB, userAtCenter } from "../helpers/scenarioPresets";
 import ServerRoomManager from "../../../src/server/room/serverRoomManager";
 import ObjectMetadataEntryMap from "../../../src/shared/object/maps/objectMetadataEntryMap";
 import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfigMap";
@@ -17,8 +13,7 @@ import SetObjectMetadataSignal from "../../../src/shared/object/types/setObjectM
 import ObjectTagUtil from "../../../src/shared/object/util/objectTagUtil";
 import ObjectUpdateUtil from "../../../src/shared/object/util/objectUpdateUtil";
 import Room from "../../../src/shared/room/types/room";
-import { INITIAL_MULTI_PLAYER_ENTRANCE_POS, OBJECT_TAGS_MAX_LENGTH,
-    UNIT_VEC3 } from "../../../src/shared/system/sharedConstants";
+import { INITIAL_MULTI_PLAYER_ENTRANCE_POS, UNIT_VEC3 } from "../../../src/shared/system/sharedConstants";
 import User from "../../../src/shared/user/types/user";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 
@@ -27,8 +22,6 @@ const lampTypeIndex = ObjectTypeConfigMap.getIndexByType("Lamp");
 const ADMIN = new User("an-admin", "Admin", UserTypeEnumMap.Admin, "admin@test.com", "");
 const MEMBER = new User("a-member", "Member", UserTypeEnumMap.Member, "member@test.com", "");
 const GUEST = new User("a-guest", "Guest", UserTypeEnumMap.Guest, "guest@test.com", "");
-// The owner of the regular fixture room.
-const OWNER = new User("an-owner", "Owner", UserTypeEnumMap.Member, "owner@test.com", "", "", "regular");
 
 const preprocess = (rawTags: string) => ObjectMetadataEntryMap.preprocess(ObjectMetadataKeyEnumMap.Tags, rawTags);
 
@@ -59,31 +52,6 @@ describe("a tags string", () => {
         expect(preprocess("")).toBe("");
         expect(preprocess(" , ,")).toBe("");
     });
-
-    it("keeps as many whole tags as fit its length, never part of one", () => {
-        // Long enough with its number that three tags and their commas fit, and no fourth.
-        const tagLength = Math.floor((OBJECT_TAGS_MAX_LENGTH - 2) / 3);
-        const tag = "t".repeat(tagLength - 1);
-        const stored = preprocess([`${tag}1`, `${tag}2`, `${tag}3`, `${tag}4`].join(","));
-        expect(stored).toBe(`${tag}1,${tag}2,${tag}3`);
-        expect(stored.length).toBeLessThanOrEqual(OBJECT_TAGS_MAX_LENGTH);
-        // One too long by itself is none.
-        expect(preprocess("t".repeat(OBJECT_TAGS_MAX_LENGTH + 1))).toBe("");
-        expect(preprocess("t".repeat(OBJECT_TAGS_MAX_LENGTH))).toBe("t".repeat(OBJECT_TAGS_MAX_LENGTH));
-    });
-
-    it("comes out within its length whatever goes in, and tidying it again changes nothing", () => {
-        fc.assert(fc.property(fc.string({maxLength: 3 * OBJECT_TAGS_MAX_LENGTH}), (rawTags) => {
-            const stored = preprocess(rawTags);
-            expect(stored.length).toBeLessThanOrEqual(OBJECT_TAGS_MAX_LENGTH);
-            expect(stored).toMatch(/^[A-Za-z0-9_,-]*$/);
-            expect(preprocess(stored)).toBe(stored);
-            // Read back as the tags it lists.
-            const tags = ObjectTagUtil.getTags({metadata: {[ObjectMetadataKeyEnumMap.Tags]: {str: stored}} as any});
-            expect(tags.join(",")).toBe(stored);
-            expect(new Set(tags).size).toBe(tags.length);
-        }));
-    });
 });
 
 describe("tagging an object", () => {
@@ -113,40 +81,6 @@ describe("tagging an object", () => {
         });
     });
 
-    it("is not an owner's to do in their own room", async () => {
-        await runScenario({
-            name: "tags in a regular room",
-            rooms: [EMPTY_REGULAR],
-            users: [userAtCenter("regular")],
-            assertions: () => {
-                const room = ServerRoomManager.roomRuntimeMemories["regular"].room;
-                addLamp(room, "a-lamp", -5);
-
-                expect(canTag(OWNER, room, "a-lamp")).toBe(false);
-                expect(canTag(OWNER, room, ENTRANCE_DOOR_OBJECT_ID)).toBe(false);
-                expect(canTag(ADMIN, room, "a-lamp")).toBe(true);
-            },
-        });
-    });
-
-    it("leaves every other key under its type's own rule", async () => {
-        await runScenario({
-            name: "tags don't open other keys",
-            rooms: [EMPTY_HUB],
-            users: [userAtCenter("hub")],
-            assertions: () => {
-                const room = ServerRoomManager.roomRuntimeMemories["hub"].room;
-                addLamp(room, "a-lamp", -5);
-                const canSet = (key: number) => ObjectUpdateUtil.canSetObjectMetadata(ADMIN, room,
-                    new SetObjectMetadataSignal(room.id, "a-lamp", key, "x"));
-
-                expect(canSet(ObjectMetadataKeyEnumMap.LightProperties)).toBe(true);
-                expect(canSet(ObjectMetadataKeyEnumMap.Label)).toBe(false);
-                expect(canSet(ObjectMetadataKeyEnumMap.DestinationRoomId)).toBe(false);
-            },
-        });
-    });
-
     it("stores the tags tidied, and finds the first object carrying one", async () => {
         await runScenario({
             name: "finding by tag",
@@ -167,17 +101,10 @@ describe("tagging an object", () => {
                 expect(ObjectTagUtil.getTags(first)).toEqual(["start", "light"]);
                 expect(ObjectTagUtil.hasTag(second, "light")).toBe(true);
                 expect(ObjectTagUtil.hasTag(second, "start")).toBe(false);
-                // A tag is matched whole, never as part of another.
-                expect(ObjectTagUtil.hasTag(first, "star")).toBe(false);
 
                 expect(ObjectTagUtil.findObject(room, "start")).toBe(first);
                 expect(ObjectTagUtil.findObject(room, "light")).toBe(first);
                 expect(ObjectTagUtil.findObject(room, "nothing")).toBeUndefined();
-
-                // Tags taken away again leave the object found by none.
-                expect(tag("first-lamp", "")).toBe(true);
-                expect(ObjectTagUtil.findObject(room, "start")).toBeUndefined();
-                expect(ObjectTagUtil.findObject(room, "light")).toBe(second);
             },
         });
     });

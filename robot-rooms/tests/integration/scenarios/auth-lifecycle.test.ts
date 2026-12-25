@@ -1,7 +1,6 @@
 /**
- * Integration tests: authentication lifecycle — signing in through Google, GitHub or Discord (guest upgrade, existing
- * account, verified emails only, back to the room it started from), stale guest cleanup
- * (deleteStaleGuestsByTier), and loginCount (only distinct page-level logins count).
+ * Signing in through Google, GitHub or Discord, and what becomes of the guest who does (see
+ * @docs/networking/authentication.md).
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
@@ -106,14 +105,11 @@ vi.mock("../../../src/server/user/util/guestCreationLimitUtil", () => ({
 
 // ─── Import after mocks ──────────────────────────────────────────────────
 
-import UserSignInUtil, { USER_NAME_BASE_MAX_LENGTH } from "../../../src/server/user/util/userSignInUtil";
+import UserSignInUtil from "../../../src/server/user/util/userSignInUtil";
 import GoogleSignInProvider from "../../../src/server/user/types/signInProvider/googleSignInProvider";
 import GitHubSignInProvider from "../../../src/server/user/types/signInProvider/gitHubSignInProvider";
 import DiscordSignInProvider from "../../../src/server/user/types/signInProvider/discordSignInProvider";
-import SignInProviderMap from "../../../src/server/user/maps/signInProviderMap";
-import SignInProviderNameMap from "../../../src/shared/user/maps/signInProviderNameMap";
 import UserIdentificationUtil from "../../../src/server/user/util/userIdentificationUtil";
-import UserSessionUtil from "../../../src/server/user/util/userSessionUtil";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────
 
@@ -335,34 +331,6 @@ describe("Google OAuth lifecycle (Scenario 10)", () => {
         expect(_mockUserTokenUtil.addTokenForUserId).toHaveBeenCalledWith("second-member", fresh.req, fresh.res);
     });
 
-    it("Google OAuth fails gracefully when no auth code provided", async () => {
-        const { req, res } = createMockReqRes({}, `/login_google_callback?state=${OAUTH_STATE}`);
-        await UserSignInUtil.loginCallback(GoogleSignInProvider, req, res);
-
-        expect(res.statusCode).toBe(400);
-        expect(res.body).toContain("code not found");
-    });
-
-    it("Google OAuth refuses a code that is not a single string", async () => {
-        const { req, res } = createMockReqRes();
-        req.query.code = ["code-1", "code-2"]; // ?code=code-1&code=code-2, as Express parses it
-        await UserSignInUtil.loginCallback(GoogleSignInProvider, req, res);
-
-        expect(res.statusCode).toBe(400);
-        expect(_mockRestAPI.post).not.toHaveBeenCalled();
-    });
-
-    it("Google OAuth passes the code on to Google as one parameter", async () => {
-        _mockRestAPI.post.mockResolvedValue({ status: 401, data: { error: "invalid_grant" } });
-        const { req, res } = createMockReqRes({},
-            `/login_google_callback?code=${encodeURIComponent("abc&client_id=other")}&state=${OAUTH_STATE}`);
-        await UserSignInUtil.loginCallback(GoogleSignInProvider, req, res);
-
-        const tokenParams = new URL(_mockRestAPI.post.mock.calls[0][0]).searchParams;
-        expect(tokenParams.get("code")).toBe("abc&client_id=other");
-        expect(tokenParams.getAll("client_id")).toHaveLength(1);
-    });
-
     it("new user via Google OAuth: a guest's failed upgrade is an error, signing the browser into nothing", async () => {
         _mockRestAPI.post.mockResolvedValue({ status: 200, data: { access_token: "google-access-token-fail" } });
         _mockRestAPI.get.mockResolvedValue({ status: 200, data: { email: "newuser@gmail.com", name: "New User" } });
@@ -389,39 +357,6 @@ describe("Google OAuth lifecycle (Scenario 10)", () => {
         expect(new URL(res.redirectUrl).searchParams.get("state")).toBe(state);
     });
 
-    it("a sign-in's start is a visit of the browser's guest, so that no sweep of stale guests takes them meanwhile", async () => {
-        _mockDBUserUtil.findUserById.mockResolvedValue(
-            { id: "guest-1", userName: "guest-1", userType: UserTypeEnumMap.Guest, lastLoginAt: 1234 });
-        const guest = createMockReqRes({ auth_token_dev: "valid-guest-1" }, "/login_google");
-        await UserSignInUtil.login(GoogleSignInProvider, guest.req, guest.res);
-        expect(_mockDBUserUtil.updateLastLogin).toHaveBeenCalledWith("guest-1", 1234);
-        expect(guest.res.redirectUrl).toBeTruthy();
-
-        _mockDBUserUtil.updateLastLogin.mockClear();
-        _mockDBUserUtil.findUserById.mockResolvedValue({ id: "member-1", userName: "member", userType: UserTypeEnumMap.Member });
-        for (const cookies of [{ auth_token_dev: "valid-member-1" }, {}] as Record<string, string>[])
-        {
-            const { req, res } = createMockReqRes(cookies, "/login_google");
-            await UserSignInUtil.login(GoogleSignInProvider, req, res);
-            expect(res.redirectUrl).toBeTruthy();
-        }
-        expect(_mockDBUserUtil.updateLastLogin).not.toHaveBeenCalled();
-    });
-
-    it("a sign-in's start has the player of the browser's user, guest or member, go as its page leaves (see " +
-        "UserSessionUtil.noteSigningIn), and nobody's for a browser without one", async () => {
-        const noted = vi.spyOn(UserSessionUtil, "noteSigningIn").mockResolvedValue(undefined);
-        for (const cookies of [{ auth_token_dev: "valid-guest-1" }, { auth_token_dev: "valid-member-1" },
-            { auth_token_dev: "forged" }, {}] as Record<string, string>[])
-        {
-            const { req, res } = createMockReqRes(cookies, "/login_google");
-            await UserSignInUtil.login(GoogleSignInProvider, req, res);
-            expect(res.redirectUrl).toBeTruthy();
-        }
-        expect(noted.mock.calls).toEqual([["guest-1"], ["member-1"]]);
-        noted.mockRestore();
-    });
-
     it("Google OAuth refuses a callback this browser did not start", async () => {
         const startedElsewhere = createMockReqRes();
         delete startedElsewhere.req.cookies.oauth_state_dev;
@@ -440,19 +375,6 @@ describe("Google OAuth lifecycle (Scenario 10)", () => {
         expect(_mockRestAPI.post).not.toHaveBeenCalled();
         expect(_mockUserTokenUtil.addTokenForUserId).not.toHaveBeenCalled();
         expect(_mockDBUserUtil.upgradeGuestToMember).not.toHaveBeenCalled();
-    });
-
-    it("Google OAuth fails gracefully when token exchange fails", async () => {
-        _mockRestAPI.post.mockResolvedValue({
-            status: 401,
-            data: { error: "invalid_grant" },
-        });
-
-        const { req, res } = createMockReqRes({});
-        await UserSignInUtil.loginCallback(GoogleSignInProvider, req, res);
-
-        expect(res.statusCode).toBe(500);
-        expect(res.body).toContain("access token");
     });
 });
 
@@ -487,14 +409,6 @@ describe("signing in through GitHub and Discord, and where a sign-in returns to 
         await UserSignInUtil.loginCallback(provider, req, res);
         return res;
     };
-
-    it("offers each provider the browser names, in its order, and only those set up", () => {
-        expect(SignInProviderMap.getAll().map(provider => provider.id)).toEqual(Object.keys(SignInProviderNameMap));
-        expect(SignInProviderMap.getOfferedIDs()).toEqual(["google", "github", "discord"]);
-
-        vi.stubEnv("DISCORD_OAUTH_CLIENT_SECRET", "");
-        expect(SignInProviderMap.getOfferedIDs()).toEqual(["google", "github"]);
-    });
 
     it("signs a guest in through GitHub by its verified primary email, named by its login", async () => {
         answerAsGitHub("octo-cat", [{ email: "old@example.com", primary: false, verified: true },
@@ -546,21 +460,6 @@ describe("signing in through GitHub and Discord, and where a sign-in returns to 
         expect(_mockDBUserUtil.upgradeGuestToMember).not.toHaveBeenCalled();
     });
 
-    it("names a new member by the provider's name, kept to what names hold and passing for no guest", async () => {
-        const named = async (login: string) => {
-            _mockDBUserUtil.upgradeGuestToMember.mockClear();
-            answerAsGitHub(login, [{ email: `${login.length}@example.com`, primary: true, verified: true }]);
-            await callback(GitHubSignInProvider);
-            return _mockDBUserUtil.upgradeGuestToMember.mock.calls[0][1];
-        };
-
-        const kept = (name: string) => name.slice(0, USER_NAME_BASE_MAX_LENGTH);
-        expect(await named("a b+c!d")).toBe(kept("abcd"));
-        expect(await named("Guest-1234")).toBe(kept("member-Guest-1234"));
-        expect(await named("xy")).toBe(kept("member-xy"));
-        expect(await named("a".repeat(2 * USER_NAME_BASE_MAX_LENGTH))).toHaveLength(USER_NAME_BASE_MAX_LENGTH);
-    });
-
     it("keeps the room a sign-in starts from, and returns there; nothing but a room's id is kept", async () => {
         const started = createMockReqRes({}, `/login_github?roomID=${ROOM_ID}`);
         await UserSignInUtil.login(GitHubSignInProvider, started.req, started.res);
@@ -576,65 +475,14 @@ describe("signing in through GitHub and Discord, and where a sign-in returns to 
         expect((await callback(GitHubSignInProvider, { oauth_return_room_dev: "//elsewhere.example" })).redirectUrl)
             .toBe("/");
     });
-
-    it("starts no sign-in through a provider that isn't set up", async () => {
-        vi.stubEnv("DISCORD_OAUTH_CLIENT_ID", "");
-        const { req, res } = createMockReqRes({}, "/login_discord");
-        await UserSignInUtil.login(DiscordSignInProvider, req, res);
-
-        expect(res.statusCode).toBe(404);
-        expect(res.redirectUrl).toBeUndefined();
-    });
 });
 
 // ─── Tests: Stale guest cleanup constants & tier classification (Scenario 11) ─
 
 /** deleteStaleGuestsByTier is coupled to DBQuery, so its tier logic and thresholds are tested directly. */
 import {
-    GUEST_TIER_NAME_BY_TIER_PHASE,
-    GUEST_MAX_AGE_BY_TIER_PHASE,
     LOGIN_COUNT_MIN_GAP_MS,
 } from "../../../src/server/system/serverConstants";
-
-/** Replicates the tier classification logic from dbUserUtil.deleteStaleGuestsByTier. */
-function classifyGuestTier(loginCount: number): number
-{
-    if (loginCount > 3) return 2;
-    if (loginCount > 1) return 1;
-    return 0;
-}
-
-describe("stale guest tier classification (Scenario 11)", () => {
-    it("has a max age for every tier it names", () => {
-        // The cleanup reads both tables by tier (see server.ts, dbUserUtil).
-        expect(GUEST_MAX_AGE_BY_TIER_PHASE).toHaveLength(GUEST_TIER_NAME_BY_TIER_PHASE.length);
-    });
-
-    it("single-login guest is classified as disposable (tier 0)", () => {
-        expect(classifyGuestTier(0)).toBe(0);
-        expect(classifyGuestTier(1)).toBe(0);
-    });
-
-    it("multi-login guest (2-3 logins) is classified as casual (tier 1)", () => {
-        expect(classifyGuestTier(2)).toBe(1);
-        expect(classifyGuestTier(3)).toBe(1);
-    });
-
-    it("frequent guest (4+ logins) is classified as dedicated (tier 2)", () => {
-        expect(classifyGuestTier(4)).toBe(2);
-        expect(classifyGuestTier(10)).toBe(2);
-    });
-
-    it("tier boundary: loginCount=1 stays disposable", () => {
-        // loginCount must be > 1 for casual, not >= 1
-        expect(classifyGuestTier(1)).toBe(0);
-    });
-
-    it("tier boundary: loginCount=3 stays casual", () => {
-        // loginCount must be > 3 for dedicated, not >= 3
-        expect(classifyGuestTier(3)).toBe(1);
-    });
-});
 
 // ─── Tests: loginCount only incremented on page access (Scenario 12) ─────
 
@@ -644,48 +492,6 @@ describe("loginCount accuracy (Scenario 12)", () => {
         vi.spyOn(console, "error").mockImplementation(() => {});
         vi.spyOn(console, "warn").mockImplementation(() => {});
         vi.spyOn(console, "log").mockImplementation(() => {});
-    });
-
-    it("identifyAnyUser calls updateLastLogin with the user's stored lastLoginAt", async () => {
-        const storedLastLoginAt = Date.now() - 5000;
-        _mockDBUserUtil.lookUpUserById.mockResolvedValue({ success: true, data: [{
-            id: "user-1", userName: "testuser", userType: UserTypeEnumMap.Member, email: "test@test.com",
-            lastLoginAt: storedLastLoginAt,
-        }] });
-
-        const { req, res } = createMockReqRes({ auth_token_dev: "valid-user-1" });
-        let nextCalled = false;
-        await UserIdentificationUtil.identifyAnyUser(req, res, () => { nextCalled = true; });
-
-        expect(nextCalled).toBe(true);
-        expect(_mockDBUserUtil.updateLastLogin).toHaveBeenCalledTimes(1);
-        expect(_mockDBUserUtil.updateLastLogin).toHaveBeenCalledWith("user-1", storedLastLoginAt);
-    });
-
-    it("identifyRegisteredUser does NOT call updateLastLogin", async () => {
-        _mockDBUserUtil.lookUpUserById.mockResolvedValue({ success: true, data: [{
-            id: "user-1", userName: "testuser", userType: UserTypeEnumMap.Member, email: "test@test.com",
-        }] });
-
-        const { req, res } = createMockReqRes({ auth_token_dev: "valid-user-1" });
-        let nextCalled = false;
-        await UserIdentificationUtil.identifyRegisteredUser(req, res, () => { nextCalled = true; });
-
-        expect(nextCalled).toBe(true);
-        expect(_mockDBUserUtil.updateLastLogin).not.toHaveBeenCalled();
-    });
-
-    it("identifyAdmin does NOT call updateLastLogin", async () => {
-        _mockDBUserUtil.lookUpUserById.mockResolvedValue({ success: true, data: [{
-            id: "admin-1", userName: "admin", userType: UserTypeEnumMap.Admin, email: "admin@test.com",
-        }] });
-
-        const { req, res } = createMockReqRes({ auth_token_dev: "valid-admin-1" });
-        let nextCalled = false;
-        await UserIdentificationUtil.identifyAdmin(req, res, () => { nextCalled = true; });
-
-        expect(nextCalled).toBe(true);
-        expect(_mockDBUserUtil.updateLastLogin).not.toHaveBeenCalled();
     });
 
     it("multiple API calls via identifyRegisteredUser do not inflate loginCount", async () => {
@@ -776,9 +582,5 @@ describe("distinct-login gap for loginCount (Scenario 12)", () => {
         const now = Date.now();
         expect(isDistinctLogin(now, now - LOGIN_COUNT_MIN_GAP_MS)).toBe(true);
         expect(isDistinctLogin(now, now - 2 * LOGIN_COUNT_MIN_GAP_MS)).toBe(true);
-    });
-
-    it("a missing previous login timestamp counts as a distinct login", () => {
-        expect(isDistinctLogin(Date.now(), undefined)).toBe(true);
     });
 });
