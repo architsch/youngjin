@@ -212,7 +212,7 @@ const DoorObjectTypeConfig =
             return obj.transform.pos.y - 0.5 * DOOR_FOOTPRINT_HEIGHT;
         },
         // How high the origin of a door hung on a wall face is: the door stands on the floor of the storey the face
-        // is in (see RoomGenerationUtil). Undefined for the room's own floor or ceiling.
+        // is in (see RoomGenerationUtil). Undefined for the room's own floor.
         getOriginYOnWall: (quadIndex: number): number | undefined =>
         {
             const collisionLayer = VoxelQueryUtil.getVoxelQuadCollisionLayerFromQuadIndex(quadIndex);

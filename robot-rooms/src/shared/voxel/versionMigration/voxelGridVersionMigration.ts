@@ -1,6 +1,6 @@
 import BufferState from "../../networking/types/bufferState";
-import { COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, NUM_VOXEL_COLS, NUM_VOXEL_QUADS_PER_COLLISION_LAYER,
-    NUM_VOXEL_ROWS } from "../../system/sharedConstants";
+import { COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, COLLISION_LAYER_NULL, NUM_VOXEL_COLS,
+    NUM_VOXEL_QUADS_PER_COLLISION_LAYER, NUM_VOXEL_ROWS } from "../../system/sharedConstants";
 import Voxel from "../types/voxel";
 // Type-only: VoxelGrid imports this module, so a value import would be an import cycle.
 import type VoxelGrid from "../types/voxelGrid";
@@ -8,8 +8,9 @@ import VoxelQueryUtil from "../util/voxelQueryUtil";
 import LegacyRestrictedZone from "./legacyRestrictedZone";
 import LegacyVoxelGrid from "./legacyVoxelGrid";
 
-// The version that laid its voxels out as today's, with the room's restricted zones after them: read as it
-// stands (see decodeCubesAndZonesFormat), not through the legacy grid older ones are converted in.
+// The version that laid its voxels out as today's, with the room's restricted zones after them, which the next
+// left out: from it on, read as they stand (see decodeCubesFormat), not through the legacy grid older ones are
+// converted in.
 const FIRST_CUBE_VERSION = 7;
 
 // How many restricted zones a grid could hold, while it held them.
@@ -105,15 +106,16 @@ const VoxelGridVersionMigration =
     decode: (bufferState: BufferState, voxelGrid: VoxelGrid, version: number): void =>
     {
         if (version >= FIRST_CUBE_VERSION)
+            decodeCubesFormat(bufferState, voxelGrid, version);
+        else
         {
-            decodeCubesAndZonesFormat(bufferState, voxelGrid);
-            return;
+            const legacyGrid = new LegacyVoxelGrid();
+            decoders[version](bufferState, legacyGrid);
+            for (let fromVersion = version; fromVersion < converters.length; ++fromVersion)
+                converters[fromVersion](legacyGrid);
+            convertToCubes(legacyGrid, voxelGrid);
         }
-        const legacyGrid = new LegacyVoxelGrid();
-        decoders[version](bufferState, legacyGrid);
-        for (let fromVersion = version; fromVersion < converters.length; ++fromVersion)
-            converters[fromVersion](legacyGrid);
-        convertToCubes(legacyGrid, voxelGrid);
+        convertCeilingToBlocks(voxelGrid);
     },
 }
 
@@ -133,7 +135,7 @@ function convertToCubes(legacyGrid: LegacyVoxelGrid, voxelGrid: VoxelGrid): void
             {
                 const row = 2 * legacyRow + (subBlock >> 1);
                 const col = 2 * legacyCol + (subBlock & 1);
-                quads[VoxelQueryUtil.getCeilingVoxelQuadIndex(row, col)] =
+                quads[getLegacyCeilingQuadIndex(row, col)] =
                     legacyGrid.quads[legacyGrid.getCeilingQuadIndex(legacyRow, legacyCol)] & 0b01111111;
                 quads[VoxelQueryUtil.getFloorVoxelQuadIndex(row, col)] =
                     legacyGrid.quads[legacyGrid.getFloorQuadIndex(legacyRow, legacyCol)] & 0b01111111;
@@ -159,8 +161,33 @@ function convertToCubes(legacyGrid: LegacyVoxelGrid, voxelGrid: VoxelGrid): void
         2 * zone.rowMin, 2 * zone.rowMax + 1, 2 * zone.colMin, 2 * zone.colMax + 1));
 }
 
-// Version 7: today's voxels, then the restricted zones, which counted voxels.
-function decodeCubesAndZonesFormat(bufferState: BufferState, voxelGrid: VoxelGrid): void
+// Version 8 -> 9: the flat ceiling over the room's top layer, which nobody could break, gave way to that layer's own
+// blocks, with the sky over them. So that no room is opened to it, a voxel open up there gets a block in the texture
+// its ceiling had.
+function convertCeilingToBlocks(voxelGrid: VoxelGrid): void
+{
+    const quads = voxelGrid.quadsMem.quads;
+    for (const voxel of voxelGrid.voxels)
+    {
+        const ceilingQuadIndex = getLegacyCeilingQuadIndex(voxel.row, voxel.col);
+        if (!VoxelQueryUtil.isVoxelBlockPresent(voxel, COLLISION_LAYER_MAX))
+        {
+            voxel.blockLayerMask |= (1 << COLLISION_LAYER_MAX);
+            const firstQuadIndex = VoxelQueryUtil.getFirstVoxelQuadIndexInLayer(voxel.row, voxel.col, COLLISION_LAYER_MAX);
+            quads.fill(quads[ceilingQuadIndex], firstQuadIndex, firstQuadIndex + NUM_VOXEL_QUADS_PER_COLLISION_LAYER);
+        }
+        quads[ceilingQuadIndex] = 0;
+    }
+}
+
+// The quad of a voxel, a spare one now, that drew the room's flat ceiling over it.
+function getLegacyCeilingQuadIndex(row: number, col: number): number
+{
+    return VoxelQueryUtil.getVoxelQuadIndex(row, col, "y", "-", COLLISION_LAYER_NULL);
+}
+
+// Versions 7 and 8: today's voxels, then, in version 7, the restricted zones, which counted voxels.
+function decodeCubesFormat(bufferState: BufferState, voxelGrid: VoxelGrid, version: number): void
 {
     for (let row = 0; row < NUM_VOXEL_ROWS; ++row)
     {
@@ -170,7 +197,8 @@ function decodeCubesAndZonesFormat(bufferState: BufferState, voxelGrid: VoxelGri
                 Voxel.decodeWithParams(bufferState, voxelGrid.quadsMem, row, col) as Voxel;
         }
     }
-    voxelGrid.legacyRestrictedZones = decodeRestrictedZones(bufferState);
+    if (version == FIRST_CUBE_VERSION)
+        voxelGrid.legacyRestrictedZones = decodeRestrictedZones(bufferState);
 }
 
 function forEachEntranceDoorwayLayer(visit: (collisionLayer: number) => void): void

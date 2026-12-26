@@ -4,7 +4,7 @@ import Vector3DUtil from "../../math/util/vector3DUtil";
 import PhysicsColliderStateUtil from "../../physics/util/physicsColliderStateUtil";
 import PhysicsObjectUtil from "../../physics/util/physicsObjectUtil";
 import Room from "../../room/types/room";
-import { COLLISION_LAYER_HEIGHT, MAX_ROOM_X, MAX_ROOM_Y, MAX_ROOM_Z,
+import { COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, MAX_ROOM_X, MAX_ROOM_Y, MAX_ROOM_Z,
     VOXEL_CELL_SIZE } from "../../system/sharedConstants";
 import VoxelQueryUtil from "../../voxel/util/voxelQueryUtil";
 import Voxel from "../../voxel/types/voxel";
@@ -45,7 +45,7 @@ const ObjectAttachmentUtil =
         const bounds = getFootprintBounds(objectTypeIndex, tr);
 
         // The whole footprint, not just its centre, since the scans below stop at the room's edge.
-        // The face itself may lie on the room's floor or ceiling.
+        // The face itself may lie on the room's own floor.
         if (bounds.min.x < 0 || bounds.max.x > MAX_ROOM_X ||
             bounds.min.y < 0 || bounds.max.y > MAX_ROOM_Y ||
             bounds.min.z < 0 || bounds.max.z > MAX_ROOM_Z)
@@ -165,8 +165,8 @@ const ObjectAttachmentUtil =
         }
         return undefined;
     },
-    // The blocks right behind an object, which its face lies on, until visit returns false. A layer past the
-    // layer range is the room's own floor or ceiling over that cell.
+    // The blocks right behind an object, which its face lies on, until visit returns false. A layer under the
+    // layer range is the room's own floor under that cell.
     forEachSupportingBlock: (objectTypeIndex: number, transform: ObjectTransform,
         visit: (row: number, col: number, collisionLayer: number) => boolean): void =>
     {
@@ -174,7 +174,7 @@ const ObjectAttachmentUtil =
         forEachBlockBeside(tr, getFootprintBounds(objectTypeIndex, tr), -1, 1, visit);
     },
     // How much of a face the attached objects lying on it cover, from 0 (none) to 1 (all of it): a block's face,
-    // or the room's own floor or ceiling over a cell.
+    // or the room's own floor under a cell.
     getVoxelQuadCoverage: (room: Room, quadIndex: number): number =>
     {
         const row = VoxelQueryUtil.getVoxelRowFromQuadIndex(quadIndex);
@@ -528,12 +528,12 @@ function faceIsClear(voxels: Voxel[], objectTypeIndex: number, tr: ObjectTransfo
     return clear;
 }
 
-// Whether a cell layer holds a block. Beyond the layer range is the room's own floor or ceiling; beyond
-// the grid is nothing to rest on.
+// Whether a cell layer holds a block. Under the layer range is the room's own floor; over it, and beyond the
+// grid, is nothing to rest on.
 function blockIsSolid(voxels: Voxel[], row: number, col: number, layer: number): boolean
 {
     const voxel = VoxelQueryUtil.getVoxel(voxels, row, col);
-    return voxel != undefined && VoxelQueryUtil.isVoxelBlockPresent(voxel, layer);
+    return voxel != undefined && layer <= COLLISION_LAYER_MAX && VoxelQueryUtil.isVoxelBlockPresent(voxel, layer);
 }
 
 // Inside the room and holding no block.

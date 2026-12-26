@@ -78,8 +78,8 @@ const RoomVolumeUtil =
             }
         }
 
-        // Floor and ceiling; outside the layer range, the room's own floor/ceiling closes the volume
-        // (see COLLISION_LAYER_NULL).
+        // Floor and ceiling; under the layer range, the room's own floor closes the volume (see
+        // COLLISION_LAYER_NULL), and over it nothing does.
         const floorCollisionLayer = volume.collisionLayerMin - 1;
         const ceilingCollisionLayer = volume.collisionLayerMax + 1;
 
@@ -142,19 +142,17 @@ function volumeIsInsideGrid(volume: RoomVolume): boolean
         volume.collisionLayerMin <= volume.collisionLayerMax;
 }
 
-// Finishes one enclosing face. It is drawn only if the enclosing block is solid, and outside the layer
-// range it is the room's own floor or ceiling (see VoxelQueryUtil.isVoxelQuadVisible).
+// Finishes one enclosing face. It is drawn only if the enclosing block is solid, and under the layer
+// range it is the room's own floor (see VoxelQueryUtil.isVoxelQuadVisible).
 function paintEnclosingFace(voxels: Voxel[], row: number, col: number,
     facingAxis: "x" | "y" | "z", orientation: "-" | "+", collisionLayer: number,
     textureIndex: number): void
 {
     const voxel = VoxelQueryUtil.getVoxel(voxels, row, col);
-    if (voxel == undefined)
-        return; // outside the room, where there is no face to finish
+    if (voxel == undefined || collisionLayer > COLLISION_LAYER_MAX)
+        return; // outside the room or over it, where there is no face to finish
 
-    // Room floor and ceiling faces share one layer position.
-    const quadCollisionLayer = (collisionLayer < COLLISION_LAYER_MIN || collisionLayer > COLLISION_LAYER_MAX)
-        ? COLLISION_LAYER_NULL : collisionLayer;
+    const quadCollisionLayer = (collisionLayer < COLLISION_LAYER_MIN) ? COLLISION_LAYER_NULL : collisionLayer;
     VoxelQuadUpdateUtil.setVoxelQuadTexture(voxel, VoxelQueryUtil.getVoxelQuadIndex(
         row, col, facingAxis, orientation, quadCollisionLayer), textureIndex);
 }

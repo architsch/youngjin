@@ -32,7 +32,7 @@ Inside a zone, anyone but its user, the renter of its home and the superuser may
 - repaint faces, except the faces the zone ends at, on any of its six sides;
 - add, move (into or out of the zone) or remove persistent objects, or change what they show. Objects attached to the faces the zone ends at are outside the zone. What is played with rather than edited is anyone's even there: a [cannon](cannon.md)'s switch (`ObjectMetadataEntry.allowedInRestrictedZones`).
 
-A zone that reaches the bottom or the top of the room takes in the room's own floor or ceiling there. Volumes are never held by a zone: who may edit one is their own type's rule.
+A zone that reaches the bottom of the room takes in the room's own floor there. Volumes are never held by a zone: who may edit one is their own type's rule.
 
 Selecting things, entering edit mode and walking around are all still allowed. Anything already present when a zone is laid stays.
 

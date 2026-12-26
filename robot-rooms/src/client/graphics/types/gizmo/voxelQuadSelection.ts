@@ -264,22 +264,19 @@ roomChangedObservable.addListener("voxelQuadSelection", async (_roomRuntimeMemor
     }
 });
 
-// Layer to search around; room floor/ceiling quads have no layer, so use the adjacent end layer.
+// Layer to search around; the room's own floor has none, so use the lowest, which stands on it.
 function getCollisionLayerToSearchAround(quadIndex: number): number
 {
     const collisionLayer = VoxelQueryUtil.getVoxelQuadCollisionLayerFromQuadIndex(quadIndex);
-    if (collisionLayer >= COLLISION_LAYER_MIN && collisionLayer <= COLLISION_LAYER_MAX)
-        return collisionLayer;
-    return (VoxelQueryUtil.getVoxelQuadOrientationFromQuadIndex(quadIndex) == "+")
-        ? COLLISION_LAYER_MIN // the floor, which faces upward
-        : COLLISION_LAYER_MAX; // the ceiling, which faces downward
+    return (collisionLayer >= COLLISION_LAYER_MIN && collisionLayer <= COLLISION_LAYER_MAX)
+        ? collisionLayer : COLLISION_LAYER_MIN;
 }
 
 function addVoxelQuadSelectionCandidatesFromLayer(voxels: Voxel[], voxel: Voxel, collisionLayer: number,
     candidates: VoxelQuadSelectionCandidate[])
 {
     const numQuadsInLayer = (collisionLayer == COLLISION_LAYER_NULL)
-        ? 2 // floor + ceiling
+        ? 2 // the floor, and the spare quad before it
         : NUM_VOXEL_QUADS_PER_COLLISION_LAYER;
 
     for (let quadIndexOffset = 0; quadIndexOffset < numQuadsInLayer; ++quadIndexOffset)

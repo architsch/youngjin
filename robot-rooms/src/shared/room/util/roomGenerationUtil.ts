@@ -7,6 +7,7 @@ import VoxelGrid from "../../voxel/types/voxelGrid";
 import VoxelQuadsRuntimeMemory from "../../voxel/types/voxelQuadsRuntimeMemory";
 import Room from "../types/room";
 import RoomPalette from "../types/roomPalette";
+import RoomPrefs from "../types/roomPrefs";
 import { RoomType } from "../types/roomType";
 import RoomVolume from "../types/roomVolume";
 import RoomPrefsUtil from "./roomPrefsUtil";
@@ -14,6 +15,11 @@ import RoomVolumeUtil from "./roomVolumeUtil";
 
 // What a generated room is finished in: one texture of the plainest pack, everywhere.
 const PALETTE = new RoomPalette(0, 0, 0, 0);
+
+// What is seen once its ceiling or a wall is broken open: a pastel blue sky with some clouds. Only new rooms get it: an
+// older one keeps the sky it has.
+const NEW_ROOM_SKY_COLOR_INDEX = 54; // "#c2e0ff", in the "Atmosphere" palette
+const NEW_ROOM_CLOUD_OPACITY_STEP = 90;
 
 // Every room a server makes is born here, empty, for whoever uses it to build in (see
 // @docs/geometry/room_generation.md): so every room-level parameter must be decided here.
@@ -36,20 +42,25 @@ const RoomGenerationUtil =
     generateRoom: (roomName: string, roomType: RoomType,
         ownerUserID: string = "", ownerUserName: string = ""): Room =>
     {
-        // Atmosphere is written explicitly (the documented defaults) rather than left empty, including
-        // tuned cloud values at zero opacity (see @docs/graphics/lighting.md). What the room is, is an admin's to say
-        // (see RoomDescUtil).
+        // What the room is, is an admin's to say (see RoomDescUtil).
         const room = new Room(undefined, roomName, roomType, ownerUserID, ownerUserName,
-            "", RoomPrefsUtil.getDefaultPrefsString(), "" /*roomDesc*/,
+            "", RoomPrefsUtil.encode(RoomGenerationUtil.getPrefs()), "" /*roomDesc*/,
             new VoxelGrid([], new VoxelQuadsRuntimeMemory()), new ObjectGroup([]));
         RoomGenerationUtil.generateRoomContent(room);
         return room;
+    },
+    // The settings a new room starts with, its atmosphere among them (see @docs/graphics/lighting.md). They are stored
+    // whole, so that no default changed later (see RoomPrefsUtil) repaints the room.
+    getPrefs: (): RoomPrefs =>
+    {
+        return {...RoomPrefsUtil.decode(""), skyColorIndex: NEW_ROOM_SKY_COLOR_INDEX,
+            cloudOpacityStep: NEW_ROOM_CLOUD_OPACITY_STEP};
     },
     // The open space of each of a generated room's storeys, the lower first.
     getStoreys,
 }
 
-// The upper one stops a layer short of the room's ceiling, so that both are as high.
+// The top layer is left over them as the room's ceiling, whose blocks are all there is between it and the sky.
 function getStoreys(): RoomVolume[]
 {
     const rowMax = NUM_VOXEL_ROWS - 1 - GENERATED_WALL_THICKNESS;

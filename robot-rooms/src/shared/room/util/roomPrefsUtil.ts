@@ -222,7 +222,7 @@ const RoomPrefsUtil =
             clampToWholeStep(prefs.initialJoinPriority, MAX_ROOM_INITIAL_JOIN_PRIORITY));
         return chars.join("");
     },
-    // Generated rooms store explicit defaults (see @.claude/rules/room-generation.md).
+    // The settings of a room that has stored none, written out. What a new room starts with is RoomGenerationUtil's to say.
     getDefaultPrefsString: (): string =>
     {
         return RoomPrefsUtil.encode(RoomPrefsUtil.decode(""));

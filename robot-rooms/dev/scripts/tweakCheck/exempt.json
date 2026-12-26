@@ -41,7 +41,7 @@
     "HALF_BLOCK", "GRID_STEP", "LAYER_STRIDE", "FULL_BLOCK_LAYER_MASK"
    ],
    "patterns": [
-    "^COLLISION_LAYER_\\d\\d_TO_\\d\\d$", "^COLLISION_LAYER_NULL$", "^AgentGridUtil\\.(floorLayer|ceilingLayer)$"
+    "^COLLISION_LAYER_\\d\\d_TO_\\d\\d$", "^COLLISION_LAYER_NULL$", "^AgentGridUtil\\.floorLayer$"
    ],
    "files": []
   },
@@ -148,6 +148,11 @@
    "name": "MAX_COOKIE_LENGTH",
    "dirs": ["up"],
    "why": "A browser drops, without a word, a cookie of more than about 4 KB, its name and attributes included (see SaidLinesCookieUtil)."
+  },
+  {
+   "name": "headroomOverCeiling",
+   "dirs": ["up"],
+   "why": "Over it a player's eyes get above the ceiling's blocks, onto tops that are never drawn (see PhysicsRoom): the maker's rule for a hole in the ceiling."
   }
  ]
 }

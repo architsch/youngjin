@@ -255,7 +255,7 @@ const QUAD_FACES: {[face: string]: {axis: "x" | "y" | "z", orientation: "-" | "+
 
 // Attachment position and facing on a cell face, from the grid's own math (matches click placement).
 // ignoreVisibility, because sets are often dressed before the wall behind goes up. A top face below the
-// lowest layer is the room's floor, and a bottom face above the highest is its ceiling.
+// lowest layer is the room's own floor; past the layers there is no other.
 function faceTransformOf(voxels: Voxel[], voxel: Voxel, face: string, collisionLayer: number)
 {
     const side = QUAD_FACES[face];
@@ -265,12 +265,11 @@ function faceTransformOf(voxels: Voxel[], voxel: Voxel, face: string, collisionL
             `${Object.keys(QUAD_FACES).join(", ")} — the side of the cell the object is attached to.`);
     }
 
-    const beyondLayers = collisionLayer < COLLISION_LAYER_MIN || collisionLayer > COLLISION_LAYER_MAX;
-    const quadIndex = (side.axis == "y" && beyondLayers)
-        ? ((side.orientation == "+")
-            ? VoxelQueryUtil.getFloorVoxelQuadIndex(voxel.row, voxel.col)
-            : VoxelQueryUtil.getCeilingVoxelQuadIndex(voxel.row, voxel.col))
-        : VoxelQueryUtil.getVoxelQuadIndex(voxel.row, voxel.col, side.axis, side.orientation, collisionLayer);
+    const isInLayers = collisionLayer >= COLLISION_LAYER_MIN && collisionLayer <= COLLISION_LAYER_MAX;
+    const isRoomFloor = collisionLayer < COLLISION_LAYER_MIN && face == "+y";
+    const quadIndex = isInLayers
+        ? VoxelQueryUtil.getVoxelQuadIndex(voxel.row, voxel.col, side.axis, side.orientation, collisionLayer)
+        : isRoomFloor ? VoxelQueryUtil.getFloorVoxelQuadIndex(voxel.row, voxel.col) : -1;
     if (quadIndex < 0)
         throw new Error(`Cell [row ${voxel.row}, col ${voxel.col}] has no "${face}" face on layer ${collisionLayer}.`);
 
@@ -824,13 +823,14 @@ const AutomationSetupUtil =
                     return volumesShownObservable.peek();
                 },
 
-                // Resets the set to the generated floor. The player stays (the camera hangs off it).
+                // Resets the set to the room's floor under its ceiling, the highest layer, which is left as it
+                // is. The player stays (the camera hangs off it).
                 clear: async () =>
                 {
                     const room = requireSandboxRoom("Clearing the set");
                     ClientVoxelManager.removeVoxelBlocksByChunk(room, 0, 0,
                         NUM_VOXEL_ROWS, NUM_VOXEL_COLS,
-                        COLLISION_LAYER_MIN, COLLISION_LAYER_MAX, false);
+                        COLLISION_LAYER_MIN, COLLISION_LAYER_MAX - 1, false);
 
                     // (Zones go with the rest: they are volumes.)
                     const playerTypeIndex = ObjectTypeConfigMap.getIndexByType("Player");

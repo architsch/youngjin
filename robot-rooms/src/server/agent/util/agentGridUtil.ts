@@ -31,9 +31,8 @@ const HEADINGS: AgentHeading[] = ["north", "northeast", "east", "southeast", "so
 const AgentGridUtil =
 {
     sides: Object.keys(SIDE_DIRS) as AgentSide[],
-    // The room's own floor and ceiling, as the layers whose sides they are.
+    // The room's own floor, as the layer whose side it is.
     floorLayer: COLLISION_LAYER_MIN - 1,
-    ceilingLayer: COLLISION_LAYER_MAX + 1,
 
     getSideDir: (side: AgentSide): Vec3 =>
     {
@@ -65,15 +64,13 @@ const AgentGridUtil =
             layer: VoxelQueryUtil.getVoxelCollisionLayerFromWorldY(feet.y + FEET_MARGIN),
         };
     },
-    // The quad of a face; -1 where there is none (outside the grid, or a side of the room's floor or ceiling but the
-    // one facing in).
+    // The quad of a face; -1 where there is none (outside the grid, or a side of the room's own floor but the one
+    // facing in).
     getFaceQuadIndex: (face: AgentFace): number =>
     {
         const {row, column, layer, side} = face;
         if (layer == AgentGridUtil.floorLayer)
             return (side == "up") ? VoxelQueryUtil.getFloorVoxelQuadIndex(row, column) : -1;
-        if (layer == AgentGridUtil.ceilingLayer)
-            return (side == "down") ? VoxelQueryUtil.getCeilingVoxelQuadIndex(row, column) : -1;
         if (layer < COLLISION_LAYER_MIN || layer > COLLISION_LAYER_MAX)
             return -1;
         const dir = SIDE_DIRS[side];

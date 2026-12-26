@@ -12,11 +12,11 @@ Single-player rooms are not generated. Each is authored by hand and shipped as a
 - `RoomVolumeUtil` removes a volume's blocks first and finishes the surfaces afterwards, based on what is still solid, in the textures of a `RoomPalette`.
 
 ## What a generated room comes with
-- **Two open storeys** inside the boundary wall, with the slab between them left solid (see [voxel_grid.md](voxel_grid.md)). The top layer is never carved.
+- **Two open storeys** inside the boundary wall, with the slab between them left solid (see [voxel_grid.md](voxel_grid.md)). The top layer is never carved: its blocks are the ceiling, all there is between the room and the sky.
 - A boundary wall several voxels thick (`GENERATED_WALL_THICKNESS`): deep enough to hide whoever arrives behind a door on it, and as wide as a texture tile.
 - **One texture of the default pack** on every surface, since how a room looks is its builders' to choose.
 - Exactly one object, the **entrance door**: on a boundary wall, pointing at the hubs, and hung after carving (see [room_entrance.md](room_entrance.md)). A room without one could not be left.
-- Default atmosphere, no lamps and no restricted zones, each being a judgement about one room (see [lighting.md](../graphics/lighting.md#what-generated-rooms-come-with), [restricted_zone.md](../gameplay/restricted_zone.md)).
+- Neutral light under a blue sky with some clouds, no lamps and no restricted zones, each being a judgement about one room (see [lighting.md](../graphics/lighting.md#what-generated-rooms-come-with), [restricted_zone.md](../gameplay/restricted_zone.md)).
 - No description, which is an admin's to write (see [my_room.md](../networking/my_room.md#room-settings)): nothing a generator knows tells what a room is for, so none is born a guest room, an apartment room or the Main Hub.
 - Nothing is drawn at random, so every generated room is the same room.
 
@@ -35,5 +35,5 @@ Single-player rooms are not generated. Each is authored by hand and shipped as a
 - **The plaza stays open**: nothing as solid as a block stands on its floor but the flights of steps at its sides and the centrepiece, so little stands between those in it, and the helpers and the room's pets are put there. Pictures and props are thickest there too, for the pets to react to.
 - Each space is carved in the next palette of the room's texture pack, and stacks of blocks stand on the rooms' floors where they leave a way round.
 - **Contents**: `ProceduralRoomObjectMap` says of every type of object that a room comes without it, and why, or how many it comes with and what adds one (`ProceduralRoomObjectUtil`). Each goes where a person's adding it would put it, by the game's own rules (`ProceduralRoomPlacementUtil`), the first of every type before more of any. A new or changed type changes with its entry in the same change (see [.claude/rules/procedural-rooms.md](../../../.claude/rules/procedural-rooms.md)).
-- **Room-level parameters**: a texture pack drawn among those with palettes; the default atmosphere but for a stronger ambient light, most of so wide a room being out of a head lamp's reach (its lamps, plain ones but for a few, do the rest); no description, as a generated room's.
+- **Room-level parameters**: a texture pack drawn among those with palettes; a generated room's atmosphere but for a stronger ambient light, most of so wide a room being out of a head lamp's reach (its lamps, plain ones but for a few, do the rest); no description, as a generated room's.
 - Left unfurnished, it holds its entrance door alone.

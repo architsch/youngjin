@@ -9,7 +9,7 @@ import ObjectTransform from "../../object/types/objectTransform";
 import ObjectAttachmentUtil from "../../object/util/objectAttachmentUtil";
 import ObjectScaleUtil from "../../object/util/objectScaleUtil";
 import ObjectUpdateUtil from "../../object/util/objectUpdateUtil";
-import { COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, COLLISION_LAYER_NULL, DIR_VEC_BY_NAME,
+import { COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MIN, COLLISION_LAYER_NULL, DIR_VEC_BY_NAME,
     VOXEL_CELL_SIZE } from "../../system/sharedConstants";
 import User from "../../user/types/user";
 import { UserTypeEnumMap } from "../../user/types/userType";
@@ -249,12 +249,12 @@ function pushFace(build: ProceduralRoomBuild, faces: ProceduralRoomFace[], row: 
     });
 }
 
-// A layer past the room's own is its floor or its ceiling (see COLLISION_LAYER_NULL).
+// The layer under the room's own is its floor (see COLLISION_LAYER_NULL).
 function getQuadIndex(row: number, col: number, facingAxis: "x" | "y" | "z", orientation: "-" | "+",
     layer: number): number
 {
     return VoxelQueryUtil.getVoxelQuadIndex(row, col, facingAxis, orientation,
-        (layer < COLLISION_LAYER_MIN || layer > COLLISION_LAYER_MAX) ? COLLISION_LAYER_NULL : layer);
+        (layer < COLLISION_LAYER_MIN) ? COLLISION_LAYER_NULL : layer);
 }
 
 function isKeptClear(build: ProceduralRoomBuild, face: ProceduralRoomFace, layer: number): boolean

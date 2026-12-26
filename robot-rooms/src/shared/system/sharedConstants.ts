@@ -169,10 +169,10 @@ export const COLLISION_LAYER_60_TO_65 = 12; // y = [6.0, 6.5]
 export const COLLISION_LAYER_65_TO_70 = 13; // y = [6.5, 7.0]
 export const COLLISION_LAYER_70_TO_75 = 14; // y = [7.0, 7.5]
 export const COLLISION_LAYER_75_TO_80 = 15; // y = [7.5, 8.0]
-export const COLLISION_LAYER_NULL = 16;
+export const COLLISION_LAYER_NULL = 16; // where the quads outside the layers are kept: the room's own floor
 
 export const COLLISION_LAYER_MIN = COLLISION_LAYER_00_TO_05;
-export const COLLISION_LAYER_MAX = COLLISION_LAYER_75_TO_80;
+export const COLLISION_LAYER_MAX = COLLISION_LAYER_75_TO_80; // Its blocks are the room's ceiling, with only the sky over them.
 
 export const NUM_COLLISION_LAYERS_PER_STOREY = 7;
 
@@ -358,7 +358,7 @@ export const NUM_VOXEL_BLOCKS = NUM_VOXEL_ROWS * NUM_VOXEL_COLS * NUM_COLLISION_
 
 export const NUM_VOXEL_QUADS_PER_COLLISION_LAYER = 6; // corresponding to 6 sides of a 3D box: [-y, +y, -x, +x, -z, +z]
 export const NUM_VOXEL_QUADS_PER_VOXEL =
-    (NUM_VOXEL_QUADS_PER_COLLISION_LAYER * NUM_COLLISION_LAYERS) + 2; // 2 is for the floor and ceiling quads, which sit outside of the collision layers (They belong to "COLLISION_LAYER_NULL").
+    (NUM_VOXEL_QUADS_PER_COLLISION_LAYER * NUM_COLLISION_LAYERS) + 2; // 2 is for the floor quad, which sits outside of the collision layers (It belongs to "COLLISION_LAYER_NULL"), and a spare one before it, by which even indices go on facing "-" and odd ones "+".
 
 // Quads per room; bounds quadIndex. The signal field carrying quadIndex must hold this range (an overflow
 // would silently clamp onto the wrong quad); tests assert it.
@@ -367,15 +367,15 @@ export const NUM_VOXEL_QUADS_PER_ROOM = NUM_VOXEL_QUADS_PER_VOXEL * NUM_VOXEL_RO
 // Worst-case encoded grid size (a fully solid room), for sizing the encoding buffer (see EncodingUtil).
 export const MAX_ENCODED_VOXEL_GRID_BYTES = 1 /* format version */ +
     NUM_VOXEL_ROWS * NUM_VOXEL_COLS *
-        (2 /* floor and ceiling quads */ + 2 /* collision layer mask */ +
+        (2 /* spare byte and floor quad */ + 2 /* collision layer mask */ +
             NUM_VOXEL_QUADS_PER_COLLISION_LAYER * NUM_COLLISION_LAYERS);
 
 // Upper bound on simultaneously visible quads (the voxel mesh's size; see VoxelQuadInstanceUtil): one per
-// solid/open boundary, so no room layout can exceed it.
+// solid/open boundary, from the room's floor up to the sky, so no room layout can exceed it.
 export const MAX_VISIBLE_VOXEL_QUADS_PER_ROOM =
-    (NUM_COLLISION_LAYERS + 1) * NUM_VOXEL_ROWS * NUM_VOXEL_COLS +
+    NUM_COLLISION_LAYERS * NUM_VOXEL_ROWS * NUM_VOXEL_COLS +
     (NUM_VOXEL_COLS - 1) * NUM_VOXEL_ROWS * NUM_COLLISION_LAYERS +
-    (NUM_VOXEL_ROWS - 1) * NUM_VOXEL_COLS * NUM_COLLISION_LAYERS; // 198656
+    (NUM_VOXEL_ROWS - 1) * NUM_VOXEL_COLS * NUM_COLLISION_LAYERS; // 194560
 
 // Room Population
 

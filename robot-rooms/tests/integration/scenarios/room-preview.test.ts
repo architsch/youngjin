@@ -26,12 +26,12 @@ import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
 import VoxelUpdateUtil from "../../../src/shared/voxel/util/voxelUpdateUtil";
 import { readSinglePlayerRoomFileBytes } from "../helpers/roomContent";
 
-// The levels a generated room is shown as (see RoomPreviewUtil).
+// The levels a generated room is shown as, its ceiling left out (see RoomPreviewUtil).
 const STOREYS = [
     {layerMin: COLLISION_LAYER_MIN - 1, layerMax: STOREY_FLOOR_COLLISION_LAYER - 1},
-    {layerMin: STOREY_FLOOR_COLLISION_LAYER, layerMax: COLLISION_LAYER_MAX + 1},
+    {layerMin: STOREY_FLOOR_COLLISION_LAYER, layerMax: COLLISION_LAYER_MAX - 1},
 ];
-const WHOLE_ROOM = [{layerMin: COLLISION_LAYER_MIN - 1, layerMax: COLLISION_LAYER_MAX + 1}];
+const WHOLE_ROOM = [{layerMin: COLLISION_LAYER_MIN - 1, layerMax: COLLISION_LAYER_MAX - 1}];
 
 function generateGrid(): VoxelGrid
 {

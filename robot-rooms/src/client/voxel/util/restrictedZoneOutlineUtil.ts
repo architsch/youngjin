@@ -47,8 +47,8 @@ const RestrictedZoneOutlineUtil =
         if (blocksOfZones.length == 0)
             return 0;
 
-        // The room's own floor and ceiling count as the faces of the solid past the layers, which a zone
-        // reaching that far covers (see RestrictedZoneUtil).
+        // The room's own floor counts as the face of the solid under the layers, which a zone reaching that
+        // far covers (see RestrictedZoneUtil).
         const row = VoxelQueryUtil.getVoxelRowFromQuadIndex(quadIndex);
         const col = VoxelQueryUtil.getVoxelColFromQuadIndex(quadIndex);
         const collisionLayer = VoxelQueryUtil.getVoxelBlockCollisionLayerFromQuadIndex(quadIndex);

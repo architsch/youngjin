@@ -12,8 +12,7 @@ import PhysicsColliderStateUtil from "../../physics/util/physicsColliderStateUti
 import Room from "../../room/types/room";
 import RoomVolume from "../../room/types/roomVolume";
 import RoomValidationUtil from "../../room/util/roomValidationUtil";
-import { COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, MAX_ROOM_Y,
-    ZONE_USER_NAME_FOR_NOBODY } from "../../system/sharedConstants";
+import { COLLISION_LAYER_MIN, ZONE_USER_NAME_FOR_NOBODY } from "../../system/sharedConstants";
 import { restrictedZonesChangedObservable } from "../../system/sharedObservables";
 import User from "../../user/types/user";
 import VoxelQueryUtil from "./voxelQueryUtil";
@@ -173,28 +172,26 @@ function isKeptFor(zone: AddObjectSignal, user: User): boolean
     return zoneUserName != ZONE_USER_NAME_FOR_NOBODY && zoneUserName == user.userName;
 }
 
-// The blocks a zone covers: its volume's, and with them the room's own floor or ceiling where it reaches the
-// bottom or the top of the room, which are faces of the solid just past the layers (see
+// The blocks a zone covers: its volume's, and with them the room's own floor where it reaches the bottom of the
+// room, which is a face of the solid just under the layers (see
 // VoxelQueryUtil.getVoxelBlockCollisionLayerFromQuadIndex).
 function getBlocks(zone: AddObjectSignal): RoomVolume
 {
     const blocks = VolumeObjectTypeConfig.util.getRoomVolume(zone.transform);
     if (blocks.collisionLayerMin <= COLLISION_LAYER_MIN)
         blocks.collisionLayerMin = COLLISION_LAYER_MIN - 1;
-    if (blocks.collisionLayerMax >= COLLISION_LAYER_MAX)
-        blocks.collisionLayerMax = COLLISION_LAYER_MAX + 1;
     return blocks;
 }
 
 // A zone's box for the overlap tests, which are strict (a point on a face is outside). It is drawn in from the
 // zone's sides, so the faces it ends at stay paintable, and the objects on them editable (an attached collider
-// is thinner than the inset; see PhysicsColliderStateUtil): but out past the room's floor or ceiling where the
-// zone reaches one, whose tiles there are the zone's.
+// is thinner than the inset; see PhysicsColliderStateUtil): but out past the room's floor where the zone reaches
+// it, whose tiles there are the zone's.
 function getTestBox(zone: AddObjectSignal): AABB3
 {
     const {min, max} = VolumeObjectTypeConfig.util.getBox(zone.transform);
     const minY = (min.y <= 0) ? -EDGE_MARGIN : min.y + EDGE_MARGIN;
-    const maxY = (max.y >= MAX_ROOM_Y) ? MAX_ROOM_Y + EDGE_MARGIN : max.y - EDGE_MARGIN;
+    const maxY = max.y - EDGE_MARGIN;
     return {
         center: {x: 0.5 * (min.x + max.x), y: 0.5 * (minY + maxY), z: 0.5 * (min.z + max.z)},
         halfSize: {

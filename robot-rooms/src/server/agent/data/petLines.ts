@@ -45,7 +45,7 @@ const TALKS: PetLine[][] = [
     [plain("What do humans eat?"), plain("Food. Not batteries."), sorry("Poor humans.")],
     [happy("Let's be friends forever!"), plain("Or until our batteries run out."), happy("Then we charge up and go on!")],
     [plain("Have you met a fan?"), sorry("Yes. It blew me away."), happy("Ha! Really far?")],
-    [plain("Is it day or night?"), plain("I can't see the sky in here."), happy("Then it is always now.")],
+    [plain("Is it day or night?"), plain("I never know, in here."), happy("Then it is always now.")],
     [happy("I found a nice corner."), plain("Is it a good corner?"), happy("The best. A perfect right angle.")],
     [plain("Why is the floor so flat?"), plain("So we can roll."), happy("Good floor. Thank you, floor.")],
     [plain("Want to hear a joke?"), happy("Why did the robot cross the room?"), plain("Why?"), happy("Its owner called it!")],

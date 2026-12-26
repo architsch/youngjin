@@ -48,8 +48,8 @@ const roomFlights = new WeakMap<RoomRuntimeMemory, Map<string, CannonBallFlight>
 // Cannon balls, which cannons fire (see CannonUtil) and the server flies in multiplayer rooms while anyone is there
 // (see CannonBallMotionUtil): each straight on until it strikes something, or is far out of the room, where it is
 // taken away without a word. Whatever it strikes it bounces off, the faster for it, with two exceptions. On a body (a
-// player or a pet) it bursts. On a voxel block, with whatever hangs flat on it, or the room's own floor or ceiling, it
-// bursts once it has bounced off as many of those in a row as it may, and leaves a dollar bill. A burst breaks nothing:
+// player or a pet) it bursts. On a voxel block, with whatever hangs flat on it, or the room's own floor, it bursts
+// once it has bounced off as many of those in a row as it may, and leaves a dollar bill. A burst breaks nothing:
 // the bodies its blast reaches are thrown, each by whoever moves it (see CannonBlastUtil), and the balls it reaches
 // bounce off it. Browsers fly each ball by themselves from what they are told of it: as it is fired, whenever something
 // turns it, and that it burst, just before it goes. A room's saves keep its balls as they fly (see

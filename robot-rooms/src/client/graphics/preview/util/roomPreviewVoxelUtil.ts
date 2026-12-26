@@ -119,7 +119,7 @@ const RoomPreviewVoxelUtil =
             for (let col = 0; col < NUM_VOXEL_COLS; ++col)
             {
                 const solid = getSolidLayers(voxels, row, col);
-                // (Over the top layer is solid, as outside the grid is.)
+                // (Nothing draws the tops of the highest layer's blocks.)
                 const shownAlongY = solid & ~((solid >> 1) | (1 << COLLISION_LAYER_MAX));
                 const shownAlongX = solid & ~getSolidLayers(voxels, row, col + colStep);
                 const shownAlongZ = solid & ~getSolidLayers(voxels, row + rowStep, col);
@@ -185,7 +185,7 @@ const RoomPreviewVoxelUtil =
                     }
                     capped &= solid & levelLayers;
 
-                    // Where that stops with more of the column over it, which may be the solid over the room.
+                    // Where that stops with more of the column over it, or at the room's top.
                     const tops = capped & ~(capped >> 1) & ((solid >> 1) | (1 << COLLISION_LAYER_MAX));
                     for (let layer = lowestLayer; layer <= highestLayer; ++layer)
                     {

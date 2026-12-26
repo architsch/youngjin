@@ -27,8 +27,8 @@ An attached object (a canvas, a prop, a [door](door_design.md), a lamp, a fan, a
 
 Checked at the object's own size, not its type's (see [object_update.md](../networking/object_update.md)). A placement is valid when:
 - its type allows the facing;
-- the whole footprint lies inside the room. Its face may lie on the room's floor or ceiling, but nothing may reach past them;
-- every block right **behind** the footprint is there (the object is supported), one block deep for every type. Past the layer range lie the room's own floor and ceiling, which count as solid;
+- the whole footprint lies inside the room. Its face may lie on the room's own floor, but nothing may reach past that or the room's other bounds;
+- every block right **behind** the footprint is there (the object is supported), one block deep for every type. Under the layer range lies the room's own floor, which counts as solid; over it is nothing to rest on;
 - at least one cell layer **in front** of it is open (the object is not buried). A type that stands out needs every block its body reaches open instead;
 - it does not overlap another attached object.
 

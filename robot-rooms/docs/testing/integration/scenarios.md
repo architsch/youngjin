@@ -75,7 +75,7 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `chat-scene.test.ts` | what a helper or a pet is told is around it (see [ai_chat.md](../../gameplay/ai_chat.md#what-is-around-it)), and the words it is told in |
 | `pet-task.test.ts` | what a pet's own answer sets it about (see [ai_chat.md](../../gameplay/ai_chat.md#tasks)) |
 | `pet-driver.test.ts` | the user's own pets as their browser plays them, told by the server of a talk, and of what is done to the room's blocks |
-| `physics-voxel.test.ts` | the physics voxels objects are kept in, answering as a scan of all the room's objects would |
+| `physics-voxel.test.ts` | the physics voxels objects are kept in, answering as a scan of all the room's objects would; how far up a room lets a player |
 | `room-generation.test.ts` | every generated room, Hub or Regular: storeys, boundary, entrance door, defaults, the same room every time |
 | `procedural-room.test.ts` | a room made at random (see [room_generation.md](../../geometry/room_generation.md#procedural-rooms)): its table saying every type of object, what a room from any seed holds, its open plaza with its centrepiece and the balconies over it, every floor walked to, the same room from the same seed |
 | `test-env.test.ts` | a dev server's test room (see [local_dev.md](../../devOps/local_dev.md#test-room)): made as the server starts or left out, what whoever comes in finds, built anew by its cheat code, and the fake players |

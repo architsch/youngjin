@@ -23,9 +23,9 @@ An object anyone buys and sets down, which the server then plays: it fires balls
 
 ## The ball
 - A non-persistent object only the server adds, moves or removes (`CannonBallUtil`), under the same key (`CannonBallStateUtil`): where it is, how it moves, how many times it has bounced, and off how many blocks in a row, or that it burst and whom it threw. A room's saves keep it as it flies, like a bill.
-- **Flight**: straight and weightless, turned a little by a fan's stream, as a sphere swept through the room (`PhysicsSphereUtil`). The room's sides stop nothing: a ball goes out through a gap, and is taken away silently far outside.
+- **Flight**: straight and weightless, turned a little by a fan's stream, as a sphere swept through the room (`PhysicsSphereUtil`). The room's sides and its top stop nothing: a ball goes out through a gap in a wall or a hole in the ceiling, and is taken away silently far outside.
 - **What it strikes** decides what becomes of it, with the count it carries of the blocks it has bounced off in a row (`CannonBallState.voxelBouncesInARow`), none as it is fired:
-  - **A block**, or the room's own floor or ceiling: it bounces and counts one more, until the count is at its most (`CANNON_BALL_VOXEL_BOUNCES_IN_A_ROW`): then it bursts and leaves a bill (see [inventory.md](inventory.md)). What else hangs on a block (a picture, a lamp, a fan, a label, a door) stops no ball: the block behind it does.
+  - **A block**, or the room's own floor: it bounces and counts one more, until the count is at its most (`CANNON_BALL_VOXEL_BOUNCES_IN_A_ROW`): then it bursts and leaves a bill (see [inventory.md](inventory.md)). What else hangs on a block (a picture, a lamp, a fan, a label, a door) stops no ball: the block behind it does.
   - **An object spheres bounce off** (`ColliderConfig.bouncesSpheres`: a mirror, an NPC, a cannon, a cannon's or a pet's scrap) or **another ball**: it bounces, and the count starts over.
   - **A body** (a player, a pet): it bursts, and leaves no bill.
 - **Bouncing**:

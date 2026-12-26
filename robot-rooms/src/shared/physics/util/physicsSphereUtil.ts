@@ -43,7 +43,7 @@ const PhysicsSphereUtil =
     },
     // The first thing a sphere strikes as its middle goes from one place to another, if anything: a body, another
     // sphere, an object that stops bodies, unless the sphere sets off from inside that one, or, if the sphere is closing
-    // on it, a voxel block, the room's own floor or ceiling, or any other object spheres bounce off. The room's sides,
+    // on it, a voxel block, the room's own floor, or any other object spheres bounce off. The room's sides and top,
     // beyond its blocks, stop nothing. A radius of zero casts a ray.
     cast: (physicsRoom: PhysicsRoom, from: Vec3, to: Vec3, radius: number,
         ignoredObjectIds: ReadonlySet<string>): PhysicsSphereHit | undefined =>
@@ -68,8 +68,7 @@ const PhysicsSphereUtil =
         forEachBlockIn(physicsRoom, swept, (row, col, collisionLayer) => considerIfClosing(
             Geometry3DUtil.castSphereAgainstAABB(from, to, radius, VoxelQueryUtil.getVoxelBlockBox(row, col, collisionLayer)),
             {row, col, collisionLayer}));
-        for (const bound of physicsRoom.floorAndCeiling)
-            considerIfClosing(Geometry3DUtil.castSphereAgainstAABB(from, to, radius, bound.hitbox));
+        considerIfClosing(Geometry3DUtil.castSphereAgainstAABB(from, to, radius, physicsRoom.floor.hitbox));
         for (const object of getObjectsIn(physicsRoom, swept, ignoredObjectIds))
         {
             const {hitbox, colliderConfig} = object.colliderState;

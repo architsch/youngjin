@@ -15,6 +15,8 @@ export interface GeneratedRoomContent
 {
     // Must go on the Firestore row: a mismatched texturePackPath renders with the wrong atlas.
     texturePackPath: string;
+    prefs: string;
+    roomDesc: string;
     roomName: string;
     roomType: RoomType;
 
@@ -42,6 +44,8 @@ export function generateRoomContent(roomName: string, roomType: RoomType,
 
     return {
         texturePackPath: room.texturePackPath,
+        prefs: room.prefs,
+        roomDesc: room.roomDesc,
         roomName: room.roomName,
         roomType: room.roomType,
         content,

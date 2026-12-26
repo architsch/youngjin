@@ -40,8 +40,7 @@ export default class Voxel extends EncodableData
         const quads = this.quadsMem.quads;
         const startIndex = VoxelQueryUtil.getFirstVoxelQuadIndexInVoxel(this.row, this.col);
 
-        bufferState.view[bufferState.byteIndex++] =
-            quads[startIndex + NUM_VOXEL_QUADS_PER_VOXEL - 2]; // Ceiling Byte (= second last quad of the voxel)
+        bufferState.view[bufferState.byteIndex++] = 0; // Spare Byte (= second last quad of the voxel)
         bufferState.view[bufferState.byteIndex++] =
             quads[startIndex + NUM_VOXEL_QUADS_PER_VOXEL - 1]; // Floor Byte (= last quad of the voxel)
 
@@ -77,8 +76,9 @@ export default class Voxel extends EncodableData
         const startIndex = VoxelQueryUtil.getFirstVoxelQuadIndexInVoxel(temp_row, temp_col);
 
         // (The spare bit of a quad's byte is dropped wherever one is read, so quad memory holds texture indices alone.)
+        // The spare byte is read for the older versions that put it to use (see VoxelGridVersionMigration).
         quads[startIndex + NUM_VOXEL_QUADS_PER_VOXEL - 2] =
-            bufferState.view[bufferState.byteIndex++] & 0b01111111; // Ceiling Byte (= second last quad of the voxel)
+            bufferState.view[bufferState.byteIndex++] & 0b01111111; // Spare Byte (= second last quad of the voxel)
         quads[startIndex + NUM_VOXEL_QUADS_PER_VOXEL - 1] =
             bufferState.view[bufferState.byteIndex++] & 0b01111111; // Floor Byte (= last quad of the voxel)
 
@@ -112,7 +112,7 @@ export default class Voxel extends EncodableData
             const orientation = VoxelQueryUtil.getVoxelQuadOrientationFromQuadIndex(quadIndex);
             const collisionLayer = VoxelQueryUtil.getVoxelQuadCollisionLayerFromQuadIndex(quadIndex);
             const textureIndex = quads[quadIndex] & 0b01111111;
-            // The quads that get encoded: those of a layer holding a block, and the floor and ceiling quads.
+            // The quads that get encoded: those of a layer holding a block, and the floor quad with the spare one.
             if (VoxelQueryUtil.isVoxelBlockPresent(this, collisionLayer))
                 quadStrs.push(`${orientation}${facingAxis} at ${collisionLayer} (texture ${textureIndex})`);
         }
@@ -124,10 +124,10 @@ export default class Voxel extends EncodableData
 // Each Voxel's Binary-Encoded Format:
 //------------------------------------------------------------------------------
 //
-// Layout: [Ceiling Byte][Floor Byte][BlockLayerMask Bytes][6-Byte CollisionLayer Content][6-Byte CollisionLayer Content]...
+// Layout: [Spare Byte][Floor Byte][BlockLayerMask Bytes][6-Byte CollisionLayer Content][6-Byte CollisionLayer Content]...
 //
-// [Ceiling Byte]:
-//     8 bits for the ceiling's (-y) facing quad
+// [Spare Byte]:
+//     8 bits which are unused (always 0)
 //
 // [Floor Byte]:
 //     8 bits for the floor's (+y) facing quad

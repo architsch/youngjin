@@ -49,7 +49,7 @@ Rebuild requests (a lamp changed, block work edited) are batched and handled onc
 - A room with no lamps keeps exactly the color its owner picked, and one with no lamps at all skips the sample on a whole-frame branch.
 - **Lit particles** (a fan's wind) take the lamps' light as the fog does, by the same saturating measure, per vertex, and skip it the same way: in display space, the lamps' hue rides on top of the particle's own color. The sum is then scaled back under white by its brightest channel, so a pale particle still takes on the hue instead of clipping white.
 - The **sky** is read by **view direction**. It is a full-screen quad drawn **last** among opaque objects, depth-tested at the far plane, so pixels already covered by walls are skipped. It writes no depth.
-- **No seam at the room's edge**: the sky is fogged by the room's air along the view ray, measured as view depth up to the room's walls and clamped to the far plane, thinned by the smoke where the ray exits the room, and tinted by the lamp light at that exit point — the far end of its stretch, as a surface's fog is tinted at its own. So a doorway shows the same fog as the wall beside it.
+- **No seam at the room's edge**: the sky is fogged by the room's air along the view ray, measured as view depth up to the room's walls, or its top for a ray going up, and clamped to the far plane, thinned by the smoke where the ray exits the room, and tinted by the lamp light at that exit point — the far end of its stretch, as a surface's fog is tinted at its own. So a gap in a wall shows the same fog as the wall beside it, and a hole in the ceiling the same as the ceiling round it.
 - **Clouds**: a domain-warped noise field cut at a threshold. The cut width (softness) never drops below one pixel's change. Clouds fade out below the horizon.
 - **Ground**: drawn only by the sky, as ridged noise on a plane under the eye. It fades into the air toward the horizon and is fully air at the horizon itself, which avoids a seam. Solidity slows that fade without stopping it. The visible distance is fixed.
 - **Speeds** accumulate into running offsets wrapped at the noise period. Computing offsets from time × speed would make the field jump whenever the speed changes.
@@ -67,11 +67,12 @@ Rebuild requests (a lamp changed, block work edited) are batched and handled onc
 - Any type with a `LightSource` lights the field, with the light its config reads from the object. A **rent kiosk** does, at a strength and a range nobody sets, in the color it glows in (see [home.md](../gameplay/home.md#on-screen)).
 
 ## What generated rooms come with
-Generation writes every setting explicitly (see [room_generation.md](../geometry/room_generation.md)). It places no lamps, and it chooses neutral values because lighting is a per-room judgement:
+Generation writes every setting explicitly (see [room_generation.md](../geometry/room_generation.md)). It places no lamps, and its light is neutral because lighting is a per-room judgement:
 - white ambient, head lamp at its default, and fog beyond the far plane;
-- clouds at zero opacity, with their other values set to tuned defaults;
+- a pastel blue sky with some white clouds, seen once the ceiling or a wall is broken open;
 - smoke on (invisible until the owner pulls the fog in);
-- a black sky;
 - ground as two near-blacks, because a room with no ground would float in a void.
+
+A room that stored no setting is read with `RoomPrefsUtil`'s defaults instead (a black sky, no clouds). They stay as they are, since a new default would repaint every such room: what new rooms start with is changed in `RoomGenerationUtil`.
 
 Since generated rooms store the default speed steps, those steps are fixed points on their curves. Each speed's maximum is therefore derived from its default rather than chosen.

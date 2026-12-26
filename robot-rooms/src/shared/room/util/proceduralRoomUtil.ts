@@ -15,6 +15,7 @@ import { RoomType } from "../types/roomType";
 import RoomVolume from "../types/roomVolume";
 import ProceduralRoomAreaUtil from "./proceduralRoomAreaUtil";
 import ProceduralRoomLayoutUtil from "./proceduralRoomLayoutUtil";
+import RoomGenerationUtil from "./roomGenerationUtil";
 import RoomPrefsUtil from "./roomPrefsUtil";
 import RoomVolumeUtil from "./roomVolumeUtil";
 
@@ -29,8 +30,8 @@ const NUM_STAIRCASES = 2;
 const CENTERPIECE_SPAN = 4;
 const BLOCK_STACK_CHANCE = 0.2;
 const MAX_BLOCK_STACK_HEIGHT = 3;
-// How many steps over the default its ambient light is (see RoomPrefsUtil): most of a room this wide is far from the
-// lamp each person carries.
+// How many steps over any new room's its ambient light is (see RoomGenerationUtil): most of a room this wide is far
+// from the lamp each person carries.
 const AMBIENT_EXTRA_STEPS = 27;
 
 // Rooms made at random from a seed (see @docs/geometry/room_generation.md): an open plaza with a centrepiece, and
@@ -64,12 +65,12 @@ const ProceduralRoomUtil =
         if (params.furnished)
             furnish(build);
     },
-    // A new room; the DB assigns its ID. Its atmosphere is the default one but for a brighter ambient light, and what
+    // A new room; the DB assigns its ID. Its atmosphere is any new room's but for a brighter ambient light, and what
     // it is, is for whoever makes it to say (see RoomGenerationUtil).
     generateRoom: (roomName: string, roomType: RoomType, params: ProceduralRoomParams,
         ownerUserID: string = "", ownerUserName: string = ""): Room =>
     {
-        const prefs = RoomPrefsUtil.decode("");
+        const prefs = RoomGenerationUtil.getPrefs();
         const room = new Room(undefined, roomName, roomType, ownerUserID, ownerUserName, "",
             RoomPrefsUtil.encode({...prefs, ambientIntensityStep: prefs.ambientIntensityStep + AMBIENT_EXTRA_STEPS}),
             "" /*roomDesc*/, new VoxelGrid([], new VoxelQuadsRuntimeMemory()), new ObjectGroup([]));

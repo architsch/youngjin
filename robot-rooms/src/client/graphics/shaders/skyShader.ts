@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { ATMOSPHERE_FOG_TINT_PARS_GLSL, ATMOSPHERE_GROUND_PARS_GLSL, ATMOSPHERE_PARS_GLSL,
     ATMOSPHERE_SMOKE_PARS_GLSL } from "./atmosphereGLSL";
 import ValueNoiseTextureUtil from "../util/valueNoiseTextureUtil";
-import { MAX_ROOM_X, MAX_ROOM_Z } from "../../../shared/system/sharedConstants";
+import { MAX_ROOM_X, MAX_ROOM_Y, MAX_ROOM_Z } from "../../../shared/system/sharedConstants";
 
 // Paints every uncovered pixel: sky color, clouds and land, then the room's fog over them (see
 // atmosphereGLSL). A full-screen clip-space quad (drawn last; see AtmosphereMaterialUtil), installed
@@ -28,11 +28,13 @@ const FRAGMENT_PARS_GLSL = `
     ${ATMOSPHERE_SMOKE_PARS_GLSL}
     ${ATMOSPHERE_FOG_TINT_PARS_GLSL}
 
-    // Room footprint on XZ, starting at the origin (see VoxelQueryUtil).
+    // Room footprint on XZ, starting at the origin (see VoxelQueryUtil), and how high its blocks reach.
     const vec2 SKY_ROOM_SIZE = vec2(${MAX_ROOM_X.toFixed(1)}, ${MAX_ROOM_Z.toFixed(1)});
+    const float SKY_ROOM_HEIGHT = ${MAX_ROOM_Y.toFixed(1)};
 
-    // View depth at which a ray (scaled to one unit of view depth) exits the room through the nearest
-    // boundary wall. Clamped to [0, far plane].
+    // View depth at which a ray (scaled to one unit of view depth) exits the room: through the nearest
+    // boundary wall or, going up, through its top. Seen from over the room, that is as far as from the same
+    // way under its top, so that no edge shows along the horizon. Clamped to [0, far plane].
     float skyRoomExitDepth(vec3 origin, vec3 ray)
     {
         vec2 heading = step(0.0, ray.xz);
@@ -40,7 +42,10 @@ const FRAGMENT_PARS_GLSL = `
         // Avoids division by zero for rays parallel to a wall.
         vec2 closing = mix(vec2(-1.0), vec2(1.0), heading) * max(abs(ray.xz), vec2(1e-5));
         vec2 exitDepth = (wall - origin.xz) / closing;
-        return clamp(min(exitDepth.x, exitDepth.y), 0.0, skyFarDepth);
+        float depth = min(exitDepth.x, exitDepth.y);
+        if (ray.y > 0.0)
+            depth = min(depth, abs(SKY_ROOM_HEIGHT - origin.y) / max(ray.y, 1e-5));
+        return clamp(depth, 0.0, skyFarDepth);
     }
 `;
 

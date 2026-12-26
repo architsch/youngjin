@@ -9,8 +9,8 @@ import VoxelQueryUtil from "../../../shared/voxel/util/voxelQueryUtil";
 import { cameraModeObservable, gameModeObservable, manualSelectionObservable, objectSelectionObservable,
     orbitCameraAnglesObservable, orbitCameraTargetOverrideObservable,
     voxelQuadSelectionObservable } from "../../system/clientObservables";
-import { COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, MAX_ROOM_Y,
-    NEAR_EPSILON, VOXEL_CELL_SIZE } from "../../../shared/system/sharedConstants";
+import { COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, NEAR_EPSILON,
+    VOXEL_CELL_SIZE } from "../../../shared/system/sharedConstants";
 import ObjectSelection from "../types/gizmo/objectSelection";
 import VoxelQuadSelection from "../types/gizmo/voxelQuadSelection";
 import ObjectTypeConfigMap from "../../../shared/object/maps/objectTypeConfigMap";
@@ -155,16 +155,15 @@ export default class WorldSpaceSelectionUtil
         syncCameraModeWithSelection(true);
     }
 
-    // What the orbit frames for a voxel quad: its block, or for the room's own floor or ceiling the flat
-    // tile, which carries no thickness of its own.
+    // What the orbit frames for a voxel quad: its block, or for the room's own floor the flat tile, which
+    // carries no thickness of its own.
     static getVoxelQuadOrbitTarget(voxel: Voxel, quadIndex: number): AABB3
     {
         const collisionLayer = VoxelQueryUtil.getVoxelQuadCollisionLayerFromQuadIndex(quadIndex);
         if (collisionLayer < COLLISION_LAYER_MIN || collisionLayer > COLLISION_LAYER_MAX)
         {
-            const orientation = VoxelQueryUtil.getVoxelQuadOrientationFromQuadIndex(quadIndex);
             return {
-                center: {x: VoxelQueryUtil.getWorldXAtVoxelColCenter(voxel.col), y: (orientation == "+") ? 0 : MAX_ROOM_Y,
+                center: {x: VoxelQueryUtil.getWorldXAtVoxelColCenter(voxel.col), y: 0,
                     z: VoxelQueryUtil.getWorldZAtVoxelRowCenter(voxel.row)},
                 halfSize: {x: 0.5 * VOXEL_CELL_SIZE, y: 0, z: 0.5 * VOXEL_CELL_SIZE},
             };

@@ -21,8 +21,8 @@ import VoxelQuadInstanceUtil from "../../../../voxel/util/voxelQuadInstanceUtil"
 import PhysicsColliderStateUtil from "../../../../../shared/physics/util/physicsColliderStateUtil";
 import ObjectAttachmentUtil from "../../../../../shared/object/util/objectAttachmentUtil";
 import { DIRECTION_VECTORS, ORBIT_SIGHT_CONE_RADIUS_PER_DISTANCE } from "../../../../system/clientConstants";
-import { COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, DIR_VEC_BY_CODE, MAX_ROOM_Y,
-    NEAR_EPSILON, NUM_VOXEL_COLS, NUM_VOXEL_QUADS_PER_COLLISION_LAYER, NUM_VOXEL_ROWS,
+import { COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, DIR_VEC_BY_CODE, NEAR_EPSILON,
+    NUM_VOXEL_COLS, NUM_VOXEL_QUADS_PER_COLLISION_LAYER, NUM_VOXEL_ROWS,
     VOXEL_CELL_SIZE } from "../../../../../shared/system/sharedConstants";
 
 // Hides whatever stands in the orbit camera's view of its target (see @docs/graphics/camera_control.md).
@@ -90,7 +90,7 @@ export const protectedNeighborhood: AABB3 = {
 // The region nothing may be hidden from (see setProtectedRegion).
 let protectedRegion: AABB3 = targetBox;
 
-// The room's floor and ceiling are flat tiles, carrying no thickness of their own.
+// The room's own floor is of flat tiles, carrying no thickness of their own.
 const tileBoxTemp: AABB3 = {center: {x: 0, y: 0, z: 0},
     halfSize: {x: 0.5 * VOXEL_CELL_SIZE, y: 0, z: 0.5 * VOXEL_CELL_SIZE}};
 
@@ -106,9 +106,8 @@ let sightConeBoundAxis: "x" | "y" | "z" | undefined;
 let sightConeBoundCoord = 0;
 let sightConeBoundSign = 1;
 
-// Whether the cone takes the room's own floor and ceiling, and the cell whose blocks it leaves alone (-1 if none).
+// Whether the cone takes the room's own floor, and the cell whose blocks it leaves alone (-1 if none).
 let sightConeTakesFloor = false;
-let sightConeTakesCeiling = false;
 let sightConeSparedRow = -1;
 let sightConeSparedCol = -1;
 
@@ -283,13 +282,11 @@ export default class OrbitOcclusionHider
         return found;
     }
 
-    // A layer past the layer range asks about the room's own floor or ceiling over the cell.
+    // The layer under the layer range asks about the room's own floor under the cell.
     private blockIsHidden(row: number, col: number, collisionLayer: number): boolean
     {
         if (collisionLayer < COLLISION_LAYER_MIN)
             return this.sweepTagByHiddenQuadIndex[VoxelQueryUtil.getFloorVoxelQuadIndex(row, col)] != undefined;
-        if (collisionLayer > COLLISION_LAYER_MAX)
-            return this.sweepTagByHiddenQuadIndex[VoxelQueryUtil.getCeilingVoxelQuadIndex(row, col)] != undefined;
 
         const firstQuadIndex = VoxelQueryUtil.getFirstVoxelQuadIndexInLayer(row, col, collisionLayer);
         if (firstQuadIndex < 0)
@@ -509,24 +506,15 @@ function collectQuadIndicesInTheWayOfVoxel(voxel: Voxel, row: number, col: numbe
             collectQuadIndexIfDrawn(firstQuadIndex + i);
     }
 
-    // The room's floor and ceiling, which the orbit reaches under and over respectively.
+    // The room's own floor, which the orbit reaches under.
     tileBoxTemp.center.x = VoxelQueryUtil.getWorldXAtVoxelColCenter(col);
     tileBoxTemp.center.z = VoxelQueryUtil.getWorldZAtVoxelRowCenter(row);
 
     const floorQuadIndex = VoxelQueryUtil.getFloorVoxelQuadIndex(row, col);
-    tileBoxTemp.center.y = 0;
     if (quadIsDrawn(floorQuadIndex) &&
         ((sightConeTakesFloor && wholeSightConeReaches(tileBoxTemp)) || boxIsInTheWay(tileBoxTemp)))
     {
         quadIndicesTemp.push(floorQuadIndex);
-    }
-
-    const ceilingQuadIndex = VoxelQueryUtil.getCeilingVoxelQuadIndex(row, col);
-    tileBoxTemp.center.y = MAX_ROOM_Y;
-    if (quadIsDrawn(ceilingQuadIndex) &&
-        ((sightConeTakesCeiling && wholeSightConeReaches(tileBoxTemp)) || boxIsInTheWay(tileBoxTemp)))
-    {
-        quadIndicesTemp.push(ceilingQuadIndex);
     }
 }
 
@@ -575,7 +563,7 @@ function boxIsInTheWay(box: AABB3): boolean
 }
 
 // Whether the target, swept toward the camera, runs into a box. Never one it lies against from the start,
-// as a flat target (the room's floor or ceiling) does a block standing on it.
+// as a flat target (the room's own floor) does a block standing on it.
 function targetSweepReaches(box: AABB3): boolean
 {
     return Geometry3DUtil.castAABBAgainstAABB(targetBox, cameraPos, box).hitNormal != undefined;
@@ -596,9 +584,9 @@ function traceToCameraHits(sample: THREE.Vector3, box: AABB3): boolean
 // - The plane of the target's face it leaves through (the first one holding a sample) bounds it. Nothing behind
 //   the face being looked at stands in front of it: what lies there is that face's own wall or floor, running on
 //   toward the camera with the pivot inside it.
-// - It takes the room's own floor or ceiling only from beyond it, where that lies between the camera and the room
-//   (from inside, a tile has nothing behind it to uncover), and never one the target itself lies in.
-// - Where the target is such a tile, the blocks over it and against its sides are left to the samples: the tip
+// - It takes the room's own floor only from under it, where that lies between the camera and the room (from inside,
+//   a tile has nothing behind it to uncover), and never where the target itself lies in it.
+// - Where the target is a tile of it, the blocks over that and against its sides are left to the samples: the tip
 //   lies at their foot, so the cone would take them from any view along them.
 function setSightCone(target: AABB3): void
 {
@@ -639,8 +627,7 @@ function setSightCone(target: AABB3): void
     }
 
     const targetIsTile = (sightConeBoundAxis == "y" && target.halfSize.y == 0);
-    sightConeTakesFloor = cameraPos.y < 0 && !(targetIsTile && target.center.y == 0);
-    sightConeTakesCeiling = cameraPos.y > MAX_ROOM_Y && !(targetIsTile && target.center.y == MAX_ROOM_Y);
+    sightConeTakesFloor = cameraPos.y < 0 && !targetIsTile;
     sightConeSparedRow = targetIsTile ? VoxelQueryUtil.getVoxelRowFromWorldZ(target.center.z) : -1;
     sightConeSparedCol = targetIsTile ? VoxelQueryUtil.getVoxelColFromWorldX(target.center.x) : -1;
 }

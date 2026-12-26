@@ -13,12 +13,11 @@ import ObjectGroup from "../../../src/shared/object/types/objectGroup";
 import RoomPrefsUtil from "../../../src/shared/room/util/roomPrefsUtil";
 import DoorObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/doorObjectTypeConfig";
 import RoomPalette from "../../../src/shared/room/types/roomPalette";
-import RoomVolume from "../../../src/shared/room/types/roomVolume";
 import RoomGenerationUtil from "../../../src/shared/room/util/roomGenerationUtil";
 import RoomVolumeUtil from "../../../src/shared/room/util/roomVolumeUtil";
 import Room from "../../../src/shared/room/types/room";
 import { RoomType, RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
-import { COLLISION_LAYER_MAX, INITIAL_MULTI_PLAYER_ENTRANCE_POS } from "../../../src/shared/system/sharedConstants";
+import { INITIAL_MULTI_PLAYER_ENTRANCE_POS } from "../../../src/shared/system/sharedConstants";
 import VoxelGrid from "../../../src/shared/voxel/types/voxelGrid";
 import VoxelQuadsRuntimeMemory from "../../../src/shared/voxel/types/voxelQuadsRuntimeMemory";
 
@@ -30,15 +29,10 @@ let bareGridTemplate: {quads: Uint8Array, blockLayerMasks: number[]} | undefined
 
 function carveBareGrid(): VoxelGrid
 {
-    // Start solid and carve the open space.
+    // Start solid and carve the open space: a generated room's two storeys, with the slab between them and the ceiling over.
     const grid = VoxelGrid.createBaseGrid();
-
-    // A generated room's two storeys with the slab between; the upper one reaches the room ceiling (unlike a
-    // generated room's), so ceiling-tile scenarios work.
-    const [lower, upper] = RoomGenerationUtil.getStoreys();
-    RoomVolumeUtil.carveOutVolume(grid.voxels, lower, PALETTE);
-    RoomVolumeUtil.carveOutVolume(grid.voxels, new RoomVolume(upper.rowMin, upper.rowMax, upper.colMin, upper.colMax,
-        upper.collisionLayerMin, COLLISION_LAYER_MAX), PALETTE);
+    for (const storey of RoomGenerationUtil.getStoreys())
+        RoomVolumeUtil.carveOutVolume(grid.voxels, storey, PALETTE);
     return grid;
 }
 

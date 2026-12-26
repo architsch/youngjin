@@ -163,13 +163,14 @@ const RoomPreviewUtil =
     },
 }
 
-// The room's levels, empty: its two storeys where it has an upper floor, which goes with the upper one.
+// The room's levels, empty: its two storeys where it has an upper floor, which goes with the upper one. The highest
+// layer is on neither: it is the room's ceiling, whose blocks round a hole would lie over what is shown.
 function createLevels(roomFile: RoomFile): RoomPreviewLevel[]
 {
     const upperFloorLayer = RoomPreviewVoxelUtil.getUpperFloorLayer(roomFile.voxelGrid.voxels);
     const layerRanges = (upperFloorLayer < 0)
-        ? [[COLLISION_LAYER_MIN - 1, COLLISION_LAYER_MAX + 1]]
-        : [[COLLISION_LAYER_MIN - 1, upperFloorLayer - 1], [upperFloorLayer, COLLISION_LAYER_MAX + 1]];
+        ? [[COLLISION_LAYER_MIN - 1, COLLISION_LAYER_MAX - 1]]
+        : [[COLLISION_LAYER_MIN - 1, upperFloorLayer - 1], [upperFloorLayer, COLLISION_LAYER_MAX - 1]];
     return layerRanges.map(([layerMin, layerMax]) =>
         ({layerMin, layerMax, group: new THREE.Object3D(), bounds: new THREE.Box3()}));
 }

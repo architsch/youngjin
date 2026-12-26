@@ -4,8 +4,8 @@ import * as THREE from "three";
 // whole room where it has no upper floor.
 export default interface RoomPreviewLevel
 {
-    // The layers whose blocks it holds. The room's own floor is a block of the layer under the lowest, and its
-    // ceiling one of the layer over the highest (see VoxelQueryUtil.getVoxelBlockCollisionLayerFromQuadIndex).
+    // The layers whose blocks it holds. The room's own floor is a block of the layer under the lowest (see
+    // VoxelQueryUtil.getVoxelBlockCollisionLayerFromQuadIndex).
     layerMin: number;
     layerMax: number;
 

@@ -155,6 +155,12 @@ describe("reselection after the user's own voxel edit", () => {
         expect(userRemovesBlockAt(room, forceSelect(room, quadIndex))).toBe(true);
         expectSomethingVisibleIsSelected();
     });
+
+    // (On the floor below, the next removal would go unseen.)
+    it("stays at the ceiling after removing a block of it", () => {
+        expect(userRemovesBlockAt(room, forceSelect(room, quadIndexOf(10, 10, "y", "-", COLLISION_LAYER_MAX)))).toBe(true);
+        expect(currentSelection(room)).toMatchObject({visible: true, layer: COLLISION_LAYER_MAX});
+    });
 });
 
 // ─── The whole wall surface, swept ──────────────────────────────────────────

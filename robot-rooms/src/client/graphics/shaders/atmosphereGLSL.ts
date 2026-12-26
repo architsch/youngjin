@@ -60,7 +60,7 @@ export const ATMOSPHERE_PARS_GLSL = `
 
         float presence = smoothstep(-ATMOSPHERE_CLOUD_FLOOR, 0.0, dir.y);
 
-        // The expensive field is skipped when strength is zero (the default for most rooms, so the
+        // The expensive field is skipped when strength is zero (in a room without clouds, where the
         // whole frame takes one branch) or below the cloud band. fwidth on the branch boundary is
         // harmless because strength is zero there.
         vec3 sky = clearColor;

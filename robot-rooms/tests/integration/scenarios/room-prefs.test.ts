@@ -96,12 +96,6 @@ describe("a room that has said nothing", () => {
         const partial = RoomPrefsUtil.decode(RoomPrefsUtil.encode(defaults).substring(0, 2));
         expect(partial).toEqual(defaults);
     });
-
-    it("is what generation writes out explicitly", () => {
-        // Generation decides, here by writing the default explicitly (see @.claude/rules/room-generation.md).
-        expect(RoomPrefsUtil.getDefaultPrefsString().length).toBeGreaterThan(0);
-        expect(RoomPrefsUtil.decode(RoomPrefsUtil.getDefaultPrefsString())).toEqual(defaults);
-    });
 });
 
 const defaultPrefs = RoomPrefsUtil.decode("");

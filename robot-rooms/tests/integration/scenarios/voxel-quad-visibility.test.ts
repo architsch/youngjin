@@ -102,7 +102,8 @@ function openColumn(grid: VoxelGrid, row: number, col: number): void
 }
 
 // Places where a solid block meets an open one inside the grid, counted block by block rather than quad
-// by quad: each is one drawn face. Under the lowest layer and over the highest lies solid rock.
+// by quad: each is one drawn face. Under the lowest layer lies solid rock, and over the highest only the sky, which no
+// block draws a face to.
 function countSolidOpenBoundaries(grid: VoxelGrid): number
 {
     let count = 0;
@@ -112,7 +113,7 @@ function countSolidOpenBoundaries(grid: VoxelGrid): number
         {
             for (let layer = COLLISION_LAYER_MIN - 1; layer <= COLLISION_LAYER_MAX; ++layer)
             {
-                if (isSolid(grid, row, col, layer) != isSolid(grid, row, col, layer + 1))
+                if (layer < COLLISION_LAYER_MAX && isSolid(grid, row, col, layer) != isSolid(grid, row, col, layer + 1))
                     ++count;
                 if (layer < COLLISION_LAYER_MIN)
                     continue;
@@ -194,7 +195,7 @@ function drawRandomEdit(grid: VoxelGrid, rand: RandomNumberGenerator, kind: Edit
 }
 
 // A grid as it is encoded, and where its quad bytes lie in that, found by the layout itself rather than by
-// the decoder (see Voxel): those of the room's own floor and ceiling, and each stored block's six.
+// the decoder (see Voxel): the spare one, that of the room's own floor, and each stored block's six.
 function encodeWithQuadByteIndices(grid: VoxelGrid): {bytes: Uint8Array, quadByteIndices: number[]}
 {
     const out = new BufferState(new Uint8Array(MAX_ENCODED_VOXEL_GRID_BYTES));
@@ -204,7 +205,7 @@ function encodeWithQuadByteIndices(grid: VoxelGrid): {bytes: Uint8Array, quadByt
     let byteIndex = 1; // past the version
     for (let voxelIndex = 0; voxelIndex < NUM_VOXEL_ROWS * NUM_VOXEL_COLS; ++voxelIndex)
     {
-        quadByteIndices.push(byteIndex++, byteIndex++); // ceiling, floor
+        quadByteIndices.push(byteIndex++, byteIndex++); // spare, floor
         const mask = out.view[byteIndex++] | (out.view[byteIndex++] << 8);
         for (let layer = COLLISION_LAYER_MIN; layer <= COLLISION_LAYER_MAX; ++layer)
         {
@@ -266,6 +267,21 @@ describe("the quads a room draws", () => {
         expect(isVisible(grid, quad(ROW, 0, "x", "+", LAYER))).toBe(false);
     });
 
+    it("leave a hole in the ceiling open to the sky, and never show the tops of the blocks round it", () => {
+        const grid = generatedGrid();
+        const before = new Set(visibleQuads(grid));
+        removeBlock(grid, ROW, COL, COLLISION_LAYER_MAX);
+
+        // The sides its neighbours turn to the hole are all that is new, and its own underside all that is gone.
+        const after = visibleQuads(grid);
+        expect(after.filter(quadIndex => !before.has(quadIndex)).sort((a, b) => a - b)).toEqual([
+            quad(ROW, COL - 1, "x", "+", COLLISION_LAYER_MAX), quad(ROW, COL + 1, "x", "-", COLLISION_LAYER_MAX),
+            quad(ROW - 1, COL, "z", "+", COLLISION_LAYER_MAX), quad(ROW + 1, COL, "z", "-", COLLISION_LAYER_MAX),
+        ].sort((a, b) => a - b));
+        expect([...before].filter(quadIndex => !after.includes(quadIndex)))
+            .toEqual([quad(ROW, COL, "y", "-", COLLISION_LAYER_MAX)]);
+    });
+
     it("are one for every place a solid block meets an open one, in every generated room", () => {
         for (const {name, grid} of generatedRooms())
             expect(visibleQuads(grid).length, name).toBe(countSolidOpenBoundaries(grid));
@@ -294,7 +310,7 @@ describe("the quads a room draws", () => {
             for (let col = 0; col < NUM_VOXEL_COLS; ++col)
                 openColumn(open, row, col);
         }
-        expect(visibleQuads(open).length).toBe(2 * NUM_VOXEL_ROWS * NUM_VOXEL_COLS); // floor and ceiling only
+        expect(visibleQuads(open).length).toBe(NUM_VOXEL_ROWS * NUM_VOXEL_COLS); // the floor only
     });
 });
 

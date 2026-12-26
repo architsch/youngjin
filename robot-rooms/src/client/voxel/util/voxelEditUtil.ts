@@ -16,8 +16,7 @@ import { ClientEventType } from "../../system/types/clientEventType";
 import EncodableData from "../../../shared/networking/types/encodableData";
 import VoxelUpdateUtil from "../../../shared/voxel/util/voxelUpdateUtil";
 import RemoveVoxelBlockSignal from "../../../shared/voxel/types/update/removeVoxelBlockSignal";
-import { NUM_VOXEL_COLS, NUM_VOXEL_QUADS_PER_COLLISION_LAYER,
-    NUM_VOXEL_ROWS } from "../../../shared/system/sharedConstants";
+import { NUM_VOXEL_QUADS_PER_COLLISION_LAYER } from "../../../shared/system/sharedConstants";
 import AddVoxelBlockSignal from "../../../shared/voxel/types/update/addVoxelBlockSignal";
 import SetVoxelQuadTextureSignal from "../../../shared/voxel/types/update/setVoxelQuadTextureSignal";
 import { clientFeatureFlagsObservable, notificationMessageObservable,
@@ -26,7 +25,6 @@ import Room from "../../../shared/room/types/room";
 import { RoomTypeEnumMap } from "../../../shared/room/types/roomType";
 import { FeatureFlag } from "../../../shared/system/types/featureFlag";
 import PopupUtil from "../../ui/util/popupUtil";
-import NumUtil from "../../../shared/math/util/numUtil";
 
 // The edits of the room's blocks the user makes from a selected face (see VoxelQuadPlacementOptions,
 // VoxelQuadTextureOptions). Each is checked as the server will check it (see VoxelUpdateUtil), applied locally, then
@@ -261,26 +259,13 @@ async function removeVoxelBlockWithItsAttachments(selection: VoxelQuadSelection)
     {
         removals.push(signal);
         restorals.unshift(undoSignal);
+
+        // The same face of the block behind, or the nearest one that shows if there is none.
         VoxelQuadSelection.unselect();
-
-        const facingAxis = VoxelQueryUtil.getVoxelQuadFacingAxisFromQuadIndex(quadIndex);
-        const orientation = VoxelQueryUtil.getVoxelQuadOrientationFromQuadIndex(quadIndex);
-        const row = VoxelQueryUtil.getVoxelRowFromQuadIndex(quadIndex);
-        const col = VoxelQueryUtil.getVoxelColFromQuadIndex(quadIndex);
-        const collisionLayer = VoxelQueryUtil.getVoxelQuadCollisionLayerFromQuadIndex(quadIndex);
-
-        const newRow = NumUtil.clampInRange(
-            (facingAxis == "z") ? (orientation == "-" ? row+1 : row-1) : row,
-            0, NUM_VOXEL_ROWS-1);
-        const newCol = NumUtil.clampInRange(
-            (facingAxis == "x") ? (orientation == "-" ? col+1 : col-1) : col,
-            0, NUM_VOXEL_COLS-1);
-        const newCollisionLayer = (facingAxis == "y")
-            ? VoxelQueryUtil.getVoxelQuadCollisionLayerAfterOffset(quadIndex, (orientation == "-") ? 1 : -1)
-            : collisionLayer;
-
-        const idealQuadIndex = VoxelQueryUtil.getVoxelQuadIndex(newRow, newCol, facingAxis, orientation, newCollisionLayer);
-        const idealVoxel = VoxelQueryUtil.getVoxel(room.voxelGrid.voxels, newRow, newCol);
+        const idealQuadIndex = VoxelQueryUtil.getVoxelQuadBehind(quadIndex);
+        const idealVoxel = VoxelQueryUtil.getVoxel(room.voxelGrid.voxels,
+            VoxelQueryUtil.getVoxelRowFromQuadIndex(idealQuadIndex),
+            VoxelQueryUtil.getVoxelColFromQuadIndex(idealQuadIndex));
         if (idealVoxel)
             VoxelQuadSelection.trySelectBestQuad(idealVoxel, idealQuadIndex);
 

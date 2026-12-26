@@ -185,7 +185,7 @@ const AgentBlockUtil =
         const room = AgentRoomUtil.getCurrentRoom(ctx);
         if (room == undefined)
             return {error: NOT_IN_A_ROOM};
-        const volume = AgentGridUtil.toRoomVolume(box, AgentGridUtil.floorLayer, AgentGridUtil.ceilingLayer);
+        const volume = AgentGridUtil.toRoomVolume(box, AgentGridUtil.floorLayer);
         if (typeof volume == "string")
             return {error: volume};
         const textureIndex = findTexture(room, texture);

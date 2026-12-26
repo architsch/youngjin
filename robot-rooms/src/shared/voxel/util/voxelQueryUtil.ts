@@ -1,4 +1,4 @@
-import { COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, MAX_ROOM_Y, NUM_COLLISION_LAYERS, NUM_VOXEL_COLS, NUM_VOXEL_ROWS, NUM_VOXEL_QUADS_PER_VOXEL, NUM_VOXEL_QUADS_PER_ROOM, NUM_VOXEL_QUADS_PER_COLLISION_LAYER, COLLISION_LAYER_NULL, VOXEL_CELL_SIZE } from "../../system/sharedConstants";
+import { COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, NUM_COLLISION_LAYERS, NUM_VOXEL_COLS, NUM_VOXEL_ROWS, NUM_VOXEL_QUADS_PER_VOXEL, NUM_VOXEL_QUADS_PER_ROOM, NUM_VOXEL_QUADS_PER_COLLISION_LAYER, COLLISION_LAYER_NULL, VOXEL_CELL_SIZE } from "../../system/sharedConstants";
 import Voxel from "../types/voxel";
 import VoxelQuadTransformDimensions from "../types/voxelQuadTransformDimensions";
 import AABB3 from "../../math/types/aabb3";
@@ -49,8 +49,8 @@ const VoxelQueryUtil =
     },
 
     // Voxel blocks: one layer of one voxel, which holds a block or doesn't (see Voxel.blockLayerMask).
-    // Beyond the layer range and outside the grid lies solid rock, which counts as blocks, so grid walks
-    // stop at the floor, ceiling and boundary.
+    // Beyond the layer range and outside the grid all counts as blocks, so grid walks stop at the floor, the
+    // boundary and the top of the room, though only the sky lies over that (see isVoxelQuadVisible).
 
     isVoxelBlockPresent(voxel: Voxel, collisionLayer: number): boolean
     {
@@ -188,15 +188,10 @@ const VoxelQueryUtil =
             return firstIndex + offset;
     },
 
-    // The quads drawing the room floor (facing up) and ceiling (facing down) over a cell (see COLLISION_LAYER_NULL).
+    // The quad drawing the room's own floor (facing up) under a cell (see COLLISION_LAYER_NULL).
     getFloorVoxelQuadIndex(row: number, col: number): number
     {
         return VoxelQueryUtil.getVoxelQuadIndex(row, col, "y", "+", COLLISION_LAYER_NULL);
-    },
-
-    getCeilingVoxelQuadIndex(row: number, col: number): number
-    {
-        return VoxelQueryUtil.getVoxelQuadIndex(row, col, "y", "-", COLLISION_LAYER_NULL);
     },
 
     getFirstVoxelQuadIndexInLayer(row: number, col: number, collisionLayer: number): number
@@ -258,8 +253,8 @@ const VoxelQueryUtil =
         return newCollisionLayer;
     },
 
-    // The layer of the block a quad is a face of. The room's floor and ceiling are the faces of the solid
-    // beyond the layer range, so theirs lies just past it.
+    // The layer of the block a quad is a face of. The room's own floor is a face of the solid under the layer
+    // range, so its layer lies just past that; the quad paired with it, which nothing draws, is put just over it.
     getVoxelBlockCollisionLayerFromQuadIndex(quadIndex: number): number
     {
         const collisionLayer = VoxelQueryUtil.getVoxelQuadCollisionLayerFromQuadIndex(quadIndex);
@@ -285,7 +280,8 @@ const VoxelQueryUtil =
 
     // Whether a quad is drawn, which is never stored: a block's face shows unless it looks at another
     // block. Out-of-grid cells count as blocks, so the room's outer shell is never drawn (it would hide
-    // the room from an orbit camera outside the walls), nor the tops of its caps.
+    // the room from an orbit camera outside the walls), nor the tops of the highest layer's blocks, which are
+    // its ceiling. Over that layer lies the sky, seen wherever no block of it is in the way.
     isVoxelQuadVisible(voxels: Voxel[], quadIndex: number): boolean
     {
         const row = VoxelQueryUtil.getVoxelRowFromQuadIndex(quadIndex);
@@ -294,7 +290,8 @@ const VoxelQueryUtil =
         const step = (VoxelQueryUtil.getVoxelQuadOrientationFromQuadIndex(quadIndex) == "+") ? 1 : -1;
         const collisionLayer = VoxelQueryUtil.getVoxelBlockCollisionLayerFromQuadIndex(quadIndex);
 
-        return VoxelQueryUtil.isVoxelBlockPresentAt(voxels, row, col, collisionLayer) &&
+        return collisionLayer <= COLLISION_LAYER_MAX &&
+            VoxelQueryUtil.isVoxelBlockPresentAt(voxels, row, col, collisionLayer) &&
             !VoxelQueryUtil.isVoxelBlockPresentAt(voxels,
                 row + ((facingAxis == "z") ? step : 0),
                 col + ((facingAxis == "x") ? step : 0),
@@ -370,6 +367,20 @@ const VoxelQueryUtil =
             facingAxis, orientation, collisionLayer);
     },
 
+    // The same side of the block behind a quad's own, where digging on from it leads: under the lowest layer, the
+    // room's own floor. The quad itself where nothing is behind: at the grid's edge, and over the ceiling.
+    getVoxelQuadBehind(quadIndex: number): number
+    {
+        const facingAxis = VoxelQueryUtil.getVoxelQuadFacingAxisFromQuadIndex(quadIndex);
+        const facingSign = (VoxelQueryUtil.getVoxelQuadOrientationFromQuadIndex(quadIndex) == "+") ? 1 : -1;
+        const quadIndexBehind = getVoxelQuadIndexOfBlock(
+            VoxelQueryUtil.getVoxelRowFromQuadIndex(quadIndex) - ((facingAxis == "z") ? facingSign : 0),
+            VoxelQueryUtil.getVoxelColFromQuadIndex(quadIndex) - ((facingAxis == "x") ? facingSign : 0),
+            VoxelQueryUtil.getVoxelBlockCollisionLayerFromQuadIndex(quadIndex) - ((facingAxis == "y") ? facingSign : 0),
+            facingAxis, facingSign);
+        return (quadIndexBehind >= 0) ? quadIndexBehind : quadIndex;
+    },
+
     // Get transform dimensions from properties
 
     // Where a quad lies, from its voxel's middle, and how large it is: a side of its block. scaleX and
@@ -386,11 +397,8 @@ const VoxelQueryUtil =
         let offsetX = 0, offsetY = 0, offsetZ = 0, dirX = 0, dirY = 0, dirZ = 0,
             scaleX = VOXEL_CELL_SIZE, scaleY = COLLISION_LAYER_HEIGHT, scaleZ = 1;
 
-        if (collisionLayer < COLLISION_LAYER_MIN || collisionLayer > COLLISION_LAYER_MAX)
-        {
-            offsetY = (orientation == "+") ? 0 : MAX_ROOM_Y; // floor or ceiling
-        }
-        else
+        // (Outside the layers is only the room's own floor, at 0.)
+        if (collisionLayer >= COLLISION_LAYER_MIN && collisionLayer <= COLLISION_LAYER_MAX)
         {
             if (facingAxis == "y")
             {
@@ -423,17 +431,16 @@ const VoxelQueryUtil =
     },
 };
 
-// The quad that the block in a cell layer turns one way: the room's floor or ceiling for a layer under
-// or over the range. -1 where there is no such quad: any other side of that solid, and outside the grid.
+// The quad that the block in a cell layer turns one way: the room's own floor for the layer under the range. -1
+// where there is no such quad: any other side of that solid, over the range, and outside the grid.
 function getVoxelQuadIndexOfBlock(row: number, col: number, collisionLayer: number,
     facingAxis: "x" | "y" | "z", facingSign: number): number
 {
-    const orientation = (facingSign > 0) ? "+" : "-";
     if (collisionLayer >= COLLISION_LAYER_MIN && collisionLayer <= COLLISION_LAYER_MAX)
-        return VoxelQueryUtil.getVoxelQuadIndex(row, col, facingAxis, orientation, collisionLayer);
+        return VoxelQueryUtil.getVoxelQuadIndex(row, col, facingAxis, (facingSign > 0) ? "+" : "-", collisionLayer);
 
-    const facesTheRoom = facingAxis == "y" && (facingSign > 0) == (collisionLayer < COLLISION_LAYER_MIN);
-    return facesTheRoom ? VoxelQueryUtil.getVoxelQuadIndex(row, col, "y", orientation, COLLISION_LAYER_NULL) : -1;
+    const isFloor = collisionLayer < COLLISION_LAYER_MIN && facingAxis == "y" && facingSign > 0;
+    return isFloor ? VoxelQueryUtil.getFloorVoxelQuadIndex(row, col) : -1;
 }
 
 // One axis of a line from a to b that starts in the given cell, in shares of the line's length: where it first crosses

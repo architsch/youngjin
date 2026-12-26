@@ -389,7 +389,7 @@ describe("a step of a face, as a selection the user made by hand", () => {
             expect(SelectionStepUtil.tryStep("up")).toBe(true);
             expect(announced).toEqual([[start, wallFace(9, 2)], [wallFace(9, 2), wallFace(9, 3)]]);
 
-            // Up from the wall's top layer there is only the ceiling, seen from above it: turned away.
+            // Up from the wall's top layer there is only the sky.
             const wallTop = wallFace(10, COLLISION_LAYER_MAX);
             viewFromOffset(middleOf(wallTop), {x: 5, y: 1.75, z: 0});
             expectNoStep(wallTop, "up");

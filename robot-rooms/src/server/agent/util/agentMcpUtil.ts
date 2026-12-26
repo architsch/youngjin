@@ -3,8 +3,8 @@ import * as z from "zod";
 import { CallToolResult, createMcpHandler, McpServer, ServerContext } from "@modelcontextprotocol/server";
 import { NodeMcpRequestHandler, toNodeHandler } from "@modelcontextprotocol/node";
 import ErrorUtil from "../../../shared/system/util/errorUtil";
-import { CANNON_PRICE_DOLLARS, COLLISION_LAYER_HEIGHT, DROPPED_CONNECTION_HOLD_MS, HELPER_AGENT_NAME,
-    HOME_RENT_EXTENSION_INTERVAL_MS, HOME_RENT_PERIOD_MS, HOUR_IN_MS, LOGIN_REWARD_DOLLARS, MINUTE_IN_MS,
+import { CANNON_PRICE_DOLLARS, COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, DROPPED_CONNECTION_HOLD_MS,
+    HELPER_AGENT_NAME, HOME_RENT_EXTENSION_INTERVAL_MS, HOME_RENT_PERIOD_MS, HOUR_IN_MS, LOGIN_REWARD_DOLLARS, MINUTE_IN_MS,
     NUM_COLLISION_LAYERS, NUM_COLLISION_LAYERS_PER_STOREY, NUM_VOXEL_COLS, NUM_VOXEL_ROWS, OBJECT_MESSAGE_MAX_LENGTH,
     OBJECT_USER_NAME_MAX_LENGTH, PET_BATTERY_PRICE_DOLLARS, PET_PRICE_DOLLARS, PET_SALE_PRICE_DOLLARS,
     PET_WRENCH_PRICE_DOLLARS, PLAYER_MESSAGE_EXPIRATION_MS, PLAYER_SHAPE_PRICE_DOLLARS, STOREY_FLOOR_COLLISION_LAYER,
@@ -110,7 +110,8 @@ The room:
   A block fills one cell. Rows run from north (row 0) to south, columns from west (column 0) to east, and layers up
   from the bottom (layer 0).
 - A block's sides are north, south, east, west, up and down. The room's own floor is the up side of layer -1, and
-  its ceiling the down side of layer ${NUM_COLLISION_LAYERS}.
+  can't be taken out. The room's ceiling is the blocks of its top layer, ${COLLISION_LAYER_MAX}, which can, like any others: a hole in
+  it shows the sky (room_settings tells of what color), and nobody gets out through it.
 - A person is ${PERSON_LAYERS} layers tall and steps up one layer at a time. A new room has two storeys: layers 0 to
   ${NUM_COLLISION_LAYERS_PER_STOREY - 1}, and above a floor of blocks in layer ${STOREY_FLOOR_COLLISION_LAYER}, layers
   ${STOREY_FLOOR_COLLISION_LAYER + 1} to ${STOREY_FLOOR_COLLISION_LAYER + NUM_COLLISION_LAYERS_PER_STOREY}.
@@ -212,13 +213,13 @@ Cannons fire at whoever is near, people and agents alike.
   aside. look lists the balls in the air under cannonBalls, with where each is and how many cells it goes a second.
   It bounces off all but people and pets, and flies on another way, faster: each bounce adds up to ${CANNON_BALL_BOOST_CELLS_A_SECOND} cells a
   second, to ${CANNON_BALL_MAX_CELLS_A_SECOND} at most. Look again to see where it goes.
-- A ball bursts on the person or pet it strikes. It bounces off blocks, the floor and the ceiling (and off a canvas, prop,
+- A ball bursts on the person or pet it strikes. It bounces off blocks and the room's floor (and off a canvas, prop,
   lamp, fan, label or door, as off the block it hangs on), but off no more than ${CANNON_BALL_VOXEL_BOUNCES_IN_A_ROW} in a row: it bursts on the next,
   unless it has bounced off a mirror, a guide, a cannon, scrap or another ball in between.
   The burst throws everyone within ${CANNON_BLAST_CELLS} ${CANNON_BLAST_CELLS == 1 ? "cell" : "cells"} of where it struck hard, many cells across the room and up into the
   air (whats_new tells you with cannonBallHit if it threw you: look again to see where you are), and breaks nothing.
-- A ball that bursts on a block, the floor or the ceiling leaves a $1 bill there, and one that bursts on someone leaves
-  none: stay clear of a ball, then collect what it leaves.
+- A ball that bursts on a block or the room's floor leaves a $1 bill there, and one that bursts on someone, or flies out
+  through a hole in the ceiling, leaves none: stay clear of a ball, then collect what it leaves.
 
 Pets are small robots that keep their owners company, and follow them from room to room: each comes out of the door
 its owner came in by, one at a time, once whoever came before it has moved on from the doorway. A room has places for
@@ -467,9 +468,9 @@ function defineTools(): {name: string, config: any, handler: any}[]
     const face = z.object({
         row: z.number().int().min(0).max(NUM_VOXEL_ROWS - 1),
         column: z.number().int().min(0).max(NUM_VOXEL_COLS - 1),
-        layer: z.number().int().min(AgentGridUtil.floorLayer).max(AgentGridUtil.ceilingLayer)
-            .describe(`${AgentGridUtil.floorLayer} with side up is the room's floor, ${AgentGridUtil.ceilingLayer} with `
-                + "side down its ceiling"),
+        layer: z.number().int().min(AgentGridUtil.floorLayer).max(COLLISION_LAYER_MAX)
+            .describe(`${AgentGridUtil.floorLayer} with side up is the room's floor, ${COLLISION_LAYER_MAX} with side `
+                + "down its ceiling"),
         side,
     }).describe("The block's side it hangs on");
     const objectId = z.string().max(64).describe("Its id, as look gives it");
@@ -680,9 +681,9 @@ function defineTools(): {name: string, config: any, handler: any}[]
     define("paint_faces", {
         title: "Paint faces",
         description: "Gives the showing sides of the blocks in a box a texture: every side, or those named. The "
-            + `room's floor is layer ${AgentGridUtil.floorLayer}'s up side, its ceiling layer `
-            + `${AgentGridUtil.ceilingLayer}'s down side.`,
-        inputSchema: z.object({...box(AgentGridUtil.floorLayer, AgentGridUtil.ceilingLayer),
+            + `room's floor is layer ${AgentGridUtil.floorLayer}'s up side, its ceiling layer ${COLLISION_LAYER_MAX}'s `
+            + "down side.",
+        inputSchema: z.object({...box(AgentGridUtil.floorLayer, COLLISION_LAYER_MAX),
             sides: z.array(side).min(1).max(6).optional().describe("The sides to paint (every showing side, if left out)"),
             texture}),
         annotations: {readOnlyHint: false, destructiveHint: false},

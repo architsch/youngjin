@@ -108,6 +108,9 @@ const LEGACY_PERSONALITY_KEY = 20;
 // The codec a helper's look was stored through before its body became its own: a player's, whose string it keeps.
 export const LEGACY_NPC_CODEC_TYPE = 1;
 
+// How high the undersides are of the blocks that took the place of the room's flat ceiling, a layer under it.
+const FIRST_CEILING_BLOCKS_Y = 7.5;
+
 // Each bitmap frame's look-alike in wood inputs, by atlas cell (row by row): frame and inner colors from
 // the "Timber" palette, band width and profile. The old borders came in four widths, each kept at the
 // nearest band width on offer, which caps the carved frames'. Colors are matched against how the wood
@@ -320,6 +323,19 @@ const converters: ((objectGroup: ObjectGroup, roomID: string, sourceVoxelGridVer
             {
                 object.metadata[ObjectMetadataKeyEnumMap.InstancedMeshComposition] =
                     new EncodableByteString(prefix + look.slice(legacyPrefix.length));
+            }
+        }
+    },
+    (objectGroup: ObjectGroup) => { // version 10 -> 11
+        // The room's flat ceiling gave way to blocks in its top layer (see VoxelGridVersionMigration): what hung on it
+        // hangs under them.
+        for (const object of Object.values(objectGroup.objectById))
+        {
+            const {pos, dir} = object.transform;
+            if (ObjectTypeConfigMap.getConfigByIndex(object.objectTypeIndex).attachment != undefined
+                && Geometry3DUtil.getAxisFacingBasis(dir).normal.y < 0 && pos.y > FIRST_CEILING_BLOCKS_Y)
+            {
+                object.transform.pos = {x: pos.x, y: FIRST_CEILING_BLOCKS_Y, z: pos.z};
             }
         }
     },

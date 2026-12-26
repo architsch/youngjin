@@ -8,11 +8,12 @@ Reference: @src/shared/voxel/types/voxel.ts , @src/shared/voxel/types/voxelGrid.
 - A cell layer holds one **voxel block** or none, and a block fills it exactly. Anything larger is built of several blocks.
 - Rows and columns mean voxels everywhere: edits, volumes and room generation all count them, and nothing counts a coarser grid. Only what stands in the room (objects, the camera) is placed in world units. A voxel is narrower than a world unit, and code goes between the two through `VoxelQueryUtil` rather than assuming the ratio.
 - Cell layers also have a flat index in which the layer varies fastest, so each voxel's column is contiguous. Volume-based systems such as lighting flood fills work on it.
-- The room is tall enough for two storeys. A storey is not built into the grid. It is just a slab of blocks placed one layer below mid-height, so both storeys get equal headroom. Leaving the slab out opens a tall space. Tops of caps are not drawn, so a camera above the room sees inside it.
+- The room is tall enough for two storeys. A storey is not built into the grid. It is just a slab of blocks placed one layer below mid-height, so both storeys get equal headroom. Leaving the slab out opens a tall space.
+- The room's **ceiling** is the blocks of its top layer, broken and built like any others, with only the sky over them. Their tops are never drawn, so a camera above the room sees inside it.
 
 ## Quads
-- A cell layer has six textured **quads**, one per face of its block, and each voxel has two more for the room's own floor and ceiling. In memory a quad is only a texture index, which names a cell of the room's texture pack atlas (see [texture.md](texture.md#voxel-texture-packs)).
-- Whether a quad is drawn is never stored. The blocks decide it (`VoxelQueryUtil`), so it cannot fall out of step with them: a block's face is drawn unless it looks at another block, and everything outside the grid counts as blocks, which leaves the room without an outer shell.
+- A cell layer has six textured **quads**, one per face of its block, and each voxel has one more for the room's own floor (and a spare one beside it, which nothing draws). In memory a quad is only a texture index, which names a cell of the room's texture pack atlas (see [texture.md](texture.md#voxel-texture-packs)).
+- Whether a quad is drawn is never stored. The blocks decide it (`VoxelQueryUtil`), so it cannot fall out of step with them: a block's face is drawn unless it looks at another block, and everything outside the grid, over its top too, counts as blocks, which leaves the room without an outer shell.
 - A covered quad keeps its texture for when it is uncovered again.
 - A texture tile spans a world unit, not a quad. A quad shows the part of the tile it lies over, so neighbouring faces in one texture read as one surface.
 

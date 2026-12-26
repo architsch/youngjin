@@ -20,7 +20,7 @@ const MARKER = "__localFreshRoom";
 const ROOM_TYPES = { hub: 0, regular: 1 };
 const DEFAULT_ROOM_TYPE = ROOM_TYPES.regular;
 
-const ROOM_VERSION = 4; // Mirrors DBRoomVersionMigration's length; `verify` below reports a drift.
+const ROOM_VERSION = 10; // Mirrors DBRoomVersionMigration's length.
 const CONTENT_FILE = "content.bin";
 
 // Seeded dev users in ?devuser=N order (see DevUserSeedUtil); the room must be owned by the run's user.
@@ -83,8 +83,9 @@ async function findDevUser(db, devUser)
 }
 
 /**
- * Generates and writes a room, returning what the run needs to open and remove it. The blob and row come
- * from one generation call, since texture indices only mean something within its texture pack.
+ * Generates and writes a room as the server does (see DBRoomUtil.createRoom), returning what the run needs to open
+ * and remove it. The blob and row come from one generation call, since texture indices only mean something within
+ * its texture pack.
  */
 async function seedFreshRoom(options = {})
 {
@@ -103,7 +104,8 @@ async function seedFreshRoom(options = {})
         ownerUserID: owner.id,
         ownerUserName: owner.userName,
         texturePackPath: generated.texturePackPath,
-        editors: [],
+        prefs: generated.prefs,
+        roomDesc: generated.roomDesc,
         [MARKER]: true,
     });
     await bucket.file(contentPath(roomRef.id)).save(generated.content,

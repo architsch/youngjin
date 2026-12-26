@@ -269,9 +269,9 @@ const canvasFrameStyles = (page) => callSandbox(page, "canvasFrameStyles");
  *       metadata: {ZoneRent: "30\nHome 1"}})                                // then when a rent ends (ms) and who rents it
  *
  * `face` is `-x`, `+x`, `-z` or `+z` for a wall, where `collisionLayer` is the height on it, or `+y` / `-y`
- * for the top / underside of the block on `collisionLayer`; below the lowest layer is the room's floor, above
- * the highest its ceiling. Doors and labels go on walls only. A door ignores the layer and stands on the floor
- * unless given a `y`. Each goes up at the size the game adds it at (a lamp a world unit wide and one layer
+ * for the top / underside of the block on `collisionLayer`; below the lowest layer is the room's floor, and the
+ * highest layer's blocks are its ceiling. Doors and labels go on walls only. A door ignores the layer and stands
+ * on the floor unless given a `y`. Each goes up at the size the game adds it at (a lamp a world unit wide and one layer
  * tall, or one block square where only that fits; a canvas a world unit square, then one layer tall, then one
  * block square, whichever first fits on the spot; a prop its image's size; a fan always a world unit square; see
  * `resizeObject` for others). It is centred on the cell's face, so one a world unit wide reaches half a cell past
@@ -318,7 +318,10 @@ const restrictedZones = (page, zones) => callSandbox(page, "restrictedZones", zo
  */
 const volumes = (page, shown) => callSandbox(page, "volumes", shown);
 
-/** Empties the set back to bare floor and puts the camera back, between one shot and the next. */
+/**
+ * Empties the set back to bare floor and puts the camera back, between one shot and the next. The ceiling, which
+ * is the blocks of the highest layer, is left as it is: a hole made in it is closed by adding them again.
+ */
 const clearSandbox = (page) => callSandbox(page, "clear");
 
 /**

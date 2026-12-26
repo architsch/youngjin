@@ -46,7 +46,7 @@ function toScreen(worldPosition: THREE.Vector3): {x: number, y: number} | null
     return screen == null ? null : {x: screen.x, y: screen.y};
 }
 
-// The layer of the block a quad is a face of; null for the room's own floor or ceiling.
+// The layer of the block a quad is a face of; null for the room's own floor.
 function getBlockLayer(quadIndex: number): number | null
 {
     const collisionLayer = VoxelQueryUtil.getVoxelQuadCollisionLayerFromQuadIndex(quadIndex);
@@ -292,7 +292,7 @@ const AutomationBridgeUtil =
                     object: objectSelection == null ? null
                         : describeObject(objectSelection.gameObject),
                     // facing: the way the face looks ("+x", "-y", …). collisionLayer: its block's, or null for
-                    // the room's own floor or ceiling, which is no block's face.
+                    // the room's own floor, which is no block's face.
                     voxelQuad: quadSelection == null ? null : {
                         col: quadSelection.voxel.col,
                         row: quadSelection.voxel.row,

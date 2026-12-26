@@ -11,7 +11,7 @@ export default interface PhysicsSphereHit
     // bounces the sphere (see PhysicsSphereUtil.bounces).
     contact: Vec3;
     normal: Vec3;
-    // What is struck: a voxel block, or an object. Neither: the room's own floor or ceiling.
+    // What is struck: a voxel block, or an object. Neither: the room's own floor.
     block?: {row: number, col: number, collisionLayer: number};
     object?: PhysicsObject;
 }

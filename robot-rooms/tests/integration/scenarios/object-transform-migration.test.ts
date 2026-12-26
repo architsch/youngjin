@@ -24,6 +24,10 @@ const SCRATCH_BUFFER_BYTES = MAX_ENCODED_VOXEL_GRID_BYTES + 64 * 1024;
 // Room height before the second storey (the fixtures' original range).
 const LEGACY_MAX_ROOM_Y = 4;
 
+// Where the flat ceiling of rooms was, and where the undersides are of the blocks that took its place.
+const FLAT_CEILING_Y = 8;
+const FIRST_CEILING_BLOCKS_Y = 7.5;
+
 const CANVAS_OBJECT_TYPE_INDEX = 2;
 
 // Heights a painting was actually hung at in a one-storey room: eye level, and a little above it.
@@ -123,6 +127,21 @@ describe("object transform ranges and migration", () => {
         const [height] = heightsOf(decodeRoomBlob(blob).objectGroup);
         expect(height).toBeCloseTo(midWallOfOneStoreyRoom, 3);
         expect(height).toBeLessThan(storeyFloorY);
+    });
+
+    it("hangs what hung on the flat ceiling under the blocks that took its place, and moves nothing else", () => {
+        const facing = (object: AddObjectSignal, dir: {x: number, y: number, z: number}) => {
+            object.transform.dir = dir;
+            return object;
+        };
+        const DOWN = {x: 0, y: -1, z: 0};
+        const underASlab = 3.5, onAWallUpThere = 7.75;
+        const blob = buildRoomBlob(encodeCurrentVoxelGrid(), [facing(canvas("on-the-ceiling", FLAT_CEILING_Y), DOWN),
+            facing(canvas("under-a-slab", underASlab), DOWN), canvas("on-a-wall", onAWallUpThere)], 10);
+
+        const heights = heightsOf(decodeRoomBlob(blob).objectGroup);
+        for (const [i, height] of [FIRST_CEILING_BLOCKS_Y, underASlab, onAWallUpThere].entries())
+            expect(heights[i]).toBeCloseTo(height, 3);
     });
 
     it("round-trips a current-version group without moving anything", () => {

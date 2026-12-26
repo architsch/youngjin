@@ -276,8 +276,7 @@ const BLOCK_FACES: {facingAxis: "x" | "y" | "z", orientation: "-" | "+"}[] = [
     {facingAxis: "z", orientation: "-"}, {facingAxis: "z", orientation: "+"},
 ];
 
-// The room's own floor and ceiling quads sit outside the layers, where no block can be (see
-// COLLISION_LAYER_NULL).
+// The room's own floor quads sit outside the layers, where no block can be (see COLLISION_LAYER_NULL).
 function layerHoldsBlocks(collisionLayer: number): boolean
 {
     return collisionLayer >= COLLISION_LAYER_MIN && collisionLayer <= COLLISION_LAYER_MAX;
@@ -320,15 +319,14 @@ function setVoxelBlock(voxels: Voxel[], voxel: Voxel, collisionLayer: number, pr
                 VoxelQuadUpdateUtil.announceVoxelQuadChange(voxel, firstQuadIndex + i);
             continue;
         }
-        // Past the end layers the face looking back is the room's own floor or ceiling (see
-        // COLLISION_LAYER_NULL); outside the grid there is none.
+        // Under the lowest layer the face looking back is the room's own floor (see COLLISION_LAYER_NULL); over the
+        // highest and outside the grid there is none.
         const facedVoxel = VoxelQueryUtil.getVoxel(voxels, facedRow, facedCol);
-        if (facedVoxel)
+        if (facedVoxel && facedCollisionLayer <= COLLISION_LAYER_MAX)
         {
             VoxelQuadUpdateUtil.announceVoxelQuadChange(facedVoxel, VoxelQueryUtil.getVoxelQuadIndex(
                 facedRow, facedCol, facingAxis, (orientation == "+") ? "-" : "+",
-                (facedCollisionLayer < COLLISION_LAYER_MIN || facedCollisionLayer > COLLISION_LAYER_MAX)
-                    ? COLLISION_LAYER_NULL : facedCollisionLayer));
+                (facedCollisionLayer < COLLISION_LAYER_MIN) ? COLLISION_LAYER_NULL : facedCollisionLayer));
         }
     }
 }

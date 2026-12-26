@@ -29,7 +29,7 @@ import PhysicsManager from "../../../src/shared/physics/physicsManager";
 import PhysicsColliderStateUtil from "../../../src/shared/physics/util/physicsColliderStateUtil";
 import VoxelUpdateUtil from "../../../src/shared/voxel/util/voxelUpdateUtil";
 import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
-import { INITIAL_MULTI_PLAYER_ENTRANCE_POS, MAX_ROOM_Y, UNIT_VEC3,
+import { COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, INITIAL_MULTI_PLAYER_ENTRANCE_POS, UNIT_VEC3,
     VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
 // The fan's housing is decoded from its pre-encoded entry, which needs the part builders registered.
 import "../../../src/shared/graphics/mesh/composition/instancedMeshCompositionBuilderMapDependencies";
@@ -63,7 +63,7 @@ const WALL_SPOT: Vec3 = {x: INITIAL_MULTI_PLAYER_ENTRANCE_POS.x - 5, y: 1.5, z: 
 const FLOOR_FACING: Vec3 = {x: 0, y: 1, z: 0};
 const FLOOR_SPOT: Vec3 = {x: 8.5, y: 0, z: 8.5};
 const CEILING_FACING: Vec3 = {x: 0, y: -1, z: 0};
-const CEILING_SPOT: Vec3 = {x: 8.5, y: MAX_ROOM_Y, z: 8.5};
+const CEILING_SPOT: Vec3 = {x: 8.5, y: COLLISION_LAYER_MAX * COLLISION_LAYER_HEIGHT, z: 8.5};
 
 const STANDING_Y = 0.5 * PLAYER_HEIGHT;
 

@@ -98,8 +98,14 @@ function decodeWithDoorwayReopened(bytes: Uint8Array): VoxelGrid
     return grid;
 }
 
-// The bit of a quad that said whether it was drawn, in the formats up to version 4.
+// The bit of a quad that said whether it was drawn, in the formats up to version 4, and in version 6, on each of a
+// block's four side quads, that one of its sub-blocks was cut away.
 const LEGACY_QUAD_VISIBLE_BIT = 0b10000000;
+
+// The top layer in a voxel's or a cell's mask, whose blocks are the ceiling, and the quad that drew the flat one the
+// versions up to 8 had over it.
+const CEILING_BIT = 1 << COLLISION_LAYER_MAX;
+const FLAT_CEILING_QUAD_OFFSET = NUM_VOXEL_QUADS_PER_VOXEL - 2;
 
 function getVoxel(grid: VoxelGrid, row: number, col: number): Voxel
 {
@@ -110,6 +116,49 @@ function getVoxel(grid: VoxelGrid, row: number, col: number): Voxel
 function voxelsOfLegacyCell(grid: VoxelGrid, legacyRow: number, legacyCol: number): Voxel[]
 {
     return [0, 1, 2, 3].map(subBlock => getVoxel(grid, 2 * legacyRow + (subBlock >> 1), 2 * legacyCol + (subBlock & 1)));
+}
+
+// A room with its flat ceiling back, to compare with what its fixture recorded. Each block the ceiling gave way to is
+// taken out again, once seen to be all in the texture the bytes hold for the ceiling there, and that texture goes back to
+// the quad that drew it. (From version 2 on a cell is its ceiling and floor quads, a two-byte mask of its layers, then six
+// quads for each of those, the lowest first; from version 7 on it is a voxel.)
+function decodeWithFlatCeiling(bytes: Uint8Array): VoxelGrid
+{
+    const grid = decode(bytes);
+    const version = bytes[0];
+    const numCells = (version >= 7) ? grid.voxels.length : LEGACY_NUM_ROWS * LEGACY_NUM_COLS;
+    let byteIndex = 1, numVoxelsAtOdds = 0;
+    for (let cellIndex = 0; cellIndex < numCells; ++cellIndex)
+    {
+        const texture = bytes[byteIndex] & ~LEGACY_QUAD_VISIBLE_BIT;
+        const mask = bytes[byteIndex + 2] | (bytes[byteIndex + 3] << 8);
+        byteIndex += 4 + NUM_VOXEL_QUADS_PER_COLLISION_LAYER * (mask.toString(2).split("1").length - 1);
+        const lastSideQuads = bytes.subarray(byteIndex - 4, byteIndex);
+
+        const voxels = (version >= 7) ? [grid.voxels[cellIndex]]
+            : voxelsOfLegacyCell(grid, Math.floor(cellIndex / LEGACY_NUM_COLS), cellIndex % LEGACY_NUM_COLS);
+        voxels.forEach((voxel, subBlock) => {
+            const wasOpen = (mask & CEILING_BIT) == 0 ||
+                (version == 6 && (lastSideQuads[subBlock] & LEGACY_QUAD_VISIBLE_BIT) != 0);
+            const firstQuadIndex = VoxelQueryUtil.getFirstVoxelQuadIndexInLayer(voxel.row, voxel.col, COLLISION_LAYER_MAX);
+            const blockQuads = grid.quadsMem.quads.subarray(firstQuadIndex, firstQuadIndex + NUM_VOXEL_QUADS_PER_COLLISION_LAYER);
+            if ((voxel.blockLayerMask & CEILING_BIT) == 0 || (wasOpen && blockQuads.some(quad => quad != texture)))
+                ++numVoxelsAtOdds;
+            if (wasOpen)
+            {
+                voxel.blockLayerMask &= ~CEILING_BIT;
+                blockQuads.fill(0);
+            }
+            grid.quadsMem.quads[flatCeilingQuadIndexOf(voxel.row, voxel.col)] = texture;
+        });
+    }
+    expect(numVoxelsAtOdds).toBe(0);
+    return grid;
+}
+
+function flatCeilingQuadIndexOf(row: number, col: number): number
+{
+    return VoxelQueryUtil.getFirstVoxelQuadIndexInVoxel(row, col) + FLAT_CEILING_QUAD_OFFSET;
 }
 
 // A room read back cell by cell as the versions up to 5 held it, where every block filled its cell layer.
@@ -141,7 +190,9 @@ function readAtLegacyResolution(grid: VoxelGrid): LegacyView
                 const voxel = voxels[(faceOffset == PLUS_X_QUAD_OFFSET) ? 1 : (faceOffset == PLUS_Z_QUAD_OFFSET) ? 2 : 0];
                 const quadIndex = VoxelQueryUtil.getFirstVoxelQuadIndexInVoxel(voxel.row, voxel.col) + offset;
                 view.quads[firstLegacyQuadIndex + offset] = grid.quadsMem.quads[quadIndex];
-                view.visible[firstLegacyQuadIndex + offset] = VoxelQueryUtil.isVoxelQuadVisible(grid.voxels, quadIndex);
+                // (Nothing draws the flat ceiling now: it showed wherever the top layer was open.)
+                view.visible[firstLegacyQuadIndex + offset] = (offset == FLAT_CEILING_QUAD_OFFSET)
+                    ? (voxel.blockLayerMask & CEILING_BIT) == 0 : VoxelQueryUtil.isVoxelQuadVisible(grid.voxels, quadIndex);
             }
         }
     }
@@ -241,9 +292,10 @@ describe.each(FIXTURE_NAMES)("migrating a version-1 room (%s)", (name) => {
     });
 
     it("keeps every block standing where it stood, and adds the storey floor over it", () => {
-        // The room's old contents, plus a slab at the height its ceiling used to hang at.
+        // The room's old contents, plus a slab at the height its ceiling used to hang at, and the ceiling of the
+        // storey over that.
         expect(readAtLegacyResolution(decodeWithDoorwayReopened(bytes)).masks)
-            .toEqual(expected.masks.map(mask => mask | (1 << LEGACY_NUM_COLLISION_LAYERS)));
+            .toEqual(expected.masks.map(mask => mask | (1 << LEGACY_NUM_COLLISION_LAYERS) | CEILING_BIT));
     });
 
     it("survives a round trip through the current format unchanged", () => {
@@ -375,7 +427,7 @@ describe.each(V3_FIXTURE_NAMES)("migrating a version-3 room (%s)", (name) => {
     const {bytes, expected} = loadVersion3Fixture(name);
 
     it("comes back with every cell exactly as it was written, as four voxels alike", () => {
-        const grid = decode(bytes);
+        const grid = decodeWithFlatCeiling(bytes);
         expectEveryCellQuadrupled(grid);
 
         const view = readAtLegacyResolution(grid);
@@ -416,7 +468,7 @@ describe.each(V4_FIXTURE_NAMES)("migrating a version-4 room (%s)", (name) => {
     const {bytes, expected} = loadVersion4Fixture(name);
 
     it("comes back with every cell exactly as it was written, and every zone over the same ground", () => {
-        const grid = decode(bytes);
+        const grid = decodeWithFlatCeiling(bytes);
         expectEveryCellQuadrupled(grid);
         expect(readAtLegacyResolution(grid).masks).toEqual(expected.masks);
         expect(zonesOf(grid)).toEqual(overVoxels(expected.restrictedZones));
@@ -508,7 +560,7 @@ describe.each(V5_FIXTURE_NAMES)("migrating a version-5 room (%s)", (name) => {
     const {bytes, expected} = loadVersion5Fixture(name);
 
     it("comes back with every cell and quad exactly as it was written, as four voxels alike, and every zone over the same ground", () => {
-        const grid = decode(bytes);
+        const grid = decodeWithFlatCeiling(bytes);
         expectEveryCellQuadrupled(grid);
 
         const view = readAtLegacyResolution(grid);
@@ -553,7 +605,7 @@ describe.each(V6_FIXTURE_NAMES)("migrating a version-6 room (%s)", (name) => {
     const {bytes, expected} = loadVersion6Fixture(name);
 
     it("stands a cube wherever a block filled a sub-block, and nowhere else", () => {
-        const grid = decode(bytes);
+        const grid = decodeWithFlatCeiling(bytes);
         expect(grid.voxels.length).toBe(NUM_VOXEL_ROWS * NUM_VOXEL_COLS);
 
         let numCubes = 0, numCubesAtOdds = 0;
@@ -585,7 +637,7 @@ describe.each(V6_FIXTURE_NAMES)("migrating a version-6 room (%s)", (name) => {
     });
 
     it("finishes every cube as the block it was part of, and leaves empty space unpainted", () => {
-        const grid = decode(bytes);
+        const grid = decodeWithFlatCeiling(bytes);
         const quads = grid.quadsMem.quads;
 
         // The room's quad memory as version 6 held it, put back together from the cubes: a block's six
@@ -618,7 +670,7 @@ describe.each(V6_FIXTURE_NAMES)("migrating a version-6 room (%s)", (name) => {
                 // The room's own ceiling and floor tiles over the cell, which all four voxels take.
                 const cellIndex = legacyRow * LEGACY_NUM_COLS + legacyCol;
                 for (const [legacyQuadIndex, quadIndexOf] of [
-                    [legacyCeilingQuadIndexOf(cellIndex), VoxelQueryUtil.getCeilingVoxelQuadIndex],
+                    [legacyCeilingQuadIndexOf(cellIndex), flatCeilingQuadIndexOf],
                     [legacyFloorQuadIndexOf(cellIndex), VoxelQueryUtil.getFloorVoxelQuadIndex]] as const)
                 {
                     legacyQuads[legacyQuadIndex] = quads[quadIndexOf(voxels[0].row, voxels[0].col)];
@@ -729,6 +781,36 @@ describe("the zones an older room's grid held", () => {
             decode(encode(decode(loadVersion4Fixture("mixed").bytes)))) as ObjectGroup;
         expect(reloaded.sourceFormatVersion).toBe(ObjectGroup.latestFormatVersion);
         expect(zoneVolumesOf(reloaded)).toEqual(zoneVolumesOf(objectGroup));
+    });
+});
+
+// ─── Version 8 -> 9: the ceiling becomes the top layer's blocks ───
+// The layout stays, so a reader that did nothing would open every older room with an open top layer to the sky.
+
+const V8_FIXTURE_DIR = path.join(__dirname, "../fixtures/voxelGridsV8");
+
+interface Version8RoomDescription
+{
+    masks: number[];
+    ceilingTextures: number[];
+    quadsHash: number;
+}
+
+describe("migrating a version-8 room", () => {
+    const bytes = new Uint8Array(fs.readFileSync(path.join(V8_FIXTURE_DIR, "hall.bin")));
+    const expected: Version8RoomDescription = JSON.parse(fs.readFileSync(path.join(V8_FIXTURE_DIR, "hall.json"), "utf8"));
+
+    it("closes its top layer with blocks that look as its ceiling did, and keeps everything else as it was", () => {
+        const migrated = decode(bytes);
+        expect(migrated.voxels.map(voxel => voxel.blockLayerMask)).toEqual(expected.masks.map(mask => mask | CEILING_BIT));
+        const numChanged = migrated.voxels.filter((voxel, i) => (expected.masks[i] & CEILING_BIT) == 0
+            && migrated.quadsMem.quads[VoxelQueryUtil.getVoxelQuadIndex(voxel.row, voxel.col, "y", "-", COLLISION_LAYER_MAX)]
+                != expected.ceilingTextures[i]).length;
+        expect(numChanged).toBe(0);
+
+        const undone = decodeWithFlatCeiling(bytes);
+        expect(undone.voxels.map(voxel => voxel.blockLayerMask)).toEqual(expected.masks);
+        expect(hashQuadMemory(undone.quadsMem.quads)).toBe(expected.quadsHash);
     });
 });
 

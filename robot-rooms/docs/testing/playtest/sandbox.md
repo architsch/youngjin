@@ -43,7 +43,7 @@ The bare `:4321/...` shorthand does not work under zsh. Ops share their names wi
 | `palettes` / `pictures` / `doorStyles` / `canvasFrameStyles` | the values to build out of: a pack's curated palettes (`RoomPaletteMap`), and the rest as the game uses them (each picture with the type that shows it) |
 | `camera` / `cameraPose` | where the free camera stands and what it aims at, in world coordinates |
 | `cameraMode` | `"firstPerson"` to walk the player (e.g. to test movement or the view on stairs), `"free"` to go back |
-| `clearSandbox` | back to bare floor, between one test and the next |
+| `clearSandbox` | back to bare floor under the ceiling as it stands, between one test and the next |
 
 ## Traps
 - **Arrange with `setup`, act with `interact`.** Build calls skip the permission check, so a door hung by `addObject` proves nothing about the superuser's door tools — reach those through `ensureEditMode`, a real surface click and `uiClick` on the control.

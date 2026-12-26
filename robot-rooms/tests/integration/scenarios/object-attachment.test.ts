@@ -27,7 +27,7 @@ import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
 import Room from "../../../src/shared/room/types/room";
 import User from "../../../src/shared/user/types/user";
 import Vec3 from "../../../src/shared/math/types/vec3";
-import { COLLISION_LAYER_HEIGHT, MAX_ROOM_Y,
+import { COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, MAX_ROOM_Y,
     STOREY_FLOOR_COLLISION_LAYER, UNIT_VEC3, VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
 
 const canvasTypeIndex = ObjectTypeConfigMap.getIndexByType("Canvas");
@@ -53,6 +53,8 @@ const MIDDLE: Vec3 = {x: 12, y: 0.5 * WALL_HEIGHT, z: WALL_Z};
 // upper storey's floor, its underside the lower storey's ceiling.
 const SLAB_TOP_Y = (STOREY_FLOOR_COLLISION_LAYER + 1) * COLLISION_LAYER_HEIGHT;
 const SLAB_BOTTOM_Y = STOREY_FLOOR_COLLISION_LAYER * COLLISION_LAYER_HEIGHT;
+// The underside of the room's ceiling, the blocks of its top layer.
+const CEILING_Y = COLLISION_LAYER_MAX * COLLISION_LAYER_HEIGHT;
 
 // A platform floating in the lower storey, a world unit square and one layer thick: a floor and a ceiling
 // as wide as a unit object, and sides as wide but one layer tall.
@@ -146,7 +148,7 @@ describe("where an attached object may go", () => {
         await inTheRoom((user, room) => {
             const onPlatform = {x: PLATFORM_CENTRE.x, z: PLATFORM_CENTRE.z};
             expect(fits(room, lampTypeIndex, {x: 3.5, y: 0, z: 3.5}, UP)).toBe(true);
-            expect(fits(room, lampTypeIndex, {x: 3.5, y: MAX_ROOM_Y, z: 3.5}, DOWN)).toBe(true);
+            expect(fits(room, lampTypeIndex, {x: 3.5, y: CEILING_Y, z: 3.5}, DOWN)).toBe(true);
             expect(fits(room, lampTypeIndex, MIDDLE, FACING)).toBe(true);
             expect(fits(room, lampTypeIndex, {x: 3.5, y: SLAB_TOP_Y, z: 3.5}, UP)).toBe(true);
             expect(fits(room, lampTypeIndex, {x: 3.5, y: SLAB_BOTTOM_Y, z: 3.5}, DOWN)).toBe(true);
@@ -157,7 +159,7 @@ describe("where an attached object may go", () => {
             expect(fits(room, lampTypeIndex, {...onPlatform, y: PLATFORM_MAX.y}, DOWN)).toBe(false);
             expect(fits(room, lampTypeIndex, {...onPlatform, y: PLATFORM_MIN.y}, UP)).toBe(false);
             expect(fits(room, lampTypeIndex, {...onPlatform, x: PLATFORM_MAX.x, y: PLATFORM_MAX.y}, UP)).toBe(false);
-            // Nor does a floor looking down out of the room, or a ceiling looking up out of it.
+            // Nor does a floor looking down out of the room, or the top of its ceiling.
             expect(fits(room, lampTypeIndex, {x: 3.5, y: 0, z: 3.5}, DOWN)).toBe(false);
             expect(fits(room, lampTypeIndex, {x: 3.5, y: MAX_ROOM_Y, z: 3.5}, UP)).toBe(false);
         });
@@ -166,7 +168,7 @@ describe("where an attached object may go", () => {
     it("keeps doors on walls, even where a floor would hold them", async () => {
         await inTheRoom((user, room) => {
             expect(fits(room, doorTypeIndex, {x: 3.5, y: 0, z: 3.5}, UP)).toBe(false);
-            expect(fits(room, doorTypeIndex, {x: 3.5, y: MAX_ROOM_Y, z: 3.5}, DOWN)).toBe(false);
+            expect(fits(room, doorTypeIndex, {x: 3.5, y: CEILING_Y, z: 3.5}, DOWN)).toBe(false);
 
             const onTheFloor = attachment(user, room, doorTypeIndex, "on-the-floor", {x: 3.5, y: 0, z: 3.5}, UP);
             expect(ObjectUpdateUtil.canAddObject(user, room, onTheFloor)).toBe(false);

@@ -7,7 +7,7 @@ import EncodableRawByteNumber from "../../networking/types/encodableRawByteNumbe
 import LegacyRestrictedZone from "../versionMigration/legacyRestrictedZone";
 import VoxelGridVersionMigration from "../versionMigration/voxelGridVersionMigration";
 
-const latestVersion = 8;
+const latestVersion = 9;
 
 // A voxel's mask when every one of its layers holds a block (see Voxel.blockLayerMask).
 const FULL_BLOCK_LAYER_MASK = (1 << NUM_COLLISION_LAYERS) - 1;

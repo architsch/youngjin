@@ -60,7 +60,7 @@ import Geometry3DUtil from "../../../src/shared/math/util/geometry3DUtil";
 import StringUtil from "../../../src/shared/math/util/stringUtil";
 import Vector3DUtil from "../../../src/shared/math/util/vector3DUtil";
 import Room from "../../../src/shared/room/types/room";
-import { CANNON_PRICE_DOLLARS, COLLISION_LAYER_HEIGHT, GENERATED_WALL_THICKNESS, MAX_ROOM_X,
+import { CANNON_PRICE_DOLLARS, COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, GENERATED_WALL_THICKNESS, MAX_ROOM_X,
     MAX_ROOM_Y, MAX_ROOM_Z, SIGNAL_BATCH_SEND_INTERVAL, STOREY_FLOOR_COLLISION_LAYER, UNIT_VEC3,
     VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
 import User from "../../../src/shared/user/types/user";
@@ -1076,8 +1076,6 @@ describe("a cannon ball the server flies", () => {
         {what: "the slab between the storeys", build: () => {}, touching: {x: 16, y: SLAB_UNDERSIDE_Y - CANNON_BALL_RADIUS, z: 16.5},
             out: CEILING_FACING},
         {what: "the room's own floor", build: () => {}, touching: {x: 16, y: CANNON_BALL_RADIUS, z: 16.5}, out: FLOOR_FACING},
-        {what: "the room's own ceiling", build: () => {}, touching: {x: 16, y: MAX_ROOM_Y - CANNON_BALL_RADIUS, z: 16.5},
-            out: CEILING_FACING},
     ];
     // A velocity into one of those, at a slant: as steep as keeps a ball in its storey for a second either side of it.
     function velocityInto(out: Vec3): Vec3
@@ -1320,6 +1318,18 @@ describe("a cannon ball the server flies", () => {
         expect(isFlying(ball)).toBe(false);
         expect(wordsOf(user, ball)).toEqual([]);
         expect(signalTypesSentTo(user)).toEqual(["removeObjectSignal"]);
+        expect(getBills()).toEqual([]);
+    });
+
+    it("goes out where the ceiling is broken open, past where a person's head stops, and leaves no bill", async () => {
+        const user = await join("someone", {x: 26, y: STANDING_Y, z: 26});
+        for (const voxel of getRoom().voxelGrid.voxels)
+            voxel.blockLayerMask &= ~(1 << COLLISION_LAYER_MAX);
+        const from = {x: 16.25, y: COLLISION_LAYER_MAX * COLLISION_LAYER_HEIGHT - 1, z: 16.25};
+        const ball = launch(from, {x: 0, y: CANNON_BALL_MAX_SPEED, z: 0});
+        flushFor((MAX_ROOM_Y - from.y + CANNON_BALL_VANISH_DISTANCE) / CANNON_BALL_MAX_SPEED + 2 * FLUSH_SECONDS);
+        expect(isFlying(ball)).toBe(false);
+        expect(wordsOf(user, ball)).toEqual([]); // no bounce, no burst
         expect(getBills()).toEqual([]);
     });
 });

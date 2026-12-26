@@ -26,7 +26,7 @@ An admin who is the room's superuser can save the room to a file on their own ma
 - **Before loading**, the client reads the file itself and asks over a picture of the room it holds (`RoomPreviewUtil`, `RoomFilePreviewForm`), so nothing is sent until the admin has seen what would replace the room:
   - The room is drawn from outside and above, without perspective, off screen by the game's own renderer: in its own texture pack and its objects' own looks, but evenly lit rather than by its lamps.
   - A room with an upper floor is shown as two storeys apart, since the upper would hide the lower. Each is named, by a 2D canvas rather than the renderer, which would need a texture and a shader for the lettering.
-  - Only faces turned toward the camera are drawn, and only the objects on them. Walls the view cuts through are capped.
+  - Only faces turned toward the camera are drawn, and only the objects on them. The ceiling is left out, so that its blocks round a hole don't lie over the room. Walls the view cuts through are capped.
   - It is an overview seen for a moment, so it is drawn cheaply rather than finely: at the layout's pixel density, not the screen's, and with unsmoothed edges.
   - Everything made for the picture is disposed of once it is read back. What it shares with the game stays the game's: the texture pack's texture, where the game has that pack loaded, and the materials of objects' parts, which keep a shader variant for it.
   - If the picture can't be drawn, the question is asked without it.

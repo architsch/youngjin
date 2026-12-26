@@ -9,9 +9,8 @@ import { RoomType, RoomTypeEnumMap } from "../../../src/shared/room/types/roomTy
 import Voxel from "../../../src/shared/voxel/types/voxel";
 import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
 import VoxelUpdateUtil from "../../../src/shared/voxel/util/voxelUpdateUtil";
-import { COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, NUM_VOXEL_COLS, NUM_VOXEL_ROWS,
+import { COLLISION_LAYER_MAX, COLLISION_LAYER_MIN,
     NUM_VOXEL_QUADS_PER_COLLISION_LAYER } from "../../../src/shared/system/sharedConstants";
-import NumUtil from "../../../src/shared/math/util/numUtil";
 import { voxelQuadSelectionObservable } from "../../../src/client/system/clientObservables";
 import VoxelQuadSelection from "../../../src/client/graphics/types/gizmo/voxelQuadSelection";
 import { createTestRoom } from "./roomContent";
@@ -134,7 +133,7 @@ export function userAddsBlockAt(room: Room, selection: VoxelQuadSelection): bool
     return true;
 }
 
-/** What the "remove block" button does: remove the selected block, then reselect. */
+/** What the "remove block" button does: remove the selected block, then reselect (see VoxelQueryUtil.getVoxelQuadBehind). */
 export function userRemovesBlockAt(room: Room, selection: VoxelQuadSelection): boolean
 {
     const quadIndex = selection.quadIndex;
@@ -145,24 +144,9 @@ export function userRemovesBlockAt(room: Room, selection: VoxelQuadSelection): b
     }
     VoxelQuadSelection.unselect();
 
-    const axis = VoxelQueryUtil.getVoxelQuadFacingAxisFromQuadIndex(quadIndex);
-    const orientation = VoxelQueryUtil.getVoxelQuadOrientationFromQuadIndex(quadIndex);
-    const row = VoxelQueryUtil.getVoxelRowFromQuadIndex(quadIndex);
-    const col = VoxelQueryUtil.getVoxelColFromQuadIndex(quadIndex);
-    const layer = VoxelQueryUtil.getVoxelQuadCollisionLayerFromQuadIndex(quadIndex);
-
-    const newRow = NumUtil.clampInRange(
-        (axis == "z") ? (orientation == "-" ? row+1 : row-1) : row,
-        0, NUM_VOXEL_ROWS-1);
-    const newCol = NumUtil.clampInRange(
-        (axis == "x") ? (orientation == "-" ? col+1 : col-1) : col,
-        0, NUM_VOXEL_COLS-1);
-    const newLayer = (axis == "y")
-        ? VoxelQueryUtil.getVoxelQuadCollisionLayerAfterOffset(quadIndex, (orientation == "-") ? 1 : -1)
-        : layer;
-
-    const idealQuadIndex = quadIndexOf(newRow, newCol, axis, orientation, newLayer);
-    const idealVoxel = VoxelQueryUtil.getVoxel(room.voxelGrid.voxels, newRow, newCol);
+    const idealQuadIndex = VoxelQueryUtil.getVoxelQuadBehind(quadIndex);
+    const idealVoxel = VoxelQueryUtil.getVoxel(room.voxelGrid.voxels,
+        VoxelQueryUtil.getVoxelRowFromQuadIndex(idealQuadIndex), VoxelQueryUtil.getVoxelColFromQuadIndex(idealQuadIndex));
     if (idealVoxel)
         VoxelQuadSelection.trySelectBestQuad(idealVoxel, idealQuadIndex);
     return true;

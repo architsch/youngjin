@@ -92,7 +92,7 @@ const ClientVoxelQueryUtil =
 
         // Only the stretch through the room can meet a face, and the walk is bounded by the room's size.
         // The box reaches past the room so that a walk from outside enters every block through a face, and
-        // one leaving through the floor or ceiling crosses it before it ends.
+        // one leaving through the floor crosses it before it ends.
         roomBoxTemp.min.set(-ROOM_BOX_MARGIN, -ROOM_BOX_MARGIN, -ROOM_BOX_MARGIN);
         roomBoxTemp.max.set(MAX_ROOM_X + ROOM_BOX_MARGIN, MAX_ROOM_Y + ROOM_BOX_MARGIN,
             MAX_ROOM_Z + ROOM_BOX_MARGIN);
@@ -334,7 +334,7 @@ function getRaySpanInBox(ray: THREE.Ray, box: THREE.Box3): {enter: number, exit:
 
 // Whether a block shows anything on the side a line enters it from: false for an empty block, for a
 // face buried against its neighbour or turned away from the room, and for a block the orbit camera has
-// hidden. Floor and ceiling count as the faces of the space beyond the layer range, which has no sides.
+// hidden. The room's own floor counts as the face of the space under the layer range, which has no sides.
 function voxelBlockFaceIsDrawn(voxels: Voxel[], row: number, col: number, collisionLayer: number,
     facingAxis: "x" | "y" | "z", orientation: "-" | "+"): boolean
 {
@@ -344,17 +344,12 @@ function voxelBlockFaceIsDrawn(voxels: Voxel[], row: number, col: number, collis
 
     if (collisionLayer < COLLISION_LAYER_MIN || collisionLayer > COLLISION_LAYER_MAX)
     {
-        // Under the room or over it, where the only thing standing is the room's own floor or ceiling.
-        // Each is one flat tile lying at the boundary with the room, so a line meets it only on the
-        // step that leaves the room through it, and only from the room's side, which is the side it is
-        // drawn on. Deeper out, and from the side, there is nothing there at all.
-        if (facingAxis != "y")
-            return false;
-        if (collisionLayer == COLLISION_LAYER_MIN - 1 && orientation == "+")
-            return !quadIsTakenOutOfSight(VoxelQueryUtil.getFloorVoxelQuadIndex(row, col));
-        if (collisionLayer == COLLISION_LAYER_MAX + 1 && orientation == "-")
-            return !quadIsTakenOutOfSight(VoxelQueryUtil.getCeilingVoxelQuadIndex(row, col));
-        return false;
+        // Under the room or over it, where the only thing standing is the room's own floor: one flat tile
+        // lying at the boundary with the room, so a line meets it only on the step that leaves the room
+        // through it, and only from the room's side, which is the side it is drawn on. Deeper out, from the
+        // side, and over the room, there is nothing there at all.
+        return facingAxis == "y" && orientation == "+" && collisionLayer == COLLISION_LAYER_MIN - 1
+            && !quadIsTakenOutOfSight(VoxelQueryUtil.getFloorVoxelQuadIndex(row, col));
     }
 
     // Most of what a line passes through is open air, which is told before a quad is worked out.

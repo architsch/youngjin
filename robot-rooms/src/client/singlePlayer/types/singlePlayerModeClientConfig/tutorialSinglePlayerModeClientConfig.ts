@@ -544,8 +544,8 @@ function pickQuadBeside(quadIndex: number): number
     const orientation = VoxelQueryUtil.getVoxelQuadOrientationFromQuadIndex(quadIndex);
     const collisionLayer = VoxelQueryUtil.getVoxelQuadCollisionLayerFromQuadIndex(quadIndex);
 
-    // A face lies in the two axes it doesn't face along; a face of the room itself (its floor or
-    // ceiling) belongs to no layer, so it only moves across the grid.
+    // A face lies in the two axes it doesn't face along; a face of the room's own floor belongs to no
+    // layer, so it only moves across the grid.
     const candidates: {row: number, col: number, collisionLayer: number}[] = [];
     for (const step of [-1, 1])
     {
@@ -655,10 +655,9 @@ function getSameQuadOnBlockBuiltAgainst(quadIndex: number): number
         return VoxelQueryUtil.getVoxelQuadIndex(row + ((facingAxis == "z") ? step : 0),
             col + ((facingAxis == "x") ? step : 0), facingAxis, orientation, collisionLayer);
     }
-    // The room's own floor and ceiling belong to no layer; a block built on one takes the layer next to it.
+    // The room's own floor belongs to no layer; a block built on it takes the lowest one.
     const builtLayer = (collisionLayer < COLLISION_LAYER_MIN || collisionLayer > COLLISION_LAYER_MAX)
-        ? ((orientation == "+") ? COLLISION_LAYER_MIN : COLLISION_LAYER_MAX)
-        : collisionLayer + step;
+        ? COLLISION_LAYER_MIN : collisionLayer + step;
     return VoxelQueryUtil.getVoxelQuadIndex(row, col, "y", orientation, builtLayer);
 }
 
