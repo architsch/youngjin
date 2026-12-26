@@ -5,6 +5,7 @@ import RentHomeSignal from "../../../shared/object/types/rentHomeSignal";
 import TerminateRentSignal from "../../../shared/object/types/terminateRentSignal";
 import HomeUtil, { HOME_SIGN_WORDS } from "../../../shared/object/util/homeUtil";
 import { RoomTypeEnumMap } from "../../../shared/room/types/roomType";
+import { MAX_HOMES_PER_USER } from "../../../shared/system/sharedConstants";
 import { UserTypeEnumMap } from "../../../shared/user/types/userType";
 import App from "../../app";
 import SocketsClient from "../../networking/client/socketsClient";
@@ -27,7 +28,7 @@ export const TERMINATION_UNAVAILABLE_MESSAGE = "This rent can't be terminated no
 const REFUSAL_MESSAGES: {[asking in "rent" | "extend" | "terminate"]: {[outcome: HomeRentOutcome]: string}} = {
     rent: {
         [HomeRentOutcomeEnumMap.Unavailable]: "This home can't be rented now.",
-        [HomeRentOutcomeEnumMap.RentsAnother]: "You can rent only one home at a time.",
+        [HomeRentOutcomeEnumMap.TooManyHomes]: `You can rent only ${MAX_HOMES_PER_USER} homes at a time.`,
         [HomeRentOutcomeEnumMap.TooFewDollars]: "You don't have enough dollars.",
         [HomeRentOutcomeEnumMap.PriceChanged]: "The price has just changed. Try again.",
         [HomeRentOutcomeEnumMap.Failed]: "That didn't go through, and no dollars were spent. Try again.",

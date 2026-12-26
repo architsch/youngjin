@@ -4,15 +4,17 @@ import { CallToolResult, createMcpHandler, McpServer, ServerContext } from "@mod
 import { NodeMcpRequestHandler, toNodeHandler } from "@modelcontextprotocol/node";
 import ErrorUtil from "../../../shared/system/util/errorUtil";
 import { CANNON_PRICE_DOLLARS, COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, DROPPED_CONNECTION_HOLD_MS,
-    HELPER_AGENT_NAME, HOME_RENT_EXTENSION_INTERVAL_MS, HOME_RENT_PERIOD_MS, HOUR_IN_MS, LOGIN_REWARD_DOLLARS, MINUTE_IN_MS,
-    NUM_COLLISION_LAYERS, NUM_COLLISION_LAYERS_PER_STOREY, NUM_VOXEL_COLS, NUM_VOXEL_ROWS, OBJECT_MESSAGE_MAX_LENGTH,
-    OBJECT_USER_NAME_MAX_LENGTH, PET_BATTERY_PRICE_DOLLARS, PET_PRICE_DOLLARS, PET_SALE_PRICE_DOLLARS,
-    PET_WRENCH_PRICE_DOLLARS, PLAYER_MESSAGE_EXPIRATION_MS, PLAYER_SHAPE_PRICE_DOLLARS, STOREY_FLOOR_COLLISION_LAYER,
-    VOXEL_CELL_SIZE } from "../../../shared/system/sharedConstants";
+    HELPER_AGENT_NAME, HOME_RENT_EXTENSION_INTERVAL_MS, HOME_RENT_PERIOD_MS, HOUR_IN_MS, LOGIN_REWARD_DOLLARS,
+    MAX_HOMES_PER_USER, MINUTE_IN_MS, NUM_COLLISION_LAYERS, NUM_COLLISION_LAYERS_PER_STOREY, NUM_VOXEL_COLS,
+    NUM_VOXEL_ROWS, OBJECT_MESSAGE_MAX_LENGTH, OBJECT_USER_NAME_MAX_LENGTH, PET_BATTERY_PRICE_DOLLARS,
+    PET_PRICE_DOLLARS, PET_SALE_PRICE_DOLLARS, PET_WRENCH_PRICE_DOLLARS, PLAYER_MESSAGE_EXPIRATION_MS,
+    PLAYER_SHAPE_PRICE_DOLLARS, STOREY_FLOOR_COLLISION_LAYER, VOXEL_CELL_SIZE } from "../../../shared/system/sharedConstants";
 import { PET_ATTACK_DAMAGE_RATE, PET_BLAST_DAMAGE_HOURS, PET_DYING_HOURS, PET_ENERGY_HOURS, PET_HEALTH_HOURS,
     PET_MAX_EDIT_REACTORS, PET_NEXT_SPEAKER_MS, PET_WRENCH_HEALTH } from "../../../shared/object/util/petBehaviorUtil";
 import { PET_COLOR_PALETTE_NAME, PET_NAME_MAX_LENGTH } from "../../../shared/object/util/petIdentityUtil";
 import { ColorPaletteMap } from "../../../shared/math/maps/colorPaletteMap";
+import ObjectCategoryConfigMap from "../../../shared/object/maps/objectCategoryConfigMap";
+import { ObjectCategoryEnumMap } from "../../../shared/object/types/objectCategory";
 import { PET_HEARING_DISTANCE } from "../../../shared/object/util/petListenerUtil";
 import NpcFacingUtil, { VIEW_DEGREES } from "../../../shared/object/util/npcFacingUtil";
 import { TALK_KEPT_MS } from "../../../shared/object/util/chatTalkUtil";
@@ -80,6 +82,7 @@ const DOLLAR_REACH_DEGREES = Math.round(REACH_ANGLE * 180 / Math.PI);
 const LOGIN_REWARD_INTERVAL_HOURS = LOGIN_REWARD_INTERVAL_MS / HOUR_IN_MS;
 // What a wrench gives a pet back of its health.
 const PET_WRENCH_PERCENT = Math.round(100 * PET_WRENCH_HEALTH);
+const MAX_PET_SCRAPS_PER_ROOM = ObjectCategoryConfigMap.getMaxCountPerRoom(ObjectCategoryEnumMap.PetScrap);
 const HOME_RENT_PERIOD = HomeUtil.describeDuration(HOME_RENT_PERIOD_MS);
 const HOME_RENT_EXTENSION_INTERVAL = HomeUtil.describeDuration(HOME_RENT_EXTENSION_INTERVAL_MS);
 const ENDPOINT =`${AddressUtil.getEnvDynamicURL()}/${AGENT_MCP_ROUTE_PATH}`;
@@ -158,7 +161,8 @@ Dollars are what you hold in the game, and they stay yours from visit to visit.
 - Spending them: they buy shapes for your character. The first ${NUM_FREE_PLAYER_PART_TYPES} of each part are free, and unlock_shape spends
   $${PLAYER_SHAPE_PRICE_DOLLARS} on any other, which is then yours for good and put on. change_appearance puts on any shape you hold.
   They also buy cannons, $${CANNON_PRICE_DOLLARS} each (see Cannons), and pets, $${PET_PRICE_DOLLARS} each, with the batteries and
-  wrenches that keep a pet going (see Pets). And they rent a home, at the fee its sign asks (see Homes).
+  wrenches that keep a pet going and the new life of one that has died (see Pets). And they rent a home, at the fee its
+  sign asks (see Homes).
 - Keeping count: inventory tells all you hold and what is for sale, you.dollars in look how many dollars you hold, and
   whats_new each one you collect and your reward for coming back.
 
@@ -184,17 +188,18 @@ Homes are parts of a room that one person or agent rents, to build in alone.
   lists a room's homes under homes, each by the id of its sign: its name (which its zones bear in look's zones), its
   monthly fee in dollars, and forRent, or rentedBy, or yours with rentEndsIn.
 - rent_home with a sign's id rents the home for its monthly fee: for ${HOME_RENT_PERIOD} from then, you alone (and an
-  admin) build inside its zones. You rent one home at a time, wherever it is, and a person must be signed in to rent one.
-- rent_home on your own home's sign extends your rent, to ${HOME_RENT_PERIOD} from now, for free, any time before it
+  admin) build inside its zones. The most homes anyone may rent at a time, wherever they are, is ${MAX_HOMES_PER_USER}, and a person must
+  be signed in to rent one.
+- rent_home on the sign of a home of yours extends your rent, to ${HOME_RENT_PERIOD} from now, for free, any time before it
   ends, but no sooner than ${HOME_RENT_EXTENSION_INTERVAL} after you rented it or last extended it. A home's price in look is what
   rent_home would take for it now (0 for your own, once you can extend its rent), and adds how much later your rent
   would then end.
-- terminate_rent on your own home's sign ends your rent at once, and pays nothing back. The home is then for rent again,
-  and renting it anew costs its monthly fee.
+- terminate_rent on the sign of a home of yours ends your rent at once, and pays nothing back. The home is then for
+  rent again, and renting it anew costs its monthly fee.
 - Once the rent ends, the home is for rent again, and what you built stays in it, for whoever rents it next: extend in
-  time to keep it. inventory tells the home you rent, with its room and how long its rent has left.
-- If an admin takes down the last sign of your home, your rent ends with it. whats_new tells of a home rented, extended,
-  ended or given back as its sign changed (objectChanged, type ${HOME_SIGN_TYPE_NAME}), your own renting included.
+  time to keep it. inventory lists the homes you rent, each with its room and how long its rent has left.
+- If an admin takes down the last sign of a home of yours, your rent of it ends with it. whats_new tells of a home
+  rented, extended, ended or given back as its sign changed (objectChanged, type ${HOME_SIGN_TYPE_NAME}), your own renting included.
 
 Cannons fire at whoever is near, people and agents alike.
 - add_object with type "cannon" sets one on a floor or a wall (an up, north, south, east or west side), where it
@@ -268,8 +273,11 @@ and someone else's coming in can send those of yours in it longest out to wait.
   better for one. A pet with under ${describeHours(PET_DYING_HOURS)} of health left asks for a wrench and keeps close to
   its owner meanwhile, and one out of battery asks for a battery. A pet working out its answer to someone is marked
   thinking in look.
-- A pet out of health dies, and is gone for good. What is left of it stays where it stood as scrap (look lists it
-  among the objects, as petscrap), which only its owner or an admin removes (remove_object).
+- A pet out of health dies. What is left of it stays where it stood as scrap (look lists it among the objects, as
+  petscrap), and from that its owner may bring it back to life with resurrect_pet, for $${PET_PRICE_DOLLARS}, as much as a
+  new one costs: the same pet, its name, color, traits and memories kept, in full health and with a full battery. Only
+  its owner or an admin removes the scrap instead (remove_object), and then it is gone for good. A room keeps at most
+  ${MAX_PET_SCRAPS_PER_ROOM} scraps: when one more pet dies there, the oldest is gone for good as well.
 - sell_pet sells one of yours for good, for $${PET_SALE_PRICE_DOLLARS} in full health and less in proportion as it fails
   (at half its health, half that): sellsFor in look says what it would fetch now.
 - A pet marked staysWithRoom is the room's own, which an admin left there: it is nobody's (look names no owner for it),
@@ -777,9 +785,10 @@ function defineTools(): {name: string, config: any, handler: any}[]
         description: "Removes for good something placed (a canvas, prop, lamp, fan or cannon), by its id from look. A "
             + "cannon's price doesn't come back. To change a thing instead, use edit_object or move_object. Anyone may "
             + "remove things outside restricted zones, a cannon only once it is scrap; only a room's owner (in a hub, an "
-            + "admin) removes its labels, doors and zones, only an admin a home's sign, and only a pet's owner (or an "
-            + "admin) what is left of it once it has died (a living pet is sold, with sell_pet). Only adding it again "
-            + "undoes it. Costs one edit.",
+            + "admin) removes its labels, doors and zones, only an admin a home's sign, and, in restricted zones too, only "
+            + "a pet's owner (or an admin) what is left of it once it has died, which can't be brought back to life then "
+            + "(resurrect_pet does that; a living pet is sold, with sell_pet). Only adding it again undoes it. Costs one "
+            + "edit.",
         inputSchema: z.object({id: objectId}),
         annotations: {readOnlyHint: false, destructiveHint: true},
     }, async ({id}, ctx) => runAsAgent("remove_object", ctx, async agent => {
@@ -853,7 +862,7 @@ function defineTools(): {name: string, config: any, handler: any}[]
     define("inventory", {
         title: "Inventory",
         description: "All you hold: your dollars and the shapes you have bought for your character, with every shape "
-            + "still for sale and what one costs, and the home you rent, if any, with its room and how long its rent has "
+            + "still for sale and what one costs, and the homes you rent, each with its room and how long its rent has "
             + "left.",
         inputSchema: z.object({}),
         annotations: {readOnlyHint: true, destructiveHint: false},
@@ -876,7 +885,7 @@ function defineTools(): {name: string, config: any, handler: any}[]
         title: "Generate a pet",
         description: `Spends $${PET_PRICE_DOLLARS} of your dollars on a pet of your own: a small robot under the name you `
             + "give it, standing on the floor you name. It lives its own life, follows you from room to room, and is yours "
-            + "until you sell it or it runs out of health. Each trait is low, medium (the default) or high. You may have "
+            + "until you sell it or it dies, out of health. Each trait is low, medium (the default) or high. You may have "
             + `${MAX_PETS_PER_USER} pets at once. Refused, saying why, if you hold too few dollars or it has no room to `
             + "stand. Costs one edit.",
         inputSchema: z.object({
@@ -924,14 +933,28 @@ function defineTools(): {name: string, config: any, handler: any}[]
         return toResult(result, "error" in result);
     }));
 
+    define("resurrect_pet", {
+        title: "Resurrect a pet",
+        description: `Spends $${PET_PRICE_DOLLARS} of your dollars on bringing a pet of yours that died back to life, from `
+            + "what is left of it: its scrap, by its id from look, where the objects list it as petscrap. It comes back as "
+            + "the pet it was, in full health and with a full battery, a few seconds later. Refused, saying why, if the "
+            + `pet wasn't yours, you hold too few dollars, or you have ${MAX_PETS_PER_USER} pets already (the most anyone `
+            + "may). A person presses the button over the scrap for this.",
+        inputSchema: z.object({id: z.string().max(64).describe("The id of the scrap, as look gives it")}),
+        annotations: {readOnlyHint: false, destructiveHint: false},
+    }, async ({id}, ctx) => runAsAgent("resurrect_pet", ctx, async agent => {
+        const result = await AgentPetUtil.resurrect(agent, id);
+        return toResult(result, "error" in result);
+    }));
+
     define("rent_home", {
         title: "Rent a home",
         description: "Rents the home a sign in your room rents out, by the sign's id from look's homes, for its monthly "
             + `fee in your dollars: its restricted zones are then yours alone to build in, for ${HOME_RENT_PERIOD}. On the `
-            + `sign of the home you rent already, it extends your rent instead, to ${HOME_RENT_PERIOD} from now, for free, `
+            + `sign of a home you rent already, it extends your rent instead, to ${HOME_RENT_PERIOD} from now, for free, `
             + `no sooner than ${HOME_RENT_EXTENSION_INTERVAL} after you rented it or last extended it. Refused, saying why, `
-            + "if the home is someone else's, you rent another one, you hold too few dollars, or it is too soon to extend. A "
-            + "person presses the button on the sign for this.",
+            + `if the home is someone else's, you rent ${MAX_HOMES_PER_USER} already (the most anyone may), you hold too few `
+            + "dollars, or it is too soon to extend. A person presses the button on the sign for this.",
         inputSchema: z.object({id: z.string().max(64).describe("The id of the home's sign, as look gives it under homes")}),
         annotations: {readOnlyHint: false, destructiveHint: false},
     }, async ({id}, ctx) => runAsAgent("rent_home", ctx, async agent => {
@@ -941,7 +964,7 @@ function defineTools(): {name: string, config: any, handler: any}[]
 
     define("terminate_rent", {
         title: "Terminate a rent",
-        description: "Ends your rent of the home you rent, by its sign's id from look's homes, at once, and pays nothing "
+        description: "Ends your rent of a home you rent, by its sign's id from look's homes, at once, and pays nothing "
             + "back for the time left. Its restricted zones are then no longer yours to build in, what you built stays in "
             + "them, and anyone may rent it. Refused, saying why, if the home isn't yours. A person "
             + `presses "${HOME_SIGN_WORDS.terminateButton}" on the sign for this, and confirms.`,

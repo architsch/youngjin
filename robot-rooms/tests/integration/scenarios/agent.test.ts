@@ -36,6 +36,7 @@ import AddressUtil from "../../../src/server/networking/util/addressUtil";
 import PublicFetchUtil from "../../../src/server/networking/util/publicFetchUtil";
 import GuestCreationLimitUtil, { MAX_GUESTS_PER_CLIENT } from "../../../src/server/user/util/guestCreationLimitUtil";
 import { MockSocket } from "../helpers/mockSocket";
+import { PET_RECORDS_KEEP_NATURES } from "../helpers/petRecords";
 import AgentCameraUtil, { TOKEN_BYTES as CAMERA_TOKEN_BYTES } from "../../../src/server/agent/util/agentCameraUtil";
 import { SECRET_BYTES as KEY_SECRET_BYTES } from "../../../src/server/agent/util/agentKeyUtil";
 import AgentAccountUtil from "../../../src/server/agent/util/agentAccountUtil";
@@ -102,12 +103,15 @@ import PetLineMap from "../../../src/shared/object/maps/petLineMap";
 import "../../../src/server/agent/data/petLines";
 import { PET_REACTION_MS } from "../../../src/shared/object/util/petBehaviorUtil";
 import PetPlayUtil from "../../../src/server/object/util/petPlayUtil";
+import PetRevivalServerUtil from "../../../src/server/object/util/petRevivalServerUtil";
+import PetServerUtil from "../../../src/server/object/util/petServerUtil";
 import PetShareServerUtil from "../../../src/server/object/util/petShareServerUtil";
 import DBUserWriteQueueUtil from "../../../src/server/db/util/dbUserWriteQueueUtil";
 import PetShownState from "../../../src/shared/object/types/petShownState";
 import PetIdentityUtil from "../../../src/shared/object/util/petIdentityUtil";
 import PetRecordUtil from "../../../src/shared/object/util/petRecordUtil";
 import PetSaleUtil from "../../../src/shared/object/util/petSaleUtil";
+import { PET_REVIVAL_MS } from "../../../src/shared/object/util/petScrapUtil";
 import PetShownStateUtil, { PET_BATTERY_LEVELS, PET_RUST_LEVELS } from "../../../src/shared/object/util/petShownStateUtil";
 import { PET_BATTERY_PRICE_DOLLARS, PET_PRICE_DOLLARS, PET_SALE_PRICE_DOLLARS,
     PET_WRENCH_PRICE_DOLLARS } from "../../../src/shared/system/sharedConstants";
@@ -261,11 +265,12 @@ function eventsOf(ctx: AgentUserContext): AgentEvent[]
 }
 
 // Flushes as SocketsServer's interval makes them: a fifth of a second each, the clock moved on with them.
+const FLUSH_MS = 200;
 function flush(count: number): void
 {
     for (let i = 0; i < count; ++i)
     {
-        vi.setSystemTime(Date.now() + 200);
+        vi.setSystemTime(Date.now() + FLUSH_MS);
         AgentBodyUtil.stepAll(0.2);
     }
 }
@@ -756,6 +761,7 @@ describe("AI agents", () => {
             for (let i = 0; i < count; ++i)
             {
                 flush(1);
+                PetRevivalServerUtil.stepAll();
                 PetShareServerUtil.stepAll();
                 PetPlayUtil.stepAll(0.2);
             }
@@ -824,6 +830,26 @@ describe("AI agents", () => {
             expect(sold).toMatchObject({sold: id, dollars: PetSaleUtil.getPrice(1)});
             expect(room.objectById[id]).toBeUndefined();
             expect(recordsOf(agent)).toEqual([]);
+        });
+
+        it.skipIf(!PET_RECORDS_KEEP_NATURES)("resurrect_pet brings back an agent's own from its scrap, as a click on the "
+            + "scrap's button does", async () => {
+            const agent = await arriveAgent("Keeper");
+            agent.inventory[DOLLAR] = 2 * PET_PRICE_DOLLARS;
+            const {id} = (await AgentPetUtil.generate(agent, {name: "Rex", on: FLOOR}) as any).generated;
+            const room = roomOf(agent);
+            PetServerUtil.bury(room, room.objectById[id]);
+            const scrap = (AgentToolUtil.look(agent) as any).objects.find((obj: any) => obj.type == "petscrap");
+            const visitor = await arriveAgent("Visitor");
+            visitor.inventory[DOLLAR] = PET_PRICE_DOLLARS;
+            expect((await AgentPetUtil.resurrect(visitor, scrap.id) as any).error).toMatch(/owner/);
+
+            expect(await AgentPetUtil.resurrect(agent, scrap.id)).toEqual(expect.objectContaining(
+                {resurrecting: {id, name: "Rex"}, spent: PET_PRICE_DOLLARS, dollars: 0}));
+            // By when it stands there again, and a few flushes more, for its thanks.
+            stepPets(Math.ceil(PET_REVIVAL_MS / FLUSH_MS) + 5);
+            expect((AgentToolUtil.look(agent) as any).pets).toEqual([expect.objectContaining(
+                {id, name: "Rex", yours: true, saying: expect.any(String)})]);
         });
 
         it("an agent's pet is played by the server, and comes into the next room after it for nothing", async () => {
@@ -1595,7 +1621,7 @@ describe("AI agents", () => {
             const sign1 = addKiosk(hub, {zoneName: "Home 1", monthlyFee: FEE}, {pos: {x: 6, y: 2, z: 4}});
             const sign2 = addKiosk(hub, {zoneName: "Home 2", monthlyFee: FEE, renterUserName: "Dana",
                 rentEndTime: Date.now() + HOME_RENT_PERIOD_MS}, {pos: {x: 11, y: 2, z: 4}});
-            vi.mocked(DBHomeRentUtil.saveRent).mockClear();
+            vi.mocked(DBHomeRentUtil.saveRents).mockClear();
             return {hub, sign1, sign2};
         }
 
@@ -1627,7 +1653,7 @@ describe("AI agents", () => {
             const agent = await arriveAgent(nameWithin("Renter"));
             await giveDollars(agent, FEE + 1);
             expect((await AgentBlockUtil.placeBlocks(agent, IN_HOME_1) as any).placed).toBe(0);
-            expect((AgentInventoryUtil.describe(agent) as any).home).toBeUndefined();
+            expect((AgentInventoryUtil.describe(agent) as any).homes).toEqual([]);
 
             const rentEndTime = Date.now() + HOME_RENT_PERIOD_MS;
             const result = await AgentHomeUtil.rent(agent, sign1.objectId) as any;
@@ -1636,9 +1662,9 @@ describe("AI agents", () => {
                 rentEndsIn: HomeUtil.describeDuration(HOME_RENT_PERIOD_MS)}));
             expect(result).toEqual(expect.objectContaining({spent: FEE, dollars: 1}));
             expect(dollarsOf(agent)).toBe(1);
-            expect(agent.homeRent).toEqual({roomID: HUB_ID, zoneName: "Home 1", rentEndTime});
-            expect(DBHomeRentUtil.saveRent).toHaveBeenCalledTimes(1);
-            expect(DBHomeRentUtil.saveRent).toHaveBeenCalledWith(agent.user.id, agent.homeRent, -FEE, undefined);
+            expect(agent.homeRents).toEqual([{roomID: HUB_ID, zoneName: "Home 1", rentEndTime}]);
+            expect(DBHomeRentUtil.saveRents).toHaveBeenCalledTimes(1);
+            expect(DBHomeRentUtil.saveRents).toHaveBeenCalledWith(agent.user.id, agent.homeRents, -FEE, []);
             expect(HomeUtil.getStatus(hub, sign1)).toEqual(expect.objectContaining(
                 {renterUserName: agent.user.userName, rentEndTime}));
 
@@ -1646,8 +1672,8 @@ describe("AI agents", () => {
             expect(zoneSeenBy(agent, "Home 1").youMayBuild).toBe(true);
             expect(zoneSeenBy(agent, "Home 2").youMayBuild).toBe(false);
             expect((await AgentBlockUtil.placeBlocks(agent, IN_HOME_1) as any).placed).toBe(1);
-            expect((AgentInventoryUtil.describe(agent) as any).home).toEqual({name: "Home 1", room: HUB_ID,
-                link: AgentRoomUtil.getLink(HUB_ID), rentEndsIn: HomeUtil.describeDuration(HOME_RENT_PERIOD_MS)});
+            expect((AgentInventoryUtil.describe(agent) as any).homes).toEqual([{name: "Home 1", room: HUB_ID,
+                link: AgentRoomUtil.getLink(HUB_ID), rentEndsIn: HomeUtil.describeDuration(HOME_RENT_PERIOD_MS)}]);
             expect(eventsOf(agent)).toContainEqual(expect.objectContaining(
                 {kind: "objectChanged", id: sign1.objectId, type: HOME_SIGN_TYPE_NAME}));
         });
@@ -1664,11 +1690,11 @@ describe("AI agents", () => {
 
             expect(result.ended).toEqual(expect.objectContaining({id: sign1.objectId, forRent: true}));
             expect(dollarsOf(agent)).toBe(1);
-            expect(agent.homeRent).toEqual({roomID: "", zoneName: "", rentEndTime: 0});
+            expect(agent.homeRents).toEqual([]);
             expect(HomeUtil.getStatus(hub, sign1).renterUserName).toBe("");
             expect(homeSeenBy(agent, sign1.objectId).forRent).toBe(true);
             expect(zoneSeenBy(agent, "Home 1").youMayBuild).toBe(false);
-            expect((AgentInventoryUtil.describe(agent) as any).home).toBeUndefined();
+            expect((AgentInventoryUtil.describe(agent) as any).homes).toEqual([]);
             expect(eventsOf(agent)).toContainEqual(expect.objectContaining(
                 {kind: "objectChanged", id: sign1.objectId, type: HOME_SIGN_TYPE_NAME}));
         });
@@ -1694,7 +1720,7 @@ describe("AI agents", () => {
             for (let i = 1; i < AGENT_MAX_PRESENT; ++i)
             {
                 ServerUserManager.socketUserContexts[`stand-in-${i}`] = new AgentUserContext(
-                    new User(`stand-in-${i}`, `Stand-in-${i}`, UserTypeEnumMap.Agent, "", ""), "", 0, {}, undefined, "");
+                    new User(`stand-in-${i}`, `Stand-in-${i}`, UserTypeEnumMap.Agent, "", ""), "", 0, {}, [], "");
             }
 
             const {dbUser: latecomer} = await registerAgent("Latecomer");

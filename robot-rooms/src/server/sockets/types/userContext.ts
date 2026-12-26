@@ -25,8 +25,8 @@ export default interface UserContext
     // Whether the row said, on connecting, that a guest's welcome reward is still to be given (see
     // ServerInventoryManager.giveWelcomeReward); false once it has been tried.
     welcomeRewardDue: boolean;
-    // The home they last paid to rent, if any, as read from the row and kept up to date likewise (see HomeRentServerUtil).
-    homeRent: HomeRent | undefined;
+    // The homes they have paid to rent, as read from the row and kept up to date likewise (see HomeRentServerUtil).
+    homeRents: HomeRent[];
 
     // When each throttled signal type was last let through (see UserSignalDispatchUtil).
     signalThrottleTimestamps: {[signalType: string]: number};

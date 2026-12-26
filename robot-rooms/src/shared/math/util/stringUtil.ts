@@ -1,7 +1,7 @@
 import NumUtil from "./numUtil";
 
 // The largest number two visible-ASCII characters hold.
-const MAX_RAW_PAIR = 94 * 94 - 1;
+export const MAX_RAW_PAIR = 94 * 94 - 1;
 
 const StringUtil =
 {

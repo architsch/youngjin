@@ -263,7 +263,7 @@ const ServerRoomManager =
         socketUserContext.addPendingSignalToUser("roomChangedSignal", roomChangedSignal);
         ArrivalLogUtil.noteRoom(user.id, false);
         tellWhatIsUnderWay(roomID, user.id);
-        HomeRentServerUtil.showPaidRent(socketUserContext, joinedRoomRuntimeMemory.room);
+        HomeRentServerUtil.showPaidRents(socketUserContext, joinedRoomRuntimeMemory.room);
         void ServerInventoryManager.giveWelcomeReward(socketUserContext);
         TestEnvUtil.receive(socketUserContext, joinedRoomRuntimeMemory.room);
         return {type: "success", newRoomID: roomID};

@@ -12,15 +12,15 @@ import DBUserVersionMigration from "../types/versionMigration/dbUserVersionMigra
 import DBCacheUtil from "./dbCacheUtil";
 import DBRowIdentityUtil from "./dbRowIdentityUtil";
 
-// The home a user rents, in their row's "homeRent" (see HomeRentServerUtil).
+// The homes a user rents, in their row's "homeRents" (see HomeRentServerUtil).
 const DBHomeRentUtil =
 {
-    // Writes which home a user rents, and until when, and a change in their dollars with it, as one write: a rent is
-    // never paid for and not kept. Only over the rent whoever asks knows them to have (heldRent): a row that holds
-    // another was paid into unbeknown to them (by another session of the user's, or a write whose answer was lost), and
+    // Writes which homes a user rents, and until when, and a change in their dollars with it, as one write: a rent is
+    // never paid for and not kept. Only over the rents whoever asks knows them to have (heldRents): a row that holds
+    // others was paid into unbeknown to them (by another session of the user's, or a write whose answer was lost), and
     // is left as it is. False if nothing was written. Swallows errors, so gameplay is never interrupted.
-    saveRent: async (userID: string, homeRent: HomeRent, dollarsChange: number,
-        heldRent: HomeRent | undefined): Promise<boolean> =>
+    saveRents: async (userID: string, homeRents: HomeRent[], dollarsChange: number,
+        heldRents: HomeRent[]): Promise<boolean> =>
     {
         try
         {
@@ -34,11 +34,11 @@ const DBHomeRentUtil =
                 const migrated = (stored.version === DBUserVersionMigration.length) ? undefined
                     : await runQueryVersionMigration(new DBQuery<DBUser>().update(COLLECTION_USERS),
                         DBRowIdentityUtil.fromDocument(stored, userID));
-                if (!isSameRent((migrated ?? stored).homeRent, heldRent))
-                    throw new Error("The user's row holds another rent than the one they are known to have");
+                if (!areSameRents((migrated ?? stored).homeRents, heldRents))
+                    throw new Error("The user's row holds other rents than those they are known to have");
                 if (migrated != undefined)
                     transaction.set(doc, DBRowIdentityUtil.forStorage(migrated), {merge: false});
-                transaction.update(doc, {homeRent: {...homeRent}, ...((dollarsChange == 0) ? {}
+                transaction.update(doc, {homeRents: homeRents.map(rent => ({...rent})), ...((dollarsChange == 0) ? {}
                     : {[`inventory.${InventoryItemTypeEnumMap.Dollar}`]: FieldValue.increment(dollarsChange)})});
             });
             DBCacheUtil.invalidate(COLLECTION_USERS, userID);
@@ -46,18 +46,17 @@ const DBHomeRentUtil =
         }
         catch (err)
         {
-            LogUtil.log("DBHomeRentUtil - failed to save a user's rent",
-                {userID, homeRent, dollarsChange, errorMessage: ErrorUtil.getErrorMessage(err)}, "high", "error");
+            LogUtil.log("DBHomeRentUtil - failed to save a user's rents",
+                {userID, homeRents, dollarsChange, errorMessage: ErrorUtil.getErrorMessage(err)}, "high", "error");
             return false;
         }
     },
 }
 
-// No rent is the same as an empty one.
-function isSameRent(a: HomeRent | undefined, b: HomeRent | undefined): boolean
+function areSameRents(a: HomeRent[], b: HomeRent[]): boolean
 {
-    return (a?.roomID ?? "") == (b?.roomID ?? "") && (a?.zoneName ?? "") == (b?.zoneName ?? "")
-        && (a?.rentEndTime ?? 0) == (b?.rentEndTime ?? 0);
+    return a.length == b.length && a.every((rent, i) => rent.roomID == b[i].roomID && rent.zoneName == b[i].zoneName
+        && rent.rentEndTime == b[i].rentEndTime);
 }
 
 export default DBHomeRentUtil;

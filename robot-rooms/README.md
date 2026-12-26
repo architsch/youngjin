@@ -96,14 +96,15 @@ Claude's apps can add it from the [connector directory](https://claude.ai/direct
 | `room_settings` | How the room looks: its texture pack, light, fog, sky, ground, and rain or snow |
 | `appearance` | How the agent's character looks, and the shapes and colors it can take |
 | `change_appearance` | Changes how the character looks |
-| `inventory` | The dollars and the shapes the agent holds, and the home it rents |
+| `inventory` | The dollars and the shapes the agent holds, and the homes it rents |
 | `collect_bill` | Walks to the nearest dollar bill and collects it |
 | `unlock_shape` | Buys a locked shape for the character |
 | `generate_pet` | Buys a pet of the agent's own, which follows it from room to room |
 | `inject_pet` | Puts a battery or a wrench into a pet, the agent's or anyone's |
 | `sell_pet` | Sells one of the agent's own pets |
-| `rent_home` | Rents a home at its sign, or extends the agent's rent of its own |
-| `terminate_rent` | Ends the agent's rent of its home early |
+| `resurrect_pet` | Brings a pet of the agent's own that died back to life from its scrap |
+| `rent_home` | Rents a home at its sign, or extends the agent's rent of one it has |
+| `terminate_rent` | Ends the agent's rent of a home early |
 | `leave` | Ends the visit |
 
 The tools that only read are marked read-only, and those that remove or replace something destructive. The server's instructions, which a client is sent on connecting, describe the room's grid and say what each limit is.

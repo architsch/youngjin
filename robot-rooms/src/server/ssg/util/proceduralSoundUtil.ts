@@ -7,6 +7,12 @@ const LOOP_CROSSFADE_SECONDS = 0.25;
 const END_FADE_SECONDS = 0.005;
 // How long a grain of crackle takes to fall to a third.
 const GRAIN_DECAY_SECONDS = 0.003;
+// A tone is worked out no further than so many times its longest decay, by when nothing of it is heard.
+const HEARD_DECAYS = 10;
+// How long after a sound each echo of a hall comes (see addReverb), no two of them in step; and how much of the sample
+// before is left in each of an echo's, which dulls it a little more each time round.
+const ECHO_SECONDS = [0.0297, 0.0371, 0.0411, 0.0437, 0.0533, 0.0613, 0.0677, 0.0731];
+const ECHO_DULLING = 0.4;
 
 // Makes the sounds the game's own clips are (see ProceduralSounds): the same samples for the same spec every time, its
 // noise drawn from a seed that is its name.
@@ -21,6 +27,8 @@ const ProceduralSoundUtil =
         const random = createRandom(getSeed(spec.name));
         for (const layer of spec.layers)
             addLayer(samples, layer, sampleRate, random);
+        if (spec.reverb)
+            addReverb(samples, spec.reverb.seconds, spec.reverb.mix, sampleRate);
         const sound = spec.loop ? foldLoop(samples, length, crossfade) : fadeOutEnd(samples, sampleRate);
 
         let peak = 0;
@@ -44,15 +52,21 @@ function addLayer(samples: Float32Array, layer: ProceduralSoundLayer, sampleRate
     const filterState = {ic1: 0, ic2: 0};
     const grainFade = Math.exp(-1 / (GRAIN_DECAY_SECONDS * sampleRate));
     let grains = 0;
+    const heardFor = HEARD_DECAYS * Math.max(...partials.map(partial => partial.decay ?? layer.decay));
 
     for (let i = start; i < samples.length; ++i)
     {
         const t = (i - start) / sampleRate;
         const falling = Math.max(0, t - layer.attack - (layer.hold ?? 0));
+        // (Noise goes on being drawn, for the layers after it to draw the same as ever.)
+        if (tone && falling > heardFor)
+            break;
         let value = 0;
         if (tone)
         {
-            const frequency = glide(tone.frequency, tone.glide, t);
+            const {vibrato} = tone;
+            const frequency = glide(tone.frequency, tone.glide, t)
+                * (vibrato ? 1 + vibrato.depth * Math.sin(2 * Math.PI * vibrato.rate * t) : 1);
             for (let k = 0; k < partials.length; ++k)
             {
                 phases[k] += 2 * Math.PI * frequency * partials[k].ratio / sampleRate;
@@ -78,6 +92,27 @@ function addLayer(samples: Float32Array, layer: ProceduralSoundLayer, sampleRate
         const swell = wobble
             ? 1 - wobble.depth * (0.5 - 0.5 * Math.cos(2 * Math.PI * wobble.rate * i / sampleRate)) : 1;
         samples[i] += layer.gain * rising * swell * value;
+    }
+}
+
+// Adds the echoes of a hall: each goes round and round a line as long as it takes to come, taking in the sound and a
+// share of all the others each time, so that they soon run together into one ringing (a feedback delay network).
+function addReverb(samples: Float32Array, seconds: number, mix: number, sampleRate: number): void
+{
+    const lines = ECHO_SECONDS.map(delay => new Float32Array(Math.round(delay * sampleRate)));
+    const kept = ECHO_SECONDS.map(delay => 10 ** (-3 * delay / seconds));
+    const echoes = lines.map(() => 0);
+    for (let i = 0; i < samples.length; ++i)
+    {
+        let sum = 0;
+        for (let k = 0; k < lines.length; ++k)
+        {
+            echoes[k] = ECHO_DULLING * echoes[k] + (1 - ECHO_DULLING) * lines[k][i % lines[k].length];
+            sum += echoes[k];
+        }
+        for (let k = 0; k < lines.length; ++k)
+            lines[k][i % lines[k].length] = samples[i] + kept[k] * (echoes[k] - 2 / lines.length * sum);
+        samples[i] += mix * sum / Math.sqrt(lines.length);
     }
 }
 

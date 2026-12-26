@@ -38,6 +38,11 @@ export const PET_WIDTH_PERCENT_RANGE = [1, 1000];
 const TEST_ENV_COMMAND_PATTERN = /^test env(?:\s+(\S+))?$/;
 // "despawn pets": all of the user's pets taken away, the one that room gave them too (see PetCheatUtil).
 const DESPAWN_PETS_COMMAND = "despawn pets";
+// "kill pet": one of the user's pets in the room, at random, has only so many seconds left to live.
+const KILL_PET_COMMAND = "kill pet";
+const KILLED_PET_SECONDS = 10;
+// "discharge pet": one of the user's pets in the room, at random, is out of battery at once.
+const DISCHARGE_PET_COMMAND = "discharge pet";
 
 // The debug panel's commands (see DebugStats), each run by the text typed for it.
 const DebugCommandUtil =
@@ -65,6 +70,20 @@ const DebugCommandUtil =
             const numPets = PetDriverUtil.setNeeds(needs);
             notificationMessageObservable.set(`Pets: ${numPets} set to ` + Object.entries(needs)
                 .map(([name, share]) => `${name} ${Math.round(100 * share)}%`).join(", ") + ".");
+            return;
+        }
+        if (command == KILL_PET_COMMAND && !App.isPublicSite())
+        {
+            const pet = PetDriverUtil.shortenALife(KILLED_PET_SECONDS);
+            notificationMessageObservable.set((pet == undefined) ? "Kill pet: none of yours here has longer to live."
+                : `Kill pet: ${pet.name} has ${KILLED_PET_SECONDS} seconds to live.`);
+            return;
+        }
+        if (command == DISCHARGE_PET_COMMAND && !App.isPublicSite())
+        {
+            const pet = PetDriverUtil.discharge();
+            notificationMessageObservable.set((pet == undefined) ? "Discharge pet: none of yours here has any charge left."
+                : `Discharge pet: ${pet.name} is out of battery.`);
             return;
         }
         // A dev server's alone: the test room, which the server builds anew and takes the user into.

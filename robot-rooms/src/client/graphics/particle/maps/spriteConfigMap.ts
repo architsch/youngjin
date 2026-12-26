@@ -11,6 +11,9 @@ const configs: {[sprite: string]: SpriteConfig} =
     // A pulsing glow, e.g. a machine's indicator, that follows its rate's level.
     glow: {sprite: "softDot", renderState: "blended", additiveness: 1, levelAlpha: 1, levelSize: 0.3,
         colorHex: "#9fe0ff"},
+    // A circle of light under a pet coming back to life, turning slowly.
+    holyCircle: {sprite: "holyCircle", renderState: "blended", additiveness: 0.45, turnsPerUnit: 0.04,
+        colorHex: "#ffd873"},
 }
 
 const SpriteConfigMap =

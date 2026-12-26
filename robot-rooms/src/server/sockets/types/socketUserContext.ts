@@ -21,7 +21,7 @@ export default class SocketUserContext implements UserContext
     loginCount: number;
     inventory: Inventory;
     welcomeRewardDue: boolean;
-    homeRent: HomeRent | undefined;
+    homeRents: HomeRent[];
     signalThrottleTimestamps: {[signalType: string]: number} = {};
     lastActedAt: number = Date.now();
     viewDegrees: number = VIEW_DEGREES;
@@ -38,7 +38,7 @@ export default class SocketUserContext implements UserContext
         this.loginCount = (socket.handshake.auth.loginCount as number) ?? 0;
         this.inventory = {...socket.handshake.auth.inventory};
         this.welcomeRewardDue = socket.handshake.auth.welcomeRewardDue === true;
-        this.homeRent = socket.handshake.auth.homeRent as HomeRent | undefined;
+        this.homeRents = (socket.handshake.auth.homeRents as HomeRent[] | undefined) ?? [];
         this.saidLines = (socket.handshake.auth.saidLines as SaidLine[] | undefined) ?? [];
         this.pendingSignalsToUser = new SocketSignalQueue(socket);
     }

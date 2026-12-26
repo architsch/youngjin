@@ -37,6 +37,7 @@ import CannonBallUtil from "../object/util/cannonBallUtil";
 import HomeRentServerUtil from "../object/util/homeRentServerUtil";
 import PetPathServerUtil from "../object/util/petPathServerUtil";
 import PetPlayUtil from "../object/util/petPlayUtil";
+import PetRevivalServerUtil from "../object/util/petRevivalServerUtil";
 import PetShareServerUtil from "../object/util/petShareServerUtil";
 import IdleDepartureUtil from "../user/util/idleDepartureUtil";
 import KickOutUtil from "../user/util/kickOutUtil";
@@ -140,16 +141,18 @@ const SocketsServer =
             }
         });
 
-        // Signals are batched and flushed on an interval. Agents' bodies, pets (once those over their owners' share of a
-        // room are sent out), dollar bills, cannon balls, cannons and walking helpers move first (pets ahead of the balls
-        // that throw them; balls ahead of the cannons that fire them, so that a new one flies from the next flush, and
-        // ahead of the helpers they bounce off, which browsers fly them past where each was last shown), and homes' rents,
-        // messages and agents' typing whose time is up are ended, so that their moves and ends go out with it.
+        // Signals are batched and flushed on an interval. Agents' bodies, pets (once those back to life are in, and those
+        // over their owners' share of a room are sent out), dollar bills, cannon balls, cannons and walking helpers move
+        // first (pets ahead of the balls that throw them; balls ahead of the cannons that fire them, so that a new one
+        // flies from the next flush, and ahead of the helpers they bounce off, which browsers fly them past where each was
+        // last shown), and homes' rents, messages and agents' typing whose time is up are ended, so that their moves and
+        // ends go out with it.
         let lastFlushAt = Date.now();
         setInterval(() => {
             const now = Date.now();
             FakePlayerUtil.stepAll((now - lastFlushAt) / 1000);
             AgentBodyUtil.stepAll((now - lastFlushAt) / 1000);
+            PetRevivalServerUtil.stepAll();
             PetShareServerUtil.stepAll();
             PetPathServerUtil.stepAll((now - lastFlushAt) / 1000);
             PetPlayUtil.stepAll((now - lastFlushAt) / 1000);
@@ -330,10 +333,10 @@ function makeAuthMiddleware(passCondition: (user: User) => Boolean): SocketMiddl
             }
 
             // Set after the spread so client handshake values are overwritten. funnel, loginCount, inventory,
-            // welcomeRewardDue, homeRent and saidLines are server-only state, deliberately not part of User.
+            // welcomeRewardDue, homeRents and saidLines are server-only state, deliberately not part of User.
             socket.handshake.auth = { ...socket.handshake.auth, user, funnel: dbUser.funnel ?? "",
                 loginCount: DBUserUtil.getLoginCount(dbUser), inventory: dbUser.inventory ?? {},
-                welcomeRewardDue: dbUser.welcomeRewardDue === true, homeRent: dbUser.homeRent,
+                welcomeRewardDue: dbUser.welcomeRewardDue === true, homeRents: dbUser.homeRents ?? [],
                 saidLines: SaidLinesCookieUtil.read(cookieMap[CookieUtil.getSaidLinesCookieName()], userId) };
             next();
         }

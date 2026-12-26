@@ -129,6 +129,8 @@ export const PET_WRENCH_PRICE_DOLLARS = 8;
 // extended (again), so that nobody has the server write it over and over.
 export const HOME_RENT_PERIOD_MS = 30 * DAY_IN_MS;
 export const HOME_RENT_EXTENSION_INTERVAL_MS = 1 * MINUTE_IN_MS;
+// How many homes a user may rent at a time, across all rooms.
+export const MAX_HOMES_PER_USER = 2;
 // What an admin may ask for a rent, in dollars, and what a new rent kiosk asks.
 export const MIN_HOME_RENT_DOLLARS = 1;
 export const MAX_HOME_RENT_DOLLARS = 10000;

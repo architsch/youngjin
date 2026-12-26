@@ -41,8 +41,9 @@ What a player or NPC says is its `SentMessage`, shown in a speech bubble over it
 - Drawn as the control is, from its icon or words and its face (`ScreenControlPicture`), sized by the text around it and taking no presses. A bubble isn't React's, so each picture is drawn by React once and copied (`ScreenControlPictureUtil`).
 - **Trap**: a picture is a copy made by hand, so a redesigned control keeps its old picture. Whenever a pictured control's look changes, change its picture to match in the same change.
 - Agents, with no screen, hear a picture as the control's words in square brackets.
-- A [pet](pet.md)'s words for what it needs picture the control that gives it.
+- A [pet](pet.md)'s words for what it needs picture the control that gives it, where its bubble has a button instead (see below).
 
 ## A bubble's buttons
-- A bubble can show buttons of the browser's own under its words (`SpeechBubbleButton`), one under another, which nobody else sees, each with small print of its own under it, if any, and shows for them alone where its object says nothing. Its object keeps them current; a disabled one still shows, and one whose answer is awaited has a spinner beside it (`PurchaseWaitUtil`). Words of the browser's own may follow the first of them, as large as speech, which change in place, without a new line's bounce. A [rent kiosk](home.md#on-screen)'s are such.
+- A bubble can show buttons of the browser's own under its words (`SpeechBubbleButton`), one under another, which nobody else sees, each with words of its own before and after it on its line and small print under it, if any, and shows for them alone where its object says nothing. Its object keeps them current; a disabled one still shows, and one whose answer is awaited has a spinner beside it (`PurchaseWaitUtil`). Words of the browser's own may follow the first of them, as large as speech, which change in place, without a new line's bounce. A [rent kiosk](home.md#on-screen)'s are such, and the one over a [pet](pet.md#owning-one)'s scrap.
+- One that does the work of a control takes the place of that control's picture in the words, and shows nowhere else: a failing pet's.
 - A bubble may hang from its object's point instead of standing on it, so it never covers what is above.

@@ -56,6 +56,14 @@ const CUE_LINES: {[cue in PetCue]: PetLine[]} = {
         happy("Ahh, fresh volts."), happy("Every cell lit! Thank you!"), happy("Ready to roll!")],
     repaired: [happy("Good as new!"), happy("Thank you! I feel shiny."), happy("Less rust, more me!"),
         happy("Ooh, smooth joints."), happy("No more squeaks! Thank you!")],
+    revived: [happy("You brought me back! Thank you! I'll make every day count."),
+        happy("I'm alive! Thank you! The world looks brighter than ever."),
+        happy("Thank you for not giving up on me. Best day of my life!"),
+        happy("I'm back! Thank you! Let's make this new life a happy one."),
+        happy("Thank you for this second chance. Let's go see everything!"),
+        happy("You saved me! Thank you! I feel like I could fly!"),
+        happy("Thank you for bringing me back. Anything is possible now!"),
+        happy("I'm here again! Thank you! Every morning is a gift now.")],
     follow: [plain("Wait for me!"), plain("Coming!"), plain("Hey, wait up!"), plain("Don't leave me behind!"),
         plain("Right behind you!")],
     called: [happy("Coming!"), happy("You called?"), happy("Yes? Yes?"), happy("On my way!"), happy("Here I come!"),
@@ -77,7 +85,8 @@ const CUE_LINES: {[cue in PetCue]: PetLine[]} = {
         plain("Break time for me. See you around!"), plain("Off I go. That was fun!")],
 };
 
-// What a pet says to be looked after: each shows the button that does it (see ScreenControlMap).
+// What a pet says to be looked after: each pictures the control that does it (see ScreenControlMap), which in its bubble is
+// a button that does (see PetInjectUtil).
 const DYING_LINE = sorry(`I'm dying. <control name="wrench"/> me \u{1F622}`);
 const POWERLESS_LINE = sorry(`I'm out of battery. <control name="battery"/> me`);
 

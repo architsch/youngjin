@@ -36,6 +36,6 @@ export default interface DBUser extends DBRow
     // What the helpers and pets the user has talked with remember of them (see ChatMemoryUtil): one text for all of
     // them, and one for each they have talked with, by its id. Written by DBChatMemoryUtil alone.
     chatMemory: {[key: string]: string};
-    // The home the user last paid to rent. Written by DBHomeRentUtil alone.
-    homeRent: HomeRent;
+    // The homes the user has paid to rent, some of which may be over. Written by DBHomeRentUtil alone.
+    homeRents: HomeRent[];
 }

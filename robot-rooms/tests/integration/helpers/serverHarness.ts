@@ -7,6 +7,7 @@ import { vi } from "vitest";
 import { resetStores, seedRoom, roomStore } from "./mockDB";
 import DBRoomVersionMigration from "../../../src/server/db/types/versionMigration/dbRoomVersionMigration";
 
+import HomeRent from "../../../src/server/object/types/homeRent";
 import Room from "../../../src/shared/room/types/room";
 import RoomPrefsUtil from "../../../src/shared/room/util/roomPrefsUtil";
 import { RoomType, RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
@@ -331,16 +332,15 @@ vi.mock("../../../src/server/db/util/dbPetUtil", async () => {
 vi.mock("../../../src/server/db/util/dbHomeRentUtil", () => ({
     default: {
         // Its being one transaction, which leaves the rest of the row alone, is the DB suite's. As there, nothing is
-        // written over another rent than the one the asker is known to have.
-        saveRent: vi.fn(async (userID: string, homeRent: {roomID: string, zoneName: string, rentEndTime: number},
-            dollarsChange: number, heldRent?: {roomID: string, zoneName: string, rentEndTime: number}) => {
+        // written over other rents than those the asker is known to have.
+        saveRents: vi.fn(async (userID: string, homeRents: HomeRent[], dollarsChange: number, heldRents: HomeRent[]) => {
             if (_latencyConfig.enabled) await _randomDelay();
             const u = _userStore[userID];
-            const rentKey = (rent?: {roomID: string, zoneName: string, rentEndTime: number}) =>
-                `${rent?.roomID ?? ""}/${rent?.zoneName ?? ""}/${rent?.rentEndTime ?? 0}`;
-            if (u == undefined || rentKey(u.homeRent) != rentKey(heldRent))
+            const keyOf = (rents: HomeRent[]) =>
+                rents.map(({roomID, zoneName, rentEndTime}) => `${roomID}/${zoneName}/${rentEndTime}`).join();
+            if (u == undefined || keyOf(u.homeRents ?? []) != keyOf(heldRents))
                 return false;
-            u.homeRent = {...homeRent};
+            u.homeRents = homeRents.map(rent => ({...rent}));
             u.inventory = {...u.inventory, dollar: (u.inventory?.dollar ?? 0) + dollarsChange};
             return true;
         }),
@@ -468,7 +468,7 @@ function reconnectSocket(oldCtx: ConnectedUser): ConnectedUser
     const socket = new MockSocket(newUser);
     socket.handshake.auth.inventory = storedUser?.inventory;
     socket.handshake.auth.welcomeRewardDue = storedUser?.welcomeRewardDue === true;
-    socket.handshake.auth.homeRent = storedUser?.homeRent;
+    socket.handshake.auth.homeRents = storedUser?.homeRents;
     const socketUserContext = new SocketUserContext(socket as any);
     ServerUserManager.addUser(socketUserContext);
     return { user: newUser, socket, socketUserContext };

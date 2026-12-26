@@ -13,6 +13,7 @@ import PlayModeSelectionUtil from "../../../graphics/util/playModeSelectionUtil"
 import WorldSpaceSelectionUtil from "../../../graphics/util/worldSpaceSelectionUtil";
 import PetVoice from "../../../audio/types/petVoice";
 import GameModeUtil from "../../../system/util/gameModeUtil";
+import PetInjectUtil from "../../../ui/util/petInjectUtil";
 import { petDrawnWidthsObservable, petSnoreObservable, petStrikeObservable } from "../../../system/clientObservables";
 import Vec3 from "../../../../shared/math/types/vec3";
 import AddObjectSignal from "../../../../shared/object/types/addObjectSignal";
@@ -47,6 +48,8 @@ const WORDS_COLOR_BY_TONE: {[tone: number]: string | undefined} = {
     [PetSpeechToneEnumMap.Dying]: "oklch(63.7% 0.237 25.331)",
     [PetSpeechToneEnumMap.Powerless]: "oklch(70.7% 0.022 261.325)",
 };
+// How often the button in its plea is worked out anew, in seconds: the user's dollars, which it goes by, change.
+const PLEA_READING_INTERVAL = 0.25;
 const LISTENER_KEY = "petGameObject";
 let instanceCount = 0;
 
@@ -83,6 +86,7 @@ export default class PetGameObject extends GameObject
     private facing: number | undefined = undefined;
     private hopSecondsLeft: number = 0;
     private snoreSecondsLeft: number = 0;
+    private secondsUntilPleaRead: number = 0;
     private spawned: boolean = false;
 
     constructor(params: AddObjectSignal)
@@ -197,14 +201,20 @@ export default class PetGameObject extends GameObject
         this.showWidth(petDrawnWidthsObservable.peek());
     }
 
-    // Its words in the color of what they speak of; and asking for a battery or a wrench, a click on them selects it, in
-    // either mode, for its tools to give it one (see PetEditOptions).
+    // Its words in the color of what they speak of; and asking for a battery or a wrench, the button in them gives it one
+    // (see PetInjectUtil), and a click on the rest selects it, in either mode, for all its tools (see PetEditOptions).
     private showTone(): void
     {
         this.speechBubble.setWordsColor(WORDS_COLOR_BY_TONE[this.shown.tone]);
-        const asksForHelp = this.shown.tone == PetSpeechToneEnumMap.Dying
-            || this.shown.tone == PetSpeechToneEnumMap.Powerless;
+        const asksForHelp = this.asksForHelp();
         this.speechBubble.setOnClick(asksForHelp ? () => this.selectToHelp() : undefined);
+        this.speechBubble.setButtons(asksForHelp ? PetInjectUtil.getPleaButtons(this.params) : []);
+        this.secondsUntilPleaRead = PLEA_READING_INTERVAL;
+    }
+
+    private asksForHelp(): boolean
+    {
+        return this.shown.tone == PetSpeechToneEnumMap.Dying || this.shown.tone == PetSpeechToneEnumMap.Powerless;
     }
 
     // Only its answer to someone's line comes up with anything: its chatter and its remarks are its own.
@@ -249,6 +259,9 @@ export default class PetGameObject extends GameObject
             this.wayPlayedAt = undefined;
         else
             this.followWay(deltaTime);
+
+        if (this.asksForHelp() && (this.secondsUntilPleaRead -= deltaTime) <= 0)
+            this.showTone();
 
         const hops = this.shown.excited && this.shown.action != PetActionEnumMap.Dead;
         this.hopSecondsLeft -= deltaTime;

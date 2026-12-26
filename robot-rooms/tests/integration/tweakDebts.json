@@ -205,7 +205,6 @@
      "a user's record, whatever happens to their connection > is kept by a shutdown, for everyone still in a room",
      "a user's record, whatever happens to their connection > reaches their row in the order things happened, however long each write takes",
      "owning a pet > dies once its user's report has it out of health: gone, unlisted, and left as scrap only its owner or an admin removes",
-     "owning a pet > is its owner's to take away once it is scrap",
      "owning a pet > is sold by its owner taking it away, for what it is worth in the health it is in, and by nobody else",
      "owning a pet > leaves with its user and comes in after them for nothing, as who their record says it is"
     ]
@@ -233,7 +232,6 @@
      "a user's record, whatever happens to their connection > is not written over by a player that arrived without it, their row having failed to be read, who can generate no pet",
      "a user's record, whatever happens to their connection > reaches their row in the order things happened, however long each write takes",
      "owning a pet > dies once its user's report has it out of health: gone, unlisted, and left as scrap only its owner or an admin removes",
-     "owning a pet > is its owner's to take away once it is scrap",
      "owning a pet > is refused whoever has too few dollars, gives it no name, is not its owner, or has as many as anyone may",
      "owning a pet > is sold by its owner taking it away, for what it is worth in the health it is in, and by nobody else",
      "owning a pet > is told how it is by its user's reports, which add and remove no pet, and by nothing else its user sets",

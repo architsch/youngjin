@@ -1,5 +1,5 @@
 import NumUtil from "../../math/util/numUtil";
-import StringUtil from "../../math/util/stringUtil";
+import StringUtil, { MAX_RAW_PAIR } from "../../math/util/stringUtil";
 import PetNeeds from "../types/petNeeds";
 
 // Character positions in the stored string (see StringUtil): health and energy, which run down over hours, take two
@@ -12,6 +12,8 @@ const ANGER_CHAR_INDEX = 4;
 const HORROR_CHAR_INDEX = 5;
 const FATIGUE_CHAR_INDEX = 6;
 export const PET_NEEDS_LENGTH = 7;
+// The least health a pet that has any is written with: one with none is dead (see PetServerUtil.buryTheDead).
+const LEAST_HEALTH = 1 / MAX_RAW_PAIR;
 
 // Encodes and decodes how a pet is (see PetNeeds). Decoding is total, so any string is a value: by default a pet just
 // generated, whole, charged, calm and rested.
@@ -34,7 +36,8 @@ const PetNeedsUtil =
     encode: (needs: PetNeeds): string =>
     {
         const chars: string[] = [];
-        chars[HEALTH_CHAR_INDEX] = StringUtil.convertNumberToVisibleASCIIPair(needs.health, 0, 1);
+        chars[HEALTH_CHAR_INDEX] = StringUtil.convertNumberToVisibleASCIIPair(
+            (needs.health > 0) ? Math.max(needs.health, LEAST_HEALTH) : 0, 0, 1);
         chars[ENERGY_CHAR_INDEX] = StringUtil.convertNumberToVisibleASCIIPair(needs.energy, 0, 1);
         chars[ANGER_CHAR_INDEX] = encodeLevel(needs.anger);
         chars[HORROR_CHAR_INDEX] = encodeLevel(needs.horror);

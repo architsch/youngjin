@@ -308,7 +308,7 @@ describe("the words a reply is told where it is and what is around it in", () =>
     }
 
     // Whoever asks, unless a test says otherwise: a member who rents no home.
-    const MEMBER: ChatAsker = {isGuest: false, homeRoomID: ""};
+    const MEMBER: ChatAsker = {isGuest: false, numHomes: 0, otherHomeRoomIDs: []};
 
     // All a reply is told of the moment, in a room a player made unless another kind is given, by one that may leave it
     // (a user's pet, answering its human) unless it is said to stay, or to go with someone else.

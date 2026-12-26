@@ -16,6 +16,7 @@ import NpcFacingUtil from "./npcFacingUtil";
 import ObjectObstacleUtil from "./objectObstacleUtil";
 import PetBodyUtil, { PET_WALKER } from "./petBodyUtil";
 import PetOwnerUtil from "./petOwnerUtil";
+import PetScrapUtil from "./petScrapUtil";
 
 // How long a pet waits for the spot it comes in at to clear before it comes in beside it instead; how far off, in grid
 // vertices, it looks for room there; and how far at the most, having waited as long again and again with a crowd about
@@ -55,11 +56,14 @@ const PetEntranceUtil =
     // door, or for somewhere beside it, the farther off the longer it has waited. pos: where its middle is put. way:
     // the points of the floor it then walks, out of the door and on to where it is bound; none for one put down where
     // it is bound, there being no door to come by. It is off the list from then on, for whoever plays it to add; so is
-    // one the room holds already.
+    // one the room holds already, or that is coming back to life there (see PetScrapUtil).
     takeNext: (room: Room, entrance: PetEntrance, now: number): {petId: string, pos: Vec3, way: Vec3[]} | undefined =>
     {
-        while (entrance.waiting.length > 0 && room.objectById[entrance.waiting[0]] != undefined)
+        while (entrance.waiting.length > 0 && (room.objectById[entrance.waiting[0]] != undefined
+            || PetScrapUtil.isComingBack(room, entrance.waiting[0])))
+        {
             entrance.waiting.shift();
+        }
         if (entrance.waiting.length == 0)
             return undefined;
         const spot = entrance.spot.pos;

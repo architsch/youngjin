@@ -76,15 +76,17 @@ const PetBodyUtil =
         return ObjectObstacleUtil.isBoxClear(room.objectById,
             {center: pos, halfSize: {x: half, y: halfHeight, z: half}});
     },
+    // The point of a floor under a pet's feet: where it stands, or, held up off them (by a fan's wind), where it would come
+    // down.
+    getFloorUnder: (voxels: Voxel[], feet: Vec3): Vec3 =>
+    {
+        return {x: feet.x, y: findFloorUnder(voxels, feet) * COLLISION_LAYER_HEIGHT, z: feet.z};
+    },
     // Whether a pet going straight from point to point of a way, from where its feet are, would come to an edge higher than
-    // it goes down (see PET_WALKER), taking steps as it meets them. Held up off its feet, it sets out over the floor it
-    // would come down on.
+    // it goes down (see PET_WALKER), taking steps as it meets them. It sets out over the floor under it (see getFloorUnder).
     leadsOverEdge: (voxels: Voxel[], feet: Vec3, way: Vec3[]): boolean =>
     {
-        let layer = Math.round(feet.y / COLLISION_LAYER_HEIGHT);
-        let floor = findFloor(voxels, feet, layer);
-        while (floor == undefined)
-            floor = findFloor(voxels, feet, --layer);
+        let floor: number | undefined = findFloorUnder(voxels, feet);
         let from = feet;
         for (const to of way)
         {
@@ -100,6 +102,16 @@ const PetBodyUtil =
         }
         return false;
     },
+}
+
+// The floor under a pet's feet, by its layer, however far down it is (see PetBodyUtil.getFloorUnder).
+function findFloorUnder(voxels: Voxel[], feet: Vec3): number
+{
+    let layer = Math.round(feet.y / COLLISION_LAYER_HEIGHT);
+    let floor = findFloor(voxels, feet, layer);
+    while (floor == undefined)
+        floor = findFloor(voxels, feet, --layer);
+    return floor;
 }
 
 // The floor a pet comes onto at a place, by its layer, from the floor of another layer right beside it: the highest under

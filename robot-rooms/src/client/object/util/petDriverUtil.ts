@@ -16,9 +16,12 @@ import InjectPetSignal from "../../../shared/object/types/injectPetSignal";
 import { ObjectMetadataKeyEnumMap } from "../../../shared/object/types/objectMetadataKey";
 import ObjectTransform from "../../../shared/object/types/objectTransform";
 import PetObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/petObjectTypeConfig";
+import { PetActionEnumMap } from "../../../shared/object/types/petAction";
+import PetBehavior from "../../../shared/object/types/petBehavior";
 import PetChatSignal from "../../../shared/object/types/petChatSignal";
 import { PetEditKind } from "../../../shared/object/types/petEditKind";
 import PetEntrance from "../../../shared/object/types/petEntrance";
+import PetIdentity from "../../../shared/object/types/petIdentity";
 import PetNeeds from "../../../shared/object/types/petNeeds";
 import PetSurroundings from "../../../shared/object/types/petSurroundings";
 import RemoveObjectSignal from "../../../shared/object/types/removeObjectSignal";
@@ -26,7 +29,7 @@ import SetObjectMetadataSignal from "../../../shared/object/types/setObjectMetad
 import SetObjectPathSignal from "../../../shared/object/types/setObjectPathSignal";
 import { SpeakerActivityEnumMap } from "../../../shared/object/types/speakerActivity";
 import { VIEW_DEGREES } from "../../../shared/object/util/npcFacingUtil";
-import PetBehaviorUtil, { PET_BLAST_FRIGHT, PET_BOUNCE_FRIGHT, PET_GUST_FRIGHT,
+import PetBehaviorUtil, { PET_BLAST_FRIGHT, PET_BOUNCE_FRIGHT, PET_GUST_FRIGHT, PET_HEALTH_SECONDS,
     PET_TYPING_WAIT_MS } from "../../../shared/object/util/petBehaviorUtil";
 import PetBodyUtil from "../../../shared/object/util/petBodyUtil";
 import PetEntranceUtil from "../../../shared/object/util/petEntranceUtil";
@@ -36,6 +39,7 @@ import PetListenerUtil from "../../../shared/object/util/petListenerUtil";
 import PetNeedsUtil from "../../../shared/object/util/petNeedsUtil";
 import PetPathSyncUtil from "../../../shared/object/util/petPathSyncUtil";
 import PetRecordUtil from "../../../shared/object/util/petRecordUtil";
+import PetScrapUtil from "../../../shared/object/util/petScrapUtil";
 import PetShownStateUtil from "../../../shared/object/util/petShownStateUtil";
 import PetSurroundingsUtil from "../../../shared/object/util/petSurroundingsUtil";
 import SpeakerActivityUtil from "../../../shared/object/util/speakerActivityUtil";
@@ -180,6 +184,24 @@ const PetDriverUtil =
         drives.forEach(drive => Object.assign(drive.behavior.needs, needs));
         return drives.size;
     },
+    // Leaves a pet played here, any of those with longer to live, only so many seconds of health, and says which: another
+    // debug command off the live server. Undefined where there is none.
+    shortenALife: (seconds: number): PetIdentity | undefined =>
+    {
+        const health = seconds / PET_HEALTH_SECONDS;
+        const pet = pickPlayed(({needs}) => needs.health > health);
+        if (pet != undefined)
+            pet.needs.health = health;
+        return pet?.identity;
+    },
+    // Leaves a pet played here, any of those with some charge left, out of battery at once, and says which: likewise.
+    discharge: (): PetIdentity | undefined =>
+    {
+        const pet = pickPlayed(({needs}) => needs.energy > 0);
+        if (pet != undefined)
+            pet.needs.energy = 0;
+        return pet?.identity;
+    },
     // Tells the server how the user's pets are now: ahead of what would otherwise leave it with an older word (the
     // user's leaving the room).
     tellHowPetsAre: (): void =>
@@ -231,6 +253,13 @@ const PetDriverUtil =
                 {text: signal.text, mood: signal.mood, face: signal.face}, signal.task);
         }
     },
+}
+
+// One of the pets played here that are so, at random; undefined where none is.
+function pickPlayed(isSo: (behavior: PetBehavior) => boolean): PetBehavior | undefined
+{
+    const candidates = [...drives.values()].map(drive => drive.behavior).filter(isSo);
+    return candidates[Math.floor(Math.random() * candidates.length)];
 }
 
 // Moves a pet's body on by a stretch of time its frames left out, steered as its own step is (see Rigidbody). Whether a
@@ -400,10 +429,18 @@ function findPets(room: Room, player: AddObjectSignal, now: number): void
             drives.delete(objectId);
     }
     const records = PetRecordUtil.getPlayerRecords(player);
+    const isListed = (petId: string): boolean => records.some(record => record.petId == petId);
     for (const petId of [...soldPetIds])
     {
-        if (!records.some(record => record.petId == petId))
+        if (!isListed(petId))
             soldPetIds.delete(petId);
+    }
+    // One that is theirs no longer (the server may find it dead before it dies here) comes back, if ever, as their record
+    // then has it.
+    for (const petId of [...needsByPetId.keys()])
+    {
+        if (!drives.has(petId) && !isListed(petId))
+            needsByPetId.delete(petId);
     }
     for (const objectId in room.objectById)
     {
@@ -421,6 +458,9 @@ function findPets(room: Room, player: AddObjectSignal, now: number): void
             PetBodyUtil.getFeet(pet.transform.pos), PetBodyUtil.getFacing(pet.transform.dir), now);
         PetBehaviorUtil.enter(behavior, wayInByPetId.get(objectId) ?? [], now);
         wayInByPetId.delete(objectId);
+        // Just back to life (see PetRevivalServerUtil).
+        if (PetShownStateUtil.getObjectState(pet).action == PetActionEnumMap.Revived)
+            PetBehaviorUtil.giveThanks(behavior, observe(room, objectId));
         drives.set(objectId, {
             behavior,
             sync: PetPathSyncUtil.create(pet.transform.pos),
@@ -519,10 +559,10 @@ function findOnlyOtherEditor(room: Room): string
     return (editors.length == 1) ? editors[0].sourceUserID : "";
 }
 
-// Only what a room keeps is built: players and pets come and go of themselves.
+// Only what a room keeps is built: players and pets come and go of themselves, as does the scrap a pet comes back from.
 function isBuilt(object: AddObjectSignal): boolean
 {
-    return ObjectTypeConfigMap.getConfigByIndex(object.objectTypeIndex).persistent;
+    return ObjectTypeConfigMap.getConfigByIndex(object.objectTypeIndex).persistent && !PetScrapUtil.isReviving(object);
 }
 
 function onCannonBlast(blast: {position: Vec3, hitObjectIds: string[]}): void

@@ -324,7 +324,7 @@ const HelperAgentUtil =
         const reply = await HelperChatUtil.reply(identity, userID, `(${tag}) ${text}`, ChatSceneWordsUtil.compose(
             memory.text, said, {room: "singlePlayer", roomDesc: "", onSecondFloor: false, around: around.subjects,
                 keepsPost: !around.walksOff, climbs: BehaviorPrefsUtil.decode(npc.prefs ?? "").canClimb, staysInRoom: true,
-                goesWithAnother: false, asker: ChatVisitorUtil.getAsker(userID)}, around.doing, true),
+                goesWithAnother: false, asker: ChatVisitorUtil.getAsker(userID, "")}, around.doing, true),
             ctx.user.userName);
         if (reply == undefined)
             return {reply: "", task: undefined};
@@ -749,7 +749,7 @@ async function answer(helper: HelperState, userID: string, pending: HelperPendin
         {room: roomKind, roomDesc: room?.roomDesc ?? "", onSecondFloor: ChatSceneUtil.isOnSecondFloor(helper.at),
             around: scene.map(entry => entry.subject), keepsPost: !HelperBehaviorUtil.walksOff(helper),
             climbs: helper.prefs.canClimb, staysInRoom: true, goesWithAnother: false,
-            asker: ChatVisitorUtil.getAsker(userID)}, doing?.kind, doing?.userID == userID),
+            asker: ChatVisitorUtil.getAsker(userID, helper.roomID)}, doing?.kind, doing?.userID == userID),
         ctx?.user.userName);
     if (!helpers.has(`${helper.roomID}/${helper.objectId}`))
         return;

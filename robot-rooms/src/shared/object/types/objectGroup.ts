@@ -36,6 +36,7 @@ export default class ObjectGroup extends EncodableData
 
     static get latestFormatVersion(): number { return latestVersion; }
 
+    // Oldest first, through saves too, which is how a room's oldest scrap is told (see PetServerUtil).
     get objectById(): Readonly<{[objectId: string]: AddObjectSignal}>
     {
         return this.objects;

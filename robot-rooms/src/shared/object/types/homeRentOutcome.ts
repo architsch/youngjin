@@ -9,8 +9,8 @@ export const HomeRentOutcomeEnumMap: Record<string, number> =
     // Someone else rents it, or the kiosk rents out no home (any more), or the user is a guest; or, to extend a rent, it is
     // too soon; or, to end one, it isn't theirs.
     Unavailable: 1,
-    // They rent another home already.
-    RentsAnother: 2,
+    // They rent as many homes already as anyone may (see MAX_HOMES_PER_USER).
+    TooManyHomes: 2,
     TooFewDollars: 3,
     // It costs more by now than they were shown, as an extension does once their rent has run out.
     PriceChanged: 4,

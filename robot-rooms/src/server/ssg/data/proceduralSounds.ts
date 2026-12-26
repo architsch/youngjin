@@ -46,6 +46,11 @@ const CONSONANTS: {[consonant: string]: {layers: ProceduralSoundLayer[], scoop?:
 };
 const SYLLABLE_HOLD = 0.045;
 const SYLLABLE_DECAY = 0.035;
+// The singers of a choir: how far off the note each is (as a share of it), how late, and how many times a second their
+// voice swings. Picked together, so that their sum stays about as loud all through a note: most sevens now and then all
+// but cancel one another out.
+const SINGERS: [number, number, number][] = [[0.9918, 0.06, 4.4], [0.9948, 0.044, 5.9], [0.9986, 0.074, 5.6],
+    [0.9994, 0.018, 6.1], [1.0016, 0.07, 5.9], [1.0056, 0.08, 4.5], [1.0076, 0.016, 5.3]];
 
 // The game's own sounds, which AudioBundleBuilder puts in the bundle as clips of these names, beside the recordings the
 // audio manifest lists. Each sounds where AudioTriggerUtil says.
@@ -106,6 +111,18 @@ export const ProceduralSounds: ProceduralSoundSpec[] = [
         {attack: 0.001, decay: 0.05, gain: 0.8, tone: {frequency: [220, 150], glide: 0.06}},
         {attack: 0.001, decay: 0.05, gain: 0.35, tone: {frequency: [730, 730],
             partials: [{ratio: 1, gain: 1}, {ratio: 1.59, gain: 0.6, decay: 0.04}, {ratio: 2.33, gain: 0.35, decay: 0.03}]}},
+    ]},
+    // What a pet comes back to life to, in a great hall (see PetRevivalSoundUtil, which plays the two at other pitches, as
+    // chords): a choir's "ooh" opening into an "ah", on a D, and a small bell struck on the D above.
+    {name: "pet/revival/choir", duration: 2.3, peak: 0.45, reverb: {seconds: 1.8, mix: 0.45}, layers: [
+        ...getChoir(587.33, "u", {attack: 0.3, hold: 0.35, decay: 0.3, gain: 0.8}),
+        ...getChoir(587.33, "o", {attack: 0.6, hold: 0.35, decay: 0.26, gain: 1}),
+        {attack: 0.5, hold: 0.35, decay: 0.26, gain: 0.5, noise: {filter: "bandpass", frequency: [1500, 1500], q: 0.8}},
+    ]},
+    {name: "pet/revival/bell", duration: 1.3, peak: 0.45, reverb: {seconds: 1.6, mix: 0.4}, layers: [
+        {attack: 0.003, decay: 0.32, gain: 1, tone: {frequency: [1174.66, 1174.66], partials: [{ratio: 1, gain: 1},
+            {ratio: 2, gain: 0.2, decay: 0.18}, {ratio: 2.76, gain: 0.18, decay: 0.09}, {ratio: 5.4, gain: 0.06, decay: 0.04}]}},
+        {attack: 0.003, decay: 0.38, gain: 0.45, tone: {frequency: [1177.6, 1177.6]}},
     ]},
 
     // The syllables a pet babbles in, each its consonant and then its vowel, which glides by as much over it.
@@ -174,6 +191,13 @@ function getVowel(vowel: string, decay?: number): {ratio: number, gain: number, 
 {
     return VOWELS[vowel].map(([ratio, gain]) => ({ratio, gain,
         ...((decay != undefined && ratio >= 4) ? {decay: 0.6 * decay} : {})}));
+}
+
+// A choir singing a vowel on a note, a layer for each singer, who slides up into it.
+function getChoir(note: number, vowel: string, envelope: {attack: number, hold: number, decay: number, gain: number}): ProceduralSoundLayer[]
+{
+    return SINGERS.map(([detune, delay, rate]) => ({...envelope, delay, tone: {frequency: [0.985 * detune * note, detune * note],
+        glide: 0.15, partials: getVowel(vowel), vibrato: {rate, depth: 0.006}}}));
 }
 
 // One of a pet's syllables, by its consonant and vowel (as "ba"), the vowel gliding to bend times its pitch.

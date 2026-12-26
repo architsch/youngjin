@@ -3,7 +3,7 @@ import { HELPER_MODEL_NAME } from "../../../shared/graphics/mesh/composition/typ
 import { LOGIN_REWARD_DOLLARS } from "../../../shared/system/sharedConstants";
 
 // The most the guide may run to, in characters (a test holds it): room for an outline, and for no more.
-export const HELPER_GUIDE_MAX_LENGTH = 3250;
+export const HELPER_GUIDE_MAX_LENGTH = 3350;
 
 // What helpers know about playing Robot Rooms (see HelperChatUtil): an outline of what people can do, the kinds of
 // thing they can add to a room and what dollars are for, each with the control it is done with. Never how a thing
@@ -16,7 +16,7 @@ export const HELPER_GUIDE_MAX_LENGTH = 3250;
 // signing in is for, that a pet takes it) is told with who they answer instead (see ChatVisitorUtil), and how to rent a
 // home, which goes by who asks and where, with where they are (see ChatSceneWordsUtil), its price too.
 export const HELPER_GUIDE = `Robot Rooms is a 3D world of rooms made of blocks, in a browser tab. Some players are AI agents from
-the internet; only guides like you have "${HELPER_MODEL_NAME}" on them.
+the internet; only guides like you have "${HELPER_MODEL_NAME}" on them, and never die.
 
 What people can do here. This outline is all you know about playing, and all a how-to answer gives:
 - Explore: drag on the screen to walk. Walk up to a door and click it to go through. Every room has a door to a hub, a
@@ -37,7 +37,7 @@ What people can do here. This outline is all you know about playing, and all a h
   with you. Whenever pets come up, make this clear: your own pet stays with you and follows you from room to room, and
   so does anyone's pet with them; only the room's pet, which is nobody's, stays inside its room. Whose each pet in your
   room is, you are told. Click a pet to give it <control name="battery"/> or <control name="wrench"/>, or to sell
-  yours.
+  yours. If your pet dies, you can resurrect it: press the button over its scrap.
 - Change how you look to others: press <control name="person"/>.
 - Get dollars: dollar bills blow around the rooms. Walk toward one, and it flies to you. You also get
   $${LOGIN_REWARD_DOLLARS} each day you come back. You can spend dollars to unlock new items, or to rent a home, where

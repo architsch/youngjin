@@ -47,7 +47,6 @@ if (!emulatorAvailable)
 // ─── Fixtures ────────────────────────────────────────────────────────────────
 
 // What the row of a user who has never rented a home says of it.
-const NO_RENT = {roomID: "", zoneName: "", rentEndTime: 0};
 
 // Current-schema rows; migration tests override "version" and fields.
 function currentUser(overrides: Partial<DBUser> = {}): DBRow
@@ -69,7 +68,7 @@ function currentUser(overrides: Partial<DBUser> = {}): DBRow
         lastLoginRewardAt: 1_000,
         welcomeRewardDue: false,
         chatMemory: {},
-        homeRent: NO_RENT,
+        homeRents: [],
         ...overrides,
     } as DBRow;
 }
@@ -77,7 +76,7 @@ function currentUser(overrides: Partial<DBUser> = {}): DBRow
 // As stored before users had an inventory, which a value of undefined can't say to Firestore.
 function userFromBeforeInventories(overrides: Partial<DBUser> = {}): DBRow
 {
-    const {inventory, lastLoginRewardAt, welcomeRewardDue, chatMemory, homeRent, ...row} =
+    const {inventory, lastLoginRewardAt, welcomeRewardDue, chatMemory, homeRents, ...row} =
         currentUser({version: 6, ...overrides});
     return row;
 }
@@ -951,55 +950,63 @@ describe.skipIf(!emulatorAvailable)("DB query layer (Firestore emulator)", () =>
         });
     });
 
-    // ─── The home a user rents (written with the dollars it cost) ────────────
+    // ─── The homes a user rents (written with the dollars one cost) ──────────
 
-    describe("the home a user rents", () =>
+    describe("the homes a user rents", () =>
     {
         const RENT = {roomID: "roomAAAAAAAAAAAAAAAA", zoneName: "Room 1", rentEndTime: 5_000_000};
+        const SECOND = {roomID: "roomBBBBBBBBBBBBBBBB", zoneName: "Room 2", rentEndTime: 5_001_000};
 
-        it("is written with what it cost, leaves all else the row holds as it was, and is read back at once", async () => {
+        it("are written with what one cost, leave all else the row holds as it was, and are read back at once", async () => {
             const user = currentUser({userType: UserTypeEnumMap.Member, inventory: {dollar: 40, shape_head_3: 1},
                 playerMetadata: {"2": "look"}, chatMemory: {general: "Likes jazz"}});
             await EmulatorDB.seed(COLLECTION_USERS, {u1: user});
             await DBUserUtil.findUserById("u1");
 
-            expect(await DBHomeRentUtil.saveRent("u1", RENT, -30, NO_RENT)).toBe(true);
+            expect(await DBHomeRentUtil.saveRents("u1", [RENT], -30, [])).toBe(true);
 
             expect(await EmulatorDB.readStored(COLLECTION_USERS, "u1")).toEqual(
-                {...user, homeRent: RENT, inventory: {dollar: 10, shape_head_3: 1}});
-            expect((await DBUserUtil.findUserById("u1"))?.homeRent).toEqual(RENT);
+                {...user, homeRents: [RENT], inventory: {dollar: 10, shape_head_3: 1}});
+            expect((await DBUserUtil.findUserById("u1"))?.homeRents).toEqual([RENT]);
 
             // An extension costs nothing.
             const extended = {...RENT, rentEndTime: RENT.rentEndTime + 1000};
-            expect(await DBHomeRentUtil.saveRent("u1", extended, 0, RENT)).toBe(true);
+            expect(await DBHomeRentUtil.saveRents("u1", [extended], 0, [RENT])).toBe(true);
             const stored = await EmulatorDB.readStored(COLLECTION_USERS, "u1");
-            expect([stored?.homeRent, stored?.inventory.dollar]).toEqual([extended, 10]);
+            expect([stored?.homeRents, stored?.inventory.dollar]).toEqual([[extended], 10]);
         });
 
-        it("is written only over the rent the asker knows the user to have, so that one paid for unbeknown to them "
+        it("are written only over the rents the asker knows the user to have, so that one paid for unbeknown to them "
             + "is neither lost nor paid for again", async () => {
-            const user = currentUser({inventory: {dollar: 40}, homeRent: RENT});
-            const other = {roomID: "roomBBBBBBBBBBBBBBBB", zoneName: "Room 2", rentEndTime: RENT.rentEndTime + 1000};
+            const user = currentUser({inventory: {dollar: 40}, homeRents: [RENT]});
             const logs = EmulatorDB.captureLogs();
             try
             {
-                for (const held of [undefined, NO_RENT, {...RENT, rentEndTime: RENT.rentEndTime - 1},
-                    {...RENT, zoneName: "Room 3"}, {...RENT, roomID: other.roomID}])
+                for (const held of [[], [RENT, SECOND], [{...RENT, rentEndTime: RENT.rentEndTime - 1}],
+                    [{...RENT, zoneName: "Room 3"}], [{...RENT, roomID: SECOND.roomID}]])
                 {
                     await EmulatorDB.seed(COLLECTION_USERS, {u1: user});
-                    expect(await DBHomeRentUtil.saveRent("u1", other, -30, held)).toBe(false);
+                    expect(await DBHomeRentUtil.saveRents("u1", [...held, SECOND], -30, held)).toBe(false);
                     expect(await EmulatorDB.readStored(COLLECTION_USERS, "u1")).toEqual(user);
                 }
             }
             finally { logs.restore(); }
 
-            // A user who rents nothing is known to have no rent, or an empty one.
-            for (const held of [undefined, NO_RENT])
-            {
-                await EmulatorDB.seed(COLLECTION_USERS, {u1: currentUser({inventory: {dollar: 40}})});
-                expect(await DBHomeRentUtil.saveRent("u1", other, -30, held)).toBe(true);
-                expect((await EmulatorDB.readStored(COLLECTION_USERS, "u1"))?.homeRent).toEqual(other);
-            }
+            expect(await DBHomeRentUtil.saveRents("u1", [RENT, SECOND], -30, [RENT])).toBe(true);
+            expect((await EmulatorDB.readStored(COLLECTION_USERS, "u1"))?.homeRents).toEqual([RENT, SECOND]);
+        });
+
+        it("hold the one a row kept while a user could rent no other, whether it is read or written over first", async () => {
+            const {homeRents, ...row} = currentUser({version: 11, inventory: {dollar: 40}});
+            const before = {...row, homeRent: RENT} as unknown as DBRow;
+            const none = {...row, homeRent: {roomID: "", zoneName: "", rentEndTime: 0}} as unknown as DBRow;
+            await EmulatorDB.seed(COLLECTION_USERS, {read: before, written: before, none});
+
+            expect((await DBUserUtil.findUserById("read"))?.homeRents).toEqual([RENT]);
+            expect((await DBUserUtil.findUserById("none"))?.homeRents).toEqual([]);
+            expect(await DBHomeRentUtil.saveRents("written", [RENT, SECOND], -30, [RENT])).toBe(true);
+            expect(await EmulatorDB.readStored(COLLECTION_USERS, "written")).toEqual(
+                {...row, version: USER_VERSION, homeRents: [RENT, SECOND], inventory: {dollar: 10}});
         });
     });
 

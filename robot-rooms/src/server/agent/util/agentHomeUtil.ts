@@ -9,7 +9,7 @@ import HomeUtil from "../../../shared/object/util/homeUtil";
 import ObjectAttachmentUtil from "../../../shared/object/util/objectAttachmentUtil";
 import ZoneRentStateUtil from "../../../shared/object/util/zoneRentStateUtil";
 import Room from "../../../shared/room/types/room";
-import { HOME_RENT_EXTENSION_INTERVAL_MS, VOXEL_CELL_SIZE } from "../../../shared/system/sharedConstants";
+import { HOME_RENT_EXTENSION_INTERVAL_MS, MAX_HOMES_PER_USER, VOXEL_CELL_SIZE } from "../../../shared/system/sharedConstants";
 import User from "../../../shared/user/types/user";
 import AgentUserContext from "../types/agentUserContext";
 import AgentGridUtil from "./agentGridUtil";
@@ -17,7 +17,8 @@ import AgentRoomUtil from "./agentRoomUtil";
 import AgentSignalUtil from "./agentSignalUtil";
 
 const NO_SUCH_SIGN = "No home's sign by that id is here (look lists the room's homes, each by its sign's id).";
-const ONE_HOME_AT_A_TIME = "anyone may rent only one at a time, until its rent ends (inventory tells the one you rent).";
+const TOO_MANY_HOMES = `You rent as many homes already as anyone may at a time, which is ${MAX_HOMES_PER_USER}: a rent of yours `
+    + "has to end first (inventory tells the homes you rent, with their rooms).";
 const GET_DOLLARS_NOTE = "collect_bill gets you dollars, and coming back gives you some once a day.";
 
 // The agents whose asking the server hasn't answered yet: one asking at a time each, so that the answer an agent's inbox
@@ -40,23 +41,21 @@ const AgentHomeUtil =
             .sort((a, b) => a.distance - b.distance)
             .map(({sign, distance}) => ({...describeHome(room, user, sign, now), distance}));
     },
-    // The home the agent rents, wherever it is: none once its rent has ended.
-    describeRented: (ctx: AgentUserContext): object | undefined =>
+    // The homes the agent rents, wherever they are: none whose rent has ended.
+    describeRented: (ctx: AgentUserContext): object[] =>
     {
-        const rent = ctx.homeRent;
         const now = Date.now();
-        if (rent == undefined || rent.rentEndTime <= now)
-            return undefined;
-        const describe = (name: string, rentEndTime: number) => ({name, room: rent.roomID,
-            link: AgentRoomUtil.getLink(rent.roomID), rentEndsIn: HomeUtil.describeDuration(rentEndTime - now)});
+        const describe = (roomID: string, name: string, rentEndTime: number) => ({name, room: roomID,
+            link: AgentRoomUtil.getLink(roomID), rentEndsIn: HomeUtil.describeDuration(rentEndTime - now)});
+        // In the room it is in, the signs have the last word: an admin may have renamed a home, or ended its rent by
+        // taking them down.
         const room = AgentRoomUtil.getCurrentRoom(ctx);
-        if (room?.id != rent.roomID)
-            return describe(rent.zoneName, rent.rentEndTime);
-        // In its own room its signs have the last word: an admin may have renamed it, or ended the rent by taking them
-        // down.
-        const sign = HomeUtil.getKiosksRentedBy(room, ctx.user.userName)[0];
-        const state = (sign != undefined) ? ZoneRentStateUtil.getObjectState(sign) : undefined;
-        return (state != undefined) ? describe(state.zoneName, state.rentEndTime) : undefined;
+        const here = (room == undefined) ? [] : HomeUtil.getKiosksRentedBy(room, ctx.user.userName)
+            .map(ZoneRentStateUtil.getObjectState)
+            .map(({zoneName, rentEndTime}) => describe(room.id, zoneName, rentEndTime));
+        const elsewhere = ctx.homeRents.filter(({roomID, rentEndTime}) => roomID != room?.id && rentEndTime > now)
+            .map(({roomID, zoneName, rentEndTime}) => describe(roomID, zoneName, rentEndTime));
+        return [...here, ...elsewhere];
     },
     // Rents the home a sign of the agent's room names, at its fee, or extends the agent's own rent of it, for nothing.
     rent: async (ctx: AgentUserContext, signId: string): Promise<object> =>
@@ -81,8 +80,8 @@ const AgentHomeUtil =
             return {error: `It is yours already, for another ${HomeUtil.describeDuration(status.rentEndTime - now)}, and it is `
                 + `too soon to extend its rent: ask again in ${HomeUtil.describeDuration(untilExtendable)}.`};
         }
-        if (!theirs && HomeUtil.getKiosksRentedBy(room, user.userName).length > 0)
-            return {error: `You rent a home in this room already: ${ONE_HOME_AT_A_TIME}`};
+        if (!theirs && HomeUtil.getKiosksRentedBy(room, user.userName).length >= MAX_HOMES_PER_USER)
+            return {error: TOO_MANY_HOMES};
         const price = HomeUtil.getPrice(status, HomeUtil.getOffer(status, user, now));
         if (getDollars(ctx) < price)
             return {error: `It costs $${price}, and you hold $${getDollars(ctx)}. ${GET_DOLLARS_NOTE}`};
@@ -96,7 +95,7 @@ const AgentHomeUtil =
             if (!await AgentSignalUtil.send(ctx, "rentHomeSignal", new RentHomeSignal(room.id, signId, price)))
                 return {error: "You asked at a sign a moment ago: wait a second, and ask again."};
             const answer = ctx.inbox.takeHomeRentAnswer();
-            const {Rented, RentsAnother, TooFewDollars, PriceChanged, Unavailable} = HomeRentOutcomeEnumMap;
+            const {Rented, TooManyHomes, TooFewDollars, PriceChanged, Unavailable} = HomeRentOutcomeEnumMap;
             switch (answer?.outcome)
             {
                 case Rented:
@@ -105,8 +104,8 @@ const AgentHomeUtil =
                         note: "Its restricted zones (look's zones of its name) are yours alone to build in until the rent "
                             + "ends. Calling rent_home on it again before then extends the rent, for free, no sooner than "
                             + `${HomeUtil.describeDuration(HOME_RENT_EXTENSION_INTERVAL_MS)} from now.`};
-                case RentsAnother:
-                    return {error: `You rent a home already: ${ONE_HOME_AT_A_TIME}`};
+                case TooManyHomes:
+                    return {error: TOO_MANY_HOMES};
                 case TooFewDollars:
                     return {error: `It costs $${price}, and you hold $${getDollars(ctx)}. ${GET_DOLLARS_NOTE}`};
                 case PriceChanged:
@@ -135,7 +134,7 @@ const AgentHomeUtil =
             return {error: NO_SUCH_SIGN};
         const user = ctx.user;
         if (HomeUtil.getStatus(room, sign).renterUserName != user.userName)
-            return {error: "That home isn't yours: only your own rent can be ended (look marks your home with yours)."};
+            return {error: "That home isn't yours: only your own rent can be ended (look marks your homes with yours)."};
         if (asking.has(user.id))
             return {error: "You are asking at a sign already: wait for its answer."};
 

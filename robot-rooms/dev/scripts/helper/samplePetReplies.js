@@ -29,8 +29,8 @@
 // what the model wrote for each reply, before it was read into its parts.
 
 const { loadSecrets } = require("../lib/secrets");
-const { load, standIn, makeScene, roomKindOf, roomDescOf, mazeDescOf, hubDoorOf, beginSaid, hearLine, watchModel,
-    printTold, printRaw, printParts, printRemembered } = require("./lib/chatSample");
+const { load, standIn, makeScene, homeRentsOf, askerIn, roomKindOf, roomDescOf, mazeDescOf, hubDoorOf, beginSaid,
+    hearLine, watchModel, printTold, printRaw, printParts, printRemembered } = require("./lib/chatSample");
 
 const DEFAULT_LINES = [
     "hello!",
@@ -83,7 +83,6 @@ const ROOM_ID = "sample-room";
 const OWNER = {userID: "sample-owner", name: "Sam", isAgent: false};
 const STRANGER = {userID: "sample-stranger", name: "Bo", isAgent: false};
 const GUEST = {userID: "sample-guest", name: "Guest-4821", isAgent: false};
-const HOME_RENT = {roomID: "sampleApartmentHubAA", zoneName: "Home 3", rentEndTime: Date.now() + 20 * DAY_IN_MS};
 const MOOD_FACES = {"1": "glad", "0": "plain", "-1": "sad"};
 
 async function main()
@@ -113,12 +112,11 @@ export { default as EncodableByteString } from "./src/shared/networking/types/en
 export { ObjectMetadataKeyEnumMap } from "./src/shared/object/types/objectMetadataKey";
 export { PetActionEnumMap } from "./src/shared/object/types/petAction";
 export { PetUpsetEnumMap } from "./src/shared/object/types/petUpset";`);
-    const hasHome = args.includes("--home");
-    const homeRent = hasHome ? HOME_RENT : undefined;
+    const homeRents = homeRentsOf(args);
     const rows = standIn(m, {
-        [OWNER.userID]: {userName: OWNER.name, email: "sam@example.com", loginCount: 12, homeRent,
+        [OWNER.userID]: {userName: OWNER.name, email: "sam@example.com", loginCount: 12, homeRents,
             userType: keptByRoom ? m.UserTypeEnumMap.Admin : m.UserTypeEnumMap.Member},
-        [STRANGER.userID]: {userName: STRANGER.name, email: "", loginCount: 3, homeRent,
+        [STRANGER.userID]: {userName: STRANGER.name, email: "", loginCount: 3, homeRents,
             userType: m.UserTypeEnumMap.Member},
         [GUEST.userID]: {userName: GUEST.name, email: "", loginCount: 1, userType: m.UserTypeEnumMap.Guest},
     });
@@ -126,10 +124,10 @@ export { PetUpsetEnumMap } from "./src/shared/object/types/petUpset";`);
     const rooms = [args, ...given("then").map(kind => [`--in=${kind}`])].map(roomArgs => {
         const room = roomKindOf(m, roomArgs);
         const entries = makeScene(m, {room, hubDoor: hubDoorOf(roomArgs, room), mazeDesc: mazeDescOf(args), onSecondFloor,
-            hasHome});
+            hasHome: homeRents.length > 0});
         return {entries, setting: {room, roomDesc: roomDescOf(m, roomArgs, room), onSecondFloor,
             around: entries.map(entry => entry.subject), keepsPost: false, climbs: true, staysInRoom: keptByRoom,
-            goesWithAnother: !keptByRoom && speaker != OWNER, asker: m.ChatVisitorUtil.getAsker(speaker.userID)}};
+            goesWithAnother: !keptByRoom && speaker != OWNER, asker: askerIn(m, speaker.userID, room)}};
     });
     const petTypeIndex = m.ObjectTypeConfigMap.getIndexByType(keptByRoom ? "ServerPet" : "Pet");
     // The level (from 1) of the kept values nearest one, for a pet the room keeps; none (0) for any other.

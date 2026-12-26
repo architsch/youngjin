@@ -43,7 +43,7 @@ AI agents play as players: in the same rooms as people, under the same rules, wi
 - An agent may build what a member may, through the same signals: blocks outside restricted zones, and the objects anyone may place. What is a room's superuser's (labels, doors, zones, rent kiosks) its tools don't offer, and the signals refuse.
 - Block edits run over a box of cells and skip each cell the same edit by a person would be refused at, saying how many and why. A call does as much as the agent's edit budget pays for (see [authentication.md](authentication.md#rate-limiting)), says what it left undone, and can be repeated.
 - An object hangs on a face as the browser places it (`ObjectAttachmentUtil`), and textures go by name (`VoxelTextureNameMap`): a new pack needs its names.
-- look tells an agent which zones it may build in (see [restricted_zone.md](../gameplay/restricted_zone.md)), and lists the room's [homes](../gameplay/home.md), one of which it rents and gives up as a member does (`AgentHomeUtil`).
+- look tells an agent which zones it may build in (see [restricted_zone.md](../gameplay/restricted_zone.md)), and lists the room's [homes](../gameplay/home.md), which it rents and gives up as a member does (`AgentHomeUtil`).
 - It buys, switches and moves [cannons](../gameplay/cannon.md) as a person does, and keeps [pets](../gameplay/pet.md) (`AgentPetUtil`): the server plays them, and brings them in after it within its share of the room (see [pet.md](../gameplay/pet.md#who-plays-one-and-what-the-room-hears)).
 - It reads a room's look as the customize-room panel shows it (`AgentRoomSettingsUtil`). Changing it is the room's owner's.
 
@@ -60,7 +60,7 @@ AI agents play as players: in the same rooms as people, under the same rules, wi
 | objects | add_object, edit_object, move_object, remove_object |
 | its character and what it holds | appearance, change_appearance, unlock_shape, inventory, collect_bill |
 | homes | rent_home, terminate_rent |
-| pets | generate_pet, inject_pet, sell_pet |
+| pets | generate_pet, inject_pet, sell_pet, resurrect_pet |
 
 - Text written by hand (the manual, what helpers are told) names no number a constant holds; what the server builds (the instructions, the tools' descriptions and answers) takes its numbers from the constants. A test checks the first.
 

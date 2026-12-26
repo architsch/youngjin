@@ -2,15 +2,16 @@
  * Integration tests: the user's own pets as their browser plays them (see PetDriverUtil), told by the server of a talk
  * (see PetChatSignal): that someone spoke to one, to whom it turns, the server told at once how the user's pets are;
  * and what it answers them, which it says with the face the answer names. A pet someone else's browser plays is told
- * nothing here. And that it is told of what is done to the room's blocks. The room, the players and what draws a pet
- * are stood in for.
+ * nothing here. That one brought back from the dead is taken up anew. And that it is told of what is done to the room's
+ * blocks. The room, the players and what draws a pet are stood in for.
  */
 import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach, vi } from "vitest";
 
 // The game objects this browser has, by object id, and what it sets of its own objects, which it then tells the server.
 const me = vi.hoisted(() => ({userID: "me", playerObjectId: "my-player", roomID: "pet-room", room: undefined as unknown,
     gameObjects: {} as {[objectId: string]: object},
-    told: [] as {objectId: string, key: number, value: string}[]}));
+    told: [] as {objectId: string, key: number, value: string}[],
+    injected: [] as {objectId: string, injection: number}[]}));
 vi.mock("../../../src/client/app", () => ({default: {getUser: () => ({id: me.userID, userType: 0}),
     getCurrentRoom: () => me.room, getWatchedUserID: () => "",
     whenInRoom: async (roomID: string) => (me.room as {id: string} | undefined)?.id == roomID}}));
@@ -27,16 +28,23 @@ vi.mock("../../../src/client/graphics/graphicsManager", async () => {
     return {default: {getCamera: () => camera, addObjectToScene() {}}};
 });
 vi.mock("../../../src/client/networking/client/socketsClient", () => ({default: {emitSetObjectPathSignal() {},
-    emitSetObjectMetadataSignal() {}}}));
+    emitSetObjectMetadataSignal() {},
+    emitInjectPetSignal: ({objectId, injection}: {objectId: string, injection: number}) => {
+        me.injected.push({objectId, injection});
+    }}}));
 vi.mock("../../../src/client/audio/audioManager", () => ({default: {}}));
 
+import { PET_RECORDS_KEEP_NATURES } from "../helpers/petRecords";
 import { seedRandom } from "../helpers/randomDraws";
 import { createTestRoom } from "../helpers/roomContent";
 import PetDriverUtil from "../../../src/client/object/util/petDriverUtil";
-import { roomChangedObservable, updateObservable,
+import { inventoryObservable, roomChangedObservable, updateObservable,
     voxelBlockEditObservable } from "../../../src/client/system/clientObservables";
+import PetInjectUtil from "../../../src/client/ui/util/petInjectUtil";
+import { InventoryItemTypeEnumMap } from "../../../src/shared/inventory/types/inventoryItemType";
 import EncodableByteString from "../../../src/shared/networking/types/encodableByteString";
 import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfigMap";
+import PetLineMap from "../../../src/shared/object/maps/petLineMap";
 import AddObjectSignal from "../../../src/shared/object/types/addObjectSignal";
 import { FaceExpression, FaceExpressionEnumMap } from "../../../src/shared/object/types/faceExpression";
 import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
@@ -45,10 +53,14 @@ import ObjectTransform from "../../../src/shared/object/types/objectTransform";
 import { PLAYER_HEIGHT } from "../../../src/shared/object/types/objectTypeConfig/playerObjectTypeConfig";
 import { PetActionEnumMap } from "../../../src/shared/object/types/petAction";
 import PetChatSignal from "../../../src/shared/object/types/petChatSignal";
+import { PetInjectionEnumMap } from "../../../src/shared/object/types/petInjection";
 import PetShownState from "../../../src/shared/object/types/petShownState";
+import MessageLinkUtil from "../../../src/shared/object/util/messageLinkUtil";
 import PetBehaviorUtil, { PET_REACTION_MS } from "../../../src/shared/object/util/petBehaviorUtil";
 import PetBodyUtil from "../../../src/shared/object/util/petBodyUtil";
 import PetIdentityUtil from "../../../src/shared/object/util/petIdentityUtil";
+import PetInjectionUtil from "../../../src/shared/object/util/petInjectionUtil";
+import PetNeedsUtil from "../../../src/shared/object/util/petNeedsUtil";
 import PetRecordUtil, { PET_ID_LENGTH } from "../../../src/shared/object/util/petRecordUtil";
 import PetShownStateUtil from "../../../src/shared/object/util/petShownStateUtil";
 import PhysicsManager from "../../../src/shared/physics/physicsManager";
@@ -218,6 +230,46 @@ describe("a pet the user's browser plays, told by the server of a talk", () => {
         expect(ofOwn(ObjectMetadataKeyEnumMap.PetState).map(state => PetShownStateUtil.decode(state).action))
             .not.toContain(A.Chat);
         expect(ofOwn(ObjectMetadataKeyEnumMap.SentMessage)).not.toContain(ANSWER);
+    });
+});
+
+describe("a failing pet's plea", () => {
+    it("has a button for the control it pictures, which gives the pet that, for whoever can pay", () => {
+        const pet = room.objectById[othersPetId];
+        pet.metadata[ObjectMetadataKeyEnumMap.PetState] = new EncodableByteString(PetShownStateUtil.encode(
+            {...PetShownStateUtil.decode(""), rust: PetShownStateUtil.getRust(0), batteryLevel: 0}));
+        const pleas = [{line: PetLineMap.getDyingLine(), injection: PetInjectionEnumMap.Wrench},
+            {line: PetLineMap.getPowerlessLine(), injection: PetInjectionEnumMap.Battery}];
+        me.injected.length = 0;
+        for (const {line, injection} of pleas)
+        {
+            const press = (dollars: number) => {
+                inventoryObservable.set({[InventoryItemTypeEnumMap.Dollar]: dollars});
+                const pictured = MessageLinkUtil.parse(line.text).find(segment => segment.kind == "control")!;
+                const button = PetInjectUtil.getPleaButtons(pet).find(button => button.control == pictured.control)!;
+                play(1); // (So that it is no repeat of the press before.)
+                button.onClick();
+            };
+            press(PetInjectionUtil.getPrice(injection) - 1);
+            press(PetInjectionUtil.getPrice(injection));
+        }
+        expect(me.injected).toEqual(pleas.map(({injection}) => ({objectId: othersPetId, injection})));
+    });
+});
+
+describe("a pet of the user's that the server found dead", () => {
+    it.skipIf(!PET_RECORDS_KEEP_NATURES)("is as the user's record has it once it is back, not as it last was here", () => {
+        PetDriverUtil.setNeeds({health: 0.25});
+        play(1);
+        room.objectGroup.removeObject(petId);
+        play(1);
+
+        const needs = {...PetNeedsUtil.getFresh(), health: 0.75};
+        standPet(petId, me.userID, {x: 8, y: 0, z: 26});
+        room.objectById[me.playerObjectId].metadata[ObjectMetadataKeyEnumMap.Pets] = new EncodableByteString(
+            PetRecordUtil.encode([{petId, needs, identity: PetIdentityUtil.getObjectIdentity(room.objectById[petId])}]));
+        playUntil(() => PetDriverUtil.plays(petId), 10);
+        expect(PetDriverUtil.getNeeds(petId)!.health).toBeCloseTo(needs.health, 2);
     });
 });
 

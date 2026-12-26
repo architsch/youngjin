@@ -111,6 +111,18 @@ const ChatMemoryUtil =
         if (Object.keys(saved).length > 0)
             void DBUserWriteQueueUtil.run(view.userID, () => DBChatMemoryUtil.save(view.userID, saved));
     },
+    // A line a pet keeps of a user for something between the two that was no talk. Nothing is forgotten for it: where all
+    // that may be kept already is, it isn't.
+    noteForPet: async (userID: string, petKey: string, text: string, now: number): Promise<void> =>
+    {
+        const view = await ChatMemoryUtil.open(userID, petKey, now, false);
+        const targets = held.get(userID)?.targets;
+        const lines = targets?.get(petKey)?.lines;
+        const full = (lines == undefined) ? targets?.size == CHAT_MEMORY_MAX_TARGETS
+            : lines.length == CHAT_MEMORY_MAX_TARGET_LINES;
+        if (!full)
+            ChatMemoryUtil.apply(view, [{scope: "target", line: undefined, text}], now);
+    },
     // The key of a user's pet, its own wherever its human takes it.
     getPetKey: (ownerUserID: string, petObjectId: string): string =>
     {

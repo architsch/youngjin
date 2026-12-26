@@ -37,7 +37,7 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `inventory.test.ts` | what users hold and the dollar bills that fill it (see [inventory.md](../../gameplay/inventory.md)): signals and paths, a bill's flight, bills in a room, collecting, rewards, what lasts |
 | `cannon.test.ts` | cannons and their balls (see [cannon.md](../../gameplay/cannon.md)): stored state, geometry, what a ball strikes and a blast reaches, permissions and price, the cannon and the ball as the server plays them |
 | `cannon-client.test.ts` | cannon balls and switches as a browser shows them |
-| `pet.test.ts` | pets (see [pet.md](../../gameplay/pet.md)): identity and shown state, the record, sale and injection, needs and frights, being spoken to, its words, its ways and the edges it keeps off, entrance, owning one, room pets, the share of a room's places, cheats |
+| `pet.test.ts` | pets (see [pet.md](../../gameplay/pet.md)): identity and shown state, the record, sale and injection, needs and frights, being spoken to, its words, its ways and the edges it keeps off, entrance, owning one, bringing one back from its scrap, room pets, the share of a room's places, cheats |
 | `home.test.ts` | homes and their rent kiosks (see [home.md](../../gameplay/home.md)): who is offered what at what price, what a kiosk keeps, renting, extending and ending through the real dispatch, a rent's end, room files |
 | `state-persistence.test.ts` | what a room and its users keep across reconnects and an empty room, extended invariants |
 | `room-file.test.ts` | the room file: its layout and round trip, what it leaves out, older files converted, loading one over a room |

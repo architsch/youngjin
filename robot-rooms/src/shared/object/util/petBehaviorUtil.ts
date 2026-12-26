@@ -463,7 +463,7 @@ const SAD_HEALTH = 1 / 3;
 const SAD_SPELL_MS = 6000;
 const SAD_SHARE = [0.3, 0.9];
 
-const HEALTH_SECONDS = PET_HEALTH_HOURS * HOUR_IN_MS / 1000;
+export const PET_HEALTH_SECONDS = PET_HEALTH_HOURS * HOUR_IN_MS / 1000;
 const ENERGY_SECONDS = PET_ENERGY_HOURS * HOUR_IN_MS / 1000;
 export const HEAD_HEIGHT = 0.8 * PET_BODY_HEIGHT;
 // A point in a block is seen if this little of the way to it is hidden.
@@ -528,6 +528,19 @@ const PetBehaviorUtil =
             return;
         b.enteringUntil = now + PET_ENTERING_TIMEOUT_MS;
         setPath(b, way.map(point => ({...point})), ENTERING_SPEED);
+    },
+    // Just back from the scrap it was (see PetScrapUtil), it thanks its owner before anything else, turned to them if it
+    // sees them, and hops for joy until that has been read.
+    giveThanks: (b: PetBehavior, s: PetSurroundings): void =>
+    {
+        const owner = s.people.find(person => isOwner(b, person.userID));
+        setAction(b, s.now, A.Revived, owner?.objectId);
+        if (owner != undefined)
+            b.standFacing = getFacingToward(b.at, owner.at);
+        speak(b, s.now, PetLineMap.pickCueLine("revived"), owner?.objectId);
+        b.actionUntil = b.sayingUntil;
+        b.joyUntil = b.sayingUntil;
+        gladden(b, b.sayingUntil);
     },
     // A beat of its life, a few times a second: its needs for the seconds since the last, what it makes of the pets
     // about it, then whatever it does next, and the face and the words that go with it.
@@ -886,7 +899,7 @@ function stepNeeds(b: PetBehavior, s: PetSurroundings, seconds: number, attacked
 {
     const needs = b.needs;
     const {aggressiveness} = b.identity.traits;
-    needs.health -= seconds / HEALTH_SECONDS * (attacked ? PET_ATTACK_DAMAGE_RATE : 1);
+    needs.health -= seconds / PET_HEALTH_SECONDS * (attacked ? PET_ATTACK_DAMAGE_RATE : 1);
     needs.energy -= seconds / ENERGY_SECONDS;
     needs.fatigue += (b.action == A.Sleep) ? -seconds / SLEEP_SECONDS : seconds / AWAKE_SECONDS;
 
@@ -1168,7 +1181,7 @@ function act(b: PetBehavior, s: PetSurroundings): void
         b.editVisit = undefined;
         b.actionUntil = now;
     }
-    if (b.action == A.EditRemark || b.action == A.ObjectRemark || b.action == A.PersonRemark)
+    if (b.action == A.EditRemark || b.action == A.ObjectRemark || b.action == A.PersonRemark || b.action == A.Revived)
     {
         if (now < b.actionUntil)
         {

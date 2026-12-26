@@ -289,7 +289,7 @@ const ProceduralRoomObjectUtil =
             ProceduralRoomPlacementUtil.getFloorFaces(build), () => ({metadata}));
     },
     // In turn: the plaza by name; a room as a home, which the kiosk rents out; the hall's floor before the entrance, kept
-    // from being built on. The last two are restricted zones, which hold against what is added after: volumes come last.
+    // from being built on. The last two are restricted zones.
     addVolume: (build: ProceduralRoomBuild, index: number): boolean =>
     {
         const {plan, rand} = build;

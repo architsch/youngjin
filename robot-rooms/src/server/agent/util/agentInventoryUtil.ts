@@ -33,11 +33,11 @@ const AgentInventoryUtil =
             shapes_held: held,
             shapes_for_sale: forSale,
             shape_price_dollars: PLAYER_SHAPE_PRICE_DOLLARS,
-            home: AgentHomeUtil.describeRented(ctx),
+            homes: AgentHomeUtil.describeRented(ctx),
             note: "collect_bill gets you dollars, and coming back gives you some once a day. unlock_shape spends them on "
                 + "a shape for sale, which is then yours for good. change_appearance puts on any shape you hold. "
-                + "rent_home rents a home at its sign (look lists a room's homes), or extends your rent of the one you "
-                + "have (home, with its room), for free, and terminate_rent ends that rent early.",
+                + "rent_home rents a home at its sign (look lists a room's homes), or extends your rent of one you "
+                + "have (homes, each with its room), for free, and terminate_rent ends that rent early.",
         };
     },
     // Walks to the nearest bill it can reach, stopping as soon as it has it. A bill can blow away, or go to someone else.

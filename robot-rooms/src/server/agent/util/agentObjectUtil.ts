@@ -36,6 +36,7 @@ import SetObjectTransformSignal from "../../../shared/object/types/setObjectTran
 import LabelTextUtil from "../../../shared/object/util/labelTextUtil";
 import PetIdentityUtil from "../../../shared/object/util/petIdentityUtil";
 import PetOwnerUtil from "../../../shared/object/util/petOwnerUtil";
+import PetScrapUtil from "../../../shared/object/util/petScrapUtil";
 import HelperBehaviorUtil from "../../../shared/object/util/helperBehaviorUtil";
 import ObjectAttachmentUtil from "../../../shared/object/util/objectAttachmentUtil";
 import ObjectIdUtil from "../../../shared/object/util/objectIdUtil";
@@ -83,8 +84,10 @@ const cannonTypeIndex = ObjectTypeConfigMap.getIndexByType("Cannon");
 const petScrapTypeIndex = ObjectTypeConfigMap.getIndexByType("PetScrap");
 
 const PET_SCRAP_NOTE = "What is left of a pet that ran out of health, under the pet's name (text). It does nothing, but "
-    + "is still in the way, and a cannon ball bounces off it. Anyone may move it (move_object); only the pet's owner (by) "
-    + "or an admin removes it (remove_object).";
+    + "is still in the way, and a cannon ball bounces off it. The pet's owner (by) may bring it back to life from it "
+    + "(resurrect_pet). Anyone may move it (move_object); only the owner or an admin removes it (remove_object).";
+const REVIVING_SCRAP_NOTE = "A pet (text) coming back to life in a circle of light, which its owner (by) paid for. In a "
+    + "moment it stands here again; until then nobody moves or removes this.";
 
 const CANNON_NOTE = "A cannon: while on, it turns after the nearest person until it has pointed a while at one it can "
     + `fire at (within ${CANNON_MAX_RANGE / VOXEL_CELL_SIZE} cells of it, no nearer than ${CANNON_MIN_RANGE / VOXEL_CELL_SIZE}, `
@@ -371,7 +374,7 @@ function describeObject(obj: AddObjectSignal): object
         by: (obj.sourceUserName.length > 0) ? obj.sourceUserName : undefined,
         ...((obj.objectTypeIndex == cannonTypeIndex) ? describeCannon(obj) : {}),
         note: (obj.objectTypeIndex == npcTypeIndex) ? STILL_NPC_NOTE
-            : (obj.objectTypeIndex == petScrapTypeIndex) ? PET_SCRAP_NOTE
+            : (obj.objectTypeIndex == petScrapTypeIndex) ? (PetScrapUtil.isReviving(obj) ? REVIVING_SCRAP_NOTE : PET_SCRAP_NOTE)
             : (obj.objectTypeIndex == mirrorTypeIndex) ? describeMirror(obj)
             : (obj.objectTypeIndex != cannonTypeIndex) ? undefined
             : CannonStateUtil.isScrap(obj) ? SCRAP_NOTE : CANNON_NOTE,
@@ -648,6 +651,8 @@ function describeUntouchable(room: Room, user: User, obj: AddObjectSignal, chang
         return `Only an admin ${change} a home's sign: rent_home rents the home it names.`;
     if (objectType == "Cannon" && change == "removes" && !CannonStateUtil.isScrap(obj))
         return CANNON_STAYS;
+    if (PetScrapUtil.isReviving(obj))
+        return "That pet is coming back to life: nobody moves or removes its scrap meanwhile.";
     if (objectType == "PetScrap" && change == "removes")
         return "Only the owner of the pet it was (by), or an admin, removes a pet's scrap.";
     if (RestrictedZoneUtil.blocksObjectEdit(user, room, obj.objectTypeIndex, obj.transform))

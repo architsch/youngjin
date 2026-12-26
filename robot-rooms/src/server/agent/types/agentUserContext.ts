@@ -23,7 +23,7 @@ export default class AgentUserContext implements UserContext
     inventory: Inventory;
     // An agent is never a guest.
     welcomeRewardDue: boolean = false;
-    homeRent: HomeRent | undefined;
+    homeRents: HomeRent[];
     signalThrottleTimestamps: {[signalType: string]: number} = {};
     lastActedAt: number = Date.now();
     viewDegrees: number = VIEW_DEGREES;
@@ -43,14 +43,14 @@ export default class AgentUserContext implements UserContext
     private lastRequestAt: number = Date.now();
     private closed: boolean = false;
 
-    constructor(user: User, funnel: string, loginCount: number, inventory: Inventory, homeRent: HomeRent | undefined,
+    constructor(user: User, funnel: string, loginCount: number, inventory: Inventory, homeRents: HomeRent[],
         keyHash: string)
     {
         this.user = user;
         this.funnel = funnel;
         this.loginCount = loginCount;
         this.inventory = {...inventory};
-        this.homeRent = homeRent;
+        this.homeRents = homeRents;
         this.keyHash = keyHash;
         this.inbox = new AgentInbox(user.id);
     }

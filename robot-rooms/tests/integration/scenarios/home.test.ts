@@ -39,8 +39,8 @@ import ZoneRentStateUtil from "../../../src/shared/object/util/zoneRentStateUtil
 import Room from "../../../src/shared/room/types/room";
 import RoomFile from "../../../src/shared/room/types/roomFile";
 import { COLLISION_LAYER_MIN, DEFAULT_HOME_RENT_DOLLARS, HOME_RENT_EXTENSION_INTERVAL_MS, HOME_RENT_PERIOD_MS,
-    INITIAL_MULTI_PLAYER_ENTRANCE_POS, MAX_HOME_RENT_DOLLARS, MIN_HOME_RENT_DOLLARS, OBJECT_NAME_MAX_LENGTH, OBJECT_USER_NAME_MAX_LENGTH }
-    from "../../../src/shared/system/sharedConstants";
+    INITIAL_MULTI_PLAYER_ENTRANCE_POS, MAX_HOMES_PER_USER, MAX_HOME_RENT_DOLLARS, MIN_HOME_RENT_DOLLARS,
+    OBJECT_NAME_MAX_LENGTH, OBJECT_USER_NAME_MAX_LENGTH } from "../../../src/shared/system/sharedConstants";
 import User from "../../../src/shared/user/types/user";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 import AddVoxelBlockSignal from "../../../src/shared/voxel/types/update/addVoxelBlockSignal";
@@ -54,9 +54,7 @@ const ZONE_RENT = ObjectMetadataKeyEnumMap.ZoneRent;
 const COLORS = ObjectMetadataKeyEnumMap.ZoneRentColors;
 // What a kiosk asks unless it is told otherwise.
 const FEE = DEFAULT_HOME_RENT_DOLLARS;
-const {Rented, Unavailable, RentsAnother, TooFewDollars, PriceChanged, Failed, Terminated} = HomeRentOutcomeEnumMap;
-// What a user's row says of a home once they rent none.
-const NO_HOME_RENT = {roomID: "", zoneName: "", rentEndTime: 0};
+const {Rented, Unavailable, TooManyHomes, TooFewDollars, PriceChanged, Failed, Terminated} = HomeRentOutcomeEnumMap;
 
 // Two homes clear of the boundary walls, the first of them two zones that don't touch, with a block inside each zone
 // and one in no zone, at a height the room is hollow at.
@@ -96,7 +94,7 @@ beforeEach(() => {
     addHomeZone(hub, "Home 2", HOME_2);
     kiosk1 = addKiosk(hub, {zoneName: "Home 1"});
     kiosk2 = addKiosk(hub, {zoneName: "Home 2"});
-    vi.mocked(DBHomeRentUtil.saveRent).mockClear();
+    vi.mocked(DBHomeRentUtil.saveRents).mockClear();
 });
 
 afterEach(() => {
@@ -364,12 +362,12 @@ describe("renting a home", () => {
         expect(await ask(renter, kiosk1.objectId, FEE)).toEqual({outcome: Rented, dollars: FEE});
 
         expect(dollarsOf(renter)).toBe(2);
-        expect(renter.socketUserContext.homeRent).toEqual(homeRent);
-        expect(DBHomeRentUtil.saveRent).toHaveBeenCalledTimes(1);
-        // (Written over the rent they were known to have: none.)
-        expect(DBHomeRentUtil.saveRent).toHaveBeenCalledWith(renter.user.id, homeRent, -FEE, undefined);
+        expect(renter.socketUserContext.homeRents).toEqual([homeRent]);
+        expect(DBHomeRentUtil.saveRents).toHaveBeenCalledTimes(1);
+        // (Written over the rents they were known to have: none.)
+        expect(DBHomeRentUtil.saveRents).toHaveBeenCalledWith(renter.user.id, [homeRent], -FEE, []);
         const row = (await DBUserUtil.findUserById(renter.user.id))!;
-        expect(row.homeRent).toEqual(homeRent);
+        expect(row.homeRents).toEqual([homeRent]);
         expect(row.inventory[DOLLAR]).toBe(2);
         expect(HomeUtil.getStatus(hub, kiosk1)).toEqual({zoneName: "Home 1", exists: true, monthlyFee: FEE, ...rent});
         expect(rentOf(hub, kiosk2)).toEqual(NO_RENT);
@@ -411,7 +409,7 @@ describe("renting a home", () => {
         expect(await ask(guest, kiosk1.objectId, FEE)).toEqual({outcome: Unavailable, dollars: 0});
         expect(dollarsOf(guest)).toBe(FEE);
         expect(rentOf(hub, kiosk1)).toEqual(NO_RENT);
-        expect(DBHomeRentUtil.saveRent).not.toHaveBeenCalled();
+        expect(DBHomeRentUtil.saveRents).not.toHaveBeenCalled();
     });
 
     it("is refused for a home someone else rents, at a kiosk that names no zone of the room, at what is no kiosk, and "
@@ -439,34 +437,62 @@ describe("renting a home", () => {
         expect(await ask(second, kiosk9.objectId, FEE, OTHER_HUB_ID)).toEqual(unavailable);
 
         expect(dollarsOf(second)).toBe(FEE);
-        expect(second.socketUserContext.homeRent).toBeUndefined();
+        expect(second.socketUserContext.homeRents).toEqual([]);
         expect(rentOf(hub, kiosk1).renterUserName).toBe("First");
         expect(rentKeptBy(label)).toEqual(NO_RENT);
         expect(rentOf(other, kiosk9)).toEqual(NO_RENT);
-        expect(DBHomeRentUtil.saveRent).toHaveBeenCalledTimes(1);
+        expect(DBHomeRentUtil.saveRents).toHaveBeenCalledTimes(1);
     });
 
-    it("is of one home at a time: a second is refused in the same room and in another, until the first is theirs no "
-        + "longer", async () => {
+    it("is of so many homes at a time and no more, whatever rooms they are in, until one of them is theirs no longer",
+        async () => {
         const other = harness.seedHub(OTHER_HUB_ID);
-        addHomeZone(other, "Home 9", HOME_1A);
-        const kiosk9 = addKiosk(other, {zoneName: "Home 9"});
+        const [spare, ...more] = Array.from({length: MAX_HOMES_PER_USER}, (_, i) => {
+            addHomeZone(other, `Flat ${i}`, HOME_1A);
+            return addKiosk(other, {zoneName: `Flat ${i}`}).objectId;
+        });
+        const renter = await arrive("Renter", (MAX_HOMES_PER_USER + 1) * FEE);
+        const namesOfTheirs = () => renter.socketUserContext.homeRents.map(rent => rent.zoneName);
+        const refused = {outcome: TooManyHomes, dollars: 0};
+        await ask(renter, kiosk1.objectId, FEE);
+        const {rentEndTime} = renter.socketUserContext.homeRents[0];
+
+        // The others end later than the first.
+        vi.setSystemTime(Date.now() + 1);
+        await harness.joinRoom(renter, OTHER_HUB_ID);
+        for (const kioskId of more)
+            expect(await ask(renter, kioskId, FEE, OTHER_HUB_ID)).toEqual({outcome: Rented, dollars: FEE});
+        const namesOfMore = more.map((_, i) => `Flat ${i + 1}`);
+        expect(namesOfTheirs()).toEqual(["Home 1", ...namesOfMore]);
+
+        expect(await ask(renter, spare, FEE, OTHER_HUB_ID)).toEqual(refused);
+        await harness.joinRoom(renter, HUB_ID);
+        expect(await ask(renter, kiosk2.objectId, FEE)).toEqual(refused);
+        expect([dollarsOf(renter), namesOfTheirs()]).toEqual([FEE, ["Home 1", ...namesOfMore]]);
+
+        vi.setSystemTime(rentEndTime);
+        expect(await ask(renter, kiosk2.objectId, FEE)).toEqual({outcome: Rented, dollars: FEE});
+        expect(namesOfTheirs()).toEqual([...namesOfMore, "Home 2"]);
+    });
+
+    it.skipIf(MAX_HOMES_PER_USER < 2 || !RENT_IS_EXTENDABLE)("keeps the homes of one renter apart: one is extended, then "
+        + "ended, and the other stays theirs as it was", async () => {
         const renter = await arrive("Renter", 2 * FEE);
         await ask(renter, kiosk1.objectId, FEE);
-        const {rentEndTime} = renter.socketUserContext.homeRent!;
+        await ask(renter, kiosk2.objectId, FEE);
+        const second = {renterUserName: "Renter", rentEndTime: Date.now() + HOME_RENT_PERIOD_MS};
+        const secondRent = {roomID: HUB_ID, zoneName: "Home 2", rentEndTime: second.rentEndTime};
+        expect([rentOf(hub, kiosk1), rentOf(hub, kiosk2)]).toEqual([second, second]);
 
-        expect(await ask(renter, kiosk2.objectId, FEE)).toEqual({outcome: RentsAnother, dollars: 0});
-        await harness.joinRoom(renter, OTHER_HUB_ID);
-        expect(await ask(renter, kiosk9.objectId, FEE, OTHER_HUB_ID)).toEqual({outcome: RentsAnother, dollars: 0});
-        expect(dollarsOf(renter)).toBe(FEE);
-        expect(rentOf(other, kiosk9)).toEqual(NO_RENT);
+        vi.setSystemTime(Date.now() + HOME_RENT_EXTENSION_INTERVAL_MS);
+        expect(await ask(renter, kiosk1.objectId, 0)).toEqual({outcome: Rented, dollars: 0});
+        expect(rentOf(hub, kiosk1).rentEndTime).toBe(Date.now() + HOME_RENT_PERIOD_MS);
+        expect(rentOf(hub, kiosk2)).toEqual(second);
 
-        vi.setSystemTime(rentEndTime - 1);
-        expect(await ask(renter, kiosk9.objectId, FEE, OTHER_HUB_ID)).toEqual({outcome: RentsAnother, dollars: 0});
-        vi.setSystemTime(rentEndTime);
-        expect(await ask(renter, kiosk9.objectId, FEE, OTHER_HUB_ID)).toEqual({outcome: Rented, dollars: FEE});
-        expect(renter.socketUserContext.homeRent).toEqual({roomID: OTHER_HUB_ID, zoneName: "Home 9",
-            rentEndTime: rentEndTime + HOME_RENT_PERIOD_MS});
+        expect(await askToEnd(renter, kiosk1.objectId)).toEqual({outcome: Terminated, dollars: 0});
+        expect([rentOf(hub, kiosk1), rentOf(hub, kiosk2)]).toEqual([NO_RENT, second]);
+        expect((await DBUserUtil.findUserById(renter.user.id))!.homeRents).toEqual([secondRent]);
+        expect([mayBuild(renter, hub, IN_HOME_1A), mayBuild(renter, hub, IN_HOME_2)]).toEqual([false, true]);
     });
 
     it("is refused whoever holds too few dollars, and whoever was shown less than it costs", async () => {
@@ -475,8 +501,8 @@ describe("renting a home", () => {
         expect(await ask(renter, kiosk1.objectId, FEE - 1)).toEqual({outcome: PriceChanged, dollars: 0});
         expect(dollarsOf(renter)).toBe(FEE - 1);
         expect(rentOf(hub, kiosk1)).toEqual(NO_RENT);
-        expect(renter.socketUserContext.homeRent).toBeUndefined();
-        expect(DBHomeRentUtil.saveRent).not.toHaveBeenCalled();
+        expect(renter.socketUserContext.homeRents).toEqual([]);
+        expect(DBHomeRentUtil.saveRents).not.toHaveBeenCalled();
     });
 
     it("costs what its kiosk asks as it is rented, never more than its renter was shown: a fee raised since is refused, "
@@ -491,17 +517,17 @@ describe("renting a home", () => {
         expect(setTerms(admin, kiosk1, ZoneRentStateUtil.encodeTerms("Home 1", FEE - 1))).toBe(true);
         expect(await ask(renter, kiosk1.objectId, FEE)).toEqual({outcome: Rented, dollars: FEE - 1});
         expect(dollarsOf(renter)).toBe(2);
-        expect(DBHomeRentUtil.saveRent).toHaveBeenLastCalledWith(renter.user.id, renter.socketUserContext.homeRent,
-            -(FEE - 1), undefined);
+        expect(DBHomeRentUtil.saveRents).toHaveBeenLastCalledWith(renter.user.id, renter.socketUserContext.homeRents,
+            -(FEE - 1), []);
     });
 
     it("gives the dollars back, and no home, where the payment can't be written", async () => {
         const renter = await arrive("Renter", FEE);
-        vi.mocked(DBHomeRentUtil.saveRent).mockResolvedValueOnce(false);
+        vi.mocked(DBHomeRentUtil.saveRents).mockResolvedValueOnce(false);
 
         expect(await ask(renter, kiosk1.objectId, FEE)).toEqual({outcome: Failed, dollars: 0});
         expect(dollarsOf(renter)).toBe(FEE);
-        expect(renter.socketUserContext.homeRent).toBeUndefined();
+        expect(renter.socketUserContext.homeRents).toEqual([]);
         expect(rentOf(hub, kiosk1)).toEqual(NO_RENT);
         expect(mayBuild(renter, hub, IN_HOME_1A)).toBe(false);
 
@@ -518,30 +544,23 @@ describe("renting a home", () => {
         expect(answers).toEqual([{outcome: Rented, dollars: FEE}, {outcome: Unavailable, dollars: 0}]);
         expect([dollarsOf(first), dollarsOf(second)]).toEqual([0, FEE]);
         expect(rentOf(hub, kiosk1).renterUserName).toBe("First");
-        expect(DBHomeRentUtil.saveRent).toHaveBeenCalledTimes(1);
+        expect(DBHomeRentUtil.saveRents).toHaveBeenCalledTimes(1);
     });
 
-    it("is paid for once by someone whose asking arrives twice, and goes to one home of two they ask for at once",
-        async () => {
+    it("is paid for once by someone whose asking arrives twice", async () => {
         const renter = await arrive("Renter", 2 * FEE);
-        const send = (kiosk: AddObjectSignal) => {
+        const send = () => {
             delete renter.socketUserContext.signalThrottleTimestamps.rentHomeSignal;
-            return dispatchAs(renter, "rentHomeSignal", new RentHomeSignal(HUB_ID, kiosk.objectId, FEE));
+            return dispatchAs(renter, "rentHomeSignal", new RentHomeSignal(HUB_ID, kiosk1.objectId, FEE));
         };
 
-        await Promise.all([send(kiosk1), send(kiosk1), send(kiosk2)]);
+        await Promise.all([send(), send()]);
 
-        const answers = (getPendingSignals(renter, "rentHomeResultSignal") as RentHomeResultSignal[])
-            .map(({objectId, outcome, dollars}) => ({objectId, outcome, dollars}));
-        expect(answers).toEqual([
-            {objectId: kiosk1.objectId, outcome: Rented, dollars: FEE},
-            // By now, an asking to extend it.
-            {objectId: kiosk1.objectId, outcome: expect.any(Number), dollars: 0},
-            {objectId: kiosk2.objectId, outcome: RentsAnother, dollars: 0},
-        ]);
+        // By then, the second is an asking to extend it.
+        const paid = (getPendingSignals(renter, "rentHomeResultSignal") as RentHomeResultSignal[]).map(({dollars}) => dollars);
+        expect(paid).toEqual([FEE, 0]);
         expect(dollarsOf(renter)).toBe(FEE);
         expect((await DBUserUtil.findUserById(renter.user.id))!.inventory[DOLLAR]).toBe(FEE);
-        expect(rentOf(hub, kiosk2)).toEqual(NO_RENT);
     });
 });
 
@@ -560,9 +579,9 @@ describe.skipIf(!RENT_IS_EXTENDABLE)("extending a rent", () => {
 
             expect(await ask(renter, kiosk1.objectId, 0)).toEqual({outcome: Rented, dollars: 0});
 
-            expect(renter.socketUserContext.homeRent).toEqual(homeRent);
+            expect(renter.socketUserContext.homeRents).toEqual([homeRent]);
             const row = (await DBUserUtil.findUserById(renter.user.id))!;
-            expect([row.homeRent, row.inventory[DOLLAR], dollarsOf(renter)]).toEqual([homeRent, 0, 0]);
+            expect([row.homeRents, row.inventory[DOLLAR], dollarsOf(renter)]).toEqual([[homeRent], 0, 0]);
             expect(rentOf(hub, kiosk1)).toEqual({renterUserName: "Renter", rentEndTime: homeRent.rentEndTime});
         }
         expect(mayBuild(renter, hub, IN_HOME_1A)).toBe(true);
@@ -571,13 +590,13 @@ describe.skipIf(!RENT_IS_EXTENDABLE)("extending a rent", () => {
     it("is refused sooner than that by the server itself: nothing is written, and the rent stays as it was", async () => {
         const renter = await arrive("Renter", FEE);
         await ask(renter, kiosk1.objectId, FEE);
-        const homeRent = {...renter.socketUserContext.homeRent!};
+        const homeRent = {...renter.socketUserContext.homeRents[0]};
         vi.setSystemTime(Date.now() + HOME_RENT_EXTENSION_INTERVAL_MS - 1);
-        vi.mocked(DBHomeRentUtil.saveRent).mockClear();
+        vi.mocked(DBHomeRentUtil.saveRents).mockClear();
 
         expect(await ask(renter, kiosk1.objectId, 0)).toEqual({outcome: Unavailable, dollars: 0});
-        expect(DBHomeRentUtil.saveRent).not.toHaveBeenCalled();
-        expect(renter.socketUserContext.homeRent).toEqual(homeRent);
+        expect(DBHomeRentUtil.saveRents).not.toHaveBeenCalled();
+        expect(renter.socketUserContext.homeRents).toEqual([homeRent]);
         expect(rentOf(hub, kiosk1)).toEqual({renterUserName: "Renter", rentEndTime: homeRent.rentEndTime});
     });
 });
@@ -591,7 +610,7 @@ describe("ending a rent early", () => {
         const renter = await arrive("Renter", FEE + 2);
         const onlooker = await arrive("Onlooker");
         await ask(renter, kiosk1.objectId, FEE);
-        const homeRent = renter.socketUserContext.homeRent!;
+        const homeRent = renter.socketUserContext.homeRents[0];
         expect(placeBlock(renter, hub, IN_HOME_1A)).toBe(true);
         const toldOfTheKiosk = (user: ConnectedUser) => (getPendingSignals(user, "setObjectMetadataSignal") as
             SetObjectMetadataSignal[]).filter(signal => signal.objectId == kiosk1.objectId).length;
@@ -600,10 +619,10 @@ describe("ending a rent early", () => {
         expect(await askToEnd(renter, second.objectId)).toEqual({outcome: Terminated, dollars: 0});
 
         expect(dollarsOf(renter)).toBe(2);
-        expect(renter.socketUserContext.homeRent).toEqual(NO_HOME_RENT);
-        expect(DBHomeRentUtil.saveRent).toHaveBeenLastCalledWith(renter.user.id, NO_HOME_RENT, 0, homeRent);
+        expect(renter.socketUserContext.homeRents).toEqual([]);
+        expect(DBHomeRentUtil.saveRents).toHaveBeenLastCalledWith(renter.user.id, [], 0, [homeRent]);
         const row = (await DBUserUtil.findUserById(renter.user.id))!;
-        expect([row.homeRent, row.inventory[DOLLAR]]).toEqual([NO_HOME_RENT, 2]);
+        expect([row.homeRents, row.inventory[DOLLAR]]).toEqual([[], 2]);
         expect([rentOf(hub, kiosk1), rentOf(hub, second)]).toEqual([NO_RENT, NO_RENT]);
         expect([toldOfTheKiosk(renter), toldOfTheKiosk(onlooker)]).toEqual([toldBefore[0] + 1, toldBefore[1] + 1]);
         expect(getPendingSignals(onlooker, "rentHomeResultSignal")).toEqual([]);
@@ -625,7 +644,7 @@ describe("a rent that is over", () => {
         const renter = await arrive("Renter", FEE);
         const next = await arrive("Next", FEE);
         await ask(renter, kiosk1.objectId, FEE);
-        const {rentEndTime} = renter.socketUserContext.homeRent!;
+        const {rentEndTime} = renter.socketUserContext.homeRents[0];
         expect(placeBlock(renter, hub, IN_HOME_1A)).toBe(true);
         const toldOfTheKiosk = (user: ConnectedUser) => (getPendingSignals(user, "setObjectMetadataSignal") as
             SetObjectMetadataSignal[]).filter(signal => signal.objectId == kiosk1.objectId).length;
@@ -679,7 +698,7 @@ describe("a home's kiosks", () => {
         const neighbor = await arrive("Neighbor", FEE);
         const admin = await arrive("Admin", 0, UserTypeEnumMap.Admin);
         await ask(renter, kiosk1.objectId, FEE);
-        const rent = {renterUserName: "Renter", rentEndTime: renter.socketUserContext.homeRent!.rentEndTime};
+        const rent = {renterUserName: "Renter", rentEndTime: renter.socketUserContext.homeRents[0].rentEndTime};
 
         expect([rentOf(hub, kiosk1), rentOf(hub, second)]).toEqual([rent, rent]);
         expect([rentKeptBy(kiosk1), rentKeptBy(second)]).toEqual([rent, NO_RENT]);
@@ -695,9 +714,14 @@ describe("a home's kiosks", () => {
         expect(mayBuild(renter, hub, IN_HOME_1A)).toBe(false);
         expect(dollarsOf(renter)).toBe(0);
 
-        // Theirs no longer, so that another home may be.
-        await giveDollars(renter, FEE);
-        expect(await ask(renter, kiosk2.objectId, FEE)).toEqual({outcome: Rented, dollars: FEE});
+        // Theirs no longer, so that as many others may be as if it had never been.
+        await giveDollars(renter, MAX_HOMES_PER_USER * FEE);
+        for (let i = 0; i < MAX_HOMES_PER_USER; ++i)
+        {
+            addHomeZone(hub, `Other ${i}`, HOME_2);
+            const {objectId} = addKiosk(hub, {zoneName: `Other ${i}`});
+            expect(await ask(renter, objectId, FEE)).toEqual({outcome: Rented, dollars: FEE});
+        }
     });
 });
 

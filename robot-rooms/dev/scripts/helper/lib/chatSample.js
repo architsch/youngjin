@@ -65,7 +65,7 @@ function load(name, ownExports)
 
 // Has the server's own code find made-up users where it looks for connected ones, and keep what is remembered of them
 // in the rows returned, by user id, in place of the database. visitors: by user id, each one's userName, email,
-// loginCount and userType, and the home they rent (see HomeRent), if any.
+// loginCount and userType, and the homes they rent (see HomeRent), if any.
 function standIn(m, visitors)
 {
     const playerTypeIndex = m.ObjectTypeConfigMap.getIndexByType("Player");
@@ -73,7 +73,8 @@ function standIn(m, visitors)
         new m.AddObjectSignal("sample-room", userID, visitor.userName, playerTypeIndex, `player-${userID}`,
             new m.ObjectTransform({x: 0, y: 0, z: 0}, {x: 0, y: 0, z: 1}, {x: 1, y: 1, z: 1}), {})]));
     const contexts = Object.fromEntries(Object.entries(visitors).map(([userID, visitor]) => [userID,
-        {loginCount: visitor.loginCount, homeRent: visitor.homeRent, saidLines: [], user: {id: userID, ...visitor}}]));
+        {loginCount: visitor.loginCount, homeRents: visitor.homeRents ?? [], saidLines: [],
+            user: {id: userID, ...visitor}}]));
     m.ServerUserManager.getSocketUserContext = userID => contexts[userID];
     m.ServerUserManager.getPlayerObject = userID => players[userID];
     m.ServerUserManager.hasReadPlayerMetadata = userID => players[userID] != undefined;
@@ -280,5 +281,19 @@ async function printRemembered(rows, userID)
         `  [${key}]\n${text.split("\n").map(kept => `    ${kept}`).join("\n")}`).join("\n") || "  (nothing)"}`);
 }
 
-module.exports = { load, standIn, makeScene, roomKindOf, roomDescOf, mazeDescOf, hubDoorOf, beginSaid, hearLine,
-    watchModel, printTold, printRaw, printParts, printRemembered };
+// The homes a sampler's visitor rents: as many as it is given --home, all in the apartment room.
+function homeRentsOf(args)
+{
+    const rentEndTime = Date.now() + 20 * 24 * 60 * 60 * 1000;
+    return args.filter(arg => arg == "--home").map((_, i) =>
+        ({roomID: APARTMENT_HUB_ID, zoneName: `Home ${i + 3}`, rentEndTime}));
+}
+
+// Who asks (see ChatAsker), in a room of that kind.
+function askerIn(m, userID, room)
+{
+    return m.ChatVisitorUtil.getAsker(userID, (room == "apartmentRoom") ? APARTMENT_HUB_ID : "");
+}
+
+module.exports = { load, standIn, makeScene, homeRentsOf, askerIn, roomKindOf, roomDescOf, mazeDescOf, hubDoorOf,
+    beginSaid, hearLine, watchModel, printTold, printRaw, printParts, printRemembered };

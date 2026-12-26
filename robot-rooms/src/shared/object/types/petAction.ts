@@ -47,4 +47,8 @@ export const PetActionEnumMap: Record<string, PetAction> =
     Seek: 23,
     // Shying away from a fright too slight to run from: turned to where it came from, backing off a little.
     Shy: 24,
+    // Coming back to life, as its scrap shows it (see PetScrapUtil); and, back again, thanking its owner, by their
+    // player's object id.
+    Reviving: 25,
+    Revived: 26,
 }

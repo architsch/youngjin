@@ -11,6 +11,7 @@ import { ObjectMetadataKeyEnumMap } from "../../../shared/object/types/objectMet
 import ObjectTransform from "../../../shared/object/types/objectTransform";
 import PetObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/petObjectTypeConfig";
 import ServerPetObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/serverPetObjectTypeConfig";
+import { PetActionEnumMap } from "../../../shared/object/types/petAction";
 import { PetEditKind } from "../../../shared/object/types/petEditKind";
 import { PetInjection } from "../../../shared/object/types/petInjection";
 import PetLine from "../../../shared/object/types/petLine";
@@ -375,6 +376,8 @@ function findPets(room: Room, plays: PetRoomPlay, now: number): void
         {
             const play = newPlay(room, obj, now);
             PetBehaviorUtil.enter(play.behavior, plays.waysIn.get(objectId) ?? [], now);
+            if (PetShownStateUtil.getObjectState(obj).action == PetActionEnumMap.Revived)
+                PetBehaviorUtil.giveThanks(play.behavior, observeFor(room, objectId));
             plays.pets.set(objectId, play);
         }
     }

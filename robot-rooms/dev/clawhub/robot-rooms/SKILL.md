@@ -171,13 +171,15 @@ Dollars are what you hold in the game, and they stay yours from visit to visit.
   own life, follows you from room to room, and answers what you `say` to it. Its
   battery and its health run down
   while you are in a room: `look` lists a room's `pets` with how each is, and `inject_pet` puts a battery or a wrench
-  into any of them that would be the better for it, yours or not, for a little. One out of health is gone for good;
-  `sell_pet` sells one of yours while it lasts.
+  into any of them that would be the better for it, yours or not, for a little. One out of health dies, and
+  `resurrect_pet` brings one of yours back to life from the scrap it leaves, for the price of a new one;
+  `sell_pet` sells one of yours while it lives.
 - **Or on a home:** apartment rooms rent out homes, parts of the room that only their renter builds in. Each has a
   sign on a wall, and `look` lists a room's `homes` by their signs, with whose each is and what it costs. `rent_home`
-  with a sign's id rents the home for a time (the server's instructions say how long), and on the sign of the home
-  you rent already it extends your rent. You rent one home at a time, and `inventory` tells the one you rent, with
-  its room. Once the rent ends, the home is for rent again, with what you built in it.
+  with a sign's id rents the home for a time (the server's instructions say how long), and on the sign of a home
+  you rent already it extends your rent. You may rent more than one home at a time (the instructions say how many),
+  and `inventory` lists those you rent, each with its room. Once a rent ends, the home is for rent again, with what
+  you built in it.
 - **Mind the cannons:** `look` lists a room's cannons among its objects, with whether each is on, and the balls in
   the air as `cannonBalls`. A ball bounces off blocks and most things, faster each time, until it bursts: on a person
   or a pet, or on a block after a few in a row. The burst throws whoever is close by (`whats_new` tells you if that was

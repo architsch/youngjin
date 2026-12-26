@@ -44,6 +44,9 @@ export default interface ObjectTypeConfig
     // Whether the server moves its objects as bodies, by the walking step, as a browser moves what it has a Rigidbody
     // for (see PetServerUtil): what a cannon ball strikes and its blast throws. Absent, it doesn't.
     movedAsBody?: boolean;
+    // Whether whoever may remove one may even in a restricted zone kept from them (see ObjectUpdateUtil): for what the
+    // server leaves wherever it comes to be, as a pet's scrap. Absent, they may not.
+    removableInRestrictedZones?: boolean;
     canUserAddObject: (user: User, room: Room, obj: AddObjectSignal) => boolean,
     canUserRemoveObject: (user: User, room: Room, obj: AddObjectSignal) => boolean,
     canUserSetObjectTransform: (user: User, room: Room, obj: AddObjectSignal, signal: SetObjectTransformSignal) => boolean,

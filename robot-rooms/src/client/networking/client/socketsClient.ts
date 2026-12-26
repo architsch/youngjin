@@ -8,6 +8,8 @@ import SetObjectPathSignal from "../../../shared/object/types/setObjectPathSigna
 import ObjectCollectedSignal from "../../../shared/object/types/objectCollectedSignal";
 import InjectPetSignal from "../../../shared/object/types/injectPetSignal";
 import PetChatSignal from "../../../shared/object/types/petChatSignal";
+import ResurrectPetResultSignal from "../../../shared/object/types/resurrectPetResultSignal";
+import ResurrectPetSignal from "../../../shared/object/types/resurrectPetSignal";
 import PetDriverUtil from "../../object/util/petDriverUtil";
 import InventorySignal from "../../../shared/inventory/types/inventorySignal";
 import LoginRewardSignal from "../../../shared/inventory/types/loginRewardSignal";
@@ -48,6 +50,7 @@ import ClientVoxelManager from "../../voxel/clientVoxelManager";
 import ClientInventoryManager from "../../inventory/clientInventoryManager";
 import HomeRentUtil from "../../inventory/util/homeRentUtil";
 import LoginRewardUtil from "../../inventory/util/loginRewardUtil";
+import PetResurrectionUtil from "../../inventory/util/petResurrectionUtil";
 import PlayerShapeUnlockUtil from "../../inventory/util/playerShapeUnlockUtil";
 import ErrorUtil from "../../../shared/system/util/errorUtil";
 import { HEALTH_ROUTE_PATH } from "../../../shared/system/sharedConstants";
@@ -103,6 +106,8 @@ const incomingSignalHandlers: {[signalType: string]: (data: EncodableData) => vo
         PetDriverUtil.onInjectPetSignalReceived(data as InjectPetSignal),
     "petChatSignal": (data: EncodableData) =>
         PetDriverUtil.onPetChatSignalReceived(data as PetChatSignal),
+    "resurrectPetResultSignal": (data: EncodableData) =>
+        PetResurrectionUtil.onResurrectPetResultSignalReceived(data as ResurrectPetResultSignal),
     "inventorySignal": (data: EncodableData) =>
         ClientInventoryManager.onInventorySignalReceived(data as InventorySignal),
     "loginRewardSignal": (data: EncodableData) =>
@@ -266,6 +271,7 @@ const SocketsClient =
     emitBuyItemSignal: (params: BuyItemSignal) => emitWhenReady("buyItemSignal", params),
     emitRentHomeSignal: (params: RentHomeSignal) => emitWhenReady("rentHomeSignal", params),
     emitTerminateRentSignal: (params: TerminateRentSignal) => emitWhenReady("terminateRentSignal", params),
+    emitResurrectPetSignal: (params: ResurrectPetSignal) => emitWhenReady("resurrectPetSignal", params),
     emitRequestRoomChangeSignal: (params: RequestRoomChangeSignal) => {
         emitWhenReady("requestRoomChangeSignal", params);
     },

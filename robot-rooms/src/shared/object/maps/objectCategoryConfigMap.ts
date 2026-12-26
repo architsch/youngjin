@@ -50,7 +50,7 @@ const configByCategory: {[category: string]: ObjectCategoryConfig} =
     // The pets an admin leaves with a room, which the server plays while anyone is there (see PetPlayUtil). Their cost
     // to it grows faster than their number, as they set one another off and each fright or fight plans a new way.
     [ObjectCategoryEnumMap.ServerPet]: {maxCountPerRoom: 32, pluralDisplayName: "pets"},
-    // What is left of pets that died there, until their owners clear it away.
+    // What is left of pets that died there. Past this many, the oldest makes way for the next (see PetServerUtil).
     [ObjectCategoryEnumMap.PetScrap]: {maxCountPerRoom: 16, pluralDisplayName: "pet scraps"},
     // A kiosk for each home a room rents out, and no room is meant to have many. They share the label atlas with the doors
     // and the labels (see LabelText).

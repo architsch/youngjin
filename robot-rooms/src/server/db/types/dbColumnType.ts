@@ -10,4 +10,4 @@ export type DBColumnType =
     | {[key: string]: string}
     | {[key: string]: number}
     | {[key: string]: string | number}
-    | Array<{[key: string]: string}>;
+    | Array<{[key: string]: string | number}>;

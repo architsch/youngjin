@@ -11,6 +11,7 @@ import { PetActionEnumMap } from "../../../../shared/object/types/petAction";
 import { PetInjectionEnumMap } from "../../../../shared/object/types/petInjection";
 import AdminPrefsUtil from "../../../../shared/object/util/adminPrefsUtil";
 import PetOwnerUtil from "../../../../shared/object/util/petOwnerUtil";
+import PetScrapUtil from "../../../../shared/object/util/petScrapUtil";
 import PetShownStateUtil from "../../../../shared/object/util/petShownStateUtil";
 import App from "../../../app";
 import { cannonBallBounceObservable, cannonBallBurstObservable, cannonFiredObservable, cannonScrappedObservable,
@@ -48,7 +49,8 @@ const rayTemp = new THREE.Ray();
 // to scrap a puff, and its switch, thrown by anyone, the word for what it is now. A pet plays one as something is put
 // into it, as it rams another, at each breath it draws asleep, and as it goes, and a player as they leave but by a door,
 // which their body walks into instead (see PlayerGameObject). An attached object taken away, by anyone or anything, comes
-// apart all over its face; other object edits are left unbound.
+// apart all over its face, but for the scrap a pet comes back to life from, which goes in a burst of light that has the
+// pet shining for a while; other object edits are left unbound.
 const ParticleTriggerUtil =
 {
     onVoxelBlockEdit: (edit: {kind: "add" | "remove" | "move" | "retexture", quadIndex: number}): void =>
@@ -121,6 +123,11 @@ const ParticleTriggerUtil =
             return;
         const middle = PhysicsColliderStateUtil.getObjectColliderState(object.objectTypeIndex, object.transform)?.hitbox.center
             ?? object.transform.pos;
+        if (PetScrapUtil.isReviving(object))
+        {
+            ParticleSystem.play("petRevived", middle);
+            return;
+        }
         const {normal} = Geometry3DUtil.getAxisFacingBasis(object.transform.dir);
         for (const point of getBreakPoints(object, middle))
             ParticleSystem.play("objectDestroyed", point, {direction: normal});

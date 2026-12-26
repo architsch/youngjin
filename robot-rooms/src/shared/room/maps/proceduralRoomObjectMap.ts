@@ -23,7 +23,6 @@ const ProceduralRoomObjectMap: {[objectType: string]: ProceduralRoomObjectEntry}
     Pet: {absent: "an owner brings theirs along"},
     PetScrap: {count: 2, add: ProceduralRoomObjectUtil.addPetScrap},
     DollarBill: {absent: "the server drops them as people play"},
-    // Last: a restricted zone holds against whatever is added after it.
     Volume: {count: 3, add: ProceduralRoomObjectUtil.addVolume},
 };
 

@@ -9,7 +9,7 @@ export class MockSocket extends EventEmitter
     id: string;
     connected: boolean;
     handshake: { auth: { user: User; targetRoomID?: string; roomEditorOpen?: boolean;
-        inventory?: {[itemType: string]: number}; welcomeRewardDue?: boolean; homeRent?: HomeRent; page?: string } };
+        inventory?: {[itemType: string]: number}; welcomeRewardDue?: boolean; homeRents?: HomeRent[]; page?: string } };
 
     /** Signals emitted *to* this socket (what a real client would receive). */
     emitted: Array<{ event: string; data: any }>;

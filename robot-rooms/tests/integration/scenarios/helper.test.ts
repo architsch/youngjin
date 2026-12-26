@@ -44,6 +44,8 @@ import ChatSceneSubject from "../../../src/shared/object/types/chatSceneSubject"
 import { ChatTaskKindEnumMap } from "../../../src/shared/object/types/chatTaskKind";
 import { PET_CHARACTER } from "../../../src/server/agent/data/petCharacter";
 import PetPlayUtil from "../../../src/server/object/util/petPlayUtil";
+import PetRevivalServerUtil from "../../../src/server/object/util/petRevivalServerUtil";
+import PetServerUtil from "../../../src/server/object/util/petServerUtil";
 import ServerObjectManager from "../../../src/server/object/serverObjectManager";
 // What pets chat in, as the server has it.
 import { PET_LINES } from "../../../src/server/agent/data/petLines";
@@ -56,6 +58,10 @@ import PetBodyUtil from "../../../src/shared/object/util/petBodyUtil";
 import PetIdentityUtil, { PET_FIXED_ENERGIES, PET_FIXED_HEALTHS } from "../../../src/shared/object/util/petIdentityUtil";
 import { PET_HEARING_DISTANCE } from "../../../src/shared/object/util/petListenerUtil";
 import PetNeedsUtil from "../../../src/shared/object/util/petNeedsUtil";
+import PetScrapUtil, { PET_REVIVAL_MS } from "../../../src/shared/object/util/petScrapUtil";
+import ResurrectPetSignal from "../../../src/shared/object/types/resurrectPetSignal";
+import { InventoryItemTypeEnumMap } from "../../../src/shared/inventory/types/inventoryItemType";
+import { PET_RECORDS_KEEP_NATURES } from "../helpers/petRecords";
 import PetShownStateUtil from "../../../src/shared/object/util/petShownStateUtil";
 import PetZodiacUtil, { NUM_ZODIAC_SIGNS } from "../../../src/shared/object/util/petZodiacUtil";
 import User from "../../../src/shared/user/types/user";
@@ -107,7 +113,7 @@ import { FTUEElementCodeEnumMap } from "../../../src/shared/user/types/ftueEleme
 import FTUEElementUtil from "../../../src/shared/user/util/ftueElementUtil";
 import MessageLinkUtil, { CUT_MARK } from "../../../src/shared/object/util/messageLinkUtil";
 import { LOGIN_REWARD_DOLLARS,
-    NPC_MESSAGE_MAX_LENGTH, OBJECT_LABEL_MAX_LENGTH, OBJECT_MESSAGE_MAX_LENGTH, OBJECT_NAME_MAX_LENGTH, PET_MESSAGE_MAX_LENGTH, SANDBOX_SINGLE_PLAYER_MODE, TUTORIAL_SINGLE_PLAYER_MODE } from "../../../src/shared/system/sharedConstants";
+    NPC_MESSAGE_MAX_LENGTH, OBJECT_LABEL_MAX_LENGTH, OBJECT_MESSAGE_MAX_LENGTH, OBJECT_NAME_MAX_LENGTH, PET_MESSAGE_MAX_LENGTH, PET_PRICE_DOLLARS, SANDBOX_SINGLE_PLAYER_MODE, TUTORIAL_SINGLE_PLAYER_MODE } from "../../../src/shared/system/sharedConstants";
 import { HELPER_DAILY_BUDGET_DOLLARS, HELPER_MAX_REPLIES_PER_AGENT_PER_HOUR,
     HELPER_MODEL_PRICES, HELPER_TOLD_EMAIL } from "../../../src/server/system/serverConstants";
 import Vec3 from "../../../src/shared/math/types/vec3";
@@ -298,7 +304,7 @@ function numberOf(told: string, word: string): number
 }
 
 // Whoever a reply is for, as its words go by them (see ChatAsker): a guest, as the people who join here are.
-const GUEST: ChatAsker = {isGuest: true, homeRoomID: ""};
+const GUEST: ChatAsker = {isGuest: true, numHomes: 0, otherHomeRoomIDs: []};
 
 // What a user's row keeps of what helpers and pets remember of them, once all of it is written.
 async function rememberedOf(userID: string): Promise<{[key: string]: string}>
@@ -1526,6 +1532,37 @@ describe("helpers", () => {
             await live(Math.ceil(TALK_KEPT_MS / 1000) + 1);
             await say("anyone here?");
             expect(claude.requests.map(({body}) => /Your name is (\w+)/.exec(toldIn(body))?.[1])).toEqual(["Rex", "Rex", "Dot"]);
+        });
+
+        it.skipIf(!PET_RECORDS_KEEP_NATURES)("has a resurrected pet take up its talk where it was, with all it remembers",
+            async () => {
+            const alice = await joinPerson("Alice");
+            await walkIn(alice, 4);
+            const petFloor = inFrontOfEntrance(FIRST_HUB_ID, PET_AHEAD);
+            standPet(alice, "petAAAA1", "Rex", petFloor);
+            await turnToward(alice, petFloor);
+            claude.answers.push("+Me too!\nNOTE Y+ Likes frogs");
+            await talk(alice, "I like frogs");
+            await live(PET_ANSWER_SECONDS);
+
+            const {room} = ServerRoomManager.roomRuntimeMemories[FIRST_HUB_ID];
+            PetServerUtil.bury(room, room.objectById["petAAAA1"]);
+            const scrap = Object.values(room.objectById).find(obj => PetScrapUtil.getPetId(obj) == "petAAAA1")!;
+            alice.socketUserContext.inventory[InventoryItemTypeEnumMap.Dollar] = PET_PRICE_DOLLARS;
+            expect(PetServerUtil.onResurrectPetSignalReceived(alice.socketUserContext,
+                new ResurrectPetSignal(FIRST_HUB_ID, scrap.objectId))).toBe(true);
+            await live(Math.ceil(PET_REVIVAL_MS / 1000) + 1, PetRevivalServerUtil.stepAll);
+
+            await talk(alice, "hello again");
+            await live(PET_ANSWER_SECONDS);
+            const {body} = claude.requests[1];
+            expect(body.messages).toEqual([lineTo("your owner", "I like frogs"),
+                {role: "assistant", content: expect.stringContaining("Me too!")}, lineTo("your owner", "hello again")]);
+            const kept = ownLinesIn(await rememberedOf(alice.user.id), `pet/${alice.user.id}/petAAAA1`);
+            // And what its owner has done for it since.
+            expect(kept).toEqual(["Likes frogs", expect.any(String)]);
+            for (const line of kept)
+                expect(aboutPetIn(body)).toContain(line);
         });
 
         it("tells whoever answers someone all they have said in the last few minutes, to whomever", async () => {

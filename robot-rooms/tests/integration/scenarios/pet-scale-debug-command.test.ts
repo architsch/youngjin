@@ -28,6 +28,7 @@ vi.mock("../../../src/client/object/components/speechBubble", () => ({
     {
         setWordsColor() {}
         setOnClick() {}
+        setButtons() {}
     },
 }));
 

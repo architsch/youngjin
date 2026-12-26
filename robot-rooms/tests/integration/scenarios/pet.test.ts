@@ -12,12 +12,14 @@ import { harness, ConnectedUser } from "../helpers/serverHarness";
 import { getPendingSignals } from "../helpers/invariants";
 import { PET_RECORDS_KEEP_NATURES } from "../helpers/petRecords";
 import { evenDraws, holdDraw, seedRandom } from "../helpers/randomDraws";
+import { addRestrictedZone } from "../helpers/restrictedZone";
 import DBPetUtil from "../../../src/server/db/util/dbPetUtil";
 import DBUserUtil from "../../../src/server/db/util/dbUserUtil";
 import DBUserWriteQueueUtil from "../../../src/server/db/util/dbUserWriteQueueUtil";
 import DollarBillFlightUtil from "../../../src/server/inventory/util/dollarBillFlightUtil";
 import CannonUtil from "../../../src/server/object/util/cannonUtil";
 import PetPlayUtil from "../../../src/server/object/util/petPlayUtil";
+import PetRevivalServerUtil from "../../../src/server/object/util/petRevivalServerUtil";
 import PetServerUtil from "../../../src/server/object/util/petServerUtil";
 import PetShareServerUtil from "../../../src/server/object/util/petShareServerUtil";
 import ServerObjectManager from "../../../src/server/object/serverObjectManager";
@@ -61,6 +63,7 @@ import { PetSpeechToneEnumMap } from "../../../src/shared/object/types/petSpeech
 import { PetUpsetEnumMap } from "../../../src/shared/object/types/petUpset";
 import PetSurroundings from "../../../src/shared/object/types/petSurroundings";
 import RemoveObjectSignal from "../../../src/shared/object/types/removeObjectSignal";
+import ResurrectPetSignal from "../../../src/shared/object/types/resurrectPetSignal";
 import SetObjectMetadataSignal from "../../../src/shared/object/types/setObjectMetadataSignal";
 import SetObjectPathSignal, { PATH_SPEED_STEP } from "../../../src/shared/object/types/setObjectPathSignal";
 import { SpeakerActivity, SpeakerActivityEnumMap } from "../../../src/shared/object/types/speakerActivity";
@@ -94,6 +97,7 @@ import PetNeedsUtil from "../../../src/shared/object/util/petNeedsUtil";
 import PetOwnerUtil from "../../../src/shared/object/util/petOwnerUtil";
 import PetRecordUtil, { MAX_PETS_PER_USER, PET_ID_LENGTH } from "../../../src/shared/object/util/petRecordUtil";
 import PetSaleUtil from "../../../src/shared/object/util/petSaleUtil";
+import PetScrapUtil, { PET_REVIVAL_MS } from "../../../src/shared/object/util/petScrapUtil";
 import PetShareUtil from "../../../src/shared/object/util/petShareUtil";
 import PetShownStateUtil, { FACING_STEP, PET_BATTERY_LEVELS,
     PET_RUST_LEVELS } from "../../../src/shared/object/util/petShownStateUtil";
@@ -322,6 +326,7 @@ function liveMoving(b: PetBehavior, seconds: number, beatSeconds: number = 0.2):
 function flush(): void
 {
     vi.setSystemTime(Date.now() + SIGNAL_BATCH_SEND_INTERVAL);
+    PetRevivalServerUtil.stepAll();
     PetShareServerUtil.stepAll();
     PetPlayUtil.stepAll(FLUSH_SECONDS);
     CannonUtil.stepAll(FLUSH_SECONDS);
@@ -440,6 +445,11 @@ describe("what a pet shows of itself, and how it is", () => {
                 expect(Math.abs(decoded[key] - needs[key])).toBeLessThan(COARSE_STEP);
         }));
         expect(PetNeedsUtil.decode("")).toEqual(PetNeedsUtil.getFresh());
+    });
+
+    it("is never written as dead while it has any health left", () => {
+        const written = PetNeedsUtil.encode({...PetNeedsUtil.getFresh(), health: Number.MIN_VALUE});
+        expect(PetNeedsUtil.decode(written).health).toBeGreaterThan(0);
     });
 
     it(`lights a cell of its indicator for each third of a charge it reaches into, and none once it is spent`, () => {
@@ -1503,13 +1513,101 @@ describe("owning a pet", () => {
         expect(storedRecordsOf(user.user.id)).toEqual([]);
     });
 
-    it("is its owner's to take away once it is scrap", async () => {
+    it.skipIf(!PET_RECORDS_KEEP_NATURES)("leaves scrap in a restricted zone too, its owner's to take away there", async () => {
         const user = await join("someone", OWNER_SPOT, {}, PET_PRICE_DOLLARS);
+        addRestrictedZone(getRoom(), {rowMin: 0, rowMax: NUM_VOXEL_ROWS - 1, colMin: 0, colMax: NUM_VOXEL_COLS - 1});
         expect(add(user, petSignal(user.user, "petAAAA1"))).toBe(true);
         expect(report(user, {petAAAA1: {...PetNeedsUtil.getFresh(), health: 0}})).toBe(true);
-        const [scrap] = getObjects(SCRAP_TYPE_INDEX);
-        expect(remove(user, scrap.objectId)).toBe(true);
+        const scraps = getObjects(SCRAP_TYPE_INDEX);
+        expect(scraps).toHaveLength(1);
+        expect(remove(user, scraps[0].objectId)).toBe(true);
         expect(dollarsOf(user)).toBe(0);
+    });
+
+    const MAX_SCRAPS = ObjectCategoryConfigMap.getMaxCountPerRoom(PetScrapObjectTypeConfig.category);
+    it.skipIf(MAX_SCRAPS < 2 || !PET_RECORDS_KEEP_NATURES)("leaves scrap in a room full of it too, in place of the oldest "
+        + "not coming back to life", async () => {
+        const user = await join("someone", OWNER_SPOT, {}, PET_PRICE_DOLLARS);
+        const petIds = Array.from({length: MAX_SCRAPS}, (_, i) => String(i).padStart(PET_ID_LENGTH, "p"));
+        petIds.forEach((petId, i) => getRoom().objectGroup.addObject(new AddObjectSignal(HUB_ID, "an-owner", "Owner",
+            SCRAP_TYPE_INDEX, `scrap${i}`, new ObjectTransform({...OTHER_PET_FLOOR}, {x: 0, y: 1, z: 0}, {...UNIT_VEC3}),
+            {[ObjectMetadataKeyEnumMap.PetState]: new EncodableByteString(PetScrapUtil.encodeState(petId, i == 0))})));
+
+        expect(add(user, petSignal(user.user, "petAAAA1"))).toBe(true);
+        expect(report(user, {petAAAA1: {...PetNeedsUtil.getFresh(), health: 0}})).toBe(true);
+        expect(getObjects(SCRAP_TYPE_INDEX).map(scrap => PetScrapUtil.getPetId(scrap)))
+            .toEqual([petIds[0], ...petIds.slice(2), "petAAAA1"]);
+    });
+});
+
+describe.skipIf(!PET_RECORDS_KEEP_NATURES)("bringing a pet back from its scrap", () => {
+    // By when one asked for has come back to life, in flushes.
+    const REVIVAL_FLUSHES = 1 + Math.ceil(PET_REVIVAL_MS / SIGNAL_BATCH_SEND_INTERVAL);
+
+    // A user's pet, bought and dead: the id of the scrap it left.
+    function buyAndLose(user: ConnectedUser, who: PetIdentity = identity()): string
+    {
+        expect(add(user, petSignal(user.user, "petAAAA1", who))).toBe(true);
+        expect(report(user, {petAAAA1: {...PetNeedsUtil.getFresh(), health: 0}})).toBe(true);
+        return getObjects(SCRAP_TYPE_INDEX)[0].objectId;
+    }
+
+    function resurrect(user: ConnectedUser, scrapId: string): boolean
+    {
+        return PetServerUtil.onResurrectPetSignalReceived(user.socketUserContext, new ResurrectPetSignal(HUB_ID, scrapId));
+    }
+
+    it("gives its owner who it was, as good as new, for the price of a new one", async () => {
+        const who = identity("Rex", {bravery: TOP_LEVEL});
+        // Its owner stands on the spot throughout, which moves it nowhere else.
+        const user = await join("someone", {...PET_FLOOR, y: STANDING_Y}, {}, 3 * PET_PRICE_DOLLARS);
+        const scrapId = buyAndLose(user, who);
+        const scrapPos = {...getRoom().objectById[scrapId].transform.pos};
+        expect(resurrect(user, scrapId)).toBe(true);
+        // Asked for again meanwhile, it isn't paid for twice.
+        expect(resurrect(user, scrapId)).toBe(false);
+        expect(dollarsOf(user)).toBe(PET_PRICE_DOLLARS);
+        expect(recordsOf(user)).toEqual([{petId: "petAAAA1", identity: who, needs: PetNeedsUtil.getFresh()}]);
+        await DBUserWriteQueueUtil.settle(user.user.id);
+        expect(vi.mocked(DBPetUtil.savePets)).toHaveBeenLastCalledWith(user.user.id,
+            harness.getPlayerMetadata(user.user.id)![PETS_KEY], -PET_PRICE_DOLLARS);
+
+        for (let i = 0; i < REVIVAL_FLUSHES; ++i)
+            flush();
+        expect(getObjects(SCRAP_TYPE_INDEX)).toEqual([]);
+        const pet = getRoom().objectById["petAAAA1"];
+        expect(PetIdentityUtil.getObjectIdentity(pet)).toEqual(who);
+        expect(pet.sourceUserID).toBe(user.user.id);
+        expect(pet.transform.pos).toEqual(PetBodyUtil.getStandingPos(scrapPos));
+    });
+
+    it("is refused for nothing to anyone else, without the dollars, and past as many pets as anyone may have", async () => {
+        const user = await join("someone", OWNER_SPOT, {}, 2 * PET_PRICE_DOLLARS - 1);
+        const stranger = await join("a-stranger", STRANGER_SPOT, {}, PET_PRICE_DOLLARS);
+        const scrapId = buyAndLose(user);
+        expect(resurrect(stranger, scrapId)).toBe(false);
+        expect(dollarsOf(stranger)).toBe(PET_PRICE_DOLLARS);
+        expect(resurrect(user, scrapId)).toBe(false);
+        expect(dollarsOf(user)).toBe(PET_PRICE_DOLLARS - 1);
+
+        user.socketUserContext.inventory[DOLLAR] = PET_PRICE_DOLLARS;
+        harness.getPlayerObject(user.user.id)!.metadata[PETS_KEY] = new EncodableByteString(PetRecordUtil.encode(
+            Array.from({length: MAX_PETS_PER_USER}, (_, i) => ({petId: String(i).padStart(PET_ID_LENGTH, "p"),
+                identity: identity(), needs: PetNeedsUtil.getFresh()}))));
+        expect(resurrect(user, scrapId)).toBe(false);
+        expect(dollarsOf(user)).toBe(PET_PRICE_DOLLARS);
+        expect(getObjects(SCRAP_TYPE_INDEX).map(PetScrapUtil.isReviving)).toEqual([false]);
+    });
+
+    it("leaves it its owner's who goes before it stands", async () => {
+        const user = await join("someone", OWNER_SPOT, {}, 2 * PET_PRICE_DOLLARS);
+        await join("a-stranger", STRANGER_SPOT);
+        expect(resurrect(user, buyAndLose(user))).toBe(true);
+        await harness.disconnectUser(user);
+        for (let i = 0; i < REVIVAL_FLUSHES; ++i)
+            flush();
+        expect(getObjects(SCRAP_TYPE_INDEX)).toEqual([]);
+        expect(storedRecordsOf(user.user.id).map(record => record.petId)).toEqual(["petAAAA1"]);
     });
 });
 

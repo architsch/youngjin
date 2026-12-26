@@ -9,7 +9,7 @@ import Room from "../../../shared/room/types/room";
 import { RoomTypeEnumMap } from "../../../shared/room/types/roomType";
 import RoomDescUtil, { ROOM_MARK_WORDS } from "../../../shared/room/util/roomDescUtil";
 import SinglePlayerModeConfigMap from "../../../shared/singlePlayer/maps/singlePlayerModeConfigMap";
-import { HUB_ROOM_ID_KEYWORD } from "../../../shared/system/sharedConstants";
+import { HUB_ROOM_ID_KEYWORD, MAX_HOMES_PER_USER } from "../../../shared/system/sharedConstants";
 import HubRoomUtil from "../../room/util/hubRoomUtil";
 import { ChatRoomKind } from "../types/chatRoomKind";
 import ChatSceneSetting from "../types/chatSceneSetting";
@@ -52,7 +52,7 @@ const BUILDING_PLACES: {[room in ChatRoomKind]: string} = {
 // The same in the Main Hub by one who is on that floor already, as whoever it answers mostly is too.
 const ON_THIS_FLOOR = `visit a guest room on this floor, and build there. ${IN_GUEST_ROOM}`;
 // Where else, told before it: to one who rents a home, and where there is one to rent.
-const IN_YOUR_HOME = "build in the home you rent, or";
+const IN_YOUR_HOME = "build in a home you rent, or";
 const IN_HOME_HERE = "rent a home in this room and build inside it, or";
 // How someone may have a home of their own (see @docs/gameplay/home.md), told likewise.
 const RENT_IT = `find a sign that says "${HOME_SIGN_WORDS.forRent}", walk over to it, and press the `
@@ -179,23 +179,30 @@ function describeWhere(scene: ChatSceneSetting): string
 function describeBuildingPlace({room, onSecondFloor, around, asker}: ChatSceneSetting): string
 {
     const place = (room == "mainHub" && onSecondFloor) ? ON_THIS_FLOOR : BUILDING_PLACES[room];
-    const inHome = (asker.homeRoomID.length > 0) ? IN_YOUR_HOME
+    const inHome = (asker.numHomes > 0) ? IN_YOUR_HOME
         : (!asker.isGuest && hasHomeForRent(around)) ? IN_HOME_HERE : undefined;
     return (inHome == undefined) ? place : `${inHome} ${place}`;
 }
 
-// How to have one, or, for one who rents one already (see ChatVisitorUtil.describe), where theirs is.
+// Where theirs is, for one who rents one already (see ChatVisitorUtil.describe), and how to have one, or another, for one
+// who may.
 function describeOwnHome(scene: ChatSceneSetting): string
 {
-    const {room, onSecondFloor, around, asker} = scene;
-    if (asker.homeRoomID.length > 0)
-        return `- Asked where their home is, or to take them home: ${describeWayHome(scene)}`;
+    const {numHomes} = scene.asker;
+    return [...((numHomes > 0) ? [`- Asked where their home is, or to take them home: ${describeWayHome(scene)}`] : []),
+        ...((numHomes == 0) ? [`- Asked how to have a room, a house or a home of their own: ${describeRenting(scene)}`]
+            : (numHomes < MAX_HOMES_PER_USER) ? [`- Asked how to have another home: ${describeRenting(scene)}`] : []),
+    ].join("\n");
+}
+
+function describeRenting({room, onSecondFloor, around, asker}: ChatSceneSetting): string
+{
     const floor = (room != "mainHub") ? "the Main Hub's second floor" : onSecondFloor ? "this floor" : "the second floor";
     const way = hasHomeForRent(around) ? `rent a home right here, in this room: ${RENT_IT}`
         : (room == "apartmentRoom")
             ? `rent a home in another apartment room, on ${floor}, since this one has none left for rent. ${IN_APARTMENT_ROOM}`
             : `rent a home in an apartment room, on ${floor}. ${IN_APARTMENT_ROOM}`;
-    return `- Asked how to have a room, a house or a home of their own: ${asker.isGuest ? `${SIGN_IN_FIRST} ` : ""}${way}`;
+    return `${asker.isGuest ? `${SIGN_IN_FIRST} ` : ""}${way}`;
 }
 
 function hasHomeForRent(around: ChatSceneSubject[]): boolean
@@ -218,22 +225,30 @@ function describeWayToMainHub(scene: ChatSceneSetting): string
     return (door == undefined) ? `say: Find the door that says "Main Hub".` : describeWayThrough(door, scene);
 }
 
-// The way to the home whoever asks rents: to its sign in this room, through a door here that leads to its room, or else
-// no more than the kind of room it is in.
+// The way to the home whoever asks rents, and to any other of theirs in another room.
 function describeWayHome(scene: ChatSceneSetting): string
 {
-    const {around, keepsPost, asker} = scene;
-    const home = numbered(around).find(({subject}) => subject.tie == "theirHome");
-    if (home != undefined)
-    {
-        return (!keepsPost && !home.subject.outOfReach)
-            ? `it is in this room, within your reach: lead them to it (DO LEAD ${home.number}).`
-            : `it is in this room, ${whereOf(home.subject)}. ${getWhyNotLed(keepsPost, "It")}: tell them where to find it.`;
-    }
-    const door = findDoor(around, ({leadsTo}) => leadsTo == asker.homeRoomID);
+    const home = numbered(scene.around).find(({subject}) => subject.tie == "theirHome");
+    const ways = [...((home != undefined) ? [describeWayToHomeHere(home, scene)] : []),
+        ...scene.asker.otherHomeRoomIDs.map(roomID => describeWayToHomeIn(roomID, scene))];
+    // (Two in rooms of a kind may be told alike.)
+    return [...new Set(ways)].join(" Another home of theirs: ") || "it is in this room.";
+}
+
+function describeWayToHomeHere({subject, number}: NumberedSubject, {keepsPost}: ChatSceneSetting): string
+{
+    return (!keepsPost && !subject.outOfReach)
+        ? `it is in this room, within your reach: lead them to it (DO LEAD ${number}).`
+        : `it is in this room, ${whereOf(subject)}. ${getWhyNotLed(keepsPost, "It")}: tell them where to find it.`;
+}
+
+// Through a door here that leads to its room, or else no more than the kind of room it is in.
+function describeWayToHomeIn(roomID: string, scene: ChatSceneSetting): string
+{
+    const door = findDoor(scene.around, ({leadsTo}) => leadsTo == roomID);
     if (door != undefined)
         return describeWayThrough(door, scene);
-    const kind = getHubKind(asker.homeRoomID) ?? "players";
+    const kind = getHubKind(roomID) ?? "players";
     return `it is in ${ROOM_NAMES[kind]}${(kind == "apartmentRoom") ? ", through a door on the Main Hub's second floor" : ""}.`;
 }
 

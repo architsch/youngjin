@@ -8,6 +8,8 @@ import SetObjectPathSignal from "../../object/types/setObjectPathSignal";
 import ObjectCollectedSignal from "../../object/types/objectCollectedSignal";
 import InjectPetSignal from "../../object/types/injectPetSignal";
 import PetChatSignal from "../../object/types/petChatSignal";
+import ResurrectPetSignal from "../../object/types/resurrectPetSignal";
+import ResurrectPetResultSignal from "../../object/types/resurrectPetResultSignal";
 import RentHomeSignal from "../../object/types/rentHomeSignal";
 import RentHomeResultSignal from "../../object/types/rentHomeResultSignal";
 import TerminateRentSignal from "../../object/types/terminateRentSignal";
@@ -236,6 +238,18 @@ const signalTypeConfigPairs: [number, SignalTypeConfig][] = [
         signalType: "setCookieSignal",
         minClientToServerSendInterval: 0, // not used because the client never sends this signal to the server.
         decode: (bufferState: BufferState) => SetCookieSignal.decode(bufferState),
+    }],
+    [34, { // Unidirectional (client -> server)
+        // A user asking for a pet of theirs back from its scrap, for dollars.
+        signalType: "resurrectPetSignal",
+        minClientToServerSendInterval: 500, // This is necessary because this signal may cost a DB transaction each time it gets sent.
+        decode: (bufferState: BufferState) => ResurrectPetSignal.decode(bufferState),
+    }],
+    [35, { // Unidirectional (client <- server)
+        // How that ended, after what the scrap now shows and what they hold.
+        signalType: "resurrectPetResultSignal",
+        minClientToServerSendInterval: 0, // not used because the client never sends this signal to the server.
+        decode: (bufferState: BufferState) => ResurrectPetResultSignal.decode(bufferState),
     }],
 ];
 

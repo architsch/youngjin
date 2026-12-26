@@ -23,15 +23,15 @@
 // (within its reach; by default, but in the Main Hub), far or none. The Main Hub has a door to a maze, which nobody has
 // described unless --mazeDesc does, and on the second floor, where --secondFloor has the talk take place, one to a guest
 // room and one to an apartment room. An apartment room has a home for rent and one someone else rents; --home speaks as
-// someone who rents one already. Each --general and --own is a line remembered of the visitor beforehand, by every helper
-// or by this one, and each --said one they said a little before the talk, to a pet, or to the player named before a "|"
+// someone who rents one already (given twice, two). Each --general and --own is a line remembered of the visitor
+// beforehand, by every helper or by this one, and each --said one they said a little before the talk, to a pet, or to the player named before a "|"
 // (see SaidLinesUtil). --facing has them say every line with that player in front of them (Bob is in the room).
 // --told prints what each talk's first reply was told of itself, the visitor and the room, and --raw what the model
 // wrote for each reply, before it was read into its parts.
 
 const { loadSecrets } = require("../lib/secrets");
-const { load, standIn, makeScene, roomKindOf, roomDescOf, mazeDescOf, hubDoorOf, beginSaid, hearLine, watchModel,
-    printTold, printRaw, printParts, printRemembered } = require("./lib/chatSample");
+const { load, standIn, makeScene, homeRentsOf, askerIn, roomKindOf, roomDescOf, mazeDescOf, hubDoorOf, beginSaid,
+    hearLine, watchModel, printTold, printRaw, printParts, printRemembered } = require("./lib/chatSample");
 
 const DEFAULT_LINES = [
     "hi, what's up?",
@@ -65,7 +65,6 @@ const DAY_IN_MS = 24 * 60 * 60 * 1000;
 const VISITOR_ID = "sample-visitor";
 const MEMBER = {userName: "Sam", email: "sam@example.com", loginCount: 12};
 const GUEST = {userName: "Guest-4821", email: "", loginCount: 1};
-const HOME_RENT = {roomID: "sampleApartmentHubAA", zoneName: "Home 3", rentEndTime: Date.now() + 20 * DAY_IN_MS};
 
 async function main()
 {
@@ -89,8 +88,8 @@ export { default as CompositionMetadataUtil } from "./src/shared/graphics/mesh/c
 export { NpcCompositionCodec } from "./src/shared/graphics/mesh/composition/types/compositionCodec/npcCompositionCodec";
 export { default as NpcObjectTypeConfig } from "./src/shared/object/types/objectTypeConfig/npcObjectTypeConfig";`);
     const isGuest = args.includes("--guest");
-    const hasHome = args.includes("--home");
-    const rows = standIn(m, {[VISITOR_ID]: {...(isGuest ? GUEST : MEMBER), homeRent: hasHome ? HOME_RENT : undefined,
+    const homeRents = homeRentsOf(args);
+    const rows = standIn(m, {[VISITOR_ID]: {...(isGuest ? GUEST : MEMBER), homeRents,
         userType: isGuest ? m.UserTypeEnumMap.Guest : m.UserTypeEnumMap.Member}});
     const room = roomKindOf(m, args);
     const keepsPost = args.includes("--post");
@@ -98,7 +97,7 @@ export { default as NpcObjectTypeConfig } from "./src/shared/object/types/object
     const roomDesc = roomDescOf(m, args, room);
     const onSecondFloor = args.includes("--secondFloor");
     const entries = makeScene(m, {room, hubDoor: hubDoorOf(args, room), stays: keepsPost, climbs,
-        mazeDesc: mazeDescOf(args), onSecondFloor, hasHome});
+        mazeDesc: mazeDescOf(args), onSecondFloor, hasHome: homeRents.length > 0});
     // A made-up NPC an admin put there, as its metadata would have it.
     const composer = m.NpcObjectTypeConfig.components.spawnedByAny.instancedMeshComposer;
     const look = m.CompositionMetadataUtil.encode(composer.codecType, composer.codecVersion,
@@ -133,7 +132,7 @@ export { default as NpcObjectTypeConfig } from "./src/shared/object/types/object
                     line, now);
                 const about = m.ChatSceneWordsUtil.compose(memory.text, said, {room, roomDesc, onSecondFloor,
                     around: entries.map(entry => entry.subject), keepsPost, climbs, staysInRoom: true,
-                    goesWithAnother: false, asker: m.ChatVisitorUtil.getAsker(VISITOR_ID)}, doing, true);
+                    goesWithAnother: false, asker: askerIn(m, VISITOR_ID, room)}, doing, true);
                 const reply = await m.HelperChatUtil.reply(helper, `${VISITOR_ID}-${personality}-${day}`,
                     `(${speaker}${faced}) ${line}`, about, (isGuest ? GUEST : MEMBER).userName);
                 if (i == 0)

@@ -20,7 +20,8 @@ import ObjectScaleUtil from "./objectScaleUtil";
 const ObjectUpdateUtil =
 {
     // asServer: an add the server makes of its own accord, which no user's permission speaks for (see
-    // ServerObjectManager.addObjectAsServer). Every other check still applies.
+    // ServerObjectManager.addObjectAsServer) and no restricted zone holds against: zones keep users out. Every other check
+    // still applies.
     canAddObject(user: User, room: Room, obj: AddObjectSignal, asServer: boolean = false): boolean
     {
         // Check if the object's ID is absent.
@@ -57,7 +58,7 @@ const ObjectUpdateUtil =
             return false;
 
         // Restricted zone check (see @docs/gameplay/restricted_zone.md).
-        if (RestrictedZoneUtil.blocksObjectEdit(user, room, obj.objectTypeIndex, obj.transform))
+        if (!asServer && RestrictedZoneUtil.blocksObjectEdit(user, room, obj.objectTypeIndex, obj.transform))
             return false;
 
         // Check if an attached object has a face to rest on.
@@ -97,8 +98,7 @@ const ObjectUpdateUtil =
         return true;
     },
 
-    // asServer: as for canAddObject, and no restricted zone holds against it either, which keeps a stretch of the room
-    // from users.
+    // asServer: as for canAddObject.
     canRemoveObject(user: User, room: Room, signal: RemoveObjectSignal, asServer: boolean = false): boolean
     {
         // Check if the room doesn't match.
@@ -115,9 +115,13 @@ const ObjectUpdateUtil =
         if (!asServer && !config.canUserRemoveObject(user, room, obj))
             return false;
 
-        // Check if the object stands in a stretch of the room that is not this user's to clear.
-        if (!asServer && RestrictedZoneUtil.blocksObjectEdit(user, room, obj.objectTypeIndex, obj.transform))
+        // Check if the object stands in a stretch of the room that is not this user's to clear, which some types don't
+        // go by (see ObjectTypeConfig.removableInRestrictedZones).
+        if (!asServer && !config.removableInRestrictedZones
+            && RestrictedZoneUtil.blocksObjectEdit(user, room, obj.objectTypeIndex, obj.transform))
+        {
             return false;
+        }
 
         return true;
     },

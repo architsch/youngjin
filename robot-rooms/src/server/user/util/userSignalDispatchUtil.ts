@@ -28,6 +28,7 @@ import PlayerMessageExpiryUtil from "./playerMessageExpiryUtil";
 import HelperAgentUtil from "../../agent/util/helperAgentUtil";
 import SetObjectPathSignal from "../../../shared/object/types/setObjectPathSignal";
 import InjectPetSignal from "../../../shared/object/types/injectPetSignal";
+import ResurrectPetSignal from "../../../shared/object/types/resurrectPetSignal";
 import RentHomeSignal from "../../../shared/object/types/rentHomeSignal";
 import TerminateRentSignal from "../../../shared/object/types/terminateRentSignal";
 import HomeRentServerUtil from "../../object/util/homeRentServerUtil";
@@ -212,6 +213,10 @@ const handlers: {[signalType: string]: (ctx: UserContext, bufferState: BufferSta
             return false;
         IdleDepartureUtil.noteAction(ctx);
         return PetServerUtil.onInjectPetSignalReceived(ctx, signal);
+    },
+    resurrectPetSignal: (ctx, bufferState) => {
+        IdleDepartureUtil.noteAction(ctx);
+        return PetServerUtil.onResurrectPetSignalReceived(ctx, ResurrectPetSignal.decode(bufferState) as ResurrectPetSignal);
     },
 };
 

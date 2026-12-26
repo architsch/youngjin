@@ -491,6 +491,191 @@
                 }
             ]
         },
+        "petReviving": {
+            "note": "A dead pet coming back to life as it hangs over a circle of light: it is lit by shafts of light from above, with rays turning slowly behind it, white feathers floating down about it and golden motes rising.",
+            "layers": [
+                {
+                    "sprite": "shaft",
+                    "additiveness": 0.6,
+                    "orientation": "velocity",
+                    "stretch": 18,
+                    "rate": 3.5,
+                    "spawnHalfSize": {"x": 0.7, "y": 0.7, "z": 0.3},
+                    "speed": [0.3, 0.36],
+                    "lifetime": [1.6, 2.4],
+                    "size": [1, 2],
+                    "alphaCurve": [0, 0.35, 0.45, 0.35, 0],
+                    "colorCurve": ["#fff6dc", "#ffe3a0"]
+                },
+                {
+                    "sprite": "rays",
+                    "additiveness": 0.5,
+                    "rate": 1.2,
+                    "speed": [0, 0],
+                    "lifetime": [2.6, 3.2],
+                    "size": [4.6, 5.4],
+                    "spin": [-0.3, 0.3],
+                    "sizeCurve": [0.7, 0.95, 1, 1],
+                    "alphaCurve": [0, 0.45, 0.55, 0.4, 0],
+                    "colorCurve": ["#fff2c8", "#ffd873"]
+                },
+                {
+                    "sprite": "feather",
+                    "rate": 6,
+                    "spawnHalfSize": {"x": 1.4, "y": 1.4, "z": 0.4},
+                    "spread": 0.1,
+                    "speed": [13, 20],
+                    "lifetime": [3.8, 5],
+                    "size": [0.3, 0.46],
+                    "spin": [-1.3, 1.3],
+                    "gravity": 4.4,
+                    "drag": 8,
+                    "turbulence": 0.6,
+                    "landing": true,
+                    "alphaCurve": [0, 0.9, 1, 1, 1, 1, 0.8, 0]
+                },
+                {
+                    "sprite": "spark",
+                    "additiveness": 0.7,
+                    "rate": 28,
+                    "spawnHalfSize": {"x": 1.3, "y": 1.3, "z": 1.4},
+                    "spread": 0.2,
+                    "speed": [0.4, 1.2],
+                    "lifetime": [1.2, 2.2],
+                    "size": [0.08, 0.17],
+                    "turbulence": 0.4,
+                    "alphaCurve": [0, 1, 0.5, 1, 0.4, 0.9, 0.3, 0],
+                    "colorCurve": ["#fffbe6", "#ffd95c"]
+                }
+            ]
+        },
+        "petRevived": {
+            "note": "A dead pet back to life in a burst of light: its body white with light for a moment (its scrap goes as it appears), a white and golden flash with rays and a pillar in it, shooting up clear of the floor, which would cut it off in a line, a ring and sparks thrown out, feathers tossed up to float down, and then, for a few seconds, glints off its new body in a soft glow.",
+            "layers": [
+                {
+                    "sprite": "softDot",
+                    "additiveness": 0.6,
+                    "burst": 1,
+                    "speed": [15, 15],
+                    "drag": 10,
+                    "lifetime": [0.65, 0.65],
+                    "size": [5.4, 5.4],
+                    "sizeCurve": [0.45, 1, 0.95, 0.8],
+                    "alphaCurve": [1, 0.9, 0.45, 0],
+                    "colorCurve": ["#ffffff", "#fff0c0", "#ffd873"]
+                },
+                {
+                    "sprite": "rays",
+                    "additiveness": 0.6,
+                    "burst": 2,
+                    "speed": [9, 9],
+                    "drag": 8,
+                    "lifetime": [1, 1.3],
+                    "size": [5, 6.4],
+                    "spin": [-0.5, 0.5],
+                    "sizeCurve": [0.3, 0.9, 1, 1.05],
+                    "alphaCurve": [1, 0.85, 0.4, 0],
+                    "colorCurve": ["#ffffff", "#ffe9a8", "#ffd25c"]
+                },
+                {
+                    "sprite": "shaft",
+                    "additiveness": 0.6,
+                    "orientation": "velocity",
+                    "stretch": 6,
+                    "burst": 3,
+                    "spawnHalfSize": {"x": 0.2, "y": 0.2, "z": 0.2},
+                    "speed": [1, 1.2],
+                    "lifetime": [0.8, 1.1],
+                    "size": [1, 1.6],
+                    "alphaCurve": [1, 0.8, 0.35, 0],
+                    "colorCurve": ["#ffffff", "#ffe9a8"]
+                },
+                {
+                    "sprite": "ring",
+                    "additiveness": 0.5,
+                    "burst": 1,
+                    "speed": [0, 0],
+                    "lifetime": [0.6, 0.6],
+                    "size": [6, 6],
+                    "sizeCurve": [0.1, 0.6, 0.85, 1],
+                    "alphaCurve": [1, 0.8, 0.35, 0],
+                    "colorCurve": ["#fff6d6", "#ffd25c"]
+                },
+                {
+                    "sprite": "softDot",
+                    "additiveness": 0.4,
+                    "burst": 16,
+                    "spawnHalfSize": {"x": 0.55, "y": 0.55, "z": 0.7},
+                    "spawnOnSurface": true,
+                    "speed": [2, 3],
+                    "drag": 6,
+                    "lifetime": [0.35, 0.6],
+                    "size": [1.4, 1.9],
+                    "alphaCurve": [1, 1, 0.5, 0],
+                    "colorCurve": ["#ffffff", "#fff3cf"]
+                },
+                {
+                    "sprite": "spark",
+                    "additiveness": 0.7,
+                    "orientation": "velocity",
+                    "stretch": 0.08,
+                    "burst": 48,
+                    "spawnHalfSize": {"x": 0.3, "y": 0.3, "z": 0.5},
+                    "launch": "radial",
+                    "spread": 0.7,
+                    "speed": [3, 9],
+                    "lifetime": [0.6, 1.2],
+                    "size": [0.12, 0.2],
+                    "gravity": 3,
+                    "drag": 2.5,
+                    "landing": true,
+                    "alphaCurve": [1, 1, 0.8, 0],
+                    "colorCurve": ["#ffffff", "#ffe27a", "#ffb52e"]
+                },
+                {
+                    "sprite": "feather",
+                    "burst": 16,
+                    "spawnHalfSize": {"x": 0.3, "y": 0.3, "z": 0.5},
+                    "launch": "radial",
+                    "spread": 0.8,
+                    "speed": [5, 11],
+                    "lifetime": [2.6, 4.2],
+                    "size": [0.24, 0.36],
+                    "spin": [-2.5, 2.5],
+                    "gravity": 2.8,
+                    "drag": 5,
+                    "turbulence": 0.6,
+                    "landing": true,
+                    "alphaCurve": [1, 1, 1, 0.9, 0]
+                },
+                {
+                    "sprite": "glint",
+                    "additiveness": 0.5,
+                    "orientation": "velocity",
+                    "rate": 9,
+                    "duration": 5,
+                    "spawnHalfSize": {"x": 0.48, "y": 0.48, "z": 0.82},
+                    "spawnOnSurface": true,
+                    "speed": [0.04, 0.08],
+                    "lifetime": [0.5, 0.85],
+                    "size": [0.35, 0.65],
+                    "sizeCurve": [0, 1, 0.7, 0],
+                    "alphaCurve": [0, 1, 1, 0],
+                    "colorCurve": ["#ffffff", "#fff0b0"]
+                },
+                {
+                    "sprite": "softDot",
+                    "additiveness": 0.4,
+                    "rate": 2,
+                    "duration": 4.6,
+                    "speed": [0, 0],
+                    "lifetime": [1.4, 1.4],
+                    "size": [2.6, 3],
+                    "alphaCurve": [0, 0.35, 0.35, 0],
+                    "colorCurve": ["#fff0c0", "#ffdc80"]
+                }
+            ]
+        },
         "petCharged": {
             "note": "A battery put into a pet: a flash about it, a ring thrown out from it, and streaks of charge running up its body.",
             "layers": [

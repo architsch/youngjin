@@ -31,8 +31,7 @@ import PetServerUtil from "./petServerUtil";
 
 const PLAYER_TYPE_INDEX = ObjectTypeConfigMap.getIndexByType("Player");
 const SERVER_PET_TYPE_INDEX = ObjectTypeConfigMap.getIndexByType(ServerPetObjectTypeConfig.objectType);
-// Whom a room's pets are added as: an admin, as in play, whom no restricted zone keeps from adding one.
-const AN_ADMIN = new User("", "", UserTypeEnumMap.Admin, "", "");
+const NOBODY = new User("", "", UserTypeEnumMap.Guest, "", "");
 // Where a room's pets go: on the floor of the place they are put down around, so far from it across the floor, and no
 // nearer one another or any other pet than this.
 export const PET_CHEAT_NEAREST = 1.5;
@@ -90,7 +89,7 @@ const PetCheatUtil =
                 new ObjectTransform(PetBodyUtil.getStandingPos(spot), PetBodyUtil.getDir(facing), {...UNIT_VEC3}),
                 {[ObjectMetadataKeyEnumMap.PetIdentity]: new EncodableByteString(PetIdentityUtil.encode(identity))});
             // (As many as the room holds already.)
-            if (!ServerObjectManager.addObjectAsServer(room, AN_ADMIN, pet))
+            if (!ServerObjectManager.addObjectAsServer(room, NOBODY, pet))
                 break;
             names.add(identity.name.toLowerCase());
             ++given;

@@ -80,6 +80,12 @@ const DBUserVersionMigration: DBVersionMigration = [
         row.homeRent = row.homeRent ?? {roomID: "", zoneName: "", rentEndTime: 0};
         return row;
     },
+    // v11 -> v12: "homeRent" becomes "homeRents", as a user may rent several homes. One that ended at 0 was none.
+    async (row: any) => {
+        row.homeRents = (row.homeRent?.rentEndTime > 0) ? [row.homeRent] : [];
+        delete row.homeRent;
+        return row;
+    },
 ];
 
 export default DBUserVersionMigration;

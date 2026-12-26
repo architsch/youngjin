@@ -7,12 +7,14 @@ import App from "../../app";
 import { PetActionEnumMap } from "../../../shared/object/types/petAction";
 import { PetInjectionEnumMap } from "../../../shared/object/types/petInjection";
 import PetOwnerUtil from "../../../shared/object/util/petOwnerUtil";
+import PetScrapUtil from "../../../shared/object/util/petScrapUtil";
 import PetShownStateUtil from "../../../shared/object/util/petShownStateUtil";
 import { cannonBallBounceObservable, cannonBallBurstObservable, cannonFiredObservable, cannonScrappedObservable,
     dollarsSpentObservable, inventoryGainObservable, loginRewardStageObservable, objectCollectedObservable,
     objectEditObservable, petInjectedObservable, petStrikeObservable, roomTravelObservable } from "../../system/clientObservables";
 import AudioManager from "../audioManager";
 import AudioBundleMap from "../maps/audioBundleMap";
+import PetRevivalSoundUtil, { PET_REVIVAL_SOUND_RANGE, PET_REVIVAL_VOLUME } from "./petRevivalSoundUtil";
 
 // How far the puff of a cannon turning to scrap carries, in world units; that of someone coming or going; that of
 // someone else's dollar; and that of a cannon's shot and of its ball's bounce or burst, which fade the slowest.
@@ -38,15 +40,15 @@ let doorShutAt = -Infinity;
 let arrivalTimer: ReturnType<typeof setTimeout> | undefined;
 
 // Which event sounds as what: the one place gameplay and the UI meet sound, so neither calls AudioManager itself. The
-// UI, chat and building make none, whoever builds. What others do sounds where they do it (an object's own, a fan's wind
-// or a cannon's gears, sounds where it stands; see FanGameObject, CannonGameObject), as do others coming and going and
-// collecting, what cannons do, and what befalls pets; what the user does and is given is heard alike from anywhere.
+// UI, chat and building make none, whoever builds. What others do sounds where they do it (an object's own, as a fan's
+// wind, sounds where it stands; see FanGameObject, CannonGameObject, PetScrapGameObject), as do others coming and going
+// and collecting, what cannons do, and what befalls pets; what the user does and is given is heard alike from anywhere.
 const AudioTriggerUtil =
 {
     // Players come and go through doors; the user's own coming and going sounds as they travel (see onRoomTravel), and an
     // admin's in ghost mode not at all. A pet taken away is beamed out, or, out of health, breaks down: several going
     // at once, with their owner, sound as one. None of the room's own objects sounds as it is put up, taken away, moved
-    // or changed.
+    // or changed, but for the scrap a pet comes back to life from, as the pet takes its place.
     onObjectEdit: (edit: {kind: "add" | "remove" | "change", object: AddObjectSignal, own: boolean}): void =>
     {
         const {kind, object} = edit;
@@ -61,6 +63,11 @@ const AudioTriggerUtil =
             const dead = PetShownStateUtil.getObjectState(object).action == PetActionEnumMap.Dead;
             tell(() => AudioManager.playAt(dead ? "pet/death" : "pet/vanish", object.transform.pos,
                 {volume: 0.7, range: PET_SOUND_RANGE}));
+        }
+        else if (kind == "remove" && PetScrapUtil.isReviving(object))
+        {
+            AudioManager.playPhraseAt(PetRevivalSoundUtil.composeReturn(), PetRevivalSoundUtil.getSource(object.transform.pos),
+                {volume: PET_REVIVAL_VOLUME, range: PET_REVIVAL_SOUND_RANGE});
         }
     },
     onPetInjected: (given: {injection: number, position: Vec3}): void =>

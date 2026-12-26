@@ -11,7 +11,7 @@ import ParticleAtlasSprite from "../types/particleAtlasSprite";
 
 const CELL_SIZE = 64; // texels
 const ATLAS_COLS = 16;
-const ATLAS_ROWS = 8;
+const ATLAS_ROWS = 12;
 // Every drawing stays this far inside its frame, so mipmaps never blend neighbouring sprites together.
 const GUTTER = 3;
 // Words by the width of their frame, which leaves room at the sides for their glow: "+$1", and "ON" and "OFF", as large
@@ -49,6 +49,11 @@ const SPRITE_ENTRIES: SpriteEntry[] = [
     {id: "switchOnGlow", frameCols: 2, frameRows: 2, frames: 1, draw: wordGlowDrawing("ON", SWITCH_FONT_SIZE)},
     {id: "switchOff", frameCols: 4, frameRows: 4, frames: 1, draw: wordDrawing("OFF", SWITCH_FONT_SIZE)},
     {id: "switchOffGlow", frameCols: 2, frameRows: 2, frames: 1, draw: wordGlowDrawing("OFF", SWITCH_FONT_SIZE)},
+    {id: "holyCircle", frameCols: 4, frameRows: 4, frames: 1, draw: drawHolyCircle},
+    {id: "rays", frameCols: 4, frameRows: 4, frames: 1, draw: drawRays},
+    {id: "shaft", frameCols: 1, frameRows: 2, frames: 1, draw: drawShaft},
+    {id: "feather", frameCols: 2, frameRows: 2, frames: 1, draw: drawFeather},
+    {id: "glint", frameCols: 2, frameRows: 2, frames: 1, draw: drawGlint},
 ];
 
 const spriteById: {[id: string]: ParticleAtlasSprite} = {};
@@ -328,6 +333,150 @@ function drawFanBlades(ctx: CanvasRenderingContext2D, width: number, height: num
     ctx.fillStyle = "rgb(190,190,190)";
     ctx.beginPath();
     ctx.arc(cx, cy, 0.1 * r, 0, 2 * Math.PI);
+    ctx.fill();
+}
+
+// A circle of light for a floor, traced like a rose window: petals between a ring round the middle and two at the rim.
+function drawHolyCircle(ctx: CanvasRenderingContext2D, width: number, height: number)
+{
+    const r = 0.5 * Math.min(width, height);
+    ctx.translate(0.5 * width, 0.5 * height);
+    const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+    glow.addColorStop(0, "rgba(255,255,255,0.6)");
+    glow.addColorStop(0.4, "rgba(255,255,255,0.3)");
+    glow.addColorStop(0.9, "rgba(255,255,255,0.12)");
+    glow.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(-r, -r, 2 * r, 2 * r);
+
+    ctx.strokeStyle = "rgb(255,255,255)";
+    ctx.shadowColor = "rgb(255,255,255)";
+    ctx.shadowBlur = 0.06 * r;
+    const rings: [number, number][] = [[0.91, 0.04], [0.81, 0.016], [0.34, 0.024]];
+    for (const [radius, lineWidth] of rings)
+    {
+        ctx.lineWidth = lineWidth * r;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * r, 0, 2 * Math.PI);
+        ctx.stroke();
+    }
+    ctx.lineWidth = 0.02 * r;
+    const petals = 12;
+    for (let i = 0; i < petals; ++i)
+    {
+        ctx.beginPath();
+        ctx.moveTo(0, 0.34 * r);
+        ctx.quadraticCurveTo(0.2 * r, 0.62 * r, 0, 0.81 * r);
+        ctx.quadraticCurveTo(-0.2 * r, 0.62 * r, 0, 0.34 * r);
+        ctx.stroke();
+        ctx.rotate(2 * Math.PI / petals);
+    }
+}
+
+// Rays of light out from the middle, long and short by turns, with soft sides.
+function drawRays(ctx: CanvasRenderingContext2D, width: number, height: number)
+{
+    const r = 0.5 * Math.min(width, height);
+    ctx.translate(0.5 * width, 0.5 * height);
+    const reaches = [1, 0.62, 0.86, 0.55, 0.95, 0.66, 0.8, 0.58, 1, 0.6, 0.9, 0.52, 0.84, 0.68, 0.96, 0.57];
+    reaches.forEach((reach, i) =>
+    {
+        const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, reach * r);
+        gradient.addColorStop(0, "rgba(255,255,255,0.4)");
+        gradient.addColorStop(0.45, "rgba(255,255,255,0.28)");
+        gradient.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = gradient;
+        const angle = i / reaches.length * 2 * Math.PI;
+        for (const halfAngle of [0.15, 0.11, 0.07, 0.035])
+        {
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.arc(0, 0, reach * r, angle - halfAngle, angle + halfAngle);
+            ctx.closePath();
+            ctx.fill();
+        }
+    });
+}
+
+// A shaft of light, upright (see drawStreak): soft at its sides, and fading toward either end.
+function drawShaft(ctx: CanvasRenderingContext2D, width: number, height: number)
+{
+    const across = ctx.createLinearGradient(0, 0, width, 0);
+    across.addColorStop(0, "rgba(255,255,255,0)");
+    across.addColorStop(0.25, "rgba(255,255,255,0.3)");
+    across.addColorStop(0.5, "rgba(255,255,255,1)");
+    across.addColorStop(0.75, "rgba(255,255,255,0.3)");
+    across.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = across;
+    ctx.fillRect(0, 0, width, height);
+    const ends = ctx.createLinearGradient(0, 0, 0, height);
+    ends.addColorStop(0, "rgba(0,0,0,1)");
+    ends.addColorStop(0.3, "rgba(0,0,0,0.2)");
+    ends.addColorStop(0.5, "rgba(0,0,0,0)");
+    ends.addColorStop(0.75, "rgba(0,0,0,0.2)");
+    ends.addColorStop(1, "rgba(0,0,0,1)");
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.fillStyle = ends;
+    ctx.fillRect(0, 0, width, height);
+}
+
+// A small feather, a little curved: one side of its vane in shade, parted here and there, on a pale quill. As slender as
+// it is drawn, in a square frame, since particles are square.
+function drawFeather(ctx: CanvasRenderingContext2D, width: number, height: number)
+{
+    ctx.translate(0.29 * width, 0);
+    ctx.scale(0.42 * width, height);
+    const sides: [number, number[]][] = [
+        [255, [1, 0.2, 0.96, 0.6, 0.5, 0.8]],
+        [214, [0.24, 0.1, -0.06, 0.52, 0.5, 0.8]],
+    ];
+    for (const [shade, edge] of sides)
+    {
+        ctx.fillStyle = `rgb(${shade},${shade},${shade})`;
+        ctx.beginPath();
+        ctx.moveTo(0.66, 0.01);
+        ctx.bezierCurveTo(edge[0], edge[1], edge[2], edge[3], edge[4], edge[5]);
+        ctx.quadraticCurveTo(0.6, 0.4, 0.66, 0.01);
+        ctx.fill();
+    }
+    ctx.globalCompositeOperation = "destination-out";
+    const partings: [number, number, number][] = [[0.95, 0.42, 0.62], [0.88, 0.58, 0.7], [0.12, 0.44, 0.6]];
+    for (const [x, y, root] of partings)
+    {
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(0.57, root);
+        ctx.lineTo(x, y + 0.04);
+        ctx.fill();
+    }
+    ctx.globalCompositeOperation = "source-over";
+    ctx.strokeStyle = "rgb(236,236,236)";
+    ctx.lineWidth = 0.05;
+    ctx.beginPath();
+    ctx.moveTo(0.65, 0.08);
+    ctx.quadraticCurveTo(0.58, 0.6, 0.4, 0.98);
+    ctx.stroke();
+}
+
+// A four-pointed star, as light glints off something clean.
+function drawGlint(ctx: CanvasRenderingContext2D, width: number, height: number)
+{
+    const r = 0.5 * Math.min(width, height);
+    ctx.translate(0.5 * width, 0.5 * height);
+    const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, 0.6 * r);
+    halo.addColorStop(0, "rgba(255,255,255,0.8)");
+    halo.addColorStop(0.4, "rgba(255,255,255,0.25)");
+    halo.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = halo;
+    ctx.fillRect(-r, -r, 2 * r, 2 * r);
+    const waist = 0.07 * r;
+    ctx.fillStyle = "rgb(255,255,255)";
+    ctx.beginPath();
+    ctx.moveTo(0, -r);
+    ctx.bezierCurveTo(waist, -waist, waist, -waist, r, 0);
+    ctx.bezierCurveTo(waist, waist, waist, waist, 0, r);
+    ctx.bezierCurveTo(-waist, waist, -waist, waist, -r, 0);
+    ctx.bezierCurveTo(-waist, -waist, -waist, -waist, 0, -r);
     ctx.fill();
 }
 

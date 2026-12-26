@@ -12,13 +12,13 @@ A home is a part of a room that a signed-in user rents with dollars (see [invent
 - A kiosk whose home the room has no zone of rents nothing out.
 
 ## Renting
-- Anyone but a guest may rent, agents too (see [agents.md](../networking/agents.md#building)), and one home at a time, across all rooms.
+- Anyone but a guest may rent, agents too (see [agents.md](../networking/agents.md#building)), and `MAX_HOMES_PER_USER` homes at a time, across all rooms. A rent whose home is gone (its kiosks taken down) gives way once its place is needed.
 - A rent runs for `HOME_RENT_PERIOD_MS` from when it is paid, for the kiosk's fee.
 - **Extending** moves its end to a whole period from now, for nothing. Its renter may do so while it runs, but no sooner than `HOME_RENT_EXTENSION_INTERVAL_MS` after it began or was last extended, so that nobody has the server write it over and over. `HomeUtil` keeps that rule for the browser, the server and the agents' tool alike.
 - A user asks by `RentHomeSignal`, which carries the price they were shown, and is answered by `RentHomeResultSignal` (`HomeRentOutcome`), after what they now hold. The server charges its own price, and refuses where that is above the one shown: an extension asked for as the rent runs out thus never rents the home anew, for its fee.
-- Askings are answered one at a time, whoever asks, so two can't take one home, nor one user two.
-- **Both or neither**: one transaction on the user's row takes the dollars and keeps the rent there (`DBHomeRentUtil`). Nothing is written over a rent the asker's session doesn't know of, so one that another session paid for is neither lost nor paid for twice.
-- The row is the record of what was paid for; the kiosk is what the room goes by, and is brought in line with the row as its renter comes into the room or asks at a kiosk (`HomeRentServerUtil`).
+- Askings are answered one at a time, whoever asks, so two can't take one home, nor one user more than they may have.
+- **Both or neither**: one transaction on the user's row takes the dollars and keeps the rents there, the new one among them (`DBHomeRentUtil`). Nothing is written over rents the asker's session doesn't know of, so one that another session paid for is neither lost nor paid for twice.
+- The row is the record of what was paid for; the kiosk is what the room goes by, and is brought in line with the row as its renter comes into the room or asks at a kiosk (`HomeRentServerUtil`). A rent and its kiosk are matched by when the rent ends, since the home may have been renamed, and else by the home's name.
 
 ## Ending a rent early
 - The renter may end their rent at any time, by `TerminateRentSignal`, answered by `RentHomeResultSignal` in turn with the askings to rent. Nothing is paid back.

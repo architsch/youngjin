@@ -1,5 +1,7 @@
 import PetRecordUtil from "../../../shared/object/util/petRecordUtil";
+import { MAX_HOMES_PER_USER } from "../../../shared/system/sharedConstants";
 import { UserTypeEnumMap } from "../../../shared/user/types/userType";
+import HomeRent from "../../object/types/homeRent";
 import { HELPER_TOLD_EMAIL } from "../../system/serverConstants";
 import ServerUserManager from "../../user/serverUserManager";
 import ChatAsker from "../types/chatAsker";
@@ -31,10 +33,14 @@ const NO_PETS: {[userType: number]: string | undefined} = {
 const NAME_NOTE = " (their account's name: never call them by it in this reply; if they ask what their name is, tell them "
     + "plainly)";
 const GIVEN_NAME_NOTE = " (given by the game, not a name of their own: never call them by it)";
-// Of one who rents a home (see HomeUtil). Told here, not with how to have one (see ChatSceneWordsUtil), where a reply
-// overlooks it.
-const HOME_NOTE = "- Their home: one they rent already. Asked how to have a room, a house or a home of their own, say only "
-    + "that they have one (\"You already have one: the home you rent.\"), never how to rent one: nobody may rent two.";
+// Of one who rents a home (see HomeUtil), by whether they may rent another. Told here, not with how to have one (see
+// ChatSceneWordsUtil), where a reply overlooks it, and in the very words to say, since a reply may repeat a "they".
+const HOME_NOTES = {
+    another: "- Their home: one they rent already, and they may rent another. Asked how to have a room, a house or a home "
+        + "of their own, begin with: \"You already have one: the home you rent. You can rent another, too.\"",
+    noMore: "- Their homes: as many as anyone may rent. Asked how to have a room, a house or a home of their own, or "
+        + "another one, the whole answer is: \"You already rent as many homes as anyone can.\"",
+};
 // Of one who may have an account (see mayHaveAccount). Told last and kept short: sooner, or longer, it has a reply
 // overlook what is remembered of them.
 const SIGN_IN_NOTE = "- Asked where their pet or their money is, why they no longer look as they did, or told that a "
@@ -66,6 +72,7 @@ const ChatVisitorUtil =
         // Not known to be none where what their row keeps of their player wasn't read, or they are in no room.
         const petsTold = (pets.length > 0) ? pets.join(", ")
             : (toHelper && ServerUserManager.hasReadPlayerMetadata(userID)) ? NO_PETS[userType] : undefined;
+        const numHomes = getRentsUnderWay(userID).length;
         return [
             `Who you now answer${toHelper ? ", as the game knows them" : ""} (for you alone):`,
             ...(toHelper ? [`- Name: ${user.userName}${isGuest ? GIVEN_NAME_NOTE : NAME_NOTE}`,
@@ -74,7 +81,7 @@ const ChatVisitorUtil =
             `- Visits to the game so far: ${Math.max(1, ctx.loginCount)}`,
             ...((player != undefined) ? [`- Their robot: ${PlayerLookUtil.describeInWords(player)}`] : []),
             ...((petsTold != undefined) ? [`- Their pets: ${petsTold}`] : []),
-            ...((ChatVisitorUtil.getAsker(userID).homeRoomID.length > 0) ? [HOME_NOTE] : []),
+            ...((numHomes > 0) ? [HOME_NOTES[(numHomes < MAX_HOMES_PER_USER) ? "another" : "noMore"]] : []),
             ...(ChatVisitorUtil.mayHaveAccount(userID) ? [SIGN_IN_NOTE] : []),
         ].join("\n");
     },
@@ -85,18 +92,25 @@ const ChatVisitorUtil =
         return ServerUserManager.getSocketUserContext(userID)?.user.userType == UserTypeEnumMap.Guest
             && PetRecordUtil.getPlayerRecords(ServerUserManager.getPlayerObject(userID)).length == 0;
     },
-    // As what they are told of a home of their own goes by, one whose rent is over renting none.
-    getAsker: (userID: string): ChatAsker =>
+    // As what they are told of a home of their own goes by. roomID: the room they ask in.
+    getAsker: (userID: string, roomID: string): ChatAsker =>
     {
-        const {user, homeRent} = ServerUserManager.getSocketUserContext(userID) ?? {};
-        return {isGuest: user?.userType == UserTypeEnumMap.Guest,
-            homeRoomID: (homeRent != undefined && homeRent.rentEndTime > Date.now()) ? homeRent.roomID : ""};
+        const rents = getRentsUnderWay(userID);
+        return {isGuest: ServerUserManager.getSocketUserContext(userID)?.user.userType == UserTypeEnumMap.Guest,
+            numHomes: rents.length,
+            otherHomeRoomIDs: [...new Set(rents.map(rent => rent.roomID))].filter(other => other != roomID)};
     },
     // Their account's name; "" for a user who is no longer connected.
     getName: (userID: string): string =>
     {
         return ServerUserManager.getSocketUserContext(userID)?.user.userName ?? "";
     },
+}
+
+function getRentsUnderWay(userID: string): HomeRent[]
+{
+    const now = Date.now();
+    return (ServerUserManager.getSocketUserContext(userID)?.homeRents ?? []).filter(({rentEndTime}) => rentEndTime > now);
 }
 
 export default ChatVisitorUtil;

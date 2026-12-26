@@ -9,8 +9,10 @@ export default interface ProceduralSoundLayer
     decay: number; // Infinity holds it
     gain: number;
     // Its frequency as it starts and where it glides to (exponentially, over glide seconds), and the partials over it, as
-    // ratios to it, each with a gain and a decay of its own (the layer's if absent). A sine alone if none is given.
-    tone?: {frequency: [number, number], glide?: number, partials?: {ratio: number, gain: number, decay?: number}[]};
+    // ratios to it, each with a gain and a decay of its own (the layer's if absent). A sine alone if none is given. vibrato:
+    // a singer's, its pitch swinging either way by depth (a share of it), rate times a second.
+    tone?: {frequency: [number, number], glide?: number, partials?: {ratio: number, gain: number, decay?: number}[],
+        vibrato?: {rate: number, depth: number}};
     // White noise through a filter whose cutoff (or center, for a band) glides as a tone's frequency does. crackle: grains
     // a second, each a short burst, which the noise is made of in place of a steady hiss.
     noise?: {filter: "lowpass" | "bandpass" | "highpass", frequency: [number, number], glide?: number, q?: number,

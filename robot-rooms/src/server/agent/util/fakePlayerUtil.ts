@@ -167,7 +167,7 @@ async function enterAll(roomID: string): Promise<number>
         if (dbUser == undefined)
             continue;
         const ctx = new AgentUserContext(DBUserUtil.fromDBType(dbUser), dbUser.funnel ?? "",
-            DBUserUtil.getLoginCount(dbUser), dbUser.inventory ?? {}, dbUser.homeRent, "");
+            DBUserUtil.getLoginCount(dbUser), dbUser.inventory ?? {}, dbUser.homeRents ?? [], "");
         arriving.add(ctx.user.id);
         try
         {
