@@ -1,14 +1,16 @@
 import Room from "../../../shared/room/types/room";
 import RoomPrefs from "../../../shared/room/types/roomPrefs";
 import RoomPrefsUtil, { MAX_ROOM_PREFS_STEP } from "../../../shared/room/util/roomPrefsUtil";
+import { PrecipitationTypeEnumMap } from "../../../shared/room/types/precipitationType";
 import ColorUtil from "../../../shared/math/util/colorUtil";
 import { ATMOSPHERE_COLOR_PALETTE_NAME, LIGHT_COLOR_PALETTE_NAME } from "../../../shared/system/sharedConstants";
 import AgentUserContext from "../types/agentUserContext";
 import AgentRoomSettings from "../types/agentRoomSettings";
 import AgentRoomUtil from "./agentRoomUtil";
 
-// A setting: a color from a palette, or a level (a step of the room's prefs, told as 0 to 100).
-type Setting = {pref: keyof RoomPrefs, palette?: string};
+// A setting: a color from a palette, one of a few kinds (told by its name in their map, in lower case), or a level
+// (a step of the room's prefs, told as 0 to 100).
+type Setting = {pref: keyof RoomPrefs, palette?: string, kinds?: Record<string, number>};
 
 // The customize-room panel's sections and their settings, by the names it shows them under (the hub order and the
 // description are an admin's, and left out: look gives the description).
@@ -49,6 +51,16 @@ const SETTINGS: {[group: string]: {[setting: string]: Setting}} = {
         scale: {pref: "groundScaleStep"},
         softness: {pref: "groundSoftnessStep"},
     },
+    rain_snow: {
+        type: {pref: "precipitationType", kinds: PrecipitationTypeEnumMap},
+        color: {pref: "precipitationColorIndex", palette: ATMOSPHERE_COLOR_PALETTE_NAME},
+        size: {pref: "precipitationSizeStep"},
+        density: {pref: "precipitationDensityStep"},
+        fall_speed: {pref: "precipitationFallSpeedStep"},
+        wind_speed: {pref: "precipitationWindSpeedStep"},
+        wind_direction: {pref: "precipitationWindDirectionStep"},
+        turbulence: {pref: "precipitationTurbulenceStep"},
+    },
 };
 
 // How a room looks, as its owner sets it in the browser's customize-room panel, by the same names.
@@ -69,11 +81,22 @@ function describe(room: Room): AgentRoomSettings
     const settings: AgentRoomSettings = {texture_pack: room.texturePackPath};
     for (const [group, groupSettings] of Object.entries(SETTINGS))
     {
-        settings[group] = Object.fromEntries(Object.entries(groupSettings).map(([name, setting]) => [name,
-            setting.palette != undefined ? toHex(setting.palette, prefs[setting.pref])
-                : Math.round(prefs[setting.pref] * 100 / MAX_ROOM_PREFS_STEP)]));
+        settings[group] = Object.fromEntries(Object.entries(groupSettings).map(([name, setting]) =>
+            [name, tell(setting, prefs[setting.pref])]));
     }
+    // With nothing falling, the panel leaves out how it would fall, and so does this.
+    if (prefs.precipitationType == PrecipitationTypeEnumMap.None)
+        settings.rain_snow = {type: tell(SETTINGS.rain_snow.type, prefs.precipitationType)};
     return settings;
+}
+
+function tell(setting: Setting, value: number): string | number
+{
+    if (setting.palette != undefined)
+        return toHex(setting.palette, value);
+    if (setting.kinds != undefined)
+        return (Object.keys(setting.kinds).find(kind => setting.kinds![kind] == value) ?? "").toLowerCase();
+    return Math.round(value * 100 / MAX_ROOM_PREFS_STEP);
 }
 
 function toHex(palette: string, index: number): string

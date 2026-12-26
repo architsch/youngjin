@@ -7,7 +7,7 @@ A room is lit by three sources:
 - **Lamps**: installed on walls, floors and ceilings, stored as data, and delivered to shaders as a voxel light field. A rent kiosk is one more of them (see [below](#lamps)).
 - **Ambient light**.
 
-Everything else (light colors and strengths, fog, smoke, sky, clouds, ground) is the room's **atmosphere**, stored in `RoomPrefs`.
+Everything else (light colors and strengths, fog, smoke, sky, clouds, ground, rain or snow) is the room's **atmosphere**, stored in `RoomPrefs`.
 
 ## Why lamps are not three.js lights
 - three.js compiles the light count into every shader, so adding or removing a light would recompile every material.
@@ -34,7 +34,7 @@ Rebuild requests (a lamp changed, block work edited) are batched and handled onc
 - Agents see and set them by the customize-room panel's names (`AgentRoomSettingsUtil`), so a new setting needs its name there too.
 - **Light**: ambient color and strength; head-lamp color, power and range. A lamp has intensity and range. Range covers both reach and falloff, since they cannot sensibly vary independently. Ambient and head-lamp strengths run past normal lighting into deliberate overexposure.
 - **Light palette**: every entry is full brightness (hue and tint only), because strength is a separate setting.
-- **Fog**: color plus start and end distances. **Smoke**: strength, scale, speed, drift and rise. **Sky**: color. **Clouds**: color, opacity, scale, softness, speed. **Ground**: low and peak colors, scale, solidity, softness.
+- **Fog**: color plus start and end distances. **Smoke**: strength, scale, speed, drift and rise. **Sky**: color. **Clouds**: color, opacity, scale, softness, speed. **Ground**: low and peak colors, scale, solidity, softness. **Rain or snow**: see [precipitation.md](precipitation.md).
 - Fog, sky, cloud and ground colors all come from the "Atmosphere" palette: tin's colors, then the light colors unlike any of tin's (none that looks the same at a glance as one already offered).
 - Rooms and room files stored with the earlier "Fog" and "Scenery" palettes are converted as they are read (`AtmospherePaletteVersionMigration`): each color goes to the one that looks nearest by CIEDE2000, since plain RGB distance gives greys a hue. The ground's two colors stay distinct where they were, since their difference is all the relief it shows.
 - Unconfigured (missing) values decode to defaults.
@@ -71,7 +71,8 @@ Generation writes every setting explicitly (see [room_generation.md](../geometry
 - white ambient, head lamp at its default, and fog beyond the far plane;
 - a pastel blue sky with some white clouds, seen once the ceiling or a wall is broken open;
 - smoke on (invisible until the owner pulls the fog in);
-- ground as two near-blacks, because a room with no ground would float in a void.
+- ground as two near-blacks, because a room with no ground would float in a void;
+- no rain or snow (see [precipitation.md](precipitation.md#settings)).
 
 A room that stored no setting is read with `RoomPrefsUtil`'s defaults instead (a black sky, no clouds). They stay as they are, since a new default would repaint every such room: what new rooms start with is changed in `RoomGenerationUtil`.
 

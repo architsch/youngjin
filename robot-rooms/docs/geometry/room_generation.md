@@ -16,7 +16,7 @@ Single-player rooms are not generated. Each is authored by hand and shipped as a
 - A boundary wall several voxels thick (`GENERATED_WALL_THICKNESS`): deep enough to hide whoever arrives behind a door on it, and as wide as a texture tile.
 - **One texture of the default pack** on every surface, since how a room looks is its builders' to choose.
 - Exactly one object, the **entrance door**: on a boundary wall, pointing at the hubs, and hung after carving (see [room_entrance.md](room_entrance.md)). A room without one could not be left.
-- Neutral light under a blue sky with some clouds, no lamps and no restricted zones, each being a judgement about one room (see [lighting.md](../graphics/lighting.md#what-generated-rooms-come-with), [restricted_zone.md](../gameplay/restricted_zone.md)).
+- Neutral light under a blue sky with some clouds, no rain or snow, no lamps and no restricted zones, each being a judgement about one room (see [lighting.md](../graphics/lighting.md#what-generated-rooms-come-with), [restricted_zone.md](../gameplay/restricted_zone.md)).
 - No description, which is an admin's to write (see [my_room.md](../networking/my_room.md#room-settings)): nothing a generator knows tells what a room is for, so none is born a guest room, an apartment room or the Main Hub.
 - Nothing is drawn at random, so every generated room is the same room.
 

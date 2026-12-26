@@ -30,6 +30,7 @@ import "./graphics/particle/util/particleTriggerUtil"; // Side-effect: plays the
 import "./audio/util/audioTriggerUtil"; // Side-effect: plays the sounds gameplay and UI events call for
 import "./ui/util/signInPromptUtil"; // Side-effect: asks a guest to sign in as they gain a dollar
 import ParticleSystem from "./graphics/particle/particleSystem";
+import PrecipitationSystem from "./graphics/precipitation/precipitationSystem";
 import DollarBillGameObject from "./object/types/gameObject/dollarBillGameObject";
 import PlayerGameObject from "./object/types/gameObject/playerGameObject";
 import RoomTexturePackChangedSignal from "../shared/room/types/roomTexturePackChangedSignal";
@@ -294,6 +295,7 @@ async function loadRoom(roomRuntimeMemory: RoomRuntimeMemory)
     // Only a multiplayer room has bills.
     if (currentRoom.roomType != RoomTypeEnumMap.SinglePlayer)
         await DollarBillGameObject.preload();
+    PrecipitationSystem.load(currentRoom.id);
     // Before the first frame, so the room isn't lit like the previous one.
     RoomLightingUtil.applyRoomLighting(currentRoom.prefs);
     PhysicsManager.load(roomRuntimeMemory);
@@ -312,6 +314,7 @@ async function unloadCurrentRoom()
     await ClientObjectManager.unload();
     // After the objects have released their sprites, emitters and sounds.
     ParticleSystem.unload();
+    PrecipitationSystem.unload();
     AudioManager.unload();
     PhysicsManager.unload(currentRoom.id);
     GraphicsManager.stopLoop();
@@ -335,6 +338,7 @@ function update(frameTime: number)
     DollarBillGameObject.updateFlying(deltaTime);
     PlayerGameObject.updateWalkingIn(deltaTime);
     ParticleSystem.update(deltaTime);
+    PrecipitationSystem.update(deltaTime);
     GraphicsManager.update();
     AudioManager.update();
     SinglePlayerManager.update(deltaTime);

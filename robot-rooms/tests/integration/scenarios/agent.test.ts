@@ -1474,10 +1474,11 @@ describe("AI agents", () => {
 
             const seen = AgentRoomSettingsUtil.look(agent) as any;
             expect(Object.keys(seen).sort()).toEqual(["note", "settings"]);
-            expect(Object.keys(seen.settings).sort()).toEqual(["ambient_light", "fog", "ground", "head_light", "sky",
-                "smoke", "texture_pack"]);
+            expect(Object.keys(seen.settings).sort()).toEqual(["ambient_light", "fog", "ground", "head_light", "rain_snow",
+                "sky", "smoke", "texture_pack"]);
             expect(seen.settings.texture_pack).toBe(roomOf(agent).texturePackPath);
             expect(seen.settings.fog).toEqual({color: "#000000", near: 100, far: 100});
+            expect(seen.settings.rain_snow).toEqual({type: "none"});
         });
     });
 

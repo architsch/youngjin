@@ -124,6 +124,7 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `instanced-mesh-capacity.test.ts` | the generated mesh capacity table matching current code, and a full room fitting it |
 | `lighting.test.ts` | light propagation a block at a time: occlusion, falloff, direction, accumulation, lamps moved and taken away, the map updated in part |
 | `particle.test.ts` | particles without a GPU: the ring allocator, parameter rows, effect definitions, the events that trigger effects |
+| `precipitation.test.ts` | rain and snow without a GPU: what stops them as they fall (see [precipitation.md](../../graphics/precipitation.md#what-stops-it-precipitationcovermap)) |
 | `audio.test.ts` | sound (see [audio.md](../../audio/audio.md)) without a browser: the bundle builder, the game's own sounds, positioned sounds, voices, the manager |
 | `audio-trigger.test.ts` | which event sounds as what (see [audio.md](../../audio/audio.md#what-sounds)) |
 | `pet-voice.test.ts` | a pet's voice (see [audio.md](../../audio/audio.md)), with the audio stood in for |

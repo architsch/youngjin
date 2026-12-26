@@ -11,6 +11,7 @@ import type AddObjectSignal from "../../object/types/addObjectSignal";
 import type Room from "../../room/types/room";
 import PhysicsObject from "../types/physicsObject";
 import PhysicsRoom from "../types/physicsRoom";
+import { PhysicsForceStream } from "../types/physicsForceStream";
 import PhysicsColliderStateUtil from "./physicsColliderStateUtil";
 
 // In front of an emitter's face by more than its stored position can be off by (see ObjectTransform).
@@ -137,6 +138,27 @@ const PhysicsForceUtil =
             }
         }
         return strongest;
+    },
+    // Every stream in the room that pushes, as it leaves its face: for what only draws a stream's effect on
+    // something (see PrecipitationStreamUtil).
+    getStreams: (physicsRoom: PhysicsRoom): PhysicsForceStream[] =>
+    {
+        const streams: PhysicsForceStream[] = [];
+        for (const emitter of getEmitters(physicsRoom))
+        {
+            const {pos, dir, scale} = emitter.transform;
+            const {normal, right, up} = Geometry3DUtil.getAxisFacingBasis(dir);
+            const force = ObjectTypeConfigMap.getConfigByIndex(emitter.objectTypeIndex).force!;
+            const acceleration = force.getAcceleration(emitter.metadata, normal);
+            if (acceleration <= 0)
+                continue;
+            const range = force.getRange(emitter.metadata);
+            const size = ObjectScaleUtil.getObjectSize(emitter.objectTypeIndex, scale);
+            const reach = Math.min(range, VoxelQueryUtil.getDistanceToOccupiedBlock(physicsRoom.room.voxelGrid.voxels,
+                Vector3DUtil.add(pos, Vector3DUtil.scale(normal, FACE_CLEARANCE)), normal, range));
+            streams.push({face: pos, normal, right, up, width: size.x, height: size.y, acceleration, range, reach});
+        }
+        return streams;
     },
 }
 

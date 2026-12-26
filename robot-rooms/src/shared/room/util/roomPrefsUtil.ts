@@ -1,4 +1,6 @@
 import RoomPrefs from "../types/roomPrefs";
+import { PrecipitationTypeEnumMap } from "../types/precipitationType";
+import { PrecipitationScale } from "../types/precipitationScale";
 import StringUtil from "../../math/util/stringUtil";
 import NumUtil from "../../math/util/numUtil";
 import ColorUtil from "../../math/util/colorUtil";
@@ -51,6 +53,25 @@ export const MAX_GROUND_SOLIDITY = 6;
 export const MIN_GROUND_SOFTNESS = 0.006;
 export const MAX_GROUND_SOFTNESS = 0.30;
 
+const MAX_PRECIPITATION_TYPE = Math.max(...Object.values(PrecipitationTypeEnumMap));
+
+// Rain and snow share their settings' steps, each read on a scale of its own, so that the same steps are an
+// ordinary rain or an ordinary snow.
+const PRECIPITATION_SCALE_BY_TYPE: {[precipitationType: number]: PrecipitationScale} = {
+    [PrecipitationTypeEnumMap.Rain]: {minSize: 0.003, maxSize: 0.03, minFallSpeed: 4, maxFallSpeed: 24,
+        maxWindSpeed: 14, maxTurbulence: 4},
+    [PrecipitationTypeEnumMap.Snow]: {minSize: 0.01, maxSize: 0.08, minFallSpeed: 0.4, maxFallSpeed: 4,
+        maxWindSpeed: 1.8, maxTurbulence: 1.2},
+};
+
+// Drops or flakes in a cubic world unit of open air.
+export const MIN_PRECIPITATION_DENSITY = 0.03;
+export const MAX_PRECIPITATION_DENSITY = 3;
+
+// How far across the ground the wind carries a drop for each unit it falls, at most: a stronger wind slants the
+// fall no further (see getPrecipitationWind), since what falls is only made over the room and a margin round it.
+export const MAX_PRECIPITATION_SLANT = 1.5;
+
 // Defaults for missing characters: an unconfigured room (empty string) looks as rooms did before prefs
 // existed (white ambient, ordinary head light, no fog). Shorter strings also decode safely.
 const DEFAULT_AMBIENT_COLOR_INDEX = 0; // white, the first entry in the "Light" palette
@@ -89,6 +110,16 @@ const DEFAULT_FOG_SMOKE_SCALE_STEP = 56;
 const DEFAULT_FOG_SMOKE_SPEED_STEP = 26;
 const DEFAULT_FOG_SMOKE_DRIFT_STEP = 12;
 const DEFAULT_FOG_SMOKE_RISE_STEP = 58;
+// Nothing falls until a room chooses rain or snow. Whichever it chooses then comes white and moderate, slanted by a
+// light, slightly wavering wind.
+const DEFAULT_PRECIPITATION_TYPE = PrecipitationTypeEnumMap.None;
+const DEFAULT_PRECIPITATION_COLOR_INDEX = 3; // white
+const DEFAULT_PRECIPITATION_SIZE_STEP = 46;
+const DEFAULT_PRECIPITATION_DENSITY_STEP = 71;
+const DEFAULT_PRECIPITATION_FALL_SPEED_STEP = 46;
+const DEFAULT_PRECIPITATION_WIND_SPEED_STEP = 20;
+const DEFAULT_PRECIPITATION_WIND_DIRECTION_STEP = 12;
+const DEFAULT_PRECIPITATION_TURBULENCE_STEP = 30;
 // Mid-range, so a hub can be promoted as well as demoted relative to the ones generation opens.
 const DEFAULT_INITIAL_JOIN_PRIORITY = 5;
 
@@ -128,6 +159,14 @@ const GROUND_SOFTNESS_CHAR_INDEX = 21;
 const HEAD_LIGHT_RANGE_CHAR_INDEX = 22;
 const SKY_COLOR_CHAR_INDEX = 23;
 const INITIAL_JOIN_PRIORITY_CHAR_INDEX = 24;
+const PRECIPITATION_TYPE_CHAR_INDEX = 25;
+const PRECIPITATION_COLOR_CHAR_INDEX = 26;
+const PRECIPITATION_SIZE_CHAR_INDEX = 27;
+const PRECIPITATION_DENSITY_CHAR_INDEX = 28;
+const PRECIPITATION_FALL_SPEED_CHAR_INDEX = 29;
+const PRECIPITATION_WIND_SPEED_CHAR_INDEX = 30;
+const PRECIPITATION_WIND_DIRECTION_CHAR_INDEX = 31;
+const PRECIPITATION_TURBULENCE_CHAR_INDEX = 32;
 
 // Encodes and decodes RoomPrefs. Decoding is total and establishes all invariants (indices in palettes,
 // steps in range, a valid fog span); the server stores only canonicalized strings.
@@ -181,6 +220,23 @@ const RoomPrefsUtil =
                 DEFAULT_FOG_SMOKE_DRIFT_STEP),
             fogSmokeRiseStep: readStep(prefs, FOG_SMOKE_RISE_CHAR_INDEX,
                 DEFAULT_FOG_SMOKE_RISE_STEP),
+            precipitationType: NumUtil.clampInRange(
+                readStep(prefs, PRECIPITATION_TYPE_CHAR_INDEX, DEFAULT_PRECIPITATION_TYPE),
+                0, MAX_PRECIPITATION_TYPE),
+            precipitationColorIndex: readPaletteIndex(prefs, PRECIPITATION_COLOR_CHAR_INDEX,
+                ATMOSPHERE_COLOR_PALETTE_NAME, DEFAULT_PRECIPITATION_COLOR_INDEX),
+            precipitationSizeStep: readStep(prefs, PRECIPITATION_SIZE_CHAR_INDEX,
+                DEFAULT_PRECIPITATION_SIZE_STEP),
+            precipitationDensityStep: readStep(prefs, PRECIPITATION_DENSITY_CHAR_INDEX,
+                DEFAULT_PRECIPITATION_DENSITY_STEP),
+            precipitationFallSpeedStep: readStep(prefs, PRECIPITATION_FALL_SPEED_CHAR_INDEX,
+                DEFAULT_PRECIPITATION_FALL_SPEED_STEP),
+            precipitationWindSpeedStep: readStep(prefs, PRECIPITATION_WIND_SPEED_CHAR_INDEX,
+                DEFAULT_PRECIPITATION_WIND_SPEED_STEP),
+            precipitationWindDirectionStep: readStep(prefs, PRECIPITATION_WIND_DIRECTION_CHAR_INDEX,
+                DEFAULT_PRECIPITATION_WIND_DIRECTION_STEP),
+            precipitationTurbulenceStep: readStep(prefs, PRECIPITATION_TURBULENCE_CHAR_INDEX,
+                DEFAULT_PRECIPITATION_TURBULENCE_STEP),
             initialJoinPriority: NumUtil.clampInRange(
                 readStep(prefs, INITIAL_JOIN_PRIORITY_CHAR_INDEX, DEFAULT_INITIAL_JOIN_PRIORITY),
                 0, MAX_ROOM_INITIAL_JOIN_PRIORITY),
@@ -220,6 +276,16 @@ const RoomPrefsUtil =
         chars[FOG_SMOKE_RISE_CHAR_INDEX] = writeStep(prefs.fogSmokeRiseStep);
         chars[INITIAL_JOIN_PRIORITY_CHAR_INDEX] = StringUtil.convertRawNumberToVisibleASCII(
             clampToWholeStep(prefs.initialJoinPriority, MAX_ROOM_INITIAL_JOIN_PRIORITY));
+        chars[PRECIPITATION_TYPE_CHAR_INDEX] = StringUtil.convertRawNumberToVisibleASCII(
+            clampToWholeStep(prefs.precipitationType, MAX_PRECIPITATION_TYPE));
+        chars[PRECIPITATION_COLOR_CHAR_INDEX] = writePaletteIndex(prefs.precipitationColorIndex,
+            ATMOSPHERE_COLOR_PALETTE_NAME);
+        chars[PRECIPITATION_SIZE_CHAR_INDEX] = writeStep(prefs.precipitationSizeStep);
+        chars[PRECIPITATION_DENSITY_CHAR_INDEX] = writeStep(prefs.precipitationDensityStep);
+        chars[PRECIPITATION_FALL_SPEED_CHAR_INDEX] = writeStep(prefs.precipitationFallSpeedStep);
+        chars[PRECIPITATION_WIND_SPEED_CHAR_INDEX] = writeStep(prefs.precipitationWindSpeedStep);
+        chars[PRECIPITATION_WIND_DIRECTION_CHAR_INDEX] = writeStep(prefs.precipitationWindDirectionStep);
+        chars[PRECIPITATION_TURBULENCE_CHAR_INDEX] = writeStep(prefs.precipitationTurbulenceStep);
         return chars.join("");
     },
     // The settings of a room that has stored none, written out. What a new room starts with is RoomGenerationUtil's to say.
@@ -315,6 +381,50 @@ const RoomPrefsUtil =
             z: Math.sin(bearing) * acrossTheGround,
         };
     },
+    // Geometric (judged in ratios), on the scale of what falls.
+    getPrecipitationSize: (prefs: RoomPrefs): number =>
+    {
+        const scale = getPrecipitationScale(prefs);
+        const t = NumUtil.normalizeInRange(prefs.precipitationSizeStep, 0, MAX_ROOM_PREFS_STEP);
+        return scale.minSize * Math.pow(scale.maxSize / scale.minSize, t);
+    },
+    // Geometric; never zero (nothing falling is a type, not a density).
+    getPrecipitationDensity: (prefs: RoomPrefs): number =>
+    {
+        const t = NumUtil.normalizeInRange(prefs.precipitationDensityStep, 0, MAX_ROOM_PREFS_STEP);
+        return MIN_PRECIPITATION_DENSITY * Math.pow(MAX_PRECIPITATION_DENSITY / MIN_PRECIPITATION_DENSITY, t);
+    },
+    // The speed drops or flakes fall at on average. Geometric, on the scale of what falls.
+    getPrecipitationFallSpeed: (prefs: RoomPrefs): number =>
+    {
+        const scale = getPrecipitationScale(prefs);
+        const t = NumUtil.normalizeInRange(prefs.precipitationFallSpeedStep, 0, MAX_ROOM_PREFS_STEP);
+        return scale.minFallSpeed * Math.pow(scale.maxFallSpeed / scale.minFallSpeed, t);
+    },
+    // The velocity the wind gives what falls, across the ground: its speed (squared, so that light winds are finely
+    // divided, down to none) along its bearing, held to the steepest slant at the room's fall speed.
+    getPrecipitationWind: (prefs: RoomPrefs): Vec3 =>
+    {
+        const t = NumUtil.normalizeInRange(prefs.precipitationWindSpeedStep, 0, MAX_ROOM_PREFS_STEP);
+        const speed = Math.min(getPrecipitationScale(prefs).maxWindSpeed * t * t,
+            MAX_PRECIPITATION_SLANT * RoomPrefsUtil.getPrecipitationFallSpeed(prefs));
+        const bearing = NumUtil.normalizeInRange(prefs.precipitationWindDirectionStep, 0, MAX_ROOM_PREFS_STEP) *
+            2 * Math.PI;
+        return {x: Math.cos(bearing) * speed, y: 0, z: Math.sin(bearing) * speed};
+    },
+    // How far the speed across the ground strays from the wind's, either way. Linear; 0 is a steady wind.
+    getPrecipitationTurbulence: (prefs: RoomPrefs): number =>
+    {
+        return getPrecipitationScale(prefs).maxTurbulence *
+            NumUtil.normalizeInRange(prefs.precipitationTurbulenceStep, 0, MAX_ROOM_PREFS_STEP);
+    },
+}
+
+// Where nothing falls, the settings read as rain's.
+function getPrecipitationScale(prefs: RoomPrefs): PrecipitationScale
+{
+    return PRECIPITATION_SCALE_BY_TYPE[prefs.precipitationType]
+        ?? PRECIPITATION_SCALE_BY_TYPE[PrecipitationTypeEnumMap.Rain];
 }
 
 function stepToFogDistance(step: number): number

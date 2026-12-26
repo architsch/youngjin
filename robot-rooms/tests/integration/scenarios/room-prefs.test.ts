@@ -4,6 +4,7 @@ import fc from "fast-check";
 import RoomPrefsUtil, { MAX_ROOM_INITIAL_JOIN_PRIORITY, MAX_ROOM_PREFS_STEP }
     from "../../../src/shared/room/util/roomPrefsUtil";
 import RoomPrefs from "../../../src/shared/room/types/roomPrefs";
+import { PrecipitationTypeEnumMap } from "../../../src/shared/room/types/precipitationType";
 import ColorUtil from "../../../src/shared/math/util/colorUtil";
 import StringUtil from "../../../src/shared/math/util/stringUtil";
 import { ColorPaletteMap } from "../../../src/shared/math/maps/colorPaletteMap";
@@ -58,6 +59,15 @@ function arbitraryPrefs(): fc.Arbitrary<RoomPrefs>
         fogSmokeSpeedStep: steps,
         fogSmokeDriftStep: steps,
         fogSmokeRiseStep: steps,
+        precipitationType: fc.constantFrom(...Object.values(PrecipitationTypeEnumMap)),
+        precipitationColorIndex: fc.integer({min: 0,
+            max: ColorUtil.getPaletteSize(ATMOSPHERE_COLOR_PALETTE_NAME) - 1}),
+        precipitationSizeStep: steps,
+        precipitationDensityStep: steps,
+        precipitationFallSpeedStep: steps,
+        precipitationWindSpeedStep: steps,
+        precipitationWindDirectionStep: steps,
+        precipitationTurbulenceStep: steps,
         initialJoinPriority: fc.integer({min: 0, max: MAX_ROOM_INITIAL_JOIN_PRIORITY}),
     });
 }
@@ -213,5 +223,17 @@ describe("a hub's place in the order visitors fill hubs in", () => {
             .substring(0, PRE_JOIN_PRIORITY_PREFS_LENGTH);
         expect(RoomPrefsUtil.decode(stored).initialJoinPriority)
             .toBe(RoomPrefsUtil.decode("").initialJoinPriority);
+    });
+});
+
+// String length before a room could have rain or snow (through a hub's place in the order).
+const PRE_PRECIPITATION_PREFS_LENGTH = 25;
+
+describe("a room's rain or snow", () => {
+    it("has nothing fall in a room stored before anything could", () => {
+        // Every room predates the setting: read any other way, it would start to rain or snow in all of them.
+        const stored = RoomPrefsUtil.encode({...defaultPrefs, precipitationType: PrecipitationTypeEnumMap.Snow})
+            .substring(0, PRE_PRECIPITATION_PREFS_LENGTH);
+        expect(RoomPrefsUtil.decode(stored).precipitationType).toBe(PrecipitationTypeEnumMap.None);
     });
 });

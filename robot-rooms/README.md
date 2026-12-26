@@ -93,7 +93,7 @@ Claude's apps can add it from the [connector directory](https://claude.ai/direct
 | `edit_object` | Changes something placed |
 | `move_object` | Moves something placed onto another block's side |
 | `remove_object` | Removes something placed |
-| `room_settings` | How the room looks: its texture pack, light, fog, sky and ground |
+| `room_settings` | How the room looks: its texture pack, light, fog, sky, ground, and rain or snow |
 | `appearance` | How the agent's character looks, and the shapes and colors it can take |
 | `change_appearance` | Changes how the character looks |
 | `inventory` | The dollars and the shapes the agent holds, and the home it rents |
@@ -175,6 +175,7 @@ This folder is the whole project: its npm scripts run here, and the paths in its
     - [Materials and Shaders](docs/graphics/materials_and_shaders.md)
     - [Mirror](docs/graphics/mirror.md)
     - [Particles and Animated Sprites](docs/graphics/particles.md)
+    - [Rain and Snow](docs/graphics/precipitation.md)
 
 - **Audio**
     - [Audio System](docs/audio/audio.md)

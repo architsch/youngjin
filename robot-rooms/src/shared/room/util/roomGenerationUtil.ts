@@ -8,6 +8,7 @@ import VoxelQuadsRuntimeMemory from "../../voxel/types/voxelQuadsRuntimeMemory";
 import Room from "../types/room";
 import RoomPalette from "../types/roomPalette";
 import RoomPrefs from "../types/roomPrefs";
+import { PrecipitationTypeEnumMap } from "../types/precipitationType";
 import { RoomType } from "../types/roomType";
 import RoomVolume from "../types/roomVolume";
 import RoomPrefsUtil from "./roomPrefsUtil";
@@ -20,6 +21,8 @@ const PALETTE = new RoomPalette(0, 0, 0, 0);
 // older one keeps the sky it has.
 const NEW_ROOM_SKY_COLOR_INDEX = 54; // "#c2e0ff", in the "Atmosphere" palette
 const NEW_ROOM_CLOUD_OPACITY_STEP = 90;
+// Weather is a choice about one room, so that sky lets nothing fall until someone has it rain or snow.
+const NEW_ROOM_PRECIPITATION_TYPE = PrecipitationTypeEnumMap.None;
 
 // Every room a server makes is born here, empty, for whoever uses it to build in (see
 // @docs/geometry/room_generation.md): so every room-level parameter must be decided here.
@@ -54,7 +57,7 @@ const RoomGenerationUtil =
     getPrefs: (): RoomPrefs =>
     {
         return {...RoomPrefsUtil.decode(""), skyColorIndex: NEW_ROOM_SKY_COLOR_INDEX,
-            cloudOpacityStep: NEW_ROOM_CLOUD_OPACITY_STEP};
+            cloudOpacityStep: NEW_ROOM_CLOUD_OPACITY_STEP, precipitationType: NEW_ROOM_PRECIPITATION_TYPE};
     },
     // The open space of each of a generated room's storeys, the lower first.
     getStoreys,

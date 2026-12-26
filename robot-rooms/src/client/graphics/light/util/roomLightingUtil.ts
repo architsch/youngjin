@@ -1,5 +1,6 @@
 import App from "../../../app";
 import GraphicsManager from "../../graphicsManager";
+import PrecipitationSystem from "../../precipitation/precipitationSystem";
 import RoomAPIClient from "../../../networking/client/roomAPIClient";
 import RoomPrefs from "../../../../shared/room/types/roomPrefs";
 import RoomPrefsUtil from "../../../../shared/room/util/roomPrefsUtil";
@@ -59,7 +60,9 @@ function applyToScene(prefs: string)
     const room = App.getCurrentRoom();
     if (room)
         room.prefs = prefs;
-    GraphicsManager.setRoomLightingPrefs(RoomPrefsUtil.decode(prefs));
+    const decodedPrefs = RoomPrefsUtil.decode(prefs);
+    GraphicsManager.setRoomLightingPrefs(decodedPrefs);
+    PrecipitationSystem.setRoomPrefs(decodedPrefs);
 }
 
 // Takes the setting as an argument (not read from the room) so a room change can't redirect a

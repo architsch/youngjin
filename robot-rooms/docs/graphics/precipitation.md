@@ -1,0 +1,40 @@
+# Rain and Snow
+
+Reference: @src/client/graphics/precipitation/precipitationSystem.ts , @src/client/graphics/shaders/precipitationShader.ts , @src/client/graphics/precipitation/util/precipitationCoverUtil.ts , @src/client/graphics/precipitation/maps/precipitationCoverMap.ts , @src/client/graphics/precipitation/util/precipitationStreamUtil.ts , @src/shared/room/util/roomPrefsUtil.ts , @src/client/ui/components/panel/precipitationPanel.tsx
+
+`PrecipitationSystem` draws the rain or snow a room is set to have: drops or flakes that fall from above the ceiling, over the room and a margin round it, and stop at the first solid thing. It is only a visual: nothing in gameplay reads it.
+
+## Settings
+- Part of the room's atmosphere in `RoomPrefs` (see [lighting.md](lighting.md#atmosphere-settings-roomprefs)): what falls (`PrecipitationType`: nothing, rain or snow), its color, and steps for size, density, fall speed, wind speed, wind direction and turbulence.
+- Rain and snow read the same steps on scales of their own (`RoomPrefsUtil`), so one set of steps is an ordinary rain or an ordinary snow.
+- The customize-room panel's Rain/Snow section shows the type alone while nothing falls.
+- **What generated rooms come with**: nothing falling, whether from `RoomGenerationUtil`, `ProceduralRoomUtil` or a shipped room file. Weather is a judgement about one room, and shows only where its ceiling or a wall has been opened.
+
+## One point a drop, stateless on the GPU
+- All of it is one `THREE.Points`, so one draw call. The vertex stage works out from the clock alone where each point is, so the CPU writes nothing per drop.
+- A point keeps three random numbers for good: when in the cycle it starts, how fast it falls, how its look differs. Where it falls is drawn anew each cycle.
+- Every path is a straight line, all slanted alike by the room's wind. A point falls along its path to the first solid thing on it, and for a moment after is what it left there, flat on the face it met: a ring for a drop, a melting patch for a flake.
+- A streak, a flake and what lands are shapes the fragment stage draws inside the point's square, which the vertex stage sizes in pixels, never larger than the GPU's largest point.
+- The density is how many points are drawn; fewer are while adaptive resolution is at its floor (see [frame_rate.md](frame_rate.md)).
+- It is built the first time a room has anything fall, its shader compiled before it shows, so a room without weather costs nothing.
+
+## What stops it (`PrecipitationCoverMap`)
+- A float texture over the room and its margin holds, for the path through each texel, the first face it meets among the room's blocks and the boxes of its objects, cast on the CPU along the slant (`PrecipitationCoverUtil`).
+- The shader tells each point's own path from its texel's face: the top of something is a height, and a side standing in the wind is a plane, crossed at that path's own height, with what lies over and under the face's edges.
+- It is cast anew when the room's shape or the slant changes (`roomShapeChangedObservable`). An object that moves is stamped again by itself, and only its rows are uploaded.
+- An object counts by its collision box, where its type draws something (as for lines of sight, see [physics.md](../geometry/physics.md)), not by its mesh.
+
+## Wind
+- **The room's wind** slants every path, no further than a steepest slant, since points are made only over the room and its margin.
+- **Turbulence** sways a drop off its path: gusts that sweep across the room, and a flutter of its own.
+- **Streams** (fans, see [physics.md](../geometry/physics.md)) are listed by `PhysicsForceUtil` and handed to the shader as uniforms. A drop whose straight path crosses one is carried along it, ever slower toward the end of its range, or, where it blows upward, outward past its rim. One that blows downward changes nothing.
+- A drop carried off its path lands where the path it has reached does, and is not drawn where that leaves it under cover.
+- With no turbulence and no stream, the shader skips all of this.
+
+## Traps
+- A point is clipped whole once its middle leaves the view, so what has landed vanishes at the screen's edge before all of it is out.
+- A point has one depth, so what has landed is drawn nearer the camera than the face it lies on, which would cut it otherwise.
+- It is translucent and never sorted, and drawn after the blended particles. Fog thins it instead of coloring it.
+- A mirror draws it too, sized for the mirror's own picture (see [mirror.md](mirror.md)).
+- The cover is one face a texel, so a drop may show, or stop, a fraction of a block from an edge.
+- The cover is cast again whole for every change to the room's shape, which is fast enough for an edit but not for something that changed blocks every frame.

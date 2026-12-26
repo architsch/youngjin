@@ -14,7 +14,7 @@ The page plays and draws its room in one loop, which starts once a room is loade
 
 ## Adaptive resolution
 - `GraphicsManager` lowers the drawing buffer's resolution when frames come slowly and raises it again, slowly, when they come fast, steered by the smoothed frame time within a band so it settles instead of oscillating.
-- It stays between the device's pixel ratio, capped, and a floor. At the floor it has nothing left to give, and other costs yield instead (particle density).
+- It stays between the device's pixel ratio, capped, and a floor. At the floor it has nothing left to give, and other costs yield instead (particle density, how much rain or snow is drawn).
 - Frames long enough to be a pause (a hidden page, a room load, a restored context) say nothing of what drawing costs, and are not measured.
 - An agent's camera page holds full resolution: its frames are pictures.
 

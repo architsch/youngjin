@@ -14,6 +14,8 @@ import InstancedMirrorMaterialParams from "../../../shared/graphics/material/typ
 import LightBlockMapMaterialUtil from "../light/util/lightBlockMapMaterialUtil";
 import ParticleMaterialUtil from "../particle/util/particleMaterialUtil";
 import installParticleShader from "../shaders/particleShader";
+import PrecipitationMaterialUtil from "../precipitation/util/precipitationMaterialUtil";
+import installPrecipitationShader from "../shaders/precipitationShader";
 import AtmosphereMaterialUtil from "../util/atmosphereMaterialUtil";
 import INSTANCE_COLOR_FRAGMENT_GLSL from "../shaders/instanceColorGLSL";
 import installInstancedTexturePackShader, { getUVScales }
@@ -72,6 +74,17 @@ export const MaterialConstructorMap: { [materialType: string]:
         return (p.renderState === "solid")
             ? AtmosphereMaterialUtil.addFogNoise(LightBlockMapMaterialUtil.addSampling(material))
             : AtmosphereMaterialUtil.addFogNoise(material);
+    },
+    // Neither: it takes the lamps' hue and thins out in the fog by its own shader (see precipitationShader).
+    "Precipitation": async (params: MaterialParams) =>
+    {
+        const material = new THREE.PointsMaterial({ sizeAttenuation: false, transparent: true, depthWrite: false });
+        material.onBeforeCompile = (shader) =>
+        {
+            PrecipitationMaterialUtil.bindUniforms(shader);
+            installPrecipitationShader(shader);
+        };
+        return material;
     },
     "Sprite": async (params: MaterialParams) =>
     {

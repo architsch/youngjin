@@ -14,6 +14,7 @@ const OVER_ROOM_RENDER_ORDER = 9000;
 
 const loadedMeshes: { [meshId: string]: THREE.Mesh } = {};
 const loadedLineSegments: { [id: string]: THREE.LineSegments } = {};
+const loadedPoints: { [id: string]: THREE.Points } = {};
 const instanceIdPools: { [meshId: string]: Pool<number> } = {};
 const ongoingInstancedMeshLoads: { [meshId: string]: Promise<THREE.InstancedMesh> } = {};
 // So pool exhaustion is logged once per mesh, not every frame callers retry.
@@ -131,6 +132,26 @@ const MeshFactory =
         loadedMeshes[meshId] = newMesh;
         return newMesh;
     },
+    // Points whose places are worked out in their shader from the three numbers each is given here (see
+    // PrecipitationSystem), so they are never frustum-culled or raycast: none is where its numbers say.
+    loadPoints: async (id: string, materialParams: MaterialParams, numbers: THREE.BufferAttribute)
+        : Promise<THREE.Points> =>
+    {
+        const loaded = loadedPoints[id];
+        if (loaded != undefined)
+            return loaded;
+
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute("position", numbers);
+        const points = new THREE.Points(geometry, await MaterialFactory.load(materialParams));
+        points.name = id;
+        points.frustumCulled = false;
+        points.raycast = () => {};
+        points.layers.enable(MIRRORED_LAYER);
+        GraphicsManager.addObjectToSceneIfNotAlreadyAdded(points);
+        loadedPoints[id] = points;
+        return points;
+    },
     // The two below make a mesh for a scene other than the game's (see RoomPreviewUtil). It is never registered, so
     // nothing reuses or raycasts it, and its geometry is its own: its caller places it and disposes of that.
 
@@ -208,6 +229,13 @@ const MeshFactory =
             lineSegmentIds.push(id);
         for (const id of lineSegmentIds)
             MeshFactory.unloadLineSegments(id);
+
+        for (const id of Object.keys(loadedPoints))
+        {
+            loadedPoints[id].geometry.dispose();
+            loadedPoints[id].removeFromParent();
+            delete loadedPoints[id];
+        }
     },
     unload: (meshId: string): void =>
     {

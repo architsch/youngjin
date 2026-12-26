@@ -11,6 +11,7 @@ import FogPanel from "./fogPanel";
 import SmokePanel from "./smokePanel";
 import SkyPanel from "./skyPanel";
 import GroundPanel from "./groundPanel";
+import PrecipitationPanel from "./precipitationPanel";
 import InitialJoinPriorityPanel from "./initialJoinPriorityPanel";
 import RoomDescPanel from "./roomDescPanel";
 import RoomFilePanel from "./roomFilePanel";
@@ -22,6 +23,7 @@ import FogSection, { FOG_BUTTON_ID } from "./section/fogSection";
 import SmokeSection, { SMOKE_BUTTON_ID } from "./section/smokeSection";
 import SkySection, { SKY_BUTTON_ID } from "./section/skySection";
 import GroundSection, { GROUND_BUTTON_ID } from "./section/groundSection";
+import PrecipitationSection, { PRECIPITATION_BUTTON_ID } from "./section/precipitationSection";
 import InitialJoinPrioritySection, { INITIAL_JOIN_PRIORITY_BUTTON_ID } from "./section/initialJoinPrioritySection";
 import RoomDescSection, { ROOM_DESC_BUTTON_ID } from "./section/roomDescSection";
 import RoomFileSection, { ROOM_FILE_BUTTON_ID } from "./section/roomFileSection";
@@ -90,6 +92,9 @@ export default function CustomizeRoomPanel({ onClose }: Props)
             <div className={DIVIDER_CLASS_NAMES}/>
             <GroundSection open={openButtonId == GROUND_BUTTON_ID}
                 onToggle={() => toggleSubPanel(GROUND_BUTTON_ID)}/>
+            <div className={DIVIDER_CLASS_NAMES}/>
+            <PrecipitationSection open={openButtonId == PRECIPITATION_BUTTON_ID}
+                onToggle={() => toggleSubPanel(PRECIPITATION_BUTTON_ID)}/>
         </ScrollPanel>
         {/* Outside the row, so dragging a sub-panel doesn't also scroll the row (see ScrollPanel). */}
         {isAdmin && openButtonId == ROOM_FILE_BUTTON_ID &&
@@ -110,6 +115,8 @@ export default function CustomizeRoomPanel({ onClose }: Props)
             <SkyPanel anchorElementId={SKY_BUTTON_ID} onClose={closeSubPanel}/>}
         {openButtonId == GROUND_BUTTON_ID &&
             <GroundPanel anchorElementId={GROUND_BUTTON_ID} onClose={closeSubPanel}/>}
+        {openButtonId == PRECIPITATION_BUTTON_ID &&
+            <PrecipitationPanel anchorElementId={PRECIPITATION_BUTTON_ID} onClose={closeSubPanel}/>}
         {isHub && openButtonId == INITIAL_JOIN_PRIORITY_BUTTON_ID &&
             <InitialJoinPriorityPanel anchorElementId={INITIAL_JOIN_PRIORITY_BUTTON_ID} onClose={closeSubPanel}/>}
         {isDescribable && openButtonId == ROOM_DESC_BUTTON_ID &&

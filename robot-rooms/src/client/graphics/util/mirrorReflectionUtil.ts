@@ -176,7 +176,8 @@ function getReflectedMeshes(scene: THREE.Scene, glassMesh: THREE.InstancedMesh):
 {
     const meshes: THREE.Object3D[] = [];
     scene.traverse(object => {
-        if ((object as THREE.Mesh).isMesh && object != glassMesh && object.layers.test(reflectionCamera.layers))
+        if (((object as THREE.Mesh).isMesh || (object as THREE.Points).isPoints) && object != glassMesh
+            && object.layers.test(reflectionCamera.layers))
             meshes.push(object);
     });
     return meshes;
