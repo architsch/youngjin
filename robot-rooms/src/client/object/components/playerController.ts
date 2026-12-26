@@ -6,7 +6,6 @@ import { ENTERING_MAX_DURATION, ENTERING_SPEED,
 import { PLAYER_MAX_TURN_INPUT, PLAYER_MAX_WALK_INPUT, PLAYER_TURN_RATE_PER_INPUT,
     PLAYER_WALK_SPEED_PER_INPUT } from "../../../shared/object/types/objectTypeConfig/playerObjectTypeConfig";
 import { NEAR_EPSILON } from "../../../shared/system/sharedConstants";
-import { RoomTypeEnumMap } from "../../../shared/room/types/roomType";
 import DoorEntranceUtil from "../../../shared/object/util/doorEntranceUtil";
 import App from "../../app";
 import PlayerCamera from "./helpers/player/playerCamera";
@@ -29,8 +28,8 @@ export default class PlayerController extends GameObjectComponent
     dx: number = 0;
     dy: number = 0;
 
-    // A multiplayer arrival put down behind a door (see DoorEntranceUtil) walks out along -Z, so the
-    // first view is the room and the player never rests in the doorway.
+    // An arrival put down behind a door (see DoorEntranceUtil) walks out along -Z, so the first view is the room and the
+    // player never rests in the doorway.
     private fullyEntered: boolean = false;
     private spawnPos: {x: number, z: number} = {x: 0, z: 0};
     private enteringDir: {x: number, z: number} = {x: 0, z: 0};
@@ -67,12 +66,11 @@ export default class PlayerController extends GameObjectComponent
         this.finishEnteringIfHidden();
     }
 
-    // Single-player rooms aren't entered through a door, so there's nothing to walk out of, nor is there for an arrival
-    // put down in front of a door whose doorway is blocked, or in a room with none.
+    // There's nothing to walk out of for an arrival put down in front of a door whose doorway is blocked, or at no door.
     private beginEntering(): void
     {
         const room = App.getCurrentRoom();
-        this.fullyEntered = room == undefined || room.roomType == RoomTypeEnumMap.SinglePlayer
+        this.fullyEntered = room == undefined
             || DoorEntranceUtil.findDoorBehind(room, this.gameObject.position) == undefined;
         if (this.fullyEntered)
             return;

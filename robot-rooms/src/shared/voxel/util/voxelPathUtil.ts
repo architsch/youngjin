@@ -1,4 +1,5 @@
 import Vec3 from "../../math/types/vec3";
+import Vector3DUtil from "../../math/util/vector3DUtil";
 import Voxel from "../types/voxel";
 import VoxelReach from "../types/voxelReach";
 import VoxelVertex from "../types/voxelVertex";
@@ -26,6 +27,8 @@ export const NPC_WALKER: VoxelWalker = {...PLAYER_WALKER, dropLayers: MAX_NPC_DR
 const MAX_EXPANSIONS = 40_000;
 const NUM_VERTEX_ROWS = NUM_VOXEL_ROWS + 1;
 const NUM_VERTEX_COLS = NUM_VOXEL_COLS + 1;
+// Enough shells to reach every vertex of the room from any other (see findNearestStandable).
+const MAX_SEARCH_RADIUS = Math.max(NUM_VOXEL_ROWS, NUM_VOXEL_COLS, NUM_COLLISION_LAYERS);
 // How far a world point may be off a vertex and still be on it.
 const ON_VERTEX = 1e-6;
 // How finely a straight walk is looked along (see canWalkStraight): a vertex whose square the line crosses for less than
@@ -86,6 +89,57 @@ const VoxelPathUtil =
                     {
                         best = vertex;
                         bestDistance = distance;
+                    }
+                }
+            }
+        }
+        return best;
+    },
+    // The standable, open vertex nearest a point, however far: searched shell by shell outward from the vertex nearest
+    // the point, until no shell left could hold a nearer one. Undefined in a room with none at all.
+    findNearestStandable: (voxels: Voxel[], point: Vec3,
+        isOpen: (vertex: VoxelVertex) => boolean = ANYWHERE): VoxelVertex | undefined =>
+    {
+        const from: VoxelVertex = {row: Math.round(point.z / VOXEL_CELL_SIZE), col: Math.round(point.x / VOXEL_CELL_SIZE),
+            layer: Math.round(point.y / COLLISION_LAYER_HEIGHT)};
+        const step = Math.min(VOXEL_CELL_SIZE, COLLISION_LAYER_HEIGHT);
+        let best: VoxelVertex | undefined = undefined;
+        let bestDistanceSqr = Infinity;
+        const consider = (row: number, col: number, layer: number) => {
+            const vertex = {row, col, layer};
+            const distanceSqr = Vector3DUtil.distSqr(VoxelPathUtil.toWorld(vertex), point);
+            if (distanceSqr < bestDistanceSqr && VoxelPathUtil.isStandable(voxels, vertex) && isOpen(vertex))
+            {
+                best = vertex;
+                bestDistanceSqr = distanceSqr;
+            }
+        };
+
+        for (let radius = 0; radius <= MAX_SEARCH_RADIUS; ++radius)
+        {
+            // The point lies within half a step of the shells' middle along each axis.
+            const nearest = (radius - 0.5) * step;
+            if (nearest > 0 && nearest * nearest > bestDistanceSqr)
+                break;
+            // Vertices on the room's outer edge have a voxel outside it under them, and never stand clear.
+            const firstCol = Math.max(1, from.col - radius);
+            const lastCol = Math.min(NUM_VOXEL_COLS - 1, from.col + radius);
+            for (let layer = Math.max(0, from.layer - radius); layer <= Math.min(NUM_COLLISION_LAYERS - 1, from.layer + radius); ++layer)
+            {
+                const onCap = Math.abs(layer - from.layer) == radius;
+                for (let row = Math.max(1, from.row - radius); row <= Math.min(NUM_VOXEL_ROWS - 1, from.row + radius); ++row)
+                {
+                    if (onCap || Math.abs(row - from.row) == radius)
+                    {
+                        for (let col = firstCol; col <= lastCol; ++col)
+                            consider(row, col, layer);
+                    }
+                    else
+                    {
+                        if (from.col - radius >= firstCol)
+                            consider(row, from.col - radius, layer);
+                        if (from.col + radius <= lastCol)
+                            consider(row, from.col + radius, layer);
                     }
                 }
             }

@@ -125,8 +125,8 @@ const DebugCommandUtil =
             case "volumes on": setVolumesShown(true); break;
             case "volumes off": setVolumesShown(false); break;
             case "aas": openAdminAssetSettingsEditor(); break;
-            // Enters the room editor on a new empty room: a template, kept nowhere until it is
-            // saved as a file (see RoomEditorUtil, LocalRoomFileUtil).
+            // Asks what the new room is to be like, then enters the room editor on it: a template, kept nowhere
+            // until it is saved as a file (see RoomTemplateForm, RoomEditorUtil, LocalRoomFileUtil).
             case "new room template": RoomEditorUtil.openNewRoom(); break;
             case "fast_forward_daily_reward_clock": fastForwardDailyRewardClock(); break;
             case "shutdown on": void setShutdown(true); break;

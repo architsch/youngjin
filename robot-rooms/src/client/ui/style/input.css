@@ -245,7 +245,8 @@
      the finger; on a touch screen there is no hover, and this is the only answer a press ever gets. */
   .yj-panel-gray,
   .yj-panel-green,
-  .yj-panel-red {
+  .yj-panel-red,
+  .yj-panel-amber {
     @apply border rounded-md pointer-events-auto;
     box-shadow:
       inset 0 2px 0 rgba(255, 255, 255, 0.20),
@@ -266,9 +267,14 @@
     @apply text-pink-50 bg-linear-to-b from-pink-600 to-pink-800
       border-t-pink-400 border-b-pink-900 border-x-pink-600;
   }
+  .yj-panel-amber {
+    @apply text-amber-50 bg-linear-to-b from-amber-500 to-amber-700
+      border-t-amber-300 border-b-amber-800 border-x-amber-500;
+  }
   .yj-panel-gray:active,
   .yj-panel-green:active,
-  .yj-panel-red:active {
+  .yj-panel-red:active,
+  .yj-panel-amber:active {
     box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.55);
   }
   .yj-panel-gray:active {
@@ -279,6 +285,9 @@
   }
   .yj-panel-red:active {
     @apply from-pink-800 to-pink-700 border-t-pink-900 border-b-pink-500 border-x-pink-700;
+  }
+  .yj-panel-amber:active {
+    @apply from-amber-700 to-amber-600 border-t-amber-900 border-b-amber-400 border-x-amber-600;
   }
   /* A control that cannot be pressed is drawn flat, keeping none of the raised shading above: a
      surface that bulges out of the screen is an invitation, and a disabled control has none to

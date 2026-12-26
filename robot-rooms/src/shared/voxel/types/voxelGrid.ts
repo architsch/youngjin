@@ -39,7 +39,7 @@ export default class VoxelGrid extends EncodableData
     {
         const voxels = new Array<Voxel>(NUM_VOXEL_ROWS * NUM_VOXEL_COLS);
         const quadsMem = new VoxelQuadsRuntimeMemory();
-        // Start fully solid; generation carves the room out.
+        // Fully solid, for whoever makes a room of it to open up (see RoomGenerationUtil, ProceduralRoomUtil).
         for (let row = 0; row < NUM_VOXEL_ROWS; ++row)
         {
             for (let col = 0; col < NUM_VOXEL_COLS; ++col)

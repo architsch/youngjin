@@ -11,12 +11,17 @@ const ClientRoomFileUtil =
     // fraction of them, or plain where the browser can't.
     encode: async (room: Room): Promise<ArrayBuffer> =>
     {
-        const bufferState = EncodingUtil.startEncoding();
-        RoomFile.fromRoom(room).encode(bufferState);
-        const bytes = EncodingUtil.endEncoding(bufferState);
+        const bytes = ClientRoomFileUtil.encodePlain(room);
         if (typeof CompressionStream == "undefined")
             return bytes;
         return await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
+    },
+    // The same, plain: at once, for one that never leaves the page (see RoomTemplateUtil).
+    encodePlain: (room: Room): ArrayBuffer =>
+    {
+        const bufferState = EncodingUtil.startEncoding();
+        RoomFile.fromRoom(room).encode(bufferState);
+        return EncodingUtil.endEncoding(bufferState);
     },
     // Throws unless the bytes are a room file this build can read. roomID: the room the objects are read into.
     decode: (fileBytes: Uint8Array, roomID: string): RoomFile =>

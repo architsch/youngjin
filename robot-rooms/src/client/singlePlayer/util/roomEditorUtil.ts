@@ -18,8 +18,8 @@ let fileToOpen: {bytes: Uint8Array, name: string} | null = null;
 // What the room being edited is saved as, unless told otherwise: the file it was opened from.
 let editedFileName = NEW_ROOM_FILE_NAME;
 
-// The room editor: a single-player room an admin edits as they would a room of their own, opened empty or from
-// a room file and saved as one (see @docs/networking/single_player_mode.md). Nothing of it reaches the server, so
+// The room editor: a single-player room an admin edits as they would a room of their own, opened on a new room or a
+// room file and saved as one (see @docs/networking/single_player_mode.md). Nothing of it reaches the server, so
 // until it is saved it is kept nowhere else: it is given up only on its user's say-so, and goes on whatever
 // becomes of the connection (see SocketsClient).
 const RoomEditorUtil =
@@ -29,15 +29,23 @@ const RoomEditorUtil =
         return room != undefined && room.roomType == RoomTypeEnumMap.SinglePlayer
             && room.roomName == ROOM_EDITOR_SINGLE_PLAYER_MODE;
     },
-    // Enters the editor on a new empty room, leaving whichever room the user is in.
+    // Asks what a new room is to be like, which enters the editor on it (see RoomTemplateForm).
     openNewRoom: (): void =>
     {
-        RoomEditorUtil.askBeforeLeaving(() => enter(null));
+        if (userMayEnter())
+            PopupUtil.openPopup({popupType: "roomTemplate"});
     },
-    // Enters it on a room file, which its caller has read as a room already, and asked over (see LocalRoomFileUtil).
-    openRoomFile: (bytes: Uint8Array, name: string): void =>
+    // Enters the editor on a room file, leaving whichever room the user is in, and says whether it is on its way there.
+    // The caller knows the file to be a room, and has asked over it (see LocalRoomFileUtil, RoomTemplateUtil).
+    openRoomFile: (bytes: Uint8Array, name: string = NEW_ROOM_FILE_NAME): boolean =>
     {
-        enter({bytes, name});
+        if (!userMayEnter()
+            || !SocketsClient.requestRoomChange(new RequestRoomChangeSignal(ROOM_EDITOR_SINGLE_PLAYER_MODE, false)))
+        {
+            return false;
+        }
+        fileToOpen = {bytes, name};
+        return true;
     },
     // Leaves the room the user is in, by the given way: at once, unless that room is the one being edited.
     askBeforeLeaving: (leave: () => void): void =>
@@ -88,16 +96,13 @@ const RoomEditorUtil =
     },
 }
 
-// Only an admin gets in (the server refuses anyone else).
-function enter(file: {bytes: Uint8Array, name: string} | null): void
+// Only an admin may (the server refuses anyone else), and anyone else is told so.
+function userMayEnter(): boolean
 {
-    if (!RoomValidationUtil.userIsAdmin(App.getUser()))
-    {
-        notificationMessageObservable.set("Only an admin can edit single-player rooms.");
-        return;
-    }
-    if (SocketsClient.requestRoomChange(new RequestRoomChangeSignal(ROOM_EDITOR_SINGLE_PLAYER_MODE, false)))
-        fileToOpen = file;
+    if (RoomValidationUtil.userIsAdmin(App.getUser()))
+        return true;
+    notificationMessageObservable.set("Only an admin can edit single-player rooms.");
+    return false;
 }
 
 export default RoomEditorUtil;

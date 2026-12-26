@@ -13,6 +13,7 @@ import RoomListEntry from "../../../../shared/room/types/roomListEntry";
 import DBRoom from "../../../db/types/row/dbRoom";
 import Room from "../../../../shared/room/types/room";
 import RoomFile from "../../../../shared/room/types/roomFile";
+import RoomDescUtil from "../../../../shared/room/util/roomDescUtil";
 import RoomValidationUtil from "../../../../shared/room/util/roomValidationUtil";
 import ServerRoomFileUtil, { MAX_ROOM_FILE_BYTES } from "../../../room/util/serverRoomFileUtil";
 
@@ -263,20 +264,19 @@ RoomRouter.post("/search_rooms", UserIdentificationUtil.identifyAnyUser, async (
     res.status(200).json({ rooms: slice.map(toRoomListEntry), hasMore });
 });
 
-RoomRouter.post("/get_hub_room_list_entries", UserIdentificationUtil.identifyAnyUser, async (_req: Request, res: Response): Promise<void> => {
+// The hubs, newest first: all of them, or those whose description holds the descPhrase given.
+RoomRouter.post("/get_hub_room_list_entries", UserIdentificationUtil.identifyAnyUser, async (req: Request, res: Response): Promise<void> => {
+    const descPhrase = typeof req.body?.descPhrase === "string" ? req.body.descPhrase : "";
+
     const result = await DBSearchUtil.rooms.withRoomType(RoomTypeEnumMap.Hub);
     if (!result.success)
     {
         res.status(500).send("Failed to query hub rooms.");
         return;
     }
-    if (result.data.length === 0)
-    {
-        res.status(404).send("Hub room not found.");
-        return;
-    }
     res.status(200).json({
         rooms: result.data.map(dataEntry => toRoomListEntry(dataEntry))
+            .filter(({roomDesc}) => RoomDescUtil.includesPhrase(roomDesc, descPhrase))
     });
 });
 
@@ -344,6 +344,7 @@ function toRoomListEntry(room: DBRoom): RoomListEntry
         roomType: room.roomType,
         ownerUserID: room.ownerUserID ?? "",
         ownerUserName: room.ownerUserName ?? "",
+        roomDesc: room.roomDesc ?? "",
     };
 }
 

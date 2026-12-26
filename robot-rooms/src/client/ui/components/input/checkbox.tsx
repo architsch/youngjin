@@ -7,7 +7,7 @@ export default function Checkbox({id, label, size = "md", checked, onChange, lab
 {
     const beside = labelPosition == "left";
     return <label className={`flex ${beside ? "flex-row" : "flex-col"} items-center gap-1 ${disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"} ${additionalClassNames}`}>
-        <Text content={label} size={size} additionalClassNames={beside ? "shrink-0" : ""}/>
+        <Text content={label} size={size}/>
         <input id={id} type="checkbox" className={`w-7 h-7 ${beside ? "shrink-0" : "mb-2"} ${disabled ? "cursor-not-allowed" : "cursor-pointer"}`}
             checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
     </label>

@@ -70,7 +70,8 @@ import ClientObjectManager from "../../../src/client/object/clientObjectManager"
 import ObjectFactory from "../../../src/client/object/factories/objectFactory";
 import SocketsClient from "../../../src/client/networking/client/socketsClient";
 import ClientEventHistoryUtil from "../../../src/client/system/util/clientEventHistoryUtil";
-import RestrictedZonePlanUtil, { NEW_ZONE_SIZE } from "../../../src/client/ui/util/restrictedZonePlanUtil";
+import RestrictedZonePlanUtil from "../../../src/client/ui/util/restrictedZonePlanUtil";
+import ZonePlanUtil, { NEW_ZONE_SIZE } from "../../../src/client/ui/util/zonePlanUtil";
 import { ZoneHandle } from "../../../src/client/ui/types/zoneHandle";
 import { gameModeObservable, objectSelectionObservable, volumesShownObservable,
     voxelQuadSelectionObservable } from "../../../src/client/system/clientObservables";
@@ -292,7 +293,7 @@ describe("a drag on the plan", () => {
     const LAST_ROW = NUM_VOXEL_ROWS - 1;
     const LAST_COL = NUM_VOXEL_COLS - 1;
     const drag = (blocks: number[], handle: ZoneHandle | "body", rowDelta: number, colDelta: number) => {
-        const dragged = RestrictedZonePlanUtil.applyDrag(new RoomVolume(blocks[0], blocks[1], blocks[2], blocks[3], 2, 5),
+        const dragged = ZonePlanUtil.applyDrag(new RoomVolume(blocks[0], blocks[1], blocks[2], blocks[3], 2, 5),
             handle, rowDelta, colDelta);
         expect([dragged.collisionLayerMin, dragged.collisionLayerMax], "a drag changed the zone's height").toEqual([2, 5]);
         return [dragged.rowMin, dragged.rowMax, dragged.colMin, dragged.colMax];

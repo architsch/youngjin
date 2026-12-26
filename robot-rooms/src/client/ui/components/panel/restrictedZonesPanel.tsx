@@ -1,19 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
 import App from "../../../app";
 import StringUtil from "../../../../shared/math/util/stringUtil";
+import AddObjectSignal from "../../../../shared/object/types/addObjectSignal";
 import VolumeObjectTypeConfig from "../../../../shared/object/types/objectTypeConfig/volumeObjectTypeConfig";
 import RoomVolume from "../../../../shared/room/types/roomVolume";
 import RestrictedZoneUtil from "../../../../shared/voxel/util/restrictedZoneUtil";
 import { OBJECT_NAME_MAX_LENGTH } from "../../../../shared/system/sharedConstants";
 import { restrictedZonesChangedObservable } from "../../../../shared/system/sharedObservables";
 import { notificationMessageObservable } from "../../../system/clientObservables";
+import ZoneGridItem from "../../types/zoneGridItem";
 import RestrictedZonePlanUtil from "../../util/restrictedZonePlanUtil";
 import IconButton from "../input/iconButton";
 import StoredTextInput from "../input/storedTextInput";
 import TooltipButton from "../input/tooltipButton";
 import PlusIcon from "../../svg/icons/plusIcon";
 import TrashIcon from "../../svg/icons/trashIcon";
-import RestrictedZoneGrid from "../input/restrictedZoneGrid";
+import ZoneGrid from "../input/zoneGrid";
 import ScrollPanel from "./scrollPanel";
 
 // Restricted zone plan panel (see CustomizeRoomPanel, @docs/gameplay/restricted_zone.md).
@@ -79,9 +81,9 @@ export default function RestrictedZonesPanel({ anchorElementId, onClose }: Props
                     additionalClassNames="w-full"
                 />}
             </div>
-            <RestrictedZoneGrid
-                zones={zones}
-                selectedObjectId={selected?.objectId ?? null}
+            <ZoneGrid
+                zones={zones.map(toGridItem)}
+                selectedZoneId={selected?.objectId ?? null}
                 onSelect={setSelectedObjectId}
                 onCommit={setZoneBlocks}
             />
@@ -90,6 +92,14 @@ export default function RestrictedZonesPanel({ anchorElementId, onClose }: Props
 }
 
 const FAILURE_MESSAGE = "Failed to update the restricted zones.";
+
+// A zone on the plan: red, or green with its name across it once it has one.
+function toGridItem(zone: AddObjectSignal): ZoneGridItem
+{
+    const name = VolumeObjectTypeConfig.util.getName(zone);
+    return {id: zone.objectId, blocks: VolumeObjectTypeConfig.util.getRoomVolume(zone.transform), name,
+        color: (name.length > 0) ? "green" : "red"};
+}
 
 interface Props
 {

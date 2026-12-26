@@ -47,11 +47,10 @@ const ClientObjectUtil =
     },
     spawnSingleModePlayer: async (room: Room): Promise<GameObject> =>
     {
-        const pos = ClientObjectUtil.getSingleModePlayerPosition(room);
         const gameObject = ObjectFactory.createClientSideObject(
             room.id,
             playerTypeIndex,
-            new ObjectTransform(pos, {x: 0, y: 0, z: 1}, {...UNIT_VEC3}),
+            SinglePlayerRoomUtil.getPlayerStartTransform(room),
             {}, "my_player"
         );
         // ObjectUpdateUtil resolves the player's setTransform through room.objectById.
@@ -63,7 +62,7 @@ const ClientObjectUtil =
 
     getSingleModePlayerPosition: (room: Room): Vec3 =>
     {
-        return SinglePlayerRoomUtil.getPlayerStartPos(room);
+        return SinglePlayerRoomUtil.getPlayerStartTransform(room).pos;
     },
 
     // Conditions

@@ -31,6 +31,7 @@ import AdminAssetSettingsEditor from "./components/form/adminAssetSettingsEditor
 import ConfirmForm from "./components/form/confirmForm";
 import NoticeForm from "./components/form/noticeForm";
 import RoomFilePreviewForm from "./components/form/roomFilePreviewForm";
+import RoomTemplateForm from "./components/form/roomTemplateForm";
 import WebPageForm from "./components/form/webPageForm";
 import GeneratePetForm from "./components/form/generatePetForm";
 import PetZodiacForm from "./components/form/petZodiacForm";
@@ -262,6 +263,9 @@ export default function UIRoot({ env, user }: UIRootProps)
                         onConfirm={state.params.onConfirm}
                         onCancel={state.params.onCancel}
                     />
+                </Popup>;
+                case "roomTemplate": return <Popup key={i} title="New Room Template" showCloseButton={true}>
+                    <RoomTemplateForm/>
                 </Popup>;
                 case "webPage": return <Popup key={i}>
                     <WebPageForm url={state.params.url}/>

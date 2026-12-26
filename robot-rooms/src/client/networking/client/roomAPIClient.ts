@@ -32,9 +32,10 @@ const RoomAPIClient =
     {
         return await RestAPI.post(getURL(`load_room_file?roomID=${encodeURIComponent(roomID)}`), { file });
     },
-    getHubRoomListEntries: async (): Promise<RestAPIResponse> =>
+    // The hubs, newest first, whose description holds the phrase (see RoomDescUtil), or all of them for "".
+    getHubRoomListEntries: async (descPhrase: string): Promise<RestAPIResponse> =>
     {
-        return await RestAPI.post(getURL("get_hub_room_list_entries"));
+        return await RestAPI.post(getURL("get_hub_room_list_entries"), { data: { descPhrase } });
     },
 }
 

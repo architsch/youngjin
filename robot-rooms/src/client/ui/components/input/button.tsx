@@ -43,6 +43,7 @@ const panelClassNames = {
     gray: "yj-panel-gray",
     green: "yj-panel-green",
     red: "yj-panel-red",
+    amber: "yj-panel-amber",
     disabled: "yj-panel-disabled opacity-50 cursor-not-allowed",
     transparent: "pointer-events-auto",
 };
@@ -54,7 +55,7 @@ interface Props
 {
     name: string;
     size?: "xs" | "sm" | "md" | "lg";
-    color?: "gray" | "green" | "red" | "transparent";
+    color?: "gray" | "green" | "red" | "amber" | "transparent";
     disabled?: boolean;
     // Marks the button as currently active — e.g. a toggle whose target is open.
     highlight?: boolean;

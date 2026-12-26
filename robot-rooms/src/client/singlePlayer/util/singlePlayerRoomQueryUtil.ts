@@ -39,7 +39,7 @@ const SinglePlayerRoomQueryUtil =
     getPlayerStartPos: (): Vec3 =>
     {
         const room = App.getCurrentRoom();
-        return room ? SinglePlayerRoomUtil.getPlayerStartPos(room) : ZERO_VEC3;
+        return room ? SinglePlayerRoomUtil.getPlayerStartTransform(room).pos : ZERO_VEC3;
     },
 }
 

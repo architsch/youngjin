@@ -27,6 +27,7 @@ type PopupState =
     | { popupType: "consoleLog" }
     | { popupType: "adminAssetSettings" }
     | { popupType: "roomFilePreview"; params: RoomFilePreviewProps }
+    | { popupType: "roomTemplate" }
     | { popupType: "webPage"; params: WebPageProps }
     | { popupType: "generatePet"; params: GeneratePetProps }
     | { popupType: "editPet"; params: EditPetProps }

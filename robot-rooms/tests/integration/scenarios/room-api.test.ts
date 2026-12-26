@@ -4,6 +4,7 @@ import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
 import User from "../../../src/shared/user/types/user";
 import RoomFile from "../../../src/shared/room/types/roomFile";
+import RoomListEntry from "../../../src/shared/room/types/roomListEntry";
 import EncodingUtil from "../../../src/shared/networking/util/encodingUtil";
 import { createTestRoom } from "../helpers/roomContent";
 
@@ -140,6 +141,7 @@ vi.mock("../../../src/server/system/util/latencySimUtil", () => ({
 // ─── Import router after mocks ───────────────────────────────────────────
 
 import RoomRouter from "../../../src/server/networking/router/api/roomRouter";
+import DBSearchUtil from "../../../src/server/db/util/dbSearchUtil";
 import express from "express";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────
@@ -252,6 +254,26 @@ describe("room API: create room (Scenario 1)", () => {
         expect(res.statusCode).toBe(403);
         expect(res.body).toContain("Guest");
         expect(mockCreateRoom).not.toHaveBeenCalled();
+    });
+});
+
+describe("room API: list the hubs", () => {
+    it("lists the hubs whose description holds the phrase, or all of them without one", async () => {
+        const guest = new User("guest-1", "Guest", UserTypeEnumMap.Guest, "", "", "", "");
+        const listHubs = async (body: any) => {
+            vi.mocked(DBSearchUtil.rooms.withRoomType).mockResolvedValueOnce({ success: true, data: [
+                { id: "new-hub", roomDesc: "" },
+                { id: "guest-room", roomDesc: "Guest Room 1, open to all" },
+                { id: "main-hub", roomDesc: "The main hub" },
+            ] as any });
+            const res = await callRoute("post", "/get_hub_room_list_entries", guest, body);
+            return res.jsonBody.rooms.map((room: RoomListEntry) => [room.id, room.roomDesc]);
+        };
+        const guestRoom = ["guest-room", "Guest Room 1, open to all"];
+
+        expect(await listHubs({})).toEqual([["new-hub", ""], guestRoom, ["main-hub", "The main hub"]]);
+        expect(await listHubs({ descPhrase: "  guest ROOM " })).toEqual([guestRoom]);
+        expect(await listHubs({ descPhrase: "no such room" })).toEqual([]);
     });
 });
 

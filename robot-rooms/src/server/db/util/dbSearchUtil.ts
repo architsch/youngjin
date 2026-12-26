@@ -35,6 +35,7 @@ const DBSearchUtil =
                 .select()
                 .from(COLLECTION_ROOMS)
                 .where("roomType", "==", roomType)
+                .newestFirst()
                 .run();
         },
     },

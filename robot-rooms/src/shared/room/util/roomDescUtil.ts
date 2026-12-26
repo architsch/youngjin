@@ -21,6 +21,11 @@ const RoomDescUtil =
     getMark: (roomDesc: string): RoomMark | undefined => findMark(roomDesc, ROOM_MARK_WORDS),
     // What the words on a door's plate mark the room behind it as.
     getPlateMark: (plate: string): RoomMark | undefined => findMark(plate, PLATE_MARK_WORDS),
+    // Whether it holds what someone searches for, letter case and the spaces around the phrase aside. Any holds "".
+    includesPhrase: (roomDesc: string, phrase: string): boolean =>
+    {
+        return roomDesc.toLowerCase().includes(phrase.trim().toLowerCase());
+    },
 }
 
 function findMark(text: string, words: typeof ROOM_MARK_WORDS): RoomMark | undefined

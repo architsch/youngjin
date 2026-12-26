@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import Button from "../input/button";
 import Form from "./form";
+import ClipboardUtil from "../../util/clipboardUtil";
 import ConsoleLogCaptureUtil from "../../../system/util/consoleLogCaptureUtil";
-import { notificationMessageObservable } from "../../../system/clientObservables";
 
 // Live view of the console record (see ConsoleLogCaptureUtil) for the "log" debug command, with copy
 // support since selecting long text on a phone is impractical.
@@ -50,7 +50,7 @@ export default function ConsoleLogForm()
             {text.length > 0 ? text : "(nothing has been logged yet)"}
         </div>
         <div className="flex flex-row justify-center gap-2">
-            <Button name="Copy" size="sm" onClick={() => void copyToClipboard(text)}/>
+            <Button name="Copy" size="sm" onClick={() => void ClipboardUtil.copy(text, "console log")}/>
             <Button name="Clear" size="sm" color="red" onClick={() => {
                 ConsoleLogCaptureUtil.clear();
                 setText(ConsoleLogCaptureUtil.getText());
@@ -68,16 +68,3 @@ const followingThresholdInPixels = 24;
 const logPanelClassName = "w-[70vw] h-[55vh] min-h-0 p-2 overflow-auto rounded-md yj-surface-concave " +
     "bg-black text-gray-300 text-left text-[10px] leading-snug font-mono " +
     "whitespace-pre-wrap break-all select-text pointer-events-auto";
-
-async function copyToClipboard(text: string): Promise<void>
-{
-    try
-    {
-        await navigator.clipboard.writeText(text);
-        notificationMessageObservable.set("Console log copied to the clipboard.");
-    }
-    catch (err)
-    {
-        notificationMessageObservable.set("Failed to copy the console log.");
-    }
-}

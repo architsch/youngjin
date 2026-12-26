@@ -11,7 +11,7 @@ Reference: @src/server/networking/router/api/roomRouter.ts , @src/server/room/se
 - **Texture pack and lighting** go by HTTP routes that name their target room, under one rule: the room's owner, or an admin targeting a hub. Everyone else is refused.
 - **The description** (`roomDesc`) is what the room is, in an admin's words: an admin's alone to write, by a route of its own, in a hub or the admin's own room. It is stored as one line of limited length.
   - Its words **mark** the room (`RoomDescUtil`): one holding "main hub" is the Main Hub, one holding "guest room" a guest room, one holding "apartment room" an apartment room (where [homes](../gameplay/home.md) are rented), letter case aside, and of several the one it names first. Nothing else tells these rooms from others, so a hub nobody has described is none of them. Only of a room behind a door does a helper or a pet go by the door's plate too ("Guest Room 1", "Apartment 1").
-  - No player is shown it. Helpers and pets are told it and answer by its mark (see [ai_chat.md](../gameplay/ai_chat.md#where-it-is)), and agents read it in look, with that of each hub a door leads to.
+  - Of players, only a room's superuser is shown it, in the [room list](#room-list). Helpers and pets are told it and answer by its mark (see [ai_chat.md](../gameplay/ai_chat.md#where-it-is)), and agents read it in look, with that of each hub a door leads to.
   - A change reaches their next answer, but no browser already in the room: the admin's alone holds it, for the panel and for a file saved of the room.
 - **Restricted zones** are drawn in room settings too, but are stored as volumes among the room's objects, so they go by object signals instead (see [restricted_zone.md](../gameplay/restricted_zone.md#drawing-zones)).
 
@@ -39,4 +39,4 @@ An admin who is the room's superuser can save the room to a file on their own ma
 - A client changes rooms one at a time, since a room sent this way can arrive while another is still loading.
 
 ## Room list
-The room list (`DestinationChooserForm`) is for a room's superuser choosing a door destination (see [room_entrance.md](../geometry/room_entrance.md)), not for travel. It lists only hubs, so no owner's door leads strangers into a private room. Entering a specific room either succeeds or is refused with a reason (see [room_population.md](room_population.md)).
+The room list (`DestinationChooserForm`) is for a room's superuser choosing a door destination (see [room_entrance.md](../geometry/room_entrance.md)), not for travel. It lists only hubs, so no owner's door leads strangers into a private room. They come newest first, by when Firestore created each one's document (no field holds that), and are told apart by their descriptions, which the server searches for a phrase. Entering a specific room either succeeds or is refused with a reason (see [room_population.md](room_population.md)).

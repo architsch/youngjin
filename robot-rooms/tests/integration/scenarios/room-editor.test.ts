@@ -100,6 +100,7 @@ import SocketsClient from "../../../src/client/networking/client/socketsClient";
 import ClientObjectManager from "../../../src/client/object/clientObjectManager";
 import DoorGameObject from "../../../src/client/object/types/gameObject/doorGameObject";
 import RoomEditorUtil from "../../../src/client/singlePlayer/util/roomEditorUtil";
+import RoomTemplateUtil from "../../../src/client/singlePlayer/util/roomTemplateUtil";
 import { connectionStateObservable, debugPanelOpenObservable, notificationMessageObservable,
     popupStateObservable, underMaintenanceObservable } from "../../../src/client/system/clientObservables";
 import { endClientProcess, ongoingClientProcessExists,
@@ -126,12 +127,15 @@ import Room from "../../../src/shared/room/types/room";
 import RoomChangedSignal from "../../../src/shared/room/types/roomChangedSignal";
 import RoomRuntimeMemory from "../../../src/shared/room/types/roomRuntimeMemory";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
+import RoomGenerationUtil from "../../../src/shared/room/util/roomGenerationUtil";
 import RoomPrefsUtil from "../../../src/shared/room/util/roomPrefsUtil";
-import { HEALTH_ROUTE_PATH, ROOM_EDITOR_SINGLE_PLAYER_MODE, UNIT_VEC3 } from "../../../src/shared/system/sharedConstants";
+import { COLLISION_LAYER_MAX, HEALTH_ROUTE_PATH, NUM_VOXEL_COLS, NUM_VOXEL_ROWS, ROOM_EDITOR_SINGLE_PLAYER_MODE,
+    UNIT_VEC3 } from "../../../src/shared/system/sharedConstants";
 import User from "../../../src/shared/user/types/user";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 import VoxelGrid from "../../../src/shared/voxel/types/voxelGrid";
 import VoxelQuadsRuntimeMemory from "../../../src/shared/voxel/types/voxelQuadsRuntimeMemory";
+import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
 import ClientVoxelManager from "../../../src/client/voxel/clientVoxelManager";
 import { MockSocket } from "../helpers/mockSocket";
 import { createTestRoom } from "../helpers/roomContent";
@@ -210,6 +214,12 @@ async function settle(): Promise<void>
         await vi.advanceTimersByTimeAsync(1);
 }
 
+/** Lets every wait between two requests for a room go by (see SocketsClient.requestRoomChange). */
+async function waitOutRequests(): Promise<void>
+{
+    await vi.advanceTimersByTimeAsync(10_000);
+}
+
 const hubRoom = () => createTestRoom("hub", "Hub", RoomTypeEnumMap.Hub);
 
 // A single-player room as the server sends one: who it is, with nothing in it (see ServerRoomManager).
@@ -232,6 +242,7 @@ async function putIn(roomID: string): Promise<Room>
     {
         tryStartClientProcess("roomChange", 1, 0); // As whoever asks for a room does.
         await arrive((roomID == EDITOR) ? editorRoom() : hubRoom());
+        await waitOutRequests();
     }
     expect(App.getCurrentRoom()?.id).toBe(roomID);
     expect(ongoingClientProcessExists()).toBe(false);
@@ -336,8 +347,8 @@ beforeEach(async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.spyOn(console, "error").mockImplementation(() => {});
 
-    // Past every wait between two requests, with nothing left under way or on screen from the test before.
-    await vi.advanceTimersByTimeAsync(10_000);
+    // With nothing left under way or on screen from the test before.
+    await waitOutRequests();
     for (const processName of ["roomChange", "reconnect", "pageTerminated"])
     {
         while (ongoingClientProcessExists(processName))
@@ -370,19 +381,35 @@ describe("the room editor keeping its room", () => {
         expect(sentRequests()).toEqual([ASKED_FOR_EDITOR]);
     });
 
-    it("asks before a new room takes the place of the one being edited", async () => {
+    it("gives it up for a new room only once that is laid out and its user says so, then opens on that one", async () => {
         await putIn(EDITOR);
+        const params = {...RoomGenerationUtil.getDefaultParams(), hasCeiling: false};
 
         RoomEditorUtil.openNewRoom();
+        expect(popups).toEqual([{popupType: "roomTemplate"}]);
+        RoomTemplateUtil.generate(params);
         expect(getQuestion()).toBe(QUESTION);
         answer(false);
-        expect(popups).toHaveLength(0);
+        expect(popups).toEqual([{popupType: "roomTemplate"}]);
         expect(sentRequests()).toEqual([]);
 
-        RoomEditorUtil.openNewRoom();
+        RoomTemplateUtil.generate(params);
         answer(true);
-        expect(popups).toHaveLength(0);
+        expect(popups).toEqual([]);
         expect(sentRequests()).toEqual([ASKED_FOR_EDITOR]);
+
+        await arrive(editorRoom());
+        expect(VoxelQueryUtil.isVoxelBlockPresentAt(App.getCurrentRoom()!.voxelGrid.voxels, NUM_VOXEL_ROWS / 2,
+            NUM_VOXEL_COLS / 2, COLLISION_LAYER_MAX), "the room was not the one laid out").toBe(false);
+    });
+
+    it("lays out no new room for anyone but an admin", async () => {
+        await putIn("hub");
+        const getUser = vi.spyOn(App, "getUser")
+            .mockReturnValue(new User("a-member", "Member", UserTypeEnumMap.Member, "member@test.com", ""));
+        RoomEditorUtil.openNewRoom();
+        getUser.mockRestore();
+        expect(popups).toEqual([]);
     });
 });
 

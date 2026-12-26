@@ -28,6 +28,7 @@ import DBHelperSpendingUtil from "../../../src/server/db/util/dbHelperSpendingUt
 import DBHomeRentUtil from "../../../src/server/db/util/dbHomeRentUtil";
 import DBInventoryUtil from "../../../src/server/db/util/dbInventoryUtil";
 import DBPetUtil from "../../../src/server/db/util/dbPetUtil";
+import DBSearchUtil from "../../../src/server/db/util/dbSearchUtil";
 import DBServerStateUtil from "../../../src/server/db/util/dbServerStateUtil";
 import DBUserWriteQueueUtil from "../../../src/server/db/util/dbUserWriteQueueUtil";
 import { InventoryItemTypeEnumMap } from "../../../src/shared/inventory/types/inventoryItemType";
@@ -244,6 +245,16 @@ describe.skipIf(!emulatorAvailable)("DB query layer (Firestore emulator)", () =>
 
             const pastTheEnd = await selectRooms().orderBy("roomName", "asc").limit(2).offset(99).run();
             expect(pastTheEnd.data).toHaveLength(0);
+        });
+
+        it("lists the rooms of a type newest first, though an old one was written to since", async () => {
+            const hub = currentRoom({ roomType: RoomTypeEnumMap.Hub });
+            for (const id of ["b", "c", "a"])
+                await EmulatorDB.seed(COLLECTION_ROOMS, { [id]: hub });
+            await EmulatorDB.seed(COLLECTION_ROOMS, { b: { ...hub, roomDesc: "Changed" } });
+
+            const result = await DBSearchUtil.rooms.withRoomType(RoomTypeEnumMap.Hub);
+            expect(result.data.map(row => row.id)).toEqual(["a", "c", "b"]);
         });
     });
 

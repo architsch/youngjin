@@ -66,8 +66,8 @@ const screenUp = new THREE.Vector3(0, 1, 0).applyQuaternion(viewQuaternion);
 
 const vec3Temp = new THREE.Vector3();
 
-// The picture of a room file's room that is shown before the file is loaded over a room (see LocalRoomFileUtil): the
-// room as seen from outside and above, with no perspective, drawn off screen by the game's own renderer. A room
+// The picture of a room file's room that is shown before the file is opened (see LocalRoomFileUtil, RoomTemplateUtil):
+// the room as seen from outside and above, with no perspective, drawn off screen by the game's own renderer. A room
 // with an upper floor is shown as two storeys apart, since the upper would hide the lower, each with its name.
 // It is looked at for a moment, so it is drawn cheaply rather than finely: its edges are left unsmoothed.
 const RoomPreviewUtil =

@@ -1,7 +1,6 @@
 import App from "../../app";
 import RoomEditUtil from "../../system/util/roomEditUtil";
-import { ZoneHandle } from "../types/zoneHandle";
-import NumUtil from "../../../shared/math/util/numUtil";
+import ZonePlanUtil from "./zonePlanUtil";
 import EncodableByteString from "../../../shared/networking/types/encodableByteString";
 import ObjectTypeConfigMap from "../../../shared/object/maps/objectTypeConfigMap";
 import AddObjectSignal from "../../../shared/object/types/addObjectSignal";
@@ -14,12 +13,8 @@ import ObjectIdUtil from "../../../shared/object/util/objectIdUtil";
 import ObjectUpdateUtil from "../../../shared/object/util/objectUpdateUtil";
 import Room from "../../../shared/room/types/room";
 import RoomVolume from "../../../shared/room/types/roomVolume";
-import { COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, NUM_VOXEL_COLS, NUM_VOXEL_ROWS,
-    ZONE_USER_NAME_FOR_NOBODY } from "../../../shared/system/sharedConstants";
+import { ZONE_USER_NAME_FOR_NOBODY } from "../../../shared/system/sharedConstants";
 import RestrictedZoneUtil from "../../../shared/voxel/util/restrictedZoneUtil";
-
-// New zone size in voxels: grabbable on a phone, obviously resizable.
-export const NEW_ZONE_SIZE = 12;
 
 const volumeTypeIndex = ObjectTypeConfigMap.getIndexByType(VolumeObjectTypeConfig.objectType);
 
@@ -36,8 +31,8 @@ const RestrictedZonePlanUtil =
         return ObjectUpdateUtil.canAddObject(App.getUser(), room, makeNewZone(room));
     },
 
-    // Adds a zone at the room's centre (the plan scrolls to it), from the floor to the ceiling and kept for nobody
-    // (see ZONE_USER_NAME_FOR_NOBODY). Resolves to its object's id, or null if the room refused it.
+    // Adds a zone where the plan puts a new one (see ZonePlanUtil), kept for nobody (see ZONE_USER_NAME_FOR_NOBODY).
+    // Resolves to its object's id, or null if the room refused it.
     addZone: async (room: Room): Promise<string | null> =>
     {
         const zone = makeNewZone(room);
@@ -68,48 +63,14 @@ const RestrictedZonePlanUtil =
         return isZone(room, objectId)
             && RoomEditUtil.make(room, new SetObjectMetadataSignal(room.id, objectId, ObjectMetadataKeyEnumMap.Label, name));
     },
-
-    // A zone's blocks after a drag of whole voxels from where it began, so edges always snap: of its body, which
-    // moves it, or of a handle, which moves the edges it is on.
-    applyDrag: (blocks: RoomVolume, handle: ZoneHandle | "body", rowDelta: number, colDelta: number): RoomVolume =>
-    {
-        let {rowMin, rowMax, colMin, colMax} = blocks;
-        if (handle == "body")
-        {
-            // Clamp the shift (not individual edges), so moving never resizes.
-            const rowShift = NumUtil.clampInRange(rowDelta, -rowMin, NUM_VOXEL_ROWS - 1 - rowMax);
-            const colShift = NumUtil.clampInRange(colDelta, -colMin, NUM_VOXEL_COLS - 1 - colMax);
-            rowMin += rowShift;
-            rowMax += rowShift;
-            colMin += colShift;
-            colMax += colShift;
-        }
-        else
-        {
-            // Edges stop at the opposite edge: minimum one voxel, never inverted.
-            if (handle == "nw" || handle == "n" || handle == "ne")
-                rowMin = NumUtil.clampInRange(rowMin + rowDelta, 0, rowMax);
-            if (handle == "sw" || handle == "s" || handle == "se")
-                rowMax = NumUtil.clampInRange(rowMax + rowDelta, rowMin, NUM_VOXEL_ROWS - 1);
-            if (handle == "nw" || handle == "w" || handle == "sw")
-                colMin = NumUtil.clampInRange(colMin + colDelta, 0, colMax);
-            if (handle == "ne" || handle == "e" || handle == "se")
-                colMax = NumUtil.clampInRange(colMax + colDelta, colMin, NUM_VOXEL_COLS - 1);
-        }
-        return new RoomVolume(rowMin, rowMax, colMin, colMax, blocks.collisionLayerMin, blocks.collisionLayerMax);
-    },
 }
 
 // A new zone, as the signal that adds its volume.
 function makeNewZone(room: Room): AddObjectSignal
 {
     const user = App.getUser();
-    const rowMin = Math.floor((NUM_VOXEL_ROWS - NEW_ZONE_SIZE) / 2);
-    const colMin = Math.floor((NUM_VOXEL_COLS - NEW_ZONE_SIZE) / 2);
-    const blocks = new RoomVolume(rowMin, rowMin + NEW_ZONE_SIZE - 1, colMin, colMin + NEW_ZONE_SIZE - 1,
-        COLLISION_LAYER_MIN, COLLISION_LAYER_MAX);
     return new AddObjectSignal(room.id, user.id, user.userName, volumeTypeIndex, ObjectIdUtil.generateRandomObjectId(),
-        VolumeObjectTypeConfig.util.makeTransformOfRoomVolume(blocks),
+        VolumeObjectTypeConfig.util.makeTransformOfRoomVolume(ZonePlanUtil.makeNewZoneBlocks()),
         {[ObjectMetadataKeyEnumMap.ZoneUserName]: new EncodableByteString(ZONE_USER_NAME_FOR_NOBODY)});
 }
 

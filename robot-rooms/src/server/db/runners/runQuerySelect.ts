@@ -45,7 +45,9 @@ export default async function runQuerySelect<T extends DBRow>(
     else // Access multiple documents
     {
         const querySnapshot = await collectionQuery.get();
-        const docs = querySnapshot.docs;
+        const docs = dbQuery.newestFirstCommand
+            ? [...querySnapshot.docs].sort(compareNewestFirst)
+            : querySnapshot.docs;
         const versionMigratedDocRewrites: MigratedDocRewrite[] = [];
 
         const migrated = await Promise.all(docs.map(async (doc: admin.firestore.QueryDocumentSnapshot) => {
@@ -87,4 +89,12 @@ export default async function runQuerySelect<T extends DBRow>(
 
     LogUtil.log("DB Query Succeeded", dbQuery.getStateAsObject(), "medium");
     return { success: true, data };
+}
+
+// By Timestamp's own comparison, which is finer than its milliseconds.
+function compareNewestFirst(a: admin.firestore.QueryDocumentSnapshot, b: admin.firestore.QueryDocumentSnapshot): number
+{
+    if (a.createTime > b.createTime)
+        return -1;
+    return (a.createTime < b.createTime) ? 1 : 0;
 }

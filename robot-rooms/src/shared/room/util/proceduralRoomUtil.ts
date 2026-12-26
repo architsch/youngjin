@@ -59,7 +59,7 @@ const ProceduralRoomUtil =
         carve(build);
         addBlockStacks(build);
 
-        // After carving, once the wall it hangs on is all that is left there (see RoomGenerationUtil).
+        // After carving, once the wall it hangs on is all that is left there.
         room.objectGroup = new ObjectGroup([
             DoorObjectTypeConfig.util.makeEntranceDoor(room.id, INITIAL_MULTI_PLAYER_ENTRANCE_POS)]);
         if (params.furnished)

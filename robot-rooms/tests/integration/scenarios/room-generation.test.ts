@@ -4,8 +4,10 @@ import RoomGenerationUtil from "../../../src/shared/room/util/roomGenerationUtil
 import RoomPaletteMap from "../../../src/shared/room/maps/roomPaletteMap";
 import RoomPrefsUtil from "../../../src/shared/room/util/roomPrefsUtil";
 import Room from "../../../src/shared/room/types/room";
+import RoomGenerationParams from "../../../src/shared/room/types/roomGenerationParams";
 import RoomRuntimeMemory from "../../../src/shared/room/types/roomRuntimeMemory";
 import { RoomType, RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
+import RoomVolume from "../../../src/shared/room/types/roomVolume";
 import PhysicsManager from "../../../src/shared/physics/physicsManager";
 import ImageMapUtil from "../../../src/shared/graphics/image/util/imageMapUtil";
 import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfigMap";
@@ -18,7 +20,8 @@ import DoorObjectTypeConfig, { ENTRANCE_DOOR_OBJECT_ID } from "../../../src/shar
 import { DoorTypeEnumMap } from "../../../src/shared/object/types/doorType";
 import { COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, GENERATED_WALL_THICKNESS, HUB_ROOM_ID_KEYWORD,
     INITIAL_MULTI_PLAYER_ENTRANCE_POS, NUM_COLLISION_LAYERS_PER_STOREY, NUM_PACK_VOXEL_TEXTURES, NUM_VOXEL_COLS,
-    NUM_VOXEL_ROWS, STOREY_FLOOR_COLLISION_LAYER } from "../../../src/shared/system/sharedConstants";
+    NUM_VOXEL_ROWS, STOREY_FLOOR_COLLISION_LAYER, VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
+import { voxelQuadChangeObservable } from "../../../src/shared/system/sharedObservables";
 
 const GENERATED_ROOM_TYPES: {name: string, roomType: RoomType}[] = [
     {name: "Hub", roomType: RoomTypeEnumMap.Hub},
@@ -147,6 +150,72 @@ describe("every generated room", () => {
         expect(room.prefs).toBe("kept");
         expect(room.roomDesc).toBe("A guest room");
         expect(Object.keys(room.objectById)).toEqual([ENTRANCE_DOOR_OBJECT_ID]);
+    });
+});
+
+describe("a room generated from params of its own", () => {
+    const generateFrom = (params: Partial<RoomGenerationParams>) => RoomGenerationUtil.generateRoom("Room",
+        RoomTypeEnumMap.SinglePlayer, "", "", {...RoomGenerationUtil.getDefaultParams(), ...params});
+    const fullHeight = (rowMin: number, rowMax: number, colMin: number, colMax: number) =>
+        new RoomVolume(rowMin, rowMax, colMin, colMax, COLLISION_LAYER_MIN, COLLISION_LAYER_MAX);
+
+    it("has blocks in its zones, its floor between storeys and its ceiling, and nowhere else", () => {
+        // (Wide enough to hold the entrance door, which brings blocks of its own where nothing does.)
+        const zone = fullHeight(20, 22, 5, NUM_VOXEL_COLS - 6);
+        for (const [hasStoreyFloor, hasCeiling] of [[true, false], [false, true]])
+        {
+            const {voxels} = generateFrom({filledZones: [zone], hasStoreyFloor, hasCeiling}).voxelGrid;
+            const wrong: string[] = [];
+            for (const {row, col} of voxels)
+            {
+                const inZone = row >= zone.rowMin && row <= zone.rowMax && col >= zone.colMin && col <= zone.colMax;
+                for (let layer = COLLISION_LAYER_MIN; layer <= COLLISION_LAYER_MAX; ++layer)
+                {
+                    const filled = inZone || (hasStoreyFloor && layer == STOREY_FLOOR_COLLISION_LAYER)
+                        || (hasCeiling && layer == COLLISION_LAYER_MAX);
+                    if (VoxelQueryUtil.isVoxelBlockPresentAt(voxels, row, col, layer) != filled)
+                        wrong.push(`(${row}, ${col}, ${layer})`);
+                }
+            }
+            expect(wrong).toEqual([]);
+        }
+    });
+
+    it("has its entrance door on the face of its wall, wherever that is", () => {
+        for (const rowMin of [NUM_VOXEL_ROWS - 1, NUM_VOXEL_ROWS - 10])
+        {
+            const wall = fullHeight(rowMin, NUM_VOXEL_ROWS - 1, 0, NUM_VOXEL_COLS - 1);
+            expect(generateFrom({filledZones: [wall]}).objectById[ENTRANCE_DOOR_OBJECT_ID].transform.pos)
+                .toMatchObject({x: INITIAL_MULTI_PLAYER_ENTRANCE_POS.x, z: rowMin * VOXEL_CELL_SIZE});
+        }
+    });
+
+    it("has just the blocks its entrance door needs, where no wall holds it", () => {
+        const room = generateFrom({filledZones: [], hasStoreyFloor: false, hasCeiling: false});
+        const {objectTypeIndex, transform} = room.objectById[ENTRANCE_DOOR_OBJECT_ID];
+        expect(transform.pos).toMatchObject(
+            {x: INITIAL_MULTI_PLAYER_ENTRANCE_POS.x, z: INITIAL_MULTI_PLAYER_ENTRANCE_POS.z});
+
+        const needed: string[] = [], present: string[] = [];
+        ObjectAttachmentUtil.forEachSupportingBlock(objectTypeIndex, transform,
+            (row, col, layer) => needed.push(`(${row}, ${col}, ${layer})`) > 0);
+        for (const {row, col} of room.voxelGrid.voxels)
+        {
+            for (let layer = COLLISION_LAYER_MIN; layer <= COLLISION_LAYER_MAX; ++layer)
+            {
+                if (VoxelQueryUtil.isVoxelBlockPresentAt(room.voxelGrid.voxels, row, col, layer))
+                    present.push(`(${row}, ${col}, ${layer})`);
+            }
+        }
+        expect(present.sort()).toEqual(needed.sort());
+    });
+
+    it("is made without a word to a browser, which would draw it into the room on screen", () => {
+        const announced = vi.fn();
+        voxelQuadChangeObservable.addListener("test", announced);
+        generateFrom({hasCeiling: false});
+        voxelQuadChangeObservable.removeListener("test");
+        expect(announced).not.toHaveBeenCalled();
     });
 });
 

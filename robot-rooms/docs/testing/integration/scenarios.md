@@ -59,7 +59,7 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `dropped-connection.test.ts` | a browser's connection dropped unasked, over the real sockets: its player kept, shown away, taken up again or let go; what the user said lately, kept by the browser for its next page |
 | `idle-departure.test.ts` | a player idle for a long while sent out by the server's sweep (see [user_state_management.md](../../networking/user_state_management.md#server-upkeep)), over the real sockets |
 | `socket-refusal.test.ts` | requests the server refuses before any socket is made of them, each answered and logged |
-| `room-api.test.ts` | the room API by caller: creating a room, texture pack and lighting, describing a room, loading a room file |
+| `room-api.test.ts` | the room API by caller: creating a room, listing the hubs, texture pack and lighting, describing a room, loading a room file |
 | `ftue.test.ts` | client recording and coach-mark lifecycle, client/server agreement, the add-element command, persistence and migration |
 | `maintenance.test.ts` | an admin closing the game and opening it again (see [user_state_management.md](../../networking/user_state_management.md#closing-the-game-for-maintenance)), over the real routes and sockets |
 | `kick-out.test.ts` | an admin kicking a user out, the blacklist and a user's details (see [user_state_management.md](../../networking/user_state_management.md#kicking-out-and-the-blacklist)), over the real routes and sockets, and the game's page visited by Back |
@@ -76,11 +76,11 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `pet-task.test.ts` | what a pet's own answer sets it about (see [ai_chat.md](../../gameplay/ai_chat.md#tasks)) |
 | `pet-driver.test.ts` | the user's own pets as their browser plays them, told by the server of a talk, and of what is done to the room's blocks |
 | `physics-voxel.test.ts` | the physics voxels objects are kept in, answering as a scan of all the room's objects would; how far up a room lets a player |
-| `room-generation.test.ts` | every generated room, Hub or Regular: storeys, boundary, entrance door, defaults, the same room every time |
+| `room-generation.test.ts` | every generated room, Hub or Regular: storeys, boundary, entrance door, defaults, the same room every time; and one generated from params of its own |
 | `procedural-room.test.ts` | a room made at random (see [room_generation.md](../../geometry/room_generation.md#procedural-rooms)): its table saying every type of object, what a room from any seed holds, its open plaza with its centrepiece and the balconies over it, every floor walked to, the same room from the same seed |
 | `test-env.test.ts` | a dev server's test room (see [local_dev.md](../../devOps/local_dev.md#test-room)): made as the server starts or left out, what whoever comes in finds, built anew by its cheat code, and the fake players |
 | `room-map.test.ts` | the single-player room map against the room files shipped |
-| `room-editor.test.ts` | the room editor keeping its room, with the real client over a socket the suite plays the server on, through dropped connections and the game being shut |
+| `room-editor.test.ts` | the room editor opening on a new room and keeping the one it has, with the real client over a socket the suite plays the server on, through dropped connections and the game being shut |
 | `room-load.test.ts` | how a browser gets a room onto the screen, with the real app and managers over a stubbed renderer |
 | `away-disconnect.test.ts` | a page left hidden in a multiplayer room disconnected after a delay, and connected again once shown |
 | `user-input-report.test.ts` | a page telling the server that its user gave it input (see [user_state_management.md](../../networking/user_state_management.md#server-upkeep)) |

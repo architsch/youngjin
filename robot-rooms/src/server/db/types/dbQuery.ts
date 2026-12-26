@@ -25,6 +25,7 @@ export default class DBQuery<T extends DBRow>
     columnValues: DBRow = {};
     condGroups: admin.firestore.Filter[][] = [[]];
     orderByCommand: DBQueryOrderBy | undefined;
+    newestFirstCommand: boolean = false;
     limitCommand: number | undefined;
     offsetCommand: number | undefined;
     _skipCacheInvalidation: boolean = false;
@@ -109,6 +110,16 @@ export default class DBQuery<T extends DBRow>
         if (this.type != "select")
             throw new Error(`DB query syntax error: "orderBy" can only appear in a "select" query.`);
         this.orderByCommand = {columnName, direction};
+        return this;
+    }
+
+    // By when each document was created. Firestore tells that of a document read but can't order a query by it, so the
+    // rows are ordered once read: not for use with "limit" or "offset".
+    newestFirst(): DBQuery<T>
+    {
+        if (this.type != "select")
+            throw new Error(`DB query syntax error: "newestFirst" can only appear in a "select" query.`);
+        this.newestFirstCommand = true;
         return this;
     }
 

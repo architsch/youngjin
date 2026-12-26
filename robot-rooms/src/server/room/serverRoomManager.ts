@@ -365,7 +365,8 @@ const ServerRoomManager =
 
         return true;
     },
-    // Nothing a client shows, so nobody is told but whoever answers for the room here (see ChatSceneWordsUtil).
+    // No browser in the room is told, only whoever answers for the room here (see ChatSceneWordsUtil): a list of rooms
+    // reads their descriptions anew.
     changeRoomDesc: async (room: Room, newRoomDesc: string): Promise<boolean> =>
     {
         const canonicalRoomDesc = RoomDescUtil.canonicalize(newRoomDesc);

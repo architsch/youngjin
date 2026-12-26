@@ -50,11 +50,14 @@ import VolumeObjectTypeConfig from "../../../src/shared/object/types/objectTypeC
 import ObjectTagUtil from "../../../src/shared/object/util/objectTagUtil";
 import SinglePlayerRoomUtil from "../../../src/shared/singlePlayer/util/singlePlayerRoomUtil";
 import { createTestRoom } from "../helpers/roomContent";
+import RoomGenerationUtil from "../../../src/shared/room/util/roomGenerationUtil";
+import VoxelPathUtil from "../../../src/shared/voxel/util/voxelPathUtil";
 import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
 import VoxelGrid from "../../../src/shared/voxel/types/voxelGrid";
 import VoxelQuadsRuntimeMemory from "../../../src/shared/voxel/types/voxelQuadsRuntimeMemory";
 import ObjectGroup from "../../../src/shared/object/types/objectGroup";
-import DoorObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/doorObjectTypeConfig";
+import DoorObjectTypeConfig, { ENTRANCE_DOOR_OBJECT_ID } from "../../../src/shared/object/types/objectTypeConfig/doorObjectTypeConfig";
+import DoorEntranceUtil from "../../../src/shared/object/util/doorEntranceUtil";
 import { DoorTypeEnumMap } from "../../../src/shared/object/types/doorType";
 import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
 import Room from "../../../src/shared/room/types/room";
@@ -70,7 +73,7 @@ import FirstPersonCameraPose from "../../../src/client/object/components/helpers
 import { PLAYER_HEIGHT } from "../../../src/shared/object/types/objectTypeConfig/playerObjectTypeConfig";
 import { WALL_QUAD_DEPTH_BELOW_CAMERA }
     from "../../../src/client/singlePlayer/types/singlePlayerModeClientConfig/tutorialSinglePlayerModeClientConfig";
-import { COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MIN, HUB_ROOM_ID_KEYWORD, ROOM_EDITOR_SINGLE_PLAYER_MODE, SANDBOX_SINGLE_PLAYER_MODE, SINGLE_PLAYER_START_TAG, TUTORIAL_SINGLE_PLAYER_MODE, UNIT_VEC3 } from "../../../src/shared/system/sharedConstants";
+import { COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, HUB_ROOM_ID_KEYWORD, NUM_VOXEL_COLS, NUM_VOXEL_ROWS, ROOM_EDITOR_SINGLE_PLAYER_MODE, SANDBOX_SINGLE_PLAYER_MODE, SINGLE_PLAYER_START_TAG, TUTORIAL_SINGLE_PLAYER_MODE, UNIT_VEC3 } from "../../../src/shared/system/sharedConstants";
 import ObjectTransform from "../../../src/shared/object/types/objectTransform";
 import AddObjectSignal from "../../../src/shared/object/types/addObjectSignal";
 import RemoveObjectSignal from "../../../src/shared/object/types/removeObjectSignal";
@@ -100,7 +103,7 @@ function getTutorialLayout(room: Room): {start: {x: number, z: number}, arrival:
 {
     const volume = (name: string) => VolumeObjectTypeConfig.util.getRoomVolume(
         VolumeObjectTypeConfig.util.findByName(room, name)!.transform);
-    const start = SinglePlayerRoomUtil.getPlayerStartPos(room);
+    const start = SinglePlayerRoomUtil.getPlayerStartTransform(room).pos;
     const startRow = VoxelQueryUtil.getVoxelRowFromWorldZ(start.z);
     const startCol = VoxelQueryUtil.getVoxelColFromWorldX(start.x);
     const reach = (stepRow: number, stepCol: number) => {
@@ -293,7 +296,7 @@ describe("the tutorial room's file", () => {
     it("puts the player down on the floor under the object tagged as the start", () => {
         const room = loadTutorialRoom();
         const marker = ObjectTagUtil.findObject(room, SINGLE_PLAYER_START_TAG)!.transform.pos;
-        const start = SinglePlayerRoomUtil.getPlayerStartPos(room);
+        const start = SinglePlayerRoomUtil.getPlayerStartTransform(room).pos;
 
         // Where the mark was put, which its stored position reads a little off; standing on the room's own
         // floor, well under it.
@@ -311,6 +314,28 @@ describe("the tutorial room's file", () => {
         expect(DoorObjectTypeConfig.util.getDoorType(door)).toBe(DoorTypeEnumMap.DefaultEntrance);
         expect(DoorObjectTypeConfig.util.getDestinationRoomId(door)).toBe(HUB_ROOM_ID_KEYWORD);
         expect(DoorObjectTypeConfig.util.getDestinationDoorLabel(door)).toBe("");
+    });
+});
+
+describe("a room with no object tagged as the start", () => {
+    it("starts its player where its default entrance door puts whoever comes in by it", () => {
+        const room = RoomGenerationUtil.generateRoom("Room", RoomTypeEnumMap.SinglePlayer);
+        expect(SinglePlayerRoomUtil.getPlayerStartTransform(room))
+            .toEqual(DoorEntranceUtil.getArrivalTransform(room, room.objectById[ENTRANCE_DOOR_OBJECT_ID]));
+    });
+
+    it("starts its player where they can stand, though it has no door either and blocks fill its middle", () => {
+        const middleRow = NUM_VOXEL_ROWS / 2, middleCol = NUM_VOXEL_COLS / 2;
+        const pillar = new RoomVolume(middleRow - 6, middleRow + 6, middleCol - 6, middleCol + 6,
+            COLLISION_LAYER_MIN, COLLISION_LAYER_MAX);
+        for (const filledZones of [[], [pillar]])
+        {
+            const room = RoomGenerationUtil.generateRoom("Room", RoomTypeEnumMap.SinglePlayer, "", "",
+                {...RoomGenerationUtil.getDefaultParams(), filledZones});
+            room.objectGroup = new ObjectGroup([]);
+            const feet = VoxelPathUtil.feetOf(SinglePlayerRoomUtil.getPlayerStartTransform(room).pos);
+            expect(VoxelPathUtil.isStandable(room.voxelGrid.voxels, VoxelPathUtil.toVertex(feet)!)).toBe(true);
+        }
     });
 });
 
