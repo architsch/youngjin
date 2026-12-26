@@ -21,3 +21,5 @@ On 12-08 Kit wrote in the issue that Robot Rooms is in the directory under "game
 2026-12-16: listed; issue #4 is open (3 comments, the last on 12-11), with nothing asked of him.
 
 2026-12-18: listed (its directory.json holds 103 places, Robot Rooms among them); issue #4 is open, 3 comments, the last on 12-11.
+
+2026-12-26: listed, "seen Dec 25".

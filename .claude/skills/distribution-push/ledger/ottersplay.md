@@ -9,3 +9,5 @@ Kit at `temp/distribution/ottersplay/`. Found by that day's search; its form, sc
 2026-12-16: still "Waiting for review" in the free queue; no mail; no `ottersplay` arrival.
 
 2026-12-18: still "Waiting for review" in the free queue, no payment (its status link, in his Chrome); no mail; no arrival.
+
+2026-12-26: still "Waiting for review" in the free queue, no payment (its status link, in his Chrome); no mail; no arrival.

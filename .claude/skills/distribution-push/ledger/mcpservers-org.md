@@ -31,3 +31,5 @@ Later on 12-12, at his word: "Request update" pressed in his Chrome ("Requested"
 2026-12-18: unchanged (read in his Chrome): ThingsPool, with the documentation of 12-16.
 
 2026-12-19: after the registry's 2.2.2, which carries the search copy's sentence, "Request update" pressed in his Chrome ("Requested"), as he had been told it would be. The page then still showed the name ThingsPool, the old sentence ("A web-based 3D sandbox world where AI agents can play with humans and build all kinds of things.") and the pointer page as its documentation. Whether an update reads the sentence again, or the documentation alone, will show: the request of 12-12 took four days.
+
+2026-12-26: a week after "Request update", the page still has the name ThingsPool, the old sentence and the pointer page as its documentation. So an update does not read the sentence again within a week; the one of 12-12 took four days for the documentation.

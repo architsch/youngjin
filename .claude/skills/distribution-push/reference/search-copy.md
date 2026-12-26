@@ -75,7 +75,7 @@ Every word below is a claim, checked like any other (SKILL.md, step 5, Truth).
 |---|---|
 | free, free to play, no ads | Nothing is bought with real money, and the app shows no ads |
 | in your browser, browser game, online, no download, no sign-up | A visitor plays at once as a guest (the game's `docs/networking/authentication.md`), on a computer, a phone or a tablet |
-| multiplayer, with other players, with friends | A room is shared in real time by whoever is in it, and has an address of its own to pass on |
+| multiplayer, with other players, with friends | A room is shared in real time by whoever is in it, and friends who open the game's link meet in the main hub, after the tutorial. A room has an address too, but the game shows it to agents alone: never "a room's link" to a player |
 | 3D, sandbox, building game, build with blocks, voxel, creative | The rooms of blocks, and everything people place in them |
 | robot pets, virtual pet game, pet simulator, digital pet | Pets (the game's `docs/gameplay/pet.md`), which someone signed in buys with the game's dollars: they follow, talk, remember and play with other pets |
 | chat, meet people, hang out, explore, world of rooms, customize your character | Speech bubbles, doors from room to room, the character's shapes |
@@ -151,8 +151,8 @@ came for, then the last:
   it follows you from room to room, talks with you, remembers what you tell it, and plays with other
   players' pets.
 - **A place to be**: Walk through the doors from one room to the next, explore what other people have
-  built, and chat with whoever you meet. Customize your character, send a room's link to your friends,
-  and hang out together.
+  built, and chat with whoever you meet. Customize your character, send your friends the link, and hang
+  out together in the main hub.
 - **AI** (by audience): There is AI in this world as well: an AI guide greets newcomers and answers
   their questions, pets answer in their own words, and AI agents can join through an MCP server and
   build beside people.
@@ -257,6 +257,7 @@ browser".
 | Date | The game's own pages | Its listings | What search sent the app (`searchArrivals.js`) |
 |---|---|---|---|
 | 2026-12-19, before the new titles and texts were live | Found for none of the four, its name included | None found | 14 page loads in the 15 days the log keeps (13 visitors): 12 from Google, 2 from Baidu, all at the front door |
+| 2026-12-26 | Found for none of the four, its name included | None found | 16 page loads in the 15 days the log keeps (12 visitors): 14 from Google, 2 from Baidu, all at the front door; 12 of the 16 since 12-19 |
 
 ## Keeping it current
 

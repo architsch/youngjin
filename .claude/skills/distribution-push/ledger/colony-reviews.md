@@ -29,3 +29,5 @@ Kit at `temp/distribution/the-colony/`. Rules and limits read the same day (thec
 2026-12-16: the same: 12 comments; no `colony` arrival in 30 days.
 
 2026-12-18: one `colony` arrival in 30 days (cohort 11-20), none since. The post was not visited: a listed row is checked by its tag.
+
+2026-12-26: no `colony` arrival in 30 days; the post was not visited (checked by its tag).

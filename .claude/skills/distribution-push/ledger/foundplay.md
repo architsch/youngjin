@@ -21,3 +21,9 @@ Later on 12-18, once the badge was live (c27ff9be): "Verify badge & claim 10 pla
 Later on 12-19: he saved it ("I submitted the changed game description in foundplay.io"), so it is `listed` in the new words. The page serves the 117-character pitch as its description for search engines and in its `VideoGame` data, with the About text beneath; a copy from its cache still gave the old sentence some minutes before. Its page for him read "1 play in 7 days".
 
 Later on 12-19: its mail of 15:36 KST, "Your free boost for Robot Rooms has started": the game "is now showing in Foundplay's sponsored spots, free, until it gets its 10 plays", the ones queued on 12-18, with paid boosts served first.
+
+2026-12-26: live; "9 plays in 7 days" on its page for him (4 by its lookup), one upvote; its free boost was "#28 in line" on the edit page. Its tags are matched by itself: Multiplayer, Phone-friendly, 3D, Sandbox, Animals, Robots. 93 `foundplay` arrivals in 30 days (40 in the last seven), none past arriving: its own checks. **Instant Play is on**, though the listing was made on 12-13 with it left off. So the page's main button reads "Play right here / Plays inside this tab", and what a visitor gets is the game's cover in a frame, whose Play opens a tab; its smaller link ("Play on thingspool.net") goes straight. The edit page says "Uncheck anytime to link out only". Unticked in a tab of his Chrome that day and left unsaved: "Save changes" is his.
+
+2026-12-26, later that day: he pressed "Save changes", and the public page's main button now reads "Play Robot Rooms on app.thingspool.net" and goes out through `/go/robot-rooms`; Instant Play is gone from it. The page counts 15 plays in 7 days.
+
+2026-12-26: its mail of that day (13:02 UTC): "Robot Rooms got all 10 plays from its free boost", from sponsored spots seen 117 times. So ten of its arrivals were the boost's.

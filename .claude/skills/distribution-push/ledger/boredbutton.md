@@ -11,3 +11,5 @@ Kit at `temp/distribution/boredbutton/`. Found by that day's research; its add p
 2026-12-16: no `boredbutton` arrival yet.
 
 2026-12-18: no `boredbutton` arrival yet.
+
+2026-12-26: no `boredbutton` arrival yet.

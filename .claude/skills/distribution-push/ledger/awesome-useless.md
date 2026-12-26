@@ -11,3 +11,5 @@ Kit at `temp/distribution/awesome-useless/`. Found 2026-12-18 (registry: scripte
 2026-12-19, 14:18 KST: he said yes ("let's delete the obsolete forks"), and the fork was walked through its settings page to GitHub's "Confirm access" page in his Chrome, where his code completes the deletion.
 
 2026-12-19, later that afternoon: he passed the check, and the fork is gone (`gh api repos/architsch/awesome-useless-websites` answers 404).
+
+2026-12-26: the line stands and is true.

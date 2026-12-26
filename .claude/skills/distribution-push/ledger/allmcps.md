@@ -25,3 +25,5 @@ Kit at `temp/distribution/allmcps/`. Submitted by the assistant at his yes (12:5
 2026-12-16: unchanged: live as ThingsPool.
 
 2026-12-18: unchanged: live as ThingsPool.
+
+2026-12-26: still ThingsPool, but its page now counts 33 tools ("33 tools verified live") and speaks of managing pets: it reads the endpoint again by itself, whatever its claim says.

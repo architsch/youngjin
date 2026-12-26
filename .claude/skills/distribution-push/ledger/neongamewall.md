@@ -25,3 +25,5 @@ Kit at `temp/distribution/neongamewall/`. Filled and sent by the assistant in hi
 2026-12-16: the same (241 games, neither name among them).
 
 2026-12-18: neither name on its home page, 40 days after the suggestion; no arrival since the curator's look. Expired: no longer checked, unless it writes to him or lists the game after all.
+
+2026-12-26, read in passing: its own pages say "People have sent us 92 games so far. Six made the wall", with 363 on it. A suggestion there has about one chance in fifteen.

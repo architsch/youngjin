@@ -17,3 +17,5 @@ Kit at `temp/distribution/commonworld-atlas/`. One of the venues that day's rese
 2026-12-16: the card stands (200).
 
 2026-12-18: the card stands (200).
+
+2026-12-26: the card stands.

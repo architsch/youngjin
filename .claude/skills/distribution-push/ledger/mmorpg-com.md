@@ -13,3 +13,5 @@ Kit at `temp/distribution/mmorpg-com/`. Approved by him with the run's short lis
 2026-12-16: not listed (1,637 games, neither name among them); no mail; no `mmorpg-com` arrival.
 
 2026-12-18: not listed (its "Jump to Game" menu, 3,117 entries, holds no Robot Rooms; read in his Chrome); no mail; no arrival.
+
+2026-12-26: not listed (its "Jump to Game" menu, 3,117 entries, holds no Robot Rooms; read in his Chrome); no mail; no arrival.

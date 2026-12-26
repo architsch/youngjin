@@ -14,7 +14,7 @@ Robot Rooms is made up of virtual rooms, where you can chat with people, build y
 
 <20260808-intro-2>
 
-You can even have your own room and fill it with various treatures.
+You can even have your own room and fill it with various treasures.
 
 This is the first post of Robot Rooms' development log, which is a news feed for the project's major updates. Whenever a new feature comes in, you will hear about it here. Stay tuned!
 
@@ -180,7 +180,7 @@ Besides, rooms are now furnished with atmospheric effects (e.g. fog), sky, and t
 
 
 
-:d:Robot Rooms' new feature update include colored fog.
+:d:Robot Rooms' new feature update includes colored fog.
 :k:Robot Rooms, Dev Log, Browser Game, Web Game, Multiplayer Game, Sandbox Game, Virtual World, Room Building, World Building, Free to Play, Three.js, WebGL
 :l:2026-09-19
 

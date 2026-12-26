@@ -9,3 +9,5 @@ Kit at `temp/distribution/therandomweb/`. Found by that day's search; its contac
 2026-12-16: no mail three days on, and no `therandomweb` arrival.
 
 2026-12-18: no mail five days on, though it says it answers within 24-48 hours; no `therandomweb` arrival.
+
+2026-12-26: no mail; no `therandomweb` arrival.

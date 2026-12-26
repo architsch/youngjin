@@ -27,3 +27,5 @@ Kit at `temp/distribution/the-colony/buildweek-2026-10-28.md`. The user asked fo
 2026-12-16: the same (7 comments).
 
 2026-12-18: no `colony-buildweek` arrival in 30 days; the post was not visited (checked by its tag).
+
+2026-12-26: no `colony-buildweek` arrival in 30 days; the post was not visited (checked by its tag).

@@ -23,3 +23,5 @@ Later on 11-17, at his word, the README's Play link was given `?ref=github` (200
 2026-12-16: #95 is open and mergeable, with no comment; nothing merged since 12-13, 14 open. `awesome-osg`: 40 arrivals in 30 days, none past arriving; `github`: 11.
 
 2026-12-18: #95 is open and mergeable, with no comment, last updated 11-19; the list last merged #94 on 11-16, with 14 open. The mail of 12-17 "Run failed: CI - add-thingspool (3cc1f8d)" was GitHub expiring the run of 11-17 that nobody approved; the run of 40cdab8 still waits for approval. `awesome-osg`: 28 arrivals in 30 days, none past arriving (the pull request's own link); `github`: 11, one through the tutorial. No word from the maintainer in 31 days. Expired: no longer checked; a merge would mail him, and open it again.
+
+2026-12-26, from the mail alone (a closed line is not checked): GitHub's mail of 12-19 says its CI run ended with "No jobs were run", for want of the maintainer's approval. #95 is still open and mergeable.

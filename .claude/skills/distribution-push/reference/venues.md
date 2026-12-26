@@ -47,7 +47,7 @@ post, it becomes a **repeatable** channel — a new post is a new reason to retu
 | Discord showcase channels | Either | Yes, per feature |
 | itch.io, portals, directories | The app / the build | No — a listing, not a post |
 | DEAD.ARMY | The app | No — a listing; its playtest reports are the only repeat traffic |
-| Three.js Resources, voxel.wiki, lists of virtual worlds | The app | No — a listing |
+| Three.js Resources, Three.js Cases, voxel.wiki, lists of virtual worlds, lists of games like another | The app | No — a listing |
 | Lists of open-source games | The repository, whose README links the app (tagged `github`) | No — a listing |
 | Newsletters and editors who take a suggestion | The app | No — one suggestion; again only with real news |
 | Hand-kept sites with a button that opens a random one (Bored.com, Bored Button, The Random Web) | The app | No — one suggestion |
@@ -430,6 +430,10 @@ suggest from it.
   `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=ThingsPool&connectorUrl=https%3A%2F%2Fapp.thingspool.net%2Fmcp`.
   **Verified:** 2026-10-28 (claude.com/docs/connectors/building/submission and review-criteria, the
   Software Directory Policy).
+  **2026-12-26, the portal's Edit tab:** the tool list is read from the server ("We read your server each time you
+  submit", "Refresh from server"), so it needs no keeping by hand; "Submitting an edit replaces it", said of the edit in
+  review. Edits were approved within a day until 11-19; none sent since 11-30 has been. "Email the directory team" gives
+  `directory@anthropic.com`.
 - **OpenAI's plugin directory** (ChatGPT and Codex; platform.openai.com/plugins → Upload → With MCP):
   identity verification, a domain token at `/.well-known/openai-apps-challenge`, 5 positive and 3
   negative test cases, a privacy policy, explicit read-only, destructive and open-world hints on every
@@ -623,6 +627,10 @@ suggest from it.
     The bot leaves that notice once on every entry and never looks for the link, so whoever merges does. New pull
     requests that name a page of their own site go in within about an hour (14 since 12-09; 5,452 open on
     2026-12-13); a waiting one depends on the next sweep. **Verified:** 2026-12-13.
+    **2026-12-26: an edited description tells nobody.** All 30 merged since 12-09 had been opened less than five days
+    before, and #9512, the one that waited longest (three days), went in the day after its author commented that the
+    backlink was live. An edit of the description leaves nothing on a pull request's timeline and notifies no one, so a
+    condition met later is said in **one comment** as well. (True of every pull request, not of this list alone.)
   - **sylviangth/awesome-remote-mcp-servers** (MindPal's "Awesome Hosted MCP Servers"; 84 stars, 435 forks, 259
     servers; not punkpeye's list of the same name): hosted servers only, "Both free and commercial services are
     welcome", "No promotional language". An entry goes at the bottom of one category, `#### [Name](official URL)`
@@ -1018,6 +1026,20 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
   independent games; it has written up games played in a browser, but mostly covers downloads. **Fit: medium, long
   odds.** **Verified:** 2026-11-17. **Pitched 2026-11-17** by email (see the ledger; kit at
   `temp/distribution/indiegamesplus/`), with no word of AI agents. A second pitch only with a clip or a big change.
+- **Fix Gaming Channel** (fixgamingchannel.com; Ronny Fiksdahl, since 2023; independent games news and reviews, with
+  an "Indie Gem of the Day" every day): **found by searching "multiplayer browser games to play with friends"**. It
+  keeps two lists that people reach that way, "15 Best Browser Games to Play With Friends in 2026" (2026-08-28) and
+  "15 Best Browser Games to Play in 2026" (2026-07-18), with no building or sandbox game in either. "We welcome game
+  submissions"; "Editorial consideration is free and coverage is never guaranteed": an overview, links, platforms and
+  the release date to `press@fixgamingchannel.com`. No link exchanges; "Fix Access" is its paid service; "Fix Stories"
+  wants a developer's own story in the first person, so his own words, not worked. **For search:** its pages are
+  indexable, and a game's links are followed (`noopener` alone). It refuses a plain fetch, so read it in his Chrome.
+  It has written on AI both ways, so a mail leads with the game and says in a line where the game uses AI. **Fit:
+  medium-high, long odds** (three editors' mails before it came to nothing). Kit at
+  `temp/distribution/fixgamingchannel/`. **Verified:** 2026-12-26.
+- **GameSpew** (gamespew.com): its "5 free multiplayer browser games to play with friends" (2026-10-01) comes up for
+  that phrase; games go to `hello@gamespew.com`; its links to a game are `nofollow`. A spare for a later run, never in
+  the same week as another editor's mail. **Verified:** 2026-12-26.
 - **Warp Door** (warpdoor.com; "small and strange games", posting weekly): its About page gives a general address for
   its editors but invites no submissions; the invitation search engines still show is from 2014. Low. **Free Game
   Planet** (Alpha Beta Gamer's sister site): no post since 2026-03, and its "Suggest a game" page answers 404.
@@ -1304,7 +1326,9 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
     `index, follow`, titled "<name>: play free in your browser · Foundplay"; its description for search engines is the
     short description, whole, and "About the game" (1,500 characters, on the listing's edit page, empty unless filled)
     is the page's own text. Play goes through its counter, `nofollow`. A listed game is edited at
-    `/games/<slug>/edit`, and saving is the person's, like publishing.
+    `/games/<slug>/edit`, and saving is the person's, like publishing. **2026-12-26:** Instant Play was on there, though
+    left off on 12-13: its big button then promises play "inside this tab" and shows the game's cover. Look at that box
+    on every visit ("Uncheck anytime to link out only").
   - **GameHub** (gamehub.ignlab.net; 1,651 games, 31 under Sandbox & creative, 324 new that week, 108 upvotes in all):
     links out, no account, a person reviews within a day. The form ends in "Quick check: 2 + 6 =", a bot check, so his
     to answer, and has a "Leave empty" trap. Kept for a later run, filled and left for him. **Verified:** 2026-12-16
@@ -1398,6 +1422,57 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
   - **Lists it by itself:** **ai-powered.com** copies the registry every few hours ("A shared 3D block-building
     sandbox where people and AI agents build and chat together", in a stale copy of 35 tools); its form takes tools,
     agents and servers, so nothing to send.
+- **Three.js Cases** (threejs.cc, by one person, 逐鹿AI, `@Rockeymen` on X): **the best find of 2026-12-26.** A
+  hand-picked catalog of 1,461 things made with Three.js (492 games, 23 new that week), in English, Chinese, Japanese
+  and Korean. "Submit your work" says only "Please email your work to rockeymen@gmail.com"; the footer's mail link sets
+  the subject "threejs.cc 提交收录". No account, form or fee, and no promise of a reply. Many cases are credited to an
+  AI model, not all. **For search:** a page a case in each of the four languages (5,948 addresses in its sitemap),
+  indexable, its title the work's name, its description the one-liner; "Try now" is a followed link (`noopener
+  noreferrer`), with `utm_` parameters added after the address's own. Fields: author, technology, source repository
+  (which puts it in its Open Source collection), device and access, about. **Images:** the curator makes the poster,
+  16:9, 900x506 to 1440x810, shown at 320x180 in the grid. **Fit: high**, and a new audience (Chinese, Japanese and
+  Korean readers). Kit at `temp/distribution/threejs-cc/`. **Verified:** 2026-12-26.
+- **Read 2026-12-26** (found by searching the phrases, and comparable games' names):
+  - **Browser Games Directory** (browsergamesdirectory.com; its domain dates from 2026-12-12; 63 games, six under
+    "Multiplayer & MMO"): a form with no account and no CAPTCHA at `/submit-a-game` (name, address, genre, access, a
+    short description of one or two sentences, a name, an email; the field "URL Email Handle" is a trap for bots, left
+    empty). Read after five days, each game played by a person; refuses a game that needs "a login just to play". Its
+    $5 premium: skip. **For search:** a page a game, its description the short one; a submitted game's link is
+    `nofollow`; the genre's page is titled "Multiplayer & MMO Browser Games | Play With Friends". No sandbox genre.
+    **Fit: medium, little reach yet.** Kit at `temp/distribution/browsergamesdirectory/`. **Verified:** 2026-12-26.
+  - **Games Finder** (gameslikefinder.com; some 370 lists of games like a given one, each "(2026) Ranked" by votes,
+    "thousands of visitors every month" by its word): its contact page invites developers ("tell us why your game would
+    fit into our game categories (and which one)"), no Early Access title unless in its final stages. Name, email,
+    subject (400), message (2,000), a sum and an invisible reCAPTCHA, so sending is his. **For search:** its lists are
+    what comes up for "games like Habbo Hotel" and the like; a game gets a review page (`/review/<name>/`) and a place
+    in each list it fits, its links `nofollow`. The lists that fit: Habbo Hotel, Second Life, Minecraft. Several others
+    are for children, which this game is not. Filled in a tab for him that day, and refused by its form's spam check when
+    he pressed Send: a person had better type that form, with fewer links. Emailed to `admin@` at its domain instead, a
+    guess from the form's error, which breaks off there. Kit at `temp/distribution/gameslikefinder/`. **Fit: medium-high.** **Verified:** 2026-12-26.
+  - **IndieDB and ModDB** (one account for both; "3 million+" viewers a month by its own claim): **the largest reach
+    among them, and it waits on an account of his.** Found under the sandbox phrase by one voxel game's page, and by
+    searching comparable games (Voxlands, Duskmere). A developer adds the game himself (`/games/add`, members only).
+    Registering takes an email, a username, a password, a birthday, the terms and a reCAPTCHA, or a sign-in with
+    Facebook, X, Google or Steam. **For search:** a page a game, indexable, titled "<name> <platforms> game - IndieDB",
+    its description the summary, its homepage link followed; Web is one of its platforms, and news and pictures can be
+    added to it later, so it is **repeatable**. A small voxel game's page had 1,358 visits in about two months. What
+    images it wants can't be read without the account. A plain fetch gets a 403: read it in his Chrome. He signed in with
+    Facebook that day; it then asks for an email, its terms and "Create my account". He approved the kit's text that day,
+    to be sent once the account and the pictures exist, any change the form forces shown to him first. Kit at
+    `temp/distribution/indiedb/`. **Verified:** 2026-12-26.
+  - **Post My Game** (postmygame.com; 56 games; it has a page, an API and an MCP server for agents): his email confirmed
+    within 24 hours, and proof that the page is his (a file, a DNS record, a meta tag or a mail from the domain); 47
+    waiting, three a day; links `nofollow ugc`; a picture of 600x300 or more. Not worked: much work for little reach.
+  - **Not used:** **SlowDen** (slowden.com/submit: an address alone, live at once, but its pages are for "unblocked"
+    games in classrooms and for kids, and this game's chat is open); **BrowserGamesTop** (an account, votes, a traffic
+    exchange); **nikeee/awesome-web-games** (24 stars, merged within a day, but a pull request made by an AI must star
+    it and go under "Games Built By AI": his decision); **awesome-online-games/awesome-browser-games** (wants a post
+    that links back, a trade); **cid-ku**'s list (sites, not games); **VibeGamer** (games made by AI alone);
+    **strafe.com** and **Gamepressure** (no way in found). igloomatics' list of AI-native games has handled nothing
+    since 2026-07-02. **HN Arcade**'s newsletter is monthly since 12-01.
+  - **Unread leads:** mmobomb.com's lists, mmohuts.com and progameguides.com (403), mmogames.com, gamedev.net/projects
+    (an account), remoteopenclaw.com/submit, jamesward's list of remote MCP servers (no games category), rokaplay's
+    newsletter on cozy games. StanForever/awesome-websites (above) takes pull requests again in January.
 - **Forms with no account** (the assistant fills, he says yes): **Indielisted** (indielisted.com/submit: URL, up
   to three categories such as Multiplayer and Creative, optional text of **200 characters at most**, which the
   field cuts silently, "It's my project"; free review "can take up to 28 days"; free, independent, no adult
@@ -1444,6 +1519,7 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
   thousand apps", and "Our standard for games is higher"; descriptions may not contain links; a square icon of 280
   px or more is suggested (his largest square logo is 150 px). Pages to list it against: Mozilla Hubs (shut down
   2024-05-31, 15 alternatives), Roblox, Second Life, Minecraft Classic (only one alternative, none on the web).
+  **For search (2026-12-26):** a page an application, indexable; its link to the website is `nofollow`.
 - **Not for this game:** lappemic/awesome-ai-built-games and Player1AI require that AI tools wrote most of the
   code, which ThingsPool's history doesn't show. bobeff/open-source-games is its owner's bookmarks (no merge since
   02-25); proyecto26/awesome-jsgames merges about every eight months; leereilly/games is archived;
@@ -1530,7 +1606,6 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
   that searches turn up name no publisher, so neither was used: "Share your project for a feature" (a newsletter of
   "30,000+ subscribers") and "Submit a project" for a list called Playground (most likely AI UX Playground, a
   designers' gallery). No directory of its kind was found beside Three.js Resources.
-- **Unverified:** IndieDB (403 to automated reads).
 - **iogames.space:** There is no submission form. Its "feature your game" page says to contact the
   site, and its paid feature tokens are "not currently available". The site favors competitive
   pick-up-and-play games, which a sandbox is not. Low fit. **Verified:** 2026-09-24.
@@ -1602,6 +1677,11 @@ everyone got before the cover, as below.
   is 16:9, at least 588×331). So both sit in this lane. **Verified:** 2026-11-08 (Game Jolt's own help docs, last
   updated 2022).
 
+### Cinevva, pcgamecheck.com
+Both came up for the sandbox phrase on 2026-12-19. Cinevva's arcade (app.cinevva.com) plays uploaded or imported builds
+under an account (`creators@cinevva.com`). pcgamecheck.com's `/play/` pages are gone: they lead to its home page. Patch,
+OpenGame and PlayDrop host builds as well. None is for this game. **Verified:** 2026-12-26.
+
 ### Y8, Armor Games, Addicting Games
 - **Fit:** Low. Listed for completeness; older portals with declining relevance to this kind of game.
 - **Unverified.**
@@ -1614,7 +1694,9 @@ everyone got before the cover, as below.
 **Closed to new submissions since 2020.** The developer portal and its upload documentation are still
 online and still read as live, which is exactly why this entry exists — do not spend a run
 rediscovering it. Only previously approved developers retain upload access.
-**Verified:** 2026-08-22.
+**Verified:** 2026-08-22. **2026-12-26:** a live Google Form named "Kongregate Game Submissions" exists again (email, game,
+company, a few words on the game, "currently playable in a browser", monetization, store links). It is still a site that
+plays games on its own pages, so it is not for this game (see Lane 2).
 
 ### Smithery, OpenTools, and dormant lists
 Smithery shut down its proxy, accounts, CLI and publishing on 2026-10-31 (now part of Arcade; see Lane 1).
@@ -1736,6 +1818,15 @@ did its name with its maker's. Who was found, each a lead read only in the resul
   collection of browser pets. Virtual Pet List (above, an account) is the one directory of this kind.
 - **What it says of itch.io:** its tag pages are what a search finds for both the sandbox and the pet phrases, and
   a page that only links out is left off them (its entry, Lane 1). That is the cost of having no build there.
+
+Surveyed on 2026-12-26, by the assistant alone: the leads of 12-19 read on their own pages, the phrases searched again
+with one more ("multiplayer browser games to play with friends"), and comparable games' names searched for where they
+are listed. Three venues take the game on his yes: Three.js Cases, Fix Gaming Channel (both emails) and Browser Games
+Directory (a form). Games Finder's form refused his message as spam, and it was emailed instead. IndieDB waits on an
+account of his, in a tab opened for him. So searching the phrases, and the names of games like this one, finds more
+than searching for "game directories" did. The listings already made gave as much to do: a pull request that waited
+because nobody had been told, a box on Foundplay switched on, and two weeks of review at Claude's directory. Of 4,266
+`direct` arrivals in 30 days, 9 came back on a later day.
 
 For the AI-agents angle (see SKILL.md), added 2026-10-20 and not yet verified:
 - AI-curious subreddits (r/mcp, r/artificial, r/ClaudeAI, r/AI_Agents, r/LocalLLaMA), each to be

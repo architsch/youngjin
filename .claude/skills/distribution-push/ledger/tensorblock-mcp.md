@@ -25,3 +25,5 @@ Later on 12-12, at his word: a new fork (architsch/awesome-mcp-servers, the earl
 Later on 12-13, at his word: the fork held nothing the list does not (its one commit is the merged one), so the assistant walked its settings page to the last step, and he passed GitHub's access check himself. `gh api` answers 404; the merged entry is unaffected.
 
 2026-12-18: the entry stands in its gaming list.
+
+2026-12-26: the entry stands and is true.

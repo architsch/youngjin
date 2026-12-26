@@ -27,3 +27,5 @@ Kit at `temp/distribution/osgl/`. Opened by the assistant through his `gh` at hi
 2026-12-16: the site, last built on 12-04, still doesn't show it.
 
 2026-12-18: the entry stands in the list's repository; its site, last changed on 12-08, still doesn't show it; no `osgl` arrival in 30 days.
+
+2026-12-26: the entry stands in the list's repository; its site still doesn't show it. Two `osgl` arrivals (12-21 to 12-23), the first, none past arriving.

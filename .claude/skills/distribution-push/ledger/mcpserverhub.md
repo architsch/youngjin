@@ -15,3 +15,5 @@ Kit at `temp/distribution/mcpserverhub/`. Approved with that day's researched ve
 2026-12-16: not put right yet: still "ThingsPool" and "Archived".
 
 2026-12-18: not put right: `/servers/thingspool` still reads "ThingsPool" and "Archived", and `/servers/robot-rooms` answers 404.
+
+2026-12-26: not put right: `/servers/thingspool` still reads "ThingsPool", "Community" and "Archived", and `/servers/robot-rooms` answers 404. It expires on 12-30.

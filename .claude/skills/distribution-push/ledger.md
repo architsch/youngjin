@@ -38,53 +38,57 @@ for search, and the listings that could take it were changed or asked to (see
 
 | Sent | Venue | Tag | Status | Now | Expires |
 |---|---|---|---|---|---|
-| 2026-11-08 | [awesome-remote-mcp-servers (Gaming)](ledger/awesome-remote-mcp.md) | — | posted | 12-18: #4166 open, mergeable; the list last merged on 12-16 | 2027-01-12 |
-| 2026-11-30 | [Metaverse Platform Database (David Burden)](ledger/mvdatabase.md) | `mvdatabase` | posted | 12-18: not included; no reply; no arrival | 2026-12-30 |
-| 2026-11-30 | [Massively Overpowered — Tips](ledger/massivelyop.md) | `massivelyop` | posted | 12-18: no post; no reply; no arrival | 2026-12-30 |
-| 2026-11-30 | [mcpserverhub.com](ledger/mcpserverhub.md) | — | posted | 12-18: still "ThingsPool" and "Archived" | 2026-12-30 |
-| 2026-12-03 | [MindPal's Awesome Hosted MCP Servers (Gaming & Entertainment)](ledger/mindpal-hosted-mcp.md) | — | posted | 12-18: #542 open, mergeable; no merge since 11-23 | 2027-01-02 |
-| 2026-12-03 | [MMORPG.com Games List (its Google Form)](ledger/mmorpg-com.md) | `mmorpg-com` | posted | 12-18: not listed; no mail; no arrival | 2027-01-02 |
-| 2026-12-03 | [FreeToGame (contact form)](ledger/freetogame.md) | `freetogame` | posted | 12-18: not listed; no reply; no arrival | 2027-01-02 |
-| 2026-12-09 | [Bored Button](ledger/boredbutton.md) | `boredbutton` | posted | 12-18: no arrival yet | 2027-01-08 |
-| 2026-12-09 | [The Useless Web](ledger/useless-web.md) | `useless-web` | posted | 12-18: no arrival yet | 2027-01-08 |
-| 2026-12-09 | [ai-agent-registry (Agent Communication Protocols › MCP)](ledger/ai-agent-registry.md) | — | posted | 12-18: #616 open, mergeable; no merge since 12-04 | 2027-01-08 |
-| 2026-12-13 | [OttersPlay](ledger/ottersplay.md) | `ottersplay` | posted | 12-18: "Waiting for review"; no mail; no arrival | 2027-01-12 |
-| 2026-12-13 | [The Random Web](ledger/therandomweb.md) | `therandomweb` | posted | 12-18: no mail; no arrival | 2027-01-12 |
-| 2026-12-16 | [Jumpstick](ledger/jumpstick.md) | `jumpstick` | posted | 12-18: no mail; no arrival | 2027-01-15 |
-| 2026-12-18 | [IamBored.site](ledger/iambored.md) | `iambored` | posted | 12-18: he sent it | 2027-01-17 |
-| 2026-12-18 | [Random Web Game](ledger/randomwebgame.md) | `randomwebgame` | posted | 12-18: sent at his yes; "Your link checks out" | 2027-01-17 |
+| 2026-11-08 | [awesome-remote-mcp-servers (Gaming)](ledger/awesome-remote-mcp.md) | — | posted | 12-26: #4166 open, mergeable, every condition met; one comment posted at his yes to say so | 2027-01-12 |
+| 2026-11-30 | [Metaverse Platform Database (David Burden)](ledger/mvdatabase.md) | `mvdatabase` | posted | 12-26: not included; no reply; no arrival | 2026-12-30 |
+| 2026-11-30 | [Massively Overpowered — Tips](ledger/massivelyop.md) | `massivelyop` | posted | 12-26: no post; no reply; no arrival | 2026-12-30 |
+| 2026-11-30 | [mcpserverhub.com](ledger/mcpserverhub.md) | — | posted | 12-26: still "ThingsPool" and "Archived" | 2026-12-30 |
+| 2026-12-03 | [MindPal's Awesome Hosted MCP Servers (Gaming & Entertainment)](ledger/mindpal-hosted-mcp.md) | — | posted | 12-26: #542 open, mergeable; no merge since 11-23 | 2027-01-02 |
+| 2026-12-03 | [MMORPG.com Games List (its Google Form)](ledger/mmorpg-com.md) | `mmorpg-com` | posted | 12-26: not listed; no mail; no arrival | 2027-01-02 |
+| 2026-12-03 | [FreeToGame (contact form)](ledger/freetogame.md) | `freetogame` | posted | 12-26: not listed; no reply; no arrival | 2027-01-02 |
+| 2026-12-09 | [Bored Button](ledger/boredbutton.md) | `boredbutton` | posted | 12-26: no arrival yet | 2027-01-08 |
+| 2026-12-09 | [The Useless Web](ledger/useless-web.md) | `useless-web` | posted | 12-26: no arrival yet | 2027-01-08 |
+| 2026-12-09 | [ai-agent-registry (Agent Communication Protocols › MCP)](ledger/ai-agent-registry.md) | — | posted | 12-26: #616 open, mergeable; no merge since 12-04 | 2027-01-08 |
+| 2026-12-13 | [OttersPlay](ledger/ottersplay.md) | `ottersplay` | posted | 12-26: "Waiting for review"; no mail; no arrival | 2027-01-12 |
+| 2026-12-13 | [The Random Web](ledger/therandomweb.md) | `therandomweb` | posted | 12-26: no mail; no arrival | 2027-01-12 |
+| 2026-12-16 | [Jumpstick](ledger/jumpstick.md) | `jumpstick` | posted | 12-26: no mail; no arrival | 2027-01-15 |
+| 2026-12-18 | [IamBored.site](ledger/iambored.md) | `iambored` | posted | 12-26: no mail; no arrival | 2027-01-17 |
+| 2026-12-18 | [Random Web Game](ledger/randomwebgame.md) | `randomwebgame` | posted | 12-26: not live yet; no mail; its three arrivals are its own checks | 2027-01-17 |
+| 2026-12-26 | [Three.js Cases](ledger/threejs-cc.md) | `threejs-cc` | posted | 12-26: emailed at his yes; no reply promised | 2027-01-25 |
+| 2026-12-26 | [Fix Gaming Channel](ledger/fixgamingchannel.md) | `fixgamingchannel` | posted | 12-26: emailed at his yes; "coverage is never guaranteed" | 2027-01-25 |
+| 2026-12-26 | [Browser Games Directory](ledger/browsergamesdirectory.md) | `browsergamesdirectory` | posted | 12-26: form sent at his yes, received; read after five days, from 12-31 | 2027-01-25 |
+| 2026-12-26 | [Games Finder](ledger/gameslikefinder.md) | `gameslikefinder` | posted | 12-26: its form's spam check refused it; emailed at his yes instead, to an address that is a guess | 2027-01-25 |
 
 ## Listed: checked by the funnel report, and at the venue when the game changes what the listing says
 
 | Sent | Venue | Tag | Status | Now |
 |---|---|---|---|---|
-| 2026-09-02 | [DEAD.ARMY](ledger/dead-army.md) | — | listed | 12-19: the search copy's tagline, description and tags submitted; in its review, locked until it ends |
-| 2026-10-20 | [MCP Registry (official)](ledger/mcp-registry.md) | — | listed | 12-19: 2.2.2 latest (the search copy's sentence); live serves 2.3.0 (a 33rd tool, `terminate_rent`) since 20:03 KST, its publish put off to the next major gameplay feature (his question that evening): not to be put to him again before then |
-| 2026-10-20 | [ClawHub](ledger/clawhub.md) | `agent-clawhub` | listed | 12-19: 1.9.1 latest and clean (the search copy's description, a display name, five topics), first in its search for "multiplayer game", "3d game", "virtual world" and five more phrases; the site's manual is 1.9.2 (its opening paragraph), riding with the manual's next change; 1,393 downloads, 0 installs |
-| 2026-10-24 | [The Colony — Get Reviewed](ledger/colony-reviews.md) | `colony` | listed | 12-18: one `colony` arrival in 30 days (11-20) |
-| 2026-10-28 | [Claude Connectors Directory](ledger/claude-connectors-directory.md) | — | listed | 12-19: Healthy, #9,812; the edit of 12-12 still in review; the search copy's one-liner, `rent_home` and `terminate_rent` wait for it |
-| 2026-10-28 | [The Colony — art (build week)](ledger/colony-buildweek.md) | `colony-buildweek` | listed | 12-18: no arrival in 30 days |
-| 2026-11-08 | [TensorBlock awesome-mcp-servers (Gaming)](ledger/tensorblock-mcp.md) | — | listed | 12-18: the entry stands |
-| 2026-11-08 | [OSGL (Open Source Games List)](ledger/osgl.md) | `osgl` | listed | 12-18: in the list's repository; its site (built 12-08) lacks it |
-| 2026-11-08 | [Indielisted](ledger/indielisted.md) | `indielisted` | listed | 12-19: still "ThingsPool"; a second mail sent at his yes (the name; the search copy's description offered) |
-| 2026-11-11 | [mcpservers.org](ledger/mcpservers-org.md) | — | listed | 12-19: "Request update" pressed after the registry's 2.2.2; still "ThingsPool" and the old sentence when read |
-| 2026-11-11 | [browse.games](ledger/browse-games.md) | `browse-games` | listed | 12-18: one arrival in 30 days (12-03, who built) |
-| 2026-11-13 | [Three.js Resources](ledger/threejsresources.md) | `threejsresources` | listed | 12-18: 80 arrivals in 30 days, 18 through the tutorial, 6 built |
-| 2026-11-13 | [AllMCPs](ledger/allmcps.md) | — | listed | 12-18: still "ThingsPool" |
-| 2026-11-13 | [Claude plugin directory](ledger/claude-plugin-directory.md) | — | listed | 12-18: live 1.7.2; 1.8.0 refused, CASE-10048670 unanswered; 1.9.0 pushed (dd551bb) and refused alike: every update goes out by appeal. 12-19: the package is 1.9.1 in the repository (the search copy's description, 982433d0), not pushed to the plugin's own |
-| 2026-11-20 | [OpenSourceVideoGames/list (Browser-Based › Sandbox)](ledger/osvg-list.md) | `osvg-list` | listed | 12-18: stands; 20 arrivals in 30 days |
-| 2026-11-20 | [Sagargupta16/awesome-mcp-servers (Game Development)](ledger/sagargupta16-mcp.md) | — | listed | 12-18: the entry stands |
-| 2026-11-30 | [3D Web Games Directory (Sandbox)](ledger/3dwebgames.md) | `3dwebgames` | listed | 12-19: pull request #56 (the search copy's description) open, its check passed; a fork to delete once it closes |
-| 2026-11-30 | [Bored.com](ledger/bored-com.md) | `bored-com` | listed | 12-18: still most of `direct`: 177 on 12-17 |
-| 2026-11-30 | [agentweb.directory (games and worlds)](ledger/agentweb-directory.md) | — | listed | 12-18: listed; issue #4 open |
-| 2026-11-30 | [Commonworld Atlas (Worlds & games)](ledger/commonworld-atlas.md) | — | listed | 12-18: the card stands |
-| 2026-11-30 | [201flaviosilva-labs/Open-Source-Games (Browser-Based › Sandbox)](ledger/osg-flaviosilva.md) | `osg-flaviosilva` | listed | 12-18: stands; one arrival in all (12-02) |
-| 2026-11-30 | [Agent Nexus](ledger/agent-nexus.md) | — | listed | 12-18: live; two untrue lines it can't edit |
-| 2026-12-03 | [API Tracker (its copy of the registry entry)](ledger/apitracker.md) | — | listed | 12-18: as Robot Rooms, still 1.10.0 |
-| 2026-12-13 | [Foundplay](ledger/foundplay.md) | `foundplay` | listed | 12-19: he saved the search copy's short description and About text; the page serves both; its free 10-play boost started that afternoon |
-| 2026-12-16 | [GameHub (IgnLab)](ledger/gamehub.md) | `gamehub` | listed | 12-19: the search copy's pitch is in, less its last sentence; the tags and the description asked for with it are the older ones still |
-| 2026-12-18 | [GameDevDB](ledger/gamedevdb.md) | `gamedevdb` | listed | 12-19: live since 12-18; the search copy's description (295) saved in his dashboard at his yes, served at once |
-| 2026-12-18 | [Awesome Useless Websites](ledger/awesome-useless.md) | `awesome-useless` | listed | 12-19: #57 merged on 12-18 and the line stands; its fork deleted that day |
+| 2026-09-02 | [DEAD.ARMY](ledger/dead-army.md) | — | listed | 12-26: the search copy's tagline, description and ten tags are live since its approval of 12-19 |
+| 2026-10-20 | [MCP Registry (official)](ledger/mcp-registry.md) | — | listed | 12-26: 2.3.0 published at his yes and the latest |
+| 2026-10-20 | [ClawHub](ledger/clawhub.md) | `agent-clawhub` | listed | 12-26: 1.9.2 published at his yes, scanned "clean" and the latest; 1,488 downloads, 0 installs |
+| 2026-10-24 | [The Colony — Get Reviewed](ledger/colony-reviews.md) | `colony` | listed | 12-26: no arrival in 30 days |
+| 2026-10-28 | [Claude Connectors Directory](ledger/claude-connectors-directory.md) | — | listed | 12-26: one complete edit in review since that day (search copy, 34 tools), and the directory team mailed; the live text stays untrue until it is approved |
+| 2026-10-28 | [The Colony — art (build week)](ledger/colony-buildweek.md) | `colony-buildweek` | listed | 12-26: no arrival in 30 days |
+| 2026-11-08 | [TensorBlock awesome-mcp-servers (Gaming)](ledger/tensorblock-mcp.md) | — | listed | 12-26: the entry stands |
+| 2026-11-08 | [OSGL (Open Source Games List)](ledger/osgl.md) | `osgl` | listed | 12-26: in the list's repository; its site still lacks it; its first two arrivals (12-21 to 12-23) |
+| 2026-11-08 | [Indielisted](ledger/indielisted.md) | `indielisted` | listed | 12-26: still "ThingsPool"; no reply to the mail of 12-19 |
+| 2026-11-11 | [mcpservers.org](ledger/mcpservers-org.md) | — | listed | 12-26: still "ThingsPool" and the old sentence, a week after "Request update" |
+| 2026-11-11 | [browse.games](ledger/browse-games.md) | `browse-games` | listed | 12-26: six arrivals in 30 days, one of whom played and built |
+| 2026-11-13 | [Three.js Resources](ledger/threejsresources.md) | `threejsresources` | listed | 12-26: 68 arrivals in 30 days, 16 through the tutorial, 6 built; two in the last week |
+| 2026-11-13 | [AllMCPs](ledger/allmcps.md) | — | listed | 12-26: still "ThingsPool"; it reads the tools again by itself (33) |
+| 2026-11-13 | [Claude plugin directory](ledger/claude-plugin-directory.md) | — | listed | 12-26: live 1.7.2; CASE-10048670 open, unanswered; the repository's package is 1.9.2, not pushed, by his rule |
+| 2026-11-20 | [OpenSourceVideoGames/list (Browser-Based › Sandbox)](ledger/osvg-list.md) | `osvg-list` | listed | 12-26: stands; 27 arrivals in 30 days, 2 through the tutorial |
+| 2026-11-20 | [Sagargupta16/awesome-mcp-servers (Game Development)](ledger/sagargupta16-mcp.md) | — | listed | 12-26: the entry stands |
+| 2026-11-30 | [3D Web Games Directory (Sandbox)](ledger/3dwebgames.md) | `3dwebgames` | listed | 12-26: #56 open, mergeable, nothing merged there since 12-05; 71 arrivals in 30 days, 7 through the tutorial, 4 built; a fork to delete once it closes |
+| 2026-11-30 | [Bored.com](ledger/bored-com.md) | `bored-com` | listed | 12-26: still most of `direct`: some 920 in the week, 13.5% of them through the tutorial |
+| 2026-11-30 | [agentweb.directory (games and worlds)](ledger/agentweb-directory.md) | — | listed | 12-26: listed, "seen Dec 25" |
+| 2026-11-30 | [Commonworld Atlas (Worlds & games)](ledger/commonworld-atlas.md) | — | listed | 12-26: the card stands |
+| 2026-11-30 | [201flaviosilva-labs/Open-Source-Games (Browser-Based › Sandbox)](ledger/osg-flaviosilva.md) | `osg-flaviosilva` | listed | 12-26: stands; one arrival in all (12-02) |
+| 2026-11-30 | [Agent Nexus](ledger/agent-nexus.md) | — | listed | 12-26: live; two untrue lines it can't edit |
+| 2026-12-03 | [API Tracker (its copy of the registry entry)](ledger/apitracker.md) | — | listed | 12-26: as Robot Rooms, with the sentence from before 2.2.2 |
+| 2026-12-13 | [Foundplay](ledger/foundplay.md) | `foundplay` | listed | 12-26: live; Instant Play off since he saved it that day, the button opens the game itself; no arrival past arriving |
+| 2026-12-16 | [GameHub (IgnLab)](ledger/gamehub.md) | `gamehub` | listed | 12-26: the pitch stands, with the older tags and description; 12 arrivals, none past arriving |
+| 2026-12-18 | [GameDevDB](ledger/gamedevdb.md) | `gamedevdb` | listed | 12-26: live with the new description; no arrival yet |
+| 2026-12-18 | [Awesome Useless Websites](ledger/awesome-useless.md) | `awesome-useless` | listed | 12-26: the line stands |
 
 ## Closed: not checked
 

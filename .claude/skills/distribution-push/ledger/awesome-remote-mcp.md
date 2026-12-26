@@ -41,3 +41,7 @@ Later on 12-13 both conditions are met: he put "It is also listed on Glama." int
 2026-12-16: #4166 is open, with its 2 comments (the backlink notice), its mergeability not yet worked out by GitHub; the list has merged 8 since 12-13.
 
 2026-12-18: #4166 is open and mergeable, with its 2 comments, last updated 12-13; the list last merged on 12-16 (#8682), with 6,177 open.
+
+2026-12-26: #4166 is open, mergeable and clean, with `endpoint-ok` and `has-connector`; 7,188 pull requests are open. All thirty the list has merged since 12-09 were opened less than five days before. What moved the one that waited longest, #9512 (three days), was its author's comment that the backlink was live ("Ready for review, thanks!"): it was merged the next day. Ours has met the same condition since 12-13, but only its description says so, and an edited description notifies nobody: the pull request's timeline holds nothing after the bot's notice of 12-11. The backlink stands on the game's page, and the entry is true as it is. One comment saying that it is ready was put to him.
+
+2026-12-26, later that day: the one comment went on #4166 at his yes, from his `gh` (13:20 UTC, `#issuecomment-8094027847`): where the backlink is and since when, that the endpoint is public, and "Ready for review, thank you!". The page was read just before, and carries the link. No further comment without an answer.
