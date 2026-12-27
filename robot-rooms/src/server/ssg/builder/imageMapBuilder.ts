@@ -46,14 +46,16 @@ export default class ImageMapBuilder
             throw new Error(`Image map generation failed :: An atlas-based map cannot have thumbnails (mapName = ${this.mapName})`);
     }
 
-    async build(): Promise<void>
+    // Returns the keywords the map now has of each image, by its path: this process still holds the map as it was
+    // bundled, so what is built from its keywords next (see PetLinesBuilder) takes them from here.
+    async build(): Promise<{[path: string]: string | undefined}>
     {
         const manifestJSON = await FileUtil.read("manifest.json", this.imageRootPath);
         // Other fields an image may carry (its title and author, source and license, for the notices) stay in the
         // manifest.
         const manifest = JSON.parse(manifestJSON) as {
             images: {path: string, author: string, title: string, keywords?: string, preserveScale?: boolean,
-                disabled?: boolean, staging?: boolean}[],
+                disabled?: boolean, staging?: boolean, isNew?: boolean}[],
             subfolders?: ImageMapSubfolderTab[],
         };
         const settings = await this.readSettings();
@@ -82,7 +84,8 @@ export default class ImageMapBuilder
             info.imageMetadataList.push({path: image.path,
                 keywords: this.getKeywords(image, categories), coords: "",
                 preserveScale: image.preserveScale === true ? true : undefined,
-                staging: image.staging === true ? true : undefined});
+                staging: image.staging === true ? true : undefined,
+                isNew: image.isNew === true ? true : undefined});
         }
         if (Object.keys(subfolderInfoByName).length == 0)
             throw new Error(`Image map generation failed :: Every image is disabled, and the game needs one (mapName = ${this.mapName})`);
@@ -128,6 +131,8 @@ export default class ImageMapBuilder
         }
 
         await this.writeMapFile(subfolderInfoByName, subfolderTabs);
+        return Object.fromEntries(Object.values(subfolderInfoByName).flatMap(info =>
+            info.imageMetadataList.map(image => [image.path, image.keywords])));
     }
 
     // Every tab must hold images (disabled or not), and every image must sit in a tab. Only the settings list a
@@ -309,6 +314,7 @@ export default class ImageMapBuilder
                     + (image.width ? `,width:${image.width},height:${image.height}` : "")
                     + (image.preserveScale ? ",preserveScale:true" : "")
                     + (image.staging ? ",staging:true" : "")
+                    + (image.isNew ? ",isNew:true" : "")
                     + "}")).flat().join(",");
 
         const subfolderGridSizesEntries =

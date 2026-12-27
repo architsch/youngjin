@@ -102,6 +102,7 @@ export default class EntryStore
             ...(request.fields.license ? {source: request.fields.source!.trim(), license: request.fields.license} : {}),
             ...(disabled ? {disabled: true} : {}),
             ...(request.fields.staging === true ? {staging: true} : {}),
+            ...(request.fields.isNew === true ? {isNew: true} : {}),
         };
         const entries = existing
             ? state.entries.map(other => (other.path == entryPath) ? entry : other)
@@ -136,6 +137,23 @@ export default class EntryStore
         this.writeManifest(state.subfolders, entries);
         this.writeRecipes(recipeFile);
         this.writeNotices(entries);
+    }
+
+    // Marks these entries as the new ones of their subfolders, and no other entry there (see ImageEntry.isNew).
+    markNew(entryPaths: string[]): void
+    {
+        const state = this.readState();
+        const unknown = entryPaths.find(entryPath => !state.entries.some(entry => entry.path == entryPath));
+        if (unknown != undefined)
+            throw new RequestError(`No entry has the path "${unknown}"`);
+        const subfolderNames = entryPaths.map(entryPath => ImageMap.getSubfolderName(entryPath));
+        const entries = state.entries.map(entry => {
+            if (!subfolderNames.includes(ImageMap.getSubfolderName(entry.path)))
+                return entry;
+            const {isNew: _, ...rest} = entry;
+            return entryPaths.includes(entry.path) ? {...rest, isNew: true} : rest;
+        });
+        this.writeManifest(state.subfolders, entries);
     }
 
     // Every entry is edited from a recipe, so one without (the paintings, or one added to the manifest by hand) is
@@ -302,6 +320,8 @@ export default class EntryStore
                 fields.push(`"disabled": true`);
             if (entry.staging)
                 fields.push(`"staging": true`);
+            if (entry.isNew)
+                fields.push(`"isNew": true`);
             return `        {${fields.join(", ")}}`;
         }).join(",\n"));
         lines.push(`    ]`);

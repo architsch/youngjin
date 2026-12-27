@@ -1200,6 +1200,20 @@ describe("helpers", () => {
         expect(after.every(at => across(at, home) < 0.05)).toBe(true);
     });
 
+    it("tells its room whom its words are for", async () => {
+        const mira = standNpc(FIRST_HUB_ID, "Mira");
+        await live(1);
+        const people = [await joinPerson("Alice"), await joinPerson("Bob")];
+        const [alice, bob] = people.map(person => playerOf(person.user.id).objectId);
+        await liveUntilQuiet(FIRST_HUB_ID, mira);
+        await talk(people[0], "hi Mira!");
+        await liveUntilSaid(mira, "Happy to help!");
+
+        expect(shown.filter(({signal}) => signal.objectId == mira
+            && signal.metadataKey == ObjectMetadataKeyEnumMap.SpokenTo).map(({signal}) => signal.metadataValue))
+            .toEqual([`${alice},${bob}`, "", alice]);
+    });
+
     it("is shown thinking of an answer the moment it hears a line, before the pause it waits for", async () => {
         const mira = standNpc(FIRST_HUB_ID, "Mira");
         await live(1);
@@ -1565,9 +1579,10 @@ describe("helpers", () => {
                 expect(aboutPetIn(body)).toContain(line);
         });
 
-        it("tells whoever answers someone all they have said in the last few minutes, to whomever", async () => {
-            const alice = await joinPerson("Alice");
-            await walkIn(await joinPerson("Bob"), 4 + 0.5 * FACED_PLAYER_DISTANCE);
+        it("tells whoever answers someone their talk of the last few minutes, whoever said each line", async () => {
+            const [alice, bob, carl] = [await joinPerson("Alice"), await joinPerson("Bob"), await joinPerson("Carl")];
+            await walkIn(bob, 4 + 0.5 * FACED_PLAYER_DISTANCE);
+            await walkIn(carl, 4 + 3 * FACED_PLAYER_DISTANCE);
             await walkIn(alice, 4);
             const petFloor = inFrontOfEntrance(FIRST_HUB_ID, PET_AHEAD);
             standPet(alice, "petAAAA1", "Rex", petFloor);
@@ -1576,17 +1591,24 @@ describe("helpers", () => {
             await live(Math.ceil(SAID_LINES_TOLD_MS / 1000) + 1);
             await talk(alice, "what a day");
             await turnToward(alice, petFloor);
+            claude.answers.push("+Miso is a fine name!");
             await talk(alice, "my cat is named Miso");
             await live(PET_ANSWER_SECONDS);
             expect(claude.requests[0].body.messages.at(-1).content).toMatch(/, facing Bob\) my cat is named Miso$/);
+            // What Bob says to her face is part of her talk; what Carl says out of her sight is none of it.
+            await turnToward(bob, inFrontOfEntrance(FIRST_HUB_ID, 4));
+            await talk(bob, "lucky cat");
+            await talk(carl, "psst");
 
             await harness.joinRoom(alice, LATER_HUB_ID);
             await talk(alice, "Mira, what is my cat called?");
-            await liveUntil(() => claude.requests.length > 1, LONG_WAIT_SECONDS);
-            expect(heardBy(claude.requests[1].body)).toBe("Mira");
-            const said = aboutIn(claude.requests[1].body).split("\n").filter(line => /^- .* to .*: ".*"$/.test(line));
-            expect(said).toEqual([expect.stringMatching(/, they said to nobody in particular: "what a day"$/),
-                expect.stringMatching(/, before they came here, they said to Bob \(another player\) and Rex \(a pet\): "my cat is named Miso"$/)]);
+            const askedOfMira = () => claude.requests.find(({body}) => heardBy(body) == "Mira");
+            await liveUntil(() => askedOfMira() != undefined, LONG_WAIT_SECONDS);
+            const told = aboutIn(askedOfMira()!.body).split("\n").filter(line => /^- .* said to .*: ".*"$/.test(line));
+            expect(told).toEqual([expect.stringMatching(/, they said to nobody in particular: "what a day"$/),
+                expect.stringMatching(/, before they came here, they said to Bob \(another player\) and Rex \(a pet\): "my cat is named Miso"$/),
+                expect.stringMatching(/, Rex \(a pet\) said to them: "Miso is a fine name!"$/),
+                expect.stringMatching(/, Bob \(another player\) said to them( and Rex \(a pet\))?: "lucky cat"$/)]);
         });
 
         it("has a pet the room keeps answer by itself, turned to whoever spoke to it", async () => {

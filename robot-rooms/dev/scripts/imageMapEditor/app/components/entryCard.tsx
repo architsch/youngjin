@@ -1,8 +1,8 @@
 import ImageEntry from "../../core/imageEntry";
 import EditorApi from "../util/editorApi";
 
-// An entry as the lists show it: its game image (dimmed and tagged when disabled, tagged when staging), number and
-// title.
+// An entry as the lists show it: its game image (dimmed and tagged when disabled, tagged when staging or new), number
+// and title.
 export default function EntryCard({ entry, imageVersion, selected, onSelect }: Props)
 {
     const status = entry.disabled ? " (disabled: left out of the game)"
@@ -16,6 +16,7 @@ export default function EntryCard({ entry, imageVersion, selected, onSelect }: P
         </div>
         {entry.disabled && <span className="entry-tag">Disabled</span>}
         {entry.staging && <span className="entry-tag staging">Staging</span>}
+        {entry.isNew && <span className="entry-tag new">New</span>}
         <span className="entry-caption">{entry.path.substring(entry.path.indexOf("/") + 1)}. {entry.title}</span>
     </button>;
 }

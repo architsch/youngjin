@@ -134,7 +134,8 @@ const AgentObjectUtil =
     {
         return RestrictedZoneUtil.getZones(room).map(zone => describeZone(room, user, zone));
     },
-    // Pictures to hang, whose words hold every word given: paintings (for a canvas) and everyday objects (for a prop).
+    // Pictures to hang, whose words hold every word given: paintings (for a canvas), and everyday objects and stickers
+    // (for a prop). The new ones come first, as in a chooser, and say so.
     findPictures: (words: string, kind: string | undefined, count: number): object =>
     {
         const imageMap = ImageMapUtil.getImageMap("PictureImageMap");
@@ -148,6 +149,7 @@ const AgentObjectUtil =
                 about: describePicture(image.keywords),
                 // In blocks; a painting is fitted to its canvas instead.
                 size: (kind == "object") ? toBlockSize(PropObjectTypeConfig.util.getImageScale(image.path, 0)) : undefined,
+                new: image.isNew ? true : undefined,
             })),
             found: found.length,
             note: (found.length == 0) ? "No picture matched: try fewer or other words." : undefined,
@@ -437,8 +439,7 @@ function describeZone(room: Room, user: User, zone: AddObjectSignal): object
 // A picture's first few keywords, its categories aside: a painting's title and painter, an object's name.
 function describePicture(keywords: string | undefined): string
 {
-    return (keywords ?? "").split(",").filter(word => word.length > 0 && !word.endsWith(ImageMap.CATEGORY_MARK))
-        .slice(0, PICTURE_DESCRIPTION_WORDS).join(", ");
+    return ImageMap.getOwnKeywords(keywords).slice(0, PICTURE_DESCRIPTION_WORDS).join(", ");
 }
 
 // The pictures of a kind a chooser offers, in its order: staging ones only off the live server (see ImageChoiceUtil).
@@ -446,7 +447,7 @@ function getOfferedPictures(imageMap: ImageMap, kind: string): ImageMetadata[]
 {
     return imageMap.getImageMetadataListInSubfolder(PICTURE_SUBFOLDERS[kind])
         .filter(image => !IS_PUBLIC_SITE || !image.staging)
-        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+        .sort(ImageMap.compareOffered);
 }
 
 function describeBadPicture(imagePath: string | undefined, kind: string): string | undefined

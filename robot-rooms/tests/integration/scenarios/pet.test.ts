@@ -3,7 +3,7 @@
  * real server modules. Of how a pet behaves, only what must hold however that is tuned is: what its needs do, whom it
  * answers and when, what it says, and where it never goes.
  */
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, onTestFinished, vi } from "vitest";
 import fc from "fast-check";
 import fs from "fs";
 import path from "path";
@@ -11,7 +11,7 @@ import { isDeepStrictEqual } from "util";
 import { harness, ConnectedUser } from "../helpers/serverHarness";
 import { getPendingSignals } from "../helpers/invariants";
 import { PET_RECORDS_KEEP_NATURES } from "../helpers/petRecords";
-import { evenDraws, holdDraw, seedRandom } from "../helpers/randomDraws";
+import { drawsAbout, evenDraws, holdDraw, seedRandom } from "../helpers/randomDraws";
 import { addRestrictedZone } from "../helpers/restrictedZone";
 import DBPetUtil from "../../../src/server/db/util/dbPetUtil";
 import DBUserUtil from "../../../src/server/db/util/dbUserUtil";
@@ -31,7 +31,7 @@ import EncodableByteString from "../../../src/shared/networking/types/encodableB
 import EncodingUtil from "../../../src/shared/networking/util/encodingUtil";
 import ObjectCategoryConfigMap from "../../../src/shared/object/maps/objectCategoryConfigMap";
 import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfigMap";
-import PetLineMap, { PET_LINES_ASSET_PATH } from "../../../src/shared/object/maps/petLineMap";
+import PetLineMap, { PET_LINES_ASSET_PATH, PICTURE_REMARK_CHANCE } from "../../../src/shared/object/maps/petLineMap";
 // What pets chat in, as the server has it (a browser fetches it instead).
 import { PET_LINES } from "../../../src/server/agent/data/petLines";
 import PetChatUtil, { PET_ROBOT_SOUND } from "../../../src/server/agent/util/petChatUtil";
@@ -71,7 +71,7 @@ import AdminPrefsUtil from "../../../src/shared/object/util/adminPrefsUtil";
 import CannonAimUtil from "../../../src/shared/object/util/cannonAimUtil";
 import CannonStateUtil from "../../../src/shared/object/util/cannonStateUtil";
 import ObjectUpdateUtil from "../../../src/shared/object/util/objectUpdateUtil";
-import PetBehaviorUtil, { ATTACK_ANGER, ATTACK_SIGHT, BACK_OFF_DISTANCE, BUBBLE_READS, FLEE_HORROR, HIT_DISTANCE,
+import PetBehaviorUtil, { ATTACK_ANGER, ATTACK_SIGHT, BACK_OFF_DISTANCE, BUBBLE_READS, FLEE_HORROR, HEAD_HEIGHT, HIT_DISTANCE,
     PET_ANSWER_WAIT_MS, PET_ATTACK_DAMAGE_RATE, PET_ATTACK_FRIGHT, PET_ATTACK_REACH, PET_BLAST_DAMAGE_HOURS,
     PET_BLAST_FRIGHT, PET_BOUNCE_FRIGHT, PET_CHARGE_STOP_DISTANCE, PET_DYING_HOURS, PET_EDIT_KEEP_OFF,
     PET_EDIT_SITE_LAPSE_MS, PET_ENERGY_HOURS, PET_ENTERING_TIMEOUT_MS, PET_FRIGHT_RADIUS_BY_BRAVERY, PET_GUST_FRIGHT,
@@ -923,6 +923,7 @@ describe("what pets say", () => {
     // Everything of a kind any pet has to say.
     const toAnyone = [...PET_LINES.talks.flat(), ...PET_LINES.readingTalks.flat(),
         ...Object.values(PET_LINES.objectRemarks).flat(), ...Object.values(PET_LINES.readingObjectRemarks).flat(),
+        ...Object.values(PET_LINES.pictureRemarks ?? {}).flat(), ...Object.values(PET_LINES.pictureTemplates ?? {}).flat(),
         ...Object.values(PET_LINES.editRemarks).flat(), ...(PET_LINES.cheers ?? []), ...PET_LINES.strangerRemarks,
         ...PET_LINES.readingPersonRemarks, ...(PET_LINES.residentRemarks ?? [])];
 
@@ -940,6 +941,9 @@ describe("what pets say", () => {
                 expect(said.mood).toBe(line.mood);
             }
         }
+        // Those made for any picture, with each picture's own words in.
+        for (const said of Object.keys(PET_LINES.pictures ?? {}).flatMap(PetLineMap.getPictureRemarks))
+            expect(MessageLinkUtil.getVisibleLength(said.text), said.text).toBeLessThanOrEqual(PET_MESSAGE_MAX_LENGTH);
     });
 
     it("calls them by the model printed on them, as they are told they are, and never calls an owner their human", () => {
@@ -976,6 +980,26 @@ describe("what pets say", () => {
             ...(Object.keys(PET_LINES.editRemarks) as (keyof typeof PET_LINES.editRemarks)[]).flatMap(kind =>
                 [PetLineMap.pickEditRemark(kind, false)!, PetLineMap.pickCheer(kind, false)!])]));
         expect(saidByRoomsPet.filter(line => line.owned)).toEqual([]);
+    });
+
+    it("says of a thing near it what its picture shows, as often as its word is on the picture", async () => {
+        await harness.loadRoom(HUB_ID);
+        const picture = Object.keys(PET_LINES.pictures!).find(path => PET_LINES.pictures![path].sort == "object")!;
+        const prop = new AddObjectSignal(HUB_ID, ADMIN.id, ADMIN.userName, ObjectTypeConfigMap.getIndexByType("Prop"),
+            "a-prop", new ObjectTransform({...PET_FLOOR, y: PET_FLOOR.y + HEAD_HEIGHT}, {x: 0, y: 0, z: 1}, {...UNIT_VEC3}),
+            {[ObjectMetadataKeyEnumMap.ImagePath]: new EncodableByteString(picture)});
+        // (No word about a writing, which would come before either.)
+        PetLineMap.use({...PET_LINES, readingObjectRemarks: {}});
+        onTestFinished(() => PetLineMap.use(PET_LINES));
+        for (const draw of drawsAbout(PICTURE_REMARK_CHANCE))
+        {
+            const b = behave();
+            keepToItself(b);
+            b.nextRemarkAt = 0;
+            holdDraw(draw, () => PetBehaviorUtil.update(b, {...surroundings(), objectById: {[prop.objectId]: prop}}, 0.2));
+            const pool = (draw < PICTURE_REMARK_CHANCE) ? PetLineMap.getPictureRemarks(picture) : PET_LINES.objectRemarks.Prop;
+            expect(pool.some(line => b.saying.includes(line.text)), `${draw}: ${b.saying}`).toBe(true);
+        }
     });
 
     it("chats in what browsers fetch, as the server has it, which the client's bundle carries none of", () => {
@@ -1659,6 +1683,19 @@ describe("what is put into a pet", () => {
         show("petAAAA1", {batteryLevel: 0});
         expect(inject(user, "petAAAA1", 7)).toBe(false);
         expect(dollarsOf(user)).toBe(before);
+    });
+
+    it("is refused, unpaid, while the pet's owner is offline", async () => {
+        const owner = await join("an-owner", OWNER_SPOT, {}, PET_PRICE_DOLLARS);
+        const stranger = await join("a-stranger", STRANGER_SPOT, {}, PET_BATTERY_PRICE_DOLLARS);
+        expect(add(owner, petSignal(owner.user, "petAAAA1"))).toBe(true);
+        show("petAAAA1", {batteryLevel: 0});
+
+        setActivity(owner, SpeakerActivityEnumMap.Away);
+        expect(inject(stranger, "petAAAA1", PetInjectionEnumMap.Battery)).toBe(false);
+        expect(dollarsOf(stranger)).toBe(PET_BATTERY_PRICE_DOLLARS);
+        setActivity(owner, SpeakerActivityEnumMap.None);
+        expect(inject(stranger, "petAAAA1", PetInjectionEnumMap.Battery)).toBe(true);
     });
 });
 

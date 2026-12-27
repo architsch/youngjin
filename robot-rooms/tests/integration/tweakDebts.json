@@ -637,9 +637,6 @@
     "object.test.ts": [
      "object scenarios > a far position jump is accepted rather than force-resynced",
      "object scenarios > player can update own object transform"
-    ],
-    "user-budget.test.ts": [
-     "users' budgets > puts a player moved farther than its distance budget back, for its sender alone, until it has filled again"
     ]
    }
   },

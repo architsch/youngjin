@@ -67,7 +67,8 @@ What they show, and what pets say of things:
    as its picture, never as a key or a place on the screen. A control they newly name gets a picture
    first (the `gameplay-ai` skill says how); a renamed or removed one leaves no line naming it.
 7. **What pets say of a thing** (`petLines.ts`, by the thing's type): a new kind of thing in a room may be one
-   they have a word of its own kind on.
+   they have a word of its own kind on. Of the picture a canvas or a prop shows they have words besides
+   (`petPictureLines.ts`), which follow the pictures (see [`new-images.md`](new-images.md)).
 
 What an answer can have them do, pets too (see `docs/gameplay/ai_chat.md`):
 
@@ -104,7 +105,8 @@ What an answer can have them do, pets too (see `docs/gameplay/ai_chat.md`):
 3. **Check it**: `npx vitest run tests/integration/scenarios/helper.test.ts`, then that skill's samplers.
    When what Claude is told changed, hear it answer questions about the feature, from each character it
    concerns (and `--untold`, when the basics changed); when fixed words changed, read them as they are
-   said (the pets' in `petLines.ts` and `petLineMap.ts`).
+   said (the pets' in `petLines.ts` and `petLineMap.ts`; those on pictures with
+   `node dev/scripts/helper/listPictureRemarks.js`).
 4. **Say so** in the hand-over: what changed in what the helpers are told and say, with a few replies
    heard, or that the change needed nothing there, and why.
 

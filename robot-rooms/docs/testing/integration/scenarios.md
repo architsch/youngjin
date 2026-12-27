@@ -56,7 +56,7 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `client-scripts.test.ts` | the client's scripts on the site's CDN (see [deployment.md](../../devOps/vps/deployment.md#client-scripts-on-the-cdn)): what publishing adds, and where the page loads them from |
 | `arrival-log.test.ts` | what the server logs of how long people wait to get into a room, and of how far they get in the tutorial, over the real sockets |
 | `frame-rate-log.test.ts` | what the server logs of a page's low frame rate report, over the real sockets |
-| `dropped-connection.test.ts` | a browser's connection dropped unasked, over the real sockets: its player kept, shown away, taken up again or let go; what the user said lately, kept by the browser for its next page |
+| `dropped-connection.test.ts` | a browser's connection dropped unasked, over the real sockets: its player kept, shown away, taken up again or let go; the user's talk of late, kept by the browser for its next page |
 | `idle-departure.test.ts` | a player idle for a long while sent out by the server's sweep (see [user_state_management.md](../../networking/user_state_management.md#server-upkeep)), over the real sockets |
 | `socket-refusal.test.ts` | requests the server refuses before any socket is made of them, each answered and logged |
 | `room-api.test.ts` | the room API by caller: creating a room, listing the hubs, texture pack and lighting, describing a room, loading a room file |
@@ -108,7 +108,7 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `gizmo-drag.test.ts` | pointer arbitration between gizmo drags and the camera |
 | `zoom-input.test.ts` | the wheel and the pinch as the camera reads them, on the canvas and over the 2D UI |
 | `object-attachment.test.ts` | attached objects: the frame each facing lays one out on, which faces hold which types, placement, resizing, quarter-turns, a prop pinned to its image |
-| `image-map-editor.test.ts` | the image map editor's processing core: sampling, the source library, entries, building a map |
+| `image-map-editor.test.ts` | the image map editor's processing core: sampling, the source library, entries, the new mark, building a map |
 | `image-prep.test.ts` | the picture preparation tool: cut-outs, and a plan carried out |
 | `orbit-camera.test.ts` | the orbit camera kept out of what it frames |
 | `orbit-occlusion.test.ts` | what the orbit hides to see its target, and its cone of sight |
@@ -116,7 +116,7 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `instanced-mesh-raycast.test.ts` | the game's own cast through an instanced mesh against three.js's |
 | `composition.test.ts` | player, door and indexed mesh composition codecs, and who may set one |
 | `canvas-frame.test.ts` | the framed panel codecs, a canvas's looks, defaults, permissions, quarter-turns, migrations |
-| `picture.test.ts` | the picture map and the two types that show it: tabs, disabled and staging images, categories, recipes and notices, canvases and props |
+| `picture.test.ts` | the picture map and the two types that show it: tabs, disabled, staging and new images, categories, recipes and notices, canvases and props |
 | `label.test.ts` | labels: permissions, lettering settings, a room full of the longest text |
 | `texture-atlas.test.ts` | atlas allocation and entries, layout on a quad, cut-out pictures, label lettering, the label font |
 | `voxel-texture-pack.test.ts` | the atlases the builder writes, and the shipped packs |

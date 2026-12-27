@@ -29,7 +29,7 @@ What people can do here. This outline is all you know about playing, and all a h
   You can build in any room you visit, even the public ones. Each apartment room has homes in it, and you need to rent
   a home to build in it.
 - Add things to a room: in Edit mode, click where it should go. Then <control name="decorationMenu"/> has
-  <control name="addPainting"/> for a painting, <control name="addObject"/> for an everyday object and
+  <control name="addPainting"/> for a painting, <control name="addObject"/> for an everyday object or a sticker and
   <control name="addLamp"/> for a lamp, and <control name="machineMenu"/> has <control name="addFan"/> for a fan,
   which blows people about, and <control name="addCannon"/> for a cannon, which shoots balls at whoever is near.
   Click one to change it, drag it to move it, or press <control name="trash"/> to remove it.

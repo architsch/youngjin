@@ -38,7 +38,7 @@
 		"imageMapEditor": "node dev/scripts/imageMapEditor/server.js",
 		"imagePrep": "node dev/scripts/imagePrep/prep.js",
 		"particleEffectEditor": "node dev/scripts/particleEffectEditor/server.js",
-		"beforeCommit": "npm run build && MODE=ssg node dist/server/bundle.js",
+		"beforeCommit": "webpack --config dev/config/webpack.config.server.js && MODE=ssg node dist/server/bundle.js && npm run build",
 		"build": "npm run compileCSS && webpack --config dev/config/webpack.config.server.js && webpack --config dev/config/webpack.config.client.js && node dev/scripts/compressBundles.js",
 		"compileCSS": "npx @tailwindcss/cli -i ./src/client/ui/style/input.css -o ./dist/client/style.css",
 		"start": "pm2 startOrRestart ecosystem.config.js",

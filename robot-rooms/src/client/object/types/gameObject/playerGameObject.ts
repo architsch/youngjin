@@ -6,12 +6,13 @@ import VoxelQuadSelection from "../../../graphics/types/gizmo/voxelQuadSelection
 import { cameraModeObservable, myPlayerHiddenObservable,
     objectSelectionObservable } from "../../../system/clientObservables";
 import InstancedMeshComposer from "../../components/instancedMeshComposer";
+import PeriodicTransformReceiver from "../../components/periodicTransformReceiver";
 import SpeechBubble from "../../components/speechBubble";
 import SpeechLineEffect from "../speechLineEffect";
 import AddObjectSignal from "../../../../shared/object/types/addObjectSignal";
 import ObjectWaypoint from "../../../../shared/object/types/objectWaypoint";
-import { PLAYER_HEIGHT, PLAYER_MAX_TURN_INPUT, PLAYER_RADIUS_XZ,
-    PLAYER_TURN_RATE_PER_INPUT } from "../../../../shared/object/types/objectTypeConfig/playerObjectTypeConfig";
+import { PLAYER_HEIGHT, PLAYER_MAX_TURN_INPUT, PLAYER_MAX_WALK_INPUT, PLAYER_RADIUS_XZ, PLAYER_TURN_RATE_PER_INPUT,
+    PLAYER_WALK_SPEED_PER_INPUT } from "../../../../shared/object/types/objectTypeConfig/playerObjectTypeConfig";
 import { ObjectMetadataKey, ObjectMetadataKeyEnumMap } from "../../../../shared/object/types/objectMetadataKey";
 import AdminPrefsUtil from "../../../../shared/object/util/adminPrefsUtil";
 import DoorEntranceUtil from "../../../../shared/object/util/doorEntranceUtil";
@@ -20,6 +21,7 @@ import App from "../../../app";
 
 const playerHalfHeightWithMargin = 0.5 * PLAYER_HEIGHT + 1;
 const playerRadiusWithMargin = PLAYER_RADIUS_XZ + 1;
+const WALK_SPEED = PLAYER_WALK_SPEED_PER_INPUT * PLAYER_MAX_WALK_INPUT;
 // A body walking into a door turns the way it goes as fast as a player can turn.
 const WALK_IN_TURN_RATE = PLAYER_TURN_RATE_PER_INPUT * PLAYER_MAX_TURN_INPUT;
 
@@ -119,7 +121,10 @@ export default class PlayerGameObject extends GameObject
     {
         if (this.ghostMode || this.isSeenThrough())
             return false;
-        this.walkIn = DoorEntranceUtil.getWalkIn(door, this.position);
+        // First the rest of the way its player went, which it is drawn a little behind on.
+        const ahead = (this.components.periodicTransformReceiver as PeriodicTransformReceiver).getPlacesAhead();
+        this.walkIn = [...ahead.map(pos => ({pos, speed: WALK_SPEED})),
+            ...DoorEntranceUtil.getWalkIn(door, ahead[ahead.length - 1] ?? this.position)];
         this.nextWaypoint = 0;
         PlayerGameObject.walkingIn.add(this);
         return true;

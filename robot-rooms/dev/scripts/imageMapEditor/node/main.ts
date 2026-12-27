@@ -63,10 +63,12 @@ async function main(): Promise<void>
     }
 
     const saveSamples = readValue(args, "--save-samples");
+    const setStatus = args.includes("--set-status");
+    const markNew = args.includes("--mark-new");
     const renderSamples = args.includes("--render-samples");
     const renderGameImages = args.includes("--render-game-images");
     const contactSheet = args.includes("--contact-sheet");
-    if (saveSamples == undefined && !renderSamples && !renderGameImages && !contactSheet)
+    if (saveSamples == undefined && !setStatus && !markNew && !renderSamples && !renderGameImages && !contactSheet)
     {
         const port = Number(readValue(args, "--port") ?? DEFAULT_PORT);
         if (!Number.isInteger(port) || port <= 0 || port > 65535)
@@ -76,13 +78,33 @@ async function main(): Promise<void>
     }
 
     const saved = (saveSamples != undefined) ? await BatchCommands.saveSamples(store, saveSamples) : undefined;
+    // The entries named, or the ones just saved when none are.
+    const readEntryPaths = (flag: string, values: string[] | undefined): string[] => {
+        const entryPaths = values ?? saved;
+        if (entryPaths == undefined)
+            throw new Error(`${flag} needs the entries' paths (or --save-samples, for the ones it saves)`);
+        return entryPaths;
+    };
+    let changed: string[] | undefined;
+    if (markNew)
+    {
+        changed = readEntryPaths("--mark-new", readList(args, "--mark-new"));
+        store.markNew(changed);
+        console.log(`Marked new: ${changed.join(" ")}`);
+    }
+    if (setStatus)
+    {
+        const [status, ...named] = readList(args, "--set-status") ?? [];
+        changed = readEntryPaths("--set-status", (named.length > 0) ? named : undefined);
+        await BatchCommands.setStatus(store, status, changed);
+    }
     if (renderSamples || renderGameImages)
         store.rewriteFiles();
     if (renderSamples)
         await RenderCommands.renderSamples(store, readList(args, "--render-samples"));
     if (renderGameImages)
         await RenderCommands.renderGameImages(store);
-    if (saved != undefined || renderSamples || renderGameImages)
+    if (saved != undefined || changed != undefined || renderSamples || renderGameImages)
     {
         let rebuildError: string | undefined;
         const mapRebuilder = new MapRebuilder(paths, (error) => rebuildError = error);
@@ -91,9 +113,9 @@ async function main(): Promise<void>
         if (rebuildError)
             throw new Error(`Rebuilding the map failed:\n${rebuildError}`);
     }
-    // A batch just saved is what wants reviewing.
+    // A batch just saved, or the entries just changed, are what wants reviewing.
     const sheetPath = await RenderCommands.writeContactSheet(store,
-        contactSheet ? readList(args, "--contact-sheet") : saved);
+        contactSheet ? readList(args, "--contact-sheet") : saved ?? changed);
     console.log(`Contact sheet: ${path.relative(repoRoot, sheetPath)}`);
 }
 

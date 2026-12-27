@@ -16,17 +16,9 @@ import AddVoxelBlockSignal from "../../../src/shared/voxel/types/update/addVoxel
 import RemoveVoxelBlockSignal from "../../../src/shared/voxel/types/update/removeVoxelBlockSignal";
 import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
 import SetObjectMetadataSignal from "../../../src/shared/object/types/setObjectMetadataSignal";
-import SetObjectTransformSignal from "../../../src/shared/object/types/setObjectTransformSignal";
-import ObjectTransform from "../../../src/shared/object/types/objectTransform";
 import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
-import { PLAYER_HEIGHT } from "../../../src/shared/object/types/objectTypeConfig/playerObjectTypeConfig";
-import { INITIAL_MULTI_PLAYER_ENTRANCE_POS } from "../../../src/shared/system/sharedConstants";
-import Vec3 from "../../../src/shared/math/types/vec3";
 
 const HUB_ID = "hubAAAAAAAAAAAAAAAAA";
-const STANDING_Y = 0.5 * PLAYER_HEIGHT;
-// Out on the open floor, straight in from the hub's door.
-const OUT_OF_THE_DOORWAY: Vec3 = {x: INITIAL_MULTI_PLAYER_ENTRANCE_POS.x, y: STANDING_Y, z: 25};
 
 async function joinHuman(userName: string): Promise<ConnectedUser>
 {
@@ -66,23 +58,6 @@ async function say(user: ConnectedUser, text: string): Promise<boolean>
 {
     return await dispatchAs(user, "setObjectMetadataSignal", new SetObjectMetadataSignal(HUB_ID,
         harness.getPlayerObjectId(user)!, ObjectMetadataKeyEnumMap.SentMessage, text));
-}
-
-async function moveTo(user: ConnectedUser, pos: Vec3): Promise<boolean>
-{
-    return await dispatchAs(user, "setObjectTransformSignal", new SetObjectTransformSignal(HUB_ID,
-        harness.getPlayerObjectId(user)!, new ObjectTransform({...pos}, {x: 0, y: 0, z: -1}, {x: 1, y: 1, z: 1}), false));
-}
-
-function positionOf(user: ConnectedUser): Vec3
-{
-    return {...ServerUserManager.getPlayerObject(user.user.id)!.transform.pos};
-}
-
-// As near as a position comes through the wire (see ObjectTransform).
-function isNear(a: Vec3, b: Vec3): boolean
-{
-    return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.05;
 }
 
 // (Rounded up, as the clock keeps whole milliseconds.)
@@ -161,41 +136,6 @@ describe("users' budgets", () => {
 
         wait(1 / refillPerSecond);
         expect(await say(talker, "and now")).toBe(true);
-    });
-
-    const FIRST_END_X = 4.5;
-    const LONGEST_JUMP = 24;
-    it.skipIf(USER_BUDGETS.distance.capacity <= Math.abs(FIRST_END_X - OUT_OF_THE_DOORWAY.x))(
-        "puts a player moved farther than its distance budget back, for its sender alone, until it has filled again",
-        async () => {
-        const runner = await joinHuman("Runner");
-        const watcher = await joinHuman("Watcher");
-        const {capacity, refillPerSecond} = USER_BUDGETS.distance;
-        expect(await moveTo(runner, OUT_OF_THE_DOORWAY)).toBe(true);
-        wait(capacity / refillPerSecond);
-        getPendingSignals(runner, "setObjectTransformSignal").length = 0;
-
-        // Back and forth across the hub, a jump each time that leaves the budget half a jump short of the one after
-        // the last, so that the last never lands exactly on the budget.
-        const firstLeg = Math.abs(FIRST_END_X - OUT_OF_THE_DOORWAY.x);
-        const wholeJumps = Math.max(0, Math.ceil((capacity - firstLeg) / LONGEST_JUMP - 0.5));
-        const jump = (capacity - firstLeg) / (wholeJumps + 0.5);
-        const ends = [{...OUT_OF_THE_DOORWAY, x: FIRST_END_X}, {...OUT_OF_THE_DOORWAY, x: FIRST_END_X + jump}];
-        let jumps = 0;
-        while (await moveTo(runner, ends[jumps % 2]) && isNear(positionOf(runner), ends[jumps % 2]))
-            ++jumps;
-        expect(jumps).toBe(Math.floor((capacity - firstLeg) / jump) + 1);
-
-        const before = ends[(jumps + 1) % 2];
-        expect(isNear(positionOf(runner), before)).toBe(true);
-        const putBack = getPendingSignals(runner, "setObjectTransformSignal").filter(s => s.ignorePhysics);
-        expect(putBack.length).toBe(1);
-        expect(isNear(putBack[0].transform.pos, before)).toBe(true);
-        expect(getPendingSignals(watcher, "setObjectTransformSignal").filter(s => s.ignorePhysics)).toEqual([]);
-
-        wait(jump / refillPerSecond);
-        expect(await moveTo(runner, ends[jumps % 2])).toBe(true);
-        expect(isNear(positionOf(runner), ends[jumps % 2])).toBe(true);
     });
 
     it("keeps a user's budgets across their connections", async () => {

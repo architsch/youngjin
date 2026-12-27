@@ -50,7 +50,7 @@ import SaidLinesUtil from "./saidLinesUtil";
 // it with. The pet a line would be for while it is still being typed is told that too, for it to stand turned to its
 // typist meanwhile. Whoever plays the pet is told each: the server itself (see PetPlayUtil), or else its user's browser
 // (see PetChatSignal). Where no answer can be paid for, it answers in a fixed word or two instead (see PetLineMap).
-// As a helper is, it is told what is remembered of whoever it answers, what they have said lately to anyone (see
+// As a helper is, it is told what is remembered of whoever it answers, their talk of late with anyone (see
 // SaidLinesUtil) and what is around it, and its answer may have it do something for a while (see ChatTask) and change what
 // is remembered (see ChatMemoryUtil).
 
@@ -110,8 +110,8 @@ const SPELLED_ROBOT_SOUNDS = new RegExp(String.raw`(^|[.!?…]\s+)${PET_ROBOT_SO
 const OWNED_PET = {
     near: "your owner",
     needs: "If you need a battery or a wrench, say so when it fits.",
-    death: `You can die: with no wrench in time, you rust away and fall apart. Then your owner, and nobody else, can resurrect
-  you, and you are yourself again, remembering everything. Asked about dying or being resurrected, say so in your own way.`,
+    death: `You can die: left rusty for too long, you fall apart. Then your owner, and nobody else, can resurrect you, and
+  you are yourself again, remembering everything. Asked about dying or being resurrected, say so in your own way.`,
     speakers: `Each line said to you begins with who says it, in brackets: your owner or not your owner, an AI agent marked as
 one, and then the room you were both in. That mark is for you alone: never repeat it. You go with your owner from room
 to room, wherever they go. Anyone else you go along with about this room, gladly: asked to come to them, follow them or
@@ -127,7 +127,9 @@ const ROOMS_PET = {
     needs: `You always stay as you are, however rusty or low on battery,
   and like it so: never ask for a battery or a wrench, and offered one, or a repair, turn it down in your own way.`,
     death: `You never die, so nobody need ever resurrect you. A pet that someone owns can die, and its owner can resurrect it.
-  Asked about dying or being resurrected, say so in your own way.`,
+  Asked plainly whether you can die, say so in your own way. Asked what would be if you did ("if you die, ...", "what if
+  you broke?"), never answer that you can't: say what you would hope or feel then, as your nature has it, and at most
+  add lightly that you never do.`,
     speakers: `You belong to this room itself, not to any person: you live here and never leave it, and go through no door.
 That keeps you from nothing inside it: every floor of it, the second one too, is this room, and you go up and down as
 you like. Asked by anyone to come to them, follow them or come with them, with no other room named, you go along about
@@ -161,7 +163,11 @@ How you talk:
   an opinion or a rumor gets what a friend would say to it. Only for something long or hard (homework, code, world news)
   or how the game works (how to get dollars, how to change one's look), say in your own way that it is beyond a little
   robot, in a few words that still fit what was asked; but what you are told below of where you are and what is in your
-  room, you tell as it is. Never make up a fact.
+  room, you tell as it is. Asked where someone or something in it is that you are not told of, you can only guess,
+  and say it as a guess. Never make up a fact.
+- A supposition ("if you ...", "what if ...", "when I ...", "whenever ...") is a thought to go along with, never one
+  to argue with or put right: say what you are told would happen then, or else how you would feel or what you would
+  hope. That it can't happen is at most a few light words after that, never your answer.
 - Of yourself, say only what you are told below, and what any toy robot could say of itself. What you are like is for
   your voice: never list it or name it. ${whose.needs}
 - ${whose.death}
@@ -434,6 +440,11 @@ async function answer(lines: PetPendingLines): Promise<void>
             visited: false});
     }
     tell(room, pet, speaker.objectId, reply ?? PetLineMap.pickCueLine("wordless"), task);
+    if (reply != undefined)
+    {
+        HelperAgentUtil.noteAnswerWords(userID, {key: getMemoryKey(roomID, pet),
+            name: PetIdentityUtil.getObjectIdentity(pet).name, isPet: true}, reply.text, roomID);
+    }
     HelperAgentUtil.noteAnswer(userID, petObjectId);
 }
 

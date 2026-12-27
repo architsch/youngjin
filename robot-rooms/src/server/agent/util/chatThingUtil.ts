@@ -33,18 +33,30 @@ export const PROPER_WORDS: string[] = ["Japanese", "Mexican", "Italian", "Chines
 // The things placed in a room by name, as a helper or a pet is told of what is around it (see ChatSceneWordsUtil).
 const ChatThingUtil =
 {
+    // The pictures told by name, as the manifest has each.
+    getPictures: () =>
+    {
+        return [...PICTURES.values()];
+    },
+    // A picture's sort and name on a thing of a type that shows one (a canvas, a prop), whether or not it is told.
+    namePicture: (objectType: string, picture: {title: string, author: string}): ChatThing | undefined =>
+    {
+        if (objectType == "Canvas")
+        {
+            return (picture.author == OWN_AUTHOR) ? {kind: "photo", name: `the photo '${picture.title}'`}
+                : {kind: "art", name: `'${picture.title}' by ${picture.author}`};
+        }
+        return (objectType == "Prop") ? {kind: "object", name: `the ${toMidSentence(withoutHalf(picture.title))}`}
+            : undefined;
+    },
     // A thing's sort and name, if it has a name to be told by: a picture the manifest has, a lamp, a fan, a cannon, a
     // door, a mirror or a sign (a home's too, at the kiosk it is rented at).
     describe: (subject: ChatThingSubject): ChatThing | undefined =>
     {
         const picture = (subject.picture == undefined) ? undefined : PICTURES.get(subject.picture);
-        if (subject.objectType == "Canvas" && picture != undefined)
-        {
-            return (picture.author == OWN_AUTHOR) ? {kind: "photo", name: `the photo '${picture.title}'`}
-                : {kind: "art", name: `'${picture.title}' by ${picture.author}`};
-        }
-        if (subject.objectType == "Prop" && picture != undefined)
-            return {kind: "object", name: `the ${toMidSentence(withoutHalf(picture.title))}`};
+        const shown = (picture == undefined) ? undefined : ChatThingUtil.namePicture(subject.objectType, picture);
+        if (shown != undefined)
+            return shown;
         if (subject.objectType == "Lamp")
             return {kind: "lamp", name: `the ${nameLightColor(subject.color ?? 0)} lamp`};
         if (subject.objectType == "Door")

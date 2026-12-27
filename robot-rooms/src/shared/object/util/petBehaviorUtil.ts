@@ -21,6 +21,7 @@ import { PetCue } from "../types/petCue";
 import { PetEditKind } from "../types/petEditKind";
 import PetEditSite from "../types/petEditSite";
 import { FaceExpressionEnumMap } from "../types/faceExpression";
+import { ObjectMetadataKeyEnumMap } from "../types/objectMetadataKey";
 import PetIdentity from "../types/petIdentity";
 import { PetInjection, PetInjectionEnumMap } from "../types/petInjection";
 import PetLine from "../types/petLine";
@@ -2938,7 +2939,7 @@ function findThingToRemarkOn(b: PetBehavior, s: PetSurroundings): AddObjectSigna
 function remarkOnThing(b: PetBehavior, s: PetSurroundings, thing: AddObjectSignal): void
 {
     const line = PetLineMap.pickObjectRemark(ObjectTypeConfigMap.getConfigByIndex(thing.objectTypeIndex).objectType,
-        hasOwner(b));
+        hasOwner(b), thing.metadata[ObjectMetadataKeyEnumMap.ImagePath]?.str);
     if (line == undefined)
         return;
     setAction(b, s.now, A.ObjectRemark, thing.objectId);

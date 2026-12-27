@@ -154,6 +154,8 @@ const AgentPetUtil =
             return {error: NO_SUCH_PET};
         if (injection == undefined)
             return {error: `Only a ${AgentPetUtil.items.join(" or a ")} goes into a pet.`};
+        if (isOffline(room, pet))
+            return {error: "That pet is offline with its owner, who is away: nothing goes into it until they are back."};
         if (!PetInjectionUtil.canInject(pet, injection))
             return {error: describeNoUse(pet, injection)};
         const price = PetInjectionUtil.getPrice(injection);
@@ -224,8 +226,10 @@ const AgentPetUtil =
 // Who it is and whose (one the room keeps is nobody's), its color, where it stands, what it is doing and saying (and
 // whether it is thinking of an answer), and what it shows of how it is: the face on its screen, if any, the lit cells
 // of its battery indicator, and its rust, as the shares of its health gone. Its owner is told what it would sell for.
+// One offline is marked away in place of what it was doing and saying, as people are, and takes nothing.
 function describePet(room: Room, user: User, pet: AddObjectSignal): object
 {
+    const away = isOffline(room, pet);
     const shown = PetShownStateUtil.getObjectState(pet);
     const blank = shown.expression == FaceExpressionEnumMap.Neutral || shown.expression == FaceExpressionEnumMap.Off;
     const saying = pet.metadata[ObjectMetadataKeyEnumMap.SentMessage]?.str ?? "";
@@ -240,16 +244,22 @@ function describePet(room: Room, user: User, pet: AddObjectSignal): object
         yours: mine ? true : undefined,
         staysWithRoom: (pet.objectTypeIndex == SERVER_PET_TYPE_INDEX) ? true : undefined,
         at: AgentGridUtil.toGridPosition(PetBodyUtil.getFeet(pet.transform.pos)),
-        doing: ACTION_WORDS[shown.action],
-        saying: (saying.length > 0) ? MessageLinkUtil.withControlsInWords(saying) : undefined,
-        thinking: PetChatUtil.isThinking(room.id, pet.objectId) ? true : undefined,
+        away: away ? true : undefined,
+        doing: away ? undefined : ACTION_WORDS[shown.action],
+        saying: (!away && saying.length > 0) ? MessageLinkUtil.withControlsInWords(saying) : undefined,
+        thinking: (!away && PetChatUtil.isThinking(room.id, pet.objectId)) ? true : undefined,
         expression: blank ? undefined : FaceExpressionUtil.getName(shown.expression),
         battery: `${shown.batteryLevel}/${PET_BATTERY_LEVELS}`,
         rust: `${shown.rust}/${PET_RUST_LEVELS}`,
-        takesBattery: PetInjectionUtil.canInject(pet, PetInjectionEnumMap.Battery),
-        takesWrench: PetInjectionUtil.canInject(pet, PetInjectionEnumMap.Wrench),
+        takesBattery: !away && PetInjectionUtil.canInject(pet, PetInjectionEnumMap.Battery),
+        takesWrench: !away && PetInjectionUtil.canInject(pet, PetInjectionEnumMap.Wrench),
         sellsFor: mine ? getSalePrice(room, user, pet) : undefined,
     };
+}
+
+function isOffline(room: Room, pet: AddObjectSignal): boolean
+{
+    return PetOwnerUtil.isOffline(pet, PetOwnerUtil.findPlayer(room, pet.sourceUserID));
 }
 
 // What its owner would be paid for it now (see PetServerUtil.sell).

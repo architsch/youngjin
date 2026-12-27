@@ -12,11 +12,12 @@ import SliderRow from "./sliderRow";
 export const DEFAULT_LONG_SIDE = 800;
 const MAX_TILT = 180; // in degrees, either way: half a turn, so any way up
 
-// The sizes everyday objects are made at, in world units: a block's face, or half of one either way.
+// The sizes everyday objects are made at, in world units: one or two cells each way.
 const SIZE_PRESETS: {label: string, width: number, height: number}[] = [
     {label: "1 × 1", width: 1, height: 1},
     {label: "1 × ½", width: 1, height: 0.5},
     {label: "½ × 1", width: 0.5, height: 1},
+    {label: "½ × ½", width: 0.5, height: 0.5},
 ];
 
 const ADJUSTMENTS: {key: keyof RecipeAdjust, label: string, min: number, max: number, unit?: string}[] = [
@@ -91,6 +92,11 @@ export default function EntryForm(props: Props)
                     <option value="staging">Staging (not on the live server)</option>
                     <option value="disabled">Disabled (left out of the game)</option>
                 </select></label>
+            <label className="checkbox" title="Among the images last added to its tab: the game offers the new ones before all the others and tags each as New. Adding the next ones takes the mark off these (--mark-new does both at once)">
+                <input type="checkbox" checked={draft.isNew} onChange={ev => {
+                    const isNew = ev.target.checked;
+                    onDraftChange(d => ({...d, isNew}));
+                }}/>New (offered first, tagged New)</label>
         </fieldset>
 
         <fieldset>

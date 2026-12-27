@@ -16,12 +16,13 @@ import { PROP_IMAGE_SUBFOLDER } from "../../../src/shared/object/types/objectTyp
 
 const MAP_NAME = "PictureImageMap";
 
-// Objects 1x1, 1x0.5 and 0.5x1 in world units, and a painting fitted to any canvas. Named apart from the numbered
-// paths the map gives its own images.
+// Objects 1x1, 1x0.5, 0.5x1 and 0.5x0.5 in world units, and a painting fitted to any canvas. Named apart from the
+// numbered paths the map gives its own images.
 export const FIXTURE_PICTURES = {
     square: `${PROP_IMAGE_SUBFOLDER}/fixture-square`,
     wide: `${PROP_IMAGE_SUBFOLDER}/fixture-wide`,
     tall: `${PROP_IMAGE_SUBFOLDER}/fixture-tall`,
+    small: `${PROP_IMAGE_SUBFOLDER}/fixture-small`,
     painting: `${CANVAS_IMAGE_SUBFOLDER}/fixture-painting`,
 };
 
@@ -36,6 +37,7 @@ export function useFixturePictures(): void
             cells(2, 2, FIXTURE_PICTURES.square, "square object"),
             cells(2, 1, FIXTURE_PICTURES.wide, "wide object"),
             cells(1, 2, FIXTURE_PICTURES.tall, "tall object"),
+            cells(1, 1, FIXTURE_PICTURES.small, "small object"),
             {path: FIXTURE_PICTURES.painting, keywords: "painting,fixture", width: 800, height: 600},
         ];
         // Both subfolders, even one whose shipped images are all disabled (and so left out of the map).

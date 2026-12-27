@@ -194,15 +194,17 @@ const PetServerUtil =
     },
     // Someone's asking to put a battery or a wrench into a pet in their room (see InjectPetSignal): whether they did.
     // It goes in if the pet would be the better for it (see PetInjectionUtil.canInject) and they have the dollars it
-    // costs, which are taken. The room is told, whoever asked included, and whoever plays the pet makes it the better
-    // for it: its owner's browser at that word, or the server (see PetPlayUtil). What the pet shows is set at once to
-    // about what it will show by itself, so that the next to ask finds it as it now is.
+    // costs, which are taken, but not while the pet is offline: a browser without its connection wouldn't hear of it,
+    // and what was paid for would be lost. The room is told, whoever asked included, and whoever plays the pet makes it
+    // the better for it: its owner's browser at that word, or the server (see PetPlayUtil). What the pet shows is set at
+    // once to about what it will show by itself, so that the next to ask finds it as it now is.
     onInjectPetSignalReceived: (ctx: UserContext, signal: InjectPetSignal): boolean =>
     {
         const room = getRoomOf(ctx);
         const pet = room?.objectById[signal.objectId];
         if (room == undefined || pet == undefined || !PetInjectionUtil.isInjection(signal.injection)
             || !PetInjectionUtil.canInject(pet, signal.injection)
+            || PetOwnerUtil.isOffline(pet, PetOwnerUtil.findPlayer(room, pet.sourceUserID))
             || !ServerInventoryManager.spendDollars(ctx, PetInjectionUtil.getPrice(signal.injection)))
         {
             return false;

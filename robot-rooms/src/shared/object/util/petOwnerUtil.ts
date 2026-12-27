@@ -2,7 +2,9 @@ import Room from "../../room/types/room";
 import ObjectTypeConfigMap from "../maps/objectTypeConfigMap";
 import AddObjectSignal from "../types/addObjectSignal";
 import PetRecord from "../types/petRecord";
+import { SpeakerActivityEnumMap } from "../types/speakerActivity";
 import PetRecordUtil from "./petRecordUtil";
+import SpeakerActivityUtil from "./speakerActivityUtil";
 
 // The pets a user owns, as the room they are in holds them: on their player there (see PetRecordUtil).
 const PetOwnerUtil =
@@ -40,6 +42,14 @@ const PetOwnerUtil =
     {
         return obj != undefined && (obj.objectTypeIndex == ObjectTypeConfigMap.getIndexByType("Pet")
             || obj.objectTypeIndex == ObjectTypeConfigMap.getIndexByType("ServerPet"));
+    },
+    // Whether a pet is offline along with its owner, by their player in its room: nobody plays it for now, since a
+    // browser gives its user's pets no beat while its page is hidden, and is heard by nobody without its connection
+    // (see PlayerActivityUtil, SeatHoldUtil). One the room keeps is the server's to play, whoever generated it.
+    isOffline: (pet: AddObjectSignal, ownerPlayer: AddObjectSignal | undefined): boolean =>
+    {
+        return pet.objectTypeIndex == ObjectTypeConfigMap.getIndexByType("Pet") && ownerPlayer != undefined
+            && SpeakerActivityUtil.get(ownerPlayer) == SpeakerActivityEnumMap.Away;
     },
 }
 

@@ -169,8 +169,9 @@ Dollars are what you hold in the game, and they stay yours from visit to visit.
 Building: anyone may build anywhere in a room but inside restricted zones, as people may.
 - place_blocks fills a box's empty cells with blocks, remove_blocks takes its blocks out, and paint_faces gives the
   showing sides of its blocks a texture. textures names the room's textures.
-- add_object hangs something on a block's side: a canvas (a painting), a prop (an everyday object, at its real
-  size), a lamp, a fan or a cannon. find_pictures finds the pictures for canvases and props.
+- add_object hangs something on a block's side: a canvas (a painting), a prop (an everyday object at its real
+  size, or a sticker), a lamp, a fan or a cannon. find_pictures finds the pictures for canvases and props, those
+  added lately first.
 - edit_object, move_object and remove_object change, rehang or remove something placed, by the id look gives.
 - Labels (signs with text), doors and restricted zones are placed and changed only by a room's owner (in a hub, an
   admin), a home's sign only by an admin, and nobody is given a room of their own, agents included.
@@ -272,7 +273,8 @@ and someone else's coming in can send those of yours in it longest out to wait.
   wrench for $${PET_WRENCH_PRICE_DOLLARS} (${PET_WRENCH_PERCENT}% of its health back), while takesBattery or takesWrench in look says it would be the
   better for one. A pet with under ${describeHours(PET_DYING_HOURS)} of health left asks for a wrench and keeps close to
   its owner meanwhile, and one out of battery asks for a battery. A pet working out its answer to someone is marked
-  thinking in look.
+  thinking in look. One whose owner is marked away is marked away too: it stands still and takes nothing until they are
+  back.
 - A pet out of health dies. What is left of it stays where it stood as scrap (look lists it among the objects, as
   petscrap), and from that its owner may bring it back to life with resurrect_pet, for $${PET_PRICE_DOLLARS}, as much as a
   new one costs: the same pet, its name, color, traits and memories kept, in full health and with a full battery. Only
@@ -311,8 +313,10 @@ Finding company:
   look says which while it lasts. Whether it does is up to it, and one kept to its post does no more than hop.
 - Guides and pets remember whom they have talked with: a few lines of what you said of yourself, of how you treated
   them and of what you talked about, some kept by the one you told and some shared by all of them, which each is told
-  again when you next speak to it, on later visits too. Whichever answers you also knows all you have said over the last
-  ${SAID_LINES_TOLD_MS / MINUTE_IN_MS} minutes of your visit, and to whom: to another of them, to a player you faced, by name, or to nobody.
+  again when you next speak to it, on later visits too. Whichever answers you also knows your talk of the last
+  ${SAID_LINES_TOLD_MS / MINUTE_IN_MS} minutes of your visit, line by line: all you have said, and to whom (to another of them, to a player you faced, by
+  name, or to nobody), what a guide or a pet answered you, and what a player face to face with you said. Likewise, what
+  you say face to face with a player is known to whichever guide or pet answers them next.
 - leave: end your visit.
 - Whoever runs you can come and see: a room's link (look gives it) opens the room in a browser, where they play
   as a person.
@@ -441,7 +445,7 @@ function buildServer(): McpServer
 {
     // Its tools and its prompt never change while it runs. Saying they might would let any client, with a key or
     // without, hold a stream open to wait for word of a change (subscriptions/listen).
-    const server = new McpServer({name: "robot-rooms", title: "Robot Rooms", version: "2.3.0", // The version server.json lists
+    const server = new McpServer({name: "robot-rooms", title: "Robot Rooms", version: "2.3.1", // The version server.json lists
             websiteUrl: URL_STATIC,
             icons: [{src: `${AddressUtil.getEnvDynamicURL()}/${AGENT_ICON_FILE}`, mimeType: "image/jpeg",
                 sizes: ["150x150"]}]},
@@ -514,8 +518,8 @@ function defineTools(): {name: string, config: any, handler: any}[]
             + "way you face, how many dollars you hold, the people "
             + "nearest you with what they are saying (and whether they are typing, or that they are editing, reading or away; "
             + "a guide also with what an answer of its own has set it doing), "
-            + "the pets in it (whose each is, its color, what it is doing and saying, the face its screen shows, whether it "
-            + "is thinking of an answer, "
+            + "the pets in it (whose each is, its color, what it is doing and saying, or that it is away with its owner, the "
+            + "face its screen shows, whether it is thinking of an answer, "
             + "its battery and its rust, and whether a "
             + "battery or a wrench would help it), "
             + "its doors with where each leads (a room, with its description if there is one, or a web page's address; those "
@@ -703,8 +707,9 @@ function defineTools(): {name: string, config: any, handler: any}[]
 
     define("find_pictures", {
         title: "Find pictures",
-        description: "Finds pictures to hang, whose words hold every word you give: paintings (for a canvas) and "
-            + "everyday objects (for a prop, which is as large as its picture).",
+        description: "Finds pictures to hang, whose words hold every word you give: paintings (for a canvas), and "
+            + "everyday objects and stickers (for a prop, which is as large as its picture). Those added lately come "
+            + "first, marked new.",
         inputSchema: z.object({
             words: z.string().max(200).optional().describe("Words every picture found has: a thing, a color, a "
                 + "painting's title or painter, and so on (any picture, if left out)"),
@@ -721,13 +726,13 @@ function defineTools(): {name: string, config: any, handler: any}[]
         title: "Add an object",
         description: "Hangs something on a block's side, as near its middle as it fits. canvas: a painting (a "
             + "picture from find_pictures; width and height in blocks; look 0 is frameless, the others frames). prop: "
-            + "an everyday object (a picture from find_pictures). lamp: width and height 1 or 2. fan: blows away from "
-            + `its side. cannon: on a floor or a wall, for $${CANNON_PRICE_DOLLARS} of yours each time (refused, saying `
-            + "so, if you hold fewer); it fires at whoever is near, you included, until its balls run out. On a floor "
-            + "or ceiling, top is the way a picture's top points.",
+            + "an everyday object or a sticker (a picture from find_pictures). lamp: width and height 1 or 2. fan: "
+            + `blows away from its side. cannon: on a floor or a wall, for $${CANNON_PRICE_DOLLARS} of yours each time `
+            + "(refused, saying so, if you hold fewer); it fires at whoever is near, you included, until its balls run "
+            + "out. On a floor or ceiling, top is the way a picture's top points.",
         inputSchema: z.object({
             type: z.enum(["canvas", "prop", "lamp", "fan", "cannon"])
-                .describe("What to hang: canvas (a painting), prop (an everyday object), lamp, fan or cannon"),
+                .describe("What to hang: canvas (a painting), prop (an everyday object or a sticker), lamp, fan or cannon"),
             on: face,
             picture: z.string().max(64).optional()
                 .describe("For a canvas or a prop: the id of a picture of its kind, from find_pictures"),
@@ -910,8 +915,8 @@ function defineTools(): {name: string, config: any, handler: any}[]
         title: "Inject a battery or a wrench",
         description: `Puts a battery ($${PET_BATTERY_PRICE_DOLLARS}: a full charge) or a wrench ($${PET_WRENCH_PRICE_DOLLARS}: `
             + `${PET_WRENCH_PERCENT}% of its health back) into a pet in the room, yours or anyone's, by its id from look. `
-            + "Refused, saying why, if the pet would be none the better for it (look's takesBattery and takesWrench say) or "
-            + "you hold too few dollars. Costs one edit.",
+            + "Refused, saying why, if the pet would be none the better for it (look's takesBattery and takesWrench say), it "
+            + "is away with its owner, or you hold too few dollars. Costs one edit.",
         inputSchema: z.object({
             id: objectId,
             item: z.enum(AgentPetUtil.items as [string, ...string[]]).describe("What to put into the pet"),

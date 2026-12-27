@@ -7,6 +7,7 @@ import SampleOrder from "../core/sampleOrder";
 import SampleOrderUtil from "../core/sampleOrderUtil";
 import SourceEntry from "../core/sourceEntry";
 import SourceUrlUtil from "../core/sourceUrlUtil";
+import ImageMap from "../../../../src/shared/graphics/image/types/imageMap";
 
 // Unsplash refuses downloads (429) after a run of them, so they are spaced out, and a refusal waited out a little
 // longer each time.
@@ -18,8 +19,8 @@ const SURVEY_LONG_SIDE = 1600;
 const SURVEY_STEPS = [0.002, 0.005, 0.01, 0.02, 0.05];
 
 // The editor's commands for sampling many photos at once (see .claude/skills/image-map-sampling): photos added to
-// the library by their addresses or from files, drawn with a grid to plan samples by, and the planned samples saved
-// as entries, each disabled until it is reviewed.
+// the library by their addresses or from files, drawn with a grid to plan samples by, the planned samples saved as
+// entries, each disabled until it is reviewed, and entries enabled, staged or disabled by their paths.
 const BatchCommands =
 {
     // Each a photo's address, or a file on this machine. A file is whose fileOrigin says: a picture of one's own
@@ -179,7 +180,8 @@ const BatchCommands =
                 path: order.path,
                 subfolder: order.subfolder,
                 fields: {title: order.title, author: source.author ?? "", keywords: order.keywords,
-                    ...(isOwn ? {} : {source: source.url, license: source.license}), disabled: true},
+                    ...(isOwn ? {} : {source: source.url, license: source.license}), disabled: true,
+                    isNew: state.entries.find(entry => entry.path == order.path)?.isNew},
                 recipe: SampleOrderUtil.toRecipe(order, source),
                 baseHash: state.hash,
             });
@@ -194,7 +196,31 @@ const BatchCommands =
         }
         return saved;
     },
+
+    // Each entry enabled, staged or disabled, as its page's own status would have it, with nothing else of it changed.
+    setStatus: async (store: EntryStore, status: string, entryPaths: string[]): Promise<void> =>
+    {
+        if (!ENTRY_STATUSES.includes(status))
+            throw new Error(`"${status}" is not a status: ${ENTRY_STATUSES.join(", ")}`);
+        for (const entryPath of entryPaths)
+        {
+            const state = store.readState();
+            const entry = state.entries.find(other => other.path == entryPath);
+            if (entry == undefined)
+                throw new Error(`No entry has the path "${entryPath}"`);
+            const {path: _, preserveScale: __, ...fields} = entry;
+            await store.saveEntry({
+                path: entryPath,
+                subfolder: ImageMap.getSubfolderName(entryPath),
+                fields: {...fields, disabled: status == "disabled", staging: status == "staging"},
+                baseHash: state.hash,
+            });
+            console.log(`${entryPath} ${entry.title}: ${status}`);
+        }
+    },
 }
+
+const ENTRY_STATUSES = ["enabled", "staging", "disabled"];
 
 // By its sha1, by its Unsplash id or page address, by any other address it was added from, or by its file name
 // where only one has it (a file added from this machine has no address). An address names the photo itself, never

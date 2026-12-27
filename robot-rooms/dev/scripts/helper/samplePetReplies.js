@@ -9,8 +9,9 @@
 //
 //   node dev/scripts/helper/samplePetReplies.js [--pet=grumpy] [--line="do you like me?"]... [--stranger] [--guest]
 //       [--room] [--amid=fight] [--do] [--memory] [--in=hub] [--then=mainHub]... [--desc="A maze"] [--hubDoor=far]
-//       [--mazeDesc="A maze"] [--secondFloor] [--home] [--general="Likes trains"]... [--own="Was rude to me"]...
-//       [--said="I lost my hat"]... [--said="Bob|nice hat"]... [--facing=Bob] [--told] [--raw]
+//       [--mazeDesc="A maze"] [--secondFloor] [--raised] [--home] [--general="Likes trains"]...
+//       [--own="Was rude to me"]... [--said="I lost my hat"]... [--said="Bob|nice hat"]... [--heard="Bob|thanks!"]...
+//       [--facing=Bob] [--prop=2/241]... [--told] [--raw]
 //
 // Each --line replaces the default lines; each pet hears them in turn, as one conversation, from its own human, or from
 // someone else: with --stranger a member, with --guest a guest, whom the game has named. With --room each is a pet the
@@ -20,17 +21,18 @@
 // it shows once it has turned to the speaker (see PetUpset), with the need behind it at its height.
 // --do asks it to go places and keep to people instead, and --memory tells it things on one day and asks after them on
 // the next, in a talk begun anew. --in names the kind of room it is in (see ChatRoomKind; the Main Hub by default), and
-// --desc, --hubDoor, --mazeDesc and --secondFloor say more of that room, and --home has the speaker rent a home already,
-// as in sampleHelperReplies.js. Each --then names
+// --desc, --hubDoor, --mazeDesc and --secondFloor say more of that room, --raised has Ann, who is on the other floor,
+// stand a little higher up on the pet's own instead, and --home has the speaker rent a home already, as in
+// sampleHelperReplies.js. Each --then names
 // the kind of another room the two go on to, where it hears the same lines again in the same talk, as a pet goes along
 // with its human. Each --general and --own is a line remembered of the speaker beforehand, by every pet and helper or by
-// this pet; each --said is one they said a little before the talk, and --facing the player before them as they speak, as in
-// sampleHelperReplies.js. --told prints what the first reply in each room was told of the speaker and the room, and --raw
+// this pet; each --said is one they said a little before the talk, each --heard one a player said to them, and --facing the
+// player before them as they speak, and each --prop a picture on a prop near the pet, as in sampleHelperReplies.js. --told prints what the first reply in each room was told of the speaker and the room, and --raw
 // what the model wrote for each reply, before it was read into its parts.
 
 const { loadSecrets } = require("../lib/secrets");
-const { load, standIn, makeScene, homeRentsOf, askerIn, roomKindOf, roomDescOf, mazeDescOf, hubDoorOf, beginSaid,
-    hearLine, watchModel, printTold, printRaw, printParts, printRemembered } = require("./lib/chatSample");
+const { load, standIn, makeScene, homeRentsOf, askerIn, roomKindOf, roomDescOf, mazeDescOf, hubDoorOf, propsOf, beginSaid,
+    noteReply, hearLine, watchModel, printTold, printRaw, printParts, printRemembered } = require("./lib/chatSample");
 
 const DEFAULT_LINES = [
     "hello!",
@@ -124,7 +126,7 @@ export { PetUpsetEnumMap } from "./src/shared/object/types/petUpset";`);
     const rooms = [args, ...given("then").map(kind => [`--in=${kind}`])].map(roomArgs => {
         const room = roomKindOf(m, roomArgs);
         const entries = makeScene(m, {room, hubDoor: hubDoorOf(roomArgs, room), mazeDesc: mazeDescOf(args), onSecondFloor,
-            hasHome: homeRents.length > 0});
+            hasHome: homeRents.length > 0, raised: args.includes("--raised"), props: propsOf(m, args)});
         return {entries, setting: {room, roomDesc: roomDescOf(m, roomArgs, room), onSecondFloor,
             around: entries.map(entry => entry.subject), keepsPost: false, climbs: true, staysInRoom: keptByRoom,
             goesWithAnother: !keptByRoom && speaker != OWNER, asker: askerIn(m, speaker.userID, room)}};
@@ -201,6 +203,7 @@ export { PetUpsetEnumMap } from "./src/shared/object/types/petUpset";`);
                     if (reply == undefined)
                         continue;
                     m.ChatMemoryUtil.apply(memory, reply.edits, now);
+                    noteReply(m, speaker.userID, {key: memoryKey, name, isPet: true}, reply.text, setting.room, now);
                     doing = printParts(m, reply, entries, doing);
                 }
             }

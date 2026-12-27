@@ -42,7 +42,8 @@ export const CHAT_SCENE_MAX_MOVERS = 6;
 export const CHAT_SCENE_MAX_MOVERS_ELSEWHERE = 12;
 // Where a door leads out of the game, to a web page (see getDoorDestination): no room's id is this.
 export const CHAT_DOOR_TO_WEB_PAGE = "web";
-// Feet this much higher or lower stand on another floor; a thing hung on a wall is on the floor under it.
+// Feet this much higher or lower stand on another level, where one that doesn't climb never goes; a thing hung on a
+// wall is on the level under it.
 export const CHAT_SCENE_FLOOR_HEIGHT = 1;
 export const CHAT_SCENE_HUNG_HEIGHT = PLAYER_HEIGHT + CHAT_SCENE_FLOOR_HEIGHT;
 // A place is told from where one stands only this far off, and "far" only from this far.
@@ -68,8 +69,8 @@ const ChatSceneUtil =
     // Whoever it answers first, then the rest within reach, and those out of it after, marked so. from: its feet.
     // selfObjectId, speakerObjectId: its own object, which is left out, and the player of whoever it answers. helperPlaces:
     // where each helper of the room stands now, by its NPC's id, which the room keeps at home. range: how far it may go, and
-    // climbs: whether to another floor; no thing beyond either is listed. stays: whether it keeps to its post, which puts
-    // all out of its reach.
+    // climbs: whether to another level (see CHAT_SCENE_FLOOR_HEIGHT); no thing beyond either is listed. stays: whether it
+    // keeps to its post, which puts all out of its reach.
     observe: (room: Room, from: Vec3, options: {selfObjectId: string, speakerObjectId: string,
         helperPlaces: {[objectId: string]: Vec3}, range: number, climbs: boolean, walker?: VoxelWalker,
         stays?: boolean}): ChatSceneEntry[] =>
@@ -103,12 +104,12 @@ const ChatSceneUtil =
                 : (mover.objectType == "Npc") ? (helperPlaces[obj.objectId] ?? obj.transform.pos)
                 : VoxelPathUtil.feetOf(obj.transform.pos);
             const rise = at.y - from.y;
-            const floors = (rise < -CHAT_SCENE_FLOOR_HEIGHT) ? -1
+            const level = (rise < -CHAT_SCENE_FLOOR_HEIGHT) ? -1
                 : (rise > (mover == undefined ? CHAT_SCENE_HUNG_HEIGHT : CHAT_SCENE_FLOOR_HEIGHT)) ? 1 : 0;
             const distance = getSpan(at, from);
-            const near = distance <= range && (climbs || floors == 0);
-            const entry: ChatSceneEntry = {subject: {...(mover ?? thing!), distance, floors}, objectId: obj.objectId,
-                at: {...at}, moves: mover != undefined};
+            const near = distance <= range && (climbs || level == 0);
+            const entry: ChatSceneEntry = {subject: {...(mover ?? thing!), distance, ...tellLevel(level, at, from)},
+                objectId: obj.objectId, at: {...at}, moves: mover != undefined};
             if (thing?.objectType == "Door")
             {
                 entry.subject.leadsTo = ChatSceneUtil.getDoorDestination(obj);
@@ -225,6 +226,15 @@ function describeHome(room: Room, kiosk: AddObjectSignal, tiedTo: {speaker: stri
         : {objectType, tie: "othersHome", ownerName: renterUserName};
 }
 
+// What is told of something a level up (1) or down (-1) from where it is seen from, or level with it (0): another floor
+// only where the two are on different ones of the room's two, since stairs and platforms rise as much; else the rise.
+function tellLevel(level: number, at: Vec3, from: Vec3): Pick<ChatSceneSubject, "floors" | "rise">
+{
+    const floors = (level == 0) ? 0
+        : Number(ChatSceneUtil.isOnSecondFloor(at)) - Number(ChatSceneUtil.isOnSecondFloor(from));
+    return (level == 0 || floors != 0) ? {floors} : {floors, rise: level};
+}
+
 // Something the scene tells of, which no answer may send it to.
 function toldOnly(entry: ChatSceneEntry): ChatSceneEntry
 {
@@ -237,7 +247,7 @@ function nearestOfEach(entries: ChatSceneEntry[]): ChatSceneEntry[]
     const seen = new Set<string>();
     return entries.sort((a, b) => a.subject.distance - b.subject.distance).filter(({subject}) => {
         const key = [subject.objectType, subject.picture, subject.color, subject.text, subject.name, subject.tie,
-            subject.ownerName, subject.leadsTo, subject.floors].join("\n");
+            subject.ownerName, subject.leadsTo, subject.floors, subject.rise].join("\n");
         const first = !seen.has(key);
         seen.add(key);
         return first;
@@ -245,8 +255,8 @@ function nearestOfEach(entries: ChatSceneEntry[]): ChatSceneEntry[]
 }
 
 // A few places it can walk to with nothing of their own to tell them by: the one most closed in by walls (a nook, or
-// else a corner), one out in the open, a level one on another floor, and one as far off as it can get; each only where
-// the room has one, the nearest of its kind that is a walk away.
+// else a corner), one out in the open, a level one on another level (another floor, or a platform of its own), and one
+// as far off as it can get; each only where the room has one, the nearest of its kind that is a walk away.
 function findPlaces(voxels: Voxel[], objectById: {[objectId: string]: AddObjectSignal}, from: Vec3, range: number,
     climbs: boolean, walker: VoxelWalker): ChatSceneEntry[]
 {
@@ -288,7 +298,7 @@ function findPlaces(voxels: Voxel[], objectById: {[objectId: string]: AddObjectS
     return [...picked].map(([place, {vertex}]) => {
         const at = VoxelPathUtil.toWorld(vertex);
         const subject: ChatSceneSubject = {objectType: "Place", place, distance: getSpan(at, from),
-            floors: onFloor(vertex) ? 0 : Math.sign(at.y - from.y)};
+            ...tellLevel(onFloor(vertex) ? 0 : Math.sign(at.y - from.y), at, from)};
         return {subject, objectId: "", at, moves: false};
     });
 }

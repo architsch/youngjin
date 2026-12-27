@@ -27,8 +27,9 @@ export default async function SSG(): Promise<void>
     // Generate Image Maps (after the voxel texture packs' atlases, which their map is made of)
 
     await new VoxelTexturePackBuilder(process.env.MODE == "ssg").build();
+    const keywordsByMapName: {[mapName: string]: {[path: string]: string | undefined}} = {};
     for (const seed of Object.values(ImageMapSeeds))
-        await new ImageMapBuilder(seed).build();
+        keywordsByMapName[seed.mapName] = await new ImageMapBuilder(seed).build();
 
     // Generate Room Maps
 
@@ -43,7 +44,7 @@ export default async function SSG(): Promise<void>
 
     // Write what pets chat in, for browsers to fetch
 
-    await new PetLinesBuilder().build();
+    await new PetLinesBuilder(keywordsByMapName[ImageMapSeeds.PictureImageMap.mapName]).build();
 
     // Generate the Audio Bundle, last: the dev server watches the map it writes, and restarts as soon as that changes.
 

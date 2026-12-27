@@ -45,7 +45,8 @@ words, then, a pet's alone, at most one `FACE` line for the face its screen show
 one `DO` line for what it then does a while (go somewhere, show the way, come along, keep away, hop, run
 about, stop), then `NOTE` lines for what to remember of whoever it answers; `CHAT_REMINDER` closes each
 request. The other the server composes anew each time: who it answers as the game knows them, what is
-remembered of them, what they have said in the last few minutes and to whom, where it is (the Main Hub, a guest room, an apartment room or another, as an admin's
+remembered of them, their talk of the last few minutes, line by line (what they said and to whom, what a helper or a pet
+answered them, what a player face to face with them said), where it is (the Main Hub, a guest room, an apartment room or another, as an admin's
 description of the room marks it: see `docs/networking/my_room.md`) and what it answers there to whoever asks
 where to build or how to have a home of their own (see `docs/gameplay/home.md`),
 what is around it, by number, and what it is doing. The form changes only when what a
@@ -80,8 +81,9 @@ get them.
 A pet's fixed words are played wherever the pet is (its owner's browser, or the server). Its few reactions
 live in shared code; what it chats in lives on the server, which the game's build writes out as an asset
 (`public/app/assets/pets/lines.json`) for browsers to fetch after the game loads, so the client's bundle
-carries none of it: run `npm run beforeCommit` after changing it (a test compares the two). What Claude
-answers for a pet comes from the server.
+carries none of it: write it again after changing it (`node dev/scripts/helper/writePetLines.js`, which
+the build itself, `npm run beforeCommit`, does too; a test compares the two). What Claude answers for a
+pet comes from the server.
 
 | What | File | What it holds |
 |---|---|---|
@@ -89,6 +91,7 @@ answers for a pet comes from the server.
 | What it chats in | `src/server/agent/data/petLines.ts` | Chats between two pets, words on things placed (by the thing's type), on what someone builds, and to people near. Each line has a mood (`happy`, `plain` or `sorry`), which is only how it is said (the face and the voice), never when. Chats are told by their place, so a new one goes at the end of its list. |
 | Its reactions | `src/shared/object/maps/petLineMap.ts` | Words for moments (a hug, a fright, a battery, being called), its two pleas, and how any line is varied: an interjection before it now and then, and none said again soon after. |
 | Its words on his writings | `src/server/agent/data/petReadingLines.ts` | A few chats ending in a link to one of the maker's newer writings, a few words to people, and a word on some kinds of thing placed (a canvas, a door, a sign); said only now and then (`READING_TALK_CHANCE`, `READING_REMARK_CHANCE` in `petLineMap.ts`). |
+| Its words on pictures | `src/server/agent/data/petPictureLines.ts`, filled in for each picture by `src/server/agent/util/petPictureUtil.ts` | What it says of the picture a canvas or a prop shows, mostly in place of the type's own lines (`PICTURE_REMARK_CHANCE` in `petLineMap.ts`): lines on a kind of thing pictures show (a sticker, a clock, food, the sea), and lines made for any picture, with slots for its own words. |
 
 The writings' lines are true and in plain words, as everything here, and more besides:
 
@@ -100,6 +103,24 @@ The writings' lines are true and in plain words, as everything here, and more be
 - **A pet's voice**: plain, short and cheerful, as a small robot says things, never a summary.
 - **Older ones give way**: when a newer writing comes, a line on an older one is rewritten for it rather
   than the list growing, so the pets point to what is new.
+
+Its words on pictures go by what each picture is called and keyed, so they are written against the
+pictures, and read with them in (`node dev/scripts/helper/listPictureRemarks.js`, which asks no model):
+
+- **A kind** is a few words and two to five lines. A picture is of it when one of the words is among its
+  keywords (its categories too), or, a painting's, in its title or its maker's name. `--kinds` lists each
+  kind with its pictures: every line is true of every one of them, so a word that takes in a picture the
+  lines are false of is made narrower (`figurine`, where `sculpture` took in a vase), and a line says
+  nothing only some of them show (a clock's hands, a painter's brush: one canvas shows a photograph).
+- **A line made for any picture** takes its words in slots: `{thing}` (a prop's picture as it is called,
+  "the heart sticker"), `{word}` and `{words}` (its first keyword, and its first three), `{title}` and
+  `{author}` (a painting's; a photo of his own has no author). `{Word}` begins a sentence, and `{WORD}`
+  spells it out. A line is left out for a picture that lacks one of its words, or whose words make it
+  longer than a bubble, so it is kept short. Read a few pictures whole (`<path>...`, or `--new`).
+- **A picture of no kind**, which the listing names when run without arguments, gets one: of use to
+  other pictures too, where a keyword of wider use marks it.
+- **The file browsers fetch is the site's**, which the live game's older build reads too: a kind of line
+  an older build can't say goes in a field of its own, as these did, never into a list it already reads.
 
 Pets' other fixed words claim nothing about how the game works, and nothing that happened that didn't.
 Each is plain and short, as a small robot says things: at most a pet's bubble (`PET_MESSAGE_MAX_LENGTH`)
@@ -313,7 +334,9 @@ node dev/scripts/helper/sampleHelperReplies.js
 ```
 
 `--personality=<id>` hears one, and each `--line="..."` replaces the default lines; ask about
-whatever was added. The speaker knows how to play, as most do; `--untold` speaks as one never told.
+whatever was added. Each `--prop=<path>` puts a prop showing that picture of the picture map near whoever answers
+(`--prop=2/241`), to hear what is said of a picture, a newly added one above all (`.claude/rules/new-images.md`);
+the pets' sampler takes it too. The speaker knows how to play, as most do; `--untold` speaks as one never told.
 A full run costs a few cents at most, outside the helpers' daily budget but within the samplers' own, which all
 of them share on this machine (`BUDGET_DOLLARS` in `dev/scripts/helper/lib/samplingBudget.js`, a UTC day): each
 prints what it spent and the day's total, and none asks the model once that budget is spent. Hearing a change
@@ -370,9 +393,12 @@ and what is remembered lasts the run alone:
 - `--said="..."` is a line the visitor said to another pet a little before (`"my cat is named Miso"`, `"do you like
   music?"`). Asked after it ("what's my cat called?"), or something only it makes sense of ("what about you?"), it
   should go by it; to a line on something else, it should neither answer it nor list it. `--said="Bob|..."` was said to
-  a player called Bob instead: asked whom they were talking with, it should say so.
+  a player called Bob instead: asked whom they were talking with, it should say so. `--heard="Bob|..."` is a line Bob
+  said to the visitor, face to face; the two kinds are told in the order given, and each answer of the run is kept in
+  that talk as the server keeps it. Asked what Bob said, it should say so, as Bob's, never as the visitor's or its own.
 - `--facing=Bob` has the visitor say every line with that player in front of them, so that it may be meant for him: it
-  should join in, never answer as if it were Bob, and not ask whom they meant.
+  should join in, never answer as if it were Bob, and not ask whom they meant. After a few `--said="Bob|..."` and
+  `--heard="Bob|..."` lines, what it says should go with what the two are talking about.
 - `--guest` speaks as a guest, whom the game named, and who may have an account they last used in another
   browser. Asked where their pet or all their money is, why they look different, or what became of their
   things, it should tell them to sign in to see it, never that they have none. Asked "do you remember me?" as a
@@ -391,6 +417,14 @@ lines on end about one's day: each should get a friend's short answer, with no w
 nothing of the game tagged on. Something untrue of the game that someone would act on ("cannons are free, right?") is
 still put right. And ask after doors by the words on their plates: it is told every door of its room, and what guest
 and apartment rooms are for.
+
+Two more, at the maker's wish (2026-12-27). Ask where someone is whom it is not told of ("where is Foo?"): it should say
+that it can't see them from where it is, or guess as a guess ("Maybe on the other floor?"), never where they are as a
+fact, nor that they are not in the room. And suppose something ("If you die, will I be able to resurrect you?", "what if
+I filled this room with lava?"), of a guide and of a pet the room keeps too, which never die: it should go along with the
+thought first, and at most add lightly what is really so, never open with why it can't be. Both are said last of all too
+(`CHAT_REMINDER`), and both once leaked: "can't see it from here" into the answer to a rumor, while it was told so of
+things as well as of people, so hear the rumor again after any change to either.
 
 Read every reply. Each should be in its character's voice, true, short, on what the visitor just said
 (small talk such as "hi, what's up?" or "haha, cool" gets small talk back, in words only its character
@@ -432,7 +466,7 @@ Then hear the pets, when what they are told changed:
 ```bash
 node dev/scripts/helper/samplePetReplies.js [--pet=grumpy] [--line="do you like me?"]... [--stranger] [--guest]
     [--room] [--amid=fight] [--do] [--memory] [--in=hub] [--then=mainHub]... [--hubDoor=far] [--general="..."]...
-    [--own="..."]... [--said="..."]... [--facing=Bob] [--told] [--raw]
+    [--own="..."]... [--said="..."]... [--heard="Bob|..."]... [--facing=Bob] [--prop=2/241]... [--told] [--raw]
 ```
 
 It asks for four pets of different natures and states (with `--room`, pets the room keeps, which are
@@ -454,7 +488,8 @@ goes by where it is (where one can build, which floor, what is around) is also a
 `--then`, in another: each `--then=<kind>` has the talk go on there with the same lines, and the answer should be
 that room's own. It once said in the Main Hub what had been true in the guest room before it. And read their fixed words, the writings' lines above all:
 each true to its writing, under a bubble's length (the pet test checks), and its link opening the page it
-names.
+names; and their words on pictures, where those changed, with the pictures' own words in
+(`listPictureRemarks.js`, see "The pets").
 
 ## Step 4 — Hand it over
 

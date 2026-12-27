@@ -10,14 +10,14 @@ import SaidLine from "../types/saidLine";
 // Of the cookie's value: a browser drops a cookie of more than about 4 KB, its name and attributes included.
 const MAX_COOKIE_LENGTH = 3800;
 // Raised with every change to what a SaidLine is, so that a cookie an older server wrote is let go.
-const FORMAT = 1;
+const FORMAT = 2;
 
-// What a user has said lately (see SaidLinesUtil), kept in a cookie of their browser as well, so that it is still known
-// once their page is loaded again or the server has started again. Signed, since helpers and pets are told what it holds,
+// A user's talk of late (see SaidLinesUtil), kept in a cookie of their browser as well, so that it is still known once
+// their page is loaded again or the server has started again. Signed, since helpers and pets are told what it holds,
 // and good for that user alone.
 const SaidLinesCookieUtil =
 {
-    // Has the user's page keep what they have said lately, as it stands. An agent has no browser.
+    // Has the user's page keep their talk of late, as it stands. An agent has no browser.
     keep: (ctx: UserContext): void =>
     {
         if (ctx instanceof AgentUserContext)

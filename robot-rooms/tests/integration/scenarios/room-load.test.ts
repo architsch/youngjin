@@ -248,7 +248,7 @@ describe("a room taken up again where the server kept the user (see RoomResumeUt
         return App.getCurrentRoom()!;
     }
 
-    it("is brought up to date as it stands, the things gone, come, moved or changed meanwhile, but the user's own pets",
+    it("is brought up to date as it stands, the things gone, come, moved or changed meanwhile, but what the page plays",
         async () => {
         const kept = () => makeRoom("kept", DEFAULT_TEXTURE_PACK_PATH, [player(ME.id, 1, 1), player("them", 5, 5),
             thing("Canvas", "stays", 10, 10), thing("Canvas", "goes", 12, 12), thing("Pet", "my-pet", 3, 3, ME.id)]);
@@ -263,6 +263,7 @@ describe("a room taken up again where the server kept the user (see RoomResumeUt
         now.objectById["player-them"].metadata[ObjectMetadataKeyEnumMap.Activity] =
             new EncodableByteString(SpeakerActivityEnumMap.Away);
         now.objectById["my-pet"].transform.pos.x = 9;
+        now.objectById[`player-${ME.id}`].transform.pos.x = 2;
         await takeUp(now);
 
         expect(App.getCurrentRoom() === shown, "the room was loaded anew").toBe(true);
@@ -270,6 +271,7 @@ describe("a room taken up again where the server kept the user (see RoomResumeUt
             `shows player-them ${SpeakerActivityEnumMap.Away}`, "spawns comes"]);
         expect(Object.keys(shown.objectById).sort()).toEqual(Object.keys(now.objectById).sort());
         expect(shown.objectById["my-pet"].transform.pos.x).toBe(3);
+        expect(shown.objectById[`player-${ME.id}`].transform.pos.x).toBe(1);
         expect(isLoading()).toBe(false);
     });
 

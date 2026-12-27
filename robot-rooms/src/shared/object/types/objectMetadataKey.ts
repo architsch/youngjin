@@ -83,4 +83,7 @@ export const ObjectMetadataKeyEnumMap: Record<string, number> =
     // The colors a rent kiosk glows in, while nobody rents its home and while somebody does, one quantized character
     // each (see ZoneRentObjectTypeConfig), always read and written together.
     ZoneRentColors: 33,
+    // Whom the words an NPC now says are for, by their players' objects, separated by commas ("" for nobody's): an answer's,
+    // a greeting's or a word's about a task. Told as it is played, never kept. No signal may set it.
+    SpokenTo: 34,
 }

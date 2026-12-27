@@ -216,6 +216,11 @@ export default class NpcGameObject extends GameObject
         return this.params.metadata[ObjectMetadataKeyEnumMap.AnswerTo]?.str ?? "";
     }
 
+    getSpokenToIds(): string[]
+    {
+        return (this.params.metadata[ObjectMetadataKeyEnumMap.SpokenTo]?.str ?? "").split(",");
+    }
+
     private updateGlide(deltaTime: number)
     {
         if (this.glide == undefined)

@@ -22,12 +22,14 @@ Reference: @src/client/graphics/precipitation/precipitationSystem.ts , @src/clie
 - A float texture over the room and its margin holds, for the path through each texel, the first face it meets among the room's blocks and the boxes of its objects, cast on the CPU along the slant (`PrecipitationCoverUtil`).
 - The shader tells each point's own path from its texel's face: the top of something is a height, and a side standing in the wind is a plane, crossed at that path's own height, with what lies over and under the face's edges.
 - It is cast anew when the room's shape or the slant changes (`roomShapeChangedObservable`). An object that moves is stamped again by itself, and only its rows are uploaded.
+- A texel also tells an object from a block. How a flake is thrown up goes by the blocks alone: an object may move while the flake is in the air, which would then jump.
 - An object counts by its collision box, where its type draws something (as for lines of sight, see [physics.md](../geometry/physics.md)), not by its mesh.
 
 ## Wind
 - **The room's wind** slants every path, no further than a steepest slant, since points are made only over the room and its margin.
 - **Turbulence** sways a drop off its path: gusts that sweep across the room, and a flutter of its own.
-- **Streams** (fans, see [physics.md](../geometry/physics.md)) are listed by `PhysicsForceUtil` and handed to the shader as uniforms. A drop whose straight path crosses one is carried along it, ever slower toward the end of its range, or, where it blows upward, outward past its rim. One that blows downward changes nothing.
+- **Streams** (fans, see [physics.md](../geometry/physics.md)) are listed by `PhysicsForceUtil` and handed to the shader as uniforms. A drop whose straight path crosses one is carried along it, ever slower toward the end of its range. One that blows downward changes nothing.
+- **A stream that blows upward** parts the rain, outward past its rim, and throws the snow up: a flake falls some way into it, is caught, rises toward its end and outward, and lands beside it. With no way down there (a roof, another such stream), or no time left in its cycle, it melts away in the air, so the number of points stays the same.
 - A drop carried off its path lands where the path it has reached does, and is not drawn where that leaves it under cover.
 - With no turbulence and no stream, the shader skips all of this.
 

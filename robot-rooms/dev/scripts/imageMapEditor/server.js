@@ -14,7 +14,11 @@
 //            one's own by --author <name>, or with the --url, --author and --license of the photo it was made from
 //        npm run imageMapEditor -- --survey [<source>[:x,y,w,h] ...]  photos (or parts) drawn with a grid to plan by
 //        npm run imageMapEditor -- --save-samples <plan.json>         planned samples saved as disabled entries
-// (The last three serve the image-map-sampling skill; see .claude/skills/image-map-sampling.)
+//        npm run imageMapEditor -- --mark-new [<path> ...]            those entries marked as the new ones of their
+//            tab, and no other entry of it (with --save-samples and no paths: the ones it saves)
+//        npm run imageMapEditor -- --set-status <enabled|staging|disabled> [<path> ...]  entries enabled, staged or
+//            disabled (with --save-samples and no paths: the ones it saves)
+// (The last five serve the image-map-sampling skill; see .claude/skills/image-map-sampling.)
 // A workspace is a scratch directory holding pictures/, samples/, recipes.json and THIRD-PARTY-NOTICES.md,
 // edited in place of the repository's (the generated map is then left alone).
 

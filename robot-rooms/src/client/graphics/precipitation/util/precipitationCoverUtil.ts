@@ -33,6 +33,8 @@ export const PRECIPITATION_FLAG = {
     // from above there. Without it, such a path is lost at the edge.
     landsOver: 8,
     landsUnder: 16,
+    // The face is an object's, which may move away, rather than a block's.
+    object: 32,
 };
 
 // How far down from the reference height a path that meets nothing is followed.
@@ -105,16 +107,21 @@ const PrecipitationCoverUtil =
                 depths[index] = enter;
                 stamped = true;
                 if (enter == topDepth)
-                    writeTexel(texels, index, box.center.y + box.halfSize.y, 0, 0, PRECIPITATION_FACE.top);
+                {
+                    writeTexel(texels, index, box.center.y + box.halfSize.y, 0, 0,
+                        PRECIPITATION_FACE.top | PRECIPITATION_FLAG.object);
+                }
                 else if (enter == xEnter)
                 {
                     writeTexel(texels, index, (slantX > 0) ? minX : maxX, box.center.y - box.halfSize.y,
-                        box.center.y + box.halfSize.y, PRECIPITATION_FACE.acrossX | PRECIPITATION_FLAG.landsOver);
+                        box.center.y + box.halfSize.y,
+                        PRECIPITATION_FACE.acrossX | PRECIPITATION_FLAG.landsOver | PRECIPITATION_FLAG.object);
                 }
                 else
                 {
                     writeTexel(texels, index, (slantZ > 0) ? minZ : maxZ, box.center.y - box.halfSize.y,
-                        box.center.y + box.halfSize.y, PRECIPITATION_FACE.acrossZ | PRECIPITATION_FLAG.landsOver);
+                        box.center.y + box.halfSize.y,
+                        PRECIPITATION_FACE.acrossZ | PRECIPITATION_FLAG.landsOver | PRECIPITATION_FLAG.object);
                 }
             }
         }

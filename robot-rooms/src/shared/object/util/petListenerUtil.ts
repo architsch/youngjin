@@ -90,15 +90,18 @@ function collect(room: Room, text: string, speaker: Vec3, passes: (pet: AddObjec
     waitingPetId?: string): PetListeners
 {
     const listeners: PetListeners = {named: undefined, hearing: [], waiting: undefined};
-    const awayUserIDs = findAwayUserIDs(room);
+    const playerByUserID = getPlayers(room);
     for (const objectId in room.objectById)
     {
         const pet = room.objectById[objectId];
         if (!PetOwnerUtil.isPet(pet))
             continue;
         const shown = PetShownStateUtil.getObjectState(pet);
-        if (shown.action == A.Dead || shown.powerless || !isPlayed(pet, awayUserIDs) || !passes(pet))
+        if (shown.action == A.Dead || shown.powerless || PetOwnerUtil.isOffline(pet, playerByUserID.get(pet.sourceUserID))
+            || !passes(pet))
+        {
             continue;
+        }
         const listener = toListener(pet);
         if (listener.name.length > 0 && PetBehaviorUtil.mentions(text, listener.name))
             listeners.named ??= listener;
@@ -119,19 +122,12 @@ function hears(room: Room, pet: AddObjectSignal, speaker: Vec3, slack: number): 
         {x: speaker.x, y: speaker.y + PLAYER_EYE_HEIGHT, z: speaker.z}, {x: feet.x, y: feet.y + HEAD_HEIGHT, z: feet.z}));
 }
 
-// Those in a room whose page is hidden or whose connection dropped, as their player shows (see PlayerActivityUtil).
-function findAwayUserIDs(room: Room): Set<string>
+// The players in a room, by whose they are.
+function getPlayers(room: Room): Map<string, AddObjectSignal>
 {
     const playerTypeIndex = ObjectTypeConfigMap.getIndexByType("Player");
-    return new Set(Object.values(room.objectById).filter(obj => obj.objectTypeIndex == playerTypeIndex
-        && SpeakerActivityUtil.get(obj) == SpeakerActivityEnumMap.Away).map(player => player.sourceUserID));
-}
-
-// Whether anyone plays a pet for now: a browser gives its user's pets no beat while its page is hidden, so one of
-// theirs would turn to nobody and say nothing. (A pet the room keeps is the server's to play, whoever generated it.)
-function isPlayed(pet: AddObjectSignal, awayUserIDs: Set<string>): boolean
-{
-    return pet.objectTypeIndex != ObjectTypeConfigMap.getIndexByType("Pet") || !awayUserIDs.has(pet.sourceUserID);
+    return new Map(Object.values(room.objectById).filter(obj => obj.objectTypeIndex == playerTypeIndex)
+        .map(player => [player.sourceUserID, player]));
 }
 
 function isInView(speaker: Vec3, facing: Vec3, viewDegrees: number, pet: AddObjectSignal,

@@ -1,5 +1,6 @@
 import { PetEditKind } from "./petEditKind";
 import PetLine from "./petLine";
+import PetPictureWords from "./petPictureWords";
 
 // What pets chat in, beyond their reactions (see PetLineMap): the server's own (see PET_LINES), and a browser's once it
 // has fetched them (see PetLineLoadUtil), so that the client's bundle carries none of it. A word to someone takes
@@ -14,6 +15,12 @@ type PetLineData = {
     // What a pet says of a thing placed near it, by the thing's type; and, of some, now and then a word about a writing.
     objectRemarks: {[objectType: string]: PetLine[]},
     readingObjectRemarks: {[objectType: string]: PetLine[]},
+    // What it says of the picture such a thing shows, instead (a copy written before there were any has none): each
+    // picture's own words, by its path; the lines on a kind of thing pictures show, by the kind; and the lines made
+    // for any picture, by its sort, with slots its words fill (see PetLineMap.getPictureRemarks).
+    pictures?: {[imagePath: string]: PetPictureWords},
+    pictureRemarks?: {[kind: string]: PetLine[]},
+    pictureTemplates?: {[sort: string]: PetLine[]},
     // What it says of what someone has just built or changed near it; and, watching someone build, now and then whatever
     // they do (a copy of these written before there were any has none).
     editRemarks: {[kind in PetEditKind]: PetLine[]},

@@ -3,8 +3,9 @@ import { spawn } from "child_process";
 import EditorPaths from "./editorPaths";
 
 // Rebuilds the map's thumbnails and generated table after a change, with the map's own builder (see
-// buildPictureImageMap.ts), bundled from the source on every run so it is never stale. One run at a time: changes
-// made during a run are picked up by one more run after it.
+// buildPictureImageMap.ts), then what pets say, which is made of the map's titles and keywords (see buildPetLines.ts):
+// each bundled from the source on every run so it is never stale. One run at a time: changes made during a run are
+// picked up by one more run after it.
 export default class MapRebuilder
 {
     private readonly paths: EditorPaths;
@@ -53,10 +54,17 @@ export default class MapRebuilder
 
     private async run(): Promise<void>
     {
+        // (The pets' lines are bundled only now, with the table the map's builder has just written.)
+        await this.runScript("buildPictureImageMap");
+        await this.runScript("buildPetLines");
+    }
+
+    private async runScript(name: string): Promise<void>
+    {
         const esbuild = await import("esbuild");
-        const outfile = path.join(this.paths.workDir, "buildPictureImageMap.cjs");
+        const outfile = path.join(this.paths.workDir, `${name}.cjs`);
         await esbuild.build({
-            entryPoints: [path.join(this.paths.repoRoot, "dev/scripts/imageMapEditor/node/buildPictureImageMap.ts")],
+            entryPoints: [path.join(this.paths.repoRoot, `dev/scripts/imageMapEditor/node/${name}.ts`)],
             outfile,
             bundle: true,
             platform: "node",

@@ -24,6 +24,10 @@ export default interface ImageMetadata
     // everyone can choose it (see ImageChoiceUtil).
     staging?: boolean;
 
+    // Among the images last added to its subfolder: offered before all the others, whatever their order, and tagged
+    // as new (see ImageMap.compareOffered).
+    isNew?: boolean;
+
     // Its place in the order a chooser offers its map's images in (see ImageChoiceUtil). Not built: its index in the
     // map's list, kept as the map is registered (see ImageMapUtil.setImageMap), until an admin rearranges them.
     order?: number;

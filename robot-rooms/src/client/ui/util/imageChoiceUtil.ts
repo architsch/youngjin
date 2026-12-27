@@ -6,9 +6,9 @@ import ImageMapSettingsUtil from "../../../shared/graphics/image/util/imageMapSe
 import PictureSearchUtil from "../../../shared/graphics/image/util/pictureSearchUtil";
 import { dummyImagesDebugEnabledObservable } from "../../../shared/system/sharedObservables";
 
-// The images offered to choose from (see ImageMapThumbnailPanel): in the order their map lists them in, narrowed by
-// a category tab and a search. An admin may rearrange them, file each under other categories, and change what
-// categories there are (see AdminAssetSettingsEditor).
+// The images offered to choose from (see ImageMapThumbnailPanel): the new ones, then the rest, each in the order
+// their map lists them in, narrowed by a category tab and a search. An admin may rearrange them, file each under
+// other categories, and change what categories there are (see AdminAssetSettingsEditor).
 const ImageChoiceUtil =
 {
     // Every image in one of the map's subfolders that may be chosen: a staging one only withStaging, as off the live
@@ -17,12 +17,13 @@ const ImageChoiceUtil =
     {
         return imageMap.getImageMetadataListInSubfolder(subfolderName).filter(image => withStaging || !image.staging);
     },
-    // Those, in order (see ImageMetadata.order): one order, which a tab or a search only narrows.
+    // Those, in the order they are offered in (see ImageMap.compareOffered): one order, which a tab or a search only
+    // narrows.
     getItems: (imageMap: ImageMap, subfolderName: string, withStaging: boolean): ImageMetadata[] =>
     {
         if (dummyImagesDebugEnabledObservable.peek())
             return getDummyImageList();
-        return ImageChoiceUtil.getOffered(imageMap, subfolderName, withStaging).sort(compareOrder);
+        return ImageChoiceUtil.getOffered(imageMap, subfolderName, withStaging).sort(ImageMap.compareOffered);
     },
     // All, then each category holding any of the images, and Misc if any names none of them; no tabs for a subfolder
     // listing no categories.
@@ -58,7 +59,8 @@ const ImageChoiceUtil =
     {
         return PictureSearchUtil.filter(allItems, searchInput, getSearchedWords);
     },
-    // Every image of a subfolder, offered or not, in order: what an admin arranges.
+    // Every image of a subfolder, offered or not, in order: what an admin arranges, and where a new one is offered
+    // once it is new no longer.
     getOrdered: (imageMap: ImageMap, subfolderName: string): ImageMetadata[] =>
     {
         return imageMap.getImageMetadataListInSubfolder(subfolderName).sort(compareOrder);
@@ -185,7 +187,7 @@ function refile(imageMap: ImageMap, subfolderName: string, name: string, replace
     }
 }
 
-// One a map never registered has no place of its own, and keeps the one it came in.
+// By place alone, new or not. One a map never registered has no place of its own, and keeps the one it came in.
 function compareOrder(a: ImageMetadata, b: ImageMetadata): number
 {
     return (a.order ?? 0) - (b.order ?? 0);

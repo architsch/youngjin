@@ -14,6 +14,11 @@ import AddObjectSignal from "../../../src/shared/object/types/addObjectSignal";
 import CanvasObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/canvasObjectTypeConfig";
 import ObjectUpdateUtil from "../../../src/shared/object/util/objectUpdateUtil";
 import Vec3 from "../../../src/shared/math/types/vec3";
+import PhysicsManager from "../../../src/shared/physics/physicsManager";
+import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
+import VoxelUpdateUtil from "../../../src/shared/voxel/util/voxelUpdateUtil";
+import { NUM_VOXEL_COLS } from "../../../src/shared/system/sharedConstants";
+import { getPendingSignals } from "../helpers/invariants";
 
 // Players spawn behind the fixture room's only door; asked of the room (SpawnHotspotUtil is tested on its own).
 function spawnPos(roomID: string): {x: number, z: number}
@@ -131,6 +136,35 @@ describe("object scenarios", () => {
                 // Only collisions constrain movement, and the path is clear.
                 expect(obj.transform.pos.x).toBeCloseTo(SPAWN_X, 0);
                 expect(obj.transform.pos.z).toBeCloseTo(SPAWN_Z - 20, 0);
+            },
+        });
+    });
+
+    it("a player who went round a wall between two reports is where their browser has them", async () => {
+        await runScenario({
+            name: "round a corner",
+            rooms: [EMPTY_REGULAR],
+            users: [userAt(10, 10, "regular")],
+            actions: [],
+            assertions: ({ users, harness }) => {
+                const {voxels} = ServerRoomManager.roomRuntimeMemories["regular"].room.voxelGrid;
+                const player = harness.getPlayerObject(users[0].user.id)!;
+                const reported = {x: SPAWN_X, y: player.transform.pos.y, z: SPAWN_Z - 6};
+                const wallRow = VoxelQueryUtil.getVoxelRowFromWorldZ(SPAWN_Z - 3);
+                for (let col = 0; col < NUM_VOXEL_COLS; ++col)
+                {
+                    VoxelUpdateUtil.addVoxelBlock(undefined, voxels,
+                        VoxelQueryUtil.getFirstVoxelQuadIndexInLayer(wallRow, col, 2), [0, 0, 0, 0, 0, 0]);
+                }
+                users[0].socketUserContext.processAllPendingSignalsToUser();
+
+                harness.updateObjectTransform(users[0],
+                    new ObjectTransform({...reported}, {x: 0, y: 0, z: -1}, {...UNIT_VEC3}));
+
+                expect(player.transform.pos).toEqual(reported);
+                expect(PhysicsManager.physicsRooms["regular"].objectById[player.objectId].colliderState.hitbox.center)
+                    .toEqual(reported);
+                expect(getPendingSignals(users[0], "setObjectTransformSignal")).toEqual([]);
             },
         });
     });

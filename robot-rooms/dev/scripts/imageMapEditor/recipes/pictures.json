@@ -1,5 +1,7 @@
 {
-    "retiredPaths": [],
+    "retiredPaths": [
+        "2/251"
+    ],
     "recipes": {
         "1/1": {
             "sourceSha1": "84b4adaf52c0007a66c394fec1ea861792f9d506",
@@ -22006,6 +22008,342 @@
                     "radius": 0.06
                 }
             ]
+        },
+        "2/239": {
+            "sourceSha1": "b726cdcd86641393e3c927cea7f9a6e1f3a67c48",
+            "sourceFileName": "sticker_smiley_v2.png",
+            "corners": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    1,
+                    0
+                ],
+                [
+                    1,
+                    1
+                ],
+                [
+                    0,
+                    1
+                ]
+            ],
+            "retouches": [],
+            "output": {
+                "preserveScale": true,
+                "numCols": 1,
+                "numRows": 1
+            }
+        },
+        "2/240": {
+            "sourceSha1": "244344d78053feab41f5e468a80adb87a4507026",
+            "sourceFileName": "sticker_smiley_sunglasses_v2.png",
+            "corners": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    1,
+                    0
+                ],
+                [
+                    1,
+                    1
+                ],
+                [
+                    0,
+                    1
+                ]
+            ],
+            "retouches": [],
+            "output": {
+                "preserveScale": true,
+                "numCols": 1,
+                "numRows": 1
+            }
+        },
+        "2/241": {
+            "sourceSha1": "2d63237a40d491843bb6d36d558ec56f58e44c6b",
+            "sourceFileName": "sticker_heart_v2.png",
+            "corners": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    1,
+                    0
+                ],
+                [
+                    1,
+                    1
+                ],
+                [
+                    0,
+                    1
+                ]
+            ],
+            "retouches": [],
+            "output": {
+                "preserveScale": true,
+                "numCols": 1,
+                "numRows": 1
+            }
+        },
+        "2/242": {
+            "sourceSha1": "cf30cbbccae9b5ff3233e2a9715fe2c71e0d9464",
+            "sourceFileName": "sticker_thunderbolt_v2.png",
+            "corners": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    1,
+                    0
+                ],
+                [
+                    1,
+                    1
+                ],
+                [
+                    0,
+                    1
+                ]
+            ],
+            "retouches": [],
+            "output": {
+                "preserveScale": true,
+                "numCols": 1,
+                "numRows": 1
+            }
+        },
+        "2/243": {
+            "sourceSha1": "f0e57842bdee045071ef04b8043a151767af131d",
+            "sourceFileName": "sticker_sparkle_v2.png",
+            "corners": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    1,
+                    0
+                ],
+                [
+                    1,
+                    1
+                ],
+                [
+                    0,
+                    1
+                ]
+            ],
+            "retouches": [],
+            "output": {
+                "preserveScale": true,
+                "numCols": 1,
+                "numRows": 1
+            }
+        },
+        "2/244": {
+            "sourceSha1": "bdf26f8591820ccff549fa172992fd7196106a63",
+            "sourceFileName": "sticker_light_bulb_v2.png",
+            "corners": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    1,
+                    0
+                ],
+                [
+                    1,
+                    1
+                ],
+                [
+                    0,
+                    1
+                ]
+            ],
+            "retouches": [],
+            "output": {
+                "preserveScale": true,
+                "numCols": 1,
+                "numRows": 1
+            }
+        },
+        "2/245": {
+            "sourceSha1": "e303d38385d1e436574466e0ff42b0f6e5239b09",
+            "sourceFileName": "sticker_good_v2.png",
+            "corners": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    1,
+                    0
+                ],
+                [
+                    1,
+                    1
+                ],
+                [
+                    0,
+                    1
+                ]
+            ],
+            "retouches": [],
+            "output": {
+                "preserveScale": true,
+                "numCols": 1,
+                "numRows": 1
+            }
+        },
+        "2/246": {
+            "sourceSha1": "e2a018026e3187bf879689abeabc953c028003d6",
+            "sourceFileName": "sticker_nice_v2.png",
+            "corners": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    1,
+                    0
+                ],
+                [
+                    1,
+                    1
+                ],
+                [
+                    0,
+                    1
+                ]
+            ],
+            "retouches": [],
+            "output": {
+                "preserveScale": true,
+                "numCols": 1,
+                "numRows": 1
+            }
+        },
+        "2/247": {
+            "sourceSha1": "53a85d81a141eba1b5733677649d0bf225c6b9a9",
+            "sourceFileName": "sticker_excellent_v2.png",
+            "corners": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    1,
+                    0
+                ],
+                [
+                    1,
+                    1
+                ],
+                [
+                    0,
+                    1
+                ]
+            ],
+            "retouches": [],
+            "output": {
+                "preserveScale": true,
+                "numCols": 2,
+                "numRows": 1
+            }
+        },
+        "2/248": {
+            "sourceSha1": "3e880379abd239c5f79935131c643af2759a91c9",
+            "sourceFileName": "sticker_thank_you_v2.png",
+            "corners": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    1,
+                    0
+                ],
+                [
+                    1,
+                    1
+                ],
+                [
+                    0,
+                    1
+                ]
+            ],
+            "retouches": [],
+            "output": {
+                "preserveScale": true,
+                "numCols": 2,
+                "numRows": 1
+            }
+        },
+        "2/249": {
+            "sourceSha1": "0b094f17913ab1116d38bf89b41507a22676fbd7",
+            "sourceFileName": "sticker_welcome_v2.png",
+            "corners": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    1,
+                    0
+                ],
+                [
+                    1,
+                    1
+                ],
+                [
+                    0,
+                    1
+                ]
+            ],
+            "retouches": [],
+            "output": {
+                "preserveScale": true,
+                "numCols": 2,
+                "numRows": 1
+            }
+        },
+        "2/250": {
+            "sourceSha1": "3db132a8397995f7966cd10084eded4b99c9d616",
+            "sourceFileName": "sticker_googly_eye.png",
+            "corners": [
+                [
+                    0,
+                    0
+                ],
+                [
+                    1,
+                    0
+                ],
+                [
+                    1,
+                    1
+                ],
+                [
+                    0,
+                    1
+                ]
+            ],
+            "retouches": [],
+            "output": {
+                "preserveScale": true,
+                "numCols": 1,
+                "numRows": 1
+            }
         }
     }
 }

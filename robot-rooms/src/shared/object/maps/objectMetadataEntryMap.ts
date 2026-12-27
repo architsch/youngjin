@@ -131,6 +131,11 @@ const entries: {[key: number]: ObjectMetadataEntry} = {
         preprocessingMethod: (rawValue: string) => StringUtil.truncateByCodePoints(rawValue, DOCUMENT_ID_MAX_LENGTH),
         canUserSet: (_user: User) => false,
     },
+    // Likewise. As long as its room's players make it, since the server alone writes it.
+    [ObjectMetadataKeyEnumMap.SpokenTo]: {
+        preprocessingMethod: (rawValue: string) => rawValue,
+        canUserSet: (_user: User) => false,
+    },
     // A player's own user's to set (see PlayerObjectTypeConfig), and no user's on a helper (see NpcObjectTypeConfig).
     [ObjectMetadataKeyEnumMap.Activity]: {
         preprocessingMethod: (rawValue: string) => SpeakerActivityUtil.canonicalize(rawValue),

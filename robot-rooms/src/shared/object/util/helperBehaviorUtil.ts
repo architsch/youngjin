@@ -188,8 +188,8 @@ const HelperBehaviorUtil =
         const prefs = BehaviorPrefsUtil.getObjectPrefs(obj);
         const behavior: HelperBehavior = {objectId: obj.objectId, name: "", prefs,
             home: {...obj.transform.pos}, homeQuarterTurns: quarterTurns, at: {...obj.transform.pos}, lift: 0,
-            facing: HelperBehaviorUtil.getFacingPut(quarterTurns), saying: "", sayingTo: "", path: [],
-            pathFrom: undefined,
+            facing: HelperBehaviorUtil.getFacingPut(quarterTurns), saying: "", spokenTo: [], sayingTo: "",
+            path: [], pathFrom: undefined,
             walk: "wander", blockedSince: undefined, task: undefined, talkingWith: [], talkingSince: 0, frozenUntil: 0,
             nextWanderAt: now + randomBetween([0, getIdleTime(prefs)]), returnHomeAt: 0, lastTalkAt: -Infinity,
             answering: undefined, waitingFor: undefined, thinking: false, bubbles: [], nextBubbleAt: 0};
@@ -472,6 +472,7 @@ const HelperBehaviorUtil =
         if (behavior.saying.length > 0)
         {
             behavior.saying = "";
+            behavior.spokenTo = [];
             behavior.sayingTo = "";
             surroundings.showSaying();
         }
@@ -525,6 +526,7 @@ function speakNextBubble(behavior: HelperBehavior, surroundings: HelperSurroundi
         if (behavior.saying.length > 0 && now >= behavior.nextBubbleAt + BUBBLE_CLEARED_AFTER_MS)
         {
             behavior.saying = "";
+            behavior.spokenTo = [];
             behavior.sayingTo = "";
             surroundings.showSaying();
         }
@@ -534,6 +536,7 @@ function speakNextBubble(behavior: HelperBehavior, surroundings: HelperSurroundi
         return;
     const {text, to, answer} = behavior.bubbles.shift()!;
     behavior.saying = text;
+    behavior.spokenTo = to;
     behavior.sayingTo = answer ? (to[0] ?? "") : "";
     surroundings.showSaying();
     showThinking(behavior, surroundings);

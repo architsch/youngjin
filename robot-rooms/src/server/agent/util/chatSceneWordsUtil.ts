@@ -73,6 +73,9 @@ const PLACES: {[place in ChatPlaceKind]: string} = {
     floor: "another floor",
     far: "the far end of where you can walk",
 };
+// A rise within the floor it stands on (stairs, a platform), never worded as a floor: a reply repeats that as the
+// room's other one.
+const RISES = {up: "a little higher up", down: "a little lower down"};
 // Whoever is answered, who has no name here (see ChatSceneUtil).
 const SPEAKER = "the one speaking to you now (\"you\" in your words, never by a name from this list)";
 // Whoever else may move about, by what they are: told of one person by name, a pet took them for the one speaking to it.
@@ -110,7 +113,8 @@ const SECOND_FLOOR = "Its second floor is no other room, but part of this one";
 const ON_THE_STAIRS = {
     climbs: ": asked to come up or down the stairs, you can go along, all the way (DO FOLLOW).",
     keepsFloor: ". You walk anywhere on the floor you are on, up to whoever calls you too, but never take the stairs to "
-        + "the other: asked along to it, say no, and that you keep to this floor.",
+        + `the other, nor climb to what is ${RISES.up} or ${RISES.down}: asked along to either, say no, and that you `
+        + "keep to this floor, on level ground.",
     keepsPost: ".",
 };
 const TO_ANOTHER_ROOM = "Asked to come with someone to another room, or to take them there, say you can't go in with them:";
@@ -127,7 +131,7 @@ export const THROUGH_DOOR_WITH_OWNER = "which you go through only with your owne
 const ChatSceneWordsUtil =
 {
     // All a reply is told of the moment it is asked for in (see HelperChatUtil.reply): what is remembered of whoever it
-    // answers, and what they have said lately (see SaidLinesUtil), each as given; where it is, with the room's description,
+    // answers, and their talk of late (see SaidLinesUtil), each as given; where it is, with the room's description,
     // that it never leaves it (for one that doesn't), and, as whoever asks needs it, where to build, how to have a home of
     // their own (or where theirs is) and the way to the Main Hub; what is in its room, in the order given, each within its
     // reach by its number, from 1 (none for one that keeps to its post, which is told so); and what an answer of its own
@@ -327,7 +331,8 @@ function nameOf(subject: ChatSceneSubject, doorMark: string): string
     if (subject.objectType == "Place")
     {
         return (subject.place != "floor") ? PLACES[subject.place ?? "open"]
-            : (subject.floors > 0) ? "the floor above" : "the floor below";
+            : (subject.floors > 0) ? "the floor above" : (subject.floors < 0) ? "the floor below"
+            : `a level spot ${describeRise(subject)}`;
     }
     if (subject.tie == "speaker")
         return SPEAKER;
@@ -379,11 +384,18 @@ function describeDestination(leadsTo: string, plate: string): string
 function whereOf(subject: ChatSceneSubject): string
 {
     const across = CHAT_SCENE_NEARNESS.find(({within}) => subject.distance <= within)?.words ?? CHAT_SCENE_FAR;
-    const isFloor = subject.objectType == "Place" && subject.place == "floor";
-    if (subject.floors != 0 && !isFloor)
+    if (subject.objectType == "Place" && subject.place == "floor")
+        return across;
+    if (subject.floors != 0)
         return `${across}, on the floor ${subject.floors > 0 ? "above" : "below"}`;
     // (It has turned to whoever speaks to it.)
-    return (subject.tie == "speaker") ? `in front of you, ${across}` : across;
+    const where = (subject.tie == "speaker") ? `in front of you, ${across}` : across;
+    return (subject.rise == undefined) ? where : `${where}, ${describeRise(subject)}`;
+}
+
+function describeRise(subject: ChatSceneSubject): string
+{
+    return ((subject.rise ?? 0) < 0) ? RISES.down : RISES.up;
 }
 
 export default ChatSceneWordsUtil;

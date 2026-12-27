@@ -15,7 +15,7 @@ const SHARED_EXPORTS = `export { default as HelperChatUtil } from "./src/server/
 export { default as ChatMemoryUtil, CHAT_MEMORY_GENERAL_KEY } from "./src/server/agent/util/chatMemoryUtil";
 export { default as ChatSceneWordsUtil } from "./src/server/agent/util/chatSceneWordsUtil";
 export { default as ChatVisitorUtil } from "./src/server/agent/util/chatVisitorUtil";
-export { default as ChatThingUtil } from "./src/server/agent/util/chatThingUtil";
+export { default as ChatThingUtil, UNSPOKEN_KEYWORDS } from "./src/server/agent/util/chatThingUtil";
 export { default as SaidLinesUtil } from "./src/server/agent/util/saidLinesUtil";
 export { default as DBChatMemoryUtil } from "./src/server/db/util/dbChatMemoryUtil";
 export { default as ServerUserManager } from "./src/server/user/serverUserManager";
@@ -111,10 +111,11 @@ function registerHubs(m, mazeDesc)
 // ("near"), beyond it ("far"), or none ("none"). stays: for one that keeps to its post, all of it beyond its reach, and
 // no place. climbs: false for one that keeps to its floor, with all on the other beyond its reach. mazeDesc: how the
 // maze is described. onSecondFloor: where it stands, and all that is not told as on another floor, as anyone may in the
-// Main Hub. Each with a stand-in for where it is, for what an answer does about it to be worked out (see
-// ChatSceneUtil.toTask).
+// Main Hub. raised: has that someone stand a little higher up on its own floor instead, as on stairs. props: pictures
+// of the picture map, each on a prop within its reach (see propsOf). Each with a stand-in for where it is, for what an
+// answer does about it to be worked out (see ChatSceneUtil.toTask).
 function makeScene(m, {room = "mainHub", hubDoor = "near", stays = false, climbs = true, mazeDesc = "",
-    onSecondFloor = false, hasHome = false} = {})
+    onSecondFloor = false, hasHome = false, raised = false, props = []} = {})
 {
     registerHubs(m, mazeDesc);
     const painting = pictureManifest.images.find(picture => !picture.disabled
@@ -128,6 +129,7 @@ function makeScene(m, {room = "mainHub", hubDoor = "near", stays = false, climbs
     const near = [
         {objectType: "Player", name: "", tie: "speaker", distance: 2, floors: 0},
         ...(painting == undefined ? [] : [{objectType: "Canvas", picture: painting.path, distance: 9, floors: 0}]),
+        ...props.map((picture, i) => ({objectType: "Prop", picture, distance: 3 + i, floors: 0})),
         ...(purple == undefined ? [] : [{objectType: "Lamp", color: purple, distance: 14, floors: 0}]),
         ...(room == "apartmentRoom" ? [
             ...(hasHome ? [{objectType: "ZoneRent", tie: "theirHome", distance: 12, floors: 0}] : []),
@@ -153,7 +155,8 @@ function makeScene(m, {room = "mainHub", hubDoor = "near", stays = false, climbs
     ].filter(onFloor);
     const withinReach = near.filter(onFloor);
     const beyondReach = [...near.filter(subject => !onFloor(subject)), ...(hubDoor == "far" ? [mainHubDoor] : []),
-        {objectType: "Player", name: "Ann", distance: 20, floors: onSecondFloor ? -1 : 1}];
+        {objectType: "Player", name: "Ann", distance: 20,
+            ...(raised ? {floors: 0, rise: 1} : {floors: onSecondFloor ? -1 : 1})}];
     const subjects = stays ? [...withinReach, ...beyondReach].map(subject => ({...subject, outOfReach: true}))
         : [...withinReach, ...places, ...beyondReach.map(subject => ({...subject, outOfReach: true}))];
     return subjects.map((subject, index) => ({subject, objectId: `sample-${index}`, at: {x: 0, y: 0, z: 0},
@@ -192,25 +195,59 @@ function hubDoorOf(args, room)
     return named;
 }
 
-// Begins anew what a visitor has said lately (see SaidLinesUtil): the lines a sampler's --said gives, a minute apart, the
-// last a minute before, each said to another pet, called Dot, or, given as "Bob|...", to another player, called Bob.
+// The pictures a sampler's --prop names (see makeScene), each by its path in the picture map ("2/241"): to hear what
+// is said of a picture, a newly added one above all. An entry still disabled, which nobody is told of, is told here as
+// it would be once enabled. Refuses one a helper or a pet is told nothing of.
+function propsOf(m, args)
+{
+    const paths = args.filter(arg => arg.startsWith("--prop=")).map(arg => arg.slice("--prop=".length));
+    const disabled = pictureManifest.images.filter(image => paths.includes(image.path) && image.disabled
+        && !(image.keywords ?? "").split(",").some(word => m.UNSPOKEN_KEYWORDS.includes(word.trim())));
+    const describe = m.ChatThingUtil.describe;
+    m.ChatThingUtil.describe = subject =>
+    {
+        const image = disabled.find(image => image.path == subject.picture);
+        return describe(subject) ?? (image && m.ChatThingUtil.namePicture(subject.objectType, image));
+    };
+    const unknown = paths.find(path => m.ChatThingUtil.describe({objectType: "Prop", picture: path}) == undefined);
+    if (unknown != undefined)
+        throw new Error(`--prop takes a picture a prop shows and is told by name, which "${unknown}" is not`);
+    return paths;
+}
+
+// Begins anew a visitor's talk of late (see SaidLinesUtil): the lines a sampler's --said and --heard give, in their
+// order, a minute apart, the last a minute before. A --said one they said to another pet, called Dot, or, given as
+// "Bob|...", to another player, called Bob; a --heard one, given as "Bob|...", that player said to them, face to face.
 function beginSaid(m, args, userID, room, now)
 {
     const context = m.ServerUserManager.getSocketUserContext(userID);
     context.saidLines = [];
-    const given = args.filter(arg => arg.startsWith("--said="));
+    const given = args.filter(arg => /^--(said|heard)=/.test(arg));
     for (const [i, arg] of given.entries())
     {
-        const [, playerName = "", text] = /^(?:([^|]+)\|)?(.*)$/s.exec(arg.slice("--said=".length));
-        const line = m.SaidLinesUtil.note(context, text, room, playerName, now - (given.length - i) * 60 * 1000);
+        const [, kind, playerName = "", text] = /^--(said|heard)=(?:([^|]+)\|)?(.*)$/s.exec(arg);
+        const at = now - (given.length - i) * 60 * 1000;
+        if (kind == "heard")
+        {
+            m.SaidLinesUtil.noteHeard(context, playerName, {text, at, roomID: room, heardBy: [], facedPlayerName: ""}, true);
+            continue;
+        }
+        const line = m.SaidLinesUtil.note(context, text, room, playerName, at);
         if (playerName.length == 0)
             line.heardBy.push({key: "sample-other-pet", name: "Dot", isPet: true});
     }
 }
 
-// What whoever hears a visitor's line (by the key of its memory, its name and whether it is a pet) is told of what else
-// they have said lately, as the server notes that line and tells it, and what the line's mark ends in, said facing the
-// player a sampler's --facing names, if any.
+// Keeps what a helper or a pet answered a visitor in their talk of late, as the server does (see
+// HelperAgentUtil.noteAnswerWords).
+function noteReply(m, userID, speaker, text, room, now)
+{
+    m.SaidLinesUtil.noteAnswer(m.ServerUserManager.getSocketUserContext(userID), speaker, text, room, now);
+}
+
+// What whoever hears a visitor's line (by the key of its memory, its name and whether it is a pet) is told of their talk
+// of late, as the server notes that line and tells it, and what the line's mark ends in, said facing the player a
+// sampler's --facing names, if any.
 function hearLine(m, args, userID, listener, room, line, now)
 {
     const context = m.ServerUserManager.getSocketUserContext(userID);
@@ -296,4 +333,4 @@ function askerIn(m, userID, room)
 }
 
 module.exports = { load, standIn, makeScene, homeRentsOf, askerIn, roomKindOf, roomDescOf, mazeDescOf, hubDoorOf,
-    beginSaid, hearLine, watchModel, printTold, printRaw, printParts, printRemembered };
+    propsOf, beginSaid, noteReply, hearLine, watchModel, printTold, printRaw, printParts, printRemembered };

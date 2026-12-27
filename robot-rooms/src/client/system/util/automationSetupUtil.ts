@@ -47,9 +47,7 @@ import { cameraModeObservable, orbitCameraAnglesObservable, orbitCameraTargetOve
 // orbit view) for playtests and screenshots, so runs don't pay for slow, imprecise locomotion. It never
 // clicks, selects or edits; those remain real gestures (see AutomationBridgeUtil). Kept separate from
 // the read-only bridge so the arrange/act line stays visible.
-// - `look` targets the orbit camera, which only exists in edit mode.
-// - In multiplayer rooms the server sweeps the move through collision from its own position, so
-//   `place` is exact only on this client. Never assert server positions after it.
+// `look` targets the orbit camera, which only exists in edit mode.
 // The `sandbox` group also builds, but only inside the sandbox single-player room (checked on every
 // call), where quick local playtests stand up what they need (see dev/scripts/playtest/sandboxRunner.js).
 

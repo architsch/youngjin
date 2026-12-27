@@ -3,12 +3,13 @@ import App from "../../../app";
 import ImageMap from "../../../../shared/graphics/image/types/imageMap";
 import ImageMetadata from "../../../../shared/graphics/image/types/imageMetadata";
 import useGridReorder from "../../util/gridReorder";
+import NewImageTag from "../basic/image/newImageTag";
 
 // Images of an image map as a grid of thumbnails of the size given, in the order given: left to right, then top to
 // bottom (see AdminAssetSettingsEditor). A click selects one, and a click beside them none; one dragged is selected
 // too, and is put where it is dropped, or with onDropOut, dropped on what it is dragged out of the grid onto (see
-// useGridReorder). Each is tagged with its number, red for a staging one and black for an enabled one, and those
-// filed under markedCategory are framed.
+// useGridReorder). Each is tagged with its number, red for a staging one and black for an enabled one, a new one as
+// new besides (a chooser offers it first, wherever it stands here), and those filed under markedCategory are framed.
 export default function ImageOrderGrid({ id, imageMap, images, selectedPath, markedCategory, tileSize, onSelect,
     onMove, onDropOut, additionalClassNames = "" }: Props)
 {
@@ -44,6 +45,8 @@ export default function ImageOrderGrid({ id, imageMap, images, selectedPath, mar
                     className="max-w-full max-h-full object-contain pointer-events-none select-none"/>
                 {markedCategory != undefined && ImageMap.getCategories(image.keywords).includes(markedCategory)
                     && <span className="absolute inset-0 rounded-md border-3 border-amber-400 pointer-events-none"/>}
+                {/* Below its number, which it would run into on a small tile. */}
+                {image.isNew && <NewImageTag additionalClassNames="bottom-0 left-0"/>}
                 <span title={image.staging ? "Staging: not offered on the live server" : "Enabled: offered on the live server too"}
                     className={`absolute top-0 right-0 min-w-3 h-3 px-1 flex items-center justify-center rounded-full ring-1 ${image.staging ? "bg-red-500 ring-black/50" : "bg-black ring-white/50"} text-[9px] font-bold leading-none text-white select-none`}>
                     {image.path.substring(image.path.indexOf("/") + 1)}

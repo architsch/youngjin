@@ -55,7 +55,7 @@ const CookieUtil =
             maxAge: 3155692600000, // 100 years
         };
     },
-    // What the user has said lately (see SaidLinesCookieUtil).
+    // The user's talk of late (see SaidLinesCookieUtil).
     getSaidLinesCookieName: () =>
     {
         return `${SAID_LINES_COOKIE_NAME_BASE}${dev ? "_dev" : ""}`;

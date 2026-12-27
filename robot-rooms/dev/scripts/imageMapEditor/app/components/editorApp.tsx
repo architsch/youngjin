@@ -178,7 +178,7 @@ export default function EditorApp()
             return setError(`${path} has no recipe yet: restart the editor, which takes it in as its own image.`);
         const opened: Draft = {path, subfolder: path.substring(0, path.indexOf("/")), title: entry.title,
             author: entry.author, keywords: entry.keywords ?? "", source: entry.source ?? "", license: entry.license ?? "",
-            disabled: entry.disabled === true, staging: entry.staging === true, recipe};
+            disabled: entry.disabled === true, staging: entry.staging === true, isNew: entry.isNew === true, recipe};
         resetDraft(opened);
         setSavedDraftJSON(JSON.stringify(opened));
         // Opened from a source's entries, it may be in another tab.
@@ -200,7 +200,7 @@ export default function EditorApp()
             return;
         const tabEntry = state.entries.find(entry => entry.path.startsWith(`${subfolder}/`));
         const opened: Draft = {path: undefined, subfolder, title: "", author: library.author ?? "", keywords: "",
-            source: library.url ?? "", license: library.license ?? "", disabled: false, staging: false,
+            source: library.url ?? "", license: library.license ?? "", disabled: false, staging: false, isNew: false,
             recipe: newRecipe(library, tabEntry == undefined || tabEntry.preserveScale === true)};
         resetDraft(opened);
         setSavedDraftJSON("null");
@@ -297,7 +297,7 @@ export default function EditorApp()
                 path: asNew ? undefined : draft.path,
                 subfolder: draft.subfolder,
                 fields: {title: draft.title, author: draft.author, keywords: draft.keywords, source: draft.source,
-                    license: draft.license, disabled: draft.disabled, staging: draft.staging},
+                    license: draft.license, disabled: draft.disabled, staging: draft.staging, isNew: draft.isNew},
                 recipe: sendsRecipe ? draft.recipe : undefined,
                 baseHash: state.hash,
             });

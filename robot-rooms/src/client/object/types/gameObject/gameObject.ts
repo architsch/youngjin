@@ -8,6 +8,8 @@ import ObjectComponentFactory from "../../factories/objectComponentFactory";
 import ObjectTypeConfig, { SpawnType } from "../../../../shared/object/types/objectTypeConfig/objectTypeConfig";
 import { ObjectMetadataKey } from "../../../../shared/object/types/objectMetadataKey";
 import ObjectWaypoint from "../../../../shared/object/types/objectWaypoint";
+import { SpeakerActivity } from "../../../../shared/object/types/speakerActivity";
+import SpeakerActivityUtil from "../../../../shared/object/util/speakerActivityUtil";
 import Vec3 from "../../../../shared/math/types/vec3";
 import ObjectPoseUtil from "../../util/objectPoseUtil";
 import ObjectTypeClientConfigMap from "../../maps/objectTypeClientConfigMap";
@@ -186,6 +188,12 @@ export default abstract class GameObject
         return this.params.sourceUserName;
     }
 
+    // What its speech bubble shows it busy with.
+    getSpeakerActivity(): SpeakerActivity
+    {
+        return SpeakerActivityUtil.get(this.params);
+    }
+
     // How a line newly shown in its speech bubble comes up.
     getLineEffect(): SpeechLineEffect
     {
@@ -196,6 +204,13 @@ export default abstract class GameObject
     getAnsweredId(): string
     {
         return "";
+    }
+
+    // Whom the words it now says are for, by their players' objects, so that their bubble shows to them whatever stands in
+    // the way (see SpeechBubble): none, for words that are for whoever sees them.
+    getSpokenToIds(): string[]
+    {
+        return [];
     }
 
     // What visualObj hangs from, for what is placed about the object's body rather than drawn as it (e.g. a speech

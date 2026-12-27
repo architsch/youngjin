@@ -18,6 +18,8 @@ type HelperBehavior = {
     // As shown (see NpcFacingUtil).
     facing: number,
     saying: string,
+    // Whom those words are for, by user id: nobody, for its words to another helper or a pet.
+    spokenTo: string[],
     // Whose line those words answer, by user id: "" for words that answer nobody (a greeting, a word about a task).
     sayingTo: string,
     // Floor points still to walk, the next first: each a grid vertex, but for home at the end of a way there. The vertex

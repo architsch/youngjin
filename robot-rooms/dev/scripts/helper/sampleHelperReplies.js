@@ -9,8 +9,9 @@
 //
 //   node dev/scripts/helper/sampleHelperReplies.js [--personality=jester] [--line="how do I build?"]... [--untold]
 //       [--do] [--memory] [--guest] [--post] [--climbs] [--npcDesc="The librarian"] [--in=hub] [--desc="A maze"]
-//       [--hubDoor=far] [--mazeDesc="A maze"] [--secondFloor] [--home] [--general="Likes trains"]...
-//       [--own="Was rude to me"]... [--said="I lost my hat"]... [--said="Bob|nice hat"]... [--facing=Bob] [--told] [--raw]
+//       [--hubDoor=far] [--mazeDesc="A maze"] [--secondFloor] [--raised] [--home] [--general="Likes trains"]...
+//       [--own="Was rude to me"]... [--said="I lost my hat"]... [--said="Bob|nice hat"]... [--heard="Bob|thanks!"]...
+//       [--facing=Bob] [--prop=2/241]... [--told] [--raw]
 //
 // Each --line replaces the default lines; each personality hears them in turn, as one conversation. --untold speaks as
 // someone never told how to walk and build (see FTUEElementCodeEnumMap.Basics), as helpers are told of them. --do asks
@@ -22,16 +23,19 @@
 // default, by the words that mark it as that kind alone), and --hubDoor where the room's door to the Main Hub is: near
 // (within its reach; by default, but in the Main Hub), far or none. The Main Hub has a door to a maze, which nobody has
 // described unless --mazeDesc does, and on the second floor, where --secondFloor has the talk take place, one to a guest
-// room and one to an apartment room. An apartment room has a home for rent and one someone else rents; --home speaks as
+// room and one to an apartment room. Ann is on the other floor, or with --raised a little higher up on the helper's
+// own. An apartment room has a home for rent and one someone else rents; --home speaks as
 // someone who rents one already (given twice, two). Each --general and --own is a line remembered of the visitor
 // beforehand, by every helper or by this one, and each --said one they said a little before the talk, to a pet, or to the player named before a "|"
-// (see SaidLinesUtil). --facing has them say every line with that player in front of them (Bob is in the room).
+// (see SaidLinesUtil); each --heard is one that player said to them, face to face, and the two kinds are told in the
+// order given. --facing has them say every line with that player in front of them (Bob is in the room). Each --prop
+// puts a prop showing that picture of the picture map near the helper (see propsOf).
 // --told prints what each talk's first reply was told of itself, the visitor and the room, and --raw what the model
 // wrote for each reply, before it was read into its parts.
 
 const { loadSecrets } = require("../lib/secrets");
-const { load, standIn, makeScene, homeRentsOf, askerIn, roomKindOf, roomDescOf, mazeDescOf, hubDoorOf, beginSaid,
-    hearLine, watchModel, printTold, printRaw, printParts, printRemembered } = require("./lib/chatSample");
+const { load, standIn, makeScene, homeRentsOf, askerIn, roomKindOf, roomDescOf, mazeDescOf, hubDoorOf, propsOf, beginSaid,
+    noteReply, hearLine, watchModel, printTold, printRaw, printParts, printRemembered } = require("./lib/chatSample");
 
 const DEFAULT_LINES = [
     "hi, what's up?",
@@ -97,7 +101,8 @@ export { default as NpcObjectTypeConfig } from "./src/shared/object/types/object
     const roomDesc = roomDescOf(m, args, room);
     const onSecondFloor = args.includes("--secondFloor");
     const entries = makeScene(m, {room, hubDoor: hubDoorOf(args, room), stays: keepsPost, climbs,
-        mazeDesc: mazeDescOf(args), onSecondFloor, hasHome: homeRents.length > 0});
+        mazeDesc: mazeDescOf(args), onSecondFloor, hasHome: homeRents.length > 0, raised: args.includes("--raised"),
+        props: propsOf(m, args)});
     // A made-up NPC an admin put there, as its metadata would have it.
     const composer = m.NpcObjectTypeConfig.components.spawnedByAny.instancedMeshComposer;
     const look = m.CompositionMetadataUtil.encode(composer.codecType, composer.codecVersion,
@@ -152,6 +157,7 @@ export { default as NpcObjectTypeConfig } from "./src/shared/object/types/object
                 if (reply == undefined)
                     continue;
                 m.ChatMemoryUtil.apply(memory, reply.edits, now);
+                noteReply(m, VISITOR_ID, {key: helper.key, name: helper.name, isPet: false}, reply.speech, room, now);
                 doing = printParts(m, reply, entries, doing);
             }
         }

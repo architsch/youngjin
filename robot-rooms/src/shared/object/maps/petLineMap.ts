@@ -3,6 +3,7 @@ import { PetCue } from "../types/petCue";
 import { PetEditKind } from "../types/petEditKind";
 import PetLine from "../types/petLine";
 import PetLineData from "../types/petLineData";
+import PetPictureWords from "../types/petPictureWords";
 import MessageLinkUtil from "../util/messageLinkUtil";
 
 const happy = (text: string): PetLine => ({text, mood: 1});
@@ -20,6 +21,11 @@ const MAX_NAME_LENGTH = 20;
 const READING_TALK_CHANCE = 0.15;
 const READING_REMARK_CHANCE = 0.12;
 const CHEER_CHANCE = 0.4;
+// How often a word on a thing that shows a picture is one on the picture, rather than on any thing of its type.
+export const PICTURE_REMARK_CHANCE = 0.7;
+// A slot in a line made for any picture (see PetLineData.pictureTemplates), which takes the picture's word of that
+// name: as it is ({word}), with a capital to begin a sentence ({Word}), or spelled out letter by letter ({WORD}).
+const PICTURE_SLOT = /\{(\w+)\}/g;
 // How often an interjection comes before a line, by the line's mood, and a cheer after a glad one (see vary). None
 // comes before a line that already begins with one, nor after one that ends with one or asks something. Never a robot's
 // sound: its voice makes those as it speaks (see PetVoiceUtil).
@@ -94,6 +100,8 @@ const POWERLESS_LINE = sorry(`I'm out of battery. <control name="battery"/> me`)
 let lines: PetLineData | undefined = undefined;
 // What of each pool was said lately, the latest last, by the pool.
 const recentPicks = new Map<string, number[]>();
+// What there is to say of each picture asked after so far (see getPictureRemarks), by its path.
+const pictureRemarks = new Map<string, PetLine[]>();
 
 // The fixed words pets say (see PetBehaviorUtil), the same wherever one is played. No model writes any of them: what a
 // pet answers someone who speaks to it is Claude's (see PetChatUtil). A line is picked from its pool, not one said
@@ -106,6 +114,7 @@ const PetLineMap =
     {
         lines = data;
         recentPicks.clear();
+        pictureRemarks.clear();
     },
     getNumSmallTalks: (): number =>
     {
@@ -129,8 +138,9 @@ const PetLineMap =
             return [];
         return lines.talks[topic] ?? lines.readingTalks[topic - lines.talks.length] ?? [];
     },
-    // Undefined for a type pets have nothing to say of.
-    pickObjectRemark: (objectType: string, owned: boolean): PetLine | undefined =>
+    // Undefined for a type pets have nothing to say of. Of a thing showing a picture (by its path), often a word on the
+    // picture instead.
+    pickObjectRemark: (objectType: string, owned: boolean, picture?: string): PetLine | undefined =>
     {
         const pool = lines?.objectRemarks[objectType];
         if (pool == undefined || pool.length == 0)
@@ -140,8 +150,25 @@ const PetLineMap =
             ? pickFrom(`reading:${objectType}`, readings, owned) : undefined;
         if (reading != undefined)
             return reading;
-        const line = pickFrom(`object:${objectType}`, pool, owned);
+        const ofPicture = (picture == undefined) ? [] : PetLineMap.getPictureRemarks(picture);
+        const line = ((ofPicture.length > 0 && Math.random() < PICTURE_REMARK_CHANCE)
+            ? pickFrom(`picture:${picture}`, ofPicture, owned) : undefined) ?? pickFrom(`object:${objectType}`, pool, owned);
         return (line == undefined) ? undefined : PetLineMap.vary(line);
+    },
+    // What there is to say of a picture, none for one pets are told nothing of: the lines on each kind of thing it
+    // shows, then those made for any picture of its sort, with its own words in their slots.
+    getPictureRemarks: (picture: string): PetLine[] =>
+    {
+        const words = lines?.pictures?.[picture];
+        if (lines == undefined || words == undefined)
+            return [];
+        let remarks = pictureRemarks.get(picture);
+        if (remarks == undefined)
+        {
+            remarks = [...words.kinds.flatMap(kind => lines?.pictureRemarks?.[kind] ?? []), ...fillTemplates(lines, words)];
+            pictureRemarks.set(picture, remarks);
+        }
+        return remarks;
     },
     hasObjectRemark: (objectType: string): boolean =>
     {
@@ -209,11 +236,12 @@ const PetLineMap =
         return {text, mood: line.mood};
     },
     // Every line there is, as written, for what checks them all, those said to someone with the longest name they
-    // take.
+    // take. (Those made for any picture with their slots unfilled: see getPictureRemarks for a picture's.)
     getAllLines: (): PetLine[] =>
     {
         const chat = (lines == undefined) ? [] : [...lines.talks.flat(), ...lines.readingTalks.flat(),
             ...Object.values(lines.objectRemarks).flat(), ...Object.values(lines.readingObjectRemarks).flat(),
+            ...Object.values(lines.pictureRemarks ?? {}).flat(), ...Object.values(lines.pictureTemplates ?? {}).flat(),
             ...Object.values(lines.editRemarks).flat(), ...(lines.cheers ?? []), ...lines.readingPersonRemarks,
             ...[...lines.ownerRemarks, ...lines.strangerRemarks, ...(lines.residentRemarks ?? [])].map(line =>
                 ({...line, text: line.text.replace(PET_NAME_SLOT, "W".repeat(MAX_NAME_LENGTH))}))];
@@ -243,6 +271,32 @@ function pickFresh(pool: string, fits: boolean[]): number | undefined
     recent.push(picked);
     recentPicks.set(pool, recent.slice(-LINES_BETWEEN_REPEATS));
     return picked;
+}
+
+// The lines made for any picture of a sort, as said of one picture: but for a line it has no word for a slot of, and
+// one too long for a bubble with its words in.
+function fillTemplates(data: PetLineData, words: PetPictureWords): PetLine[]
+{
+    return (data.pictureTemplates?.[words.sort] ?? []).flatMap(line =>
+    {
+        let filled = true;
+        const text = line.text.replace(PICTURE_SLOT, (_slot, name: string) =>
+        {
+            const word = words.slots[name.toLowerCase()];
+            const said = (word == undefined || name == name.toLowerCase()) ? word
+                : (name == name.toUpperCase()) ? spellOut(word)
+                : word.charAt(0).toUpperCase() + word.slice(1);
+            filled &&= said != undefined;
+            return said ?? "";
+        });
+        return (filled && MessageLinkUtil.getVisibleLength(text) <= PET_MESSAGE_MAX_LENGTH) ? [{...line, text}] : [];
+    });
+}
+
+// A word letter by letter ("H, E, A, R, T"): undefined for one that isn't letters alone.
+function spellOut(word: string): string | undefined
+{
+    return /^[a-z]+$/i.test(word) ? Array.from(word.toUpperCase()).join(", ") : undefined;
 }
 
 function fitOrKeep(text: string, varied: string): string

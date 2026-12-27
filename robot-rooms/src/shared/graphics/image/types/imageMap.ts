@@ -139,11 +139,22 @@ export default class ImageMap
         return (keywords ?? "").split(",").filter(word => word.endsWith(ImageMap.CATEGORY_MARK))
             .map(word => word.slice(0, -ImageMap.CATEGORY_MARK.length));
     }
+    // An image's keywords but for those naming its categories: what it shows, its kind first.
+    static getOwnKeywords(keywords: string | undefined): string[]
+    {
+        return (keywords ?? "").split(",").filter(word => word.length > 0 && !word.endsWith(ImageMap.CATEGORY_MARK));
+    }
     // Those keywords naming these categories instead, ahead of the rest.
     static withCategories(keywords: string | undefined, categories: string[]): string
     {
-        const rest = (keywords ?? "").split(",").filter(word => word.length > 0 && !word.endsWith(ImageMap.CATEGORY_MARK));
-        return [...categories.map(category => category + ImageMap.CATEGORY_MARK), ...rest].join(",");
+        return [...categories.map(category => category + ImageMap.CATEGORY_MARK), ...ImageMap.getOwnKeywords(keywords)]
+            .join(",");
+    }
+    // The order images are offered in, to people and agents alike: the new ones first, then each by its place (see
+    // ImageMetadata.order).
+    static compareOffered(a: ImageMetadata, b: ImageMetadata): number
+    {
+        return (Number(b.isNew === true) - Number(a.isNew === true)) || ((a.order ?? 0) - (b.order ?? 0));
     }
 
     // path: relative to the root directory (rootDirName under the assets URL), without extension.

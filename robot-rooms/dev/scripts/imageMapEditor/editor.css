@@ -320,6 +320,8 @@ button, input, select { font: inherit; color: inherit; }
     font-weight: 600;
 }
 .entry-tag.staging { background: var(--warning); color: var(--surface); }
+/* In the other corner, since an entry may be staging or disabled as well. */
+.entry-tag.new { left: auto; right: 8px; background: var(--accent); color: var(--accent-text); }
 
 /* Panels */
 

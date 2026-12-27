@@ -156,10 +156,9 @@ export const USER_BUDGETS: {[kind in UserBudgetKind]: {capacity: number, refillP
     edit: {capacity: 300, refillPerSecond: 6},
     // Speech bubbles set.
     speech: {capacity: 10, refillPerSecond: 0.5},
-    // Moves of one's player reported, which a browser reports five times a second.
-    moves: {capacity: 25, refillPerSecond: 10},
-    // How far one's player moves, in world units: the strongest fan throws one about 16 in a second, at a walk.
-    distance: {capacity: 40, refillPerSecond: 20},
+    // Moves of one's player reported, which a browser reports five times a second, and all at once after its line stalled
+    // for as long as a connection outlives (see SocketsServer).
+    moves: {capacity: 250, refillPerSecond: 10},
     // Changes of what one is busy with, which one's player shows the room (see SpeakerActivity).
     activityChanges: {capacity: 20, refillPerSecond: 1},
     // What a browser tells of the pets it plays (see PetDriverUtil): the ways they set off on, what they show and say,

@@ -162,13 +162,19 @@ describe("what is said of a room in a browser", () => {
         const facing = (roomID: string, degrees: number) => ClientObjectManager.onSetObjectMetadataSignalReceived(
             new SetObjectMetadataSignal(roomID, NPC_ID, ObjectMetadataKeyEnumMap.Facing, NpcFacingUtil.encode(degrees)));
 
-        const received = [facing(ROOM_ID, 90), facing(ROOM_ID, 180), facing(ROOM_ID, 270), facing("another-room", 45)];
+        // A move that physics makes, as a player's, may be the last they make for a while.
+        const move = new SetObjectTransformSignal(ROOM_ID, NPC_ID, transformTo(AWAY), false);
+
+        const received = [facing(ROOM_ID, 90), facing(ROOM_ID, 180), facing(ROOM_ID, 270), facing("another-room", 45),
+            ClientObjectManager.onSetObjectTransformSignalReceived(move)];
         await new Promise(resolve => setImmediate(resolve));
         expect(room.objectById[NPC_ID].metadata[ObjectMetadataKeyEnumMap.Facing]).toBeUndefined();
+        expect(bodyAt).toEqual([]);
 
         loaded();
         await Promise.all(received);
         expect(room.objectById[NPC_ID].metadata[ObjectMetadataKeyEnumMap.Facing].str).toBe("270");
+        expect(bodyAt).toEqual([AWAY]);
     });
 });
 

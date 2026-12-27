@@ -21,7 +21,7 @@ type HelperSurroundings = {
     isHeld: () => boolean,
     showAt: () => void,
     showFacing: () => void,
-    // Its words, and before them whose line they answer (see ObjectMetadataKey.AnswerTo).
+    // Its words, and before them whom they are for and whose line they answer (see ObjectMetadataKey.SpokenTo, AnswerTo).
     showSaying: () => void,
     showThinking: () => void,
 };

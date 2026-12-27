@@ -52,13 +52,15 @@ describe("the picture map", () => {
 
     // The same images in no order: the built map keeps each subfolder's together, and the manifest lists them as
     // they were added.
-    it("builds every image the manifest lists but the disabled ones, which keep their paths, and marks the staging ones", () => {
+    it("builds every image the manifest lists but the disabled ones, which keep their paths, and marks the staging and the new ones", () => {
         const manifest = readManifest();
         const paths = (images: {path: string}[]) => images.map(image => image.path).sort();
         expect(paths(imageMap.getImageMetadataList())).toEqual(
             paths(manifest.images.filter(image => !image.disabled)));
         expect(paths(imageMap.getImageMetadataList().filter(image => image.staging))).toEqual(
             paths(manifest.images.filter(image => image.staging)));
+        expect(paths(imageMap.getImageMetadataList().filter(image => image.isNew))).toEqual(
+            paths(manifest.images.filter(image => image.isNew && !image.disabled)));
         expect(manifest.images.filter(image => image.disabled && image.staging).map(image => image.path)).toEqual([]);
     });
 
@@ -142,6 +144,13 @@ describe("the picture map", () => {
         expect(paths(ImageChoiceUtil.getFilteredItems(offLive, "staging"))).toEqual(["2/2", "2/3"]);
         expect(paths(ImageChoiceUtil.getFilteredItems(offLive, "Staging oven"))).toEqual(["2/3"]);
         expect(paths(ImageChoiceUtil.getFilteredItems(offLive, "oven"))).toEqual(["2/1", "2/3"]);
+    });
+
+    it("offers the new images before the others, whatever their places", () => {
+        const map = register([{path: "2/1"}, {path: "2/2", isNew: true}, {path: "2/3"}, {path: "2/4", isNew: true}]);
+        expect(inOrder(ImageChoiceUtil.getItems(map, "2", true))).toEqual(["2/2", "2/4", "2/1", "2/3"]);
+        // What an admin arranges stays by place alone.
+        expect(inOrder(ImageChoiceUtil.getOrdered(map, "2"))).toEqual(["2/1", "2/2", "2/3", "2/4"]);
     });
 
     it("offers a tab for each category its images name, each image under every one it names and Misc for the rest", () => {
@@ -283,7 +292,7 @@ describe("with an image of each kind", () => {
     });
 
     it("pins a prop to its image's own size, turned with it, and leaves a canvas at any size", () => {
-        const objects = [FIXTURE_PICTURES.square, FIXTURE_PICTURES.wide, FIXTURE_PICTURES.tall];
+        const objects = [FIXTURE_PICTURES.square, FIXTURE_PICTURES.wide, FIXTURE_PICTURES.tall, FIXTURE_PICTURES.small];
         const imageMap = ImageMapUtil.getImageMap("PictureImageMap");
         for (const imagePath of objects)
         {
@@ -318,7 +327,8 @@ function objectOf(objectTypeIndex: number, metadata: {[key: number]: string} = {
 }
 
 function readManifest(): {subfolders: ImageMapSubfolderTab[], images: {path: string, author: string, title: string,
-    keywords?: string, preserveScale?: boolean, source?: string, license?: string, disabled?: boolean, staging?: boolean}[]}
+    keywords?: string, preserveScale?: boolean, source?: string, license?: string, disabled?: boolean, staging?: boolean,
+    isNew?: boolean}[]}
 {
     return JSON.parse(fs.readFileSync(path.join(PICTURES_DIR, "manifest.json"), "utf8"));
 }

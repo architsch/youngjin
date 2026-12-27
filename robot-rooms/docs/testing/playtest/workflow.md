@@ -84,7 +84,7 @@ A real browser and socket. Data assertions use the page's authenticated request 
 ### Automation bridges
 Both are installed only on non-public deployments. **Arrange with one, act with the other.**
 - `AutomationBridgeUtil` (`window.__thingspool_automation`) is **read-only**: room contents, screen positions, raycasts, selection, camera. `dev/scripts/lib/interact.js` uses it to aim real pointer gestures, so clicks run the player's code path.
-- `AutomationSetupUtil` (`window.__thingspool_setup`) **only arranges**: player placement and orientation, and orbit camera angles (`dev/scripts/lib/setup.js`). A placement is exact on the client, but the server sweeps the move through collision, so never assert server positions after a `place`. Its build group (walls, textures, objects, zones, a free camera) works only in the sandbox single-player room, which is local and dev-only — see [sandbox.md](sandbox.md).
+- `AutomationSetupUtil` (`window.__thingspool_setup`) **only arranges**: player placement and orientation, and orbit camera angles (`dev/scripts/lib/setup.js`). A placement reaches the server, and the others in the room, as any move of the player's does: with the page's next report. Its build group (walls, textures, objects, zones, a free camera) works only in the sandbox single-player room, which is local and dev-only — see [sandbox.md](sandbox.md).
 
 ### Driving the 3D world
 - The orbit camera and editing tools exist only in edit mode, which is entered through the top-bar toggle.

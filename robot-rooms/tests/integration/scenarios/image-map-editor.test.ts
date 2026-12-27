@@ -178,6 +178,32 @@ describe("a disabled entry", () => {
     });
 });
 
+describe("the new mark", () => {
+    it("goes to the entries named and off every other of their subfolder", () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "entry-store-"));
+        try
+        {
+            const paths = pathsIn(dir);
+            fs.mkdirSync(paths.imagesDir, {recursive: true});
+            const entry = (entryPath: string, isNew: boolean) => ({path: entryPath, author: "Someone", title: "Crate",
+                ...(isNew ? {isNew} : {})});
+            fs.writeFileSync(path.join(paths.imagesDir, "manifest.json"), JSON.stringify({
+                subfolders: [{name: "2", title: "Objects"}, {name: "1", title: "Arts"}],
+                images: [entry("2/1", true), entry("2/2", false), entry("2/3", false), entry("1/1", true)]}));
+            const store = new EntryStore(paths);
+
+            store.markNew(["2/2", "2/3"]);
+            expect(store.readState().entries).toEqual(
+                [entry("2/1", false), entry("2/2", true), entry("2/3", true), entry("1/1", true)]);
+            expect(() => store.markNew(["2/9"])).toThrow();
+        }
+        finally
+        {
+            fs.rmSync(dir, {recursive: true, force: true});
+        }
+    });
+});
+
 describe("building a map", () => {
     // The builder reads and writes under the directory the build was started in (PWD), as SSG runs it. The admin's
     // settings are put at the assets' root as given: the file's text, or what it holds.

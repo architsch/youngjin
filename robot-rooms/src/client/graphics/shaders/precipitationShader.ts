@@ -50,10 +50,31 @@ const MIN_FLAKE_PIXELS = 1.5;
 // each of the two ways it sways, with each drop this share of a turn out of step with its neighbors.
 const GUST_WAVES = [0.21, 0.13, -0.11, 0.19];
 const GUST_SCATTER = 0.12;
-// A stream that blows upward pushes what falls into it out past its rim by this much, and each drop by up to this
-// many times as much again, so that what it parts doesn't come down as a sheet round it.
+// A stream that blows upward pushes the rain that falls into it out past its rim by this much, and each drop by up to
+// this many times as much again, so that what it parts doesn't come down as a sheet round it.
 const STREAM_RIM = 0.12;
 const STREAM_RIM_SCATTER = 3;
+// Snow it throws up instead. Its wind swells as it goes, as its puffs do: this much farther out for each unit up.
+const LIFT_SPREAD = 0.4;
+// It throws a flake for this many times as long as its wind at the face would take to its end, to somewhere between
+// this share of its reach and all of it, and outward to past its rim by the first of these and up to the second more.
+const LIFT_PACE = 1.4;
+const LIFT_LOWEST_TOP = 0.75;
+const LIFT_RIM = 0.1;
+const LIFT_RIM_SCATTER = 1.2;
+// The flake goes outward for this many times as long as it is thrown up, so that it comes over in an arc.
+const LIFT_PUSH_LAG = 1.3;
+// How near the face a flake may be caught: this, and as far again as it falls in this many seconds, which it does
+// while the wind takes hold of it.
+const LIFT_CLEARANCE = 0.3;
+const LIFT_CLEARANCE_SECONDS = 0.12;
+// The share of a throw a flake must be in the stream for to be thrown in full: one the room's wind has taken out of it
+// sooner is thrown by as much less.
+const LIFT_HELD_SHARE = 0.6;
+// A flake that has no time left to reach the ground, or no way down, melts away in the air over this long, and over no
+// more than this share of the time since it was caught.
+const MELT_SECONDS = 1.6;
+const MELT_SHARE = 0.65;
 // What a drop or a flake leaves is drawn only where the surface it landed on is this near to where it stopped: a
 // face seen from above, or one standing in the wind (whose height along a path changes fast).
 const LANDING_TOLERANCE = 0.06;
@@ -124,12 +145,20 @@ const PRECIPITATION_VERTEX_PARS_GLSL = `
     float precipitationStreamSpan[${MAX_PRECIPITATION_STREAMS}];
     float precipitationStreamRate[${MAX_PRECIPITATION_STREAMS}];
     vec2 precipitationStreamPush[${MAX_PRECIPITATION_STREAMS}];
+    // How an upward stream throws a flake: from when in its cycle (past its end if none does), for how long, how much
+    // higher than it would be otherwise, how far across the ground, and whether that leaves it a way down.
+    float precipitationLiftStart;
+    float precipitationLiftSpan;
+    float precipitationLiftHeight;
+    vec2 precipitationLiftPush;
+    bool precipitationLiftComesDown;
 
     struct PrecipitationHit
     {
         float height; // where the path stops
         int face;
         bool seen; // whether what lands there is drawn
+        bool isObject; // rather than a block
         float plane; // of a face standing in the wind: its x or z
     };
 
@@ -162,6 +191,7 @@ const PRECIPITATION_VERTEX_PARS_GLSL = `
         PrecipitationHit hit;
         hit.face = code & 3;
         hit.seen = (code & ${PRECIPITATION_FLAG.unseen}) == 0;
+        hit.isObject = (code & ${PRECIPITATION_FLAG.object}) != 0;
         hit.plane = cover.${CHANNELS[T.plane]};
         if (hit.face == ${PRECIPITATION_FACE.none})
         {
@@ -196,12 +226,29 @@ const PRECIPITATION_VERTEX_PARS_GLSL = `
         return hit;
     }
 
+    // How high the blocks over a path are, if there are any. An object over it may move away again, and what a stream
+    // does with a flake must not change with that while the flake is in the air.
+    float precipitationRoofAt(vec2 line)
+    {
+        PrecipitationHit hit = precipitationHitAt(line);
+        return hit.isObject ? PRECIPITATION_BOTTOM_Y : hit.height;
+    }
+
+    // Where the path that crosses the reference height at a point starts.
+    vec3 precipitationStartOf(vec2 line)
+    {
+        vec2 start = line - precipitationFall.xy * (PRECIPITATION_TOP_Y - PRECIPITATION_REFERENCE_Y);
+        return vec3(start.x, PRECIPITATION_TOP_Y, start.y);
+    }
+
     // Where each stream has hold of the straight path this drop would fall along, and how it carries it. One that
     // blows across the room takes it along, ever slower as its wind falls off toward the end of its range, so that
-    // what it carries nears that end and never gathers there; one that blows upward parts what falls into it,
-    // outward to a little past its rim.
-    void precipitationEnterStreams(vec3 start, vec3 perCycle)
+    // what it carries nears that end and never gathers there; one that blows upward parts the rain that falls into
+    // it, outward to a little past its rim (for snow, see precipitationEnterLift). Returns how far they carry it at
+    // the very most.
+    float precipitationEnterStreams(vec3 start, vec3 perCycle, bool snow)
     {
+        float farthest = 0.0;
         // A path along an axis is taken as one that all but is, which the division below needs.
         vec3 safe = mix(perCycle, vec3(0.000001), lessThan(abs(perCycle), vec3(0.000001)));
         for (int i = 0; i < precipitationStreamCount; ++i)
@@ -218,10 +265,10 @@ const PRECIPITATION_VERTEX_PARS_GLSL = `
             precipitationStreamSpan[i] = 0.0;
             precipitationStreamRate[i] = 0.0;
             precipitationStreamPush[i] = vec2(0.0);
-            if (span <= 0.0)
+            vec3 way = precipitationStreamWay[i].xyz;
+            if (span <= 0.0 || (snow && way.y > 0.5))
                 continue;
 
-            vec3 way = precipitationStreamWay[i].xyz;
             vec3 face = precipitationStreamFace[i].xyz;
             vec3 entry = start + perCycle * enter;
             float range = precipitationStreamMax[i].w;
@@ -252,10 +299,21 @@ const PRECIPITATION_VERTEX_PARS_GLSL = `
                 precipitationStreamRate[i] = windPerCycle * clamp(1.0 - midway / range, 0.0, 1.0) / most;
                 precipitationStreamSpan[i] = span;
             }
+            farthest += length(precipitationStreamPush[i]);
         }
+        return farthest;
     }
 
-    // How far off its straight path the drop is at a point of its cycle, seen from the point it is at now.
+    // How much higher a stream has thrown the flake by a point of its cycle: fast at first, then ever slower.
+    float precipitationLiftAt(float phase)
+    {
+        float t = clamp((phase - precipitationLiftStart) / precipitationLiftSpan, 0.0, 1.0);
+        float left = 1.0 - t;
+        return precipitationLiftHeight * (1.0 - left * left * left * (1.0 + 3.0 * t));
+    }
+
+    // How far off its straight path the drop is at a point of its cycle, seen from the point it is at now. One thrown
+    // up is on another path as well: the wind goes on taking it across the ground while it isn't falling.
     vec2 precipitationShiftAt(float phase, float phaseNow)
     {
         vec4 angle = precipitationSway + precipitationSwayRate * ((phase - phaseNow) * precipitationCycle.z)
@@ -263,10 +321,119 @@ const PRECIPITATION_VERTEX_PARS_GLSL = `
         vec2 shift = precipitationSwayReach.x * sin(angle.xy) + precipitationSwayReach.y * sin(angle.zw);
         for (int i = 0; i < precipitationStreamCount; ++i)
         {
-            shift += precipitationStreamPush[i] * (1.0 - exp(-precipitationStreamRate[i]
-                * clamp(phase - precipitationStreamStart[i], 0.0, precipitationStreamSpan[i])));
+            // Thrown up before it came to a stream, it never does.
+            if (precipitationStreamStart[i] < precipitationLiftStart)
+            {
+                shift += precipitationStreamPush[i] * (1.0 - exp(-precipitationStreamRate[i]
+                    * clamp(phase - precipitationStreamStart[i], 0.0, precipitationStreamSpan[i])));
+            }
         }
-        return shift;
+        return shift + precipitationFall.xy * precipitationLiftAt(phase) + precipitationLiftPush
+            * smoothstep(0.0, ${f(LIFT_PUSH_LAG)} * precipitationLiftSpan, phase - precipitationLiftStart);
+    }
+
+    // The paths that cross a stream blowing upward, by where they cross the reference height: the middle of them (xy),
+    // and how far from it they go (zw).
+    vec4 precipitationLiftPaths(int stream)
+    {
+        vec3 size = precipitationStreamMax[stream].xyz - precipitationStreamMin[stream].xyz;
+        float middleY = precipitationStreamMin[stream].y + 0.5 * size.y;
+        return vec4(precipitationStreamFace[stream].xz + precipitationFall.xy * (middleY - PRECIPITATION_REFERENCE_Y),
+            0.5 * size.xz + ${f(LIFT_SPREAD)} * size.y + 0.5 * size.y * abs(precipitationFall.xy));
+    }
+
+    // From when in its cycle, and until when, a path is in the wind of such a stream: never, where the second is no
+    // later than the first.
+    vec2 precipitationInsideLift(int stream, vec2 line, vec3 perCycle)
+    {
+        vec3 size = precipitationStreamMax[stream].xyz - precipitationStreamMin[stream].xyz;
+        vec3 start = precipitationStartOf(line) - precipitationStreamFace[stream].xyz;
+        // How far out of each of the stream's four sides the path starts, and how much farther out a cycle takes it.
+        vec4 outside = vec4(start.xz, -start.xz) - 0.5 * size.xzxz - ${f(LIFT_SPREAD)} * start.y;
+        vec4 rate = vec4(perCycle.xz, -perCycle.xz) - ${f(LIFT_SPREAD)} * perCycle.y;
+        rate = mix(rate, vec4(0.000001), lessThan(abs(rate), vec4(0.000001)));
+        vec4 crossing = -outside / rate;
+        vec4 entering = mix(vec4(0.0), crossing, lessThan(rate, vec4(0.0)));
+        vec4 leaving = mix(vec4(1.0), crossing, greaterThan(rate, vec4(0.0)));
+        float lowest = ${f(LIFT_CLEARANCE)} - ${f(LIFT_CLEARANCE_SECONDS)} * perCycle.y / precipitationCycle.z;
+        return vec2(
+            max(max(max(entering.x, entering.y), max(entering.z, entering.w)), (size.y - start.y) / perCycle.y),
+            min(min(min(leaving.x, leaving.y), min(leaving.z, leaving.w)), (lowest - start.y) / perCycle.y));
+    }
+
+    // The flake falls some way into a stream that blows upward, each its own, and is caught there: thrown up toward
+    // the stream's end and outward from its middle, past its rim, whence it falls on beside it. With no way down there
+    // (under a roof, or into another such stream), it melts away above. strays: how far off its path it may be.
+    void precipitationEnterLift(vec2 line, vec3 perCycle, float strays, float phaseNow, inout uint state)
+    {
+        // More of them deep than not, so that most have a good way to rise.
+        float depthShare = sqrt(precipitationDraw(state));
+        float topShare = mix(${f(LIFT_LOWEST_TOP)}, 1.0, precipitationDraw(state));
+        float pastRim = ${f(LIFT_RIM)} + ${f(LIFT_RIM_SCATTER)} * precipitationDraw(state);
+        float fallPerCycle = -perCycle.y;
+
+        int by = -1;
+        float caught = 1.0;
+        vec2 path = line;
+        for (int i = 0; i < precipitationStreamCount; ++i)
+        {
+            vec4 paths = precipitationLiftPaths(i);
+            if (precipitationStreamWay[i].y < 0.5 || any(greaterThan(abs(line - paths.xy), paths.zw + strays)))
+                continue;
+            // The path it is on by the time it is as low as the stream gets.
+            float atTop = max(0.0, (PRECIPITATION_TOP_Y - precipitationStreamMax[i].y) / fallPerCycle);
+            vec2 pathThere = line + precipitationShiftAt(atTop, phaseNow);
+            vec2 inside = precipitationInsideLift(i, pathThere, perCycle);
+            float at = mix(inside.x, inside.y, depthShare);
+            if (inside.x < inside.y && at < caught
+                && precipitationRoofAt(pathThere) <= PRECIPITATION_TOP_Y - fallPerCycle * inside.x)
+            {
+                by = i;
+                caught = at;
+                path = pathThere;
+            }
+        }
+        if (by < 0)
+            return;
+
+        vec3 face = precipitationStreamFace[by].xyz;
+        vec4 paths = precipitationLiftPaths(by);
+        vec3 from = precipitationStartOf(path) + perCycle * caught - face;
+        float reach = precipitationStreamMax[by].y - face.y;
+        float rise = max(0.0, reach * topShare - from.y);
+        float seconds = ${f(LIFT_PACE)} * reach / precipitationStreamMin[by].w;
+        // One that the room's wind takes out of the stream sooner is thrown by as much less.
+        vec2 slant = precipitationFall.xy;
+        float fallSpeed = fallPerCycle / precipitationCycle.z;
+        vec2 halfWidth = paths.zw - 0.5 * reach * abs(slant);
+        vec2 toLeave = (halfWidth - from.xz * sign(slant)) / max(abs(slant) * fallSpeed, vec2(0.00001));
+        float share = clamp(min(toLeave.x, toLeave.y) / (${f(LIFT_HELD_SHARE)} * seconds), 0.05, 1.0);
+        precipitationLiftStart = caught;
+        precipitationLiftSpan = share * seconds / precipitationCycle.z;
+        // What it falls meanwhile is made up for, so that any wind lifts any flake.
+        precipitationLiftHeight = share * (rise + 0.8 * fallSpeed * seconds);
+
+        path += slant * precipitationLiftHeight;
+        vec2 fromMiddle = path - paths.xy;
+        vec2 outward = normalize(fromMiddle / (paths.zw * paths.zw) + vec2(0.0001, 0.0));
+        vec2 toRim = (paths.zw - fromMiddle * sign(outward)) / max(abs(outward), vec2(0.0001));
+        vec2 push = share * (max(0.0, min(toRim.x, toRim.y)) + pastRim) * outward;
+
+        // No farther than the sky is open at the height it gets to.
+        float top = face.y + from.y + share * rise;
+        float open = 0.0;
+        for (int i = 1; i <= 4 && precipitationRoofAt(path + push * (0.25 * float(i))) < top; ++i)
+            open = 0.25 * float(i);
+        precipitationLiftPush = push * open;
+        precipitationLiftComesDown = open == 1.0;
+        for (int i = 0; i < precipitationStreamCount; ++i)
+        {
+            if (i == by || precipitationStreamWay[i].y < 0.5)
+                continue;
+            vec2 inside = precipitationInsideLift(i, path + push, perCycle);
+            if (max(inside.x, (PRECIPITATION_TOP_Y - top) / fallPerCycle) < inside.y)
+                precipitationLiftComesDown = false;
+        }
     }
 
     // How fast it is being carried off that path now, in world units per second.
@@ -312,6 +479,11 @@ const PRECIPITATION_VERTEX_PARS_GLSL = `
         float fallPerCycle = PRECIPITATION_FALL_SPAN * (1.0 + ${f(PRECIPITATION_SPEED_SPREAD)} * position.y);
         PrecipitationHit hit = precipitationHitAt(line);
         float hitPhase = (PRECIPITATION_TOP_Y - hit.height) / fallPerCycle;
+        precipitationLiftStart = 2.0;
+        precipitationLiftSpan = 1.0;
+        precipitationLiftHeight = 0.0;
+        precipitationLiftPush = vec2(0.0);
+        precipitationLiftComesDown = true;
         bool carried = precipitationFall.w > 0.5;
         if (carried)
         {
@@ -321,13 +493,26 @@ const PRECIPITATION_VERTEX_PARS_GLSL = `
             precipitationSwayOffset.y += PRECIPITATION_TAU * ${f(GUST_SCATTER)} * precipitationDraw(state);
             precipitationSwayOffset.z = PRECIPITATION_TAU * precipitationDraw(state);
             precipitationSwayOffset.w = PRECIPITATION_TAU * precipitationDraw(state);
-            float aboveReference = PRECIPITATION_TOP_Y - PRECIPITATION_REFERENCE_Y;
-            precipitationEnterStreams(
-                vec3(line.x - slant.x * aboveReference, PRECIPITATION_TOP_Y, line.y - slant.y * aboveReference),
-                vec3(slant.x, -1.0, slant.y) * fallPerCycle);
+            vec3 perCycle = vec3(slant.x, -1.0, slant.y) * fallPerCycle;
+            float strays = precipitationSwayReach.x + precipitationSwayReach.y
+                + precipitationEnterStreams(precipitationStartOf(line), perCycle, snow);
+            if (snow)
+                precipitationEnterLift(line, perCycle, strays, phase, state);
             // Carried off its path, it lands where the path it is on by then does.
-            hit = precipitationHitAt(line + precipitationShiftAt(hitPhase, phase));
-            hitPhase = (PRECIPITATION_TOP_Y - hit.height) / fallPerCycle;
+            hit = precipitationHitAt(line
+                + precipitationShiftAt(hitPhase + precipitationLiftHeight / fallPerCycle, phase));
+            hitPhase = (PRECIPITATION_TOP_Y + precipitationLiftHeight - hit.height) / fallPerCycle;
+            if (precipitationLiftStart < 1.0
+                && (!precipitationLiftComesDown || hitPhase + precipitationCycle.w > 1.0))
+            {
+                // It melts away in the air instead: by the end of its cycle, or as it would start to fall again.
+                hitPhase = min(1.0, precipitationLiftComesDown ? hitPhase
+                    : precipitationLiftStart + 1.1 * precipitationLiftSpan);
+                hit.seen = false;
+                float melting = min(${f(MELT_SECONDS)} / precipitationCycle.z,
+                    ${f(MELT_SHARE)} * (hitPhase - precipitationLiftStart));
+                precipitationSize *= smoothstep(0.0, melting, hitPhase - phase);
+            }
         }
 
         vec3 worldPos = vec3(0.0);
@@ -335,7 +520,7 @@ const PRECIPITATION_VERTEX_PARS_GLSL = `
         float opacity;
         if (phase < hitPhase)
         {
-            float y = PRECIPITATION_TOP_Y - fallPerCycle * phase;
+            float y = PRECIPITATION_TOP_Y - fallPerCycle * phase + precipitationLiftAt(phase);
             vec2 wind = slant * fallPerCycle / precipitationCycle.z;
             if (carried)
             {

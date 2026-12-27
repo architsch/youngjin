@@ -174,10 +174,11 @@ export default class SpeechBubble extends GameObjectComponent
             GraphicsManager.getCamera().getWorldPosition(this.vecTemp2);
             const dist = this.vecTemp1.distanceTo(this.vecTemp2);
 
-            // Near, in the field of view (hides one's own bubble in first person), and optionally unoccluded.
+            // Near, in the field of view (hides one's own bubble in first person), and optionally unoccluded, unless its
+            // words are for the user.
             if (dist < 12 && CameraUtil.pointIsInFieldOfView(this.vecTemp1) &&
                 (!this.componentConfig.checkLineOfSight || this.orbitCameraIsFramingSpeaker() ||
-                CameraUtil.objectIsInLineOfSight(this.vecTemp1, this.gameObject)))
+                this.speaksToUserInFirstPerson() || CameraUtil.objectIsInLineOfSight(this.vecTemp1, this.gameObject)))
             {
                 const scaleFactor = Math.max(0.1, 1.5 - 0.12 * dist);
                 const scaleFactorStr = `${scaleFactor.toFixed(3)}rem`;
@@ -370,7 +371,7 @@ export default class SpeechBubble extends GameObjectComponent
     {
         this.message = message;
         const prepend = this.componentConfig.prependUserNameToMessage;
-        const activity = SpeakerActivityUtil.get(this.gameObject.params);
+        const activity = this.gameObject.getSpeakerActivity();
         const busyElsewhere = SpeakerActivityUtil.replacesWords(activity);
         const saying = !busyElsewhere && message.length > 0;
         const buttonsUnder = this.getButtonsUnderWords();
@@ -526,8 +527,13 @@ export default class SpeechBubble extends GameObjectComponent
     // Whether the words now up answer a line of the user's own (see GameObject.getAnsweredId).
     private answersUser(): boolean
     {
-        const answered = App.getCurrentRoom()?.objectById[this.gameObject.getAnsweredId()];
-        return answered != undefined && answered.sourceUserID == App.getUser().id;
+        return isUsersOwn(this.gameObject.getAnsweredId());
+    }
+
+    // Whether the words now up are for the user (see GameObject.getSpokenToIds), who sees through their player's eyes.
+    private speaksToUserInFirstPerson(): boolean
+    {
+        return cameraModeObservable.peek().type === "firstPerson" && this.gameObject.getSpokenToIds().some(isUsersOwn);
     }
 
     private showSpeechBubble(): void
@@ -668,6 +674,13 @@ function createSpinner(): HTMLElement
     spinner.style = "position:absolute; left:calc(100% + 0.5em); top:calc(50% - 0.6em); width:1.2em; height:1.2em;";
     spinner.append(SpinnerPictureUtil.create());
     return spinner;
+}
+
+// Whether an object of the room, by its id, is the user's own player.
+function isUsersOwn(playerObjectId: string): boolean
+{
+    const player = App.getCurrentRoom()?.objectById[playerObjectId];
+    return player != undefined && player.sourceUserID == App.getUser().id;
 }
 
 function getButtonWidthInChars({label, dollars}: SpeechBubbleButton): number

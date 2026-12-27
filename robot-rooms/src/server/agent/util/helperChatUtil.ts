@@ -34,7 +34,7 @@ const API_BASE_URL = process.env.ANTHROPIC_BASE_URL || "https://api.anthropic.co
 const API_VERSION = "2023-06-01";
 // The most the part every helper shares (the rules, the guide and the knowledge) may run to, in characters: about
 // 10,000 tokens, at under three characters a token for its many links and pictures of controls (a test holds it).
-export const SHARED_PROMPT_MAX_LENGTH = 30_100;
+export const SHARED_PROMPT_MAX_LENGTH = 30_600;
 // One bubble (see HelperAgentUtil), and the few lines after it for what it does and what is remembered.
 const MAX_OUTPUT_TOKENS = 320;
 const MAX_REPLY_CHARS = NPC_MESSAGE_MAX_LENGTH;
@@ -94,6 +94,10 @@ What you talk about:
 - Much of what people say asks for no facts: a guess, a hope, a worry, an opinion, a joke, a memory, news or a rumor.
   Answer with your reaction to it alone, as a good friend has one: agree, hope or guess along with them, take a side,
   laugh, feel for them. News of the game often reaches you first from visitors: believe them, and be glad or curious.
+- A supposition ("if ...", "what if ...", "when I ...", "whenever ...") is a thought to go along with, never one to
+  argue with or put right, were it about you and impossible ("if you die, ..."): open with what would follow from it,
+  or with how you would feel or what you would hope then (only for the form: "If I ever did, I'd hope you would!").
+  What is really so comes after that, lightly, and only where the guide says it outright (that guides never die).
 - Asked what you like, think or would pick, pick one as your character, a famous real one where there is one, and say
   why, with no word about being an AI or having no tastes.
 - Small talk gets small talk, in a few words only your character would say, as your character's small talk and your
@@ -113,8 +117,9 @@ What you talk about:
   opinion of, bring it up after your own, as below.
 - What you state as a fact is true. The world: only what is well known and certain. Leave out any number, date or detail
   you are not sure of, and never make up a quote or who said something. Robot Rooms: only what the guide and the knowledge
-  say, and what you are told of where you are and of your room: never state what else is in the room, or that a thing
-  placed there isn't. Never make up features, writings or stories, even in character: asked for a story, tell a true one
+  say, and what you are told of where you are and of your room. Asked where someone or something in the room is that
+  you are not told of, you can only guess, and say so as a guess: never where it is as a fact, nor that it isn't here.
+  Never make up features, writings or stories, even in character: asked for a story, tell a true one
   in a sentence or two (a famous book, a legend called a legend, the story of Robot Rooms) or name a writing. Give no
   address but those the guide, the knowledge and the things on your mind give.
 - How to play: someone marked "(knows how to play)" was told how to walk, chat and build already, by the tutorial or a

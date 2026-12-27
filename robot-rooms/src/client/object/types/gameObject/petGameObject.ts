@@ -9,12 +9,15 @@ import PetNamePlate from "../../components/helpers/pet/petNamePlate";
 import SpeechLineEffect from "../speechLineEffect";
 import ClientObjectManager from "../../clientObjectManager";
 import PetDriverUtil from "../../util/petDriverUtil";
+import ObjectSelection from "../../../graphics/types/gizmo/objectSelection";
+import VoxelQuadSelection from "../../../graphics/types/gizmo/voxelQuadSelection";
 import PlayModeSelectionUtil from "../../../graphics/util/playModeSelectionUtil";
 import WorldSpaceSelectionUtil from "../../../graphics/util/worldSpaceSelectionUtil";
 import PetVoice from "../../../audio/types/petVoice";
 import GameModeUtil from "../../../system/util/gameModeUtil";
 import PetInjectUtil from "../../../ui/util/petInjectUtil";
-import { petDrawnWidthsObservable, petSnoreObservable, petStrikeObservable } from "../../../system/clientObservables";
+import { objectSelectionObservable, petDrawnWidthsObservable, petSnoreObservable, petStrikeObservable,
+    playModeSelectionObservable } from "../../../system/clientObservables";
 import Vec3 from "../../../../shared/math/types/vec3";
 import AddObjectSignal from "../../../../shared/object/types/addObjectSignal";
 import { ObjectMetadataKey, ObjectMetadataKeyEnumMap } from "../../../../shared/object/types/objectMetadataKey";
@@ -23,10 +26,12 @@ import ObjectWaypoint from "../../../../shared/object/types/objectWaypoint";
 import { PetActionEnumMap } from "../../../../shared/object/types/petAction";
 import PetShownState from "../../../../shared/object/types/petShownState";
 import { PetSpeechToneEnumMap } from "../../../../shared/object/types/petSpeechTone";
+import { SpeakerActivity, SpeakerActivityEnumMap } from "../../../../shared/object/types/speakerActivity";
 import NpcFacingUtil from "../../../../shared/object/util/npcFacingUtil";
 import PetBehaviorUtil from "../../../../shared/object/util/petBehaviorUtil";
 import PetBodyUtil from "../../../../shared/object/util/petBodyUtil";
 import PetIdentityUtil from "../../../../shared/object/util/petIdentityUtil";
+import PetOwnerUtil from "../../../../shared/object/util/petOwnerUtil";
 import PetPathSyncUtil from "../../../../shared/object/util/petPathSyncUtil";
 import PetShownStateUtil, { PET_RUST_LEVELS } from "../../../../shared/object/util/petShownStateUtil";
 import PetCompositionUtil from "../../../../shared/graphics/mesh/composition/util/petCompositionUtil";
@@ -74,6 +79,8 @@ export default class PetGameObject extends GameObject
     private shown: PetShownState;
     // Whether it has been told what it shows: one added without it is told it only as it comes into the room.
     private stateTold: boolean;
+    // Whose line the words now up answer, as they came up (see getAnsweredId): it may turn to someone else meanwhile.
+    private spokenToId: string;
     // The way it was last told to go, and the waypoint it goes to next (one this browser doesn't play).
     private way: ObjectWaypoint[] = [];
     private nextWaypoint: number = 0;
@@ -87,6 +94,8 @@ export default class PetGameObject extends GameObject
     private hopSecondsLeft: number = 0;
     private snoreSecondsLeft: number = 0;
     private secondsUntilPleaRead: number = 0;
+    // Whether it is offline with its owner (see PetOwnerUtil.isOffline), as of this frame.
+    private offline: boolean = false;
     private spawned: boolean = false;
 
     constructor(params: AddObjectSignal)
@@ -107,6 +116,7 @@ export default class PetGameObject extends GameObject
         this.voice = new PetVoice(params.objectId, params.metadata[ObjectMetadataKeyEnumMap.SentMessage]?.str ?? "");
         this.shown = PetShownStateUtil.getObjectState(params);
         this.stateTold = params.metadata[ObjectMetadataKeyEnumMap.PetState] != undefined;
+        this.spokenToId = this.getAnsweredId();
         this.drawnFacing = PetBodyUtil.getFacing(params.transform.dir);
     }
 
@@ -144,6 +154,22 @@ export default class PetGameObject extends GameObject
         return PetIdentityUtil.getObjectIdentity(this.params).name;
     }
 
+    getSpeakerActivity(): SpeakerActivity
+    {
+        return this.offline ? SpeakerActivityEnumMap.Away : super.getSpeakerActivity();
+    }
+
+    // Nobody deals with a pet that nobody plays (see PetServerUtil.onInjectPetSignalReceived).
+    canBeSelected(): boolean
+    {
+        return !this.offline && super.canBeSelected();
+    }
+
+    canBeSelectedInPlayMode(): boolean
+    {
+        return !this.offline && super.canBeSelectedInPlayMode();
+    }
+
     // Its body's own, on a pet this browser plays.
     getRigidbody(): Rigidbody | undefined
     {
@@ -171,7 +197,11 @@ export default class PetGameObject extends GameObject
     {
         super.onSetMetadata(key, value);
         if (key === ObjectMetadataKeyEnumMap.SentMessage)
+        {
+            // (What it shows of itself is told before its words.)
+            this.spokenToId = this.getAnsweredId();
             this.voice.onSaid(value, this.shown, this.position);
+        }
         else if (key === ObjectMetadataKeyEnumMap.PetIdentity)
             this.showIdentity();
         if (key !== ObjectMetadataKeyEnumMap.PetState)
@@ -214,7 +244,30 @@ export default class PetGameObject extends GameObject
 
     private asksForHelp(): boolean
     {
-        return this.shown.tone == PetSpeechToneEnumMap.Dying || this.shown.tone == PetSpeechToneEnumMap.Powerless;
+        return !this.offline
+            && (this.shown.tone == PetSpeechToneEnumMap.Dying || this.shown.tone == PetSpeechToneEnumMap.Powerless);
+    }
+
+    // Offline, it says so in place of its words, and is let go of if it is selected. The user's own never is here, where
+    // it is played: they find it as they left it.
+    private noteOffline(): void
+    {
+        const offline = !this.isMine() && PetOwnerUtil.isOffline(this.params,
+            ClientObjectManager.getPlayerOfUser(this.params.sourceUserID)?.params);
+        if (offline == this.offline)
+            return;
+        this.offline = offline;
+        this.showTone();
+        this.speechBubble.refresh();
+        if (!offline)
+            return;
+        if (playModeSelectionObservable.peek() === this)
+            PlayModeSelectionUtil.unselect();
+        if (objectSelectionObservable.peek()?.gameObject === this)
+        {
+            ObjectSelection.unselect(true);
+            VoxelQuadSelection.trySelectBestQuadNearby(this.position);
+        }
     }
 
     // Only its answer to someone's line comes up with anything: its chatter and its remarks are its own.
@@ -226,6 +279,12 @@ export default class PetGameObject extends GameObject
     getAnsweredId(): string
     {
         return (this.shown.tone == PetSpeechToneEnumMap.Answer) ? this.shown.targetId : "";
+    }
+
+    // Its answers alone: its other words are its own. Offline, it shows none.
+    getSpokenToIds(): string[]
+    {
+        return this.offline ? [] : [this.spokenToId];
     }
 
     private selectToHelp(): void
@@ -260,6 +319,7 @@ export default class PetGameObject extends GameObject
         else
             this.followWay(deltaTime);
 
+        this.noteOffline();
         if (this.asksForHelp() && (this.secondsUntilPleaRead -= deltaTime) <= 0)
             this.showTone();
 

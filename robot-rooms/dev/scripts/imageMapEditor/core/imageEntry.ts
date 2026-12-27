@@ -1,5 +1,5 @@
 // One image of the map, as its manifest lists it (the builder reads path, author, title, keywords, preserveScale,
-// disabled and staging).
+// disabled, staging and isNew).
 export default interface ImageEntry
 {
     path: string;
@@ -21,4 +21,7 @@ export default interface ImageEntry
     // Built and shipped like an enabled one, but offered only off the live server (see ImageMetadata.staging); never
     // disabled too.
     staging?: boolean;
+    // Among the images last added to its subfolder, which the game offers first and tags as new (see
+    // ImageMetadata.isNew). The next ones added take the mark from these (see EntryStore.markNew).
+    isNew?: boolean;
 }

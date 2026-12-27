@@ -35,7 +35,7 @@ export default interface UserContext
     // How far to each side of the way they face they see, in degrees: what their page last told (see UserViewSignal), or
     // VIEW_DEGREES for an agent, which has none.
     viewDegrees: number;
-    // What they have said lately (see SaidLinesUtil), on connecting what their browser has kept of it (see
+    // Their talk of late (see SaidLinesUtil), on connecting what their browser has kept of it (see
     // SaidLinesCookieUtil), and the helper and the pet they are talking with, if any (see ChatTalkUtil).
     saidLines: SaidLine[];
     chatTalk: ChatTalk | undefined;

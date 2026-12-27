@@ -5,15 +5,17 @@ import ImageMapUtil from "../../../../shared/graphics/image/util/imageMapUtil";
 import ImageChoiceUtil from "../../util/imageChoiceUtil";
 import { IMAGE_CATEGORY_TABS_ENABLED } from "../../../system/clientConstants";
 import { imageMapSettingsChangedObservable } from "../../../system/clientObservables";
+import NewImageTag from "../basic/image/newImageTag";
 import TabBar from "../basic/tabBar";
 import TextInput from "../input/textInput";
 import ThumbnailPanel from "./thumbnailPanel";
 
-// Picks an image of one of an image map's subfolders from its thumbnails (see ThumbnailPanel), in the order the map
-// lists them in (see ImageChoiceUtil). A category tab and the search bar, over the row, narrow it together; the
-// panel opens on the current image's own category, or with none (or when resumed) on the tab the last panel of its
-// id was left on, one resumed with that panel's search too. Off the live server it offers staging images too, and
-// tags every image with its number, red for a staging one and black for an enabled one.
+// Picks an image of one of an image map's subfolders from its thumbnails (see ThumbnailPanel), the new ones first,
+// each tagged as new, then the rest in the order the map lists them in (see ImageChoiceUtil). A category tab and the
+// search bar, over the row, narrow it together; the panel opens on the current image's own category, or with none
+// (or when resumed) on the tab the last panel of its id was left on, one resumed with that panel's search too. Off
+// the live server it offers staging images too, and tags every image with its number, red for a staging one and
+// black for an enabled one.
 export default function ImageMapThumbnailPanel({ id, searchInputId, searchPlaceholder, mapName, subfolder,
     currentPath, resumed = false, canChoose, onChoose, onClose }: Props)
 {
@@ -42,6 +44,7 @@ export default function ImageMapThumbnailPanel({ id, searchInputId, searchPlaceh
         [mapName, subfolder, numSettingsChanges]);
     const stagingPaths = useMemo(() => new Set(allItems.filter(item => item.staging).map(item => item.path)),
         [allItems]);
+    const newPaths = useMemo(() => new Set(allItems.filter(item => item.isNew).map(item => item.path)), [allItems]);
     const categoryTabs = useMemo(() => IMAGE_CATEGORY_TABS_ENABLED
         ? ImageChoiceUtil.getCategoryTabs(imageMap, subfolder, allItems) : [], [allItems]);
     // All when the tabs are off, or none of them is the one picked.
@@ -72,6 +75,7 @@ export default function ImageMapThumbnailPanel({ id, searchInputId, searchPlaceh
             return <>
                 <img src={imageMap.getThumbnailURLByPath(assetsURL, path)} alt="" draggable={false}
                     className="max-w-full max-h-full object-contain pointer-events-none select-none"/>
+                {newPaths.has(path) && <NewImageTag additionalClassNames="top-1 left-1"/>}
                 {offLiveServer && <span
                     title={staging ? "Staging: not offered on the live server" : "Enabled: offered on the live server too"}
                     className={`absolute top-1 right-1 min-w-3 h-3 px-1 flex items-center justify-center rounded-full ring-1 ${staging ? "bg-red-500 ring-black/50" : "bg-black ring-white/50"} text-[9px] font-bold leading-none text-white select-none`}>

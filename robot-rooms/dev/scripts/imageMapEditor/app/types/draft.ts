@@ -16,5 +16,6 @@ export default interface Draft
     disabled: boolean;
     // Never with disabled (see ImageEntry.staging).
     staging: boolean;
+    isNew: boolean;
     recipe: ImageRecipe;
 }

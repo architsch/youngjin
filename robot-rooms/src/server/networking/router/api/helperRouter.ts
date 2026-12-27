@@ -59,7 +59,7 @@ HelperRouter.post("/reply", UserIdentificationUtil.identifyAnyUser, async (req: 
     const subjects: ChatSceneSubject[] = (around ?? []).map((subject: ChatSceneSubject) => ({
         objectType: subject.objectType, picture: subject.picture, color: subject.color, text: subject.text,
         name: subject.name, tie: subject.tie, ownerName: subject.ownerName, place: subject.place,
-        leadsTo: subject.leadsTo, distance: subject.distance, floors: subject.floors,
+        leadsTo: subject.leadsTo, distance: subject.distance, floors: subject.floors, rise: subject.rise,
         outOfReach: subject.outOfReach }));
     const { reply, task } = await HelperAgentUtil.answerAlone(user.id,
         { objectId, name, personality, placedBy: placedBy?.trim(), look, prefs }, text.trim(),
@@ -89,8 +89,8 @@ function isThing(thing: any): boolean
 }
 
 // Something in a helper's room as ChatSceneSubject describes it: a thing (a door with where it leads), or someone by name
-// (a pet with whose it is), or a place by its kind, with how far off it is and on which floor, and whether it is out of
-// the helper's reach.
+// (a pet with whose it is), or a place by its kind, with how far off it is, on which floor or how much higher or lower
+// on the helper's own, and whether it is out of the helper's reach.
 function isSceneSubject(subject: any): boolean
 {
     return isThing(subject)
@@ -101,6 +101,7 @@ function isSceneSubject(subject: any): boolean
         && (subject.leadsTo == undefined || isTextUpTo(subject.leadsTo, DOCUMENT_ID_MAX_LENGTH))
         && typeof subject.distance == "number" && Number.isFinite(subject.distance) && subject.distance >= 0
         && Number.isInteger(subject.floors) && Math.abs(subject.floors) <= 1
+        && (subject.rise == undefined || (Number.isInteger(subject.rise) && Math.abs(subject.rise) == 1))
         && (subject.outOfReach == undefined || typeof subject.outOfReach == "boolean");
 }
 

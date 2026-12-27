@@ -399,7 +399,12 @@ const TutorialSinglePlayerModeClientConfig: SinglePlayerModeClientConfig =
                 startDelay: 0,
                 actionsOnStart: [
                     {type: "ui_headline", text: () => "Look! The receptionist greeted you back."},
-                    // (An answer to the user's line, which is told before it; see ObjectMetadataKey.AnswerTo.)
+                    // (For the user, and an answer to their line, which are told before it; see ObjectMetadataKey.SpokenTo,
+                    // AnswerTo.)
+                    {type: "set_object_metadata",
+                            objectId: () => SinglePlayerRoomQueryUtil.getTaggedObjectId(NPC_TAG),
+                            metadataKey: ObjectMetadataKeyEnumMap.SpokenTo,
+                            metadataValue: () => ClientObjectManager.getMyPlayer()?.params.objectId ?? ""},
                     {type: "set_object_metadata",
                             objectId: () => SinglePlayerRoomQueryUtil.getTaggedObjectId(NPC_TAG),
                             metadataKey: ObjectMetadataKeyEnumMap.AnswerTo,

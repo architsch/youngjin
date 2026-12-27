@@ -300,8 +300,11 @@ function surroundingsOf(helper: SinglePlayerHelper, room: Room): HelperSurroundi
         showFacing: () => ClientObjectManager.setObjectMetadata(helper.objectId, ObjectMetadataKeyEnumMap.Facing,
             NpcFacingUtil.encode(helper.facing), false),
         showSaying: () => {
+            const me = ClientObjectManager.getMyPlayer()?.params.objectId ?? "";
+            ClientObjectManager.setObjectMetadata(helper.objectId, ObjectMetadataKeyEnumMap.SpokenTo,
+                (helper.spokenTo.length > 0) ? me : "", false);
             ClientObjectManager.setObjectMetadata(helper.objectId, ObjectMetadataKeyEnumMap.AnswerTo,
-                (helper.sayingTo.length > 0) ? ClientObjectManager.getMyPlayer()?.params.objectId ?? "" : "", false);
+                (helper.sayingTo.length > 0) ? me : "", false);
             ClientObjectManager.setObjectMetadata(helper.objectId, ObjectMetadataKeyEnumMap.SentMessage, helper.saying,
                 false);
         },

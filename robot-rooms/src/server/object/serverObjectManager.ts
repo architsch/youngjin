@@ -15,7 +15,6 @@ import { ObjectMetadataKeyEnumMap } from "../../shared/object/types/objectMetada
 import ObjectPriceUtil from "../../shared/object/util/objectPriceUtil";
 import ServerInventoryManager from "../inventory/serverInventoryManager";
 import ArrivalLogUtil from "../user/util/arrivalLogUtil";
-import UserBudgetUtil from "../user/util/userBudgetUtil";
 import PlayerMotionCheckUtil from "../user/util/playerMotionCheckUtil";
 import HomeRentServerUtil from "./util/homeRentServerUtil";
 import PetServerUtil from "./util/petServerUtil";
@@ -23,6 +22,9 @@ import PetServerUtil from "./util/petServerUtil";
 const playerTypeIndex = ObjectTypeConfigMap.getIndexByType("Player");
 // What the server sets of its own accord, it sets as nobody in particular.
 const NOBODY = new User("", "", UserTypeEnumMap.Guest, "", "");
+// How far short of a reported move its sweep may leave a body, in world units: more than the wire's rounding, which can
+// put one a hair inside a wall, where the next sweep of a body played here (an agent's) would not meet it.
+const SWEEP_TOLERANCE = 0.01;
 
 let nonPersistentObjectIdCounter = 0;
 
@@ -158,27 +160,24 @@ const ServerObjectManager =
         const obj = room.objectById[signal.objectId];
         if (obj == undefined)
             return;
-        // A user's player goes no farther than its distance budget lets it (see USER_BUDGETS): a move past it is taken
-        // back from the sender alone, whom nobody else has seen make it.
         const ownMove = !signal.ignorePhysics && obj.objectTypeIndex == playerTypeIndex && obj.sourceUserID == user.id;
-        if (ownMove && !UserBudgetUtil.trySpend(user.id, "distance",
-            Vector3DUtil.length(Vector3DUtil.subtract(signal.transform.pos, obj.transform.pos))))
-        {
-            socketUserContext.addPendingSignalToUser("setObjectTransformSignal", new SetObjectTransformSignal(room.id,
-                obj.objectId, new ObjectTransform({...obj.transform.pos}, {...obj.transform.dir}, {...obj.transform.scale}),
-                true));
-            return;
-        }
-
         const from = ownMove ? {...obj.transform.pos} : undefined;
         const result = ObjectUpdateUtil.setObjectTransform(user, room, signal);
+        // Whoever plays a body has moved it through the room already. The sweep here, straight from the last report, may
+        // catch on a corner they went round since: it is put where they have it, or the two would part for good.
+        if (!signal.ignorePhysics && !result.desyncDetected && Vector3DUtil.distSqr(result.transform.pos,
+            signal.transform.pos) > SWEEP_TOLERANCE * SWEEP_TOLERANCE)
+        {
+            ObjectUpdateUtil.setObjectTransform(user, room, new SetObjectTransformSignal(room.id, signal.objectId,
+                signal.transform, true), false);
+        }
         if (from != undefined)
         {
             PlayerMotionCheckUtil.noteMove(socketUserContext, room, from, obj.transform.pos);
             ArrivalLogUtil.noteStep(user.id);
         }
 
-        // On desync, broadcast to everyone including the sender; otherwise to everyone else.
+        // If refused, broadcast to everyone including the sender; otherwise to everyone else.
         const socketRoomContext = ServerRoomManager.socketRoomContexts[roomID];
         if (result.desyncDetected)
         {

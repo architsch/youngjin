@@ -2,6 +2,7 @@ import PetLineMap, { PET_NAME_SLOT } from "../../../shared/object/maps/petLineMa
 import { PetEditKind } from "../../../shared/object/types/petEditKind";
 import PetLine from "../../../shared/object/types/petLine";
 import PetLineData from "../../../shared/object/types/petLineData";
+import PetPictureUtil from "../util/petPictureUtil";
 import { PET_READING_LINES } from "./petReadingLines";
 
 const happy = (text: string): PetLine => ({text, mood: 1});
@@ -203,7 +204,8 @@ const TALKS: PetLine[][] = [
         happy("Ha! Classic block.")],
 ];
 
-// What a pet says of a thing placed near it, by the thing's type.
+// What a pet says of a thing placed near it, by the thing's type. Of the picture a canvas or a prop shows it has words
+// besides (see PET_PICTURE_LINES), so these fit any picture.
 const OBJECT_REMARKS: {[objectType: string]: PetLine[]} = {
     Canvas: [happy("Art! I do not get it. I like it."), happy("So many colors on one wall."),
         plain("It does not move. Strange."), happy("I could look at this all day."), plain("Is that a picture of me? No."),
@@ -385,6 +387,7 @@ export const PET_LINES: PetLineData = {
     readingTalks: PET_READING_LINES.talks,
     objectRemarks: OBJECT_REMARKS,
     readingObjectRemarks: PET_READING_LINES.objectRemarks,
+    ...PetPictureUtil.build(),
     editRemarks: EDIT_REMARKS,
     cheers: CHEERS,
     ownerRemarks: OWNER_REMARKS,

@@ -38,7 +38,9 @@ dry run, not an accident waiting to happen.
 **Do not reach for a bare `ssh` to answer a question this script already answers.** The
 script's command set is fixed and reviewable; an ad-hoc root shell on this machine is neither, and
 it is a root shell on production. Use SSH directly only for the investigation a finding sends you
-on — reading a specific log, checking one config file — never as the general way to look around.
+on — reading a specific log, checking one config file — never as the general way to look around, and
+only as `ssh -F dev/private/ssh_config vps …`, which asks the user first: never through
+`dev/scripts/vps/ssh.js`, which is for the dev scripts' own fixed commands.
 
 ## Step 1 — Audit
 

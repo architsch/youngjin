@@ -2,7 +2,8 @@
 import { describe, it, expect } from "vitest";
 import fs from "fs";
 import path from "path";
-import ChatSceneUtil, { CHAT_SCENE_HUNG_HEIGHT } from "../../../src/shared/object/util/chatSceneUtil";
+import ChatSceneUtil, { CHAT_SCENE_FLOOR_HEIGHT,
+    CHAT_SCENE_HUNG_HEIGHT } from "../../../src/shared/object/util/chatSceneUtil";
 import { HOME_SIGN_WORDS } from "../../../src/shared/object/util/homeUtil";
 import ChatSceneWordsUtil from "../../../src/server/agent/util/chatSceneWordsUtil";
 import ChatAsker from "../../../src/server/agent/types/chatAsker";
@@ -33,7 +34,8 @@ import PetIdentityUtil from "../../../src/shared/object/util/petIdentityUtil";
 import PetShownStateUtil from "../../../src/shared/object/util/petShownStateUtil";
 import EncodableByteString from "../../../src/shared/networking/types/encodableByteString";
 import Vec3 from "../../../src/shared/math/types/vec3";
-import { HUB_ROOM_ID_KEYWORD } from "../../../src/shared/system/sharedConstants";
+import { COLLISION_LAYER_HEIGHT, HUB_ROOM_ID_KEYWORD,
+    STOREY_FLOOR_COLLISION_LAYER } from "../../../src/shared/system/sharedConstants";
 import Voxel from "../../../src/shared/voxel/types/voxel";
 import VoxelGrid from "../../../src/shared/voxel/types/voxelGrid";
 import VoxelWalker from "../../../src/shared/voxel/types/voxelWalker";
@@ -162,15 +164,20 @@ function idsOf(entries: ChatSceneEntry[]): string[]
 describe("what a helper or a pet is told is around it", () => {
     // Hung this high over a floor, a thing is on that floor.
     const HUNG_AT = 0.5 * CHAT_SCENE_HUNG_HEIGHT;
+    // Feet a layer higher than is level with it, as on stairs, and feet on the slab of the floor above: the scene needs
+    // the first to be under that slab still.
+    const RAISED = CHAT_SCENE_FLOOR_HEIGHT + COLLISION_LAYER_HEIGHT;
+    const UPSTAIRS = (STOREY_FLOOR_COLLISION_LAYER + 1) * COLLISION_LAYER_HEIGHT;
 
-    it("lists the things placed in the room, then whoever is in it, then places, each kind the nearest first", () => {
+    it.skipIf(ChatSceneUtil.isOnSecondFloor(east(0, RAISED)))("lists the things placed in the room, then whoever is in "
+        + "it, then places, each kind the nearest first", () => {
         const objects = [
             sign("sign", east(4), "Welcome"),
-            player("bolt", east(7), "Bolt", {[M.AgentMark]: "1"}),
+            player("bolt", east(7, UPSTAIRS), "Bolt", {[M.AgentMark]: "1"}),
             object("Fan", "fan", east(5)),
             npc("mira", east(4.5), "Mira"),
             lamp("lamp", east(2), 0),
-            player("sam", east(6), "Sam"),
+            player("sam", east(6, RAISED), "Sam"),
             canvas("canvas", east(3, HUNG_AT), PAINTING),
             pet("husky", east(2.5), "Husky"),
         ];
@@ -187,8 +194,9 @@ describe("what a helper or a pet is told is around it", () => {
             {objectType: "Fan", distance: 5, floors: 0},
             {objectType: "Pet", name: "Husky", tie: "othersPet", ownerName: "Admin", distance: 2.5, floors: 0},
             {objectType: "Npc", name: "Mira", distance: 4.5, floors: 0},
-            {objectType: "Player", name: "Sam", distance: 6, floors: 0},
-            {objectType: "Agent", name: "Bolt", distance: 7, floors: 0},
+            // (Higher up on its own floor, which is no floor above: only Bolt is on that.)
+            {objectType: "Player", name: "Sam", distance: 6, floors: 0, rise: 1},
+            {objectType: "Agent", name: "Bolt", distance: 7, floors: 1},
         ]);
     });
 

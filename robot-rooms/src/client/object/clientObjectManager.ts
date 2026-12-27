@@ -38,8 +38,8 @@ const voxelTypeIndex = ObjectTypeConfigMap.getIndexByType("Voxel");
 const cannonTypeIndex = ObjectTypeConfigMap.getIndexByType("Cannon");
 // What a helper or a pet shows of what it is doing as whoever plays it sets it, which is no edit of the room.
 const LIVE_METADATA_KEYS: ObjectMetadataKey[] = [ObjectMetadataKeyEnumMap.SentMessage, ObjectMetadataKeyEnumMap.Facing,
-    ObjectMetadataKeyEnumMap.Activity, ObjectMetadataKeyEnumMap.AnswerTo, ObjectMetadataKeyEnumMap.PetState,
-    ObjectMetadataKeyEnumMap.PetNeeds];
+    ObjectMetadataKeyEnumMap.Activity, ObjectMetadataKeyEnumMap.AnswerTo, ObjectMetadataKeyEnumMap.SpokenTo,
+    ObjectMetadataKeyEnumMap.PetState, ObjectMetadataKeyEnumMap.PetNeeds];
 
 // Voxel objects are spawned once (autoUnload=false) and persist for the app's lifetime.
 let voxelsSpawned = false;
@@ -322,6 +322,7 @@ const ClientObjectManager =
                 ObjectSelection.unselect();
             await ClientObjectManager.removeObject(objectId, false);
         }
+        const myPlayerId = ClientObjectManager.getMyPlayer()?.params.objectId;
         for (const [objectId, fresh] of Object.entries(freshObjectById))
         {
             const obj = room.objectById[objectId];
@@ -332,7 +333,8 @@ const ClientObjectManager =
             }
             if (playedHere(obj) || NpcGameObject.isDragged(objectId))
                 continue;
-            if (!isSameTransform(obj.transform, fresh.transform))
+            // The user's player stays where the page has it, and the server is told (see PeriodicTransformEmitter).
+            if (objectId != myPlayerId && !isSameTransform(obj.transform, fresh.transform))
                 ClientObjectManager.setObjectTransform(objectId, fresh.transform, true, false);
             for (const key of new Set([...Object.keys(obj.metadata), ...Object.keys(fresh.metadata)]))
             {
@@ -363,7 +365,7 @@ const ClientObjectManager =
     },
     // Despawns once the object's room is available.
     onRemoveObjectSignalReceived: async (signal: RemoveObjectSignal) => {
-        if (!await App.whenInRoom(signal.roomID))
+        if (!await whenObjectInRoom(signal))
             return;
         // If the removed object was selected, unselect it.
         const sel = objectSelectionObservable.peek();
@@ -382,15 +384,8 @@ const ClientObjectManager =
             objectEditObservable.set({kind: "remove", object: removed.params, own: false, throughDoor});
     },
     onSetObjectTransformSignalReceived: async (signal: SetObjectTransformSignal) => {
-        // Deferred handling only for non-physics updates (for performance).
-        if (signal.ignorePhysics)
-        {
-            if (!await App.whenInRoom(signal.roomID))
-                return;
-        }
-        // A physics update can overtake the add of a player who has just arrived, which waits on the room. The next
-        // update moves them.
-        else if (App.getCurrentRoom()?.objectById[signal.objectId] == undefined)
+        // A player's move too: one let go of while the room loads may be the last they make for a while.
+        if (!await whenObjectInRoom(signal))
             return;
         if (NpcGameObject.isDragged(signal.objectId))
             return;
@@ -398,8 +393,9 @@ const ClientObjectManager =
             ClientObjectManager.showObjectTransform(signal.objectId, signal.transform.pos, signal.transform.dir);
         else
         {
-            ClientObjectManager.setObjectTransform(signal.objectId, signal.transform,
-                signal.ignorePhysics, false);
+            // Unswept even where physics moves it: whoever plays it has done that, and a sweep here, straight from the
+            // last report, could leave it caught on a corner it went round.
+            ClientObjectManager.setObjectTransform(signal.objectId, signal.transform, true, false);
             if (signal.ignorePhysics)
                 announcePlacement(signal.objectId);
         }
@@ -414,7 +410,7 @@ const ClientObjectManager =
         }
     },
     onSetObjectMetadataSignalReceived: async (signal: SetObjectMetadataSignal) => {
-        if (!await App.whenInRoom(signal.roomID))
+        if (!await whenObjectInRoom(signal))
             return;
         if (!ClientObjectManager.setObjectMetadata(signal.objectId, signal.metadataKey, signal.metadataValue, false,
             signal.transform))
@@ -455,6 +451,13 @@ function getPlayerStartPos(room: Room): Vec3
     const player = Object.values(room.objectById).find(
         obj => obj.objectTypeIndex === playerTypeIndex && obj.sourceUserID == userID);
     return player?.transform.pos ?? {x: 0, y: 0, z: 0};
+}
+
+// Whether the user is in a signal's room (see App.whenInRoom) and it holds the signal's object. A room is sent as it
+// stands when its batch goes out, so what was queued before then may be of someone it no longer holds.
+async function whenObjectInRoom({roomID, objectId}: {roomID: string, objectId: string}): Promise<boolean>
+{
+    return await App.whenInRoom(roomID) && App.getCurrentRoom()!.objectById[objectId] != undefined;
 }
 
 // Someone else's placement, of one of the room's own objects: anything else moved outside physics is no edit.

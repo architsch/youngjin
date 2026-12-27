@@ -205,7 +205,8 @@ const HelperAgentUtil =
     // A line someone said, as SocketsServer dispatched it (see UserSignalDispatchUtil), for whichever helper and pet it
     // is for (see HelperBehaviorUtil.pickListener), each of which answers it, and whom they are talking with from then on;
     // or else for the helper it is for once they face one nearby (see hearLateLines), but for one said facing another
-    // player (see FacedPlayerUtil), which was for them. Whoever answers them later is told of it too (see SaidLinesUtil).
+    // player (see FacedPlayerUtil), which was for them. Whoever answers them later is told of it too (see SaidLinesUtil),
+    // and so is whoever answers a player they said it in front of (see noteForTalkers).
     // Only a player's own lines come here: what a helper says goes to its room directly (see send), so helpers never
     // hear one another, nor answer one another at the key's expense. A ghost isn't heard while it is one, since an
     // answer would show everyone it is there; nor is a fake player (see FakePlayerUtil), whose chatter nobody means.
@@ -221,7 +222,8 @@ const HelperAgentUtil =
             return;
         const now = Date.now();
         const {helper, pet} = findListener(userID, text);
-        const facedPlayerName = findFacedPlayer(userID)?.sourceUserName ?? "";
+        const faced = findFacedPlayer(userID);
+        const facedPlayerName = faced?.sourceUserName ?? "";
         const line = SaidLinesUtil.note(ctx, text, ServerRoomManager.currentRoomIDByUserID[userID], facedPlayerName, now);
         ctx.chatTalk = ChatTalkUtil.afterLine([helper, pet], now);
         if (pet != undefined)
@@ -231,6 +233,7 @@ const HelperAgentUtil =
         else if (pet == undefined && facedPlayerName.length == 0)
             state.unheardLines.set(userID, {ctx, line});
         SaidLinesCookieUtil.keep(ctx);
+        noteForTalkers(player, line, faced);
     },
     // A line someone said in a single-player room, whose helpers their browser plays: only noted, for whoever answers them
     // (see SaidLinesUtil).
@@ -247,6 +250,17 @@ const HelperAgentUtil =
         const ctx = ServerUserManager.getSocketUserContext(userID);
         if (ctx != undefined)
             ctx.chatTalk = ChatTalkUtil.afterAnswer(ctx.chatTalk, answererId, Date.now());
+    },
+    // What a helper or a pet answered someone, in the model's own words, is part of their talk from then on (see
+    // SaidLinesUtil). speaker: the answerer, by the key of its memory.
+    noteAnswerWords: (userID: string, speaker: {key: string, name: string, isPet: boolean}, text: string,
+        roomID: string): void =>
+    {
+        const ctx = ServerUserManager.getSocketUserContext(userID);
+        if (ctx == undefined)
+            return;
+        SaidLinesUtil.noteAnswer(ctx, speaker, text, roomID, Date.now());
+        SaidLinesCookieUtil.keep(ctx);
     },
     // A change in what someone is busy with, as their player shows (see SpeakerActivity): the helper and the pet a line
     // they are typing would be for stand still facing them meanwhile (see waitOnTypists), at once.
@@ -329,6 +343,8 @@ const HelperAgentUtil =
         if (reply == undefined)
             return {reply: "", task: undefined};
         ChatMemoryUtil.apply(memory, reply.edits, Date.now());
+        HelperAgentUtil.noteAnswerWords(userID, {key: identity.key, name: identity.name, isPet: false}, reply.speech,
+            ctx.singlePlayerMode);
         return {reply: reply.speech, task: reply.action};
     },
     // What one sent a room is to be told of its helpers besides, right after it (see catchUpOn): a user who comes into the
@@ -432,6 +448,27 @@ function findFacedPlayer(userID: string): AddObjectSignal | undefined
         : FacedPlayerUtil.find(room.objectById, player.objectId);
 }
 
+// A player's line is part of the talk of whoever they said it in front of, too: the player they faced, and every player
+// who faced them (see FacedPlayerUtil). Never a ghost's, whom nobody sees.
+function noteForTalkers(speaker: AddObjectSignal, line: SaidLine, faced: AddObjectSignal | undefined): void
+{
+    const memory = ServerRoomManager.roomRuntimeMemories[line.roomID] as RoomRuntimeMemory | undefined;
+    if (memory == undefined || AdminPrefsUtil.isGhost(speaker))
+        return;
+    for (const userID in memory.participantUserNameByID)
+    {
+        const ctx = ServerUserManager.getSocketUserContext(userID);
+        const player = ServerUserManager.getPlayerObject(userID);
+        if (ctx == undefined || player == undefined || player.objectId == speaker.objectId)
+            continue;
+        const facedThem = faced?.objectId == player.objectId;
+        if (!facedThem && FacedPlayerUtil.find(memory.room.objectById, player.objectId)?.objectId != speaker.objectId)
+            continue;
+        SaidLinesUtil.noteHeard(ctx, speaker.sourceUserName, line, facedThem);
+        SaidLinesCookieUtil.keep(ctx);
+    }
+}
+
 // Its room as its behavior asks of it: shown to the room, whose players are the people about, ghosts aside. One
 // unloaded since the last beat, which forgets its helpers, has no blocks or people left in it.
 function surroundingsOf(helper: HelperState): HelperSurroundings
@@ -460,6 +497,7 @@ function surroundingsOf(helper: HelperState): HelperSurroundings
         showAt: () => showAt(helper),
         showFacing: () => send(helper, "setObjectMetadataSignal", facingSignal(helper)),
         showSaying: () => {
+            send(helper, "setObjectMetadataSignal", spokenToSignal(helper));
             send(helper, "setObjectMetadataSignal", answerSignal(helper));
             send(helper, "setObjectMetadataSignal", speechSignal(helper, helper.saying));
         },
@@ -641,7 +679,10 @@ function catchUpOn(helper: HelperState): {signalType: string, signal: EncodableD
     if (helper.facing != HelperBehaviorUtil.getFacingPut(helper.homeQuarterTurns))
         signals.push({signalType: "setObjectMetadataSignal", signal: facingSignal(helper)});
     if (helper.saying.length > 0)
+    {
+        signals.push({signalType: "setObjectMetadataSignal", signal: spokenToSignal(helper)});
         signals.push({signalType: "setObjectMetadataSignal", signal: speechSignal(helper, helper.saying)});
+    }
     if (helper.thinking)
         signals.push({signalType: "setObjectMetadataSignal", signal: thinkingSignal(helper)});
     return signals;
@@ -760,6 +801,8 @@ async function answer(helper: HelperState, userID: string, pending: HelperPendin
         return;
     }
     ChatMemoryUtil.apply(memory, reply.edits, Date.now());
+    HelperAgentUtil.noteAnswerWords(userID, {key: identity.key, name: identity.name, isPet: false}, reply.speech,
+        helper.roomID);
     const action = reply.action;
     const task = (action == undefined) ? undefined : ChatSceneUtil.toTask(action.kind, action.index, action.remark, scene);
     // What it sets about comes after its answer (see HelperBehaviorUtil.startTask), and in place of walking up to them.
@@ -855,6 +898,15 @@ function facingSignal(helper: HelperState): SetObjectMetadataSignal
 function speechSignal(helper: HelperState, text: string): SetObjectMetadataSignal
 {
     return new SetObjectMetadataSignal(helper.roomID, helper.objectId, ObjectMetadataKeyEnumMap.SentMessage, text);
+}
+
+// Whom its words are for, by their players' objects.
+function spokenToSignal(helper: HelperState): SetObjectMetadataSignal
+{
+    const objectIds = helper.spokenTo.map(userID => ServerUserManager.getPlayerObject(userID)?.objectId)
+        .filter(objectId => objectId != undefined);
+    return new SetObjectMetadataSignal(helper.roomID, helper.objectId, ObjectMetadataKeyEnumMap.SpokenTo,
+        objectIds.join(","));
 }
 
 // Whose line its words answer, by their player's object; "" for nobody's.
