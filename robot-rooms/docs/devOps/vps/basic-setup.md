@@ -3,18 +3,27 @@
 > VPS Hosting Guide: [Networking & Security](networking-and-security.md) · [Deployment](deployment.md) · [Maintenance](maintenance.md)
 
 ## Important Notes
-- VPS IP: `222.239.251.208`, running Ubuntu 22.04 LTS with HTTPS.
+- **What must stay off this public repository is in `dev/private/`**, gitignored and on the maintainer's machine alone: the server's address, its provider, and the ways into it. Its `vps.md` says what these pages leave out. None of it goes in a committed file or a commit message.
+- In these pages' commands, which run in `robot-rooms/`, the server is `vps`, as `dev/private/ssh_config` names it. It runs Ubuntu 22.04 LTS with HTTPS.
 - If the browser cannot fetch bundles because of file permissions:
 ```
 chmod o+x /root /root/actions-runner /root/actions-runner/_work /root/actions-runner/_work/youngjin /root/actions-runner/_work/youngjin/youngjin /root/actions-runner/_work/youngjin/youngjin/robot-rooms /root/actions-runner/_work/youngjin/youngjin/robot-rooms/dist /root/actions-runner/_work/youngjin/youngjin/robot-rooms/dist/client
 ```
+
+### Making `dev/private` again
+On a new machine, from what the maintainer alone knows (the server's address, how to sign in to it, and its provider):
+1. `ssh_config`: a `Host vps` block with the address as its `HostName`, and `User root`.
+2. `sshd.conf`: a copy of the server's `/etc/ssh/sshd_config.d/99-hardening.conf`.
+3. `vps.md`: the address and the gateway (from the server's `/etc/network/interfaces`), the provider, where its panel keeps the firewall and the power switch, and the ways in.
+
+The machine itself must be let in first: its address in the [inbound rules](networking-and-security.md#inbound-rules-incoming-traffic-to-the-vps), and its public key in the server's `/root/.ssh/authorized_keys`.
 
 ## Initial VPS setup
 All commands run as root over SSH.
 
 ### 1. Connect
 ```
-ssh root@222.239.251.208
+ssh -F dev/private/ssh_config vps
 ```
 If this fails, check that your IP is allowed by the [inbound rules](networking-and-security.md#inbound-rules-incoming-traffic-to-the-vps).
 
@@ -24,17 +33,13 @@ apt update && apt upgrade -y
 ```
 
 ### 3. Secure SSH access
-Confirm your key is in `/root/.ssh/authorized_keys` first. Use a drop-in file, because sshd takes the **first** value it reads and drop-ins are read before the stock config:
+Confirm your key is in `/root/.ssh/authorized_keys` first. The settings are in `dev/private/sshd.conf`, sent as a drop-in file, because sshd takes the **first** value it reads and drop-ins are read before the stock config. From your machine:
 ```
-cat > /etc/ssh/sshd_config.d/99-hardening.conf <<EOF
-PasswordAuthentication no
-PermitRootLogin prohibit-password
-KbdInteractiveAuthentication no
-EOF
-sshd -t && systemctl reload ssh
-sshd -T | grep -iE '^(passwordauthentication|permitrootlogin|pubkeyauthentication)'
+scp -F dev/private/ssh_config dev/private/sshd.conf vps:/etc/ssh/sshd_config.d/99-hardening.conf
+ssh -F dev/private/ssh_config vps "sshd -t && systemctl reload ssh"
+node dev/scripts/vps/maintenance.js audit    # security.sshdDifferences must be empty
 ```
-Expect `no` / `without-password` / `yes`. Test a login from a second terminal before closing the first.
+Test a login from a second terminal, as `dev/private/vps.md` says, before closing the first.
 
 ### 4. Install fail2ban
 ```

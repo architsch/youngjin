@@ -1,6 +1,7 @@
 /**
  * What the server logs of how long people wait to get into a room (see ArrivalLogUtil), one line for each room they
- * come to, as serverMonitor.js reads it. The server's own sockets, on a loopback port, by a clock the test moves.
+ * come to, and of how far they get in the tutorial, as serverMonitor.js reads them. The server's own sockets, on a
+ * loopback port, by a clock the test moves.
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
 import http from "http";
@@ -31,8 +32,12 @@ import UserContext from "../../../src/server/sockets/types/userContext";
 import { GIT_COMMIT } from "../../../src/server/system/serverConstants";
 import ServerUserManager from "../../../src/server/user/serverUserManager";
 import UserSessionUtil from "../../../src/server/user/util/userSessionUtil";
+import UserSignalDispatchUtil from "../../../src/server/user/util/userSignalDispatchUtil";
+import EncodingUtil from "../../../src/shared/networking/util/encodingUtil";
 import ObjectTransform from "../../../src/shared/object/types/objectTransform";
-import { UNIT_VEC3 } from "../../../src/shared/system/sharedConstants";
+import { TUTORIAL_STEPS } from "../../../src/shared/singlePlayer/types/tutorialStep";
+import TutorialStepSignal from "../../../src/shared/singlePlayer/types/tutorialStepSignal";
+import { TUTORIAL_SINGLE_PLAYER_MODE, UNIT_VEC3 } from "../../../src/shared/system/sharedConstants";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 
 const HUB_ID = "hubAAAAAAAAAAAAAAAAA";
@@ -41,7 +46,6 @@ const COMPUTER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (
 
 // What every line says of whoever came, who are guests here, at a computer unless a test says otherwise.
 const ABOUT = {build: GIT_COMMIT, userType: UserTypeEnumMap.Guest, mobile: false};
-const PREFIX = "Arrival :: ";
 
 let server: http.Server;
 let base: string;
@@ -56,8 +60,10 @@ async function until(condition: () => boolean): Promise<void>
         await new Promise(resolve => setTimeout(resolve, 5));
 }
 
-const arrivals = (): object[] => vi.mocked(console.log).mock.calls.map(([line]) => String(line))
-    .filter(line => line.startsWith(PREFIX)).map(line => JSON.parse(line.slice(PREFIX.length)));
+const logged = (prefix: string): object[] => vi.mocked(console.log).mock.calls.map(([line]) => String(line))
+    .filter(line => line.startsWith(prefix)).map(line => JSON.parse(line.slice(prefix.length)));
+const arrivals = (): object[] => logged("Arrival :: ");
+const tutorials = (): object[] => logged("Tutorial :: ");
 
 async function makeGuest(singlePlayerMode: string = ""): Promise<string>
 {
@@ -83,6 +89,19 @@ function step(context: UserContext): void
     const {transform} = ServerUserManager.getPlayerObject(context.user.id)!;
     harness.updateObjectTransform({user: context.user, socketUserContext: context} as any,
         new ObjectTransform({...transform.pos, x: transform.pos.x + 0.1}, {...transform.dir}, {...UNIT_VEC3}));
+}
+
+// A new guest in the tutorial, whose page tells its first so many steps.
+async function enterTutorial(numSteps: number): Promise<UserContext>
+{
+    const context = await enter(await makeGuest(TUTORIAL_SINGLE_PLAYER_MODE));
+    for (let step = 0; step < numSteps; ++step)
+    {
+        const bufferState = EncodingUtil.startEncoding();
+        new TutorialStepSignal(step).encode(bufferState);
+        await UserSignalDispatchUtil.dispatch(context, "tutorialStepSignal", EncodingUtil.endEncoding(bufferState));
+    }
+    return context;
 }
 
 describe("the log of how long people wait to get into a room", () => {
@@ -156,5 +175,27 @@ describe("the log of how long people wait to get into a room", () => {
         await until(() => arrivals().length > 1);
 
         expect(arrivals()).toEqual([{...ABOUT, pageMs: 1000, joinMs: 0, leftMs: 5000}, {...ABOUT, leftMs: 6000}]);
+    });
+
+    it("tells how far they got in the tutorial, and how they left it", async () => {
+        const finisher = await enterTutorial(TUTORIAL_STEPS.length);
+        later(1000);
+        await ServerRoomManager.changeUserRoom(finisher, HUB_ID, false, false, false);
+        const skipper = await enterTutorial(1);
+        await UserSignalDispatchUtil.dispatch(skipper, "userInputSignal", new ArrayBuffer(0));
+        later(2000);
+        await ServerRoomManager.changeUserRoom(skipper, HUB_ID, false, false, false);
+        const leaver = await enterTutorial(0);
+        later(3000);
+        sockets[2].disconnect();
+        await until(() => tutorials().length > 2);
+
+        expect(tutorials()).toMatchObject([
+            {...ABOUT, userID: finisher.user.id, end: "finished", step: TUTORIAL_STEPS.at(-1),
+                stepNumber: TUTORIAL_STEPS.length, stayedMs: 1000},
+            {...ABOUT, userID: skipper.user.id, end: "skipped", step: TUTORIAL_STEPS[0], stepNumber: 1, stayedMs: 2000,
+                acted: true},
+            {...ABOUT, userID: leaver.user.id, end: "left", stepNumber: 0, stayedMs: 3000, acted: false},
+        ]);
     });
 });

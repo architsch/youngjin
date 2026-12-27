@@ -39,6 +39,8 @@ import IdleDepartureUtil from "./idleDepartureUtil";
 import FrameRateLogUtil from "./frameRateLogUtil";
 import FrameRateReportSignal from "../../../shared/user/types/frameRateReportSignal";
 import UserViewSignal from "../../../shared/user/types/userViewSignal";
+import ArrivalLogUtil from "./arrivalLogUtil";
+import TutorialStepSignal from "../../../shared/singlePlayer/types/tutorialStepSignal";
 import { SpeakerActivityEnumMap } from "../../../shared/object/types/speakerActivity";
 import { MAX_VIEW_DEGREES } from "../../../shared/object/util/npcFacingUtil";
 
@@ -71,6 +73,7 @@ const handlers: {[signalType: string]: (ctx: UserContext, bufferState: BufferSta
     },
     userInputSignal: (ctx) => {
         IdleDepartureUtil.noteAction(ctx);
+        ArrivalLogUtil.noteInput(ctx.user.id);
         return true;
     },
     // Not counted as the user doing anything: a page left open draws frames all the same.
@@ -80,6 +83,11 @@ const handlers: {[signalType: string]: (ctx: UserContext, bufferState: BufferSta
     // Nor this, which a page tells by itself as it arrives in a room.
     userViewSignal: (ctx, bufferState) => {
         ctx.viewDegrees = Math.min(MAX_VIEW_DEGREES, (UserViewSignal.decode(bufferState) as UserViewSignal).degrees);
+        return true;
+    },
+    // Nor this: some steps end by themselves, and what the user does there is their input (see userInputSignal).
+    tutorialStepSignal: (ctx, bufferState) => {
+        ArrivalLogUtil.noteTutorialStep(ctx.user.id, (TutorialStepSignal.decode(bufferState) as TutorialStepSignal).step);
         return true;
     },
     addVoxelBlockSignal: (ctx, bufferState) => {

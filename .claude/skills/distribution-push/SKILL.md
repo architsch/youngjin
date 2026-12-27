@@ -252,7 +252,8 @@ Both must answer `200`. Then the judgements that need actual looking:
   so and recommend holding the push — no venue fixes an empty-room first session. Then check it
   against what visitors actually did: the `direct` cohort in the step 7 report is the baseline, and
   its `tutorialDone` and `returned` rates say how the first minute and the first day are going
-  before any venue is spent on them.
+  before any venue is spent on them. `node dev/scripts/playtest/serverMonitor.js tutorial --app live`
+  says at which step of the tutorial the others stopped, on a computer and on a phone.
 - **Does the game run smoothly where arrivals land?** `node dev/scripts/playtest/serverMonitor.js frames
   --app live` sums up the pages whose frame rate stayed too low while playing (read it as the
   `vps-maintenance` skill's Step 4 says). Reports from several users in the main hub, or more of them in

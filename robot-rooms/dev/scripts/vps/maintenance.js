@@ -14,8 +14,8 @@ const { execFileSync } = require("child_process");
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
+const { ssh, PRIVATE_DIR } = require("./ssh");
 
-const SSH_TARGET = "root@222.239.251.208";
 const HEALTH_URLS = { live: "https://app.thingspool.net/health", staging: "https://staging.thingspool.net/health" };
 const REPO_ROOT = path.join(__dirname, "../../..");
 
@@ -30,7 +30,7 @@ const LIMITS = {
     upgradable: 20,           // a backlog this long means unattended-upgrades is not running
     aptIndexAgeHours: 48,
     restarts: 5,              // pm2 restart count since the process was started
-    authFailures: 500,        // failed SSH logins in 24h; some is constant background, a lot is not
+    authFailures: 20,         // failed SSH logins in 24h; the inbound rules should leave no more than typos
     memPercent: 85,
 };
 
@@ -79,8 +79,8 @@ function auditCommands(refresh)
         ["certs",     `certbot certificates 2>/dev/null | grep -E 'Certificate Name|Domains|Expiry Date' || echo NONE`],
         ["certTimer", `systemctl list-timers --all --no-pager 2>/dev/null | grep -i certbot || echo NONE`],
         ["fail2ban",  `fail2ban-client status 2>/dev/null | tr -d '\\t' || echo NONE`],
-        ["sshd",      `sshd -T 2>/dev/null | grep -E '^(permitrootlogin|passwordauthentication|pubkeyauthentication|permitemptypasswords|port) '`],
-        // Password auth is off, so probing shows as rejected usernames and SSH log volume.
+        ["sshd",      `sshd -T 2>/dev/null | grep -E '^(permitrootlogin|passwordauthentication|kbdinteractiveauthentication|pubkeyauthentication|permitemptypasswords|port) '`],
+        // Probing shows as failed passwords, rejected usernames and SSH log volume.
         ["authfail",  `journalctl -u ssh --since '24 hours ago' --no-pager 2>/dev/null | grep -ci 'Failed password\\|Invalid user' || echo 0`],
         ["authlines", `journalctl -u ssh --since '24 hours ago' --no-pager 2>/dev/null | wc -l`],
         ["ports",     `ss -tlnH 2>/dev/null | awk '{print $4}' | sort -u`],
@@ -91,15 +91,6 @@ function auditCommands(refresh)
                       `if [ -f "$f" ]; then md5sum "$f" | cut -d' ' -f1; else echo MISSING; fi; done`],
         ["mem",       `free -m | awk '/^Mem:/ {print $2, $3}'`],
     ].filter(([, cmd]) => cmd);
-}
-
-function ssh(command)
-{
-    // BatchMode fails fast without an agent key instead of prompting; LogLevel=ERROR keeps banners out of
-    // parsed sections.
-    return execFileSync("ssh",
-        ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "LogLevel=ERROR", SSH_TARGET, command],
-        { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 }
 
 function runSections(commands)
@@ -312,6 +303,19 @@ function parseNginxConfig(text)
     return state;
 }
 
+// Each setting of dev/private/sshd.conf that sshd does not run with (see docs/devOps/vps/basic-setup.md).
+function findSshdDifferences(effective)
+{
+    const localPath = path.join(PRIVATE_DIR, "sshd.conf");
+    if (!fs.existsSync(localPath))
+        return undefined;
+
+    const wanted = parseSshd(fs.readFileSync(localPath, "utf8").replace(/^\s*#.*$/gm, "").toLowerCase());
+    return Object.keys(wanted)
+        .filter((key) => effective[key] !== wanted[key])
+        .map((key) => `${key} is "${effective[key]}", not "${wanted[key]}"`);
+}
+
 // ─── Findings ───────────────────────────────────────────────────────────
 // Each finding names the problem, why it matters, and an action: a verb of this script or a section of
 // the maintenance doc, never an improvised command.
@@ -450,7 +454,7 @@ function buildFindings(state)
         {
             add("warn", "tls", `Certificate "${cert.name}" expires in ${cert.daysLeft} days.`,
                 "Certbot renews at 30 days remaining, so anything below that means renewal has already failed at least once — usually because port 80 is blocked or Nginx is down during the challenge.",
-                "ssh root@222.239.251.208 \"certbot renew --dry-run -v\" and read why it fails.");
+                "ssh -F dev/private/ssh_config vps \"certbot renew --dry-run -v\" and read why it fails.");
         }
     }
 
@@ -469,14 +473,23 @@ function buildFindings(state)
     }
 
     // ── Security ──
-    if (state.security.sshd.permitrootlogin && !/without-password|prohibit-password/.test(state.security.sshd.permitrootlogin))
+    // sshd is judged by its copy in dev/private, and only without one by the general rules below.
+    const { sshd, sshdDifferences } = state.security;
+    if (sshdDifferences && sshdDifferences.length > 0)
     {
-        add("warn", "security", `sshd PermitRootLogin is "${state.security.sshd.permitrootlogin}".`,
+        add("warn", "security", `sshd's settings do not match dev/private/sshd.conf: ${sshdDifferences.join("; ")}.`,
+            "They decide who can sign in to the server, and how.",
+            "docs/devOps/vps/basic-setup.md#3-secure-ssh-access");
+    }
+
+    if (!sshdDifferences && sshd.permitrootlogin && !/without-password|prohibit-password/.test(sshd.permitrootlogin))
+    {
+        add("warn", "security", `sshd PermitRootLogin is "${sshd.permitrootlogin}".`,
             "Deployment relies on root over SSH, so root login stays enabled — but it must be key-only.",
             "docs/devOps/vps/basic-setup.md#3-secure-ssh-access");
     }
 
-    if (state.security.sshd.passwordauthentication === "yes")
+    if (!sshdDifferences && sshd.passwordauthentication === "yes")
     {
         add("critical", "security", "sshd accepts password authentication.",
             "This machine is exposed to the public internet and is continuously probed; passwords are what those probes are for.",
@@ -492,9 +505,9 @@ function buildFindings(state)
 
     if (state.security.authFailures24h > LIMITS.authFailures)
     {
-        add("info", "security", `${state.security.authFailures24h} failed SSH logins in the last 24h.`,
-            "A constant background of scanner traffic is normal on a public IP; a sharp change in it is not.",
-            "Compare against the previous run. Confirm fail2ban is banning by checking its jail counts.");
+        add("warn", "security", `${state.security.authFailures24h} failed SSH logins in the last 24h.`,
+            "The inbound rules let only known addresses reach port 22, so this many suggest that it is open to strangers.",
+            "docs/devOps/vps/networking-and-security.md#inbound-rules-incoming-traffic-to-the-vps");
     }
 
     // ── Runtime ──
@@ -636,7 +649,6 @@ function audit(options)
     if (rcPackages.length > 0) { detail.push(`${rcPackages.length} packages in rc state`); }
 
     const state = {
-        target: SSH_TARGET,
         checkedAt: new Date().toISOString(),
         refreshedIndex: !!options.refresh,
         os: {
@@ -663,6 +675,7 @@ function audit(options)
         certTimer: sections.certTimer === "NONE" ? "NONE" : sections.certTimer.trim(),
         security: {
             sshd: parseSshd(sections.sshd),
+            sshdDifferences: findSshdDifferences(parseSshd(sections.sshd)),
             fail2ban: parseFail2ban(sections.fail2ban),
             authFailures24h: parseInt(sections.authfail, 10) || 0,
             sshLogLines24h: parseInt(sections.authlines, 10) || 0,
@@ -723,7 +736,6 @@ function reclaim(apply)
         : before;
 
     return {
-        target: SSH_TARGET,
         mode: apply ? "apply" : "dry-run",
         steps: steps.map((s) => ({ name: s.name, why: s.why, output: results[s.name] })),
         diskBefore: before.disk.trim(),
@@ -748,7 +760,6 @@ function upgrade(apply)
             ["held", `apt-get -s full-upgrade 2>/dev/null | grep -E '^Inst.*linux-image' || echo "no kernel pending"`],
         ]);
         return {
-            target: SSH_TARGET,
             mode: "dry-run",
             willInstall: out.plan.split("\n").filter((l) => l.startsWith("Inst")),
             willRemove: out.plan.split("\n").filter((l) => l.startsWith("Remv")),
@@ -768,7 +779,6 @@ function upgrade(apply)
     ]);
 
     return {
-        target: SSH_TARGET,
         mode: "apply",
         upgrade: out.upgrade,
         autoremove: out.autoremove,
@@ -820,6 +830,6 @@ try
 }
 catch (e)
 {
-    console.error(JSON.stringify({ error: e.message, target: SSH_TARGET }, null, 2));
+    console.error(JSON.stringify({ error: e.message }, null, 2));
     process.exit(3);
 }

@@ -54,7 +54,7 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `page-account.test.ts` | which requests for the game's page make an account (see [analytics.md](../../devOps/analytics.md)), over the real routes |
 | `game-page-search.test.ts` | what the game's page tells search engines the game is, over the real routes |
 | `client-scripts.test.ts` | the client's scripts on the site's CDN (see [deployment.md](../../devOps/vps/deployment.md#client-scripts-on-the-cdn)): what publishing adds, and where the page loads them from |
-| `arrival-log.test.ts` | what the server logs of how long people wait to get into a room, over the real sockets |
+| `arrival-log.test.ts` | what the server logs of how long people wait to get into a room, and of how far they get in the tutorial, over the real sockets |
 | `frame-rate-log.test.ts` | what the server logs of a page's low frame rate report, over the real sockets |
 | `dropped-connection.test.ts` | a browser's connection dropped unasked, over the real sockets: its player kept, shown away, taken up again or let go; what the user said lately, kept by the browser for its next page |
 | `idle-departure.test.ts` | a player idle for a long while sent out by the server's sweep (see [user_state_management.md](../../networking/user_state_management.md#server-upkeep)), over the real sockets |

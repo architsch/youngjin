@@ -10,9 +10,8 @@
 // staging share it), and a browser names only the engine's site, never the words searched. The site's
 // own pages (thingspool.net) are served elsewhere and are not in it.
 
-const { execFileSync } = require("child_process");
+const { ssh } = require("../vps/ssh");
 
-const SSH_TARGET = "root@222.239.251.208";
 const ACCESS_LOGS = "/var/log/nginx/access.log*";
 
 // A host's label as it appears in a referer, and the name it is counted under.
@@ -34,14 +33,6 @@ const SIGN_IN_HOST = /^accounts\./;
 const BOT_AGENT = /bot|crawl|spider|slurp|inspectiontool|headless|lighthouse|python|curl|wget/i;
 const MONTHS = { Jan: "01", Feb: "02", Mar: "03", Apr: "04", May: "05", Jun: "06",
     Jul: "07", Aug: "08", Sep: "09", Oct: "10", Nov: "11", Dec: "12" };
-
-function ssh(command)
-{
-    // BatchMode fails fast without an agent key instead of prompting.
-    return execFileSync("ssh",
-        ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "LogLevel=ERROR", SSH_TARGET, command],
-        { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
-}
 
 function engineOf(host)
 {
@@ -140,6 +131,6 @@ try
 }
 catch (e)
 {
-    console.error(JSON.stringify({ error: e.message, target: SSH_TARGET }, null, 2));
+    console.error(JSON.stringify({ error: e.message }, null, 2));
     process.exit(1);
 }

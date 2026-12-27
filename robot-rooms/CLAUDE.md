@@ -71,6 +71,7 @@ A folder gets one line here, saying what it holds. Its modules are named in the 
 - **`/clawhub`** - The agents' manual as published on ClawHub (MIT-0): `../public/RobotRooms/skill.md` but for its license, which a test checks
 - **`/plugin`** - The plugin package for agents' hosts (a Claude plugin and an Agent Plugins package in one folder): its manifests and README, which `dev/scripts/plugin/buildPlugin.js` puts together with the manual as its skill
 - **`/assets`** - Full-resolution samples the image map editor keeps to remake pictures (what canvases and props show) at another size, the images of disabled entries, and the index of its source library, whose photos are gitignored (third-party photos; never shipped)
+- **`/private`** - What this public repository must never say of the server (its address, its provider, the ways into it): gitignored, on the maintainer's machine alone, and read by the scripts that reach the server (see `docs/devOps/vps/basic-setup.md`)
 
 ### `/docs` - Documents Explaining Technical Details
 - One short page for each subsystem, all indexed in `README.md`: read the page of a subsystem before working on it.

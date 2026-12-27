@@ -198,7 +198,7 @@ const ServerRoomManager =
             const mem = buildSinglePlayerRoomRuntimeMemory(roomID);
             socketUserContext.addPendingSignalToUser("roomChangedSignal",
                 new RoomChangedSignal(mem));
-            ArrivalLogUtil.noteRoom(user.id, true);
+            ArrivalLogUtil.noteRoom(user.id, roomID);
             return {type: "success", newRoomID: roomID};
         }
 
@@ -261,7 +261,7 @@ const ServerRoomManager =
         // the room context.
         const roomChangedSignal = new RoomChangedSignal(joinedRoomRuntimeMemory);
         socketUserContext.addPendingSignalToUser("roomChangedSignal", roomChangedSignal);
-        ArrivalLogUtil.noteRoom(user.id, false);
+        ArrivalLogUtil.noteRoom(user.id);
         tellWhatIsUnderWay(roomID, user.id);
         HomeRentServerUtil.showPaidRents(socketUserContext, joinedRoomRuntimeMemory.room);
         void ServerInventoryManager.giveWelcomeReward(socketUserContext);

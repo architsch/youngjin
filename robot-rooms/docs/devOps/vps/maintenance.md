@@ -81,7 +81,7 @@ apt-get -y -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef
 pm2 save && systemctl is-enabled pm2-root   # PM2 resurrects only the saved list
 ls /boot/vmlinuz-* && dpkg --audit          # fallback kernel present, nothing half-installed
 ```
-cafe24's panel (나의서비스관리 → 서버원격 관리) is only a power switch: no console reaches the boot menu. So the new kernel boots once, and the old one stays the default (entry ids from `grep menuentry /boot/grub/grub.cfg`):
+The provider's panel is only a power switch: no console reaches the boot menu. So the new kernel boots once, and the old one stays the default (entry ids from `grep menuentry /boot/grub/grub.cfg`):
 ```
 sed -i 's/^GRUB_DEFAULT=0$/GRUB_DEFAULT=saved/' /etc/default/grub && update-grub
 grub-set-default 'gnulinux-advanced-<uuid>>gnulinux-<old>-generic-advanced-<uuid>'
@@ -90,7 +90,7 @@ grub-editenv list                           # saved_entry = old, next_entry = ne
 systemctl reboot
 ```
 - The reboot takes live and staging down together, so it waits for a moment when nobody is connected: `ss -Htn state established "( sport = :3000 )"` (`:3001` for staging) counts browsers, while AI agents hold no socket. If none comes, [close the game](#closing-the-game-while-you-work) on both first: the pages left waiting still count there, but lose nothing by the reboot.
-- If the new kernel doesn't come back, 강제종료 and then 시작 in that panel boot the old one.
+- If the new kernel doesn't come back, a forced power-off and then a start in that panel boot the old one.
 
 After the reboot:
 ```
@@ -110,12 +110,12 @@ Free security updates end for 22.04 on 2027-05-31, and for 24.04 on 2029-05-31. 
 
 1. **Patch fully, then back up what the repository doesn't hold.** The upgrader refuses while updates are pending, kernels included: apply those first, as in [Applying a kernel update](#applying-a-kernel-update). The archive holds private keys, so keep it out of the repository.
 ```
-ssh root@222.239.251.208 'tar czf - /etc /var/spool/cron /root/service-account-key.json /root/.pm2/dump.pm2 /root/.pm2/module_conf.json /root/actions-runner/.runner /root/actions-runner/.credentials /root/actions-runner/.credentials_rsaparams /root/actions-runner/.env /root/actions-runner/.path' > ~/vps-backup-$(date +%F).tgz
+ssh -F dev/private/ssh_config vps 'tar czf - /etc /var/spool/cron /root/service-account-key.json /root/.pm2/dump.pm2 /root/.pm2/module_conf.json /root/actions-runner/.runner /root/actions-runner/.credentials /root/actions-runner/.credentials_rsaparams /root/actions-runner/.env /root/actions-runner/.path' > ~/vps-backup-$(date +%F).tgz
 ```
 2. **Safety nets**, removed in step 5:
-   - A rescue unit. Two minutes after boot, if there is no default route, it brings the card up with plain `ip`, whatever its name; if nothing listens on port 22, it starts a spare sshd.
+   - A rescue unit. Two minutes after boot, if there is no default route, it brings the card up with plain `ip`, whatever its name; if nothing listens on port 22, it starts a spare sshd. Fill in its address and gateway from `/etc/network/interfaces`.
    - Keeping our configs: a package's new default lands beside ours as `.dpkg-dist`.
-   - cafe24's firewall (방화벽관리) must let port 1022 through, where the upgrader runs a spare sshd while it works.
+   - The provider's firewall must let port 1022 through, where the upgrader runs a spare sshd while it works.
 ```
 cat > /usr/local/sbin/upgrade-rescue.sh <<'EOF'
 #!/bin/sh
@@ -123,8 +123,8 @@ sleep 120
 if ! ip route | grep -q '^default'; then
   IF=$(ls /sys/class/net | grep -v '^lo$' | head -1)
   ip link set "$IF" up
-  ip addr add 222.239.251.208/24 dev "$IF"          # as in /etc/network/interfaces
-  ip route add default via 222.239.251.1 onlink
+  ip addr add <address>/<prefix length> dev "$IF"
+  ip route add default via <gateway> onlink
 fi
 ss -Htln '( sport = :22 )' | grep -q . || { mkdir -p /run/sshd; /usr/sbin/sshd; }
 EOF
@@ -154,7 +154,7 @@ systemctl disable upgrade-rescue.service
 rm /etc/systemd/system/upgrade-rescue.service /usr/local/sbin/upgrade-rescue.sh /etc/apt/apt.conf.d/99-release-upgrade
 ```
    Then `node dev/scripts/vps/maintenance.js audit --refresh` from the repository, and a push, which confirms the runner deploys.
-- **No SSH after the reboot:** give the rescue unit three minutes, then 강제종료 and 시작 in the panel, which boots the old kernel. If that fails too, cafe24's support or an OS reinstall (OS재설치) is left, rebuilt with [basic-setup.md](basic-setup.md) and the backup.
+- **No SSH after the reboot:** give the rescue unit three minutes, then force the power off and start it again in the provider's panel, which boots the old kernel. If that fails too, the provider's support or an OS reinstall is left, rebuilt with [basic-setup.md](basic-setup.md) and the backup.
 
 ## Reclaiming disk space
 Log limits from [basic-setup.md](basic-setup.md#10-bound-the-logs) do not clear an existing backlog.
@@ -170,7 +170,7 @@ dpkg -l | awk '/^rc/ {print $2}' | xargs -r dpkg --purge  # leftover configs of 
 
 ## How to clean up unused Linux kernels
 A fallback for when automatic kernel cleanup was never enabled, or `/boot` is full and dpkg is broken.
-1. `ssh root@222.239.251.208`
+1. `ssh -F dev/private/ssh_config vps`
 2. `uname -r`. **Never remove the running kernel.**
 3. `dpkg --list | grep linux-image`
 4. Purge the other kernels marked `ii` or `iF`: `sudo apt purge <kernels...>`. If dependencies fail, use `sudo dpkg --purge --force-depends <kernels and their modules...>`.

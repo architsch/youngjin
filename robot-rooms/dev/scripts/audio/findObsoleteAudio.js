@@ -11,11 +11,10 @@
 
 const fs = require("fs");
 const path = require("path");
-const { execFileSync } = require("child_process");
+const { ssh } = require("../vps/ssh");
 
 const AUDIO_DIR = path.join(__dirname, "../../../../public/app/assets/audio");
 const MAP_FILE = path.join(__dirname, "../../../src/client/audio/maps/audioBundleMap.ts");
-const SSH_TARGET = "root@222.239.251.208";
 // Where Nginx serves the client from (see dev/config/nginx_default.txt).
 const SERVER_CLIENT_DIR = "/root/actions-runner/_work/youngjin/youngjin/robot-rooms/dist/client";
 const SERVER_COPIES = {
@@ -72,9 +71,7 @@ function readServerCopies()
 {
     const command = `cd ${SERVER_CLIENT_DIR} && for f in ${Object.keys(SERVER_COPIES).join(" ")}; do `
         + `[ -f "$f" ] && grep -o -E '${REMOTE_AUDIO_PATTERN}' "$f" | sort -u | sed "s|^|$f |"; done; true`;
-    // BatchMode fails at once without a key the agent holds, instead of prompting for one.
-    const output = execFileSync("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "LogLevel=ERROR",
-        SSH_TARGET, command], {encoding: "utf8", timeout: SSH_TIMEOUT_MS});
+    const output = ssh(command, {timeout: SSH_TIMEOUT_MS});
     const copies = new Map(Object.keys(SERVER_COPIES).map(copy => [copy, []]));
     for (const line of output.split("\n"))
     {

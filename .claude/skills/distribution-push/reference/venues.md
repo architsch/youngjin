@@ -1450,16 +1450,25 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
     he pressed Send: a person had better type that form, with fewer links. Emailed to `admin@` at its domain instead, a
     guess from the form's error, which breaks off there. Kit at `temp/distribution/gameslikefinder/`. **Fit: medium-high.** **Verified:** 2026-12-26.
   - **IndieDB and ModDB** (one account for both; "3 million+" viewers a month by its own claim): **the largest reach
-    among them, and it waits on an account of his.** Found under the sandbox phrase by one voxel game's page, and by
-    searching comparable games (Voxlands, Duskmere). A developer adds the game himself (`/games/add`, members only).
+    among them; live on both since 2026-12-27 (its record).** Found under the sandbox phrase
+    by one voxel game's page, and by searching comparable games (Voxlands, Duskmere). A developer adds the game himself
+    (`/games/add`, members only).
     Registering takes an email, a username, a password, a birthday, the terms and a reCAPTCHA, or a sign-in with
     Facebook, X, Google or Steam. **For search:** a page a game, indexable, titled "<name> <platforms> game - IndieDB",
     its description the summary, its homepage link followed; Web is one of its platforms, and news and pictures can be
-    added to it later, so it is **repeatable**. A small voxel game's page had 1,358 visits in about two months. What
-    images it wants can't be read without the account. A plain fetch gets a 403: read it in his Chrome. He signed in with
-    Facebook that day; it then asks for an email, its terms and "Create my account". He approved the kit's text that day,
-    to be sent once the account and the pictures exist, any change the form forces shown to him first. Kit at
-    `temp/distribution/indiedb/`. **Verified:** 2026-12-26.
+    added to it later, so it is **repeatable**. A small voxel game's page had 1,358 visits in about two months. A plain
+    fetch gets a 403: read it in his Chrome, where he has an account since that day (`legorace`). **The form itself says**
+    that it is "extremely selective when it comes to AI generated, web and mobile games, the majority do not get
+    approved", yet the game was up the moment "Go Live" was pressed, and its mail that it is authorised came two minutes
+    later. It requires an icon (64x64 or larger, 1 MB), a logo (1024x768 or larger, 8 MB), a release date, a genre (no
+    Sandbox: Virtual Life is the nearest), a theme, players, an engine, a developer and publisher ("no development group"
+    will do), a name (80), a summary (50 to 1,000 characters, no links) and platforms; a header (950x150), a boxshot
+    (480x660), a homepage (150), tags and a description are optional. **Tags:** 20 at most, of letters, numbers, spaces
+    and dashes (so no `three.js`), which it says only when it refuses them. **Saving the form makes a draft, not a
+    listing:** its page then asks for **five images** (JPEG, PNG or GIF, 8 MB each, sent together under one title of 80
+    characters) before "Go Live" opens; a video, a demo, an article and an X feed are recommended only. Its terms name no
+    rule on AI-written text or automated use, and take a non-exclusive licence to what is posted.
+    Kit at `temp/distribution/indiedb/`. **Verified:** 2026-12-27.
   - **Post My Game** (postmygame.com; 56 games; it has a page, an API and an MCP server for agents): his email confirmed
     within 24 hours, and proof that the page is his (a file, a DNS record, a meta tag or a mail from the domain); 47
     waiting, three a day; links `nofollow ugc`; a picture of 600x300 or more. Not worked: much work for little reach.
@@ -1822,8 +1831,8 @@ did its name with its maker's. Who was found, each a lead read only in the resul
 Surveyed on 2026-12-26, by the assistant alone: the leads of 12-19 read on their own pages, the phrases searched again
 with one more ("multiplayer browser games to play with friends"), and comparable games' names searched for where they
 are listed. Three venues take the game on his yes: Three.js Cases, Fix Gaming Channel (both emails) and Browser Games
-Directory (a form). Games Finder's form refused his message as spam, and it was emailed instead. IndieDB waits on an
-account of his, in a tab opened for him. So searching the phrases, and the names of games like this one, finds more
+Directory (a form). Games Finder's form refused his message as spam, and it was emailed instead. IndieDB took
+the game a day later, once he had the pictures. So searching the phrases, and the names of games like this one, finds more
 than searching for "game directories" did. The listings already made gave as much to do: a pull request that waited
 because nobody had been told, a box on Foundplay switched on, and two weeks of review at Claude's directory. Of 4,266
 `direct` arrivals in 30 days, 9 came back on a later day.

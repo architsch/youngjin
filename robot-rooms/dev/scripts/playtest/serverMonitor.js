@@ -7,6 +7,7 @@
 //   node dev/scripts/playtest/serverMonitor.js baseline  [--app staging|live]
 //   node dev/scripts/playtest/serverMonitor.js diff      [--app staging|live]
 //   node dev/scripts/playtest/serverMonitor.js arrivals  [--app staging|live]
+//   node dev/scripts/playtest/serverMonitor.js tutorial  [--app staging|live] [--since YYYY-MM-DD]
 //   node dev/scripts/playtest/serverMonitor.js drops     [--app staging|live]
 //   node dev/scripts/playtest/serverMonitor.js frames    [--app staging|live]
 //   node dev/scripts/playtest/serverMonitor.js metrics
@@ -16,8 +17,8 @@
 const { execFileSync } = require("child_process");
 const fs = require("fs");
 const path = require("path");
+const { ssh } = require("../vps/ssh");
 
-const SSH_TARGET = "root@222.239.251.208";
 const LOG_DIR = "/root/.pm2/logs";
 const STATE_DIR = path.join(__dirname, "../../../temp/playtest");
 const HEALTH_URL = { staging: "https://staging.thingspool.net/health", live: "https://app.thingspool.net/health" };
@@ -37,15 +38,6 @@ function growingLogGlob(app, stream)
 
 // An unmatched glob stays literal in the shell, so loops skip non-files.
 const SKIP_UNMATCHED = `[ -f "$f" ] || continue;`;
-
-function ssh(command)
-{
-    // BatchMode fails fast without an agent key instead of prompting; LogLevel=ERROR keeps banners out of
-    // the output.
-    return execFileSync("ssh",
-        ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "LogLevel=ERROR", SSH_TARGET, command],
-        { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
-}
 
 // ─── Classification ─────────────────────────────────────────────────────
 // Background noise this server produces regardless of playtests. Explicit (and counted in the output) so
@@ -249,6 +241,54 @@ function arrivals(app)
     return { app, arrivals: entries.length, waits };
 }
 
+// How far people got in the tutorial, in the out logs still kept (see ArrivalLogUtil), by device: how many finished it,
+// skipped the rest or left the game, and, for each step somebody stopped at, how many had come to it, how many left or
+// skipped there, how many of those never gave the page any input, and how long they had been at it (the median). Each
+// person counts once, at the furthest step they came to, however many connections it took them. With `since` (a date,
+// UTC), only what was logged from then on.
+function tutorial(app, since)
+{
+    const entries = ssh(`zcat -f ${retainedLogGlob(app, "out")} 2>/dev/null | grep -a '^Tutorial :: ' || true`)
+        .split("\n").filter(line => line.endsWith("}")) // Rotation may cut one short.
+        .map(line => JSON.parse(line.slice("Tutorial :: ".length)))
+        .filter(entry => entry.userType !== ADMIN_USER_TYPE && entry.at >= since)
+        .sort((a, b) => a.at.localeCompare(b.at));
+
+    const personByID = {};
+    for (const entry of entries)
+    {
+        const before = personByID[entry.userID];
+        const furthest = (before === undefined || entry.stepNumber >= before.stepNumber) ? entry : before;
+        // One who has finished it may be playing it again.
+        personByID[entry.userID] = { ...furthest, end: (before?.end === "finished") ? before.end : entry.end,
+            acted: entry.acted || before?.acted === true };
+    }
+    const people = Object.values(personByID);
+
+    const count = (some, end) => some.filter(person => person.end === end).length;
+    const sumUp = group => {
+        const steps = {};
+        for (const stepNumber of [...new Set(group.map(person => person.stepNumber))].sort((a, b) => a - b))
+        {
+            const stopped = group.filter(person => person.stepNumber === stepNumber);
+            const stays = stopped.map(person => person.stayedMs).sort((a, b) => a - b);
+            steps[`${stepNumber} ${stopped[0].step ?? "(loading)"}`] = {
+                came: group.filter(person => person.stepNumber >= stepNumber).length,
+                left: count(stopped, "left"), skipped: count(stopped, "skipped"),
+                untouched: stopped.filter(person => !person.acted).length,
+                medianStayMs: stays[Math.floor((stays.length - 1) / 2)],
+            };
+        }
+        return { people: group.length, finished: count(group, "finished"), skipped: count(group, "skipped"),
+            left: count(group, "left"), steps };
+    };
+    const builds = {};
+    for (const { build } of people)
+        builds[build] = (builds[build] ?? 0) + 1;
+    return { app, people: people.length, builds, desktop: sumUp(people.filter(person => !person.mobile)),
+        mobile: sumUp(people.filter(person => person.mobile)) };
+}
+
 // How pages' connections dropped, in the out logs still kept (see DropLogUtil): by build and device, how many pages came
 // back, how many of them took their player up again and how many were in a single-player mode (which a page goes on with
 // by itself), the reasons the page and the server gave, the close codes, how many were hidden or offline as they
@@ -429,12 +469,13 @@ function main()
         case "baseline": output = baseline(app); break;
         case "diff":     output = diff(app); break;
         case "arrivals": output = arrivals(app); break;
+        case "tutorial": output = tutorial(app, flag("since", "")); break;
         case "drops":    output = drops(app); break;
         case "frames":   output = frames(app); break;
         case "metrics":  output = metrics(); break;
         default:
             console.error(`Unknown command: ${command || "(none)"}\n` +
-                `Commands: history | baseline | diff | arrivals | drops | frames | metrics`);
+                `Commands: history | baseline | diff | arrivals | tutorial | drops | frames | metrics`);
             process.exit(2);
     }
 

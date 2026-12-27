@@ -23,6 +23,7 @@ import UserInputSignal from "../../user/types/userInputSignal";
 import FrameRateReportSignal from "../../user/types/frameRateReportSignal";
 import UserViewSignal from "../../user/types/userViewSignal";
 import SetCookieSignal from "../../user/types/setCookieSignal";
+import TutorialStepSignal from "../../singlePlayer/types/tutorialStepSignal";
 import { LOW_FRAME_RATE_REPORT_INTERVAL_MS } from "../../system/sharedConstants";
 import RequestRoomChangeSignal from "../../room/types/requestRoomChangeSignal";
 import RoomChangedSignal from "../../room/types/roomChangedSignal";
@@ -250,6 +251,12 @@ const signalTypeConfigPairs: [number, SignalTypeConfig][] = [
         signalType: "resurrectPetResultSignal",
         minClientToServerSendInterval: 0, // not used because the client never sends this signal to the server.
         decode: (bufferState: BufferState) => ResurrectPetResultSignal.decode(bufferState),
+    }],
+    [36, { // Unidirectional (client -> server)
+        // Client tells the server each step of the tutorial as it begins, to be logged (see ArrivalLogUtil).
+        signalType: "tutorialStepSignal",
+        minClientToServerSendInterval: 0, // never throttled: a dropped one would leave the log a step short.
+        decode: (bufferState: BufferState) => TutorialStepSignal.decode(bufferState),
     }],
 ];
 

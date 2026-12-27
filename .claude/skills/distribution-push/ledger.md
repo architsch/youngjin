@@ -89,6 +89,7 @@ for search, and the listings that could take it were changed or asked to (see
 | 2026-12-16 | [GameHub (IgnLab)](ledger/gamehub.md) | `gamehub` | listed | 12-26: the pitch stands, with the older tags and description; 12 arrivals, none past arriving |
 | 2026-12-18 | [GameDevDB](ledger/gamedevdb.md) | `gamedevdb` | listed | 12-26: live with the new description; no arrival yet |
 | 2026-12-18 | [Awesome Useless Websites](ledger/awesome-useless.md) | `awesome-useless` | listed | 12-26: the line stands |
+| 2026-12-27 | [IndieDB and ModDB](ledger/indiedb.md) | `indiedb` | listed | 12-27: live on both sites at his yes, and authorised by its mail two minutes later |
 
 ## Closed: not checked
 

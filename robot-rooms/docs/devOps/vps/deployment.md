@@ -29,7 +29,7 @@ devDependencies.
   its deploy, and on live at its next start, a promotion's or any other's, with whatever build live then
   runs: a template counts only on what both builds pass it.
 ```
-ssh root@222.239.251.208
+ssh -F dev/private/ssh_config vps
 mkdir -p /root/actions-runner && cd /root/actions-runner
 # use the latest version from https://github.com/actions/runner/releases
 curl -o actions-runner-linux-x64.tar.gz -L https://github.com/actions/runner/releases/download/v<VERSION>/actions-runner-linux-x64-<VERSION>.tar.gz

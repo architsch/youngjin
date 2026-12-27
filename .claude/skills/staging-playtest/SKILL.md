@@ -337,11 +337,10 @@ speaks MCP: drive agents with the manual's curl commands, or a scratch script on
 by design; that is not a fault. Nginx allows an
 address about five requests a second, and the endpoint 300 a minute, so one machine is a few
 agents at most. A crowd is driven through an SSH tunnel to the app's own port instead
-(`ssh -N -L 13001:127.0.0.1:3001 root@<VPS>`), each seeded agent sending an `X-Forwarded-For` of
-its own, which the app takes from whatever proxies it (`trust proxy` is one hop): Nginx appends the
-real address, and the tunnel passes the agent's own. Only the provider's firewall keeps the app's port
-private. Ramp it, and stop
-before the limits that take the server down rather than slow it:
+(`ssh -F dev/private/ssh_config -N -L 13001:127.0.0.1:3001 vps`), each seeded agent sending an
+`X-Forwarded-For` of its own, which the app takes from whatever proxies it (`trust proxy` is one hop):
+Nginx appends the real address, and the tunnel passes the agent's own. Ramp it, and stop before the
+limits that take the server down rather than slow it:
 
 - PM2 restarts the process past `max_memory_restart` (`ecosystem.config.js`). `pm2 jlist` gives
   its memory, and the heap's under `axm_monitor`.

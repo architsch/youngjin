@@ -1,6 +1,8 @@
 import RequestRoomChangeSignal from "../../shared/room/types/requestRoomChangeSignal";
+import { TUTORIAL_STEPS, TutorialStep } from "../../shared/singlePlayer/types/tutorialStep";
+import TutorialStepSignal from "../../shared/singlePlayer/types/tutorialStepSignal";
 import UserCommandSignal from "../../shared/user/types/userCommandSignal";
-import { ROOM_EDITOR_SINGLE_PLAYER_MODE } from "../../shared/system/sharedConstants";
+import { ROOM_EDITOR_SINGLE_PLAYER_MODE, TUTORIAL_SINGLE_PLAYER_MODE } from "../../shared/system/sharedConstants";
 import App from "../app";
 import SocketsClient from "../networking/client/socketsClient";
 import { singlePlayerObservable } from "../system/clientObservables";
@@ -137,6 +139,10 @@ singlePlayerObservable.addListener("singlePlayer", (v: {mode: string, step: stri
 
     if (v.step != "") // If the new step exists, start it.
     {
+        // The server, which sees nothing of a single-player room, logs how far people get (see ArrivalLogUtil).
+        if (v.mode == TUTORIAL_SINGLE_PLAYER_MODE)
+            SocketsClient.emitTutorialStepSignal(new TutorialStepSignal(TUTORIAL_STEPS.indexOf(v.step as TutorialStep)));
+
         // Start new step
         const stepObj = stepByName[v.step];
         if (stepObj.startDelay > 0)

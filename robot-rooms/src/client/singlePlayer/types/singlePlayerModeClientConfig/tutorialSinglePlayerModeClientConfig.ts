@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { ObjectMetadataKeyEnumMap } from "../../../../shared/object/types/objectMetadataKey";
+import { TutorialStep } from "../../../../shared/singlePlayer/types/tutorialStep";
 import { COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, NEAR_EPSILON, NUM_VOXEL_COLS,
     NUM_VOXEL_ROWS, VOXEL_CELL_SIZE } from "../../../../shared/system/sharedConstants";
 import { FeatureFlag } from "../../../../shared/system/types/featureFlag";
@@ -78,7 +79,7 @@ const TutorialSinglePlayerModeClientConfig: SinglePlayerModeClientConfig =
         if (cachedSteps)
             return cachedSteps;
 
-        const steps: {[stepName: string]: SinglePlayerStep} = {
+        const steps: Record<TutorialStep, SinglePlayerStep> = {
             "initial": { // Drag to move
                 startDelay: 0,
                 actionsOnStart: [

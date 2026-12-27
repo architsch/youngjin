@@ -5,11 +5,11 @@ description: Audit and maintain the VPS that hosts the live and staging servers 
 
 # VPS Maintenance
 
-One machine at `222.239.251.208` runs **both** the live server and the staging server, plus Nginx
-and the self-hosted GitHub Actions runner. That is the single most important fact about this
-skill: there is no maintenance window here that does not touch production. Anything that restarts
-a service, changes an installed package, or boots the machine takes `app.thingspool.net` down with
-it for as long as it lasts.
+One machine runs **both** the live server and the staging server, plus Nginx and the self-hosted
+GitHub Actions runner. That is the single most important fact about this skill: there is no
+maintenance window here that does not touch production. Anything that restarts a service, changes an
+installed package, or boots the machine takes `app.thingspool.net` down with it for as long as it
+lasts.
 
 So the work is split by blast radius, and the split is enforced by the tool rather than by
 intention.
@@ -17,6 +17,10 @@ intention.
 Paths and commands here are from `robot-rooms/`, the game's project folder (`cd robot-rooms` first),
 except those of `public/`, `.claude/`, `.github/`, the root `CLAUDE.md` and `README.md` and the license
 files, which are at the repository's root.
+
+**This repository is public.** The server's address, its provider and the ways into it are in
+`dev/private/`, gitignored and on this machine alone: read `dev/private/vps.md` before Step 1, and
+write nothing of it in a committed file, a commit message or anything else that is published.
 
 ## The tool
 
@@ -31,7 +35,7 @@ set, none of which writes; `--refresh` additionally updates the apt package inde
 is opt-in. `reclaim` and `upgrade` do nothing without `--apply` — a flagless invocation is a
 dry run, not an accident waiting to happen.
 
-**Do not reach for a bare `ssh root@…` to answer a question this script already answers.** The
+**Do not reach for a bare `ssh` to answer a question this script already answers.** The
 script's command set is fixed and reviewable; an ad-hoc root shell on this machine is neither, and
 it is a root shell on production. Use SSH directly only for the investigation a finding sends you
 on — reading a specific log, checking one config file — never as the general way to look around.
@@ -54,7 +58,7 @@ sections are worth knowing individually:
 | `os` | Patch backlog, pending reboot, services still running a library an update replaced (`replacedLibraries`), and whether `unattended-upgrades` is *actually* running |
 | `disk` | Root and `/boot` usage, journal size, PM2 log backlog, apt cache, `rc`-state packages |
 | `certs` / `certTimer` | Let's Encrypt expiry per domain, and whether a renewal timer exists at all |
-| `security` | sshd's effective config, fail2ban jails, SSH probing volume, listening ports |
+| `security` | sshd's effective config, and where it differs from `dev/private/sshd.conf`, the copy it is judged by, fail2ban jails, failed SSH logins, listening ports |
 | `runtime` | Node.js version against `.nvmrc`, duplicate interpreters, the Actions runner's frozen `PATH`, PM2 per-process status/restarts/memory |
 | `services` | nginx, ssh, fail2ban, pm2-root — active *and* enabled |
 | `nginxConfig` | Whether each config on the machine still matches its copy in `dev/config/`; the main config (`nginx.conf`) holds the map that keeps `/mcp/<key>` addresses, agents' keys among them, out of the access log, so a `differs` there may mean keys are being logged |

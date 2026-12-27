@@ -16,6 +16,7 @@ node dev/scripts/playtest/serverMonitor.js history  --app staging [--top 20]
 node dev/scripts/playtest/serverMonitor.js baseline --app staging
 node dev/scripts/playtest/serverMonitor.js diff     --app staging
 node dev/scripts/playtest/serverMonitor.js arrivals --app staging
+node dev/scripts/playtest/serverMonitor.js tutorial --app live [--since YYYY-MM-DD]
 node dev/scripts/playtest/serverMonitor.js drops    --app staging
 node dev/scripts/playtest/serverMonitor.js frames   --app staging
 node dev/scripts/playtest/serverMonitor.js metrics
@@ -25,6 +26,7 @@ It reads PM2 logs over SSH. `history` surveys the existing backlog. `baseline` r
 - `needsAttention` comes from stderr (warnings and errors). `activity` comes from stdout and is context only.
 - `restartsDuringWindow` > 0 means a crash or the memory ceiling was hit.
 - `arrivals` sums up how long people waited to get into a room, by build and device: until the page connected (`pageMs`), until the server placed their player (`joinMs`), and from there until its first step (`stepMs`), while the others see it stand behind the door. `leftMs` is for those who left before that step. Read the medians: a tab left in the background waits for as long as it is (see `ArrivalLogUtil`).
+- `tutorial` sums up how far people got in the tutorial, by device: how many finished it, skipped the rest or left the game, and, for each step anybody stopped at, how many had come to it (`came`), how many left or skipped there, how many of those never gave the page any input (`untouched`: scripts that open it, and people who only look), and how long they had been at it. Step 0 is a room still loading, so a skip there is one that failed to load. Each person counts once, at the furthest step they came to. Read a changed tutorial apart from the one before it, with `--since` the day its build went live (UTC). Staging's lines are mostly the browser tests' (see `ArrivalLogUtil`).
 - `drops` sums up the connections pages lost and came back from, by build and device: how many came back, how many took their player up again (`resumed`), how many were in a single-player mode, which a page goes on with by itself (`singlePlayer`), the reasons the page and the server gave, the WebSocket close codes, how many dropped hidden or offline, and how long they were down (see `DropLogUtil`).
 - `frames` sums up the reports of pages whose frame rate stayed too low (see `FrameRateLogUtil`), by build and device: how many from how many users, the frame rates, the page's own work in a frame (`busyMs`: near a whole frame, the page holds frames back; far under it, the GPU or the browser does), the resolution drawn at, and how many were unplugged, editing or single-player, with their browsers, GPUs and rooms; then by room and by day (KST), and the latest in full. Pages a script drives (`automated`, a playtest's) and browsers drawing without a GPU (`softwareRenderer`, SwiftShader and the like) are set aside: they say nothing of the game.
 
