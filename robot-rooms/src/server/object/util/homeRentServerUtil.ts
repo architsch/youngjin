@@ -13,6 +13,7 @@ import Room from "../../../shared/room/types/room";
 import { HOME_RENT_PERIOD_MS, MAX_HOMES_PER_USER } from "../../../shared/system/sharedConstants";
 import LogUtil from "../../../shared/system/util/logUtil";
 import { UserTypeEnumMap } from "../../../shared/user/types/userType";
+import ActivityLogUtil from "../../agent/util/activityLogUtil";
 import DBHomeRentUtil from "../../db/util/dbHomeRentUtil";
 import DBRoomUtil from "../../db/util/dbRoomUtil";
 import ServerInventoryManager from "../../inventory/serverInventoryManager";
@@ -159,6 +160,7 @@ async function rentHome(ctx: UserContext, signal: RentHomeSignal, gone: HomeRent
     ctx.homeRents = homeRents;
     LogUtil.log((offer == "rent") ? "A home was rented" : "A home's rent was extended",
         {userID: ctx.user.id, homeRent, price}, "low", "info");
+    ActivityLogUtil.noteHome(ctx, (offer == "rent") ? "rented" : "extended");
 
     // The room may have emptied and gone meanwhile, and be read again since: it is shown as they come back into it.
     const roomNow = ServerRoomManager.roomRuntimeMemories[room.id]?.room;
@@ -206,6 +208,7 @@ async function terminateRent(ctx: UserContext, signal: TerminateRentSignal): Pro
     }
     ctx.homeRents = homeRents;
     LogUtil.log("A home's rent was ended", {userID: ctx.user.id, homeRent: rent}, "low", "info");
+    ActivityLogUtil.noteHome(ctx, "ended");
 
     // Stored with the next round of saves, so that a restart doesn't bring the rent back.
     const roomNow = ServerRoomManager.roomRuntimeMemories[room.id];

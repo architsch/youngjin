@@ -181,6 +181,9 @@ type PetBehavior = {
     upset: PetUpset,
     // What an answer of its own has set it about, if anything (see PetTask).
     task: PetTask | undefined,
+    // A helper or another pet that has come up to it with a word (see PetBehaviorUtil.answerVisitor): which, where it
+    // stood, its word back to them, when it says that, whether it has, and until when it stands turned to them.
+    visit: {byId: string, at: Vec3, line: PetLine, due: number, said: boolean, until: number} | undefined,
     // How far off whoever it is turned to may go before it leaves them (see PetBehaviorUtil).
     chatReach: number,
     // Whether what it asks for next, when it has two things to ask for, is a battery.

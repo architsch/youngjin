@@ -30,11 +30,16 @@ import HelperAgentUtil, { REFUSAL_AGAIN_LINES, REFUSAL_LINES, REFUSAL_RETOLD_AFT
     from "../../../src/server/agent/util/helperAgentUtil";
 import HelperChatUtil, { SHARED_PROMPT_MAX_LENGTH }
     from "../../../src/server/agent/util/helperChatUtil";
+import PetBiddenAttackUtil from "../../../src/server/agent/util/petBiddenAttackUtil";
 import PetChatUtil, { PET_ANSWER_PAUSE_MS } from "../../../src/server/agent/util/petChatUtil";
 import { CHAT_PROTOCOL } from "../../../src/server/agent/util/chatReplyUtil";
 import { CHAT_MEMORY_GENERAL_KEY } from "../../../src/server/agent/util/chatMemoryUtil";
 import ChatSceneWordsUtil from "../../../src/server/agent/util/chatSceneWordsUtil";
-import { SAID_LINES_TOLD_MS } from "../../../src/server/agent/util/saidLinesUtil";
+import { RECENT_HISTORY_OWN_HEADER, RECENT_HISTORY_TOLD_MS } from "../../../src/server/agent/util/recentHistoryUtil";
+import { ACTIVITY_THING_WORDS } from "../../../src/server/agent/util/activityLogWordsUtil";
+import AddVoxelBlockSignal from "../../../src/shared/voxel/types/update/addVoxelBlockSignal";
+import RemoveVoxelBlockSignal from "../../../src/shared/voxel/types/update/removeVoxelBlockSignal";
+import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
 import { TALK_KEPT_MS } from "../../../src/shared/object/util/chatTalkUtil";
 import ChatAsker from "../../../src/server/agent/types/chatAsker";
 import { ChatRoomKind } from "../../../src/server/agent/types/chatRoomKind";
@@ -1407,6 +1412,58 @@ describe("helpers", () => {
             expect(helperIn(FIRST_HUB_ID, mira).doing).toBeUndefined();
         });
 
+        it("goes and tells another player what its reply's DO line sends it with, which is part of that player's own "
+            + "talk when they answer it", async () => {
+            const mira = standNpc(FIRST_HUB_ID, "Mira");
+            await live(1);
+            const alice = await joinPerson("Alice");
+            const bob = await joinPerson("Bob");
+            await walkIn(bob, 8, 3);
+            await liveUntilQuiet(FIRST_HUB_ID, mira);
+
+            const brought = "Alice asks if you would race her.";
+            claude.write = body => `I'll go and ask!\nDO TELL ${numberOf(aboutIn(body), "Bob")} | ${brought} | Sure!\nNOTE none`;
+            await talk(alice, "Mira, ask Bob if he wants to race me");
+            await live(ANSWER_SECONDS);
+            claude.write = undefined;
+            expect(saidBy(mira).at(-1)).toBe("I'll go and ask!");
+            await liveUntil(() => saidBy(mira).includes(brought), Math.ceil(TASK_MS[K.Tell] / 1000));
+            expect(saidBy(mira).at(-1)).toBe(brought);
+            // (Its word said, it is on its way no longer, though it still stands by for the answer.)
+            expect(helperIn(FIRST_HUB_ID, mira).doing).toBeUndefined();
+
+            await turnToward(bob, helperIn(FIRST_HUB_ID, mira).at);
+            claude.answers.push("Great, I'll tell her!\nNOTE none");
+            await talk(bob, "Mira, sure, I will");
+            await liveUntilSaid(mira, "Great, I'll tell her!");
+            expect(aboutIn(claude.requests.at(-1)!.body)).toContain(brought);
+        });
+
+        it("tells a helper what it said and did for someone else of late, apart from the talk of whoever it now "
+            + "answers, and never what that someone said", async () => {
+            const mira = standNpc(FIRST_HUB_ID, "Mira");
+            await live(1);
+            const alice = await joinPerson("Alice");
+            const bob = await joinPerson("Bob");
+            await walkIn(bob, 8, 3);
+            await liveUntilQuiet(FIRST_HUB_ID, mira);
+
+            claude.answers.push("Right behind you!\nDO FOLLOW\nNOTE none");
+            await talk(alice, "Mira, come with me please");
+            await liveUntilSaid(mira, "Right behind you!");
+            await turnToward(bob, helperIn(FIRST_HUB_ID, mira).at);
+            claude.answers.push("Hello, Bob!\nNOTE none");
+            await talk(bob, "Mira, hello");
+            await liveUntilSaid(mira, "Hello, Bob!");
+
+            const [theirs, own = ""] = aboutIn(claude.requests.at(-1)!.body).split(RECENT_HISTORY_OWN_HEADER);
+            expect(own).toMatch(/you said to Alice [^\n]*: "Right behind you!"/);
+            expect(own).toMatch(/Alice [^\n]* asked, and you /);
+            expect(own).toMatch(/^What you are doing now: [^\n]*Alice/m);
+            expect(theirs).not.toContain("Right behind you!");
+            expect(theirs + own).not.toContain("come with me please");
+        });
+
         it("answers for a single-player room's helper, which a browser plays, told what that browser says is around it, "
             + "and keeps what is remembered under that room's mode", async () => {
             const alice = await joinPerson("Alice");
@@ -1436,6 +1493,19 @@ describe("helpers", () => {
             }
             expect(claude.requests).toHaveLength(1);
         });
+
+        it("keeps what a single-player room's helper answered someone from everyone else's copy of that room", async () => {
+            const [alice, bob] = [await joinPerson("Alice"), await joinPerson("Bob")];
+            await harness.joinRoom(alice, SANDBOX_SINGLE_PLAYER_MODE);
+            await harness.joinRoom(bob, SANDBOX_SINGLE_PLAYER_MODE);
+            const pip = {objectId: "npc", name: "Pip", personality: "guide"};
+            claude.answers.push("Your secret is safe.\nNOTE none", "Hello!\nNOTE none");
+            await askReplyRoute(alice, {...pip, text: "keep this to yourself"});
+            await askReplyRoute(bob, {...pip, text: "hi"});
+            expect(claude.requests).toHaveLength(2);
+            expect(aboutIn(claude.requests[0].body)).not.toBe("");
+            expect(aboutIn(claude.requests[1].body)).not.toContain("secret");
+        });
     });
 
     describe("with pets in the room, which answer through Claude too", () => {
@@ -1452,22 +1522,23 @@ describe("helpers", () => {
         const OWNER_BESIDE = 0.6 * PET_HEARING_DISTANCE;
 
         function petSignal(owner: User, petId: string, name: string, floor: Vec3, objectTypeIndex: number,
-            roomID: string = FIRST_HUB_ID): AddObjectSignal
+            roomID: string = FIRST_HUB_ID, zodiac: number = 0): AddObjectSignal
         {
             const kept = objectTypeIndex == SERVER_PET_TYPE_INDEX;
             const identity = {name, fixedHealthLevel: kept ? PET_FIXED_HEALTHS.length : 0,
                 fixedEnergyLevel: kept ? PET_FIXED_ENERGIES.length : 0, colorIndex: 0,
-                traits: {dependence: 1, sociability: 1, aggressiveness: 1, bravery: 1, curiosity: 1, zodiac: 0}};
+                traits: {dependence: 1, sociability: 1, aggressiveness: 1, bravery: 1, curiosity: 1, zodiac}};
             return new AddObjectSignal(roomID, owner.id, owner.userName, objectTypeIndex, petId,
                 new ObjectTransform(PetBodyUtil.getStandingPos(floor), PetBodyUtil.getDir(0), {x: 1, y: 1, z: 1}),
                 {[ObjectMetadataKeyEnumMap.PetIdentity]: new EncodableByteString(PetIdentityUtil.encode(identity))});
         }
 
         // A pet its owner's browser plays, as the room holds it.
-        function standPet(owner: ConnectedUser, petId: string, name: string, floor: Vec3, roomID: string = FIRST_HUB_ID): void
+        function standPet(owner: ConnectedUser, petId: string, name: string, floor: Vec3, roomID: string = FIRST_HUB_ID,
+            zodiac: number = 0): void
         {
             ServerRoomManager.roomRuntimeMemories[roomID].room.objectById[petId] =
-                petSignal(owner.user, petId, name, floor, PET_TYPE_INDEX, roomID);
+                petSignal(owner.user, petId, name, floor, PET_TYPE_INDEX, roomID, zodiac);
         }
 
         // A line said to a pet as Claude is sent it: marked with who says it, and where they both were, by default in the
@@ -1588,7 +1659,7 @@ describe("helpers", () => {
             standPet(alice, "petAAAA1", "Rex", petFloor);
             standNpc(LATER_HUB_ID, "Mira", undefined, 0, behaviorPrefs({wanderRadius: 0}));
             await talk(alice, "said long ago");
-            await live(Math.ceil(SAID_LINES_TOLD_MS / 1000) + 1);
+            await live(Math.ceil(RECENT_HISTORY_TOLD_MS / 1000) + 1);
             await talk(alice, "what a day");
             await turnToward(alice, petFloor);
             claude.answers.push("+Miso is a fine name!");
@@ -1609,6 +1680,40 @@ describe("helpers", () => {
                 expect.stringMatching(/, before they came here, they said to Bob \(another player\) and Rex \(a pet\): "my cat is named Miso"$/),
                 expect.stringMatching(/, Rex \(a pet\) said to them: "Miso is a fine name!"$/),
                 expect.stringMatching(/, Bob \(another player\) said to them( and Rex \(a pet\))?: "lucky cat"$/)]);
+        });
+
+        it("tells whoever answers someone what they did among their talk, a run of edits as one sum", async () => {
+            const alice = await joinPerson("Alice");
+            standNpc(LATER_HUB_ID, "Mira", undefined, 0, behaviorPrefs({wanderRadius: 0}));
+            const edit = async (signalType: string, signal: AddVoxelBlockSignal | RemoveVoxelBlockSignal) => {
+                const bufferState = EncodingUtil.startEncoding();
+                signal.encode(bufferState);
+                await UserSignalDispatchUtil.dispatch(alice.socketUserContext, signalType,
+                    EncodingUtil.endEncoding(bufferState));
+            };
+            const quadAt = (col: number) => VoxelQueryUtil.getFirstVoxelQuadIndexInLayer(30, col, 0);
+            await edit("addVoxelBlockSignal", new AddVoxelBlockSignal(FIRST_HUB_ID, quadAt(30), [1, 1, 1, 1, 1, 1]));
+            await edit("addVoxelBlockSignal", new AddVoxelBlockSignal(FIRST_HUB_ID, quadAt(31), [1, 1, 1, 1, 1, 1]));
+            await talk(alice, "nice wall");
+            await edit("removeVoxelBlockSignal", new RemoveVoxelBlockSignal(FIRST_HUB_ID, quadAt(30)));
+
+            await harness.joinRoom(alice, LATER_HUB_ID);
+            await setOwnValue(alice, ObjectMetadataKeyEnumMap.Activity, SpeakerActivityEnumMap.Editing);
+            await setOwnValue(alice, ObjectMetadataKeyEnumMap.Activity, SpeakerActivityEnumMap.None);
+            await talk(alice, "Mira, hello");
+            const askedOfMira = () => claude.requests.find(({body}) => heardBy(body) == "Mira");
+            await liveUntil(() => askedOfMira() != undefined, LONG_WAIT_SECONDS);
+            const told = aboutIn(askedOfMira()!.body).split("\n\n").find(part => part.includes("\"nice wall\"")) ?? "";
+            // Of the rooms she came into and left, Mira is told only her own, and nothing of an edit mode nothing was
+            // edited in.
+            expect(told.split("\n").filter(line => line.startsWith("- "))).toEqual([
+                expect.stringContaining("added 2 blocks"), expect.stringContaining("\"nice wall\""),
+                expect.stringContaining("removed a block"), expect.stringContaining("came into this room")]);
+        });
+
+        it("says of every type of thing whether it is counted among what someone added to a room or changed in it", () => {
+            for (const {objectType} of ObjectTypeConfigMap.getAllConfigs())
+                expect(ACTIVITY_THING_WORDS, objectType).toHaveProperty(objectType);
         });
 
         it("has a pet the room keeps answer by itself, turned to whoever spoke to it", async () => {
@@ -1663,6 +1768,71 @@ describe("helpers", () => {
             await ask("what are you doing?");
             expect(claude.requests.map(({body}) => /^What you are doing now: (\w+)/m.exec(aboutPetIn(body))?.[1]))
                 .toEqual(["nothing", "nothing", "nothing", "hugging"]);
+        });
+
+        it("tells a pet what came of what it was sent to tell another pet: its word there, and that one's word back", async () => {
+            const alice = await joinPerson("Alice");
+            await walkIn(alice, 4);
+            const room = ServerRoomManager.roomRuntimeMemories[FIRST_HUB_ID].room;
+            for (const [petId, name, side] of [["petAAAA1", "Bolt", 0], ["petAAAA2", "Dot", OWNER_BESIDE]] as const)
+            {
+                ServerObjectManager.addObjectAsServer(room, ROOM_KEEPER,
+                    petSignal(ROOM_KEEPER, petId, name, inFrontOfEntrance(FIRST_HUB_ID, 6, side), SERVER_PET_TYPE_INDEX));
+            }
+            await live(1);
+            const isBolt = (body: any) => toldIn(body).includes("Your name is Bolt,");
+            const askedOfBolt = () => claude.requests.filter(({body}) => isBolt(body));
+            // (Wherever its errand has taken it, she steps into its hearing and faces it.)
+            const ask = async (text: string) => {
+                const before = askedOfBolt().length;
+                const feet = PetBodyUtil.getFeet(room.objectById["petAAAA1"].transform.pos);
+                const {pos} = playerOf(alice.user.id).transform;
+                const share = 0.4 * PET_HEARING_DISTANCE / Math.hypot(pos.x - feet.x, pos.z - feet.z);
+                await moveTo(alice, {x: feet.x + share * (pos.x - feet.x), y: feet.y, z: feet.z + share * (pos.z - feet.z)});
+                await turnToward(alice, feet);
+                await talk(alice, text);
+                await liveUntil(() => askedOfBolt().length > before, LONG_WAIT_SECONDS);
+            };
+            // (Dot may hear her too: it only answers her.)
+            claude.write = body => !isBolt(body) ? "+Hm?\nNOTE none"
+                : `+On my way!\nDO TELL ${numberOf(aboutPetIn(body), "Dot")} | Alice says hi! | Hi back!\nNOTE none`;
+            await ask("tell your friend I said hi");
+            claude.write = () => "+I did!\nNOTE none";
+            await liveUntilSaid("petAAAA2", "Hi back!");
+            await ask("did you tell them?");
+
+            expect(aboutPetIn(askedOfBolt().at(-1)!.body).split("\n").filter(line => line.includes("asked, and")).join(" | "))
+                .toMatch(/they asked, and you told Dot [^\n]*: "Alice says hi!"; Dot answered: "Hi back!"/);
+        });
+
+        it("has a pet asked to attack another do so only to one its sign is put off by, and only where it was found up "
+            + "for a fight, whatever its answer says", async () => {
+            const alice = await joinPerson("Alice");
+            await walkIn(alice, 4);
+            const signs = [...Array(NUM_ZODIAC_SIGNS).keys()];
+            const sign = signs.find(each => PetZodiacUtil.getSignsPutOffBy(each).length > 0)!;
+            const petFloor = inFrontOfEntrance(FIRST_HUB_ID, PET_AHEAD);
+            standPet(alice, "petAAAA1", "Rex", petFloor, FIRST_HUB_ID, sign);
+            standPet(alice, "petAAAA2", "Dot", inFrontOfEntrance(FIRST_HUB_ID, PET_AHEAD, OWNER_BESIDE), FIRST_HUB_ID,
+                PetZodiacUtil.getSignsPutOffBy(sign)[0]);
+            standPet(alice, "petAAAA3", "Max", inFrontOfEntrance(FIRST_HUB_ID, PET_AHEAD, -OWNER_BESIDE), FIRST_HUB_ID,
+                signs.find(each => PetZodiacUtil.getPull(sign, each) >= 0)!);
+            await turnToward(alice, petFloor);
+            shown.length = 0;
+            const willing = vi.spyOn(PetBiddenAttackUtil, "isWilling");
+            for (const [target, isWilling] of [["Max", true], ["Dot", false], ["Dot", true]] as const)
+            {
+                willing.mockReturnValue(isWilling);
+                claude.write = body => `+On it!\nDO ATTACK ${numberOf(aboutPetIn(body), target)}\nNOTE none`;
+                await talk(alice, "get that other pet!");
+                await live(PET_ANSWER_SECONDS);
+            }
+            claude.write = undefined;
+            const answers = shown.filter(({signalType, signal}) => signalType == "petChatSignal"
+                && signal.objectId == "petAAAA1" && signal.text.length > 0)
+                .map(({signal}) => [signal.text == "On it!", signal.task?.kind, signal.task?.targetId]);
+            expect(answers).toEqual([[false, undefined, undefined], [false, undefined, undefined],
+                [true, K.Attack, "petAAAA2"]]);
         });
 
         it("reads a pet's line as the sign of its face, then plain words no longer than a bubble", () => {

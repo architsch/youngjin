@@ -156,6 +156,17 @@ const PetPlayUtil =
             PetBehaviorUtil.answer(play.behavior, observeFor(room, petObjectId), speakerObjectId, line, task);
         return play != undefined;
     },
+    answerVisitor: (room: Room, petObjectId: string, visitorObjectId: string, visitorAt: Vec3, line: PetLine,
+        wait: number): boolean =>
+    {
+        const play = findPlays(room)?.pets.get(petObjectId);
+        if (play != undefined)
+        {
+            PetBehaviorUtil.answerVisitor(play.behavior, observeFor(room, petObjectId), visitorObjectId, visitorAt, line,
+                wait);
+        }
+        return play != undefined;
+    },
     // Something a user has just built or changed in their room, which a pet played here may have a word for: a block,
     // by one of its faces, or an object the room holds as this is called.
     noteBlockEdit: (userID: string, kind: PetEditKind, quadIndex: number): void =>

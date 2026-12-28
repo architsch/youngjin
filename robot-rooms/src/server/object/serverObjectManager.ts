@@ -144,7 +144,8 @@ const ServerObjectManager =
         ObjectUpdateUtil.setObjectMetadata(NOBODY, room, signal, false);
         ServerRoomManager.socketRoomContexts[room.id]?.multicastSignal("setObjectMetadataSignal", signal);
     },
-    onSetObjectTransformSignalReceived: (socketUserContext: UserContext, signal: SetObjectTransformSignal) =>
+    // Whether the room took it as it was sent.
+    onSetObjectTransformSignalReceived: (socketUserContext: UserContext, signal: SetObjectTransformSignal): boolean =>
     {
         const user = socketUserContext.user;
         const roomID = ServerRoomManager.currentRoomIDByUserID[user.id];
@@ -152,14 +153,14 @@ const ServerObjectManager =
         if (!roomRuntimeMemory) // Single-player users have no server-side room; their edits are client-side only and must never mutate the shared room.
         {
             console.error(`ServerObjectManager::onSetObjectTransformSignalReceived :: No room registered for user (userID = ${user.id})`);
-            return;
+            return false;
         }
         const room = roomRuntimeMemory.room;
 
         // A move of something gone from the room (one sent before it went) has nothing to move, nor anyone to tell.
         const obj = room.objectById[signal.objectId];
         if (obj == undefined)
-            return;
+            return false;
         const ownMove = !signal.ignorePhysics && obj.objectTypeIndex == playerTypeIndex && obj.sourceUserID == user.id;
         const from = ownMove ? {...obj.transform.pos} : undefined;
         const result = ObjectUpdateUtil.setObjectTransform(user, room, signal);
@@ -188,6 +189,7 @@ const ServerObjectManager =
         {
             socketRoomContext.multicastSignalFromUser("setObjectTransformSignal", signal, socketUserContext);
         }
+        return !result.desyncDetected;
     },
     // Where the room really keeps the object. (One its checks refuse is put back as a desync, above.)
     refuseSetObjectTransformSignal: (socketUserContext: UserContext, signal: SetObjectTransformSignal) =>

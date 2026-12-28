@@ -39,6 +39,7 @@ import User from "../../../shared/user/types/user";
 import { UserTypeEnumMap } from "../../../shared/user/types/userType";
 import VoxelVertex from "../../../shared/voxel/types/voxelVertex";
 import VoxelPathUtil from "../../../shared/voxel/util/voxelPathUtil";
+import ActivityLogUtil from "../../agent/util/activityLogUtil";
 import ChatMemoryUtil from "../../agent/util/chatMemoryUtil";
 import DBInventoryUtil from "../../db/util/dbInventoryUtil";
 import DBPetUtil from "../../db/util/dbPetUtil";
@@ -118,6 +119,7 @@ const PetServerUtil =
         const records = PetOwnerUtil.getRecords(room, ctx.user.id);
         records.push({petId: pet.objectId, identity: PetIdentityUtil.getObjectIdentity(pet), needs: PetNeedsUtil.getFresh()});
         keep(room, ctx.user.id, records, -price);
+        ActivityLogUtil.notePet(ctx, "got", toNoted(ctx, room, pet));
     },
     // A user's record with these pets more, for nothing and with none of them in the room yet (see PetCheatUtil):
     // whoever plays the user's pets brings each in after them, as any they own.
@@ -148,6 +150,7 @@ const PetServerUtil =
         {
             const needs = PetNeedsUtil.decode(pet.metadata[ObjectMetadataKeyEnumMap.PetNeeds]?.str ?? "");
             ServerInventoryManager.addItem(ctx, DOLLAR, PetSaleUtil.getPrice(needs.health));
+            ActivityLogUtil.notePet(ctx, "sold", toNoted(ctx, room, pet));
             return;
         }
         const records = PetOwnerUtil.getRecords(room, ctx.user.id);
@@ -158,6 +161,7 @@ const PetServerUtil =
         const price = PetSaleUtil.getPrice((PetPlayUtil.getNeeds(room, pet.objectId) ?? record.needs).health);
         ServerInventoryManager.addItem(ctx, DOLLAR, price, false);
         keep(room, ctx.user.id, records.filter(owned => owned != record), price);
+        ActivityLogUtil.notePet(ctx, "sold", toNoted(ctx, room, pet));
     },
     // After a user's word on how their pets are (see PetRecordUtil.encodeReport): each one in the room that has run
     // out of health dies.
@@ -191,6 +195,9 @@ const PetServerUtil =
         const records = PetOwnerUtil.getRecords(room, pet.sourceUserID);
         if (records.some(owned => owned.petId == pet.objectId))
             keep(room, pet.sourceUserID, records.filter(owned => owned.petId != pet.objectId), 0);
+        const ownerContext = ServerUserManager.getSocketUserContext(pet.sourceUserID);
+        if (ownerContext != undefined)
+            ActivityLogUtil.notePet(ownerContext, "died", toNoted(ownerContext, room, pet));
     },
     // Someone's asking to put a battery or a wrench into a pet in their room (see InjectPetSignal): whether they did.
     // It goes in if the pet would be the better for it (see PetInjectionUtil.canInject) and they have the dollars it
@@ -219,6 +226,8 @@ const PetServerUtil =
         ServerRoomManager.socketRoomContexts[room.id].multicastSignal("injectPetSignal",
             new InjectPetSignal(room.id, pet.objectId, signal.injection));
         PetPlayUtil.inject(room, pet, signal.injection);
+        ActivityLogUtil.notePet(ctx, (signal.injection == PetInjectionEnumMap.Battery) ? "charged" : "repaired",
+            toNoted(ctx, room, pet));
         return true;
     },
     // Someone's asking for a pet of theirs back from its scrap (see ResurrectPetSignal), and the answer: whether it is.
@@ -249,11 +258,21 @@ function resurrect(ctx: UserContext, scrapObjectId: string): boolean
     // Told ahead of the record, by which whoever plays the user's pets brings in one that isn't coming back here.
     ServerObjectManager.setObjectMetadataAsServer(room, scrap, ObjectMetadataKeyEnumMap.PetState,
         PetScrapUtil.encodeState(petId, true));
-    records.push({petId, identity: PetIdentityUtil.getObjectIdentity(scrap), needs: PetNeedsUtil.getFresh()});
+    const identity = PetIdentityUtil.getObjectIdentity(scrap);
+    records.push({petId, identity, needs: PetNeedsUtil.getFresh()});
     keep(room, ctx.user.id, records, -PET_PRICE_DOLLARS);
     // All it remembered goes by its id, and so is still there; and it will know what its owner did for it.
-    void ChatMemoryUtil.noteForPet(ctx.user.id, ChatMemoryUtil.getPetKey(ctx.user.id, petId), REVIVAL_MEMORY, Date.now());
+    const petKey = ChatMemoryUtil.getPetKey(ctx.user.id, petId);
+    void ChatMemoryUtil.noteForPet(ctx.user.id, petKey, REVIVAL_MEMORY, Date.now());
+    ActivityLogUtil.notePet(ctx, "resurrected", {key: petKey, name: identity.name, own: true});
     return true;
+}
+
+// A pet as what someone did for it or with it is noted (see ActivityLogUtil).
+function toNoted(ctx: UserContext, room: Room, pet: AddObjectSignal): {key: string, name: string, own: boolean}
+{
+    return {key: ChatMemoryUtil.getKeyOfPet(room.id, pet), name: PetIdentityUtil.getObjectIdentity(pet).name,
+        own: PetOwnerUtil.getOwnerUserID(pet) == ctx.user.id};
 }
 
 // The room the user is in on the server, which a single-player user has none of.

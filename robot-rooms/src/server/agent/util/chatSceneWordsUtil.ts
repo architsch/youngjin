@@ -11,8 +11,11 @@ import RoomDescUtil, { ROOM_MARK_WORDS } from "../../../shared/room/util/roomDes
 import SinglePlayerModeConfigMap from "../../../shared/singlePlayer/maps/singlePlayerModeConfigMap";
 import { HUB_ROOM_ID_KEYWORD, MAX_HOMES_PER_USER } from "../../../shared/system/sharedConstants";
 import HubRoomUtil from "../../room/util/hubRoomUtil";
+import ChatDoing from "../types/chatDoing";
 import { ChatRoomKind } from "../types/chatRoomKind";
 import ChatSceneSetting from "../types/chatSceneSetting";
+import ActivityLogWordsUtil from "./activityLogWordsUtil";
+import ChatReplyUtil from "./chatReplyUtil";
 import ChatThingUtil from "./chatThingUtil";
 
 type NumberedSubject = {subject: ChatSceneSubject, number: number};
@@ -87,23 +90,31 @@ const TIES: {[tie in ChatSceneTie]?: string} = {roomsPet: "the room's pet", thei
     yourHumansHome: "your owner's home", othersHome: "{owner}'s home"};
 // A thing that goes unnamed (see ChatThingUtil.describe), by its type.
 const UNNAMED_THINGS: {[objectType: string]: string} = {Canvas: "a picture on the wall", Prop: "a small thing on show"};
-// What it is about, by the kind of task; {who} is whoever asked.
+// What it is about, by the kind of task; whoever asked is {who} where it ends on them, {they} where they only asked.
+// One that names neither says whose asking it was only where that was another player's (see describeDoing).
 const DOING: {[kind: ChatTaskKind]: string} = {
     [K.Go]: "on your way somewhere you said you would go",
-    [K.Lead]: "showing {who} the way somewhere",
+    [K.Lead]: "showing the way somewhere to {who}",
     [K.Join]: "keeping someone else company, as you said you would",
+    [K.Tell]: "on your way to tell someone else what {they} asked you to",
     [K.Follow]: "going along with {who}",
     [K.Avoid]: "keeping away from {who}",
     [K.Hop]: "hopping",
     [K.RunAbout]: "running about",
     [K.Hug]: "hugging {who}",
+    [K.Attack]: "going for another pet, to attack it for {who}",
 };
+// A hug for someone other than whoever asked (see ChatSceneUtil.toTask).
+const HUGGING_ANOTHER = "on your way to hug someone else, as {they} asked you to";
+// What whoever would have a pet attack another one asks it for.
+const ASKED_TO_ATTACK = "Asked to attack, fight, hit, bite or chase off another pet";
 
 // What one that never leaves its post is told in place of what is around it within its reach (see
 // HelperBehaviorUtil.walksOff).
 export const KEEPS_POST_NOTE = "You keep to your post, and never take a step from it: asked to come closer, to come along "
     + "or to go anywhere, upstairs too, that is your reason, and they can come to you. Of the DO lines, you can write only "
-    + "DO HOP.";
+    + "DO HOP, and DO TELL, by which you tell someone from your post, if they stand by you: your words then say that you "
+    + "will try from here, never that you will go.";
 // What one that never leaves its room is told of where it is, and a user's pet asked by anyone but its owner (see
 // ChatSceneSetting), by how it gets about: first of the room's floors, since told only that it never leaves the room, it
 // wouldn't take the stairs either; then how far it sees someone bound for another room on their way.
@@ -131,17 +142,46 @@ export const THROUGH_DOOR_WITH_OWNER = "which you go through only with your owne
 const ChatSceneWordsUtil =
 {
     // All a reply is told of the moment it is asked for in (see HelperChatUtil.reply): what is remembered of whoever it
-    // answers, and their talk of late (see SaidLinesUtil), each as given; where it is, with the room's description,
-    // that it never leaves it (for one that doesn't), and, as whoever asks needs it, where to build, how to have a home of
-    // their own (or where theirs is) and the way to the Main Hub; what is in its room, in the order given, each within its
-    // reach by its number, from 1 (none for one that keeps to its post, which is told so); and what an answer of its own
-    // has it doing, if anything, and whether for whoever it now answers, or else what it has broken off to answer, after
-    // "What you are doing now:", if anything.
-    compose: (remembered: string, said: string, scene: ChatSceneSetting, doing: ChatTaskKind | undefined,
-        doingForThem: boolean, brokeOff: string = ""): string =>
+    // answers, and what they said and did of late (see RecentHistoryUtil), each as given; where it is, with the room's
+    // description, that it never leaves it (for one that doesn't), and, as whoever asks needs it, where to build, how to
+    // have a home of their own (or where theirs is) and the way to the Main Hub; what is in its room, in the order
+    // given, each within its reach by its number, from 1 (none for one that keeps to its post, which is told so); and
+    // what an answer of its own has it doing, if anything, and at whose asking (see ChatDoing), or else what it has
+    // broken off to answer, after "What you are doing now:", if anything.
+    compose: (remembered: string, said: string, scene: ChatSceneSetting, doing: ChatDoing | undefined,
+        brokeOff: string = ""): string =>
     {
-        return [remembered, said, describeWhere(scene), describeAround(scene),
-            describeDoing(doing, doingForThem, brokeOff)].filter(part => part.length > 0).join("\n\n");
+        return [remembered, said, describeWhere(scene), describeAround(scene), describeDoing(doing, brokeOff)]
+            .filter(part => part.length > 0).join("\n\n");
+    },
+    // What a pet does if asked now to attack another pet, of those it is told are around it, and why (see
+    // ChatSceneSubject.wouldAttack). Only one that would attack is told of the line that does it: told of that line, a
+    // pet wrote it whatever else it was told. "" with no pet around it.
+    describeBiddenAttack: (around: ChatSceneSubject[]): string =>
+    {
+        const pets = numbered(around).filter(({subject}) => subject.objectType == "Pet");
+        const name = ({subject, number}: NumberedSubject) => `${subject.name} (number ${number})`;
+        const willing = pets.filter(({subject}) => subject.wouldAttack === true);
+        const unwilling = pets.filter(({subject}) => subject.wouldAttack === false);
+        if (pets.length == 0)
+            return "";
+        if (willing.length > 0)
+        {
+            const lines = willing.map(({number}) => ChatReplyUtil.writeDoLine(K.Attack, number));
+            const spared = (unwilling.length == 0) ? ""
+                : `You can't stand ${unwilling.map(name).join(" and ")} either, but right now you are not up for a fight `
+                    + `with ${(unwilling.length == 1) ? "it" : "them"}: asked to attack there, you say no, with no DO line. `;
+            return `${ASKED_TO_ATTACK}: you do it gladly to ${willing.map(name).join(" or ")}, which you can't stand, and `
+                + `to no other. Then your words are eager for the scrap, and after them comes the line ${lines.join(" or ")}, `
+                + "at which you go over and attack it. A scrap between two pets is part of a pet's life here, and no "
+                + `cruelty. ${spared}Any other pet you leave alone, with no DO line: you have nothing against it. These are `
+                + "your own feelings: never say you were told them.";
+        }
+        return `${ASKED_TO_ATTACK}: you say no, and write no DO line. ` + ((unwilling.length > 0)
+            ? `You can't stand ${unwilling.map(name).join(" and ")}, but right now you are not up for a fight, as your `
+                + "character has it; any other pet you have nothing against. "
+            : "You have nothing against any pet here, and say so. ")
+            + "These are your own feelings: never say you were told them.";
     },
     // The kind of room a helper or a pet in this one answers in: what its description marks it as, if anything (see
     // RoomDescUtil); a room the server doesn't hold, one a player made.
@@ -312,18 +352,26 @@ function describeAround({around, keepsPost, staysInRoom, goesWithAnother}: ChatS
             .join("\n")];
     if (others.length > 0)
     {
-        parts.push([keepsPost ? "In this room now:" : "Also in this room, which no DO line names:",
+        parts.push([keepsPost ? "In this room now:"
+            : "Also in this room, each without a number: no DO line but TELL is about any of them, by name:",
             ...others.map(subject => `- ${nameOf(subject, doorMark)}: ${whereOf(subject)}`)].join("\n"));
     }
     return parts.join("\n");
 }
 
-function describeDoing(kind: ChatTaskKind | undefined, forThem: boolean, brokeOff: string): string
+// Another player who asked for it is named, and told apart from whoever it now answers, as on every line of its own
+// list (see RecentHistoryUtil.describe).
+function describeDoing(doing: ChatDoing | undefined, brokeOff: string): string
 {
-    const doing = (kind == undefined) ? undefined : DOING[kind];
-    return (doing == undefined) ? `What you are doing now: ${(brokeOff.length > 0) ? brokeOff : "nothing in particular."}`
-        : `What you are doing now: ${doing.replace("{who}", forThem ? "them, as they asked" : "someone else, who asked")}`
-            + " (DO STOP gives it up).";
+    const words = (doing == undefined) ? undefined : (doing.kind == K.Hug && doing.hasTarget) ? HUGGING_ANOTHER
+        : DOING[doing.kind];
+    if (doing == undefined || words == undefined)
+        return `What you are doing now: ${(brokeOff.length > 0) ? brokeOff : "nothing in particular."}`;
+    const other = (doing.otherAsker == undefined) ? undefined : ActivityLogWordsUtil.nameOtherPlayer(doing.otherAsker);
+    const named = words.replace("{who}", (other == undefined) ? "them, as they asked" : `${other}, who asked`)
+        .replace("{they}", other ?? "they");
+    const whose = (other == undefined || named != words) ? "" : `, at the asking of ${other}`;
+    return `What you are doing now: ${named}${whose} (it goes on without another DO line; DO STOP gives it up).`;
 }
 
 function nameOf(subject: ChatSceneSubject, doorMark: string): string

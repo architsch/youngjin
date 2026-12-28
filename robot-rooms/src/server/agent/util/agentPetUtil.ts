@@ -68,7 +68,7 @@ const ACTION_WORDS: {[action: number]: string} = {
     [A.Evade]: "running from a pet in play", [A.Dance]: "dancing with a pet",
     [A.Follow]: "following someone who asked it to", [A.Avoid]: "keeping away from someone who asked it to",
     [A.Visit]: "going somewhere it said it would", [A.Lead]: "leading someone somewhere",
-    [A.Seek]: "going up to someone it said it would", [A.Shy]: "shying away from a fright",
+    [A.Seek]: "going up to someone it said it would, or looking for them", [A.Shy]: "shying away from a fright",
     [A.Reviving]: "coming back to life", [A.Revived]: "thanking its owner for its new life",
 };
 

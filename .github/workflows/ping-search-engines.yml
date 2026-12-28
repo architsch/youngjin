@@ -64,11 +64,13 @@ jobs:
 
     - name: Tell them of the game's front door, where the game page changed
       # The live server reads the game page's templates as it starts, so a promotion is when a change to them shows.
+      # Only its own and the parts it shares count: the other pages (idle, maintenance, errors) are not the front door.
       if: github.event.workflow_run.name == 'Promote to Live'
       env:
         BEFORE: ${{ steps.before.outputs.sha }}
       run: |
-        changed=$(git diff --name-only "$BEFORE" HEAD -- robot-rooms/views/)
+        changed=$(git diff --name-only "$BEFORE" HEAD -- \
+          robot-rooms/views/page/dynamic/mypage.ejs robot-rooms/views/partial/)
         if [ -z "$changed" ]; then
           echo "The game page's templates are as they were at the last promotion: the search engines are told nothing."
         else

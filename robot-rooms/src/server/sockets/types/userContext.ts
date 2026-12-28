@@ -2,7 +2,7 @@ import User from "../../../shared/user/types/user";
 import EncodableData from "../../../shared/networking/types/encodableData";
 import { Inventory } from "../../../shared/inventory/types/inventory";
 import ChatTalk from "../../../shared/object/types/chatTalk";
-import SaidLine from "../../agent/types/saidLine";
+import RecentHistoryEntry from "../../agent/types/recentHistoryEntry";
 import HomeRent from "../../object/types/homeRent";
 import UserJoinHints from "./userJoinHints";
 
@@ -35,9 +35,9 @@ export default interface UserContext
     // How far to each side of the way they face they see, in degrees: what their page last told (see UserViewSignal), or
     // VIEW_DEGREES for an agent, which has none.
     viewDegrees: number;
-    // Their talk of late (see SaidLinesUtil), on connecting what their browser has kept of it (see
-    // SaidLinesCookieUtil), and the helper and the pet they are talking with, if any (see ChatTalkUtil).
-    saidLines: SaidLine[];
+    // What they said and did of late (see RecentHistoryUtil), on connecting what their browser has kept of it (see
+    // RecentHistoryCookieUtil), and the helper and the pet they are talking with, if any (see ChatTalkUtil).
+    recentHistory: RecentHistoryEntry[];
     chatTalk: ChatTalk | undefined;
 
     addPendingSignalToUser(signalType: string, signalData: EncodableData): void;

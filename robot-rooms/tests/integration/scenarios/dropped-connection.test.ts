@@ -25,8 +25,9 @@ vi.mock("socket.io", async importOriginal => {
 import { harness } from "../helpers/serverHarness";
 // After the harness, whose mocks the modules these import must be given.
 import HelperAgentUtil from "../../../src/server/agent/util/helperAgentUtil";
-import SaidLinesCookieUtil from "../../../src/server/agent/util/saidLinesCookieUtil";
-import SaidLinesUtil from "../../../src/server/agent/util/saidLinesUtil";
+import OwnHistoryUtil from "../../../src/server/agent/util/ownHistoryUtil";
+import RecentHistoryCookieUtil from "../../../src/server/agent/util/recentHistoryCookieUtil";
+import RecentHistoryUtil from "../../../src/server/agent/util/recentHistoryUtil";
 import DBUserUtil from "../../../src/server/db/util/dbUserUtil";
 import CookieUtil from "../../../src/server/networking/util/cookieUtil";
 import ServerObjectManager from "../../../src/server/object/serverObjectManager";
@@ -253,32 +254,53 @@ describe("a connection that ends otherwise", () => {
     });
 });
 
-describe("what a user has said lately", () => {
-    // The last cookie a page was told to keep, once there is one.
-    async function cookieOf(page: Page): Promise<string>
+describe("what a user has said and done lately", () => {
+    const historyOf = (userID: string) => ServerUserManager.getSocketUserContext(userID)!.recentHistory;
+    // The last cookie a page was told to keep, once that holds the latest the server has of its user.
+    async function cookieOf(page: Page, userID: string): Promise<string>
     {
-        const cookies = () => page.received.filter(({signalType}) => signalType == "setCookieSignal");
-        await until(() => cookies().length > 0);
-        return cookies().at(-1)!.signal.cookie;
+        const last = (): string | undefined =>
+            page.received.filter(({signalType}) => signalType == "setCookieSignal").at(-1)?.signal.cookie;
+        const latestIn = (cookie: string | undefined) =>
+            RecentHistoryCookieUtil.read(/=([^;]*)/.exec(cookie ?? "")?.[1], userID).at(-1);
+        await until(() => JSON.stringify(latestIn(last())) == JSON.stringify(historyOf(userID).at(-1)));
+        return last()!;
     }
-    const linesOf = (userID: string) => ServerUserManager.getSocketUserContext(userID)!.saidLines;
 
     it("comes back on a page loaded anew with the cookie their browser kept, and to nobody else", async () => {
         const userID = await makeGuest();
         const page = await enter(userID, "a-page");
         HelperAgentUtil.hear(userID, new SetObjectMetadataSignal(HUB_ID, playerIdOf(userID)!,
             ObjectMetadataKeyEnumMap.SentMessage, "my cat is named Miso"));
-        const said = linesOf(userID);
-        expect(said.map(({text}) => text)).toEqual(["my cat is named Miso"]);
-        const [cookie] = (await cookieOf(page)).split(";");
+        const kept = [...historyOf(userID)];
+        expect(kept).toEqual([expect.objectContaining({kind: "enter"}), expect.objectContaining({text: "my cat is named Miso"})]);
+        const [cookie] = (await cookieOf(page, userID)).split(";");
+        page.socket.disconnect();
+        await until(() => ServerUserManager.getSocketUserContext(userID) == undefined);
+
+        // With their coming in anew after it.
+        await enter(userID, "a-page-loaded-anew", cookie);
+        expect(historyOf(userID).slice(0, kept.length)).toEqual(kept);
+        const otherID = await makeGuest();
+        await enter(otherID, "another-page", cookie);
+        expect(historyOf(otherID)).toEqual([expect.objectContaining({kind: "enter"})]);
+    });
+
+    it("is told once to a helper that holds a thing of it too, after their page was loaded anew", async () => {
+        const userID = await makeGuest();
+        const page = await enter(userID, "a-page");
+        const ctx = () => ServerUserManager.getSocketUserContext(userID)!;
+        const mira = {key: `${HUB_ID}/mira`, name: "Mira", isPet: false};
+        OwnHistoryUtil.file(RecentHistoryUtil.noteAnswer(ctx(), mira, "Hello there!", HUB_ID, Date.now()),
+            {userID, name: ctx().user.userName});
+        RecentHistoryCookieUtil.keep(ctx());
+        const [cookie] = (await cookieOf(page, userID)).split(";");
         page.socket.disconnect();
         await until(() => ServerUserManager.getSocketUserContext(userID) == undefined);
 
         await enter(userID, "a-page-loaded-anew", cookie);
-        expect(linesOf(userID)).toEqual(said);
-        const otherID = await makeGuest();
-        await enter(otherID, "another-page", cookie);
-        expect(linesOf(otherID)).toEqual([]);
+        const told = RecentHistoryUtil.describe(ctx(), mira.key, HUB_ID, [], Date.now());
+        expect(told.split("Hello there!")).toHaveLength(2);
     });
 
     it("fits what a browser takes in one cookie, the newest of it kept, however much they said", async () => {
@@ -288,16 +310,16 @@ describe("what a user has said lately", () => {
         // Letters that hardly pack, as long as a line may be.
         for (let i = 0; i < 50; ++i)
         {
-            SaidLinesUtil.note(ctx, String.fromCharCode(...Array.from({length: OBJECT_MESSAGE_MAX_LENGTH},
+            RecentHistoryUtil.noteLine(ctx, String.fromCharCode(...Array.from({length: OBJECT_MESSAGE_MAX_LENGTH},
                 (_, j) => 0xAC00 + (i * 7919 + j * j * 104729) % 11172)), HUB_ID, "", Date.now());
         }
-        SaidLinesCookieUtil.keep(ctx);
+        RecentHistoryCookieUtil.keep(ctx);
 
-        const cookie = await cookieOf(page);
+        const cookie = await cookieOf(page, userID);
         expect(cookie.length).toBeLessThanOrEqual(4096);
-        const kept = SaidLinesCookieUtil.read(/=([^;]*)/.exec(cookie)![1], userID);
+        const kept = RecentHistoryCookieUtil.read(/=([^;]*)/.exec(cookie)![1], userID);
         expect(kept.length).toBeGreaterThan(0);
-        expect(kept).toEqual(ctx.saidLines.slice(-kept.length));
+        expect(kept).toEqual(ctx.recentHistory.slice(-kept.length));
     });
 });
 

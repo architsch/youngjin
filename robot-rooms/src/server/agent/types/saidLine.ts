@@ -1,7 +1,7 @@
-// A line of a user's talk lately (see SaidLinesUtil): its words, when and where (a room's id, or a single-player mode),
-// the helpers and pets that heard it, each by the key of its memory (see ChatMemoryUtil), and the name of the player its
-// speaker had in front of them as they said it, whom it may have been for (see FacedPlayerUtil), "" for none. A browser
-// keeps these too, so a change here raises the FORMAT of SaidLinesCookieUtil.
+// A line of a user's talk lately (see RecentHistoryUtil): its words, when and where (a room's id, or a single-player
+// mode), the helpers and pets that heard it, each by the key of its memory (see ChatMemoryUtil), and the name of the
+// player its speaker had in front of them as they said it, whom it may have been for (see FacedPlayerUtil), "" for none.
+// A browser keeps these too, so a change here raises the FORMAT of RecentHistoryCookieUtil.
 type SaidLine = {
     text: string,
     at: number,

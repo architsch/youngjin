@@ -1,4 +1,6 @@
+import Vec3 from "../../../shared/math/types/vec3";
 import StringUtil from "../../../shared/math/util/stringUtil";
+import ObjectTypeConfigMap from "../../../shared/object/maps/objectTypeConfigMap";
 import PetLineMap from "../../../shared/object/maps/petLineMap";
 import AddObjectSignal from "../../../shared/object/types/addObjectSignal";
 import { FaceExpressionEnumMap } from "../../../shared/object/types/faceExpression";
@@ -13,10 +15,11 @@ import PetLine from "../../../shared/object/types/petLine";
 import PetNeeds from "../../../shared/object/types/petNeeds";
 import ChatSceneEntry from "../../../shared/object/types/chatSceneEntry";
 import ChatTask from "../../../shared/object/types/chatTask";
-import { ChatTaskKind } from "../../../shared/object/types/chatTaskKind";
+import { ChatTaskKind, ChatTaskKindEnumMap } from "../../../shared/object/types/chatTaskKind";
 import ChatSceneUtil from "../../../shared/object/util/chatSceneUtil";
 import MessageLinkUtil from "../../../shared/object/util/messageLinkUtil";
-import { PET_TASK_MS } from "../../../shared/object/util/petBehaviorUtil";
+import PetAffinityUtil from "../../../shared/object/util/petAffinityUtil";
+import PetBehaviorUtil, { PET_TASK_MS } from "../../../shared/object/util/petBehaviorUtil";
 import PetBodyUtil, { PET_WALKER } from "../../../shared/object/util/petBodyUtil";
 import PetIdentityUtil, { PET_TRAIT_LEVELS } from "../../../shared/object/util/petIdentityUtil";
 import PetNeedsUtil from "../../../shared/object/util/petNeedsUtil";
@@ -31,18 +34,23 @@ import ServerUserManager from "../../user/serverUserManager";
 import { PET_CHARACTER } from "../data/petCharacter";
 import AgentUserContext from "../types/agentUserContext";
 import ChatSceneSetting from "../types/chatSceneSetting";
+import PetChatTask from "../types/petChatTask";
 import PetConversation from "../types/petConversation";
 import PetPendingLines from "../types/petPendingLines";
 import PetReply from "../types/petReply";
 import SaidLine from "../types/saidLine";
+import TaskLog from "../types/taskLog";
+import ActivityLogUtil from "./activityLogUtil";
+import ActivityLogWordsUtil from "./activityLogWordsUtil";
 import ChatMemoryUtil from "./chatMemoryUtil";
 import ChatReplyUtil, { CHAT_PROTOCOL, CHAT_REMINDER } from "./chatReplyUtil";
 import ChatSceneWordsUtil from "./chatSceneWordsUtil";
 import ChatVisitorUtil from "./chatVisitorUtil";
 import HelperAgentUtil from "./helperAgentUtil";
 import HelperChatUtil from "./helperChatUtil";
+import PetBiddenAttackUtil from "./petBiddenAttackUtil";
 import PlayerLookUtil from "./playerLookUtil";
-import SaidLinesUtil from "./saidLinesUtil";
+import RecentHistoryUtil from "./recentHistoryUtil";
 
 // What a pet says when someone speaks to it, from Claude, as a helper's answers are (see HelperChatUtil, which pays for
 // both from one budget): whichever pet a line is for (see HelperBehaviorUtil.pickListener) is told so at once, for it to
@@ -50,9 +58,10 @@ import SaidLinesUtil from "./saidLinesUtil";
 // it with. The pet a line would be for while it is still being typed is told that too, for it to stand turned to its
 // typist meanwhile. Whoever plays the pet is told each: the server itself (see PetPlayUtil), or else its user's browser
 // (see PetChatSignal). Where no answer can be paid for, it answers in a fixed word or two instead (see PetLineMap).
-// As a helper is, it is told what is remembered of whoever it answers, their talk of late with anyone (see
-// SaidLinesUtil) and what is around it, and its answer may have it do something for a while (see ChatTask) and change what
-// is remembered (see ChatMemoryUtil).
+// As a helper is, it is told what is remembered of whoever it answers, what they said and did of late (see
+// RecentHistoryUtil) and what is around it, and its answer may have it do something for a while (see ChatTask) and
+// change what is remembered (see ChatMemoryUtil). Whether it attacks another pet if asked is found before it answers,
+// and never its answer's to say (see PetBiddenAttackUtil).
 
 // Someone's lines to a pet are answered together once they have paused this long, and let go if still unanswered this
 // long after that.
@@ -191,15 +200,21 @@ const SPEAKERS = {
     anyone: {mark: "someone", told: NAMELESS},
 };
 
+// A pet's word and what it shows of itself reach the room one after the other: it is taken to have left off what it was
+// sent to tell someone only once it has shown itself at it no longer for this long. And how long after a pet's word
+// back to a visitor is due it may still come (see answerVisitor).
+const TASK_SETTLE_MS = 1000;
+const ANSWER_AWAITED_MS = 20_000;
+
 // What each person has said to each pet that is still to be answered, by room, pet and person; the pets being
-// answered for, by room and pet; each pet's talk with each person, by pet and person; and what an answer last set each
-// pet about, by room and pet, with whose line it was and when (whether it is still at it, it shows: see PetShownState),
-// whom it went up to and with what word, and whether a helper it went up to has been told of that word (see takeVisit).
+// answered for, by room and pet; each pet's talk with each person, by pet and person; what an answer last set each
+// pet about, by room and pet (whether it is still at it, it shows: see PetShownState, and followTasks); and the words
+// that pets are to say back to whoever was sent to tell them something, until each is seen to (see noteAnswers).
 const pending = new Map<string, PetPendingLines>();
 const answering = new Set<string>();
 const conversations = new Map<string, PetConversation>();
-const tasks = new Map<string, {kind: ChatTaskKind, userID: string, at: number, targetId: string, remark: string,
-    visited: boolean}>();
+const tasks = new Map<string, PetChatTask>();
+const answersAwaited: {roomID: string, petObjectId: string, text: string, until: number, log: TaskLog}[] = [];
 
 const PetChatUtil =
 {
@@ -234,25 +249,47 @@ const PetChatUtil =
         const key = `${roomID}\n${petObjectId}\n${userID}`;
         const lines = pending.get(key) ?? {roomID, petObjectId, userID, isAgent: ctx instanceof AgentUserContext, lines: [],
             lastAt: 0};
-        line.heardBy.push({key: getMemoryKey(roomID, pet), name: PetIdentityUtil.getObjectIdentity(pet).name, isPet: true});
+        line.heardBy.push({key: ChatMemoryUtil.getKeyOfPet(roomID, pet), name: PetIdentityUtil.getObjectIdentity(pet).name,
+            isPet: true});
         lines.lines.push(line);
         lines.lastAt = Date.now();
         pending.set(key, lines);
         tell(room, pet, speaker.objectId, undefined);
         showThinking(roomID, petObjectId, true);
     },
-    // A helper has come up to a pet of its room and had its word with it (see HelperAgentUtil): the pet has a fixed word
-    // back, as whoever plays it has it say.
-    answerVisitor: (roomID: string, petObjectId: string, visitorObjectId: string): void =>
+    // A helper or another pet has come up to a pet of the room and had its word with it (see HelperAgentUtil and
+    // followTasks): the pet has a word back, as whoever plays it has it say once that word has been read, so long from
+    // now: the answer its visitor came with for it, or else a fixed one. visitor: by its object, and where it stands.
+    // log: what the visitor was sent to tell it, as noted, with which an answer written for it is noted once the pet is
+    // seen to say it (see noteAnswers).
+    answerVisitor: (roomID: string, petObjectId: string, visitor: {objectId: string, at: Vec3}, answer: string,
+        wait: number, log?: TaskLog): void =>
     {
         const room = ServerRoomManager.roomRuntimeMemories[roomID]?.room;
         const pet = room?.objectById[petObjectId];
-        if (room != undefined && pet != undefined && PetOwnerUtil.isPet(pet))
-            tell(room, pet, visitorObjectId, PetLineMap.pickCueLine("wordless"));
+        if (room == undefined || pet == undefined || !PetOwnerUtil.isPet(pet))
+            return;
+        const written = PetChatUtil.readLine(answer);
+        const line = written ?? PetLineMap.pickCueLine("wordless");
+        if (log != undefined && written != undefined)
+        {
+            answersAwaited.push({roomID, petObjectId, text: written.text,
+                until: Date.now() + Math.max(0, wait) + ANSWER_AWAITED_MS, log});
+        }
+        const ownerUserID = PetOwnerUtil.getOwnerUserID(pet);
+        if (!PetPlayUtil.answerVisitor(room, pet.objectId, visitor.objectId, visitor.at, line, wait) && isIn(room, ownerUserID))
+        {
+            ServerRoomManager.socketRoomContexts[room.id]?.unicastSignal("petChatSignal", new PetChatSignal(room.id,
+                pet.objectId, visitor.objectId, line.text, line.mood, false, undefined, undefined, {at: visitor.at, wait}),
+                ownerUserID);
+        }
     },
     // A pet that an answer of its own sent up to this helper, as it has its word with it, which the room is shown it
-    // saying, for the helper to have a word back (see HelperAgentUtil): told once.
-    takeVisit: (roomID: string, helperObjectId: string): AddObjectSignal | undefined =>
+    // saying, for the helper to have a word back (see HelperAgentUtil): told once, with what the helper says back,
+    // where the pet's answer wrote that, how long from now until the pet's word has been read, and how the pet's
+    // errand is noted, if it is.
+    takeVisit: (roomID: string, helperObjectId: string):
+        {pet: AddObjectSignal, answer: string, wait: number, log: TaskLog | undefined} | undefined =>
     {
         const room = ServerRoomManager.roomRuntimeMemories[roomID]?.room;
         for (const [petKey, task] of tasks)
@@ -264,7 +301,9 @@ const PetChatUtil =
             if (pet?.metadata[ObjectMetadataKeyEnumMap.SentMessage]?.str == task.remark)
             {
                 task.visited = true;
-                return pet;
+                if (task.log != undefined)
+                    ActivityLogUtil.noteTold(task.log, task.remark);
+                return {pet, answer: task.answer, wait: PetBehaviorUtil.getReadTime(task.remark), log: task.log};
             }
         }
         return undefined;
@@ -275,10 +314,13 @@ const PetChatUtil =
         return answering.has(`${roomID}\n${petObjectId}`)
             || [...pending.values()].some(lines => lines.roomID == roomID && lines.petObjectId == petObjectId);
     },
-    // Whoever has paused is answered, a pet answering one of them at a time. From SocketsServer's flush.
+    // Whoever has paused is answered, a pet answering one of them at a time; and what comes of what an answer set a pet
+    // about is seen to, as is a pet's word back to a visitor. From SocketsServer's flush.
     stepAll: (): void =>
     {
         const now = Date.now();
+        followTasks(now);
+        noteAnswers(now);
         for (const [key, lines] of pending)
         {
             const petKey = `${lines.roomID}\n${lines.petObjectId}`;
@@ -317,10 +359,11 @@ const PetChatUtil =
     // could be had. Whether it can be paid for is the caller's to ask first (see HelperChatUtil.getRefusal). needs: how
     // whoever plays the pet last had it. about: what it is told of whoever it answers and of what is around it, without
     // which it is asked for its line alone. where: where they both are, and whom else the speaker faced, if anyone (see
-    // ChatSceneWordsUtil.nameWhere, SaidLinesUtil.describeFaced), kept with the line, since a pet's talk goes along from
-    // room to room and it would go by what it said in another.
+    // ChatSceneWordsUtil.nameWhere, RecentHistoryUtil.describeFaced), kept with the line, since a pet's talk goes along
+    // from room to room and it would go by what it said in another. scene: what is around it, by whose numbers its
+    // answer names what it does, and which says which pets it attacks if asked (see markFoes), as it is then told.
     reply: async (pet: AddObjectSignal, needs: PetNeeds, speaker: {userID: string, isAgent: boolean},
-        text: string, about: string = "", where: string = ""): Promise<PetReply | undefined> =>
+        text: string, about: string = "", where: string = "", scene: ChatSceneEntry[] = []): Promise<PetReply | undefined> =>
     {
         const now = Date.now();
         const key = `${pet.objectId}\n${speaker.userID}`;
@@ -339,28 +382,39 @@ const PetChatUtil =
         conversation.turns.push({role: "user", content: `(${who.mark}${speaker.isAgent ? ", an AI agent" : ""}`
             + `${(where.length == 0) ? "" : `, with you in ${where}`}) ${text}`});
         const amid = getAmid(PetShownStateUtil.getObjectState(pet));
+        const attacks = ChatSceneWordsUtil.describeBiddenAttack(ChatSceneUtil.getTold(scene));
         const instructions = PetChatUtil.getInstructions(pet, needs) + (about.length == 0 ? ""
-            : `\n\n${CHAT_PROTOCOL.pet}\n\n${who.told}${about}\n\n${CHAT_REMINDER.pet}\n${PET_REPLY_FORM}`)
+            : `\n\n${CHAT_PROTOCOL.pet}\n\n${who.told}${about}${(attacks.length > 0) ? `\n\n${attacks}` : ""}\n\n`
+                + `${CHAT_REMINDER.pet}\n${PET_REPLY_FORM}`)
             + ((amid == undefined) ? "" : `\n\n${amid.tone}`);
         const written = await HelperChatUtil.write(speaker.userID, instructions, conversation.turns, MAX_OUTPUT_TOKENS);
         const parts = (written == undefined) ? undefined : ChatReplyUtil.parse(written, true);
+        // An attack that it was not found to make is not made, whatever it wrote: its words said it would be, so a fixed
+        // no stands in for them.
+        const asked = parts?.action;
+        const refuses = asked != undefined && asked.kind == ChatTaskKindEnumMap.Attack
+            && ChatSceneUtil.toTask(asked.kind, asked.index, "", scene) == undefined;
         // Its human's name is for greeting them as a talk opens (see OWNED_PET): later, it calls nobody by it.
-        const line = (parts == undefined) ? undefined : PetChatUtil.readLine(opening ? parts.speech
-            : ChatReplyUtil.withoutCalling(parts.speech, pet.sourceUserName));
+        const line = (parts == undefined) ? undefined : refuses ? PetLineMap.pickCueLine("noAttack")
+            : PetChatUtil.readLine(opening ? parts.speech : ChatReplyUtil.withoutCalling(parts.speech, pet.sourceUserName));
         if (parts == undefined || line == undefined)
         {
             conversation.turns.pop();
             return undefined;
         }
-        // What it says about what it does is a line as any other of its, though its face is its own then.
-        const action = (parts.action == undefined) ? undefined
-            : {...parts.action, remark: PetChatUtil.readLine(parts.action.remark)?.text ?? ""};
+        // What it says about what it does is a line as any other of its, though its face is its own then; and so is what
+        // it has whoever it tells something say back.
+        const told = asked?.told;
+        const action = (asked == undefined || refuses) ? undefined
+            : {...asked, remark: PetChatUtil.readLine(asked.remark)?.text ?? "", ...(told == undefined ? {}
+                : {told: {name: told.name, answer: PetChatUtil.readLine(told.answer)?.text ?? ""}})};
+        const face = refuses ? undefined : parts.face;
         // Kept as it is asked to be written, so that what it reads of its own lines shows it the form.
         const sign = Object.keys(MOOD_SIGNS).find(each => MOOD_SIGNS[each] == line.mood) ?? "=";
         conversation.turns.push({role: "assistant", content: `${sign}${line.text}` + ((about.length == 0) ? ""
-            : `\n${ChatReplyUtil.writeMarks({face: parts.face, action, edits: parts.edits})}`)});
+            : `\n${ChatReplyUtil.writeMarks({face, action, edits: parts.edits})}`)});
         conversation.turns.splice(0, Math.max(0, conversation.turns.length - MAX_REMEMBERED_TURNS));
-        return {...line, face: parts.face, action, edits: parts.edits};
+        return {...line, face, action, edits: parts.edits};
     },
     // A line as the model wrote it: the sign of the face it is said with, if it has one, then its words, kept to the
     // plain text one bubble holds, without robot's sounds spelled out, nor any email address. Undefined for one with no
@@ -380,6 +434,7 @@ const PetChatUtil =
         answering.clear();
         conversations.clear();
         tasks.clear();
+        answersAwaited.length = 0;
     },
 }
 
@@ -397,7 +452,7 @@ async function answer(lines: PetPendingLines): Promise<void>
         if (found == undefined)
             return;
         const ownerUserID = PetOwnerUtil.getOwnerUserID(found.pet);
-        const memoryKey = getMemoryKey(roomID, found.pet);
+        const memoryKey = ChatMemoryUtil.getKeyOfPet(roomID, found.pet);
         const memory = await ChatMemoryUtil.open(userID, memoryKey, Date.now(), false);
         const {room, pet, speaker} = find(roomID, petObjectId, userID) ?? {};
         if (room == undefined || pet == undefined || speaker == undefined)
@@ -411,21 +466,22 @@ async function answer(lines: PetPendingLines): Promise<void>
             selfObjectId: pet.objectId, speakerObjectId: speaker.objectId, range: PET_SCENE_RANGE, climbs: true,
             walker: PET_WALKER, helperPlaces: Object.fromEntries(HelperAgentUtil.getHelpers(roomID)
                 .map(helper => [helper.objectId, helper.at]))});
+        markFoes(scene, room, pet, needs);
         const task = tasks.get(petKey);
         const doing = (task != undefined && PetShownStateUtil.getObjectState(pet).task == task.kind
             && Date.now() - task.at < PET_TASK_MS[task.kind]) ? task : undefined;
         const setting: ChatSceneSetting = {room: ChatSceneWordsUtil.getRoomKind(room), roomDesc: room.roomDesc,
-            onSecondFloor: ChatSceneUtil.isOnSecondFloor(feet), around: scene.map(entry => entry.subject), keepsPost: false,
+            onSecondFloor: ChatSceneUtil.isOnSecondFloor(feet), around: ChatSceneUtil.getTold(scene), keepsPost: false,
             climbs: true, staysInRoom: ownerUserID.length == 0,
             goesWithAnother: ownerUserID.length > 0 && ownerUserID != userID,
             asker: ChatVisitorUtil.getAsker(userID, roomID)};
-        const said = SaidLinesUtil.describe(ServerUserManager.getSocketUserContext(userID), memoryKey, roomID, lines.lines,
-            Date.now());
+        const said = RecentHistoryUtil.describe(ServerUserManager.getSocketUserContext(userID), memoryKey, roomID,
+            lines.lines, Date.now());
         reply = await PetChatUtil.reply(pet, needs, {userID, isAgent: lines.isAgent},
             lines.lines.map(({text}) => text).join(" "),
-            ChatSceneWordsUtil.compose(memory.text, said, setting, doing?.kind, doing?.userID == userID,
+            ChatSceneWordsUtil.compose(memory.text, said, setting, ChatVisitorUtil.getDoing(doing, userID),
                 PetChatUtil.getBrokeOff(pet)),
-            ChatSceneWordsUtil.nameWhere(setting) + SaidLinesUtil.describeFaced(lines.lines));
+            ChatSceneWordsUtil.nameWhere(setting) + RecentHistoryUtil.describeFaced(lines.lines), scene);
         if (reply != undefined)
             ChatMemoryUtil.apply(memory, reply.edits, Date.now());
     }
@@ -433,26 +489,111 @@ async function answer(lines: PetPendingLines): Promise<void>
     if (room == undefined || pet == undefined || speaker == undefined)
         return;
     const action = reply?.action;
-    const task = (action == undefined) ? undefined : ChatSceneUtil.toTask(action.kind, action.index, action.remark, scene);
+    const task = (action == undefined) ? undefined
+        : ChatSceneUtil.toTask(action.kind, action.index, action.remark, scene, action.told);
+    const by = {key: ChatMemoryUtil.getKeyOfPet(roomID, pet), name: PetIdentityUtil.getObjectIdentity(pet).name,
+        isPet: true};
     if (task != undefined)
     {
+        // What it was sent to tell someone before this, and has not yet, it leaves off, unless this sends it to tell
+        // them again at the same one's asking: one errand still.
+        const to = ActivityLogUtil.getTaskTarget(roomID, task, scene);
+        const before = tasks.get(petKey)?.log;
+        const again = ActivityLogUtil.isSameErrand(before, userID, task.kind, to) ? before : undefined;
+        if (before != undefined && again == undefined)
+            ActivityLogUtil.noteNeverTold(before);
         tasks.set(petKey, {kind: task.kind, userID, at: Date.now(), targetId: task.targetId, remark: task.remark,
-            visited: false});
+            answer: task.told?.answer ?? "", visited: false,
+            noted: !ActivityLogWordsUtil.isTaskNoted(task.kind) ? undefined
+                : {asker: {userID, name: ChatVisitorUtil.getName(userID)}, by, to},
+            log: again, offSince: undefined});
     }
     tell(room, pet, speaker.objectId, reply ?? PetLineMap.pickCueLine("wordless"), task);
     if (reply != undefined)
-    {
-        HelperAgentUtil.noteAnswerWords(userID, {key: getMemoryKey(roomID, pet),
-            name: PetIdentityUtil.getObjectIdentity(pet).name, isPet: true}, reply.text, roomID);
-    }
+        HelperAgentUtil.noteAnswerWords(userID, by, reply.text, roomID);
     HelperAgentUtil.noteAnswer(userID, petObjectId);
 }
 
-// What a pet remembers people by (see ChatMemoryUtil): a room's pet is that room's.
-function getMemoryKey(roomID: string, pet: AddObjectSignal): string
+// Marks each pet of a scene, within reach, that a pet is hostile to, by whether it attacks it if asked now: each by a
+// draw of its own, the likelier the angrier the pet is and the more it dislikes that one (see PetBiddenAttackUtil).
+function markFoes(scene: ChatSceneEntry[], room: Room, pet: AddObjectSignal, needs: PetNeeds): void
 {
-    const ownerUserID = PetOwnerUtil.getOwnerUserID(pet);
-    return (ownerUserID.length > 0) ? ChatMemoryUtil.getPetKey(ownerUserID, pet.objectId) : `${roomID}/${pet.objectId}`;
+    const traits = PetIdentityUtil.getObjectIdentity(pet).traits;
+    for (const {subject, objectId, untold} of scene)
+    {
+        if (subject.objectType != "Pet" || subject.outOfReach || untold)
+            continue;
+        const theirs = PetIdentityUtil.getObjectIdentity(room.objectById[objectId]).traits;
+        if (PetBiddenAttackUtil.isHostile(traits, theirs))
+        {
+            subject.wouldAttack = PetBiddenAttackUtil.isWilling(traits, needs.anger,
+                PetAffinityUtil.getDislike(pet.objectId, traits, objectId, theirs));
+        }
+    }
+}
+
+// What comes of what an answer set each pet about, as the room is shown it (see PetShownState.task, and what the pet
+// says). Seen at it, it is noted as done at whoever's asking (see ActivityLogUtil.noteTask). And a pet sent to tell
+// someone something (see ChatTaskKind) has its word with them, which the room is shown it saying: that is noted with
+// it, and another pet has a word back (see answerVisitor), each once, while a helper asks for itself (see takeVisit)
+// and a person answers for themselves. A pet that shows itself at it no longer, or is gone, with no such word said,
+// never got to.
+function followTasks(now: number): void
+{
+    for (const [petKey, task] of tasks)
+    {
+        const tells = task.kind == ChatTaskKindEnumMap.Tell;
+        const fresh = now - task.at < PET_TASK_MS[task.kind];
+        const unnoted = task.log == undefined && task.noted != undefined;
+        const unsettled = tells && task.log != undefined && task.log.said == undefined && !task.log.failed;
+        const unvisited = tells && !task.visited && task.remark.length > 0 && !task.log?.failed;
+        if (!(unnoted && fresh) && !unsettled && !unvisited)
+            continue;
+        const [roomID, petObjectId] = petKey.split("\n");
+        const room = ServerRoomManager.roomRuntimeMemories[roomID]?.room;
+        const pet = room?.objectById[petObjectId];
+        const saysWord = tells && task.remark.length > 0
+            && pet?.metadata[ObjectMetadataKeyEnumMap.SentMessage]?.str == task.remark;
+        const atIt = pet != undefined && PetShownStateUtil.getObjectState(pet).task == task.kind;
+        if (task.log == undefined && task.noted != undefined && (saysWord || (atIt && fresh)))
+            task.log = ActivityLogUtil.noteTask(task.noted.asker, task.noted.by, task.kind, task.noted.to, now);
+        if (!tells || task.log == undefined || saysWord || atIt)
+            task.offSince = undefined;
+        else if (now - (task.offSince ??= now) >= TASK_SETTLE_MS)
+            ActivityLogUtil.noteNeverTold(task.log);
+        if (!saysWord || pet == undefined)
+            continue;
+        if (task.log != undefined)
+            ActivityLogUtil.noteTold(task.log, task.remark);
+        const told = room?.objectById[task.targetId];
+        if (task.visited || told == undefined)
+            continue;
+        if (PetOwnerUtil.isPet(told))
+        {
+            task.visited = true;
+            PetChatUtil.answerVisitor(roomID, told.objectId, {objectId: petObjectId,
+                at: PetBodyUtil.getFeet(pet.transform.pos)}, task.answer, PetBehaviorUtil.getReadTime(task.remark), task.log);
+        }
+        else if (ObjectTypeConfigMap.getConfigByIndex(told.objectTypeIndex).objectType == "Player")
+            task.visited = true;
+    }
+}
+
+// A pet's word back to whoever was sent to tell it something, where that one's answer wrote it, is noted with what it
+// was told (see ActivityLogUtil.noteAnswer) once the room is shown the pet saying it; none is looked for long after it
+// was due.
+function noteAnswers(now: number): void
+{
+    for (let i = answersAwaited.length - 1; i >= 0; --i)
+    {
+        const {roomID, petObjectId, text, until, log} = answersAwaited[i];
+        const pet = ServerRoomManager.roomRuntimeMemories[roomID]?.room.objectById[petObjectId];
+        const said = pet?.metadata[ObjectMetadataKeyEnumMap.SentMessage]?.str == text;
+        if (said)
+            ActivityLogUtil.noteAnswer(log, text);
+        if (said || now >= until)
+            answersAwaited.splice(i, 1);
+    }
 }
 
 // A pet of a room and the player of someone speaking to it, while both are still there.

@@ -53,12 +53,19 @@ describe("what a helper or a pet writes besides its words", () => {
         expect(actionOf("DO GO: 3 (the purple lamp)")).toEqual({kind: K.Go, index: 3, remark: ""});
         expect(actionOf("DO LEAD 2 to the painting |Here it is!  ")).toEqual({kind: K.Lead, index: 2,
             remark: "Here it is!"});
+        // Sent to tell someone something: whom, by number or by name, the words for them, and theirs back.
+        expect(actionOf("DO TELL 5 | Sam asks if you'll race. | A race? I'm in!")).toEqual({kind: K.Tell, index: 5,
+            remark: "Sam asks if you'll race.", told: {name: "", answer: "A race? I'm in!"}});
+        expect(actionOf(`DO TELL "Rusty" | Come and play!`)).toEqual({kind: K.Tell, index: undefined,
+            remark: "Come and play!", told: {name: "Rusty", answer: ""}});
         // One at most: the first.
         expect(actionOf("DO HOP\nDO RUN")).toEqual({kind: K.Hop, index: undefined, remark: ""});
         // A pet's alone: written by a helper, it is nothing to do, and no words.
         expect(ChatReplyUtil.parse("Okay!\nDO HUG | Squeeze!", true).action).toEqual({kind: K.Hug, index: undefined,
             remark: "Squeeze!"});
         expect(ChatReplyUtil.parse("Okay!\nDO HUG | Squeeze!")).toEqual(WORDS_ALONE);
+        expect(ChatReplyUtil.parse("Okay!\nDO ATTACK 5", true).action).toEqual({kind: K.Attack, index: 5, remark: ""});
+        expect(ChatReplyUtil.parse("Okay!\nDO ATTACK 5")).toEqual(WORDS_ALONE);
     });
 
     it("reads each of a pet's faces by its word, in either case, the first it can of several, beside what it then does, "
@@ -174,9 +181,10 @@ describe("what a helper or a pet writes besides its words", () => {
         expect(read.map(reply => reply.speech)).toEqual(examples.map(() => ""));
         expect(read.some(reply => reply.face != undefined)).toBe(isPet);
 
+        // (But an attack, whose line a pet is told only while it would make one: see ChatSceneWordsUtil.)
         const shownKinds = read.map(reply => reply.action?.kind).filter(kind => kind != undefined);
-        expect([...new Set(shownKinds)].sort())
-            .toEqual(Object.values(K).filter(kind => isPet || !CHAT_PET_TASKS.includes(kind)).sort());
+        expect([...new Set(shownKinds)].sort()).toEqual(Object.values(K)
+            .filter(kind => (isPet || !CHAT_PET_TASKS.includes(kind)) && kind != K.Attack).sort());
         // What it says on getting somewhere, too.
         expect(read.some(reply => (reply.action?.remark ?? "").length > 0)).toBe(true);
 

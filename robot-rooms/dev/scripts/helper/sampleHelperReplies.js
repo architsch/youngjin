@@ -11,7 +11,7 @@
 //       [--do] [--memory] [--guest] [--post] [--climbs] [--npcDesc="The librarian"] [--in=hub] [--desc="A maze"]
 //       [--hubDoor=far] [--mazeDesc="A maze"] [--secondFloor] [--raised] [--home] [--general="Likes trains"]...
 //       [--own="Was rude to me"]... [--said="I lost my hat"]... [--said="Bob|nice hat"]... [--heard="Bob|thanks!"]...
-//       [--facing=Bob] [--prop=2/241]... [--told] [--raw]
+//       [--did=built]... [--its=told]... [--its="Bob|Hello, Bob!"]... [--facing=Bob] [--prop=2/241]... [--told] [--raw]
 //
 // Each --line replaces the default lines; each personality hears them in turn, as one conversation. --untold speaks as
 // someone never told how to walk and build (see FTUEElementCodeEnumMap.Basics), as helpers are told of them. --do asks
@@ -27,14 +27,20 @@
 // own. An apartment room has a home for rent and one someone else rents; --home speaks as
 // someone who rents one already (given twice, two). Each --general and --own is a line remembered of the visitor
 // beforehand, by every helper or by this one, and each --said one they said a little before the talk, to a pet, or to the player named before a "|"
-// (see SaidLinesUtil); each --heard is one that player said to them, face to face, and the two kinds are told in the
-// order given. --facing has them say every line with that player in front of them (Bob is in the room). Each --prop
+// (see RecentHistoryUtil); each --heard is one that player said to them, face to face, and each --did a thing they did
+// in the game meanwhile (see noteDid in lib/chatSample.js: built, built:elsewhere, look, got, charged:Dot, repaired,
+// resurrected, sold, died, rented, extended, ended, hit:3, entered, left; or a thing this helper did at their asking:
+// followed, told, sent, nottold or toldby, see noteTask there); the three kinds are told in the order given. Each --its
+// is a thing the helper said or did itself of late with another player, Bob (see OwnHistoryUtil; noteIts there): a line
+// it answered him, as "Bob|...", or what it did at his asking, by the same words (--its=told:me, something it told the
+// visitor for him).
+// --facing has them say every line with that player in front of them (Bob is in the room). Each --prop
 // puts a prop showing that picture of the picture map near the helper (see propsOf).
 // --told prints what each talk's first reply was told of itself, the visitor and the room, and --raw what the model
 // wrote for each reply, before it was read into its parts.
 
 const { loadSecrets } = require("../lib/secrets");
-const { load, standIn, makeScene, homeRentsOf, askerIn, roomKindOf, roomDescOf, mazeDescOf, hubDoorOf, propsOf, beginSaid,
+const { load, standIn, makeScene, homeRentsOf, askerIn, roomKindOf, roomDescOf, mazeDescOf, hubDoorOf, propsOf, beginHistory,
     noteReply, hearLine, watchModel, printTold, printRaw, printParts, printRemembered } = require("./lib/chatSample");
 
 const DEFAULT_LINES = [
@@ -126,8 +132,9 @@ export { default as NpcObjectTypeConfig } from "./src/shared/object/types/object
             // Each talk on a day of its own, begun anew, with what is remembered read from the row again.
             const now = Date.now() + day * DAY_IN_MS;
             m.ChatMemoryUtil.reset();
-            beginSaid(m, args, VISITOR_ID, room, now);
-            let doing = undefined;
+            // (What it is doing as the talk begins, and at whose asking: the visitor's own, once a reply has set it about
+            // something.)
+            let doing = beginHistory(m, args, VISITOR_ID, room, now, {key: helper.key, name: helper.name, isPet: false});
             if (talks.length > 1)
                 console.log(`\n  -- day ${day + 1}`);
             for (const [i, line] of lines.entries())
@@ -137,7 +144,7 @@ export { default as NpcObjectTypeConfig } from "./src/shared/object/types/object
                     line, now);
                 const about = m.ChatSceneWordsUtil.compose(memory.text, said, {room, roomDesc, onSecondFloor,
                     around: entries.map(entry => entry.subject), keepsPost, climbs, staysInRoom: true,
-                    goesWithAnother: false, asker: askerIn(m, VISITOR_ID, room)}, doing, true);
+                    goesWithAnother: false, asker: askerIn(m, VISITOR_ID, room)}, doing);
                 const reply = await m.HelperChatUtil.reply(helper, `${VISITOR_ID}-${personality}-${day}`,
                     `(${speaker}${faced}) ${line}`, about, (isGuest ? GUEST : MEMBER).userName);
                 if (i == 0)
@@ -157,7 +164,8 @@ export { default as NpcObjectTypeConfig } from "./src/shared/object/types/object
                 if (reply == undefined)
                     continue;
                 m.ChatMemoryUtil.apply(memory, reply.edits, now);
-                noteReply(m, VISITOR_ID, {key: helper.key, name: helper.name, isPet: false}, reply.speech, room, now);
+                noteReply(m, VISITOR_ID, {key: helper.key, name: helper.name, isPet: false},
+                    {text: reply.speech, action: reply.action}, entries, room, now);
                 doing = printParts(m, reply, entries, doing);
             }
         }

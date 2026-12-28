@@ -10,8 +10,11 @@ type ChatTask = {
     targetId: string,
     // Where to: the place itself, or where its target was when last looked for.
     at: Vec3 | undefined,
-    // What it says there (going, leading, joining), or as it stops (following); "" for nothing.
+    // What it says there (going, leading, joining, telling), or as it stops (following); "" for nothing.
     remark: string,
+    // Telling: what it calls whoever it tells, and what that one says back, if a helper or a pet ("" for fixed words).
+    // With no target, nobody by that name is known to be in its room.
+    told?: {name: string, answer: string},
 };
 
 export default ChatTask;

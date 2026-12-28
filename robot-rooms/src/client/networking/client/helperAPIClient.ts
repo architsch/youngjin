@@ -20,9 +20,11 @@ const HelperAPIClient =
             { data: { ...npc, text, around, walksOff, doing } });
         if (response.status != 200 || typeof response.data?.reply != "string")
             return {reply: "", task: undefined};
-        const {kind, index, remark} = response.data.task ?? {};
+        const {kind, index, remark, told} = response.data.task ?? {};
+        const toldRead = (typeof told?.name == "string" && typeof told.answer == "string")
+            ? {told: {name: told.name, answer: told.answer}} : {};
         const task = (Number.isInteger(kind) && (index == undefined || Number.isInteger(index)))
-            ? {kind, index, remark: (typeof remark == "string") ? remark : ""} : undefined;
+            ? {kind, index, remark: (typeof remark == "string") ? remark : "", ...toldRead} : undefined;
         return {reply: response.data.reply, task};
     },
 }

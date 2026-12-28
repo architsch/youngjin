@@ -12,7 +12,7 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `room-desc.test.ts` | what an admin describes a room as (see [my_room.md](../../networking/my_room.md#room-settings)), and what its words mark the room as |
 | `room-ownership.test.ts` | owners and visitors entering, leaving and switching rooms |
 | `agent.test.ts` | AI agents as players (see [agents.md](../../networking/agents.md)): registration and keys, presence, the agent mark, what an agent hears, its tools, its limits, signing in, the camera, the endpoint end to end, and what agents read held to it |
-| `helper.test.ts` | helpers, the NPCs the server plays as AI guides (see [agents.md](../../networking/agents.md#helpers)): home and shown steps, greetings, who a line is for, replies through a stand-in for Claude, limits and budget |
+| `helper.test.ts` | helpers, the NPCs the server plays as AI guides (see [agents.md](../../networking/agents.md#helpers)): home and shown steps, greetings, who a line is for, replies through a stand-in for Claude, what whoever answers is told of someone's talk and doings of late and of its own, limits and budget |
 | `chat-reply.test.ts` | what a helper or a pet writes besides its words (see [ai_chat.md](../../gameplay/ai_chat.md#one-reply-in-parts)), and what is taken out of the words |
 | `chat-memory.test.ts` | what helpers and pets remember of whoever they answer (see [ai_chat.md](../../gameplay/ai_chat.md#memory)) |
 | `object.test.ts` | moving one's own player and nobody else's, and the size a client may ask for an object |
@@ -56,7 +56,7 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `client-scripts.test.ts` | the client's scripts on the site's CDN (see [deployment.md](../../devOps/vps/deployment.md#client-scripts-on-the-cdn)): what publishing adds, and where the page loads them from |
 | `arrival-log.test.ts` | what the server logs of how long people wait to get into a room, and of how far they get in the tutorial, over the real sockets |
 | `frame-rate-log.test.ts` | what the server logs of a page's low frame rate report, over the real sockets |
-| `dropped-connection.test.ts` | a browser's connection dropped unasked, over the real sockets: its player kept, shown away, taken up again or let go; the user's talk of late, kept by the browser for its next page |
+| `dropped-connection.test.ts` | a browser's connection dropped unasked, over the real sockets: its player kept, shown away, taken up again or let go; the user's talk and doings of late, kept by the browser for its next page |
 | `idle-departure.test.ts` | a player idle for a long while sent out by the server's sweep (see [user_state_management.md](../../networking/user_state_management.md#server-upkeep)), over the real sockets |
 | `socket-refusal.test.ts` | requests the server refuses before any socket is made of them, each answered and logged |
 | `room-api.test.ts` | the room API by caller: creating a room, listing the hubs, texture pack and lighting, describing a room, loading a room file |

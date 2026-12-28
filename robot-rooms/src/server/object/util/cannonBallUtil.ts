@@ -24,6 +24,7 @@ import { MAX_ROOM_X, MAX_ROOM_Y, MAX_ROOM_Z, UNIT_VEC3 } from "../../../shared/s
 import User from "../../../shared/user/types/user";
 import { UserTypeEnumMap } from "../../../shared/user/types/userType";
 import AgentUserContext from "../../agent/types/agentUserContext";
+import ActivityLogUtil from "../../agent/util/activityLogUtil";
 import AgentBodyUtil from "../../agent/util/agentBodyUtil";
 import DollarBillUtil from "../../inventory/util/dollarBillUtil";
 import ServerRoomManager from "../../room/serverRoomManager";
@@ -253,6 +254,7 @@ function throwBody(room: Room, object: PhysicsObject, heading: number): void
     if (ctx == undefined || body.objectTypeIndex != PLAYER_TYPE_INDEX)
         return;
     PlayerMotionCheckUtil.noteBlast(ctx);
+    ActivityLogUtil.noteHit(ctx);
     if (ctx instanceof AgentUserContext)
     {
         AgentBodyUtil.push(ctx, CannonBlastUtil.getThrow(heading));

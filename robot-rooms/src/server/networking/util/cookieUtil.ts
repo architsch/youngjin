@@ -1,8 +1,8 @@
 import { CookieOptions } from "express";
 import { AUTH_TOKEN_NAME_BASE, DEV_BOOT_ID_COOKIE_NAME, OAUTH_RETURN_ROOM_COOKIE_NAME_BASE, OAUTH_STATE_COOKIE_NAME_BASE,
-    SAID_LINES_COOKIE_NAME_BASE, TUTORIAL_FINISHED_COOKIE_NAME_BASE } from "../../system/serverConstants";
+    RECENT_HISTORY_COOKIE_NAME_BASE, TUTORIAL_FINISHED_COOKIE_NAME_BASE } from "../../system/serverConstants";
 import { MINUTE_IN_MS, USER_API_ROUTE_PATH } from "../../../shared/system/sharedConstants";
-import { SAID_LINES_TOLD_MS } from "../../agent/util/saidLinesUtil";
+import { RECENT_HISTORY_TOLD_MS } from "../../agent/util/recentHistoryUtil";
 
 const dev = process.env.MODE == "dev";
 
@@ -55,18 +55,18 @@ const CookieUtil =
             maxAge: 3155692600000, // 100 years
         };
     },
-    // The user's talk of late (see SaidLinesCookieUtil).
-    getSaidLinesCookieName: () =>
+    // What the user said and did of late (see RecentHistoryCookieUtil).
+    getRecentHistoryCookieName: () =>
     {
-        return `${SAID_LINES_COOKIE_NAME_BASE}${dev ? "_dev" : ""}`;
+        return `${RECENT_HISTORY_COOKIE_NAME_BASE}${dev ? "_dev" : ""}`;
     },
-    getSaidLinesCookieOptions: (): CookieOptions =>
+    getRecentHistoryCookieOptions: (): CookieOptions =>
     {
         return {
             secure: dev ? false : true, // never httpOnly, since the page writes it
             sameSite: "lax",
             path: "/socket.io", // sent only as the page connects
-            maxAge: SAID_LINES_TOLD_MS,
+            maxAge: RECENT_HISTORY_TOLD_MS,
         };
     },
     // Dev-only runtime boot id (see DevRuntimeUtil).

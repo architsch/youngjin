@@ -1,5 +1,7 @@
 import StringUtil from "../../../shared/math/util/stringUtil";
+import AddObjectSignal from "../../../shared/object/types/addObjectSignal";
 import PetBehaviorUtil from "../../../shared/object/util/petBehaviorUtil";
+import PetOwnerUtil from "../../../shared/object/util/petOwnerUtil";
 import { DAY_IN_MS, MINUTE_IN_MS } from "../../../shared/system/sharedConstants";
 import DBChatMemoryUtil from "../../db/util/dbChatMemoryUtil";
 import DBUserWriteQueueUtil from "../../db/util/dbUserWriteQueueUtil";
@@ -127,6 +129,12 @@ const ChatMemoryUtil =
     getPetKey: (ownerUserID: string, petObjectId: string): string =>
     {
         return `pet/${ownerUserID}/${petObjectId}`;
+    },
+    // The key of a pet as it is in a room: its owner's pet, or, one the room keeps, that room's.
+    getKeyOfPet: (roomID: string, pet: AddObjectSignal): string =>
+    {
+        const ownerUserID = PetOwnerUtil.getOwnerUserID(pet);
+        return (ownerUserID.length > 0) ? ChatMemoryUtil.getPetKey(ownerUserID, pet.objectId) : `${roomID}/${pet.objectId}`;
     },
     // Forgets what is held in memory, though not what users' rows keep (for tests).
     reset: (): void =>

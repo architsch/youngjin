@@ -14,6 +14,7 @@ import PetLineMap from "../maps/petLineMap";
 import AddObjectSignal from "../types/addObjectSignal";
 import ChatTask from "../types/chatTask";
 import { ChatTaskKindEnumMap } from "../types/chatTaskKind";
+import { ChatTellWay } from "../types/chatTellWay";
 import { PetAction, PetActionEnumMap } from "../types/petAction";
 import PetBehavior from "../types/petBehavior";
 import PetCompanion from "../types/petCompanion";
@@ -36,6 +37,7 @@ import PetTask from "../types/petTask";
 import PetTraits from "../types/petTraits";
 import { PetUpset, PetUpsetEnumMap } from "../types/petUpset";
 import { PATH_SPEED_STEP } from "../types/setObjectPathSignal";
+import ChatTellUtil from "./chatTellUtil";
 import MessageLinkUtil from "./messageLinkUtil";
 import NpcFacingUtil from "./npcFacingUtil";
 import ObjectObstacleUtil from "./objectObstacleUtil";
@@ -53,7 +55,8 @@ import StringUtil from "../../math/util/stringUtil";
 // what was put into it), and shows the room what it then shows of itself (see getShownState).
 //
 // It does one thing at a time, and a thing that matters more takes over from one that matters less: panic first, then
-// an attack, a flight (or shying away from a lesser fright), going to whoever said its name in a line another answers,
+// an attack, a flight (or shying away from a lesser fright), hearing out a helper or another pet come up to it with a
+// word (see answerVisitor), going to whoever said its name in a line another answers,
 // a talk with someone who spoke to it (by its name too, which it answers where it stands) or is typing it a line,
 // getting out of a fan's wind that holds it up (staying with whoever called it gives way to that too), what its own
 // answer to someone set it about for a while (see PetTask), sleep, a word on what someone built, a romp or a game it is
@@ -439,6 +442,9 @@ export const PET_TASK_MS: {[kind: number]: number} = {
     [ChatTaskKindEnumMap.Follow]: 60_000,
     [ChatTaskKindEnumMap.Avoid]: 60_000,
     [ChatTaskKindEnumMap.Hug]: 20_000,
+    [ChatTaskKindEnumMap.Tell]: 60_000,
+    // (To get to the pet it is to attack: the attack itself lasts as any other.)
+    [ChatTaskKindEnumMap.Attack]: 40_000,
 };
 export const PET_TASK_LEAD_SPEED = 2;
 export const PET_TASK_SPEED = 2.8;
@@ -453,6 +459,16 @@ export const PET_LEAD_WAIT_DISTANCE = 6;
 export const PET_LEAD_RESUME_DISTANCE = 3.5;
 export const PET_LEAD_CALL_MS = 7000;
 export const PET_AVOID_DISTANCE = 6;
+// Sent to tell someone it can't tell the whereabouts of (see ChatTellUtil): how often it goes looking for them, rather
+// than say so, by its curiosity; for how long at most; how far off each place it looks from next is, by its way there;
+// and how long it looks about at each.
+export const PET_SEARCH_CHANCE_BY_CURIOSITY = [0, 0.5, 1];
+export const PET_SEARCH_MS = 20_000;
+const SEARCH_REACH = 8;
+const SEARCH_LOOK_MS = 800;
+// A helper or another pet come up to it with a word (see answerVisitor): how long past when it may say its word back
+// it still does, kept from it till then.
+const VISIT_ANSWER_MS = 4000;
 // A start: how long its face shows it. A mood from what it was given: how long that shows.
 const STARTLED_MS = 1200;
 const CHEER_MS = 3000;
@@ -508,7 +524,8 @@ const PetBehaviorUtil =
             game: undefined, playInvitation: undefined, playedWith: "", playedWithUntil: 0,
             visited: [{...at}], pendingEdit: undefined, editVisit: undefined, calledBy: undefined, stayUntil: 0,
             heard: [], reply: undefined, answeredAt: -Infinity, typist: undefined, talkHeldUntil: 0, heldFrom: undefined,
-            upset: PetUpsetEnumMap.None, task: undefined, chatReach: CHAT_BREAK_DISTANCE, asksForBatteryNext: true,
+            upset: PetUpsetEnumMap.None, task: undefined, visit: undefined, chatReach: CHAT_BREAK_DISTANCE,
+            asksForBatteryNext: true,
         };
         keepFixedNeeds(b);
         return b;
@@ -653,7 +670,7 @@ const PetBehaviorUtil =
             facing: b.turning ? b.wayFacing : (b.path.length == 0 || b.backingOff) ? b.standFacing : undefined,
             targetId: b.targetId,
             upset: b.dead ? PetUpsetEnumMap.None : b.upset,
-            task: b.task?.kind ?? 0,
+            task: (b.task != undefined && isStillAt(b.task)) ? b.task.kind : 0,
         };
     },
     isPowerless: (b: PetBehavior): boolean =>
@@ -771,6 +788,7 @@ const PetBehaviorUtil =
     {
         if (b.dead || PetBehaviorUtil.isPowerless(b))
             return;
+        yieldErrandTo(b, personObjectId);
         const userID = s.people.find(person => person.objectId == personObjectId)?.userID;
         if (userID != undefined && b.calledBy?.userID == userID)
             b.calledBy = undefined;
@@ -810,6 +828,7 @@ const PetBehaviorUtil =
         {
             return;
         }
+        yieldErrandTo(b, personObjectId);
         const heard = b.heard.find(each => each.personObjectId == personObjectId);
         if (heard != undefined)
         {
@@ -855,18 +874,26 @@ const PetBehaviorUtil =
     {
         if (b.dead || PetBehaviorUtil.isPowerless(b))
             return;
-        // A helper come up to it with a word (see HelperAgentUtil) is nobody to turn to and wait on: it has its word
-        // back at once, where it is awake, turned to nobody and saying nothing.
-        const speaker = s.objectById[personObjectId];
-        if (speaker != undefined && ObjectTypeConfigMap.getConfigByIndex(speaker.objectTypeIndex).objectType == "Npc")
-        {
-            if (b.action != A.Sleep && b.action != A.Chat && b.heard.length == 0 && s.now >= b.sayingUntil)
-                speak(b, s.now, line);
-            return;
-        }
         PetBehaviorUtil.attend(b, s, personObjectId);
         const heard = b.heard.find(each => each.personObjectId == personObjectId);
         (heard ?? b).reply = {line, task};
+    },
+    // A helper or another pet has come up to it with a word (see PetChatUtil), and stands there: awake, in no hurry and
+    // held by no talk (see isHeld), it leaves what it is at and turns to them at once, and says its word back once theirs
+    // has been read, so long from now. That goes for its way to whoever said its name, as the line that sent them to it
+    // mostly has; and what an answer of its own set it about, it goes on with after.
+    answerVisitor: (b: PetBehavior, s: PetSurroundings, visitorObjectId: string, visitorAt: Vec3, line: PetLine,
+        wait: number): void =>
+    {
+        if (b.dead || PetBehaviorUtil.isPowerless(b) || b.action == A.Sleep || isHurried(b.action) || isHeld(b, s.now)
+            || b.visit != undefined)
+        {
+            return;
+        }
+        setAction(b, s.now, A.Idle);
+        lowerWords(b, s.now);
+        const due = s.now + Math.max(0, wait);
+        b.visit = {byId: visitorObjectId, at: {...visitorAt}, line, due, said: false, until: due + VISIT_ANSWER_MS};
     },
     // Whether a line names a pet, letter case aside. Where the name begins or ends in a plain letter or digit, the line
     // has none right against it there, so that a short name isn't found inside a longer word; scripts written without
@@ -1116,10 +1143,11 @@ function act(b: PetBehavior, s: PetSurroundings): void
     }
 
     // Its name said, it leaves whatever else it was at and goes to whoever said it, once it has taken that in, though
-    // no sooner after an answer than it would turn to them (see mayTurnToNext).
+    // no sooner after an answer than it would turn to them (see mayTurnToNext), nor before it has answered a helper or
+    // another pet come up to it with a word (see answerVisitor).
     if (b.calledBy != undefined && now >= b.calledBy.until)
         b.calledBy = undefined;
-    if (b.calledBy != undefined && now >= b.calledBy.from && mayTurnToNext(b, now))
+    if (b.calledBy != undefined && now >= b.calledBy.from && b.visit == undefined && mayTurnToNext(b, now))
     {
         const caller = s.people.find(person => person.userID == b.calledBy!.userID);
         b.calledBy = undefined;
@@ -1146,6 +1174,15 @@ function act(b: PetBehavior, s: PetSurroundings): void
     {
         if (continueChat(b, s))
             return;
+        endIdleDoing(b, now);
+    }
+
+    // A helper or another pet come up to it with a word, it hears out and answers.
+    if (b.visit != undefined)
+    {
+        if (continueVisit(b, s, b.visit))
+            return;
+        b.visit = undefined;
         endIdleDoing(b, now);
     }
 
@@ -2225,18 +2262,22 @@ function startChat(b: PetBehavior, s: PetSurroundings, {personObjectId, wait, re
         const person = s.people.find(them => them.objectId == personObjectId);
         b.chatReach = (person != undefined && flatDistance(person.at, b.at) > CHAT_BREAK_DISTANCE) ? Infinity
             : CHAT_BREAK_DISTANCE;
-        // What it said before goes down as it turns to them, once read, lest it look meant for them; not its asking for
-        // a wrench.
-        if (b.tone != PetSpeechToneEnumMap.Dying)
-        {
-            b.bubbleUntil = Math.min(b.bubbleUntil, b.sayingUntil);
-            if (s.now >= b.bubbleUntil)
-                hush(b);
-        }
+        lowerWords(b, s.now);
     }
     b.actionUntil = Math.max(b.actionUntil, s.now + wait);
     b.talkHeldUntil = (b.typist == personObjectId) ? s.now : Infinity;
     b.reply = reply;
+}
+
+// What it said before goes down as it turns to someone, once read, lest it look meant for them; not its asking for a
+// wrench.
+function lowerWords(b: PetBehavior, now: number): void
+{
+    if (b.tone == PetSpeechToneEnumMap.Dying)
+        return;
+    b.bubbleUntil = Math.min(b.bubbleUntil, b.sayingUntil);
+    if (now >= b.bubbleUntil)
+        hush(b);
 }
 
 // Whether it may turn to the next of those who speak to it: with nobody it still owes an answer, or whose answer is
@@ -2336,7 +2377,7 @@ function takeTask(b: PetBehavior, now: number, task: ChatTask, personObjectId: s
     {
         b.task = {...task, at: (task.at == undefined) ? undefined : {...task.at}, personObjectId, from: b.sayingUntil,
             until: b.sayingUntil + duration, goal: undefined, arrived: false, said: false, nextMoveAt: 0, failedWays: 0,
-            waiting: false, nextCallAt: 0};
+            waiting: false, nextCallAt: 0, way: undefined, searchUntil: 0};
     }
     if (duration != undefined || task.kind == K.RunAbout)
         b.actionUntil = b.sayingUntil;
@@ -2345,6 +2386,14 @@ function takeTask(b: PetBehavior, now: number, task: ChatTask, personObjectId: s
 function isBidden(action: PetAction): boolean
 {
     return action == A.Follow || action == A.Avoid || action == A.Visit || action == A.Lead || action == A.Seek;
+}
+
+// Whether its part in what its answer set it about is still to do, as it shows (see PetShownState.task): no longer once
+// it has had its word on an errand or got where it was going, though it stays by a moment, or a talk keeps the task on.
+function isStillAt(task: PetTask): boolean
+{
+    const K = ChatTaskKindEnumMap;
+    return (task.kind == K.Tell) ? !task.said : !((task.kind == K.Go || task.kind == K.Lead) && task.arrived);
 }
 
 // On with what its answer set it about. Whether it goes on: not past its time, nor without whoever it leads, follows
@@ -2358,21 +2407,27 @@ function continueTask(b: PetBehavior, s: PetSurroundings): boolean
         return (task.kind == K.Go || asker != undefined) && continueGoing(b, s, task, asker);
     if (task.kind == K.Join)
         return continueSeeking(b, s, task);
+    if (task.kind == K.Tell)
+        return continueTelling(b, s, task);
+    if (task.kind == K.Attack)
+        return continueAttacking(b, s, task);
+    if (task.kind == K.Hug && task.targetId.length > 0)
+        return continueHugging(b, s, task, task.targetId);
     if (asker == undefined)
         return false;
     if (task.kind == K.Hug)
-        return continueHugging(b, s, task, asker);
+        return continueHugging(b, s, task, asker.objectId);
     return (task.kind == K.Follow) ? continueFollowing(b, s, task, asker) : continueAvoiding(b, s, task, asker);
 }
 
-// Hugging whoever asked, as it hugs of its own accord (see continueHug); its time up before it got to them, it gives
-// the hug up.
-function continueHugging(b: PetBehavior, s: PetSurroundings, task: PetTask, asker: PetPersonSighting): boolean
+// Hugging whoever asked, or whoever else their line named, as it hugs of its own accord (see continueHug); its time up
+// before it got to them, it gives the hug up.
+function continueHugging(b: PetBehavior, s: PetSurroundings, task: PetTask, huggedId: string): boolean
 {
     const now = s.now;
-    if (b.action != A.Hug || b.targetId != asker.objectId)
+    if (b.action != A.Hug || b.targetId != huggedId)
     {
-        setAction(b, now, A.Hug, asker.objectId);
+        setAction(b, now, A.Hug, huggedId);
         b.pressUntil = 0;
     }
     if (now < task.until)
@@ -2485,6 +2540,155 @@ function continueSeeking(b: PetBehavior, s: PetSurroundings, task: PetTask): boo
         }
     }
     return keepBy(b, s, task, at);
+}
+
+// Sent to attack another pet: it goes up to it as to one it joins, and sets on it as on one it attacks of its own accord
+// (see startAttack) as soon as it is near it, or sees it with a straight run at it. That attack over, it is done.
+function continueAttacking(b: PetBehavior, s: PetSurroundings, task: PetTask): boolean
+{
+    const victim = s.pets.find(pet => pet.objectId == task.targetId);
+    if (task.arrived || victim == undefined || victim.shown.action == A.Dead || s.now >= task.until)
+        return false;
+    const inSight = flatDistance(victim.at, b.at) <= ATTACK_SIGHT && onSameFloor(victim.at, b.at)
+        && canWalkStraightTo(b, s, victim.at);
+    if ((inSight || isNear(b, victim.at)) && canChargeAt(b, s, victim.at))
+    {
+        task.arrived = true;
+        startAttack(b, s, victim.objectId);
+        return true;
+    }
+    if (b.action != A.Seek)
+        setAction(b, s.now, A.Seek, task.targetId);
+    return keepBy(b, s, task, victim.at);
+}
+
+// Sent to tell someone else something: it first finds out whether it can go to them (see ChatTellUtil). Where it can, it
+// goes up to them as to one it joins and says its word, to them: a pet or a helper answers it, as whoever plays that
+// one has it (see PetChatUtil), and it keeps by them until that has been read, while a person it keeps by for as long
+// as its word is up, unless they speak to it first (see yieldErrandTo). With no way to them though they are near, it
+// says so to whoever sent it. And with no idea where they are, it says that, or, the likelier the more curious it is,
+// looks about for them a while first (see continueSearching).
+function continueTelling(b: PetBehavior, s: PetSurroundings, task: PetTask): boolean
+{
+    const now = s.now;
+    const person = s.people.find(them => them.objectId == task.targetId);
+    const pet = s.pets.find(other => other.objectId == task.targetId);
+    const at = person?.at ?? pet?.at ?? ((s.objectById[task.targetId] == undefined) ? undefined : task.at);
+    const name = task.told?.name ?? "";
+    if (b.action != A.Seek)
+        setAction(b, now, A.Seek, task.targetId);
+    if (task.way == undefined)
+    {
+        task.way = judgeTellWay(b, s, at);
+        if (task.way == "lost" && Math.random() < PET_SEARCH_CHANCE_BY_CURIOSITY[b.identity.traits.curiosity])
+        {
+            task.way = "searching";
+            task.searchUntil = now + PET_SEARCH_MS;
+            speak(b, now, PetLineMap.pickCueLine("tellSearch", name), task.personObjectId);
+        }
+    }
+    if (task.way == "searching" && continueSearching(b, s, task, at))
+        return true;
+    // (Gone since, or not come up to in all its time.)
+    if (task.way == "open" && !task.said && (at == undefined || now >= task.until))
+        task.way = (at == undefined) ? "lost" : "closed";
+    if (task.way == "open")
+    {
+        if (at == undefined || now >= task.until)
+            return false;
+        task.arrived = task.arrived || isNear(b, at);
+        if (task.arrived && !task.said)
+        {
+            task.said = true;
+            speak(b, now, {text: task.remark, mood: 0}, person?.objectId ?? "");
+            task.until = (person != undefined) ? b.bubbleUntil
+                : b.sayingUntil + Math.max(PET_TASK_STAY_MS, PetBehaviorUtil.getReadTime(task.told?.answer ?? ""));
+        }
+        return keepBy(b, s, task, at);
+    }
+    if (!task.said)
+    {
+        task.said = true;
+        setPath(b, [], b.speed);
+        const cue = (task.way == "closed") ? "tellClosed" : (task.searchUntil > 0) ? "tellNotFound" : "tellLost";
+        speak(b, now, PetLineMap.pickCueLine(cue, name), task.personObjectId);
+    }
+    const asker = s.people.find(them => them.objectId == task.personObjectId);
+    b.standFacing = ((asker == undefined) ? undefined : getFacingToward(b.at, asker.at)) ?? b.standFacing;
+    return now < b.sayingUntil;
+}
+
+// Looking about for whoever it is to tell something: off to somewhere near, at random, and from there another look at
+// whether it can go to them, again and again until it can, or finds that no way leads to them, or its time for looking
+// is up. Whether it looks on.
+function continueSearching(b: PetBehavior, s: PetSurroundings, task: PetTask, at: Vec3 | undefined): boolean
+{
+    const now = s.now;
+    if (now >= task.searchUntil)
+    {
+        task.way = "lost";
+        return false;
+    }
+    if (b.path.length > 0 && !b.stuck)
+        return true;
+    if (task.goal != undefined)
+    {
+        task.goal = undefined;
+        task.nextMoveAt = now + SEARCH_LOOK_MS;
+        task.way = judgeTellWay(b, s, at);
+        if (task.way != "lost")
+            return false;
+        task.way = "searching";
+    }
+    if (now < task.nextMoveAt)
+        return true;
+    task.nextMoveAt = now + PET_TASK_RETRY_MS;
+    const reach = findReach(b, s, SEARCH_REACH);
+    const places = (reach?.vertices ?? []).filter(vertex => {
+        const place = VoxelPathUtil.toWorld(vertex);
+        return getSpan(place, b.at) >= MIN_WANDER_DISTANCE && isRoomy(s, place);
+    });
+    if (reach != undefined && places.length > 0)
+    {
+        const goal = places[Math.floor(Math.random() * places.length)];
+        task.goal = VoxelPathUtil.toWorld(goal);
+        walkAlong(b, s, reach, goal, PET_TASK_SPEED);
+    }
+    return true;
+}
+
+// Whether it can go to someone it is to tell something, who stands there (see ChatTellUtil): by the ways it walks.
+function judgeTellWay(b: PetBehavior, s: PetSurroundings, to: Vec3 | undefined): ChatTellWay
+{
+    return ChatTellUtil.judge(s.voxels, b.at, to, PET_WALKER, ObjectObstacleUtil.getClearance(s.objectById));
+}
+
+// Whoever it has told what it was sent with now speaks to it, or types it a line: the talk is theirs, and its errand is
+// done.
+function yieldErrandTo(b: PetBehavior, personObjectId: string): void
+{
+    const task = b.task;
+    if (task != undefined && task.kind == ChatTaskKindEnumMap.Tell && task.said && task.targetId == personObjectId)
+        b.task = undefined;
+}
+
+// Stands turned to a helper or another pet that has come up to it with a word, wherever a pet has got to since, and
+// says its word back once it is due, its own last words read. Whether it goes on: until that word has been read, or
+// it was kept from saying it too long.
+function continueVisit(b: PetBehavior, s: PetSurroundings, visit: NonNullable<PetBehavior["visit"]>): boolean
+{
+    const now = s.now;
+    if (now >= visit.until)
+        return false;
+    const at = s.pets.find(pet => pet.objectId == visit.byId)?.at ?? visit.at;
+    b.standFacing = getFacingToward(b.at, at) ?? b.standFacing;
+    if (!visit.said && now >= visit.due && now >= b.sayingUntil)
+    {
+        visit.said = true;
+        speak(b, now, visit.line);
+        visit.until = b.sayingUntil;
+    }
+    return true;
 }
 
 // Keeping to whoever asked, wherever they go; its time up, it stands, excuses itself, and is done once that has been
@@ -3093,32 +3297,46 @@ function pickPersonToHug(b: PetBehavior, s: PetSurroundings, companion: PetCompa
     return others[Math.floor(Math.random() * others.length)];
 }
 
-// Goes up to them, wherever they go, and once there keeps by them for a while (see keepNear); not once they are out of
-// play. Whether it goes on. Asked for by them (task), it comes from however far, with the word its answer gave it for
-// that, said once, however often something takes it from them.
+// Goes up to them, wherever they go on its floor, and once there keeps by them for a while (see keepNear); not once they
+// are out of play. Whether it goes on. Asked for (task), it comes from however far, on whatever floor, with the word its
+// answer gave it for that, said once, however often something takes it from them.
 function continueHug(b: PetBehavior, s: PetSurroundings, task?: PetTask): boolean
 {
     const now = s.now;
-    const person = s.people.find(them => them.objectId == b.targetId);
-    if (person == undefined || !person.playing
-        || (task == undefined && flatDistance(person.at, b.at) > HUG_BREAK_DISTANCE)
-        || !onSameFloor(person.at, b.at) || (b.pressUntil > 0 && now >= b.pressUntil))
+    const hugged = findHugged(b, s, task);
+    if (hugged == undefined || (b.pressUntil > 0 && now >= b.pressUntil)
+        || (task == undefined && (flatDistance(hugged.at, b.at) > HUG_BREAK_DISTANCE || !onSameFloor(hugged.at, b.at))))
     {
         return false;
     }
-    if (b.pressUntil == 0 && isNear(b, person.at))
+    if (b.pressUntil == 0 && isNear(b, hugged.at))
     {
         b.pressUntil = now + randomBetween(PRESS_MS);
         if (task?.said != true)
         {
             speak(b, now, (task != undefined && task.remark.length > 0) ? {text: task.remark, mood: 1}
-                : PetLineMap.pickCueLine("hug"), person.objectId);
+                : PetLineMap.pickCueLine("hug"), hugged.personObjectId);
         }
         if (task != undefined)
             task.said = true;
         b.moodUntil = Math.max(b.moodUntil, b.pressUntil + randomBetween(PET_MOOD_LINGER_MS));
     }
-    return (b.pressUntil > 0) ? keepNear(b, s, person.at, PRESS_SPEED) : approach(b, s, person.at, HUG_SPEED);
+    return (b.pressUntil > 0) ? keepNear(b, s, hugged.at, PRESS_SPEED) : approach(b, s, hugged.at, HUG_SPEED);
+}
+
+// Whom it hugs, where they are now: a person in play, by their player's object; or, named by the line that asked for
+// the hug (see ChatSceneUtil.toTask), another pet that lives, or a helper, where it stood.
+function findHugged(b: PetBehavior, s: PetSurroundings, task: PetTask | undefined):
+    {at: Vec3, personObjectId: string} | undefined
+{
+    const person = s.people.find(them => them.objectId == b.targetId);
+    if (person != undefined)
+        return person.playing ? {at: person.at, personObjectId: person.objectId} : undefined;
+    const pet = s.pets.find(other => other.objectId == b.targetId);
+    if (pet != undefined)
+        return (pet.shown.action == A.Dead) ? undefined : {at: pet.at, personObjectId: ""};
+    return (task?.at == undefined || task.targetId != b.targetId || s.objectById[b.targetId] == undefined) ? undefined
+        : {at: task.at, personObjectId: ""};
 }
 
 // A happy moment, whatever it is at until then: now and then, the oftener the more sociable it is, it sets it romping

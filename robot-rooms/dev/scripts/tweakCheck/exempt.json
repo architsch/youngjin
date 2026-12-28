@@ -147,7 +147,7 @@
   {
    "name": "MAX_COOKIE_LENGTH",
    "dirs": ["up"],
-   "why": "A browser drops, without a word, a cookie of more than about 4 KB, its name and attributes included (see SaidLinesCookieUtil)."
+   "why": "A browser drops, without a word, a cookie of more than about 4 KB, its name and attributes included (see RecentHistoryCookieUtil)."
   },
   {
    "name": "headroomOverCeiling",

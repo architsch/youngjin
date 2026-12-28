@@ -4,7 +4,7 @@ import EncodableData from "../../../shared/networking/types/encodableData";
 import { Inventory } from "../../../shared/inventory/types/inventory";
 import ChatTalk from "../../../shared/object/types/chatTalk";
 import { VIEW_DEGREES } from "../../../shared/object/util/npcFacingUtil";
-import SaidLine from "../../agent/types/saidLine";
+import RecentHistoryEntry from "../../agent/types/recentHistoryEntry";
 import HomeRent from "../../object/types/homeRent";
 import UserContext from "./userContext";
 import UserJoinHints from "./userJoinHints";
@@ -25,7 +25,7 @@ export default class SocketUserContext implements UserContext
     signalThrottleTimestamps: {[signalType: string]: number} = {};
     lastActedAt: number = Date.now();
     viewDegrees: number = VIEW_DEGREES;
-    saidLines: SaidLine[];
+    recentHistory: RecentHistoryEntry[];
     chatTalk: ChatTalk | undefined = undefined;
 
     private readonly pendingSignalsToUser: SocketSignalQueue;
@@ -39,7 +39,7 @@ export default class SocketUserContext implements UserContext
         this.inventory = {...socket.handshake.auth.inventory};
         this.welcomeRewardDue = socket.handshake.auth.welcomeRewardDue === true;
         this.homeRents = (socket.handshake.auth.homeRents as HomeRent[] | undefined) ?? [];
-        this.saidLines = (socket.handshake.auth.saidLines as SaidLine[] | undefined) ?? [];
+        this.recentHistory = (socket.handshake.auth.recentHistory as RecentHistoryEntry[] | undefined) ?? [];
         this.pendingSignalsToUser = new SocketSignalQueue(socket);
     }
 

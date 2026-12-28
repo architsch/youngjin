@@ -13,7 +13,7 @@ export const FACED_PLAYER_DISTANCE = 4;
 export const FACED_PLAYER_DEGREES = 30;
 
 // Whom a player may be talking with, by the way they stand: another player close by in front of them. The helper and the
-// pet that hear what they say answer it all the same, told whom they faced (see SaidLinesUtil).
+// pet that hear what they say answer it all the same, told whom they faced (see RecentHistoryUtil).
 const FacedPlayerUtil =
 {
     // The player right in front of a player (by their object), the one they face of several (see NpcFacingUtil.findFaced),

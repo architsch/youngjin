@@ -16,7 +16,10 @@ export { default as ChatMemoryUtil, CHAT_MEMORY_GENERAL_KEY } from "./src/server
 export { default as ChatSceneWordsUtil } from "./src/server/agent/util/chatSceneWordsUtil";
 export { default as ChatVisitorUtil } from "./src/server/agent/util/chatVisitorUtil";
 export { default as ChatThingUtil, UNSPOKEN_KEYWORDS } from "./src/server/agent/util/chatThingUtil";
-export { default as SaidLinesUtil } from "./src/server/agent/util/saidLinesUtil";
+export { default as RecentHistoryUtil } from "./src/server/agent/util/recentHistoryUtil";
+export { default as OwnHistoryUtil } from "./src/server/agent/util/ownHistoryUtil";
+export { default as RecentHistoryCookieUtil } from "./src/server/agent/util/recentHistoryCookieUtil";
+export { default as ActivityLogUtil } from "./src/server/agent/util/activityLogUtil";
 export { default as DBChatMemoryUtil } from "./src/server/db/util/dbChatMemoryUtil";
 export { default as ServerUserManager } from "./src/server/user/serverUserManager";
 export { default as ChatSceneUtil } from "./src/shared/object/util/chatSceneUtil";
@@ -39,6 +42,10 @@ const GUEST_HUB_ID = "sampleGuestHubAAAAAA";
 const APARTMENT_HUB_ID = "sampleApartmentHubAA";
 const MAZE_HUB_ID = "sampleMazeHubAAAAAAA";
 const PLAYERS_ROOM_ID = "samplePlayersRoomAAA";
+// The other player whoever answers has said and done things with (see noteIts), who is in its room (see makeScene), and
+// the words that one sent to tell someone something says there, with their word back (see noteTask).
+const OTHER_PLAYER = {userID: "sample-bob", name: "Bob"};
+const TOLD_WORDS = {said: "Hello! I'm to tell you that the race starts at noon.", answer: "At noon? Thanks, I'll be there!"};
 
 // The source a sampler asks for (as the lines of a module that exports it), with what they all need, as one module.
 function load(name, ownExports)
@@ -73,9 +80,11 @@ function standIn(m, visitors)
         new m.AddObjectSignal("sample-room", userID, visitor.userName, playerTypeIndex, `player-${userID}`,
             new m.ObjectTransform({x: 0, y: 0, z: 0}, {x: 0, y: 0, z: 1}, {x: 1, y: 1, z: 1}), {})]));
     const contexts = Object.fromEntries(Object.entries(visitors).map(([userID, visitor]) => [userID,
-        {loginCount: visitor.loginCount, homeRents: visitor.homeRents ?? [], saidLines: [],
+        {loginCount: visitor.loginCount, homeRents: visitor.homeRents ?? [], recentHistory: [],
             user: {id: userID, ...visitor}}]));
     m.ServerUserManager.getSocketUserContext = userID => contexts[userID];
+    // No page keeps what a made-up user said and did.
+    m.RecentHistoryCookieUtil.keep = () => {};
     m.ServerUserManager.getPlayerObject = userID => players[userID];
     m.ServerUserManager.hasReadPlayerMetadata = userID => players[userID] != undefined;
     const rows = {};
@@ -112,10 +121,12 @@ function registerHubs(m, mazeDesc)
 // no place. climbs: false for one that keeps to its floor, with all on the other beyond its reach. mazeDesc: how the
 // maze is described. onSecondFloor: where it stands, and all that is not told as on another floor, as anyone may in the
 // Main Hub. raised: has that someone stand a little higher up on its own floor instead, as on stairs. props: pictures
-// of the picture map, each on a prop within its reach (see propsOf). Each with a stand-in for where it is, for what an
-// answer does about it to be worked out (see ChatSceneUtil.toTask).
+// of the picture map, each on a prop within its reach (see propsOf). foe: for a pet, whether it attacks the other pet
+// there if asked now (true or false), which it is hostile to then (see PetBiddenAttackUtil), or "mixed": it would, and
+// a second pet is there, Pixel, which it is hostile to and would not; none by default. Each with
+// a stand-in for where it is, for what an answer does about it to be worked out (see ChatSceneUtil.toTask).
 function makeScene(m, {room = "mainHub", hubDoor = "near", stays = false, climbs = true, mazeDesc = "",
-    onSecondFloor = false, hasHome = false, raised = false, props = []} = {})
+    onSecondFloor = false, hasHome = false, raised = false, props = [], foe = undefined} = {})
 {
     registerHubs(m, mazeDesc);
     const painting = pictureManifest.images.find(picture => !picture.disabled
@@ -144,7 +155,10 @@ function makeScene(m, {room = "mainHub", hubDoor = "near", stays = false, climbs
                 floors: onSecondFloor ? 0 : 1},
         ] : []),
         ...(hubDoor == "near" ? [mainHubDoor] : []),
-        {objectType: "Pet", name: "Husky", tie: "othersPet", ownerName: "Bob", distance: 5, floors: 0},
+        {objectType: "Pet", name: "Husky", tie: "othersPet", ownerName: "Bob", distance: 5, floors: 0,
+            ...(foe == undefined ? {} : {wouldAttack: foe != false})},
+        ...(foe == "mixed" ? [{objectType: "Pet", name: "Pixel", tie: "roomsPet", distance: 8, floors: 0,
+            wouldAttack: false}] : []),
         {objectType: "Npc", name: "Mira", distance: 12, floors: 0},
         {objectType: "Player", name: "Bob", distance: 7, floors: 0},
     ];
@@ -215,34 +229,190 @@ function propsOf(m, args)
     return paths;
 }
 
-// Begins anew a visitor's talk of late (see SaidLinesUtil): the lines a sampler's --said and --heard give, in their
-// order, a minute apart, the last a minute before. A --said one they said to another pet, called Dot, or, given as
-// "Bob|...", to another player, called Bob; a --heard one, given as "Bob|...", that player said to them, face to face.
-function beginSaid(m, args, userID, room, now)
+// Begins anew what a visitor said and did of late (see RecentHistoryUtil), and what whoever answers them said and did
+// itself (see OwnHistoryUtil): the lines a sampler's --said and --heard give, the doings its --did gives (see noteDid)
+// and what its --its gives of the answerer's own (see noteIts), in their order, a minute apart, the last a minute
+// before. A --said one they said to another pet, called Dot, or, given as "Bob|...", to another player, called Bob; a
+// --heard one, given as "Bob|...", that player said to them, face to face. answerer: whoever answers (the key of its
+// memory, its name and whether it is a pet). Returns what the last of them leaves it doing still, if anything, as it is
+// told (see ChatDoing): at the visitor's asking, or at Bob's.
+function beginHistory(m, args, userID, room, now, answerer)
 {
     const context = m.ServerUserManager.getSocketUserContext(userID);
-    context.saidLines = [];
-    const given = args.filter(arg => /^--(said|heard)=/.test(arg));
+    context.recentHistory = [];
+    m.OwnHistoryUtil.reset();
+    const given = args.filter(arg => /^--(said|heard|did|its)=/.test(arg));
+    const toDoing = (kind, otherAsker) => (kind == undefined) ? undefined
+        : {kind, hasTarget: kind == m.ChatTaskKindEnumMap.Tell, ...(otherAsker == undefined) ? {} : {otherAsker}};
+    let left = undefined;
     for (const [i, arg] of given.entries())
     {
-        const [, kind, playerName = "", text] = /^--(said|heard)=(?:([^|]+)\|)?(.*)$/s.exec(arg);
+        const [, kind, playerName = "", text] = /^--(said|heard|did|its)=(?:([^|]+)\|)?(.*)$/s.exec(arg);
         const at = now - (given.length - i) * 60 * 1000;
-        if (kind == "heard")
+        left = undefined;
+        if (kind == "did")
+            left = toDoing(noteDid(m, context, text, room, at, answerer));
+        else if (kind == "its")
+            left = toDoing(noteIts(m, context, playerName, text, room, at, answerer), OTHER_PLAYER.name);
+        else if (kind == "heard")
+            m.RecentHistoryUtil.noteHeard(context, playerName, {text, at, roomID: room, heardBy: [], facedPlayerName: ""}, true);
+        else
         {
-            m.SaidLinesUtil.noteHeard(context, playerName, {text, at, roomID: room, heardBy: [], facedPlayerName: ""}, true);
-            continue;
+            const line = m.RecentHistoryUtil.noteLine(context, text, room, playerName, at);
+            if (playerName.length == 0)
+                line.heardBy.push({key: "sample-other-pet", name: "Dot", isPet: true});
         }
-        const line = m.SaidLinesUtil.note(context, text, room, playerName, at);
-        if (playerName.length == 0)
-            line.heardBy.push({key: "sample-other-pet", name: "Dot", isPet: true});
     }
+    return left;
 }
 
-// Keeps what a helper or a pet answered a visitor in their talk of late, as the server does (see
-// HelperAgentUtil.noteAnswerWords).
-function noteReply(m, userID, speaker, text, room, now)
+// One thing a sampler's --did has the visitor have done, noted as the server notes it (see ActivityLogUtil): "built" (a
+// made-up run of edits of the room that took four minutes, or with "built:elsewhere" of another room), "look" (a new
+// look of their own and a shape unlocked for it, which the run of edits before it takes, if one is), "got", "charged",
+// "repaired", "resurrected" or "sold" (the pet that answers, or their own pet of the name after a ":"; Dot, where a
+// helper answers), "died" (their own pet of the name after a ":", or Dot), "rented", "extended" or "ended" (a home's
+// rent), "hit" (by a cannon ball, or by as many as follow a ":"), "entered" or "left" (the room), or what whoever
+// answers did at their asking (see noteTask, whose task still under way this returns).
+function noteDid(m, context, did, room, at, answerer)
 {
-    m.SaidLinesUtil.noteAnswer(m.ServerUserManager.getSocketUserContext(userID), speaker, text, room, now);
+    const [what, detail = ""] = did.split(":");
+    const pet = answerer?.isPet ? {key: answerer.key, name: answerer.name} : undefined;
+    const task = noteTask(m, context, context, what, detail, answerer, room, at);
+    if (task != undefined)
+        return task.doing;
+    const typeIndexOf = objectType => m.ObjectTypeConfigMap.getIndexByType(objectType);
+    // A run of edits is told by how long it took: at least so many minutes, as one made in edit mode takes.
+    const spend = minutes => {
+        const run = m.RecentHistoryUtil.getLatest(context, at);
+        run.spentMs = Math.max(run.spentMs, minutes * 60 * 1000);
+    };
+    if (what == "built")
+    {
+        const roomID = (detail == "elsewhere") ? "sample-other-room" : room;
+        for (let quadIndex = 0; quadIndex < 15; ++quadIndex)
+            m.ActivityLogUtil.noteBlockEdit(context, roomID, (quadIndex < 12) ? "added" : "removed", quadIndex, at);
+        for (const [i, objectType] of ["Lamp", "Lamp", "Canvas"].entries())
+        {
+            m.ActivityLogUtil.noteObjectEdit(context, roomID, "added",
+                {objectTypeIndex: typeIndexOf(objectType), objectId: `sample-added-${i}`}, at);
+        }
+        m.ActivityLogUtil.noteObjectEdit(context, roomID, "moved",
+            {objectTypeIndex: typeIndexOf("Fan"), objectId: "sample-moved"}, at);
+        spend(4);
+    }
+    else if (what == "look")
+    {
+        m.ActivityLogUtil.noteLookChange(context, room, at);
+        m.ActivityLogUtil.noteShapeUnlock(context, room, at);
+        spend(1);
+    }
+    else if (["got", "charged", "repaired", "resurrected", "sold", "died"].includes(what))
+    {
+        const isAnswerer = what != "died" && detail.length == 0 && pet != undefined;
+        m.ActivityLogUtil.notePet(context, what, isAnswerer ? {...pet, own: true}
+            : {key: "sample-other-pet", name: detail || "Dot", own: true}, at);
+    }
+    else if (["rented", "extended", "ended"].includes(what))
+        m.ActivityLogUtil.noteHome(context, what, at);
+    else if (what == "hit")
+    {
+        for (let i = 0; i < Math.max(1, Number(detail) || 1); ++i)
+            m.ActivityLogUtil.noteHit(context, at);
+    }
+    else if (what == "entered")
+        m.ActivityLogUtil.noteEntered(context, room, at);
+    else if (what == "left")
+        m.ActivityLogUtil.noteLeft(context, room, at);
+    else
+        throw new Error(`--did takes built, look, got, charged, repaired, resurrected, sold, died, rented, extended, ended, `
+            + `hit, entered, left, told, sent, nottold, toldby or followed, not "${did}"`);
+}
+
+// One thing done at someone's asking, noted as the server notes it (see ActivityLogUtil.noteTask), if what names such a
+// thing: "followed" (whoever answers began to go along with the asker), "told" (it went and told someone, who had a
+// word back: Husky, the other pet in its room, or whoever is named after a ":": Mira, the helper there, a player, or
+// with "me" the visitor), "sent" (it has set off to and has not told them yet), "nottold" (it never got to), or
+// "toldby" (another pet, Dot or the one named, was sent to tell whoever answers, which had a word back). With it, as it
+// came about: the asker's line to whoever did it, and its answer to them. Returns, for such a thing, the kind of task
+// whoever answers is still at with it (doing), if any.
+// asker: the context of whoever asked. visitor: the context of whoever is answered.
+function noteTask(m, visitor, asker, what, detail, answerer, room, at)
+{
+    const K = m.ChatTaskKindEnumMap;
+    if (!["followed", "told", "sent", "nottold", "toldby"].includes(what))
+        return undefined;
+    const name = detail || ((what == "toldby") ? "Dot" : "Husky");
+    const other = (name == "me") ? {key: visitor.user.id, name: visitor.user.userName, kind: "player"}
+        : {key: `sample-told-${name}`, name, kind: (name == "Mira") ? "guide" : ["Bob", "Ann"].includes(name) ? "player" : "pet"};
+    const doer = (what == "toldby") ? {key: other.key, name, isPet: true} : answerer;
+    const to = (what == "toldby") ? {key: answerer.key, name: answerer.name, kind: answerer.isPet ? "pet" : "guide"} : other;
+    const asked = {userID: asker.user.id, name: asker.user.userName};
+    const [request, reply] = (what == "followed") ? ["come with me!", "Coming!"]
+        : [`go and tell ${to.name} that the race starts at noon`, `Sure, I'll go and tell ${to.name}!`];
+    m.RecentHistoryUtil.noteLine(asker, request, room, "", at).heardBy.push(doer);
+    m.OwnHistoryUtil.file(m.RecentHistoryUtil.noteAnswer(asker, doer, reply, room, at), asked);
+    if (what == "followed")
+    {
+        m.ActivityLogUtil.noteTask(asked, answerer, K.Follow, undefined, at);
+        return {doing: K.Follow};
+    }
+    const log = m.ActivityLogUtil.noteTask(asked, doer, K.Tell, to, at);
+    if (what == "nottold")
+        m.ActivityLogUtil.noteNeverTold(log);
+    else if (what != "sent")
+    {
+        m.ActivityLogUtil.noteTold(log, TOLD_WORDS.said);
+        if (log.to.kind != "player")
+            m.ActivityLogUtil.noteAnswer(log, TOLD_WORDS.answer);
+    }
+    return {doing: (what == "sent") ? K.Tell : undefined};
+}
+
+// One thing a sampler's --its has whoever answers have said or done itself of late, with another player, Bob, who is in
+// its room (see OwnHistoryUtil): given as "Bob|...", a line it answered that player with; else what it did at that
+// player's asking (see noteTask), or, where a pet answers, what that player did for it ("charged", "repaired" or
+// "resurrected"). visitor: the context of whoever is answered. Returns the kind of task it is still at with it, if any.
+function noteIts(m, visitor, playerName, did, room, at, answerer)
+{
+    const context = {recentHistory: [], user: {id: OTHER_PLAYER.userID, userName: playerName || OTHER_PLAYER.name}};
+    const other = {userID: context.user.id, name: context.user.userName};
+    const [what, detail = ""] = did.split(":");
+    if (playerName.length > 0)
+        m.OwnHistoryUtil.file(m.RecentHistoryUtil.noteAnswer(context, answerer, did, room, at), other);
+    else if (answerer.isPet && ["charged", "repaired", "resurrected"].includes(what))
+        m.ActivityLogUtil.notePet(context, what, {key: answerer.key, name: answerer.name, own: false}, at);
+    else
+    {
+        const task = noteTask(m, visitor, context, what, detail, answerer, room, at);
+        if (task == undefined)
+        {
+            throw new Error(`--its takes "Bob|a line", told, sent, nottold, toldby, followed, or for a pet charged, repaired `
+                + `or resurrected, not "${did}"`);
+        }
+        return task.doing;
+    }
+    return undefined;
+}
+
+// Keeps what a helper or a pet answered a visitor in their talk of late and among its own words, as the server does
+// (see HelperAgentUtil.noteAnswerWords), and with it what the reply set it about at their asking, as the server notes
+// that once it is at it (see ActivityLogUtil.noteTask): nothing comes of it here, so one sent to tell someone something
+// stays on its way. reply: its words (text), and what it does (action), if anything. entries: what is around it.
+function noteReply(m, userID, speaker, reply, entries, room, now)
+{
+    const context = m.ServerUserManager.getSocketUserContext(userID);
+    const asker = {userID, name: context.user.userName};
+    m.OwnHistoryUtil.file(m.RecentHistoryUtil.noteAnswer(context, speaker, reply.text, room, now), asker);
+    const {kind, index, remark, told} = reply.action ?? {};
+    const task = (reply.action == undefined) ? undefined : m.ChatSceneUtil.toTask(kind, index, remark, entries, told);
+    if (task == undefined)
+        return;
+    const subject = entries.find(entry => entry.objectId == task.targetId)?.subject;
+    const toKind = {Pet: "pet", Npc: "guide", Player: "player"}[subject?.objectType];
+    const to = (subject == undefined) ? (task.told == undefined ? undefined : {key: "", name: task.told.name, kind: ""})
+        : (subject.tie == "speaker") ? {key: userID, name: asker.name, kind: "player"}
+        : (toKind == undefined) ? undefined : {key: `sample-told-${subject.name}`, name: subject.name, kind: toKind};
+    m.ActivityLogUtil.noteTask(asker, speaker, task.kind, to, now);
 }
 
 // What whoever hears a visitor's line (by the key of its memory, its name and whether it is a pet) is told of their talk
@@ -252,10 +422,10 @@ function hearLine(m, args, userID, listener, room, line, now)
 {
     const context = m.ServerUserManager.getSocketUserContext(userID);
     const facedName = args.find(arg => arg.startsWith("--facing="))?.slice("--facing=".length) ?? "";
-    const heard = m.SaidLinesUtil.note(context, line, room, facedName, now);
+    const heard = m.RecentHistoryUtil.noteLine(context, line, room, facedName, now);
     heard.heardBy.push(listener);
-    return {said: m.SaidLinesUtil.describe(context, listener.key, room, [heard], now),
-        faced: m.SaidLinesUtil.describeFaced([heard])};
+    return {said: m.RecentHistoryUtil.describe(context, listener.key, room, [heard], now),
+        faced: m.RecentHistoryUtil.describeFaced([heard])};
 }
 
 // Watches what is asked of the model and what it writes back, as sent and received: the last of each, for a sampler to
@@ -286,7 +456,8 @@ function printRaw(written)
 }
 
 // Prints the face a pet's reply has it show, what a reply has its speaker do and have remembered, as it wrote them, and
-// returns the kind of thing it is then doing, if any (see ChatSceneUtil.toTask), or else what it was doing before.
+// returns what it is then doing at the visitor's asking, if anything (see ChatSceneUtil.toTask, ChatDoing), or else what
+// it was doing before.
 function printParts(m, reply, entries, doing)
 {
     const kindNames = Object.fromEntries(Object.entries(m.ChatTaskKindEnumMap).map(([name, kind]) => [kind, name]));
@@ -295,12 +466,18 @@ function printParts(m, reply, entries, doing)
         console.log(`        FACE ${faceNames[reply.face]}`);
     if (reply.action != undefined)
     {
-        const {kind, index, remark} = reply.action;
-        const task = m.ChatSceneUtil.toTask(kind, index, remark, entries);
-        doing = (task == undefined || task.kind == m.ChatTaskKindEnumMap.Stop) ? undefined : task.kind;
-        console.log(`        DO ${kindNames[kind]}${index == undefined ? "" : ` ${index}`}`
+        const {kind, index, remark, told} = reply.action;
+        const task = m.ChatSceneUtil.toTask(kind, index, remark, entries, told);
+        doing = (task == undefined || task.kind == m.ChatTaskKindEnumMap.Stop) ? undefined
+            : {kind: task.kind, hasTarget: task.targetId.length > 0};
+        const whom = (index != undefined) ? ` ${index}` : (told != undefined && told.name.length > 0) ? ` ${told.name}` : "";
+        // (One it is to tell something, as its task has them: by the name it will say, and whether they are in its room.)
+        const tells = (task?.told == undefined) ? ""
+            : `  (tells ${task.told.name}${task.targetId.length > 0 ? "" : ", whom nobody around it is"})`;
+        console.log(`        DO ${kindNames[kind]}${whom}`
             + `${remark.length > 0 ? ` | ${remark}` : ""}`
-            + `${task == undefined ? "  (names nothing around it: not done)" : ""}`);
+            + `${told != undefined && told.answer.length > 0 ? ` | ${told.answer}` : ""}`
+            + `${task == undefined ? "  (names nothing around it: not done)" : tells}`);
     }
     for (const edit of reply.edits)
     {
@@ -333,4 +510,4 @@ function askerIn(m, userID, room)
 }
 
 module.exports = { load, standIn, makeScene, homeRentsOf, askerIn, roomKindOf, roomDescOf, mazeDescOf, hubDoorOf,
-    propsOf, beginSaid, noteReply, hearLine, watchModel, printTold, printRaw, printParts, printRemembered };
+    propsOf, beginHistory, noteReply, hearLine, watchModel, printTold, printRaw, printParts, printRemembered };

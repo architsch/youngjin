@@ -1,3 +1,4 @@
+import { ChatTaskKind } from "../../../shared/object/types/chatTaskKind";
 import PetRecordUtil from "../../../shared/object/util/petRecordUtil";
 import { MAX_HOMES_PER_USER } from "../../../shared/system/sharedConstants";
 import { UserTypeEnumMap } from "../../../shared/user/types/userType";
@@ -5,6 +6,7 @@ import HomeRent from "../../object/types/homeRent";
 import { HELPER_TOLD_EMAIL } from "../../system/serverConstants";
 import ServerUserManager from "../../user/serverUserManager";
 import ChatAsker from "../types/chatAsker";
+import ChatDoing from "../types/chatDoing";
 import PlayerLookUtil from "./playerLookUtil";
 
 const ACCOUNTS: {[userType: number]: string} = {
@@ -104,6 +106,14 @@ const ChatVisitorUtil =
     getName: (userID: string): string =>
     {
         return ServerUserManager.getSocketUserContext(userID)?.user.userName ?? "";
+    },
+    // What an answer of its own has a helper or a pet doing (the kind of task, whose line it came of, and what it goes
+    // to, by its object's id), as whoever it now answers is told it (see ChatDoing).
+    getDoing: (task: {kind: ChatTaskKind, userID: string, targetId: string} | undefined, answeredUserID: string):
+        ChatDoing | undefined =>
+    {
+        return (task == undefined) ? undefined : {kind: task.kind, hasTarget: task.targetId.length > 0,
+            ...(task.userID == answeredUserID) ? {} : {otherAsker: ChatVisitorUtil.getName(task.userID)}};
     },
 }
 

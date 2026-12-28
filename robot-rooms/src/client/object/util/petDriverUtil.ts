@@ -239,7 +239,12 @@ const PetDriverUtil =
             return;
         const room = App.getCurrentRoom()!;
         const surroundings = observe(room, signal.objectId);
-        if (signal.typing)
+        if (signal.visit != undefined)
+        {
+            PetBehaviorUtil.answerVisitor(drive.behavior, surroundings, signal.speakerObjectId, signal.visit.at,
+                {text: signal.text, mood: signal.mood, face: signal.face}, signal.visit.wait);
+        }
+        else if (signal.typing)
             PetBehaviorUtil.waitFor(drive.behavior, surroundings, signal.speakerObjectId);
         else if (signal.text.length == 0)
         {

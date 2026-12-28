@@ -23,6 +23,9 @@ type ChatSceneSubject = ChatThingSubject & {
     rise?: number,
     // Told of, but no answer may send it there (see ChatSceneUtil.observe).
     outOfReach?: boolean,
+    // A pet within reach that the pet answering is hostile to: whether it attacks it, if asked to now. The server's
+    // alone to say (see PetBiddenAttackUtil).
+    wouldAttack?: boolean,
 };
 
 export default ChatSceneSubject;

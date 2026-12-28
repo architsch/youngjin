@@ -235,7 +235,7 @@ const signalTypeConfigPairs: [number, SignalTypeConfig][] = [
         decode: (bufferState: BufferState) => UserViewSignal.decode(bufferState),
     }],
     [33, { // Unidirectional (client <- server)
-        // Server has the client's browser keep a cookie: the user's talk of late (see SaidLinesCookieUtil).
+        // Server has the client's browser keep a cookie: what the user said and did of late (see RecentHistoryCookieUtil).
         signalType: "setCookieSignal",
         minClientToServerSendInterval: 0, // not used because the client never sends this signal to the server.
         decode: (bufferState: BufferState) => SetCookieSignal.decode(bufferState),

@@ -33,7 +33,7 @@ export default interface PetShownState
     targetId: string;
     // In a fight or a fright, or just woken (see PetUpsetEnumMap), which an answer it gives is told (see PetChatUtil).
     upset: PetUpset;
-    // What an answer of its own has set it about (see ChatTaskKindEnumMap), until it is done with that, or 0: told to
-    // its next answer likewise.
+    // What an answer of its own has set it about (see ChatTaskKindEnumMap), until its part in that is done (its word
+    // said, or there), or 0: told to its next answer likewise.
     task: ChatTaskKind;
 }

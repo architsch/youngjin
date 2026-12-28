@@ -10,7 +10,7 @@ import SocketSignalQueue from "../../sockets/types/socketSignalQueue";
 import { AGENT_PRESENCE_IDLE_TIMEOUT_MS } from "../../system/serverConstants";
 import AgentInbox from "./agentInbox";
 import AgentMotion from "./agentMotion";
-import SaidLine from "./saidLine";
+import RecentHistoryEntry from "./recentHistoryEntry";
 
 // An AI agent carried by its requests to the MCP endpoint rather than by a socket. It stays connected while
 // the requests keep coming (see AgentPresenceUtil), and reads the live room rather than a queue of signals.
@@ -27,7 +27,7 @@ export default class AgentUserContext implements UserContext
     signalThrottleTimestamps: {[signalType: string]: number} = {};
     lastActedAt: number = Date.now();
     viewDegrees: number = VIEW_DEGREES;
-    saidLines: SaidLine[] = [];
+    recentHistory: RecentHistoryEntry[] = [];
     chatTalk: ChatTalk | undefined = undefined;
     readonly inbox: AgentInbox;
     // Its key's hash, by which its requests are known while it is present (see AgentPresenceUtil.findByKey), and which

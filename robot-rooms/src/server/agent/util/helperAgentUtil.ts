@@ -48,16 +48,18 @@ import HelperIdentity from "../types/helperIdentity";
 import { ChatRoomKind } from "../types/chatRoomKind";
 import SaidLine from "../types/saidLine";
 import BehaviorPrefsUtil from "../../../shared/object/util/behaviorPrefsUtil";
+import ActivityLogUtil from "./activityLogUtil";
 import ChatMemoryUtil from "./chatMemoryUtil";
 import ChatSceneWordsUtil from "./chatSceneWordsUtil";
 import FakePlayerUtil from "./fakePlayerUtil";
 import ChatVisitorUtil from "./chatVisitorUtil";
 import HelperChatUtil from "./helperChatUtil";
 import HelperSelfWordsUtil from "./helperSelfWordsUtil";
+import OwnHistoryUtil from "./ownHistoryUtil";
 import PlayerLookUtil from "./playerLookUtil";
 import PetChatUtil from "./petChatUtil";
-import SaidLinesCookieUtil from "./saidLinesCookieUtil";
-import SaidLinesUtil from "./saidLinesUtil";
+import RecentHistoryCookieUtil from "./recentHistoryCookieUtil";
+import RecentHistoryUtil from "./recentHistoryUtil";
 import PetListener from "../../../shared/object/types/petListener";
 import ChatTalkUtil from "../../../shared/object/util/chatTalkUtil";
 import { PET_TYPING_WAIT_MS } from "../../../shared/object/util/petBehaviorUtil";
@@ -94,6 +96,7 @@ export const TASK_WORDS: {[kind: ChatTaskKind]: string} = {
     [ChatTaskKindEnumMap.Go]: "going somewhere it said it would",
     [ChatTaskKindEnumMap.Lead]: "leading {who} somewhere",
     [ChatTaskKindEnumMap.Join]: "going up to someone it said it would",
+    [ChatTaskKindEnumMap.Tell]: "taking someone what {who} asked it to tell them",
     [ChatTaskKindEnumMap.Follow]: "following {who}, who asked it to",
     [ChatTaskKindEnumMap.Avoid]: "keeping away from {who}, who asked it to",
     [ChatTaskKindEnumMap.Hop]: "hopping",
@@ -172,7 +175,10 @@ const HelperAgentUtil =
             for (const helper of helpers.values())
                 HelperBehaviorUtil.beat(helper, surroundingsOf(helper), now, helper.linesByUserID.size > 0);
             for (const helper of helpers.values())
+            {
+                followTask(helper);
                 answerVisit(helper, now);
+            }
             await HelperChatUtil.saveSpending();
             if (now - state.usageLoggedAt >= USAGE_LOG_INTERVAL_MS)
             {
@@ -205,8 +211,8 @@ const HelperAgentUtil =
     // A line someone said, as SocketsServer dispatched it (see UserSignalDispatchUtil), for whichever helper and pet it
     // is for (see HelperBehaviorUtil.pickListener), each of which answers it, and whom they are talking with from then on;
     // or else for the helper it is for once they face one nearby (see hearLateLines), but for one said facing another
-    // player (see FacedPlayerUtil), which was for them. Whoever answers them later is told of it too (see SaidLinesUtil),
-    // and so is whoever answers a player they said it in front of (see noteForTalkers).
+    // player (see FacedPlayerUtil), which was for them. Whoever answers them later is told of it too (see
+    // RecentHistoryUtil), and so is whoever answers a player they said it in front of (see noteForTalkers).
     // Only a player's own lines come here: what a helper says goes to its room directly (see send), so helpers never
     // hear one another, nor answer one another at the key's expense. A ghost isn't heard while it is one, since an
     // answer would show everyone it is there; nor is a fake player (see FakePlayerUtil), whose chatter nobody means.
@@ -224,7 +230,8 @@ const HelperAgentUtil =
         const {helper, pet} = findListener(userID, text);
         const faced = findFacedPlayer(userID);
         const facedPlayerName = faced?.sourceUserName ?? "";
-        const line = SaidLinesUtil.note(ctx, text, ServerRoomManager.currentRoomIDByUserID[userID], facedPlayerName, now);
+        const line = RecentHistoryUtil.noteLine(ctx, text, ServerRoomManager.currentRoomIDByUserID[userID],
+            facedPlayerName, now);
         ctx.chatTalk = ChatTalkUtil.afterLine([helper, pet], now);
         if (pet != undefined)
             PetChatUtil.hear(ctx, pet.objectId, line);
@@ -232,17 +239,17 @@ const HelperAgentUtil =
             keepToAnswer(helper, ctx, line, now);
         else if (pet == undefined && facedPlayerName.length == 0)
             state.unheardLines.set(userID, {ctx, line});
-        SaidLinesCookieUtil.keep(ctx);
+        RecentHistoryCookieUtil.keep(ctx);
         noteForTalkers(player, line, faced);
     },
     // A line someone said in a single-player room, whose helpers their browser plays: only noted, for whoever answers them
-    // (see SaidLinesUtil).
+    // (see RecentHistoryUtil).
     hearAlone: (ctx: UserContext, text: string): void =>
     {
         if (text.trim().length == 0)
             return;
-        SaidLinesUtil.note(ctx, text.trim(), ctx.singlePlayerMode, "", Date.now());
-        SaidLinesCookieUtil.keep(ctx);
+        RecentHistoryUtil.noteLine(ctx, text.trim(), ctx.singlePlayerMode, "", Date.now());
+        RecentHistoryCookieUtil.keep(ctx);
     },
     // A helper or a pet has answered someone, which keeps their talk going (see ChatTalkUtil).
     noteAnswer: (userID: string, answererId: string): void =>
@@ -252,15 +259,17 @@ const HelperAgentUtil =
             ctx.chatTalk = ChatTalkUtil.afterAnswer(ctx.chatTalk, answererId, Date.now());
     },
     // What a helper or a pet answered someone, in the model's own words, is part of their talk from then on (see
-    // SaidLinesUtil). speaker: the answerer, by the key of its memory.
+    // RecentHistoryUtil), and of what it said itself (see OwnHistoryUtil). speaker: the answerer, by the key of its
+    // memory.
     noteAnswerWords: (userID: string, speaker: {key: string, name: string, isPet: boolean}, text: string,
         roomID: string): void =>
     {
         const ctx = ServerUserManager.getSocketUserContext(userID);
         if (ctx == undefined)
             return;
-        SaidLinesUtil.noteAnswer(ctx, speaker, text, roomID, Date.now());
-        SaidLinesCookieUtil.keep(ctx);
+        OwnHistoryUtil.file(RecentHistoryUtil.noteAnswer(ctx, speaker, text, roomID, Date.now()),
+            {userID, name: ctx.user.userName});
+        RecentHistoryCookieUtil.keep(ctx);
     },
     // A change in what someone is busy with, as their player shows (see SpeakerActivity): the helper and the pet a line
     // they are typing would be for stand still facing them meanwhile (see waitOnTypists), at once.
@@ -329,16 +338,17 @@ const HelperAgentUtil =
                 PlayerLookUtil.describeStoredInWords(npc.look ?? ""),
                 (npc.prefs != undefined) ? BehaviorPrefsUtil.decode(npc.prefs) : undefined), personality};
         const tag = needsBasics(ctx) ? UNTOLD_TAG : TOLD_TAG;
-        const lines = SaidLinesUtil.findAsked(ctx, text);
+        const lines = RecentHistoryUtil.findAsked(ctx, text);
         for (const line of lines)
             line.heardBy.push({key: identity.key, name: identity.name, isPet: false});
-        SaidLinesCookieUtil.keep(ctx);
+        RecentHistoryCookieUtil.keep(ctx);
         const memory = await ChatMemoryUtil.open(userID, identity.key, Date.now(), true);
-        const said = SaidLinesUtil.describe(ctx, identity.key, ctx.singlePlayerMode, lines, Date.now());
+        const said = RecentHistoryUtil.describe(ctx, identity.key, ctx.singlePlayerMode, lines, Date.now());
         const reply = await HelperChatUtil.reply(identity, userID, `(${tag}) ${text}`, ChatSceneWordsUtil.compose(
             memory.text, said, {room: "singlePlayer", roomDesc: "", onSecondFloor: false, around: around.subjects,
                 keepsPost: !around.walksOff, climbs: BehaviorPrefsUtil.decode(npc.prefs ?? "").canClimb, staysInRoom: true,
-                goesWithAnother: false, asker: ChatVisitorUtil.getAsker(userID, "")}, around.doing, true),
+                goesWithAnother: false, asker: ChatVisitorUtil.getAsker(userID, "")},
+                (around.doing == undefined) ? undefined : {kind: around.doing, hasTarget: false}),
             ctx.user.userName);
         if (reply == undefined)
             return {reply: "", task: undefined};
@@ -464,8 +474,8 @@ function noteForTalkers(speaker: AddObjectSignal, line: SaidLine, faced: AddObje
         const facedThem = faced?.objectId == player.objectId;
         if (!facedThem && FacedPlayerUtil.find(memory.room.objectById, player.objectId)?.objectId != speaker.objectId)
             continue;
-        SaidLinesUtil.noteHeard(ctx, speaker.sourceUserName, line, facedThem);
-        SaidLinesCookieUtil.keep(ctx);
+        RecentHistoryUtil.noteHeard(ctx, speaker.sourceUserName, line, facedThem);
+        RecentHistoryCookieUtil.keep(ctx);
     }
 }
 
@@ -606,7 +616,7 @@ function hearLateLines(now: number): void
         state.unheardLines.delete(userID);
         ctx.chatTalk = ChatTalkUtil.afterLine([helper], now);
         keepToAnswer(helper, ctx, line, now);
-        SaidLinesCookieUtil.keep(ctx);
+        RecentHistoryCookieUtil.keep(ctx);
     }
 }
 
@@ -633,7 +643,7 @@ function keepToAnswer(helper: HelperState, ctx: UserContext, line: SaidLine, now
 function newHelper(roomID: string, obj: AddObjectSignal, now: number): HelperState
 {
     return {...HelperBehaviorUtil.create(obj, now), roomID, objectId: obj.objectId, heldBy: new Set(),
-        greetedLogins: new Map(), greetings: [], linesByUserID: new Map()};
+        greetedLogins: new Map(), greetings: [], linesByUserID: new Map(), noted: undefined};
 }
 
 // An admin holding it who has left its room lets go of it.
@@ -778,19 +788,19 @@ async function answer(helper: HelperState, userID: string, pending: HelperPendin
     // As things stand now: they may have been told how to play while their lines waited.
     const ctx = ServerUserManager.getSocketUserContext(userID);
     const tag = pending.isAgent ? "an AI agent" : (ctx != undefined && needsBasics(ctx)) ? UNTOLD_TAG : TOLD_TAG;
-    const line = `(${tag}${SaidLinesUtil.describeFaced(pending.lines)}) ${pending.lines.map(({text}) => text).join(" ")}`;
+    const line = `(${tag}${RecentHistoryUtil.describeFaced(pending.lines)}) ${pending.lines.map(({text}) => text).join(" ")}`;
     const room = ServerRoomManager.roomRuntimeMemories[helper.roomID]?.room;
     const roomKind = ChatSceneWordsUtil.getRoomKind(room);
     const identity = identityOf(helper, roomKind);
     const memory = await ChatMemoryUtil.open(userID, identity.key, Date.now(), true);
     const scene = observe(helper, userID);
     const doing = HelperBehaviorUtil.getTask(helper);
-    const said = SaidLinesUtil.describe(ctx, identity.key, helper.roomID, pending.lines, Date.now());
+    const said = RecentHistoryUtil.describe(ctx, identity.key, helper.roomID, pending.lines, Date.now());
     const reply = await HelperChatUtil.reply(identity, userID, line, ChatSceneWordsUtil.compose(memory.text, said,
         {room: roomKind, roomDesc: room?.roomDesc ?? "", onSecondFloor: ChatSceneUtil.isOnSecondFloor(helper.at),
-            around: scene.map(entry => entry.subject), keepsPost: !HelperBehaviorUtil.walksOff(helper),
+            around: ChatSceneUtil.getTold(scene), keepsPost: !HelperBehaviorUtil.walksOff(helper),
             climbs: helper.prefs.canClimb, staysInRoom: true, goesWithAnother: false,
-            asker: ChatVisitorUtil.getAsker(userID, helper.roomID)}, doing?.kind, doing?.userID == userID),
+            asker: ChatVisitorUtil.getAsker(userID, helper.roomID)}, ChatVisitorUtil.getDoing(doing, userID)),
         ctx?.user.userName);
     if (!helpers.has(`${helper.roomID}/${helper.objectId}`))
         return;
@@ -804,28 +814,73 @@ async function answer(helper: HelperState, userID: string, pending: HelperPendin
     HelperAgentUtil.noteAnswerWords(userID, {key: identity.key, name: identity.name, isPet: false}, reply.speech,
         helper.roomID);
     const action = reply.action;
-    const task = (action == undefined) ? undefined : ChatSceneUtil.toTask(action.kind, action.index, action.remark, scene);
+    const task = (action == undefined) ? undefined
+        : ChatSceneUtil.toTask(action.kind, action.index, action.remark, scene, action.told);
     // What it sets about comes after its answer (see HelperBehaviorUtil.startTask), and in place of walking up to them.
-    if (task != undefined)
-        HelperBehaviorUtil.startTask(helper, surroundingsOf(helper), task, userID, Date.now());
+    if (task != undefined && HelperBehaviorUtil.startTask(helper, surroundingsOf(helper), task, userID, Date.now()))
+    {
+        // The task before is over, and what came of it is noted first, unless this sends it again to tell someone it
+        // has not told yet, at the same one's asking: one errand still.
+        const to = ActivityLogUtil.getTaskTarget(helper.roomID, task, scene);
+        const before = helper.noted?.log;
+        const again = ActivityLogUtil.isSameErrand(before, userID, task.kind, to) ? before : undefined;
+        if (again == undefined)
+            followTask(helper);
+        const log = (helper.task == undefined) ? undefined : again ?? ActivityLogUtil.noteTask(
+            {userID, name: ChatVisitorUtil.getName(userID)}, {key: identity.key, name: identity.name, isPet: false},
+            task.kind, to);
+        helper.noted = (helper.task == undefined || log == undefined) ? undefined : {task: helper.task, log};
+    }
     HelperBehaviorUtil.meet(helper, surroundingsOf(helper), userID, Date.now());
     HelperBehaviorUtil.sayAnswer(helper, reply.speech, [userID], Date.now());
 }
 
-// Whoever a helper has gone up to and had its word with (see ChatTask) says a word back, in fixed words: another helper
-// (see HelperBehaviorUtil.answerVisitor), or a pet (see PetChatUtil.answerVisitor). So does the helper itself to a pet
-// that has come up to it with a word.
+// What comes of something a helper was sent to tell someone is noted with it (see ActivityLogUtil.noteTask): its word,
+// once it has that to say to them, or that it never got to, as it says instead or as the task is over without it.
+function followTask(helper: HelperState): void
+{
+    if (helper.noted == undefined)
+        return;
+    const {task, log} = helper.noted;
+    const over = helper.task !== task;
+    if (task.kind == ChatTaskKindEnumMap.Tell && task.said && task.way == "open")
+        ActivityLogUtil.noteTold(log, task.remark);
+    else if (task.kind == ChatTaskKindEnumMap.Tell && (task.said || over))
+        ActivityLogUtil.noteNeverTold(log);
+    if (over)
+        helper.noted = undefined;
+}
+
+// Whoever a helper has gone up to and had its word with (see ChatTask) says a word back once that has been read, the
+// one the helper's own answer wrote for it, or else a fixed one: another helper (see HelperBehaviorUtil.answerVisitor),
+// or a pet (see PetChatUtil.answerVisitor). A person answers for themselves. A word written for it that it says back
+// to what the helper was sent to tell it is noted with that (see ActivityLogUtil.noteAnswer). So does the helper itself
+// say a word back to a pet that has come up to it with one.
 function answerVisit(helper: HelperState, now: number): void
 {
     const addressed = HelperBehaviorUtil.takeAddressed(helper);
-    const host = (addressed == undefined) ? undefined : helpers.get(`${helper.roomID}/${addressed}`);
-    if (host != undefined)
-        HelperBehaviorUtil.answerVisitor(host, surroundingsOf(host), helper.at, now);
+    const host = (addressed == undefined) ? undefined : helpers.get(`${helper.roomID}/${addressed.objectId}`);
+    const log = (addressed != undefined && addressed.brought.length > 0) ? helper.noted?.log : undefined;
+    if (addressed != undefined && host != undefined)
+    {
+        if (HelperBehaviorUtil.answerVisitor(host, surroundingsOf(host), helper.at, addressed.answer, addressed.readAt, now)
+            && log != undefined && addressed.answer.length > 0)
+        {
+            ActivityLogUtil.noteAnswer(log, addressed.answer);
+        }
+    }
     else if (addressed != undefined)
-        PetChatUtil.answerVisitor(helper.roomID, addressed, helper.objectId);
-    const pet = PetChatUtil.takeVisit(helper.roomID, helper.objectId);
-    if (pet != undefined)
-        HelperBehaviorUtil.answerVisitor(helper, surroundingsOf(helper), PetBodyUtil.getFeet(pet.transform.pos), now);
+    {
+        PetChatUtil.answerVisitor(helper.roomID, addressed.objectId, {objectId: helper.objectId, at: helper.at},
+            addressed.answer, addressed.readAt - now, log);
+    }
+    const visit = PetChatUtil.takeVisit(helper.roomID, helper.objectId);
+    if (visit != undefined && HelperBehaviorUtil.answerVisitor(helper, surroundingsOf(helper),
+        PetBodyUtil.getFeet(visit.pet.transform.pos), visit.answer, now + visit.wait, now)
+        && visit.log != undefined && visit.answer.length > 0)
+    {
+        ActivityLogUtil.noteAnswer(visit.log, visit.answer);
+    }
 }
 
 // What is in a helper's room as it answers this user, and what of it an answer could send it to (see ChatSceneUtil):

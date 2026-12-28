@@ -53,6 +53,7 @@ let currentRoom: Room | undefined;
 // The room change under way, which the next one waits for (see onRoomChangedSignalReceived), as does what the server
 // says of a room meanwhile (see whenInRoom).
 let lastRoomChange: Promise<void> = Promise.resolve();
+let lastFrameTime = 0;
 
 const tickTimeQueue: number[] = [];
 
@@ -93,6 +94,11 @@ const App =
     getFPS(): number
     {
         return tickTimeQueue.length;
+    },
+    // The time of the frame being played, or last played, in milliseconds by performance.now()'s clock (see update).
+    getFrameTime: (): number =>
+    {
+        return lastFrameTime;
     },
     getCurrentRoom: (): Room | undefined =>
     {
@@ -330,6 +336,7 @@ function update(frameTime: number)
     const secondsSincePlayed = FrameRateCapUtil.takeFrame(frameTime * 0.001);
     if (secondsSincePlayed == undefined)
         return;
+    lastFrameTime = frameTime;
     const deltaTime = Math.min(maxSecondsPerFrame, secondsSincePlayed);
 
     ClientObjectManager.update(deltaTime);

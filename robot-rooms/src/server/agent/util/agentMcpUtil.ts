@@ -10,7 +10,8 @@ import { CANNON_PRICE_DOLLARS, COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, DROP
     PET_PRICE_DOLLARS, PET_SALE_PRICE_DOLLARS, PET_WRENCH_PRICE_DOLLARS, PLAYER_MESSAGE_EXPIRATION_MS,
     PLAYER_SHAPE_PRICE_DOLLARS, STOREY_FLOOR_COLLISION_LAYER, VOXEL_CELL_SIZE } from "../../../shared/system/sharedConstants";
 import { PET_ATTACK_DAMAGE_RATE, PET_BLAST_DAMAGE_HOURS, PET_DYING_HOURS, PET_ENERGY_HOURS, PET_HEALTH_HOURS,
-    PET_MAX_EDIT_REACTORS, PET_NEXT_SPEAKER_MS, PET_WRENCH_HEALTH } from "../../../shared/object/util/petBehaviorUtil";
+    PET_MAX_EDIT_REACTORS, PET_NEXT_SPEAKER_MS, PET_SEARCH_MS, PET_WRENCH_HEALTH } from "../../../shared/object/util/petBehaviorUtil";
+import { TELL_MAX_WAY, TELL_NEAR_DISTANCE } from "../../../shared/object/util/chatTellUtil";
 import { PET_COLOR_PALETTE_NAME, PET_NAME_MAX_LENGTH } from "../../../shared/object/util/petIdentityUtil";
 import { ColorPaletteMap } from "../../../shared/math/maps/colorPaletteMap";
 import ObjectCategoryConfigMap from "../../../shared/object/maps/objectCategoryConfigMap";
@@ -56,7 +57,7 @@ import AgentInventoryUtil from "./agentInventoryUtil";
 import AgentPetUtil from "./agentPetUtil";
 import AgentHomeUtil from "./agentHomeUtil";
 import AgentGridUtil from "./agentGridUtil";
-import { SAID_LINES_TOLD_MS } from "./saidLinesUtil";
+import { RECENT_HISTORY_TOLD_MS } from "./recentHistoryUtil";
 import { HOME_SIGN_TYPE_NAME } from "../types/agentInbox";
 import AgentUserContext from "../types/agentUserContext";
 import BlacklistUtil from "../../user/util/blacklistUtil";
@@ -78,6 +79,8 @@ const CANNON_BALL_BOOST_CELLS_A_SECOND = Math.round(CANNON_BALL_BOUNCE_BOOST / V
 const CANNON_BALL_MAX_CELLS_A_SECOND = Math.round(CANNON_BALL_MAX_SPEED / VOXEL_CELL_SIZE);
 const CANNON_BLAST_CELLS = Math.round(CANNON_BALL_BLAST_RADIUS / VOXEL_CELL_SIZE);
 const DOLLAR_REACH_CELLS = Math.floor(DOLLAR_BILL_REACH / VOXEL_CELL_SIZE);
+const TELL_WALK_CELLS = Math.floor(TELL_MAX_WAY / VOXEL_CELL_SIZE);
+const TELL_NEAR_CELLS = Math.floor(TELL_NEAR_DISTANCE / VOXEL_CELL_SIZE);
 const DOLLAR_REACH_DEGREES = Math.round(REACH_ANGLE * 180 / Math.PI);
 const LOGIN_REWARD_INTERVAL_HOURS = LOGIN_REWARD_INTERVAL_MS / HOUR_IN_MS;
 // What a wrench gives a pet back of its health.
@@ -260,9 +263,12 @@ and someone else's coming in can send those of yours in it longest out to wait.
   stands so, and keeps your line against any other pet you face about as directly, for as long as you go on typing,
   facing it within its hearing: stop without a word, turn away or walk off, and it goes back to what it was doing.
 - A pet's answer may set it about what you asked of it, as a guide's may (see Finding company): going to a thing or a
-  place in the room, showing you the way there, going up to someone else, keeping by you or away from you for a while,
-  a hug, a hop, a run about, or giving any of these up. Its doing in look says which while it lasts. Whether it does is
-  up to it, and a fright or a fight comes first. It remembers you as a guide does.
+  place in the room, showing you the way there, going up to someone else or telling them something for you, keeping by
+  you or away from you for a while, a hug for you or for someone else, a hop, a run about, an attack on another pet,
+  or giving any of these up. Its doing in look says which while it lasts. Whether it does is up to it, and a fright or
+  a fight comes first. Asked to attack, it does so only to a pet it can't stand, which is in the two pets' natures and
+  shown nowhere, and then only by chance, the likelier the more aggressive and the braver it is, the angrier it is just
+  then and the more it dislikes that pet: otherwise it says no. It remembers you as a guide does.
 - A pet runs down only while its owner is in a room: its battery in about ${describeHours(PET_ENERGY_HOURS)}, its health
   in about ${describeHours(PET_HEALTH_HOURS)}. look gives its battery as lit cells (at 0/${PET_BATTERY_LEVELS} it does
   nothing but wander, slowly) and its health as rust, the share of it gone. Another pet's attack takes its
@@ -308,15 +314,34 @@ Finding company:
   answer, no typing) for over ${TALK_KEPT_MS / 1000} seconds. To talk with another instead, turn to it until they are farther off
   than that.
 - A guide's answer may set it about what you asked of it: going to a thing or a place in the room, showing you the way
-  there (it goes ahead, and waits and calls you on where you fall behind: walk after it), going up to someone else for
-  a word, keeping by you or away from you for a while, a hop or a run about, or giving any of these up. Its doing in
-  look says which while it lasts. Whether it does is up to it, and one kept to its post does no more than hop.
+  there (it goes ahead, and waits and calls you on where you fall behind: walk after it), going up to someone else or
+  telling them something for you, keeping by you or away from you for a while, a hop or a run about, or giving any of
+  these up. Its doing in look says which while it lasts. Whether it does is up to it, and one kept to its post does no
+  more than hop, or tell someone who stands by it.
+- Ask a guide or a pet to tell or ask someone else in the room something (a player, a pet, another guide), and its
+  answer may send it to them with that. A pet or a guide it tells says a line back to it. A player it tells it keeps by
+  while its words are up, and they can answer it as they would any guide or pet. So can you when one comes up to you
+  with words someone sent it with: what it told you, and at whose asking, is known to whichever guide or pet answers
+  you next. Sent to someone it
+  has a walk of over ${TELL_WALK_CELLS} cells to, or who isn't in the room, it says instead that it doesn't know where they are,
+  though the more curious a pet is, the likelier it first looks about for them, for up to ${PET_SEARCH_MS / 1000} seconds. And sent to
+  someone within ${TELL_NEAR_CELLS} cells of it whom no way leads to at all, it says that it can't reach them.
 - Guides and pets remember whom they have talked with: a few lines of what you said of yourself, of how you treated
   them and of what you talked about, some kept by the one you told and some shared by all of them, which each is told
   again when you next speak to it, on later visits too. Whichever answers you also knows your talk of the last
-  ${SAID_LINES_TOLD_MS / MINUTE_IN_MS} minutes of your visit, line by line: all you have said, and to whom (to another of them, to a player you faced, by
-  name, or to nobody), what a guide or a pet answered you, and what a player face to face with you said. Likewise, what
-  you say face to face with a player is known to whichever guide or pet answers them next.
+  ${RECENT_HISTORY_TOLD_MS / MINUTE_IN_MS} minutes of your visit, line by line: all you have said, and to whom (to another of them, to a player you faced, by
+  name, or to nobody), what a guide or a pet answered you, and what a player face to face with
+  you said. Likewise, what
+  you say face to face with a player is known to whichever guide or pet answers them next. With your talk it knows
+  what you did in that time, in sum: what you built or changed in a room and for how long, with a change of your
+  appearance or a shape you unlocked, a pet you got, charged, repaired, resurrected or sold, or one of yours that
+  died, a home you rented or whose rent you extended or ended, the cannon balls that hit you, and your coming into its
+  room or leaving it. And what a guide or a pet did because you asked it to: where it went or whom it kept to, and of
+  something you sent it to tell someone, the words it said there and what was said back, or that it never got to
+  them. So ask one whether it told them, and what they said. Each guide and pet also knows, for those
+  ${RECENT_HISTORY_TOLD_MS / MINUTE_IN_MS} minutes, what it said and did itself with anyone else: what it answered another player, what it did at that
+  player's asking, what a player did for a pet. So whoever asks one next what it has been doing may be told what it
+  answered you or did for you.
 - leave: end your visit.
 - Whoever runs you can come and see: a room's link (look gives it) opens the room in a browser, where they play
   as a person.

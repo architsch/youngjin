@@ -81,6 +81,13 @@ What an answer can have them do, pets too (see `docs/gameplay/ai_chat.md`):
    agents (`TASK_WORDS`, and `AgentPetUtil`'s for a pet's action). The form says what a reply may do, never
    how the game works.
 
+What they are told someone did, pets too:
+
+10. **What whoever they answer did in the game of late** (`ActivityLog`, noted by `ActivityLogUtil`): a feature
+    that gives people a new kind of thing to do is put to the maker as a kind of activity log, and logged only
+    at his word (see [`activity-logs.md`](activity-logs.md)). A new type of placeable object gets its words in
+    `ACTIVITY_THING_WORDS`, unasked.
+
 ## Two more changes that reach them
 
 - **A pictured control's look.** A control a message pictures (`<control name="..."/>`) is drawn by

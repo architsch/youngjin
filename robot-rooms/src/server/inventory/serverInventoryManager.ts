@@ -63,8 +63,9 @@ const ServerInventoryManager =
     },
     // Spends the user's dollars on an item for sale that they don't hold yet, and answers. The row decides, in one
     // transaction (see DBInventoryUtil.buyItem): what is kept here only spares it the requests that can't succeed. Asking
-    // for what they hold costs nothing, so that a request repeated for want of an answer isn't paid for twice.
-    buyItem: async (ctx: UserContext, itemType: InventoryItemType): Promise<void> =>
+    // for what they hold costs nothing, so that a request repeated for want of an answer isn't paid for twice. Whether
+    // they hold it only now.
+    buyItem: async (ctx: UserContext, itemType: InventoryItemType): Promise<boolean> =>
     {
         const dollar = InventoryItemTypeEnumMap.Dollar;
         const price = PlayerShapeItemUtil.getPrice(itemType);
@@ -80,6 +81,7 @@ const ServerInventoryManager =
             ctx.inventory[itemType] = 1;
         ServerInventoryManager.tellUser(ctx);
         ctx.addPendingSignalToUser("buyItemResultSignal", new BuyItemResultSignal(itemType, outcome != "refused"));
+        return outcome == "bought";
     },
     // Whether the user may change their character's look to this. A shape it wears already stays allowed, or a look
     // from before shapes had to be bought could never change color. Judged on what browsers would draw from it.

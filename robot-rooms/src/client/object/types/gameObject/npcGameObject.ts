@@ -23,11 +23,10 @@ import { RoomTypeEnumMap } from "../../../../shared/room/types/roomType";
 import SinglePlayerModeConfigMap from "../../../../shared/singlePlayer/maps/singlePlayerModeConfigMap";
 import ObjectPoseUtil from "../../util/objectPoseUtil";
 import SpeechLineEffect from "../speechLineEffect";
+import ToldPath from "../toldPath";
 
-// A helper's steps (see HelperBehaviorUtil) come as often as the server sends a batch of signals, so each is glided over
-// in about that long. A longer move is a jump, as an admin's placing it.
-const GLIDE_SECONDS = 0.25;
-const MAX_GLIDE_STEP = 1.5;
+// A helper's step (see HelperBehaviorUtil) is walked. A move longer than this is a jump, as an admin's placing it.
+const MAX_WALKED_STEP = 1.5;
 // A turn eases out over about this long, no faster than this (in degrees a second), and ends once this near.
 const TURN_SECONDS = 0.1;
 const MAX_TURN_SPEED = 360;
@@ -51,7 +50,7 @@ export default class NpcGameObject extends GameObject
     private instancedMeshComposer: InstancedMeshComposer;
     private speechBubble: SpeechBubble;
     private print: HelperPrint;
-    private glide: {from: Vec3, to: Vec3, dir: Vec3, elapsed: number} | undefined = undefined;
+    private path: ToldPath = new ToldPath(this.obj);
     // The way the body faces as drawn (see NpcFacingUtil).
     private drawnFacing: number;
     // Made the first time it is held (see updateWanderCircle).
@@ -134,34 +133,36 @@ export default class NpcGameObject extends GameObject
         return this.drawnFacing;
     }
 
-    // Where it was last shown standing, the end of any glide under way: a helper's, wherever it has walked from where its
+    // Where it was last shown standing, the end of any walk under way: a helper's, wherever it has walked from where its
     // room keeps it (see SetObjectTransformSignal.shown).
     getShownAt(): Vec3
     {
-        const at = this.glide?.to ?? this.obj.position;
+        const ahead = this.path.getPlacesAhead();
+        const at = ahead[ahead.length - 1] ?? this.obj.position;
         return {x: at.x, y: at.y, z: at.z};
     }
 
+    // Until first seen, it stands where it was last shown, facing that way, at once: a helper's place and facing are
+    // shown right after its room, so it would otherwise walk and turn there as the room comes into view (see update).
     setObjectTransform(pos: Vec3, dir: Vec3)
     {
-        const from = this.obj.position;
+        const from = this.getShownAt();
         const step = Math.hypot(pos.x - from.x, pos.y - from.y, pos.z - from.z);
-        if (this.isPlayed() && step > 0 && step <= MAX_GLIDE_STEP && !NpcGameObject.isHeld(this.params.objectId))
+        if (this.seen && this.isPlayed() && step <= MAX_WALKED_STEP && !NpcGameObject.isHeld(this.params.objectId))
         {
-            this.glide = {from: {x: from.x, y: from.y, z: from.z}, to: {...pos}, dir: {...dir}, elapsed: 0};
+            this.path.add(pos, this.quaternion);
             return;
         }
-        this.glide = undefined;
         super.setObjectTransform(pos, dir);
+        this.path.startFromHere();
     }
 
     update(deltaTime: number)
     {
-        // Until first seen, it stands where it was last shown, facing that way, at once: a helper's place and facing are
-        // shown right after its room, so it would otherwise walk and turn there as the room comes into view.
         const span = this.seen ? deltaTime : Infinity;
         this.seen = !ongoingClientProcessExists("roomChange");
-        this.updateGlide(span);
+        if (this.path.follow())
+            this.notifyTransformChanged();
         this.updateTurn(span);
         this.updateWanderCircle();
     }
@@ -219,19 +220,6 @@ export default class NpcGameObject extends GameObject
     getSpokenToIds(): string[]
     {
         return (this.params.metadata[ObjectMetadataKeyEnumMap.SpokenTo]?.str ?? "").split(",");
-    }
-
-    private updateGlide(deltaTime: number)
-    {
-        if (this.glide == undefined)
-            return;
-        const glide = this.glide;
-        glide.elapsed += deltaTime;
-        const t = Math.min(1, glide.elapsed / GLIDE_SECONDS);
-        if (t >= 1)
-            this.glide = undefined;
-        super.setObjectTransform({x: glide.from.x + (glide.to.x - glide.from.x) * t,
-            y: glide.from.y + (glide.to.y - glide.from.y) * t, z: glide.from.z + (glide.to.z - glide.from.z) * t}, glide.dir);
     }
 
     private updateTurn(deltaTime: number)

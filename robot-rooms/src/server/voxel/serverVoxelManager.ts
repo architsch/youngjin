@@ -11,10 +11,11 @@ import ServerRoomManager from "../room/serverRoomManager";
 
 // A user's edit is applied to their own client first, so one the server refuses, whatever refuses it (the edit's own
 // checks, or the user's edit budget; see UserSignalDispatchUtil), is answered with what the room really holds where it
-// touched (see sendBlockTruth), which puts the client back in step whatever it had made of it.
+// touched (see sendBlockTruth), which puts the client back in step whatever it had made of it. Each edit's handler
+// returns whether the room took it.
 const ServerVoxelManager =
 {
-    onAddVoxelBlockSignalReceived: (socketUserContext: UserContext, signal: AddVoxelBlockSignal) =>
+    onAddVoxelBlockSignalReceived: (socketUserContext: UserContext, signal: AddVoxelBlockSignal): boolean =>
     {
         const user = socketUserContext.user;
         const roomID = ServerRoomManager.currentRoomIDByUserID[user.id];
@@ -22,7 +23,7 @@ const ServerVoxelManager =
         if (!roomRuntimeMemory) // Single-player users have no server-side room; their edits are client-side only and must never mutate the shared room.
         {
             console.error(`ServerVoxelManager::onAddVoxelBlockSignalReceived :: No room registered for user (userID = ${user.id})`);
-            return;
+            return false;
         }
         const room = roomRuntimeMemory.room;
 
@@ -31,11 +32,12 @@ const ServerVoxelManager =
         {
             console.error(`ServerVoxelManager::onAddVoxelBlockSignalReceived :: Failed (quadIndex=${signal.quadIndex})`);
             ServerVoxelManager.refuseAddVoxelBlockSignal(socketUserContext, signal);
-            return;
+            return false;
         }
 
         const socketRoomContext = ServerRoomManager.socketRoomContexts[roomID];
         socketRoomContext.multicastSignalFromUser("addVoxelBlockSignal", signal, socketUserContext);
+        return true;
     },
     refuseAddVoxelBlockSignal: (socketUserContext: UserContext, signal: AddVoxelBlockSignal) =>
     {
@@ -43,7 +45,7 @@ const ServerVoxelManager =
         if (room)
             sendBlockTruth(socketUserContext, room, signal.quadIndex);
     },
-    onRemoveVoxelBlockSignalReceived: (socketUserContext: UserContext, signal: RemoveVoxelBlockSignal) =>
+    onRemoveVoxelBlockSignalReceived: (socketUserContext: UserContext, signal: RemoveVoxelBlockSignal): boolean =>
     {
         const user = socketUserContext.user;
         const roomID = ServerRoomManager.currentRoomIDByUserID[user.id];
@@ -51,7 +53,7 @@ const ServerVoxelManager =
         if (!roomRuntimeMemory) // Single-player users have no server-side room; their edits are client-side only and must never mutate the shared room.
         {
             console.error(`ServerVoxelManager::onRemoveVoxelBlockSignalReceived :: No room registered for user (userID = ${user.id})`);
-            return;
+            return false;
         }
         const room = roomRuntimeMemory.room;
 
@@ -59,11 +61,12 @@ const ServerVoxelManager =
         {
             console.error(`ServerVoxelManager::onRemoveVoxelBlockSignalReceived :: Failed (quadIndex=${signal.quadIndex})`);
             ServerVoxelManager.refuseRemoveVoxelBlockSignal(socketUserContext, signal);
-            return;
+            return false;
         }
 
         const socketRoomContext = ServerRoomManager.socketRoomContexts[roomID];
         socketRoomContext.multicastSignalFromUser("removeVoxelBlockSignal", signal, socketUserContext);
+        return true;
     },
     refuseRemoveVoxelBlockSignal: (socketUserContext: UserContext, signal: RemoveVoxelBlockSignal) =>
     {
@@ -71,7 +74,7 @@ const ServerVoxelManager =
         if (room)
             sendBlockTruth(socketUserContext, room, signal.quadIndex);
     },
-    onMoveVoxelBlockSignalReceived: (socketUserContext: UserContext, signal: MoveVoxelBlockSignal) =>
+    onMoveVoxelBlockSignalReceived: (socketUserContext: UserContext, signal: MoveVoxelBlockSignal): boolean =>
     {
         const user = socketUserContext.user;
         const roomID = ServerRoomManager.currentRoomIDByUserID[user.id];
@@ -79,7 +82,7 @@ const ServerVoxelManager =
         if (!roomRuntimeMemory) // Single-player users have no server-side room; their edits are client-side only and must never mutate the shared room.
         {
             console.error(`ServerVoxelManager::onMoveVoxelBlockSignalReceived :: No room registered for user (userID = ${user.id})`);
-            return;
+            return false;
         }
         const room = roomRuntimeMemory.room;
 
@@ -87,11 +90,12 @@ const ServerVoxelManager =
         {
             console.error(`ServerVoxelManager::onMoveVoxelBlockSignalReceived :: Failed (quadIndex=${signal.quadIndex})`);
             ServerVoxelManager.refuseMoveVoxelBlockSignal(socketUserContext, signal);
-            return;
+            return false;
         }
 
         const socketRoomContext = ServerRoomManager.socketRoomContexts[roomID];
         socketRoomContext.multicastSignalFromUser("moveVoxelBlockSignal", signal, socketUserContext);
+        return true;
     },
     // Where the block was taken from, and where it was put (if that is anywhere in the room).
     refuseMoveVoxelBlockSignal: (socketUserContext: UserContext, signal: MoveVoxelBlockSignal) =>
@@ -110,7 +114,7 @@ const ServerVoxelManager =
                 targetCollisionLayer));
         }
     },
-    onSetVoxelQuadTextureSignalReceived: (socketUserContext: UserContext, signal: SetVoxelQuadTextureSignal) =>
+    onSetVoxelQuadTextureSignalReceived: (socketUserContext: UserContext, signal: SetVoxelQuadTextureSignal): boolean =>
     {
         const user = socketUserContext.user;
         const roomID = ServerRoomManager.currentRoomIDByUserID[user.id];
@@ -118,7 +122,7 @@ const ServerVoxelManager =
         if (!roomRuntimeMemory) // Single-player users have no server-side room; their edits are client-side only and must never mutate the shared room.
         {
             console.error(`ServerVoxelManager::onSetVoxelQuadTextureSignalReceived :: No room registered for user (userID = ${user.id})`);
-            return;
+            return false;
         }
         const room = roomRuntimeMemory.room;
 
@@ -126,11 +130,12 @@ const ServerVoxelManager =
         {
             console.error(`ServerVoxelManager::onSetVoxelQuadTextureSignalReceived :: Failed (quadIndex=${signal.quadIndex})`);
             ServerVoxelManager.refuseSetVoxelQuadTextureSignal(socketUserContext, signal);
-            return;
+            return false;
         }
 
         const socketRoomContext = ServerRoomManager.socketRoomContexts[roomID];
         socketRoomContext.multicastSignalFromUser("setVoxelQuadTextureSignal", signal, socketUserContext);
+        return true;
     },
     // The texture the face still has.
     refuseSetVoxelQuadTextureSignal: (socketUserContext: UserContext, signal: SetVoxelQuadTextureSignal) =>

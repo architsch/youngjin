@@ -1232,9 +1232,11 @@ describe("a cannon ball the server flies", () => {
         expect(word.struck?.objectId).toBe(playerId);
         expect(Math.abs(word.struck!.heading)).toBeLessThan(0.05);
         expect(getBills()).toEqual([]);
-        // Their browser throws them; the server believes how far they then go.
+        // Their browser throws them; the server believes how far they then go. (The cookie is for the hit, noted among
+        // what they did of late: see ActivityLogUtil.)
         expect(noted).toHaveBeenCalledWith(user.socketUserContext);
-        expect(signalTypesSentTo(user)).toEqual(["setObjectMetadataSignal", "removeObjectSignal"]);
+        expect(signalTypesSentTo(user).filter(signalType => signalType != "setCookieSignal"))
+            .toEqual(["setObjectMetadataSignal", "removeObjectSignal"]);
     });
 
     it("believes of someone a blast threw as far as it carries a body, even told all at once after a stall, but no " +

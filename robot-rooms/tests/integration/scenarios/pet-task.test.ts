@@ -4,13 +4,12 @@
  * end, and what replaces, outranks or ends one.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { drawsAbout, holdDraw, seedRandom } from "../helpers/randomDraws";
 import { PET_LINES } from "../../../src/server/agent/data/petLines";
-import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfigMap";
 import PetLineMap from "../../../src/shared/object/maps/petLineMap";
 import AddObjectSignal from "../../../src/shared/object/types/addObjectSignal";
 import ChatTask from "../../../src/shared/object/types/chatTask";
 import { ChatTaskKindEnumMap } from "../../../src/shared/object/types/chatTaskKind";
-import ObjectTransform from "../../../src/shared/object/types/objectTransform";
 import { PetActionEnumMap } from "../../../src/shared/object/types/petAction";
 import PetBehavior from "../../../src/shared/object/types/petBehavior";
 import { PetCue } from "../../../src/shared/object/types/petCue";
@@ -21,6 +20,7 @@ import NpcFacingUtil from "../../../src/shared/object/util/npcFacingUtil";
 import { FaceExpression, FaceExpressionEnumMap } from "../../../src/shared/object/types/faceExpression";
 import PetBehaviorUtil, { ANGRY_AT, HUG_BREAK_DISTANCE, HUG_SPEED, PET_APPROACH_DISTANCE, PET_APPROACH_SLACK,
     PET_AVOID_DISTANCE, PET_LEAD_CALL_MS, PET_LEAD_RESUME_DISTANCE, PET_LEAD_WAIT_DISTANCE, PET_LEASH_BY_DEPENDENCE, PET_PANIC_START, PET_PANIC_STOP, PET_REACTION_MS,
+    PET_SEARCH_CHANCE_BY_CURIOSITY, PET_SEARCH_MS,
     PET_TASK_ARRIVED_DISTANCE, PET_TASK_HOP_MS, PET_TASK_LEAD_SPEED, PET_TASK_MOST_FAILED_WAYS, PET_TASK_MS,
     PET_TASK_RETRY_MS, PET_TASK_SPEED, PET_TASK_STAY_MS, REACHED_DISTANCE, TALK_BREAK_DISTANCE }
     from "../../../src/shared/object/util/petBehaviorUtil";
@@ -213,6 +213,8 @@ describe("a pet set about something by its own answer", () => {
         expect(said.map(line => line.text)).toEqual([REMARK]);
         expect(span(b.at, PLACE)).toBeLessThanOrEqual(PET_TASK_ARRIVED_DISTANCE);
         expect(b.standFacing).toBeCloseTo(facingToward(b.at, ASKER_AT));
+        // (There, it shows itself on its way no longer, though it stays a moment yet.)
+        expect([b.task?.kind, PetBehaviorUtil.getShownState(b).task]).toEqual([K.Go, 0]);
         live(b, world, readSeconds(REMARK) + PET_TASK_STAY_MS / 1000 + 2 * BEAT_SECONDS);
         expect(b.task).toBeUndefined();
         expect(b.action).not.toBe(A.Visit);
@@ -271,6 +273,19 @@ describe("a pet set about something by its own answer", () => {
         expect([b.action, b.targetId, b.task]).toEqual([A.SmallTalk, "husky", undefined]);
     });
 
+    it("goes over to another pet and sets on it, and is done once that attack is over", () => {
+        const husky: PetSighting = {objectId: "husky", ownerUserID: "someone", at: {...FRIEND_AT},
+            identity: {...PetIdentityUtil.decode(""), name: "Husky"}, shown: PetShownStateUtil.decode("")};
+        const world = worldWith({pets: [husky]});
+        const b = behave();
+        setAbout(b, world, task(K.Attack, {targetId: "husky", at: {...FRIEND_AT}}));
+        liveUntil(b, world, () => b.action == A.Attack, PET_TASK_MS[K.Attack] / 1000);
+        expect([b.action, b.targetId, b.task?.kind]).toEqual([A.Attack, "husky", K.Attack]);
+        liveUntil(b, world, () => b.action != A.Attack, (b.actionUntil - now) / 1000 + 1);
+        expect(b.action).not.toBe(A.Attack);
+        expect(b.task).toBeUndefined();
+    });
+
     it("goes along with whoever asked wherever they go, then excuses itself and is done", () => {
         const world = worldWith();
         const asker = askerOf(world);
@@ -293,17 +308,20 @@ describe("a pet set about something by its own answer", () => {
     const GONE_TO: Vec3 = {x: PET_AT.x + HUG_FROM, y: 0, z: PET_AT.z};
 
     it.skipIf(GONE_TO.x > MAX_ROOM_X - 1 || 1000 * HUG_FROM / HUG_SPEED >= PET_TASK_MS[K.Hug])("goes to hug whoever asked, "
-        + "from however far, has its word there once, and is done when it lets go", () => {
-        for (const remark of [REMARK, ""])
+        + "or the pet its answer named, from however far, has its word there once, and is done when it lets go", () => {
+        const husky: PetSighting = {objectId: "husky", ownerUserID: "someone", at: {...GONE_TO},
+            identity: {...PetIdentityUtil.decode(""), name: "Husky"}, shown: PetShownStateUtil.decode("")};
+        for (const [remark, targetId] of [[REMARK, ""], ["", "husky"]])
         {
-            const world = worldWith();
+            const world = worldWith({pets: (targetId == "") ? [] : [husky]});
             const b = behave();
-            answerWith(b, world, task(K.Hug, {remark}));
-            askerOf(world).at = {...GONE_TO};
+            answerWith(b, world, task(K.Hug, {remark, targetId}));
+            if (targetId == "")
+                askerOf(world).at = {...GONE_TO};
             live(b, world, readSeconds(ANSWER) + BEAT_SECONDS);
-            expect([b.action, b.targetId]).toEqual([A.Hug, ASKER]);
+            expect([b.action, b.targetId]).toEqual([A.Hug, targetId || ASKER]);
             const {said} = liveUntil(b, world, () => b.pressUntil > 0, PET_TASK_MS[K.Hug] / 1000);
-            expect(said).toEqual([{text: remark || "<hug>", at: said[0]?.at, addressee: ASKER}]);
+            expect(said).toEqual([{text: remark || "<hug>", at: said[0]?.at, addressee: (targetId == "") ? ASKER : ""}]);
             expect(span(said[0].at, GONE_TO)).toBeLessThanOrEqual(NEAR);
             expect(live(b, world, (b.pressUntil - now) / 1000 - 2 * BEAT_SECONDS)).toEqual([]);
             expect(b.action).toBe(A.Hug);
@@ -347,15 +365,57 @@ describe("a pet set about something by its own answer", () => {
         expect(romping.action).toBe(A.Romp);
     });
 
-    it("has its word back for a helper come up to it at once, turned to nobody and about nothing", () => {
-        const npc = new AddObjectSignal("a-room", "an-admin", "Admin", ObjectTypeConfigMap.getIndexByType("Npc"), "mira",
-            new ObjectTransform({x: PET_AT.x + 2, y: 0, z: PET_AT.z}, {x: 0, y: 0, z: 1}, {x: 1, y: 1, z: 1}));
-        const world = worldWith({objects: [npc]});
-        const b = behave();
-        PetBehaviorUtil.answer(b, seen(world), "mira", {text: "Hmm?", mood: 0}, task(K.Follow));
-        expect([b.saying, b.addressee, b.reply, b.task]).toEqual(["Hmm?", "", undefined, undefined]);
-        live(b, world, 2);
-        expect(b.action).toBe(A.Idle);
+    it("has its word back for a helper or a pet come up to it with one, turned to them, once theirs has been read, though "
+        + "its name is said or an answer of its own set it about something", () => {
+        // (Longer than its own last words take to read, or than it takes to heed its name.)
+        const [back, wait] = ["Count me in!", readSeconds("<called>") + REACTION_SECONDS];
+        for (const action of [A.Idle, A.Come, A.Follow])
+        {
+            const world = worldWith();
+            const b = behave();
+            const hears = () => PetBehaviorUtil.hear(b, seen(world), askerOf(world).userID, "Go and tell Rex!");
+            if (action == A.Follow)
+                setAbout(b, world, task(K.Follow));
+            if (action == A.Come)
+                hears();
+            liveUntil(b, world, () => b.action == action, REACTION_SECONDS);
+            expect(b.action).toBe(action);
+
+            const [at, visitorAt] = [{...b.at}, {x: b.at.x + 2, y: 0, z: b.at.z}];
+            PetBehaviorUtil.answerVisitor(b, seen(world), "mira", visitorAt, {text: back, mood: 0}, 1000 * wait);
+            hears();
+            expect(live(b, world, wait - 2 * BEAT_SECONDS), `at ${action}`).toEqual([]);
+            expect(b.standFacing).toBeCloseTo(facingToward(at, visitorAt));
+            expect(live(b, world, 3 * BEAT_SECONDS)).toEqual([{text: back, at, addressee: ""}]);
+            live(b, world, readSeconds(back) + 2 * BEAT_SECONDS);
+            expect(b.visit).toBeUndefined();
+        }
+    });
+
+    it("sent to tell someone who is not there, says that it doesn't know where they are, or looks about for them first, "
+        + "the likelier the more curious it is, and gives that up in time", () => {
+        seedRandom(7);
+        for (const [curiosity, chance] of PET_SEARCH_CHANCE_BY_CURIOSITY.entries())
+        {
+            for (const draw of drawsAbout(chance))
+            {
+                const world = worldWith();
+                const b = behave();
+                b.identity.traits.curiosity = curiosity;
+                answerWith(b, world, task(K.Tell, {remark: REMARK, told: {name: "Bo", answer: ""}}));
+                live(b, world, readSeconds(ANSWER) - 2 * BEAT_SECONDS);
+                const first = holdDraw(draw, () => live(b, world, 3 * BEAT_SECONDS));
+                const searches = draw < chance;
+                expect(first, `${curiosity} at ${draw}`)
+                    .toEqual([{text: searches ? "<tellSearch>" : "<tellLost>", at: PET_AT, addressee: ASKER}]);
+                let farthest = 0;
+                const {said} = liveUntil(b, world, () => b.task == undefined, PET_SEARCH_MS / 1000 + 10,
+                    () => farthest = Math.max(farthest, span(b.at, PET_AT)));
+                expect(b.task).toBeUndefined();
+                expect(said.map(line => line.text)).toEqual(searches ? ["<tellNotFound>"] : []);
+                expect(farthest > 0).toBe(searches);
+            }
+        }
     });
 });
 

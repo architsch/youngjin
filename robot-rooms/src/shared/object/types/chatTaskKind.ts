@@ -18,6 +18,13 @@ export const ChatTaskKindEnumMap: Record<string, ChatTaskKind> =
     RunAbout: 7,
     // Giving up whatever an answer before had set it about.
     Stop: 8,
-    // Going up to whoever asked and pressing up against them for a moment: a pet's alone.
+    // Going up to whoever asked, or to someone else their line names, and pressing up against them for a moment: a
+    // pet's alone.
     Hug: 9,
+    // Going up to someone else to tell them what whoever asked wants them told, which a pet or a helper answers; or
+    // saying that it can't, where it finds no way to them.
+    Tell: 10,
+    // Going over to another pet and attacking it: a pet's alone, and only one it was found to attack if asked (see
+    // PetBiddenAttackUtil).
+    Attack: 11,
 }

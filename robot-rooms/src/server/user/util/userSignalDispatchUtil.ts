@@ -26,6 +26,8 @@ import EditRateLogUtil from "./editRateLogUtil";
 import UserBudgetUtil from "./userBudgetUtil";
 import PlayerMessageExpiryUtil from "./playerMessageExpiryUtil";
 import HelperAgentUtil from "../../agent/util/helperAgentUtil";
+import ActivityLogUtil from "../../agent/util/activityLogUtil";
+import ServerUserManager from "../serverUserManager";
 import SetObjectPathSignal from "../../../shared/object/types/setObjectPathSignal";
 import InjectPetSignal from "../../../shared/object/types/injectPetSignal";
 import ResurrectPetSignal from "../../../shared/object/types/resurrectPetSignal";
@@ -57,7 +59,8 @@ const handlers: {[signalType: string]: (ctx: UserContext, bufferState: BufferSta
         if (signal.ignorePhysics)
         {
             return edit(ctx, () => {
-                ServerObjectManager.onSetObjectTransformSignalReceived(ctx, signal);
+                if (ServerObjectManager.onSetObjectTransformSignalReceived(ctx, signal))
+                    noteObjectEdit(ctx, "moved", findObject(ctx, signal.objectId));
                 PetPlayUtil.noteObjectEdit(ctx.user.id, "objectChanged", signal.objectId);
             }, () => ServerObjectManager.refuseSetObjectTransformSignal(ctx, signal));
         }
@@ -93,7 +96,8 @@ const handlers: {[signalType: string]: (ctx: UserContext, bufferState: BufferSta
     addVoxelBlockSignal: (ctx, bufferState) => {
         const signal = AddVoxelBlockSignal.decode(bufferState) as AddVoxelBlockSignal;
         return edit(ctx, () => {
-            ServerVoxelManager.onAddVoxelBlockSignalReceived(ctx, signal);
+            if (ServerVoxelManager.onAddVoxelBlockSignalReceived(ctx, signal))
+                ActivityLogUtil.noteBlockEdit(ctx, getRoomID(ctx), "added", signal.quadIndex);
             PetPlayUtil.noteBlockEdit(ctx.user.id, "blockAdded", signal.quadIndex);
         }, () => ServerVoxelManager.refuseAddVoxelBlockSignal(ctx, signal));
     },
@@ -107,14 +111,16 @@ const handlers: {[signalType: string]: (ctx: UserContext, bufferState: BufferSta
     removeVoxelBlockSignal: (ctx, bufferState) => {
         const signal = RemoveVoxelBlockSignal.decode(bufferState) as RemoveVoxelBlockSignal;
         return edit(ctx, () => {
-            ServerVoxelManager.onRemoveVoxelBlockSignalReceived(ctx, signal);
+            if (ServerVoxelManager.onRemoveVoxelBlockSignalReceived(ctx, signal))
+                ActivityLogUtil.noteBlockEdit(ctx, getRoomID(ctx), "removed", signal.quadIndex);
             PetPlayUtil.noteBlockEdit(ctx.user.id, "blockRemoved", signal.quadIndex);
         }, () => ServerVoxelManager.refuseRemoveVoxelBlockSignal(ctx, signal));
     },
     setVoxelQuadTextureSignal: (ctx, bufferState) => {
         const signal = SetVoxelQuadTextureSignal.decode(bufferState) as SetVoxelQuadTextureSignal;
         return edit(ctx, () => {
-            ServerVoxelManager.onSetVoxelQuadTextureSignalReceived(ctx, signal);
+            if (ServerVoxelManager.onSetVoxelQuadTextureSignalReceived(ctx, signal))
+                ActivityLogUtil.noteBlockEdit(ctx, getRoomID(ctx), "repainted", signal.quadIndex);
             PetPlayUtil.noteBlockEdit(ctx.user.id, "blockChanged", signal.quadIndex);
         }, () => ServerVoxelManager.refuseSetVoxelQuadTextureSignal(ctx, signal));
     },
@@ -127,8 +133,10 @@ const handlers: {[signalType: string]: (ctx: UserContext, bufferState: BufferSta
                 () => ServerObjectManager.refuseAddObjectSignal(ctx, signal));
         }
         return edit(ctx, () => {
-            if (ServerObjectManager.onAddObjectSignalReceived(ctx, signal))
-                PetPlayUtil.noteObjectEdit(ctx.user.id, "objectAdded", signal.objectId);
+            if (!ServerObjectManager.onAddObjectSignalReceived(ctx, signal))
+                return;
+            PetPlayUtil.noteObjectEdit(ctx.user.id, "objectAdded", signal.objectId);
+            noteObjectEdit(ctx, "added", signal);
         }, () => ServerObjectManager.refuseAddObjectSignal(ctx, signal));
     },
     removeObjectSignal: (ctx, bufferState) => {
@@ -136,7 +144,9 @@ const handlers: {[signalType: string]: (ctx: UserContext, bufferState: BufferSta
         return edit(ctx, () => {
             // Noted first, the object being what says where it happened.
             PetPlayUtil.noteObjectEdit(ctx.user.id, "objectRemoved", signal.objectId);
-            ServerObjectManager.onRemoveObjectSignalReceived(ctx, signal);
+            const removed = findObject(ctx, signal.objectId);
+            if (ServerObjectManager.onRemoveObjectSignalReceived(ctx, signal))
+                noteObjectEdit(ctx, "removed", removed);
         }, () => ServerObjectManager.refuseRemoveObjectSignal(ctx, signal));
     },
     setObjectMetadataSignal: (ctx, bufferState) => {
@@ -153,8 +163,10 @@ const handlers: {[signalType: string]: (ctx: UserContext, bufferState: BufferSta
         {
             if (!UserBudgetUtil.trySpend(ctx.user.id, "activityChanges"))
                 return false;
-            ServerObjectManager.onSetObjectMetadataSignalReceived(ctx, signal);
+            const told = ServerObjectManager.onSetObjectMetadataSignalReceived(ctx, signal);
             HelperAgentUtil.noteTyping(ctx);
+            if (told && isOwnPlayer(ctx, signal.objectId))
+                ActivityLogUtil.noteActivity(ctx, signal.metadataValue);
             // Turning to another tab or window is no doing; turning back, or to anything else, is.
             if (signal.metadataValue != SpeakerActivityEnumMap.Away)
                 IdleDepartureUtil.noteAction(ctx);
@@ -164,8 +176,17 @@ const handlers: {[signalType: string]: (ctx: UserContext, bufferState: BufferSta
         if (signal.metadataKey != ObjectMetadataKeyEnumMap.SentMessage)
         {
             return edit(ctx, () => {
-                if (ServerObjectManager.onSetObjectMetadataSignalReceived(ctx, signal))
-                    PetPlayUtil.noteObjectEdit(ctx.user.id, "objectChanged", signal.objectId);
+                if (!ServerObjectManager.onSetObjectMetadataSignalReceived(ctx, signal))
+                    return;
+                PetPlayUtil.noteObjectEdit(ctx.user.id, "objectChanged", signal.objectId);
+                // A cannon's switch thrown is play, no edit of the room (see CannonStateUtil). A thing turned as it was
+                // dragged comes on this signal, with where it now is.
+                if (signal.metadataKey == ObjectMetadataKeyEnumMap.CannonState)
+                    return;
+                if (signal.metadataKey == ObjectMetadataKeyEnumMap.InstancedMeshComposition && isOwnPlayer(ctx, signal.objectId))
+                    ActivityLogUtil.noteLookChange(ctx, getRoomID(ctx));
+                else
+                    noteObjectEdit(ctx, (signal.transform != undefined) ? "moved" : "changed", findObject(ctx, signal.objectId));
             }, () => ServerObjectManager.refuseSetObjectMetadataSignal(ctx, signal));
         }
         EditRateLogUtil.note(ctx.user.id, "speech");
@@ -196,7 +217,10 @@ const handlers: {[signalType: string]: (ctx: UserContext, bufferState: BufferSta
     },
     buyItemSignal: async (ctx, bufferState) => {
         IdleDepartureUtil.noteAction(ctx);
-        await ServerInventoryManager.buyItem(ctx, (BuyItemSignal.decode(bufferState) as BuyItemSignal).itemType);
+        // What is for sale is shapes of their character: one unlocked is noted with the edits of the room they are in.
+        const bought = await ServerInventoryManager.buyItem(ctx, (BuyItemSignal.decode(bufferState) as BuyItemSignal).itemType);
+        if (bought && getRoomID(ctx) != undefined)
+            ActivityLogUtil.noteShapeUnlock(ctx, getRoomID(ctx));
         return true;
     },
     rentHomeSignal: async (ctx, bufferState) => {
@@ -272,6 +296,30 @@ function edit(ctx: UserContext, handle: () => void, refuse: () => void): boolean
     handle();
     ServerAnalyticsManager.recordMilestone(ctx.user.id, FunnelMilestoneEnumMap.Built, ctx);
     return true;
+}
+
+// The room the user is in on the server, where an edit of theirs that it took was made.
+function getRoomID(ctx: UserContext): string
+{
+    return ServerRoomManager.currentRoomIDByUserID[ctx.user.id];
+}
+
+function findObject(ctx: UserContext, objectId: string): AddObjectSignal | undefined
+{
+    return ServerRoomManager.roomRuntimeMemories[getRoomID(ctx)]?.room.objectById[objectId];
+}
+
+function isOwnPlayer(ctx: UserContext, objectId: string): boolean
+{
+    return ServerUserManager.getPlayerObject(ctx.user.id)?.objectId == objectId;
+}
+
+// An edit of a thing that the room took, for whoever answers the user next to know of (see ActivityLogUtil).
+function noteObjectEdit(ctx: UserContext, did: "added" | "removed" | "moved" | "changed",
+    thing: AddObjectSignal | undefined): void
+{
+    if (thing != undefined)
+        ActivityLogUtil.noteObjectEdit(ctx, getRoomID(ctx), did, thing);
 }
 
 // What a browser tells of a pet it plays is paid for from a budget of its own, and is no edit of the user's: it counts

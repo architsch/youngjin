@@ -49,6 +49,7 @@ Each once, when the change is whole. While it is being written, only the test fi
 | What a person sees and no test can tell (a layout, a look, a motion) | also one look at it in the running game, in the states the change touches |
 | What a helper or a pet is told through the model | also their sampler, on the questions the change is about |
 | The game's sounds | also the listing of obsolete audio files (see [`audio-files.md`](audio-files.md)) |
+| A feature that gives people a new kind of thing to do in the game | also the question to the maker, in the hand-over, of whether it becomes a kind of activity log (see [`activity-logs.md`](activity-logs.md)) |
 | Images added to the picture map | also the New mark moved to them, and what helpers, pets and agents call each one, and what pets say of it, read (see [`new-images.md`](new-images.md)) |
 | The site's generator or its templates (`ssg/`) | `npm run typecheck && npm test && npm run build` there |
 | Docs, rules, skills and comments alone | none |

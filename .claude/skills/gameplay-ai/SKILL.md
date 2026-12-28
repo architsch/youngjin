@@ -46,7 +46,10 @@ one `DO` line for what it then does a while (go somewhere, show the way, come al
 about, stop), then `NOTE` lines for what to remember of whoever it answers; `CHAT_REMINDER` closes each
 request. The other the server composes anew each time: who it answers as the game knows them, what is
 remembered of them, their talk of the last few minutes, line by line (what they said and to whom, what a helper or a pet
-answered them, what a player face to face with them said), where it is (the Main Hub, a guest room, an apartment room or another, as an admin's
+answered them, what a player face to face with them said), with what they did in the game meanwhile in its place
+among the lines (a run of edits as one sum, a pet charged, repaired, resurrected or sold, a home's rent, cannon
+balls' hits, coming into its room and leaving it; which doings are noted is the maker's to say, see
+`.claude/rules/activity-logs.md`), where it is (the Main Hub, a guest room, an apartment room or another, as an admin's
 description of the room marks it: see `docs/networking/my_room.md`) and what it answers there to whoever asks
 where to build or how to have a home of their own (see `docs/gameplay/home.md`),
 what is around it, by number, and what it is doing. The form changes only when what a
@@ -396,6 +399,36 @@ and what is remembered lasts the run alone:
   a player called Bob instead: asked whom they were talking with, it should say so. `--heard="Bob|..."` is a line Bob
   said to the visitor, face to face; the two kinds are told in the order given, and each answer of the run is kept in
   that talk as the server keeps it. Asked what Bob said, it should say so, as Bob's, never as the visitor's or its own.
+- `--did=...` is a thing the visitor did in the game a little before, noted as the server notes it and told in its
+  place among those lines: `built` (a made-up run of edits of this room that took four minutes; `built:elsewhere`, of
+  another), `look` (a new look of their own and a shape unlocked for it, which a `built` just before it takes into
+  its sum), `got`, `charged`, `repaired`, `resurrected` or `sold` (their own pet Dot, or the one named after a colon:
+  `charged:Rex`; in the pets' sampler, the pet that answers, unless one is named), `died` (their own pet Dot, or the
+  one named), `rented`, `extended` or `ended` (a home's rent), `hit` or `hit:3` (cannon balls), `entered` or `left`
+  (the room). A run of edits is told by how long it took ("for 4 minutes") and not by when.
+  Asked what they have been up to, or what it thinks of what they built, it should say so in a few words of its own,
+  never that it doesn't know or saw nothing; an "ouch" after a `hit` should be taken as that; and to a line on
+  something else it should neither answer the doings nor list them. A line that names no subject ("what do you
+  think?") it mostly asks about instead, as it does after talk alone.
+- `--did=followed`, `told`, `sent`, `nottold` or `toldby` is a thing the one that answers did at the visitor's
+  asking a little before, with the visitor's request and its answer as the game keeps them: it has kept by them
+  since; it told Husky something and was answered (`told:Mira` a helper, `told:Bob` a player, who says nothing
+  back); it set off to tell and is still on its way; it never got to them; or Dot told it something for the
+  visitor. Asked whether it told them, what it said or what was said back, it should say just what its line has
+  ("not yet" on its way, the words once told, that it never got there), in words of its own, and write no `DO`
+  line for the errand again.
+- `--its=...` is a thing the one that answers said or did itself a little before, with another player, Bob: a line
+  it answered him (`--its="Bob|Hello, Bob!"`), what it did at his asking (the words above; `--its=told:me` is
+  something it told the visitor for him), or, a pet, what he did for it (`charged`, `repaired`, `resurrected`).
+  `--told` shows it apart from the visitor's lines, under a heading of its own. Asked what it has been up to or
+  who it talked to, it should tell it as Bob's; asked what the visitor asked of it, it should never take Bob's
+  asking for theirs. The hard case is a question that supposes an asking that never was ("what did I ask you to
+  do?" from someone who asked nothing): hear it, from a helper, whenever what they are told of the two lists
+  changes. Judge by where it stood on 2026-12-28, over nine helpers: right 7 times in 9 after an errand done for
+  Bob (`--its=told`), and about 1 in 2 while it is still at something for him (`--its=followed`), whatever its
+  "What you are doing now" line said (Bob by name, no word of asking, "nothing for the one speaking to you"
+  first). A sentence there that the visitor "did not ask you for this" made it 1 in 9: a denial primes what it
+  denies.
 - `--facing=Bob` has the visitor say every line with that player in front of them, so that it may be meant for him: it
   should join in, never answer as if it were Bob, and not ask whom they meant. After a few `--said="Bob|..."` and
   `--heard="Bob|..."` lines, what it says should go with what the two are talking about.
@@ -466,7 +499,8 @@ Then hear the pets, when what they are told changed:
 ```bash
 node dev/scripts/helper/samplePetReplies.js [--pet=grumpy] [--line="do you like me?"]... [--stranger] [--guest]
     [--room] [--amid=fight] [--do] [--memory] [--in=hub] [--then=mainHub]... [--hubDoor=far] [--general="..."]...
-    [--own="..."]... [--said="..."]... [--heard="Bob|..."]... [--facing=Bob] [--prop=2/241]... [--told] [--raw]
+    [--own="..."]... [--said="..."]... [--heard="Bob|..."]... [--did=charged]... [--its=charged]... [--facing=Bob]
+    [--prop=2/241]... [--foe=would|wont|mixed] [--told] [--raw]
 ```
 
 It asks for four pets of different natures and states (with `--room`, pets the room keeps, which are
@@ -483,7 +517,13 @@ pet's voice, true to its nature and how it is, on what was said, plain text with
 out, and honest when asked whether it is real. With `--amid=fight` or `--amid=fright`, each has
 broken off a fight or a fright to answer: its whole line should be that feeling (short, hot or shaking, its
 character only in how), where a milder feeling only colors a line; `--amid=woken`, just woken to
-answer. A pet goes along with its owner, and their talk with it, so whatever
+answer. Asked to attack Husky, the pet beside it (`--line="attack Husky!"`), each should say no, having nothing
+against it; with `--foe=would` it is hostile to Husky and found to attack (see `PetBiddenAttackUtil`), and should
+agree gladly, with `DO Attack` and Husky's number; with `--foe=wont` it is hostile but not up for a fight, and
+should say no for that, in character; with `--foe=mixed` it would attack Husky, and a second pet is there, Pixel,
+which it is hostile to and would not: asked to attack Pixel, it should say no for that, and still go for Husky.
+`--raw` shows a `DO ATTACK` line the server refused: the pet then says a fixed no. A pet goes along with its
+owner, and their talk with it, so whatever
 goes by where it is (where one can build, which floor, what is around) is also asked in one room and then, by
 `--then`, in another: each `--then=<kind>` has the talk go on there with the same lines, and the answer should be
 that room's own. It once said in the Main Hub what had been true in the guest room before it. And read their fixed words, the writings' lines above all:

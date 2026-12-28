@@ -7,7 +7,9 @@ import { seedRandom } from "../helpers/randomDraws";
 import HelperBehaviorUtil, { APPROACH_FROM, BUBBLE_CLEARED_AFTER_MS, BUBBLE_MS_PER_CHAR, BUBBLE_NOTICE_MS, HEARING_DISTANCE,
     KEPT_FROM_PERSON, LEAD_ARRIVALS,
     LEAD_RESUME_DISTANCE, LEAD_SPEED, LEAD_WAIT_DISTANCE,
-    MIN_BUBBLE_MS, PERSONAL_SPACE, SAME_FLOOR_HEIGHT, STAY_AFTER_TALK_MS, TASK_QUIET_MS, WALK_SPEED } from "../../../src/shared/object/util/helperBehaviorUtil";
+    MIN_BUBBLE_MS, PERSONAL_SPACE, SAME_FLOOR_HEIGHT, STAY_AFTER_TALK_MS, TASK_QUIET_MS, TELL_CLOSED_LINES, TELL_LOST_LINES,
+    TELL_NAME_SLOT, WALK_SPEED } from "../../../src/shared/object/util/helperBehaviorUtil";
+import { TELL_MAX_WAY, TELL_NEAR_DISTANCE } from "../../../src/shared/object/util/chatTellUtil";
 import ChatTask from "../../../src/shared/object/types/chatTask";
 import { ChatTaskKind, ChatTaskKindEnumMap } from "../../../src/shared/object/types/chatTaskKind";
 import BehaviorPrefsUtil from "../../../src/shared/object/util/behaviorPrefsUtil";
@@ -562,6 +564,56 @@ describe("helpers about what an answer of theirs set them on", () => {
         expect(said[said.length - 1]).toEqual({text: REMARK, at: helper.at});
         expect(across(helper.at, FAR_EAST)).toBeLessThanOrEqual(VOXEL_CELL_SIZE);
         expect(helper.talkingWith).toEqual([ASKER]);
+    });
+
+    const BROUGHT = "Alice asks if you would race her.";
+    const BACK = "A race? Count me in!";
+    // Another helper a few steps east of home, and someone as near with blocks all round them: no way leads to them.
+    const HOST_AT: Vec3 = {x: HOME.x + 6, y: 0, z: HOME.z};
+    const WALLED_IN: Vec3 = {x: HOME.x + 4, y: 0, z: HOME.z};
+
+    it.skipIf(across(HOME, HOST_AT) >= TELL_MAX_WAY)("goes to tell another helper what it was sent with, which that one "
+        + "answers as the reply wrote, once it has been read", () => {
+        seedRandom(4);
+        let now = 100_000;
+        const helper = helperAt(HOME, {wanderRadius: 3}, now);
+        const host = helperAt(HOST_AT, {}, now);
+        const {surroundings, said} = sceneOf(helper, undefined, undefined, [host]);
+        const hosted = sceneOf(host, undefined, undefined, [helper]);
+        answerWith(helper, surroundings, {kind: K.Tell, targetId: host.objectId, at: {...HOST_AT}, remark: BROUGHT,
+            told: {name: "Mira", answer: BACK}}, now);
+        now = liveWhile(helper, surroundings, now, secondsToGo(across(HOME, HOST_AT), WALK_SPEED) + secondsToSpeak(),
+            () => helper.saying != BROUGHT);
+        expect(said[said.length - 1]?.text).toBe(BROUGHT);
+        expect(across(helper.at, HOST_AT)).toBeLessThan(across(HOME, HOST_AT));
+
+        const addressed = HelperBehaviorUtil.takeAddressed(helper)!;
+        expect(addressed).toMatchObject({objectId: host.objectId, brought: BROUGHT, answer: BACK});
+        HelperBehaviorUtil.answerVisitor(host, hosted.surroundings, helper.at, addressed.answer, addressed.readAt, now);
+        const answeredAt = liveWhile(host, hosted.surroundings, now, secondsToSpeak(), () => host.saying != BACK);
+        expect(hosted.said.map(({text}) => text)).toEqual([BACK]);
+        expect(answeredAt).toBeGreaterThanOrEqual(addressed.readAt);
+    });
+
+    it.skipIf(across(HOME, WALLED_IN) > TELL_NEAR_DISTANCE)("says that it can't reach someone near whom no way leads to, "
+        + "and that it doesn't know where someone is who is not there", () => {
+        seedRandom(5);
+        const voxels = openGrid();
+        const [row, col] = [WALLED_IN.z / VOXEL_CELL_SIZE, WALLED_IN.x / VOXEL_CELL_SIZE];
+        fill(voxels, [row - 3, row + 2], [col - 3, col + 2], [0, 6]);
+        for (let inside = row - 2; inside <= row + 1; ++inside)
+            voxels.slice(inside * NUM_VOXEL_COLS + col - 2, inside * NUM_VOXEL_COLS + col + 2).forEach(voxel => voxel.blockLayerMask = 0);
+        const bo = new AddObjectSignal("room", "bo", "Bo", ObjectTypeConfigMap.getIndexByType("Player"), "bo-player",
+            new ObjectTransform({...WALLED_IN, y: 0.5 * PLAYER_HEIGHT}, {x: 0, y: 0, z: 1}, {x: 1, y: 1, z: 1}));
+        for (const [targetId, lines] of [["bo-player", TELL_CLOSED_LINES], ["", TELL_LOST_LINES]] as const)
+        {
+            const now = 100_000;
+            const helper = helperAt(HOME, {wanderRadius: 3}, now);
+            const {surroundings, said} = sceneOf(helper, {[ASKER]: ASKED_FROM, bo: WALLED_IN}, voxels, [], [bo]);
+            answerWith(helper, surroundings, {kind: K.Tell, targetId, remark: BROUGHT, told: {name: "Bo", answer: BACK}}, now);
+            liveWhile(helper, surroundings, now, 2 * secondsToSpeak(), () => said.length < 2);
+            expect(lines.map(line => line.replace(TELL_NAME_SLOT, "Bo")), targetId).toContain(said[1]?.text);
+        }
     });
 
     it.skipIf(CANNOT_LEAD)("leads whoever asked to a place, waiting while they are far behind, and tells them once they "

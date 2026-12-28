@@ -23,6 +23,7 @@ import { PLAYER_HEIGHT } from "../types/objectTypeConfig/playerObjectTypeConfig"
 import ZoneRentObjectTypeConfig from "../types/objectTypeConfig/zoneRentObjectTypeConfig";
 import { PetActionEnumMap } from "../types/petAction";
 import AdminPrefsUtil from "./adminPrefsUtil";
+import { TOLD_OWNER, TOLD_UNNAMED } from "./chatTellUtil";
 import HelperBehaviorUtil from "./helperBehaviorUtil";
 import HomeUtil from "./homeUtil";
 import LabelTextUtil from "./labelTextUtil";
@@ -62,8 +63,9 @@ const DIRECTIONS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1],
 // (see ChatTask): within its reach, the things placed there that are worth going to, the homes by the kiosks they are
 // rented at (see HomeUtil), the doors, the pets, helpers and people, and a few places with nothing of their own, found
 // from the blocks about them; and beyond it, the room's other homes, doors, pets, helpers and people, which it knows of
-// but goes to none of. Read from the room as whoever plays it holds it; what each is called is the server's to say (see
-// ChatSceneWordsUtil).
+// but goes to none of. Pets, helpers and people beyond the most it lists it is not told of (see ChatSceneEntry.untold),
+// and still finds by name, where it is sent to tell one of them something (see toTask). Read from the room as whoever
+// plays it holds it; what each is called is the server's to say (see ChatSceneWordsUtil).
 const ChatSceneUtil =
 {
     // Whoever it answers first, then the rest within reach, and those out of it after, marked so. from: its feet.
@@ -130,6 +132,7 @@ const ChatSceneUtil =
             .slice(0, CHAT_SCENE_MAX_HOMES);
         const nearestDoors = nearestOfEach(doors).slice(0, CHAT_SCENE_MAX_DOORS);
         const nearestMovers = nearestOfEach(movers);
+        const moversElsewhere = nearestOfEach([...nearestMovers.slice(CHAT_SCENE_MAX_MOVERS), ...away]).map(toldOnly);
         const entries = [
             ...answered,
             ...nearestOfEach(things).slice(0, CHAT_SCENE_MAX_THINGS),
@@ -137,10 +140,16 @@ const ChatSceneUtil =
             ...nearestMovers.slice(0, CHAT_SCENE_MAX_MOVERS),
             ...(options.stays ? [] : findPlaces(voxels, objectById, from, range, climbs, options.walker ?? NPC_WALKER)),
             ...[...nearestHomes, ...nearestDoors].filter(({subject}) => subject.outOfReach),
-            ...nearestOfEach([...nearestMovers.slice(CHAT_SCENE_MAX_MOVERS), ...away])
-                .slice(0, CHAT_SCENE_MAX_MOVERS_ELSEWHERE).map(toldOnly),
+            ...moversElsewhere.slice(0, CHAT_SCENE_MAX_MOVERS_ELSEWHERE),
+            // (Last, so that the numbers of those it is told of stay theirs.)
+            ...moversElsewhere.slice(CHAT_SCENE_MAX_MOVERS_ELSEWHERE).map(entry => ({...entry, untold: true})),
         ];
         return options.stays ? entries.map(toldOnly) : entries;
+    },
+    // What of a scene its answer is told of, in the scene's order.
+    getTold: (entries: ChatSceneEntry[]): ChatSceneSubject[] =>
+    {
+        return entries.filter(entry => !entry.untold).map(entry => entry.subject);
     },
     // Where a door leads: a room's id, the hubs (HUB_ROOM_ID_KEYWORD), a web page out of the game
     // (CHAT_DOOR_TO_WEB_PAGE), or "" for nowhere, as one leading back into its own room does.
@@ -159,23 +168,48 @@ const ChatSceneUtil =
     // What an answer has its speaker do, about the entry of that number in the scene it was asked with (from 1), if it
     // is about one within its reach; undefined where it needs one and names none. Going to someone who may move is
     // joining them, joining what stays put is going to it, and leading someone to a mover leads to where it now stands.
-    // Going to whoever it answers is going along with them, and a hug that names anyone else is going up to that one.
-    toTask: (kind: ChatTaskKind, index: number | undefined, remark: string, entries: ChatSceneEntry[]): ChatTask | undefined =>
+    // Going to whoever it answers is going along with them, and a hug that names anyone else is for that one.
+    // Whoever it is to tell something is named by number, or else by name (told: see ChatReplyAction): the one of the
+    // scene called so, within its reach or not, or nobody it knows of, which is its to find out as it sets off (see
+    // ChatTellUtil); with no words for them, it only joins them. An attack is on a pet it was told it attacks if asked
+    // (see ChatSceneSubject.wouldAttack), and on nobody else.
+    toTask: (kind: ChatTaskKind, index: number | undefined, remark: string, entries: ChatSceneEntry[],
+        told?: {name: string, answer: string}): ChatTask | undefined =>
     {
         const K = ChatTaskKindEnumMap;
-        const entry = (index == undefined) ? undefined : entries[index - 1];
+        // (A number is only ever of one it was told of.)
+        const numbered = (index == undefined || entries[index - 1]?.untold) ? undefined : entries[index - 1];
+        if (kind == K.Attack)
+        {
+            return numbered?.subject.wouldAttack
+                ? {kind, targetId: numbered.objectId, at: {...numbered.at}, remark: ""} : undefined;
+        }
+        const tells = kind == K.Tell;
+        const entry = (tells && !numbered?.moves) ? findNamed(entries, told?.name ?? "") : numbered;
         const isToSpeaker = entry?.subject.tie == "speaker";
-        const goes = kind == K.Go || kind == K.Lead || kind == K.Join;
+        const goes = kind == K.Go || kind == K.Lead || kind == K.Join || tells;
+        // (Whoever it answers has its words already.)
+        if (tells && isToSpeaker)
+            return undefined;
         // (Its word for getting there is no excuse for leaving them, which is what following ends on.)
         if (goes && isToSpeaker)
             return {kind: K.Follow, targetId: "", at: undefined, remark: ""};
         // (A hug that names a thing has the number wrong: it is for whoever asked.)
         if (!goes && (kind != K.Hug || !entry?.moves || isToSpeaker))
             return {kind, targetId: "", at: undefined, remark};
+        if (tells && remark.length > 0)
+        {
+            const name = (entry == undefined) ? (told?.name ?? "").trim() : ((entry.subject.name ?? "").length > 0)
+                ? entry.subject.name! : (entry.subject.tie == "yourHuman") ? TOLD_OWNER : TOLD_UNNAMED;
+            return (name.length == 0) ? undefined : {kind, targetId: entry?.objectId ?? "",
+                at: (entry == undefined) ? undefined : {...entry.at}, remark, told: {name, answer: told?.answer ?? ""}};
+        }
         if (entry == undefined || entry.subject.outOfReach)
             return undefined;
         if (kind == K.Lead)
             return {kind, targetId: entry.moves ? "" : entry.objectId, at: {...entry.at}, remark};
+        if (kind == K.Hug)
+            return {kind, targetId: entry.objectId, at: {...entry.at}, remark};
         return {kind: entry.moves ? K.Join : K.Go, targetId: entry.objectId, at: {...entry.at}, remark};
     },
 }
@@ -208,6 +242,21 @@ function describeMover(obj: AddObjectSignal, tiedTo: {speaker: string, human: st
     const tie: ChatSceneTie | undefined = (obj.sourceUserID == tiedTo.speaker) ? "speaker"
         : (obj.sourceUserID == tiedTo.human) ? "yourHuman" : undefined;
     return {objectType: isAgent ? "Agent" : "Player", ...(tie == undefined ? {name: obj.sourceUserName} : {name: "", tie})};
+}
+
+// Whoever of a scene a name written in a number's place means: the pet, helper or person called just so, else the one
+// whose name is in it ("the pet Rusty"), the longest such name first; and a pet's own human, by "owner".
+function findNamed(entries: ChatSceneEntry[], written: string): ChatSceneEntry | undefined
+{
+    const spaced = (text: string) => ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+    const name = spaced(written);
+    if (name.trim().length == 0)
+        return undefined;
+    const named = entries.filter(entry => entry.moves && spaced(entry.subject.name ?? "").trim().length > 0);
+    return named.find(entry => spaced(entry.subject.name!) == name)
+        ?? named.filter(entry => name.includes(spaced(entry.subject.name!)))
+            .sort((a, b) => b.subject.name!.length - a.subject.name!.length)[0]
+        ?? (name.includes(" owner ") ? entries.find(entry => entry.subject.tie == "yourHuman") : undefined);
 }
 
 // The home a kiosk rents out, if there is one, with whose it is, by the names of whoever the answer is for and of the

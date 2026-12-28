@@ -89,6 +89,15 @@ const CUE_LINES: {[cue in PetCue]: PetLine[]} = {
     arrived: [happy("Here it is!"), happy("We made it!"), happy("Ta-da! Right here!"), happy("This is the spot!")],
     leave: [plain("That's enough walking for me. Bye for now!"), plain("I have robot things to do. See you!"),
         plain("Break time for me. See you around!"), plain("Off I go. That was fun!")],
+    tellClosed: [sorry("I can't reach {name}."), sorry("I can't get to {name} from here."),
+        sorry("There's no way over to {name}.")],
+    tellLost: [sorry("I don't know where {name} is."), sorry("No idea where {name} is."),
+        plain("Where is {name}? I don't know.")],
+    tellSearch: [plain("I'll go look for {name}!"), happy("Let me find {name}!"), plain("Where is {name}? I'll search!")],
+    tellNotFound: [sorry("I couldn't find {name}."), sorry("I looked everywhere. No sign of {name}."),
+        sorry("I can't find {name} anywhere.")],
+    noAttack: [sorry("No. I won't fight."), plain("No fight. Not now."), sorry("I'd rather not fight."),
+        plain("Nope. No fighting today.")],
 };
 
 // What a pet says to be looked after: each pictures the control that does it (see ScreenControlMap), which in its bubble is
@@ -200,12 +209,12 @@ const PetLineMap =
         const line = toOwner ? pickFrom("owner", lines.ownerRemarks, owned)
             : owned ? pickFrom("stranger", lines.strangerRemarks, owned)
             : pickFrom("resident", [...lines.strangerRemarks, ...(lines.residentRemarks ?? [])], owned);
-        return (line == undefined) ? undefined : PetLineMap.vary({text: line.text.replace(PET_NAME_SLOT,
-            Array.from(name).slice(0, MAX_NAME_LENGTH).join("")), mood: line.mood});
+        return (line == undefined) ? undefined : PetLineMap.vary(withName({text: line.text, mood: line.mood}, name));
     },
-    pickCueLine: (cue: PetCue): PetLine =>
+    // name: whoever a line about someone names (see PetCue), as it calls them.
+    pickCueLine: (cue: PetCue, name: string = ""): PetLine =>
     {
-        const line = pickFrom(`cue:${cue}`, CUE_LINES[cue], true)!;
+        const line = withName(pickFrom(`cue:${cue}`, CUE_LINES[cue], true)!, name);
         // (Those are no more than an interjection already.)
         return (cue == "wordless") ? line : PetLineMap.vary(line);
     },
@@ -244,9 +253,16 @@ const PetLineMap =
             ...Object.values(lines.pictureRemarks ?? {}).flat(), ...Object.values(lines.pictureTemplates ?? {}).flat(),
             ...Object.values(lines.editRemarks).flat(), ...(lines.cheers ?? []), ...lines.readingPersonRemarks,
             ...[...lines.ownerRemarks, ...lines.strangerRemarks, ...(lines.residentRemarks ?? [])].map(line =>
-                ({...line, text: line.text.replace(PET_NAME_SLOT, "W".repeat(MAX_NAME_LENGTH))}))];
-        return [...chat, ...Object.values(CUE_LINES).flat(), DYING_LINE, POWERLESS_LINE];
+                withName(line, "W".repeat(MAX_NAME_LENGTH)))];
+        return [...chat, ...Object.values(CUE_LINES).flat().map(line => withName(line, "W".repeat(MAX_NAME_LENGTH))),
+            DYING_LINE, POWERLESS_LINE];
     },
+}
+
+// A line with a name where it takes one (see PET_NAME_SLOT), kept to as many characters as a line holds of one.
+function withName(line: PetLine, name: string): PetLine
+{
+    return {...line, text: line.text.replace(PET_NAME_SLOT, () => Array.from(name).slice(0, MAX_NAME_LENGTH).join(""))};
 }
 
 // One of a pool's lines that the pet says (see PetLine.owned), at random, but for those said lately; undefined with

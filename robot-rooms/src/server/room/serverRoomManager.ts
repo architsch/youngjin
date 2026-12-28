@@ -34,6 +34,7 @@ import RoomPickerUtil from "./util/roomPickerUtil";
 import HubRoomUtil from "./util/hubRoomUtil";
 import TestEnvUtil from "./util/testEnvUtil";
 import RoomValidationUtil from "../../shared/room/util/roomValidationUtil";
+import ActivityLogUtil from "../agent/util/activityLogUtil";
 import HelperAgentUtil from "../agent/util/helperAgentUtil";
 import DollarBillUtil from "../inventory/util/dollarBillUtil";
 import ServerInventoryManager from "../inventory/serverInventoryManager";
@@ -195,6 +196,7 @@ const ServerRoomManager =
 
             void leavePreviousRoom(socketUserContext, prevRoomShouldExist, savePlayerMetadata, exitDoorId);
             socketUserContext.singlePlayerMode = roomID;
+            ActivityLogUtil.noteEntered(socketUserContext, roomID);
             const mem = buildSinglePlayerRoomRuntimeMemory(roomID);
             socketUserContext.addPendingSignalToUser("roomChangedSignal",
                 new RoomChangedSignal(mem));
@@ -251,6 +253,7 @@ const ServerRoomManager =
         );
         if (!joinedRoomRuntimeMemory)
             return {type: "error"};
+        ActivityLogUtil.noteEntered(socketUserContext, roomID);
 
         // Persist the last room (single-player rooms are re-entered via singlePlayerMode instead).
         DBUserUtil.setLastRoomID(user.id, roomID).catch(err =>
@@ -517,10 +520,14 @@ function leadsToWebPage(socketUserContext: UserContext, doorId: string): boolean
 
 // Removes the user from their current room (never from single-player rooms, which they were never added to). They are out as
 // this returns: only whoever goes nowhere else waits for what they leave behind to be stored (see
-// ServerUserManager.removeUserFromRoom).
+// ServerUserManager.removeUserFromRoom). Their leaving either kind of room is noted (see ActivityLogUtil).
 function leavePreviousRoom(socketUserContext: UserContext,
     prevRoomShouldExist: boolean, savePlayerMetadata: boolean, exitDoorId: string): Promise<void>
 {
+    const roomID = socketUserContext.isInSinglePlayerRoom ? socketUserContext.singlePlayerMode
+        : ServerRoomManager.currentRoomIDByUserID[socketUserContext.user.id];
+    if (roomID != undefined)
+        ActivityLogUtil.noteLeft(socketUserContext, roomID);
     if (socketUserContext.isInSinglePlayerRoom)
         return Promise.resolve();
     return ServerUserManager.removeUserFromRoom(socketUserContext, prevRoomShouldExist, savePlayerMetadata, exitDoorId);

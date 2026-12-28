@@ -9,6 +9,8 @@ type ChatSceneEntry = {
     objectId: string,
     at: Vec3,
     moves: boolean,
+    // One of more pets, helpers and people than a scene tells of (see ChatSceneUtil.observe): known by its name alone.
+    untold?: boolean,
 };
 
 export default ChatSceneEntry;

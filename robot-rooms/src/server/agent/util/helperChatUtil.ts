@@ -309,14 +309,17 @@ async function ask(helper: HelperIdentity, conversation: HelperConversation, abo
     }
 }
 
-// A reply as it is said: its words, and those it says about what it does, each kept to what one bubble holds, without
-// any email address, and without calling whoever it answers by the name given.
+// A reply as it is said: its words, those it says about what it does, and those it has whoever it tells something say
+// back, each kept to what one bubble holds, without any email address, and without calling whoever it answers by the
+// name given.
 function toShown(written: ChatReply, calledName: string): ChatReply
 {
     const shown = (text: string) => MessageLinkUtil.shorten(
         ChatReplyUtil.withoutCalling(ChatReplyUtil.withoutEmails(text), calledName), MAX_REPLY_CHARS);
+    const {action} = written;
     return {...written, speech: shown(written.speech),
-        action: (written.action == undefined) ? undefined : {...written.action, remark: shown(written.action.remark)}};
+        action: (action == undefined) ? undefined : {...action, remark: shown(action.remark),
+            ...(action.told == undefined ? {} : {told: {name: action.told.name, answer: shown(action.told.answer)}})}};
 }
 
 function logFailure(err: unknown): void

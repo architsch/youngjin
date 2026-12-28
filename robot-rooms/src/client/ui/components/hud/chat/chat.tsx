@@ -163,7 +163,7 @@ export default function Chat({hide}: Props)
 
 // Sets the player's SentMessage ("" clears it). Multiplayer persists it via the server echo, and shows the helper that
 // will hear it thinking at once; single-player sets it locally, which drives the bubble and step conditions, and tells it
-// to the room's helpers, and to the server, which only notes it (see SaidLinesUtil). Without telling the server,
+// to the room's helpers, and to the server, which only notes it (see RecentHistoryUtil). Without telling the server,
 // multiplayer shows it here alone.
 function setMyPlayerSentMessage(player: GameObject, message: string, tellServer: boolean = true)
 {

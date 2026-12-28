@@ -5,6 +5,7 @@ import path from "path";
 import ChatSceneUtil, { CHAT_SCENE_FLOOR_HEIGHT,
     CHAT_SCENE_HUNG_HEIGHT } from "../../../src/shared/object/util/chatSceneUtil";
 import { HOME_SIGN_WORDS } from "../../../src/shared/object/util/homeUtil";
+import ChatReplyUtil from "../../../src/server/agent/util/chatReplyUtil";
 import ChatSceneWordsUtil from "../../../src/server/agent/util/chatSceneWordsUtil";
 import ChatAsker from "../../../src/server/agent/types/chatAsker";
 import { CHAT_ROOM_KINDS, ChatRoomKind } from "../../../src/server/agent/types/chatRoomKind";
@@ -18,7 +19,7 @@ import { ObjectCategoryEnumMap } from "../../../src/shared/object/types/objectCa
 import AddObjectSignal from "../../../src/shared/object/types/addObjectSignal";
 import ChatSceneEntry from "../../../src/shared/object/types/chatSceneEntry";
 import ChatSceneSubject from "../../../src/shared/object/types/chatSceneSubject";
-import { ChatTaskKind, ChatTaskKindEnumMap } from "../../../src/shared/object/types/chatTaskKind";
+import { ChatTaskKindEnumMap } from "../../../src/shared/object/types/chatTaskKind";
 import { NpcPersonality } from "../../../src/shared/object/types/npcPersonality";
 import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
 import { CANVAS_IMAGE_SUBFOLDER } from "../../../src/shared/object/types/objectTypeConfig/canvasObjectTypeConfig";
@@ -296,6 +297,18 @@ describe("what an answer about something around it has its speaker do", () => {
         }
     });
 
+    it("is sent to tell whoever it names, by number or by name, though nobody by that name is around it", () => {
+        const told = {name: "", answer: "Woof!"};
+        expect(ChatSceneUtil.toTask(K.Tell, 2, "Sam says hi!", SCENE, told)).toEqual({kind: K.Tell, targetId: "husky",
+            at: MOVER.at, remark: "Sam says hi!", told: {name: "Husky", answer: "Woof!"}});
+        expect(ChatSceneUtil.toTask(K.Tell, undefined, "Sam says hi!", SCENE, {...told, name: "the pet husky"}))
+            .toMatchObject({kind: K.Tell, targetId: "husky", told: {name: "Husky"}});
+        expect(ChatSceneUtil.toTask(K.Tell, undefined, "Sam says hi!", SCENE, {...told, name: "Rex"})).toEqual({
+            kind: K.Tell, targetId: "", at: undefined, remark: "Sam says hi!", told: {name: "Rex", answer: "Woof!"}});
+        // With no words for them, it only goes up to them.
+        expect(ChatSceneUtil.toTask(K.Tell, 2, "", SCENE, told)).toMatchObject({kind: K.Join, targetId: "husky"});
+    });
+
     it("comes along with whoever it answers, and hugs the one it names", () => {
         const speaker: ChatSceneEntry = {subject: {objectType: "Player", name: "", tie: "speaker", distance: 1, floors: 0},
             objectId: "sam", at: {x: 17, y: 0, z: 16}, moves: true};
@@ -305,7 +318,18 @@ describe("what an answer about something around it has its speaker do", () => {
         // By no number, by theirs, or by a thing's, which is a wrong one.
         for (const index of [undefined, 1, 3])
             expect(ChatSceneUtil.toTask(K.Hug, index, "", scene)).toMatchObject({kind: K.Hug});
-        expect(ChatSceneUtil.toTask(K.Hug, 2, "", scene)).toMatchObject({kind: K.Join, targetId: "husky"});
+        expect(ChatSceneUtil.toTask(K.Hug, 2, "", scene)).toMatchObject({kind: K.Hug, targetId: "husky"});
+    });
+
+    it("attacks a pet only where it was found to, whatever the answer said", () => {
+        const sceneWith = (wouldAttack?: boolean) => [THING, {...MOVER, subject: {...MOVER.subject, wouldAttack}}, PLACE];
+        expect(ChatSceneUtil.toTask(K.Attack, 2, "", sceneWith(true)))
+            .toEqual({kind: K.Attack, targetId: "husky", at: MOVER.at, remark: ""});
+        for (const [index, scene] of [[2, sceneWith(false)], [2, sceneWith()], [1, sceneWith(true)],
+            [undefined, sceneWith(true)]] as const)
+        {
+            expect(ChatSceneUtil.toTask(K.Attack, index, "", scene)).toBeUndefined();
+        }
     });
 });
 
@@ -322,14 +346,22 @@ describe("the words a reply is told where it is and what is around it in", () =>
     // (a user's pet, answering its human) unless it is said to stay, or to go with someone else.
     function tell(around: ChatSceneSubject[], options: {room?: ChatRoomKind, roomDesc?: string, onSecondFloor?: boolean,
         keepsPost?: boolean, staysInRoom?: boolean, goesWithAnother?: boolean, asker?: Partial<ChatAsker>,
-        remembered?: string, doing?: ChatTaskKind, forThem?: boolean} = {}): string
+        remembered?: string} = {}): string
     {
         return ChatSceneWordsUtil.compose(options.remembered ?? "", "", {room: options.room ?? "players",
             roomDesc: options.roomDesc ?? "", onSecondFloor: options.onSecondFloor ?? false, around,
             keepsPost: options.keepsPost ?? false, climbs: true, staysInRoom: options.staysInRoom ?? false,
-            goesWithAnother: options.goesWithAnother ?? false, asker: {...MEMBER, ...options.asker}}, options.doing,
-            options.forThem ?? false);
+            goesWithAnother: options.goesWithAnother ?? false, asker: {...MEMBER, ...options.asker}}, undefined);
     }
+
+    it("tells a pet of the line that has it attack another pet only while it would, as that line is read", () => {
+        const around = (wouldAttack?: boolean) => [subject({objectType: "Player", name: "", tie: "speaker"}),
+            subject({objectType: "Pet", name: "Husky", tie: "roomsPet", wouldAttack})];
+        const line = /DO [A-Z]+ \d+/.exec(ChatSceneWordsUtil.describeBiddenAttack(around(true)))?.[0] ?? "";
+        expect(ChatReplyUtil.parse(line, true).action).toEqual({kind: K.Attack, index: 2, remark: ""});
+        for (const told of [around(false), around()])
+            expect(ChatSceneWordsUtil.describeBiddenAttack(told)).not.toMatch(/DO [A-Z]/);
+    });
 
     it("never calls the room a line was said in another one", () => {
         for (const room of CHAT_ROOM_KINDS)

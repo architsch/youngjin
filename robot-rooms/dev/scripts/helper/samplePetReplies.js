@@ -11,7 +11,8 @@
 //       [--room] [--amid=fight] [--do] [--memory] [--in=hub] [--then=mainHub]... [--desc="A maze"] [--hubDoor=far]
 //       [--mazeDesc="A maze"] [--secondFloor] [--raised] [--home] [--general="Likes trains"]...
 //       [--own="Was rude to me"]... [--said="I lost my hat"]... [--said="Bob|nice hat"]... [--heard="Bob|thanks!"]...
-//       [--facing=Bob] [--prop=2/241]... [--told] [--raw]
+//       [--did=charged]... [--its=charged]... [--its="Bob|Hello, Bob!"]... [--facing=Bob] [--prop=2/241]...
+//       [--foe=would|wont|mixed] [--told] [--raw]
 //
 // Each --line replaces the default lines; each pet hears them in turn, as one conversation, from its own human, or from
 // someone else: with --stranger a member, with --guest a guest, whom the game has named. With --room each is a pet the
@@ -26,12 +27,21 @@
 // sampleHelperReplies.js. Each --then names
 // the kind of another room the two go on to, where it hears the same lines again in the same talk, as a pet goes along
 // with its human. Each --general and --own is a line remembered of the speaker beforehand, by every pet and helper or by
-// this pet; each --said is one they said a little before the talk, each --heard one a player said to them, and --facing the
-// player before them as they speak, and each --prop a picture on a prop near the pet, as in sampleHelperReplies.js. --told prints what the first reply in each room was told of the speaker and the room, and --raw
-// what the model wrote for each reply, before it was read into its parts.
+// this pet; each --said is one they said a little before the talk, each --heard one a player said to them, each --did a
+// thing they did in the game meanwhile (a pet got, charged, repaired, resurrected or sold is this pet, unless a name
+// follows: --did=charged:Dot; one that died is always another of theirs; or a thing this pet did at their asking:
+// followed, told, sent, nottold or toldby), each --its a thing the pet said or did itself of late with another player,
+// Bob (a line it answered him, as "Bob|...", what it did at his asking, or what he did for it: charged, repaired or
+// resurrected), and --facing the
+// player before them as they speak, and each --prop a picture on a prop near the pet, as in sampleHelperReplies.js.
+// --foe has each be hostile to Husky, the other pet near it, and found to attack it if asked now (--foe=would) or not to
+// (--foe=wont), as the server finds before it asks (see PetBiddenAttackUtil): to hear --line="attack Husky!". With
+// --foe=mixed a second pet, Pixel, is near too, which it is hostile to and found not to attack, while it would Husky.
+// --told prints what the first reply in each room was told of the speaker and the room, and --raw what the model wrote
+// for each reply, before it was read into its parts.
 
 const { loadSecrets } = require("../lib/secrets");
-const { load, standIn, makeScene, homeRentsOf, askerIn, roomKindOf, roomDescOf, mazeDescOf, hubDoorOf, propsOf, beginSaid,
+const { load, standIn, makeScene, homeRentsOf, askerIn, roomKindOf, roomDescOf, mazeDescOf, hubDoorOf, propsOf, beginHistory,
     noteReply, hearLine, watchModel, printTold, printRaw, printParts, printRemembered } = require("./lib/chatSample");
 
 const DEFAULT_LINES = [
@@ -126,7 +136,8 @@ export { PetUpsetEnumMap } from "./src/shared/object/types/petUpset";`);
     const rooms = [args, ...given("then").map(kind => [`--in=${kind}`])].map(roomArgs => {
         const room = roomKindOf(m, roomArgs);
         const entries = makeScene(m, {room, hubDoor: hubDoorOf(roomArgs, room), mazeDesc: mazeDescOf(args), onSecondFloor,
-            hasHome: homeRents.length > 0, raised: args.includes("--raised"), props: propsOf(m, args)});
+            hasHome: homeRents.length > 0, raised: args.includes("--raised"), props: propsOf(m, args),
+            foe: {would: true, wont: false, mixed: "mixed"}[given("foe")[0]]});
         return {entries, setting: {room, roomDesc: roomDescOf(m, roomArgs, room), onSecondFloor,
             around: entries.map(entry => entry.subject), keepsPost: false, climbs: true, staysInRoom: keptByRoom,
             goesWithAnother: !keptByRoom && speaker != OWNER, asker: askerIn(m, speaker.userID, room)}};
@@ -176,12 +187,15 @@ export { PetUpsetEnumMap } from "./src/shared/object/types/petUpset";`);
             const now = Date.now() + day * DAY_IN_MS;
             m.ChatMemoryUtil.reset();
             m.PetChatUtil.reset();
-            beginSaid(m, args, speaker.userID, rooms[0].setting.room, now);
+            const left = beginHistory(m, args, speaker.userID, rooms[0].setting.room, now,
+                {key: memoryKey, name, isPet: true});
             if (talks.length > 1)
                 console.log(`\n  -- day ${day + 1}`);
             for (const {entries, setting} of rooms)
             {
-                let doing = undefined;
+                // (What it is doing as the talk begins, and at whose asking: the speaker's own, once a reply has set it
+                // about something.)
+                let doing = (setting == rooms[0].setting) ? left : undefined;
                 if (rooms.length > 1)
                     console.log(`\n  -- in ${m.ChatSceneWordsUtil.nameWhere(setting)}`);
                 for (const [i, line] of lines.entries())
@@ -189,12 +203,12 @@ export { PetUpsetEnumMap } from "./src/shared/object/types/petUpset";`);
                     const memory = await m.ChatMemoryUtil.open(speaker.userID, memoryKey, now, false);
                     const {said, faced} = hearLine(m, args, speaker.userID, {key: memoryKey, name, isPet: true},
                         setting.room, line, now);
-                    const about = m.ChatSceneWordsUtil.compose(memory.text, said, setting, doing, true,
+                    const about = m.ChatSceneWordsUtil.compose(memory.text, said, setting, doing,
                         m.PetChatUtil.getBrokeOff(pet));
                     if (i == 0 && args.includes("--told"))
-                        printTold(about);
+                        printTold(`${about}\n\n${m.ChatSceneWordsUtil.describeBiddenAttack(setting.around)}`);
                     const reply = await m.PetChatUtil.reply(pet, needs, speaker, line, about,
-                        m.ChatSceneWordsUtil.nameWhere(setting) + faced);
+                        m.ChatSceneWordsUtil.nameWhere(setting) + faced, entries);
                     const shownLength = m.MessageLinkUtil.getVisibleLength(reply?.text ?? "");
                     console.log(`> ${line}\n  (${String(shownLength).padStart(2)}, ${MOOD_FACES[reply?.mood ?? 0]}) `
                         + `${reply?.text ?? "(no reply)"}`);
@@ -203,7 +217,7 @@ export { PetUpsetEnumMap } from "./src/shared/object/types/petUpset";`);
                     if (reply == undefined)
                         continue;
                     m.ChatMemoryUtil.apply(memory, reply.edits, now);
-                    noteReply(m, speaker.userID, {key: memoryKey, name, isPet: true}, reply.text, setting.room, now);
+                    noteReply(m, speaker.userID, {key: memoryKey, name, isPet: true}, reply, entries, setting.room, now);
                     doing = printParts(m, reply, entries, doing);
                 }
             }

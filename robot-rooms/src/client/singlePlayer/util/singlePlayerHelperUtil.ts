@@ -49,7 +49,7 @@ const UP: Vec3 = {x: 0, y: 1, z: 0};
 // By object id.
 const helpers = new Map<string, SinglePlayerHelper>();
 // unheardLine: what the user says that no helper heard as they said it (see hearLateLine).
-const state = {sinceStep: 0, sinceBeat: 0, unheardLine: ""};
+const state = {steppedAt: 0, sinceBeat: 0, unheardLine: ""};
 
 updateObservable.addListener("singlePlayerHelperUtil", (deltaTime: number) => {
     const room = App.getCurrentRoom();
@@ -65,16 +65,18 @@ updateObservable.addListener("singlePlayerHelperUtil", (deltaTime: number) => {
         state.sinceBeat = 0;
         beat(room, now);
     }
-    state.sinceStep += deltaTime;
-    if (state.sinceStep >= STEP_SECONDS)
+    // By the frames' own clock, which deltaTime falls behind on a slow device. What a frame runs over counts toward the
+    // next step: steps are drawn as if they came evenly (see ToldPath).
+    const sinceStep = App.getFrameTime() - state.steppedAt;
+    if (sinceStep >= SIGNAL_BATCH_SEND_INTERVAL)
     {
         for (const helper of helpers.values())
         {
             const surroundings = surroundingsOf(helper, room);
             followHold(helper, room, surroundings, now);
-            HelperBehaviorUtil.act(helper, surroundings, state.sinceStep, now);
+            HelperBehaviorUtil.act(helper, surroundings, STEP_SECONDS, now);
         }
-        state.sinceStep = 0;
+        state.steppedAt = App.getFrameTime() - sinceStep % SIGNAL_BATCH_SEND_INTERVAL;
     }
 });
 
@@ -120,9 +122,13 @@ function beat(room: Room, now: number): void
     // Another helper it has gone up to with a word has a word back, as in a multiplayer room.
     for (const helper of helpers.values())
     {
-        const host = helpers.get(HelperBehaviorUtil.takeAddressed(helper) ?? "");
-        if (host != undefined)
-            HelperBehaviorUtil.answerVisitor(host, surroundingsOf(host, room), helper.at, now);
+        const addressed = HelperBehaviorUtil.takeAddressed(helper);
+        const host = helpers.get(addressed?.objectId ?? "");
+        if (addressed != undefined && host != undefined)
+        {
+            HelperBehaviorUtil.answerVisitor(host, surroundingsOf(host, room), helper.at, addressed.answer,
+                addressed.readAt, now);
+        }
     }
 }
 
@@ -247,12 +253,13 @@ function answer(helper: SinglePlayerHelper, room: Room, now: number): void
     const npc = room.objectById[helper.objectId];
     void HelperAPIClient.reply({objectId: helper.objectId, name: helper.name, personality: helper.prefs.personality,
         placedBy: npc?.sourceUserName ?? "", look: (npc != undefined) ? encodeLook(npc) : "",
-        prefs: BehaviorPrefsUtil.encode(helper.prefs)}, text, scene.map(entry => entry.subject), walksOff,
+        prefs: BehaviorPrefsUtil.encode(helper.prefs)}, text, ChatSceneUtil.getTold(scene), walksOff,
         HelperBehaviorUtil.getTask(helper)?.kind).then(({reply, task}) => {
         const room = App.getCurrentRoom();
         if (room == undefined || helpers.get(helper.objectId) !== helper)
             return;
-        const started = (task == undefined) ? undefined : ChatSceneUtil.toTask(task.kind, task.index, task.remark, scene);
+        const started = (task == undefined) ? undefined
+            : ChatSceneUtil.toTask(task.kind, task.index, task.remark, scene, task.told);
         if (started != undefined)
             HelperBehaviorUtil.startTask(helper, surroundingsOf(helper, room), started, user.id, Date.now());
         HelperBehaviorUtil.meet(helper, surroundingsOf(helper, room), user.id, Date.now());

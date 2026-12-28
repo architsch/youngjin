@@ -16,6 +16,9 @@ const KINDRED_WEIGHT = 0.25;
 const LUCK_WEIGHT = 0.75;
 const MIDDLE_LEVEL = 0.5 * (PET_TRAIT_LEVELS - 1);
 const TOP_LEVEL = PET_TRAIT_LEVELS - 1;
+// The lowest score there can be: everything that weighs against the other at once.
+const LEAST_SCORE = -(SIGN_WEIGHT + (OWN_SOCIABILITY_WEIGHT + THEIR_SOCIABILITY_WEIGHT) * MIDDLE_LEVEL
+    + OWN_AGGRESSIVENESS_WEIGHT * (TOP_LEVEL - MIDDLE_LEVEL) + CLASH_WEIGHT + BULLY_WEIGHT + LUCK_WEIGHT);
 
 // How one pet takes to another: decided by who the two are, the same every time, and not mutual. Their signs weigh
 // most (see PetZodiacUtil); then a sociable pet takes to others, and to sociable ones, an aggressive one against
@@ -46,6 +49,11 @@ const PetAffinityUtil =
     hates: (selfId: string, self: PetTraits, otherId: string, other: PetTraits): boolean =>
     {
         return PetAffinityUtil.getScore(selfId, self, otherId, other) <= -LOVE;
+    },
+    // How far below nothing its score is: from 0, at a score of none or better, to 1, at the lowest there can be.
+    getDislike: (selfId: string, self: PetTraits, otherId: string, other: PetTraits): number =>
+    {
+        return Math.min(1, Math.max(0, PetAffinityUtil.getScore(selfId, self, otherId, other) / LEAST_SCORE));
     },
 }
 

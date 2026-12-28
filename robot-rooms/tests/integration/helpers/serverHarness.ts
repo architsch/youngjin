@@ -393,6 +393,7 @@ setIsServer(); // Must be called before any server module logic runs (e.g. Playe
 import User from "../../../src/shared/user/types/user";
 import ServerRoomManager from "../../../src/server/room/serverRoomManager";
 import ChatMemoryUtil from "../../../src/server/agent/util/chatMemoryUtil";
+import OwnHistoryUtil from "../../../src/server/agent/util/ownHistoryUtil";
 import ServerUserManager from "../../../src/server/user/serverUserManager";
 import ServerObjectManager from "../../../src/server/object/serverObjectManager";
 import RoomPickerUtil from "../../../src/server/room/util/roomPickerUtil";
@@ -502,6 +503,7 @@ export const harness = {
         UserBudgetUtil.budgetsByUserID.clear();
         PlayerMessageExpiryUtil.expiresAtByUserID.clear();
         ChatMemoryUtil.reset();
+        OwnHistoryUtil.reset();
         SeatHoldUtil.clear();
         IdleDepartureUtil.clear();
         KickOutUtil.clear();

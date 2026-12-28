@@ -14,6 +14,7 @@ import BehaviorPrefs from "../types/behaviorPrefs";
 import ChatTalk from "../types/chatTalk";
 import ChatTask from "../types/chatTask";
 import { ChatTaskKind, ChatTaskKindEnumMap } from "../types/chatTaskKind";
+import { ChatTellWay } from "../types/chatTellWay";
 import ChatThingSubject from "../types/chatThingSubject";
 import HelperBehavior from "../types/helperBehavior";
 import HelperSurroundings from "../types/helperSurroundings";
@@ -27,6 +28,7 @@ import PetListeners from "../types/petListeners";
 import BehaviorPrefsUtil from "./behaviorPrefsUtil";
 import CannonStateUtil from "./cannonStateUtil";
 import ChatTalkUtil from "./chatTalkUtil";
+import ChatTellUtil, { TELL_MAX_WAY } from "./chatTellUtil";
 import { HOME_SIGN_WORDS } from "./homeUtil";
 import LabelTextUtil from "./labelTextUtil";
 import MessageLinkUtil from "./messageLinkUtil";
@@ -115,6 +117,8 @@ export const FACE_GAP = 0.1;
 const MOST_VIEWS_TRIED = 16;
 // Two positions this close are the same place.
 const SAME_PLACE = 0.05;
+// A step comes this near its stride, in world units (see step).
+const STRIDE_TOLERANCE = 0.001;
 const GUEST_NAME_PATTERN = /^guest-/i;
 // What an answer of its own sets it about (see ChatTask) may take it this far from where it stands, whatever its wander
 // radius; but one that never wanders keeps to its post, and only hops. It gives each kind up after this long, wherever
@@ -128,6 +132,7 @@ export const TASK_MS: {[kind: ChatTaskKind]: number} = {
     [ChatTaskKindEnumMap.Avoid]: 60_000,
     [ChatTaskKindEnumMap.Hop]: 10_000,
     [ChatTaskKindEnumMap.RunAbout]: 12_000,
+    [ChatTaskKindEnumMap.Tell]: 60_000,
 };
 // Its paces about a task, in world units a second: leading someone, keeping to or away from someone, and running about.
 export const LEAD_SPEED = 2.6;
@@ -173,8 +178,14 @@ export const LEAD_CALLS = ["This way!", "Come along, it's this way!", "Still wit
 export const LEAD_ARRIVALS = ["Here we are!", "This is the place!"];
 export const FOLLOW_EXCUSES = ["I should get back to my spot now: someone may be looking for me. See you around!",
     "That was a nice walk! I have to head back to my spot now."];
-// What it says back to another helper, or to a pet, that has come up to it with a word (see answerVisitor).
+// What it says back to another helper, or to a pet, that has come up to it with a word (see answerVisitor), where that
+// one's own answer wrote it none.
 export const VISIT_REPLIES = ["Oh, hello there!", "Hello! Nice of you to come by.", "Good to see you over here!"];
+// What it says to whoever sent it to tell someone something, where it can't (see ChatTellUtil): with no way to them at
+// all, and with no idea where they are. {name} is what it calls them.
+export const TELL_NAME_SLOT = "{name}";
+export const TELL_CLOSED_LINES = ["I can't reach {name}.", "Sorry, there is no way for me to get to {name}."];
+export const TELL_LOST_LINES = ["I don't know where {name} is.", "Sorry, I can't tell where {name} is right now."];
 // What whoever plays it has it say to a line no answer could be had for: one it heard is never met with nothing.
 export const LOST_ANSWER_LINE = "Sorry, I lost my words for a moment. Could you say that again?";
 
@@ -232,56 +243,74 @@ const HelperBehaviorUtil =
             wander(behavior, surroundings, now);
     },
     // What an answer of its own sets it about, at the line of whoever it answered, in place of anything an answer before
-    // did: whether it takes it up. Held, it takes up nothing, and one that never wanders only a hop.
+    // did: whether it takes it up. Held, it takes up nothing, and one that never wanders only a hop, or a word for
+    // someone else, which it has from its post (see tellOn).
     startTask: (behavior: HelperBehavior, surroundings: HelperSurroundings, task: ChatTask, userID: string,
         now: number): boolean =>
     {
+        const K = ChatTaskKindEnumMap;
         endTask(behavior, surroundings, now);
-        if (task.kind == ChatTaskKindEnumMap.Stop)
+        if (task.kind == K.Stop)
             return true;
         const duration = TASK_MS[task.kind];
         if (duration == undefined || surroundings.isHeld()
-            || (task.kind != ChatTaskKindEnumMap.Hop && !HelperBehaviorUtil.walksOff(behavior)))
+            || (task.kind != K.Hop && task.kind != K.Tell && !HelperBehaviorUtil.walksOff(behavior)))
         {
             return false;
         }
         behavior.path = [];
         behavior.task = {...task, at: (task.at == undefined) ? undefined : {...task.at}, userID, until: undefined,
-            point: undefined, saysAt: undefined, said: false, answered: false, goal: undefined, nextPlanAt: now,
-            nearest: Infinity, failedPlans: 0, waiting: false, nextCallAt: 0, nextGlanceAt: 0, glanceUntil: 0,
+            point: undefined, saysAt: undefined, said: false, answered: false, way: undefined, goal: undefined,
+            nextPlanAt: now, nearest: Infinity, failedPlans: 0, waiting: false, nextCallAt: 0, nextGlanceAt: 0, glanceUntil: 0,
             hopsFrom: undefined,
             from: {...behavior.at}};
         return true;
     },
-    // What an answer of its own has set it about, while it is about it: the kind, whose line it came of, and what it
-    // goes to or keeps to, by its object's id, if that is a thing of the room.
+    // What an answer of its own has set it about, while its part in it is still to do: the kind, whose line it came of,
+    // and what it goes to or keeps to, by its object's id, if that is a thing of the room. None once it has had its word
+    // on an errand or got where it was going, though it stands by a moment yet, or a talk keeps the task on.
     getTask: (behavior: HelperBehavior): {kind: ChatTaskKind, userID: string, targetId: string} | undefined =>
     {
+        const K = ChatTaskKindEnumMap;
         const task = behavior.task;
-        return (task == undefined) ? undefined : {kind: task.kind, userID: task.userID, targetId: task.targetId};
+        const done = task != undefined && ((task.kind == K.Tell) ? task.said
+            : (task.kind == K.Go || task.kind == K.Lead) && task.saysAt != undefined);
+        return (task == undefined || done) ? undefined : {kind: task.kind, userID: task.userID, targetId: task.targetId};
     },
     // The one it went up to and is having its word with, by its object's id, for whoever plays it to have that one
-    // answer: told once, as that word is up.
-    takeAddressed: (behavior: HelperBehavior): string | undefined =>
+    // answer: told once, as that word is up, with the word where it was sent to them with it ("" for one of its own),
+    // what that one says back, where its own answer wrote that ("" for fixed words), and when its word will have been
+    // read.
+    takeAddressed: (behavior: HelperBehavior): {objectId: string, brought: string, answer: string, readAt: number} | undefined =>
     {
+        const K = ChatTaskKindEnumMap;
         const task = behavior.task;
-        if (task == undefined || task.kind != ChatTaskKindEnumMap.Join || !task.said || task.answered
+        if (task == undefined || (task.kind != K.Join && task.kind != K.Tell) || !task.said || task.answered
             || task.remark.length == 0 || behavior.saying != task.remark)
         {
             return undefined;
         }
         task.answered = true;
-        return task.targetId;
+        return {objectId: task.targetId, brought: (task.kind == K.Tell) ? task.remark : "",
+            answer: task.told?.answer ?? "", readAt: behavior.nextBubbleAt};
     },
-    // Its word back, in fixed words, to another helper or a pet that has come up to it with a word, turned to where that
-    // one stands; where it is free to say one.
-    answerVisitor: (behavior: HelperBehavior, surroundings: HelperSurroundings, visitorAt: Vec3, now: number): void =>
+    // Its word back to another helper or a pet that has come up to it with a word, where it is free to say one: it stops
+    // and turns to where that one stands at once, and says it once that one's word has been read. The answer that one
+    // came with for it, or else fixed words. Whether it has a word back.
+    answerVisitor: (behavior: HelperBehavior, surroundings: HelperSurroundings, visitorAt: Vec3, answer: string,
+        readAt: number, now: number): boolean =>
     {
         if (surroundings.isHeld() || HelperBehaviorUtil.isSpeaking(behavior, now))
-            return;
+            return false;
+        const words = (answer.length > 0) ? answer : pickLine(VISIT_REPLIES);
         HelperBehaviorUtil.talkWith(behavior, [], now);
+        if (behavior.walk != "task")
+            behavior.path = [];
         faceToward(behavior, surroundings, visitorAt);
-        HelperBehaviorUtil.say(behavior, pickLine(VISIT_REPLIES), [], now);
+        behavior.nextBubbleAt = Math.max(now, readAt);
+        behavior.returnHomeAt = Math.max(behavior.returnHomeAt, behavior.nextBubbleAt + getReadMs(words));
+        HelperBehaviorUtil.say(behavior, words, [], now);
+        return true;
     },
     // Whether an answer may send it walking at all: one that never wanders keeps to its post.
     walksOff: (behavior: HelperBehavior): boolean =>
@@ -540,11 +569,16 @@ function speakNextBubble(behavior: HelperBehavior, surroundings: HelperSurroundi
     behavior.sayingTo = answer ? (to[0] ?? "") : "";
     surroundings.showSaying();
     showThinking(behavior, surroundings);
-    behavior.nextBubbleAt = now + Math.max(MIN_BUBBLE_MS,
-        BUBBLE_NOTICE_MS + BUBBLE_MS_PER_CHAR * MessageLinkUtil.getVisibleLength(text));
+    behavior.nextBubbleAt = now + getReadMs(text);
     HelperBehaviorUtil.talkWith(behavior, to, now);
     if (behavior.walk != "task" && hasWordsUp(behavior, surroundings))
         behavior.path = [];
+}
+
+// How long its words are up before any more of them: long enough to be read.
+function getReadMs(text: string): number
+{
+    return Math.max(MIN_BUBBLE_MS, BUBBLE_NOTICE_MS + BUBBLE_MS_PER_CHAR * MessageLinkUtil.getVisibleLength(text));
 }
 
 // Whether its last words are still up, with someone it talks with there to read them.
@@ -645,7 +679,12 @@ function taskOn(behavior: HelperBehavior, surroundings: HelperSurroundings, now:
     }
     if (behavior.answering != undefined || behavior.waitingFor != undefined || now < behavior.frozenUntil)
     {
-        task.goal = undefined;
+        // (Whoever it has told now speaks to it: the talk is theirs, and its errand is done.)
+        const told = (task.kind == K.Tell && task.said) ? findTarget(surroundings, task.targetId)?.userID : undefined;
+        if (told != undefined && (told == behavior.answering || told == behavior.waitingFor))
+            endTask(behavior, surroundings, now);
+        else
+            task.goal = undefined;
         return;
     }
     if (task.until == undefined)
@@ -659,6 +698,8 @@ function taskOn(behavior: HelperBehavior, surroundings: HelperSurroundings, now:
     const over = now >= task.until;
     if (task.kind == K.Go || task.kind == K.Lead)
         goOn(behavior, surroundings, task, asker, over, now);
+    else if (task.kind == K.Tell)
+        tellOn(behavior, surroundings, task, over, now);
     else if (task.kind == K.Join || task.kind == K.Follow)
         keepOn(behavior, surroundings, task, asker, over, now);
     else if (task.kind == K.Avoid)
@@ -794,24 +835,91 @@ function keepOn(behavior: HelperBehavior, surroundings: HelperSurroundings, task
             endTask(behavior, surroundings, now);
         return;
     }
-    const away = distanceAcross(target.at, behavior.at);
-    const near = away <= target.keep + FOLLOW_SLACK && Math.abs(target.at.y - behavior.at.y) <= SAME_FLOOR_HEIGHT;
+    const near = isUpTo(behavior, target);
     if (!follows)
     {
         if (near && task.saysAt == undefined)
             task.saysAt = now + TASK_QUIET_MS;
         remarkOn(behavior, task, task.remark, now);
     }
-    if (near || now < task.nextPlanAt
+    if (!near)
+        comeUpTo(behavior, surroundings, task, target, now);
+}
+
+// Sent to tell someone else something: it first finds out whether it can go to them (see ChatTellUtil), and where it
+// can't, says so to whoever sent it, and is done. Else it goes up to them as to one it joins and says its word, to
+// them. A helper or a pet answers it (see takeAddressed), and it stands turned to them until that has been read; a
+// person it keeps to for as long as its word is up, unless they speak to it first (see taskOn).
+function tellOn(behavior: HelperBehavior, surroundings: HelperSurroundings, task: HelperTask, over: boolean,
+    now: number): void
+{
+    const target = findTarget(surroundings, task.targetId);
+    if (task.way == undefined)
+        task.way = judgeTellWay(behavior, surroundings, target);
+    // (Gone since, or not come up to in all its time.)
+    if (task.way == "open" && !task.said && (target == undefined || over))
+        task.way = (target == undefined) ? "lost" : "closed";
+    if (task.way != "open" || target == undefined)
+    {
+        if (task.saysAt == undefined)
+        {
+            task.saysAt = now;
+            behavior.path = [];
+        }
+        const lines = (task.way == "closed") ? TELL_CLOSED_LINES : TELL_LOST_LINES;
+        const words = task.said ? "" : pickLine(lines).replace(TELL_NAME_SLOT, () => task.told?.name ?? "");
+        if (remarkOn(behavior, task, words, now))
+            endTask(behavior, surroundings, now);
+        return;
+    }
+    const near = isUpTo(behavior, target);
+    const toPerson = target.userID.length > 0;
+    if (near && task.saysAt == undefined)
+        task.saysAt = now + TASK_QUIET_MS;
+    remarkOn(behavior, task, task.remark, now, toPerson ? [target.userID] : []);
+    const answered = task.said && behavior.bubbles.length == 0 && (toPerson ? behavior.saying != task.remark
+        : now >= behavior.nextBubbleAt + Math.max(TASK_AFTER_MS, getReadMs(task.told?.answer ?? "")));
+    if (over || answered)
+        endTask(behavior, surroundings, now);
+    else if (!near && (toPerson || !task.said) && HelperBehaviorUtil.walksOff(behavior))
+        comeUpTo(behavior, surroundings, task, target, now, TELL_MAX_WAY);
+}
+
+// Whether it can go to someone it is to tell something (see ChatTellUtil): by the ways it walks (see findReach), but
+// right up to them. One that keeps to its post goes no way at all: it tells only whoever stands by it already.
+function judgeTellWay(behavior: HelperBehavior, surroundings: HelperSurroundings,
+    target: {at: Vec3, keep: number} | undefined): ChatTellWay
+{
+    const keepsToFloor = !behavior.prefs.canClimb && onFloorOfHome(behavior, behavior.at);
+    const way = ChatTellUtil.judge(surroundings.voxels, behavior.at, target?.at, NPC_WALKER,
+        ObjectObstacleUtil.getClearance(surroundings.objectById),
+        vertex => !keepsToFloor || onFloorOfHome(behavior, VoxelPathUtil.toWorld(vertex)));
+    const staysShort = !HelperBehaviorUtil.walksOff(behavior) && !(target != undefined && isUpTo(behavior, target));
+    return (way == "open" && staysShort) ? ChatTellUtil.judgeUnreached(behavior.at, target?.at) : way;
+}
+
+// Whether it stands as near someone it keeps to as it comes, on their floor.
+function isUpTo(behavior: HelperBehavior, target: {at: Vec3, keep: number}): boolean
+{
+    return distanceAcross(target.at, behavior.at) <= target.keep + FOLLOW_SLACK
+        && Math.abs(target.at.y - behavior.at.y) <= SAME_FLOOR_HEIGHT;
+}
+
+// Sets off for the place a little way short of someone it keeps to, by a way looked for again only so often, and not
+// while the one it is on still ends where they are; over a walk as long as given (see findWayToward).
+function comeUpTo(behavior: HelperBehavior, surroundings: HelperSurroundings, task: HelperTask,
+    target: {at: Vec3, keep: number}, now: number, walk?: number): void
+{
+    if (now < task.nextPlanAt
         || (behavior.path.length > 0 && task.at != undefined && distanceAcross(task.at, target.at) < FOLLOW_SLACK))
     {
         return;
     }
     task.nextPlanAt = now + TASK_PLAN_INTERVAL_MS;
     task.at = {...target.at};
-    const short = target.keep / Math.max(away, SAME_PLACE);
+    const short = target.keep / Math.max(distanceAcross(target.at, behavior.at), SAME_PLACE);
     const way = findWayToward(behavior, surroundings, {x: target.at.x + (behavior.at.x - target.at.x) * short,
-        y: target.at.y, z: target.at.z + (behavior.at.z - target.at.z) * short});
+        y: target.at.y, z: target.at.z + (behavior.at.z - target.at.z) * short}, walk);
     if (way != undefined)
         walkAlong(behavior, way, "task");
 }
@@ -894,7 +1002,7 @@ function hopOn(behavior: HelperBehavior, surroundings: HelperSurroundings, now: 
 }
 
 // Its word about a task, once it is time for it; and whether it has been said and read, and a moment more.
-function remarkOn(behavior: HelperBehavior, task: HelperTask, text: string, now: number): boolean
+function remarkOn(behavior: HelperBehavior, task: HelperTask, text: string, now: number, to?: string[]): boolean
 {
     if (task.saysAt == undefined || now < task.saysAt)
         return false;
@@ -902,21 +1010,22 @@ function remarkOn(behavior: HelperBehavior, task: HelperTask, text: string, now:
     {
         task.said = true;
         if (text.length > 0)
-            sayOfTask(behavior, task, text, now);
+            sayOfTask(behavior, task, text, now, to);
         return false;
     }
     return behavior.bubbles.length == 0 && now >= Math.max(behavior.nextBubbleAt, task.saysAt) + TASK_AFTER_MS;
 }
 
-// Said to whoever's line set it about the task, as a talk with them.
-function sayOfTask(behavior: HelperBehavior, task: HelperTask, text: string, now: number): void
+// Said to whoever's line set it about the task, as a talk with them, unless it is for others (to: by their user ids).
+function sayOfTask(behavior: HelperBehavior, task: HelperTask, text: string, now: number, to?: string[]): void
 {
-    behavior.bubbles.push({text, to: [task.userID], answer: false});
+    behavior.bubbles.push({text, to: to ?? [task.userID], answer: false});
     behavior.lastTalkAt = now;
 }
 
 // What a task has it face as it stands: whoever it leads, as it waits for them or looks back at them; what it came to
-// (or else whoever it led there), once there; whom it keeps to; and, hopping, whoever asked.
+// (or else whoever it led there), once there; whom it keeps to, or goes to tell something; and, hopping or telling them
+// that it can't go to whoever it was sent to, whoever asked.
 function getTaskGaze(behavior: HelperBehavior, surroundings: HelperSurroundings, now: number): Vec3 | undefined
 {
     const task = behavior.task;
@@ -930,33 +1039,35 @@ function getTaskGaze(behavior: HelperBehavior, surroundings: HelperSurroundings,
         return task.point ?? asker;
     if (task.kind == K.Lead)
         return (task.waiting || now < task.glanceUntil) ? asker : undefined;
-    if (task.kind == K.Join)
+    if (task.kind == K.Join || (task.kind == K.Tell && task.way == "open"))
         return findTarget(surroundings, task.targetId)?.at;
-    return (task.kind == K.Follow || task.kind == K.Hop) ? asker : undefined;
+    return (task.kind == K.Follow || task.kind == K.Hop || task.kind == K.Tell) ? asker : undefined;
 }
 
-// Whom it goes up to or keeps to, where they are now, and how far short of them it stands: a person or an AI agent (by
-// their player), a pet, or another helper (by its NPC); none once they are gone.
-function findTarget(surroundings: HelperSurroundings, targetId: string): {at: Vec3, keep: number} | undefined
+// Whom it goes up to or keeps to, where they are now, how far short of them it stands, and whose player they are ("" for
+// none): a person or an AI agent (by their player), a pet, or another helper (by its NPC); none once they are gone.
+function findTarget(surroundings: HelperSurroundings, targetId: string):
+    {at: Vec3, keep: number, userID: string} | undefined
 {
     const helper = surroundings.getOtherHelpers().find(other => other.objectId == targetId);
     if (helper != undefined)
-        return {at: helper.at, keep: KEPT_FROM_HELPER};
+        return {at: helper.at, keep: KEPT_FROM_HELPER, userID: ""};
     const obj = surroundings.objectById[targetId];
     if (obj == undefined)
         return undefined;
     if (PetOwnerUtil.isPet(obj))
-        return {at: PetBodyUtil.getFeet(obj.transform.pos), keep: JOIN_DISTANCE};
+        return {at: PetBodyUtil.getFeet(obj.transform.pos), keep: JOIN_DISTANCE, userID: ""};
     return (ObjectTypeConfigMap.getConfigByIndex(obj.objectTypeIndex).objectType == "Player")
-        ? {at: VoxelPathUtil.feetOf(obj.transform.pos), keep: KEPT_FROM_PERSON} : undefined;
+        ? {at: VoxelPathUtil.feetOf(obj.transform.pos), keep: KEPT_FROM_PERSON, userID: obj.sourceUserID} : undefined;
 }
 
 // Its way to the place nearest a point that it can walk to (see findReach), which no other helper stands at or is going
-// to; none where no such place is a step nearer the point than where it stands.
+// to; none where no such place is a step nearer the point than where it stands. Over a walk as long as given, or else
+// as its way toward a point about a task is (see getTaskWalk).
 function findWayToward(behavior: HelperBehavior, surroundings: HelperSurroundings,
-    point: Vec3): VoxelVertex[] | undefined
+    point: Vec3, walk?: number): VoxelVertex[] | undefined
 {
-    const reach = findReach(behavior, surroundings, getTaskWalk(behavior, point));
+    const reach = findReach(behavior, surroundings, walk ?? getTaskWalk(behavior, point));
     const isTaken = getTakenCheck(surroundings);
     const farFrom = (place: Vec3) => distanceAcross(place, point) + FLOOR_WEIGHT * Math.abs(place.y - point.y);
     let nearest: VoxelVertex | undefined = undefined;
@@ -1171,26 +1282,28 @@ function walkAlong(behavior: HelperBehavior, way: VoxelVertex[], walk: HelperBeh
 function step(behavior: HelperBehavior, surroundings: HelperSurroundings, seconds: number, now: number): void
 {
     const aside = getAside(behavior, surroundings);
+    const stride = getStride(behavior, surroundings, getPace(behavior, surroundings) * seconds);
     let at = behavior.at;
     let reached = 0;
-    let left = getStride(behavior, surroundings, getPace(behavior, surroundings) * seconds);
-    while (left > 0 && reached < behavior.path.length)
+    // Measured as browsers draw it, straight across the floor from where it was: measured along its way, each step round a
+    // turn or up a block would be drawn slower than the rest.
+    let left = stride;
+    while (left > STRIDE_TOLERANCE && reached < behavior.path.length)
     {
         const {index, point: next} = getNextAim(behavior, surroundings, at, aside, reached);
         reached = index;
-        const gap = Math.hypot(next.x - at.x, next.y - at.y, next.z - at.z);
+        const gap = distanceAcross(at, next);
         if (gap <= left)
         {
             at = {...next};
             ++reached;
-            left -= gap;
         }
         else
         {
             at = {x: at.x + (next.x - at.x) * left / gap, y: at.y + (next.y - at.y) * left / gap,
                 z: at.z + (next.z - at.z) * left / gap};
-            left = 0;
         }
+        left = stride - distanceAcross(behavior.at, at);
     }
     if (isBlocked(behavior, surroundings, at, reached))
     {
@@ -1239,7 +1352,7 @@ function getPace(behavior: HelperBehavior, surroundings: HelperSurroundings): nu
     const K = ChatTaskKindEnumMap;
     const kind = (behavior.walk == "task") ? behavior.task?.kind : undefined;
     const speed = (kind == K.RunAbout) ? RUN_SPEED : (kind == K.Lead) ? LEAD_SPEED
-        : (kind == K.Follow || kind == K.Join || kind == K.Avoid) ? FOLLOW_SPEED : WALK_SPEED;
+        : (kind == K.Follow || kind == K.Join || kind == K.Tell || kind == K.Avoid) ? FOLLOW_SPEED : WALK_SPEED;
     if (behavior.walk == "meet" || kind == K.Lead)
         return speed;
     return speed * NpcPaceUtil.getFacedPace(behavior.at, HEARING_DISTANCE, surroundings.getOnlookers().filter(({player}) =>
