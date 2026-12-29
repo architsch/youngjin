@@ -54,13 +54,13 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `page-account.test.ts` | which requests for the game's page make an account (see [analytics.md](../../devOps/analytics.md)), over the real routes |
 | `game-page-search.test.ts` | what the game's page tells search engines the game is, over the real routes |
 | `client-scripts.test.ts` | the client's scripts on the site's CDN (see [deployment.md](../../devOps/vps/deployment.md#client-scripts-on-the-cdn)): what publishing adds, and where the page loads them from |
-| `arrival-log.test.ts` | what the server logs of how long people wait to get into a room, and of how far they get in the tutorial, over the real sockets |
+| `arrival-log.test.ts` | what the server logs of how long people wait to get into a room, of how far they get in the tutorial, and of what comes of a newcomer, over the real sockets |
 | `frame-rate-log.test.ts` | what the server logs of a page's low frame rate report, over the real sockets |
 | `dropped-connection.test.ts` | a browser's connection dropped unasked, over the real sockets: its player kept, shown away, taken up again or let go; the user's talk and doings of late, kept by the browser for its next page |
 | `idle-departure.test.ts` | a player idle for a long while sent out by the server's sweep (see [user_state_management.md](../../networking/user_state_management.md#server-upkeep)), over the real sockets |
 | `socket-refusal.test.ts` | requests the server refuses before any socket is made of them, each answered and logged |
 | `room-api.test.ts` | the room API by caller: creating a room, listing the hubs, texture pack and lighting, describing a room, loading a room file |
-| `ftue.test.ts` | client recording and coach-mark lifecycle, client/server agreement, the add-element command, persistence and migration |
+| `ftue.test.ts` | client recording, the hints one at a time, client/server agreement, the add-element command, persistence and migration |
 | `maintenance.test.ts` | an admin closing the game and opening it again (see [user_state_management.md](../../networking/user_state_management.md#closing-the-game-for-maintenance)), over the real routes and sockets |
 | `kick-out.test.ts` | an admin kicking a user out, the blacklist and a user's details (see [user_state_management.md](../../networking/user_state_management.md#kicking-out-and-the-blacklist)), over the real routes and sockets, and the game's page visited by Back |
 | `acquisition-analytics.test.ts` | ref sanitizing, arrival cohorts, count-once milestones, returns |

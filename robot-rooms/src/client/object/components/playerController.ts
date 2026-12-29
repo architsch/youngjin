@@ -16,7 +16,7 @@ import PlayerAnswerTurn from "./helpers/player/playerAnswerTurn";
 import Rigidbody from "./rigidbody";
 import InstancedMeshComposer from "./instancedMeshComposer";
 import { DIRECTION_VECTORS } from "../../system/clientConstants";
-import { cameraModeObservable } from "../../system/clientObservables";
+import { cameraModeObservable, steeredObservable } from "../../system/clientObservables";
 import ClientObjectManager from "../clientObjectManager";
 import ObjectTransform from "../../../shared/object/types/objectTransform";
 import PeriodicTransformEmitter from "./periodicTransformEmitter";
@@ -163,9 +163,10 @@ export default class PlayerController extends GameObjectComponent
                 // Turned to whoever has just answered the user, their own turning waits (see PlayerAnswerTurn).
                 if (!this.answerTurn.update(deltaTime, this.gameObject) && Math.abs(this.dx) > NEAR_EPSILON)
                 {
-                    this.gameObject.obj.rotateOnWorldAxis(DIRECTION_VECTORS["+y"],
-                        -PLAYER_TURN_RATE_PER_INPUT * deltaTime * this.dx);
+                    const turn = -PLAYER_TURN_RATE_PER_INPUT * deltaTime * this.dx;
+                    this.gameObject.obj.rotateOnWorldAxis(DIRECTION_VECTORS["+y"], turn);
                     this.gameObject.notifyTransformChanged();
+                    steeredObservable.set({by: "turn", amount: THREE.MathUtils.radToDeg(Math.abs(turn))});
                 }
 
                 let vx = 0, vz = 0;
@@ -177,6 +178,7 @@ export default class PlayerController extends GameObjectComponent
                     const speed = PLAYER_WALK_SPEED_PER_INPUT * this.dy;
                     vx = forwardTemp.x * speed;
                     vz = forwardTemp.z * speed;
+                    steeredObservable.set({by: "walk", amount: Math.abs(speed) * deltaTime});
                 }
                 this.rigidbody?.setDesiredVelocity(vx, 0, vz);
             }

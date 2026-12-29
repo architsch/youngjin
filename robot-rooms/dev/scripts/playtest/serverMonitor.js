@@ -8,6 +8,7 @@
 //   node dev/scripts/playtest/serverMonitor.js diff      [--app staging|live]
 //   node dev/scripts/playtest/serverMonitor.js arrivals  [--app staging|live]
 //   node dev/scripts/playtest/serverMonitor.js tutorial  [--app staging|live] [--since YYYY-MM-DD]
+//   node dev/scripts/playtest/serverMonitor.js newcomers [--app staging|live] [--since YYYY-MM-DD]
 //   node dev/scripts/playtest/serverMonitor.js drops     [--app staging|live]
 //   node dev/scripts/playtest/serverMonitor.js frames    [--app staging|live]
 //   node dev/scripts/playtest/serverMonitor.js metrics
@@ -244,8 +245,8 @@ function arrivals(app)
 // How far people got in the tutorial, in the out logs still kept (see ArrivalLogUtil), by device: how many finished it,
 // skipped the rest or left the game, and, for each step somebody stopped at, how many had come to it, how many left or
 // skipped there, how many of those never gave the page any input, and how long they had been at it (the median). Each
-// person counts once, at the furthest step they came to, however many connections it took them. With `since` (a date,
-// UTC), only what was logged from then on.
+// person counts once, at the furthest step they came to, however many connections it took them, and a script's page not at
+// all (it is only counted apart). With `since` (a date, UTC), only what was logged from then on.
 function tutorial(app, since)
 {
     const entries = ssh(`zcat -f ${retainedLogGlob(app, "out")} 2>/dev/null | grep -a '^Tutorial :: ' || true`)
@@ -253,10 +254,13 @@ function tutorial(app, since)
         .map(line => JSON.parse(line.slice("Tutorial :: ".length)))
         .filter(entry => entry.userType !== ADMIN_USER_TYPE && entry.at >= since)
         .sort((a, b) => a.at.localeCompare(b.at));
+    const automated = new Set(entries.filter(entry => entry.automated).map(entry => entry.userID));
 
     const personByID = {};
     for (const entry of entries)
     {
+        if (automated.has(entry.userID))
+            continue;
         const before = personByID[entry.userID];
         const furthest = (before === undefined || entry.stepNumber >= before.stepNumber) ? entry : before;
         // One who has finished it may be playing it again.
@@ -285,8 +289,72 @@ function tutorial(app, since)
     const builds = {};
     for (const { build } of people)
         builds[build] = (builds[build] ?? 0) + 1;
-    return { app, people: people.length, builds, desktop: sumUp(people.filter(person => !person.mobile)),
-        mobile: sumUp(people.filter(person => person.mobile)) };
+    return { app, people: people.length, setAside: { automated: automated.size }, builds,
+        desktop: sumUp(people.filter(person => !person.mobile)), mobile: sumUp(people.filter(person => person.mobile)) };
+}
+
+// How long after arriving a newcomer still giving input counts as having stayed, in minutes.
+const STAY_MINUTES = [3, 5];
+// How many people each start needs before a difference of 10 points at 5 minutes shows, 4 times out of 5.
+const PEOPLE_NEEDED_EACH = 230;
+
+// How the A/B test of where newcomers start is going, in the out logs still kept (see NewcomerLogUtil): of the people
+// started in the tutorial and in a hub, and of those by device, how many never gave their page any input, were still
+// giving it 3 and 5 minutes after arriving, and got to a multiplayer room, and how many did each thing the game teaches;
+// then, at each of those minutes, how many points higher the share of the hub's is, and the range the true difference
+// lies in 19 times out of 20: a range with 0 in it tells no difference. Everyone counts who was started somewhere, once,
+// by their first visit, but for a script's page. With `since` (a date, UTC), only those who first came from then on.
+function newcomers(app, since)
+{
+    const entries = ssh(`zcat -f ${retainedLogGlob(app, "out")} 2>/dev/null | grep -a '^Newcomer :: ' || true`)
+        .split("\n").filter(line => line.endsWith("}")) // Rotation may cut one short.
+        .map(line => JSON.parse(line.slice("Newcomer :: ".length)))
+        .sort((a, b) => a.at.localeCompare(b.at));
+
+    const personByID = {};
+    for (const entry of entries)
+    {
+        // The last line of a visit tells all of it.
+        if (personByID[entry.userID] === undefined || personByID[entry.userID].arrivedAt === entry.arrivedAt)
+            personByID[entry.userID] = entry;
+    }
+    const everyone = Object.values(personByID).filter(person => person.arrivedAt >= since);
+    const people = everyone.filter(person => !person.automated);
+    const stayed = (person, minutes) => person.inputMs >= minutes * 60 * 1000;
+
+    const sumUp = group => {
+        const tell = test => {
+            const count = group.filter(test).length;
+            return { count, percent: Math.round(100 * count / Math.max(1, group.length)) };
+        };
+        return { people: group.length, untouched: tell(person => person.inputMs === undefined),
+            stayed: Object.fromEntries(STAY_MINUTES.map(minutes => [`${minutes} min`, tell(person => stayed(person, minutes))])),
+            reachedRoom: tell(person => person.roomMs !== undefined),
+            did: Object.fromEntries([...new Set(group.flatMap(person => person.did))].sort()
+                .map(name => [name, tell(person => person.did.includes(name))])) };
+    };
+    const [tutorial, hub] = ["tutorial", "hub"].map(start => people.filter(person => person.start === start));
+    const sumUpByDevice = group => ({ ...sumUp(group), desktop: sumUp(group.filter(person => !person.mobile)),
+        mobile: sumUp(group.filter(person => person.mobile)) });
+
+    // Agresti and Caffo's interval, which holds for small groups too.
+    const compare = minutes => {
+        const [a, b] = [hub, tutorial].map(group => {
+            const share = (group.filter(person => stayed(person, minutes)).length + 1) / (group.length + 2);
+            return { share, variance: share * (1 - share) / (group.length + 2) };
+        });
+        const points = share => Math.round(1000 * share) / 10;
+        const margin = 1.96 * Math.sqrt(a.variance + b.variance);
+        return { points: points(a.share - b.share), range: [points(a.share - b.share - margin), points(a.share - b.share + margin)] };
+    };
+
+    const builds = {};
+    for (const { build } of people)
+        builds[build] = (builds[build] ?? 0) + 1;
+    return { app, people: people.length, setAside: { automated: everyone.length - people.length }, builds,
+        tutorial: sumUpByDevice(tutorial), hub: sumUpByDevice(hub),
+        hubOverTutorial: Object.fromEntries(STAY_MINUTES.map(minutes => [`${minutes} min`, compare(minutes)])),
+        enoughPeople: Math.min(tutorial.length, hub.length) >= PEOPLE_NEEDED_EACH, peopleNeededEach: PEOPLE_NEEDED_EACH };
 }
 
 // How pages' connections dropped, in the out logs still kept (see DropLogUtil): by build and device, how many pages came
@@ -470,12 +538,13 @@ function main()
         case "diff":     output = diff(app); break;
         case "arrivals": output = arrivals(app); break;
         case "tutorial": output = tutorial(app, flag("since", "")); break;
+        case "newcomers": output = newcomers(app, flag("since", "")); break;
         case "drops":    output = drops(app); break;
         case "frames":   output = frames(app); break;
         case "metrics":  output = metrics(); break;
         default:
             console.error(`Unknown command: ${command || "(none)"}\n` +
-                `Commands: history | baseline | diff | arrivals | tutorial | drops | frames | metrics`);
+                `Commands: history | baseline | diff | arrivals | tutorial | newcomers | drops | frames | metrics`);
             process.exit(2);
     }
 

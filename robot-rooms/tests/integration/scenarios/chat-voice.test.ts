@@ -137,6 +137,23 @@ describe("voice mode in the chat", () => {
         expect(FakeRecognizer.made).toHaveLength(2);
     });
 
+    it("counts as typing from the start, for whoever the line is for to wait on it, until the line is sent", async () => {
+        const chat = await load();
+        const typing = () => chat.observables.chatTypingObservable.peek();
+        chat.ChatVoiceUtil.toggle();
+        expect(typing()).toBe(true);
+        chat.recognizer().hear("follow me");
+        expect(typing()).toBe(true);
+        chat.target.write("");
+        expect(chat.voice()).toBe("on");
+        expect(typing()).toBe(false);
+        chat.ChatVoiceUtil.toggle();
+        chat.ChatVoiceUtil.toggle();
+        expect(typing()).toBe(true);
+        chat.ChatVoiceUtil.toggle();
+        expect(typing()).toBe(false);
+    });
+
     it("writes what is said after what the field holds, as it is recognized and corrected", async () => {
         const chat = await load();
         chat.type("Hi");

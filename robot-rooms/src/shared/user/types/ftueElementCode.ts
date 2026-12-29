@@ -17,6 +17,14 @@ export const FTUEElementCodeEnumMap: Record<string, number> =
     Basics: 8,
     EnterEditMode: 9,
     OwnIdentity: 10,
-    // Told that the Enter key sends a line of chat. Recorded as its coach mark shows, which it does only once.
+    // Sent a line of chat by the Enter key, or been told that it does. Told only once.
     SendByEnterKey: 11,
+    // What the tutorial has people do, each recorded as they do it, there or anywhere else. Whoever comes to a multiplayer
+    // room without having done one is shown how (see FTUEHintUtil).
+    Move: 12, // walked or turned their player
+    Talk: 13, // said something to someone in front of them
+    TurnEditCamera: 14,
+    AddBlock: 15,
+    RemoveBlock: 16,
+    ExitEditMode: 17,
 }

@@ -56,6 +56,18 @@ export default class SocketUserContext implements UserContext
         return (typeof page == "string" && page.length <= MAX_PAGE_ID_LENGTH) ? page : "";
     }
 
+    get isMobile(): boolean
+    {
+        return /Mobi|Android/i.test(this.socket.handshake.headers["user-agent"] ?? "");
+    }
+
+    // Whether a script seems to run the browser, by the page's word (see SocketsClient) or the browser's own.
+    get isAutomated(): boolean
+    {
+        const {auth, headers} = this.socket.handshake;
+        return auth.automated === true || /Headless/i.test(headers["user-agent"] ?? "");
+    }
+
     // The same page connected again: its new connection carries this context on (see SeatHoldUtil).
     takeOver(socket: socketIO.Socket): void
     {

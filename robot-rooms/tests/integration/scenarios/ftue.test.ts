@@ -9,8 +9,8 @@ const _clientUser = vi.hoisted(() => ({ current: null as any }));
 // Every user command the client emitted, in order.
 const _emittedUserCommands = vi.hoisted(() => [] as string[]);
 
-// Whether the page is on a touch screen (see ChatFocusUtil). Assigned per test.
-const _device = vi.hoisted(() => ({ touch: false }));
+// Whom the user has in front of them (see ChatListenerUtil). Assigned per test.
+const _inFront = vi.hoisted(() => ({ objectIds: [] as string[] }));
 
 const _mockDBUserUtil = vi.hoisted(() => ({
     setFTUE: vi.fn(async () => ({ success: true, data: [] })),
@@ -45,8 +45,20 @@ vi.mock("../../../src/client/networking/client/socketsClient", () => ({
 
 vi.mock("../../../src/client/ui/util/chatFocusUtil", () => ({
     default: {
-        keepsFocus: () => !_device.touch,
+        keepsFocus: () => true,
     },
+}));
+
+vi.mock("../../../src/client/object/util/chatListenerUtil", () => ({
+    default: { findInFront: () => _inFront.objectIds, find: () => _inFront.objectIds },
+}));
+
+vi.mock("../../../src/client/object/clientObjectManager", () => ({
+    default: { getObjectById: (objectId: string) => ({ getSpeakerName: () => objectId }) },
+}));
+
+vi.mock("../../../src/client/voxel/util/voxelEditUtil", () => ({
+    default: { canAddVoxelBlock: () => true, canRemoveVoxelBlock: () => true },
 }));
 
 vi.mock("../../../src/server/db/util/dbUserUtil", () => ({
@@ -110,8 +122,10 @@ vi.mock("../../../src/server/system/util/latencySimUtil", () => ({
 
 // ─── Import after mocks ───────────────────────────────────────────────────
 
-import FTUEUtil, { ENTER_KEY_COACH_MARK_DURATION_MS } from "../../../src/client/ui/util/ftueUtil";
+import FTUEUtil from "../../../src/client/ui/util/ftueUtil";
 import { FTUEElementCodeEnumMap } from "../../../src/shared/user/types/ftueElementCode";
+import FTUEElementUtil from "../../../src/shared/user/util/ftueElementUtil";
+import { MOVE_LEARNED_WALK_DISTANCE, ORBIT_LEARNED_TURN_DEG } from "../../../src/client/system/clientConstants";
 import { screenCoachMarksObservable } from "../../../src/client/system/clientObservables";
 import UserCommandUtil from "../../../src/server/user/util/userCommandUtil";
 import UserCommandSignal from "../../../src/shared/user/types/userCommandSignal";
@@ -122,6 +136,7 @@ import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 import Room from "../../../src/shared/room/types/room";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
 import { TUTORIAL_SINGLE_PLAYER_MODE } from "../../../src/shared/system/sharedConstants";
+import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
 import DBUserVersionMigration from "../../../src/server/db/types/versionMigration/dbUserVersionMigration";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────
@@ -188,7 +203,7 @@ beforeEach(() => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.spyOn(console, "log").mockImplementation(() => {});
     _emittedUserCommands.length = 0;
-    _device.touch = false;
+    _inFront.objectIds = [];
     _clientUser.current = makeUser();
     screenCoachMarksObservable.set([]);
 });
@@ -220,6 +235,12 @@ describe("FTUE element records (client)", () => {
             EnterEditMode: "J",
             OwnIdentity: "K",
             SendByEnterKey: "L",
+            Move: "M",
+            Talk: "N",
+            TurnEditCamera: "O",
+            AddBlock: "P",
+            RemoveBlock: "Q",
+            ExitEditMode: "R",
         });
     });
 });
@@ -245,72 +266,107 @@ describe("FTUE coach marks (client)", () => {
     });
 });
 
-// ─── Client side: the top bar's marks, timed from landing ──────────────────
+// ─── Client side: the hints, one at a time ─────────────────────────────────
 
-describe("FTUE coach marks timed from landing (client)", () => {
-    // The clock is the page's, so each test loads FTUEUtil afresh, and what it listens to, as a page does.
-    let PageFTUEUtil: typeof FTUEUtil;
+describe("FTUE hints (client)", () => {
+    const { Move, Talk, SendByEnterKey, TurnEditCamera, AddBlock, RemoveBlock } = FTUEElementCodeEnumMap;
+
+    // What a page has shown is its own, so each test loads the hints afresh, and what they listen to, as a page does.
+    let hints: typeof import("../../../src/client/ui/util/ftueHintUtil");
     let observables: typeof import("../../../src/client/system/clientObservables");
 
-    beforeEach(async () => {
-        vi.useFakeTimers();
-        await loadPage();
+    async function openPageInHub(): Promise<void>
+    {
+        vi.resetModules();
+        observables = await import("../../../src/client/system/clientObservables");
+        hints = await import("../../../src/client/ui/util/ftueHintUtil");
+        await import("../../../src/client/ui/util/ftueActionUtil");
+        hints.default.onRoomEntered({ roomType: RoomTypeEnumMap.Hub } as Room);
+    }
+
+    const shown = () => observables.ftueHintObservable.peek();
+    const play = (seconds: number) => {
+        for (let second = 0; second < seconds; ++second)
+            observables.updateObservable.set(1);
+    };
+
+    beforeEach(() => {
+        vi.stubGlobal("document", { getElementById: () => ({}) });
     });
 
     afterEach(() => {
-        vi.useRealTimers();
+        vi.unstubAllGlobals();
     });
 
-    async function loadPage(): Promise<void>
-    {
-        vi.resetModules();
-        PageFTUEUtil = (await import("../../../src/client/ui/util/ftueUtil")).default;
-        observables = await import("../../../src/client/system/clientObservables");
-    }
+    it("teach one thing at a time, each until the user has done it, on that page or an earlier one", async () => {
+        _inFront.objectIds = ["Bolt"];
+        await openPageInHub();
+        expect(shown()).toBe(Move);
 
-    function enterRoom(roomType: number): void
-    {
-        PageFTUEUtil.onRoomEntered({ roomType } as Room);
-    }
+        observables.steeredObservable.set({ by: "walk", amount: MOVE_LEARNED_WALK_DISTANCE });
+        play(1);
+        expect(shown()).toBe(Talk);
+        expect(observables.screenCoachMarksObservable.peek().map(mark => mark.text)).toEqual([expect.stringContaining("Bolt")]);
 
-    describe("the chat field's, that Enter sends", () => {
-        const enterKeyMarks = () => observables.screenCoachMarksObservable.peek()
-            .filter(mark => mark.ftueElementCode == FTUEElementCodeEnumMap.SendByEnterKey);
-        // Typed, pasted or spoken alike (see ChatTypingUtil).
-        const beginLine = () => observables.chatTypingObservable.set(true);
-        const sayLine = (userID: string) => observables.chatLineObservable.set({userID, text: "Hi"});
+        observables.chatLineObservable.set({ userID: _clientUser.current.id, text: "Hi" });
+        play(1);
+        expect(shown()).toBeNull();
 
-        it("comes with the first line after the tutorial, and goes after a while", () => {
-            enterRoom(RoomTypeEnumMap.SinglePlayer);
-            beginLine();
-            expect(enterKeyMarks()).toEqual([]);
+        await openPageInHub();
+        expect(shown()).toBeNull();
+    });
 
-            enterRoom(RoomTypeEnumMap.Hub);
-            expect(enterKeyMarks()).toEqual([]);
-            beginLine();
-            expect(enterKeyMarks().map(mark => mark.targetElementId)).toEqual(["chatField"]);
+    it("give up on what the user leaves undone, so that the next one comes", async () => {
+        _inFront.objectIds = ["Bolt"];
+        await openPageInHub();
+        const playOut = (code: number) => play(hints.PLAY_HINTS.find(hint => hint.ftueElementCode == code)!.maxSeconds);
 
-            vi.advanceTimersByTime(ENTER_KEY_COACH_MARK_DURATION_MS - 1);
-            expect(enterKeyMarks().length).toBe(1);
-            vi.advanceTimersByTime(1);
-            expect(enterKeyMarks()).toEqual([]);
-        });
+        playOut(Move);
+        expect(shown()).toBe(Talk);
+        playOut(Talk);
+        expect(shown()).toBeNull();
+    });
 
-        it("never comes again, on that page or a later one", async () => {
-            enterRoom(RoomTypeEnumMap.Hub);
-            beginLine();
-            sayLine(_clientUser.current.id);
-            beginLine();
-            expect(enterKeyMarks()).toEqual([]);
-            expect(_emittedUserCommands.length).toBe(1);
+    it("remind whoever sends by the button of the Enter key, once ever", async () => {
+        const beginLine = () => {
+            observables.chatTextInputObservable.set("H");
+            play(1);
+        };
+        _clientUser.current = makeUser(allFTUEElementCodes.filter(code => code != SendByEnterKey)
+            .map(code => FTUEElementUtil.toChar(code)).join(""));
+        await openPageInHub();
+        beginLine();
+        expect(shown()).toBeNull();
+        hints.default.noteSentByButton();
+        beginLine();
+        expect(shown()).toBe(SendByEnterKey);
 
-            // All a later page has of it is the user's record.
-            _clientUser.current = makeUser(_clientUser.current.ftue);
-            await loadPage();
-            enterRoom(RoomTypeEnumMap.Hub);
-            beginLine();
-            expect(enterKeyMarks()).toEqual([]);
-        });
+        await openPageInHub();
+        hints.default.noteSentByButton();
+        beginLine();
+        expect(shown()).toBeNull();
+    });
+
+    it("teach editing a step at a time, and removing no block but the one just added", async () => {
+        const quadIndexIn = (row: number) => VoxelQueryUtil.getFirstVoxelQuadIndexInLayer(row, 0, 0);
+        const select = (row: number) => observables.voxelQuadSelectionObservable.set({ quadIndex: quadIndexIn(row) } as any);
+        await openPageInHub();
+        observables.cameraModeObservable.set({ type: "orbit" } as any);
+        observables.gameModeObservable.set("edit");
+        select(1);
+        play(hints.EDIT_STEP_DELAY);
+        expect(shown()).toBe(TurnEditCamera);
+
+        observables.steeredObservable.set({ by: "orbit", amount: ORBIT_LEARNED_TURN_DEG });
+        play(1);
+        expect(shown()).toBe(AddBlock);
+
+        observables.voxelBlockEditObservable.set({ kind: "add", quadIndex: quadIndexIn(2), own: true });
+        play(hints.EDIT_STEP_DELAY);
+        expect(shown()).toBeNull();
+        select(2);
+        play(1);
+        expect(shown()).toBe(RemoveBlock);
     });
 });
 
@@ -370,17 +426,19 @@ describe("FTUE persistence", () => {
         expect(_mockDBUserUtil.setFTUE).toHaveBeenCalledWith("user-1", "");
     });
 
-    it("migrates a user record written before the field existed to an empty record", async () => {
-        // Existing users start with everything undiscovered.
-        let row: any = {
-            id: "user-1", userName: "TestUser", userType: UserTypeEnumMap.Member,
-            email: "test@test.com", tutorialStep: 3, totalPlaytimeMs: 1000,
-            lastRoomID: "room-1", ownedRoomID: "", version: 0,
-        };
-        for (let version = 0; version < DBUserVersionMigration.length; ++version)
-            row = await DBUserVersionMigration[version](row);
+    it("migrates a user record written before the field existed to one that knows how to play only if they have been in a room", async () => {
+        for (const [lastRoomID, ftue] of [["", ""], ["room-1", "MNOPQR"]])
+        {
+            let row: any = {
+                id: "user-1", userName: "TestUser", userType: UserTypeEnumMap.Member,
+                email: "test@test.com", tutorialStep: 3, totalPlaytimeMs: 1000,
+                lastRoomID, ownedRoomID: "", version: 0,
+            };
+            for (let version = 0; version < DBUserVersionMigration.length; ++version)
+                row = await DBUserVersionMigration[version](row);
 
-        expect(row.ftue).toBe("");
-        expect(row.lastRoomID).toBe("room-1"); // the rest of the record is left alone
+            expect(row.ftue).toBe(ftue);
+            expect(row.lastRoomID).toBe(lastRoomID); // the rest of the record is left alone
+        }
     });
 });

@@ -8,6 +8,7 @@ import UserContext from "../sockets/types/userContext";
 import SocketRoomContext from "../sockets/types/socketRoomContext";
 import ServerUserManager from "../user/serverUserManager";
 import ArrivalLogUtil from "../user/util/arrivalLogUtil";
+import NewcomerLogUtil from "../user/util/newcomerLogUtil";
 import DBRoomUtil from "../db/util/dbRoomUtil";
 import DBUserUtil from "../db/util/dbUserUtil";
 import DBUserWriteQueueUtil from "../db/util/dbUserWriteQueueUtil";
@@ -265,6 +266,7 @@ const ServerRoomManager =
         const roomChangedSignal = new RoomChangedSignal(joinedRoomRuntimeMemory);
         socketUserContext.addPendingSignalToUser("roomChangedSignal", roomChangedSignal);
         ArrivalLogUtil.noteRoom(user.id);
+        NewcomerLogUtil.noteRoom(user.id);
         tellWhatIsUnderWay(roomID, user.id);
         HomeRentServerUtil.showPaidRents(socketUserContext, joinedRoomRuntimeMemory.room);
         void ServerInventoryManager.giveWelcomeReward(socketUserContext);

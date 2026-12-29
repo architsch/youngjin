@@ -3,7 +3,7 @@ import NumUtil from "../../../../../shared/math/util/numUtil";
 import AABB3 from "../../../../../shared/math/types/aabb3";
 import { DIRECTION_VECTORS } from "../../../../system/clientConstants";
 import { NEAR_EPSILON } from "../../../../../shared/system/sharedConstants";
-import { orbitCameraAnglesObservable, orbitCameraZoomObservable } from "../../../../system/clientObservables";
+import { orbitCameraAnglesObservable, orbitCameraZoomObservable, steeredObservable } from "../../../../system/clientObservables";
 
 // Pointer travel (CSS px) for one full orbit turn; fixed length so orientation doesn't matter.
 const orbitPixelsPerFullTurn = 960;
@@ -158,6 +158,11 @@ export default class OrbitCameraPose
         this.spherical.phi = NumUtil.clampInRange(
             angles.polar + orbitSensitivity * dragDelta.y, minPolarAngle, maxPolarAngle);
         this.publishAngles();
+        if (dragDelta.x != 0 || dragDelta.y != 0)
+        {
+            steeredObservable.set({by: "orbit", amount: THREE.MathUtils.radToDeg(Math.hypot(
+                this.spherical.theta - angles.azimuth, this.spherical.phi - angles.polar))});
+        }
 
         // Size is 1/distance. Stepped in published zoom terms so idle frames don't republish (and
         // twitch the slider).

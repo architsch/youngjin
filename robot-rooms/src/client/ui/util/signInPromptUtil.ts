@@ -1,7 +1,8 @@
 import { InventoryItemTypeEnumMap } from "../../../shared/inventory/types/inventoryItemType";
 import { UserTypeEnumMap } from "../../../shared/user/types/userType";
 import App from "../../app";
-import { inventoryGainObservable, loginRewardStageObservable, screenCoachMarksObservable } from "../../system/clientObservables";
+import { ftueHintObservable, inventoryGainObservable, loginRewardStageObservable,
+    screenCoachMarksObservable } from "../../system/clientObservables";
 import CoachMark from "../types/coachMark";
 import PopupUtil from "./popupUtil";
 
@@ -17,7 +18,7 @@ const coachMark: CoachMark = {
     onDismiss: () => hide(),
 };
 
-// A dollar gained that the mark is still to follow, once no reward's mark is up.
+// A dollar gained that the mark is still to follow, once neither a reward's mark nor a first-time hint is up.
 let pending = false;
 let hideTimeout: ReturnType<typeof setTimeout> | undefined = undefined;
 
@@ -33,7 +34,7 @@ function onDollarGained(): void
 
 function tryShow(): void
 {
-    if (!pending || loginRewardStageObservable.peek() != "none")
+    if (!pending || loginRewardStageObservable.peek() != "none" || ftueHintObservable.peek() != null)
         return;
     pending = false;
     if (!screenCoachMarksObservable.peek().includes(coachMark))
@@ -64,4 +65,14 @@ loginRewardStageObservable.addListener(LISTENER_KEY, stage => {
     hide();
     if (stage == "shown")
         onDollarGained();
+});
+// Someone being shown how to do something is asked once they have been (see FTUEHintUtil).
+ftueHintObservable.addListener(LISTENER_KEY, hint => {
+    if (hint == null)
+        tryShow();
+    else if (screenCoachMarksObservable.peek().includes(coachMark))
+    {
+        hide();
+        pending = true;
+    }
 });

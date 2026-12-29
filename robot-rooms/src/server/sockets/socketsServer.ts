@@ -19,6 +19,7 @@ import UserSessionUtil from "../user/util/userSessionUtil";
 import UserSignalDispatchUtil from "../user/util/userSignalDispatchUtil";
 import ArrivalLogUtil from "../user/util/arrivalLogUtil";
 import DropLogUtil from "../user/util/dropLogUtil";
+import NewcomerLogUtil from "../user/util/newcomerLogUtil";
 import SeatHoldUtil from "../user/util/seatHoldUtil";
 import EditRateLogUtil from "../user/util/editRateLogUtil";
 import PlayerMessageExpiryUtil from "../user/util/playerMessageExpiryUtil";
@@ -215,6 +216,7 @@ const SocketsServer =
         {
             await ServerRoomManager.changeUserRoom(socketUserContext, undefined, false, false, false);
             EditRateLogUtil.flush(socketUserContext.user);
+            NewcomerLogUtil.noteLeaving(socketUserContext.user);
             socketUserContext.disconnect();
         }
     },

@@ -162,6 +162,7 @@ const SocketsClient =
             auth: (cb) => cb((env.cameraToken.length > 0) ? { cameraToken: env.cameraToken }
                 : { targetRoomID: env.targetRoomID, roomEditorOpen: RoomEditorUtil.isEditing(),
                     pageMs: hasConnectedBefore ? undefined : performance.now(), page: PAGE_ID,
+                    automated: navigator.webdriver === true,
                     drop: (dropReport != undefined) ? {...dropReport, downMs: performance.now() - droppedAt} : undefined }),
         });
 

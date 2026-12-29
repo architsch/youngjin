@@ -211,7 +211,7 @@ describe("a player who does nothing", () => {
     it("is left be while reading a page over the game, until closing it, and in a single-player room", async () => {
         const arrived = Date.now();
         const [reader, inTutorial] = [await makeUser(UserTypeEnumMap.Guest),
-            await makeUser(UserTypeEnumMap.Guest, TUTORIAL_SINGLE_PLAYER_MODE)];
+            await makeUser(UserTypeEnumMap.Member, TUTORIAL_SINGLE_PLAYER_MODE)];
         const present = [await enter(reader), connect(inTutorial)];
         await until(() => contextOf(inTutorial)?.isInSinglePlayerRoom == true);
         expect(await setActivity(reader, SpeakerActivityEnumMap.Reading)).toBe(true);

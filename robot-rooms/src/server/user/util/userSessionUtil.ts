@@ -13,6 +13,8 @@ import MaintenanceUtil from "../../system/util/maintenanceUtil";
 import ArrivalLogUtil from "./arrivalLogUtil";
 import EditRateLogUtil from "./editRateLogUtil";
 import KickOutUtil from "./kickOutUtil";
+import NewcomerLogUtil from "./newcomerLogUtil";
+import NewcomerSplitUtil from "./newcomerSplitUtil";
 import SeatHoldUtil from "./seatHoldUtil";
 import DropLogUtil from "./dropLogUtil";
 
@@ -89,11 +91,15 @@ const UserSessionUtil =
         const {user} = ctx;
         const {targetRoomID} = ctx.getJoinHints();
 
-        // A room named in the URL skips a pending tutorial altogether, for good.
+        // A room named in the URL skips a pending tutorial altogether, for good, and so does a newcomer started in a hub.
+        const namesRoom = typeof targetRoomID == "string" && targetRoomID.length > 0;
+        const newcomerStart = namesRoom ? undefined : NewcomerSplitUtil.getStart(ctx);
         const skipsTutorial = user.singlePlayerMode == TUTORIAL_SINGLE_PLAYER_MODE
-            && typeof targetRoomID == "string" && targetRoomID.length > 0;
+            && (namesRoom || newcomerStart == "hub");
         if (skipsTutorial)
             user.singlePlayerMode = "";
+        if (ctx instanceof SocketUserContext)
+            NewcomerLogUtil.noteConnection(ctx, newcomerStart);
 
         const roomID = await RoomPickerUtil.pickBestRoomID(ctx, "appStart");
         const roomChangeResult = await ServerRoomManager.changeUserRoom(ctx, roomID, false, false, true);
@@ -131,6 +137,7 @@ const UserSessionUtil =
         ServerUserManager.removeUser(ctx.user.id);
         EditRateLogUtil.flush(ctx.user);
         ArrivalLogUtil.noteLeaving(ctx.user.id);
+        NewcomerLogUtil.noteLeaving(ctx.user);
         await ServerRoomManager.changeUserRoom(ctx, undefined, false, true, false);
     },
     // Takes out each user whose place was held for longer than their page took to come back.

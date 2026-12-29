@@ -3,8 +3,8 @@ import { screenCoachMarksObservable } from "../../../system/clientObservables";
 import CoachMark from "../../types/coachMark";
 import ScreenCoachMark from "./screenCoachMark";
 
-// Renders all active coach marks side by side (marks from different UIs can overlap in time), keyed
-// by element so each keeps its own position and lifetime.
+// Renders all active coach marks side by side (marks from different UIs can overlap in time), keyed by feature and
+// target so each keeps its own position and lifetime.
 export default function ScreenCoachMarks()
 {
     const [coachMarks, setCoachMarks] = useState<CoachMark[]>([]);
@@ -15,7 +15,8 @@ export default function ScreenCoachMarks()
     }, []);
 
     return <>
-        {coachMarks.map(coachMark => <ScreenCoachMark key={coachMark.ftueElementCode ?? `${coachMark.text}#${coachMark.showing}`}
+        {coachMarks.map(coachMark => <ScreenCoachMark
+            key={`${coachMark.ftueElementCode ?? coachMark.text}#${coachMark.targetElementId}#${coachMark.showing}`}
             coachMark={coachMark}/>)}
     </>;
 }

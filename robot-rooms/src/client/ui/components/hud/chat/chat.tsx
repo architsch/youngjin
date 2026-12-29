@@ -92,9 +92,9 @@ export default function Chat({hide}: Props)
         return () => ChatVoiceUtil.detach(target);
     }, [hide]);
 
-    const sendMessage = (str: string) => {
+    const sendMessage = (str: string): boolean => {
         if (clientFeatureFlagsObservable.has(FeatureFlag.DisableChatSend))
-            return;
+            return false;
 
         let message = str.trim();
         if (message.length == 0)
@@ -102,25 +102,26 @@ export default function Chat({hide}: Props)
             if (clientFeatureFlagsObservable.has(FeatureFlag.UseFallbackChatMessage))
                 message = "Hello";
             else
-                return;
+                return false;
         }
 
         if (DebugPanelUtil.tryOpenByChat(message))
         {
             setTextInput("");
-            return;
+            return false;
         }
 
         const player = ClientObjectManager.getMyPlayer();
         if (!player)
         {
             console.error(`MyPlayer not found`);
-            return;
+            return false;
         }
 
         setMyPlayerSentMessage(player, message);
         textInputRef.current = "";
         setState({textInput: "", sentMessage: message, sentMessageSince: Date.now()});
+        return true;
     };
 
     const clearSentMessage = () => {

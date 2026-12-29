@@ -42,6 +42,7 @@ import FrameRateLogUtil from "./frameRateLogUtil";
 import FrameRateReportSignal from "../../../shared/user/types/frameRateReportSignal";
 import UserViewSignal from "../../../shared/user/types/userViewSignal";
 import ArrivalLogUtil from "./arrivalLogUtil";
+import NewcomerLogUtil from "./newcomerLogUtil";
 import TutorialStepSignal from "../../../shared/singlePlayer/types/tutorialStepSignal";
 import { SpeakerActivityEnumMap } from "../../../shared/object/types/speakerActivity";
 import { MAX_VIEW_DEGREES } from "../../../shared/object/util/npcFacingUtil";
@@ -77,6 +78,7 @@ const handlers: {[signalType: string]: (ctx: UserContext, bufferState: BufferSta
     userInputSignal: (ctx) => {
         IdleDepartureUtil.noteAction(ctx);
         ArrivalLogUtil.noteInput(ctx.user.id);
+        NewcomerLogUtil.noteInput(ctx.user.id);
         return true;
     },
     // Not counted as the user doing anything: a page left open draws frames all the same.

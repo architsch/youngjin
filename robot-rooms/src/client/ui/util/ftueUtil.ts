@@ -1,16 +1,10 @@
 import UserCommandSignal from "../../../shared/user/types/userCommandSignal";
-import { FTUEElementCode, FTUEElementCodeEnumMap } from "../../../shared/user/types/ftueElementCode";
+import { FTUEElementCode } from "../../../shared/user/types/ftueElementCode";
 import FTUEElementUtil from "../../../shared/user/util/ftueElementUtil";
-import Room from "../../../shared/room/types/room";
-import { RoomTypeEnumMap } from "../../../shared/room/types/roomType";
-import { MINUTE_IN_MS } from "../../../shared/system/sharedConstants";
 import App from "../../app";
 import SocketsClient from "../../networking/client/socketsClient";
-import { chatLineObservable, chatTypingObservable, screenCoachMarksObservable } from "../../system/clientObservables";
+import { screenCoachMarksObservable } from "../../system/clientObservables";
 import ChatFocusUtil from "./chatFocusUtil";
-
-const LISTENER_KEY = "ftueUtil";
-export const ENTER_KEY_COACH_MARK_DURATION_MS = 5_000;
 
 const FTUEUtil =
 {
@@ -40,57 +34,18 @@ const FTUEUtil =
                 ? coachMarks
                 : [...coachMarks, {ftueElementCode, targetElementId, text}]);
     },
-    // Removes a mark, once its time is up or when the owning UI's control is gone or disabled.
+    // Removes a mark, once its feature is used or when the owning UI's control is gone or disabled.
     hideCoachMark: (ftueElementCode: FTUEElementCode) =>
     {
         screenCoachMarksObservable.change(coachMarks =>
             coachMarks.filter(mark => mark.ftueElementCode != ftueElementCode));
     },
-    // The top bar's switch and person button get their marks at set times after the user lands in the page's first
-    // multiplayer room (the tutorial guides the user itself), each for a while. Later rooms don't restart the clock.
-    onRoomEntered: (room: Room) =>
+    // How to move, as the tutorial's first step and the first hint tell it: with the keys where the main pointer is a mouse
+    // or trackpad, which a keyboard probably comes with.
+    getMoveCaption: (): string =>
     {
-        if (landed || room.roomType == RoomTypeEnumMap.SinglePlayer)
-            return;
-        landed = true;
-        showCoachMarkLater(FTUEElementCodeEnumMap.EnterEditMode, "gameModeToggleSwitch", "Try Editing",
-            MINUTE_IN_MS, 2 * MINUTE_IN_MS);
-        showCoachMarkLater(FTUEElementCodeEnumMap.OwnIdentity, "userIdentityButton", "Customize Yourself",
-            3 * MINUTE_IN_MS, 2 * MINUTE_IN_MS);
-        // Typed, pasted or spoken (see ChatTypingUtil).
-        chatTypingObservable.addListener(LISTENER_KEY, typing => {
-            if (typing)
-                tryShowEnterKeyCoachMark();
-        });
-        chatLineObservable.addListener(LISTENER_KEY, line => {
-            if (line.userID == App.getUser().id)
-                FTUEUtil.hideCoachMark(FTUEElementCodeEnumMap.SendByEnterKey);
-        });
+        return ChatFocusUtil.keepsFocus() ? "Drag to move,<br>or use the arrow keys" : "Drag to move";
     },
-}
-
-let landed = false;
-
-function showCoachMarkLater(ftueElementCode: FTUEElementCode, targetElementId: string, text: string,
-    delayMs: number, durationMs: number): void
-{
-    setTimeout(() => {
-        FTUEUtil.tryShowCoachMark(ftueElementCode, targetElementId, text);
-        setTimeout(() => FTUEUtil.hideCoachMark(ftueElementCode), durationMs);
-    }, delayMs);
-}
-
-// Not on a touch screen, whose own keyboard shows the key that sends. Recorded as it shows, so that it shows only once,
-// whatever the user does then.
-function tryShowEnterKeyCoachMark(): void
-{
-    const ftueElementCode = FTUEElementCodeEnumMap.SendByEnterKey;
-    if (!ChatFocusUtil.keepsFocus() || FTUEUtil.hasFTUEElement(ftueElementCode))
-        return;
-    FTUEUtil.tryAddFTUEElement(ftueElementCode);
-    screenCoachMarksObservable.change(coachMarks => [...coachMarks,
-        {ftueElementCode, targetElementId: "chatField", text: "You can press the **Enter** key to send"}]);
-    setTimeout(() => FTUEUtil.hideCoachMark(ftueElementCode), ENTER_KEY_COACH_MARK_DURATION_MS);
 }
 
 export default FTUEUtil;

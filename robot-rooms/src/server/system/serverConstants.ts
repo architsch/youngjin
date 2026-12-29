@@ -34,6 +34,12 @@ export const DB_MAX_WRITES_PER_COMMIT = 500;
 
 // Minimum gap between "distinct logins"; requests within one visit don't inflate loginCount.
 export const LOGIN_COUNT_MIN_GAP_MS = 1 * DAY_IN_MS;
+// The share of newcomers who start in a hub, shown how to play there, rather than in the tutorial (see NewcomerSplitUtil):
+// 0 gives everyone the tutorial, 1 nobody.
+export const NEWCOMER_HUB_SHARE = 0.5;
+// How long the server still takes a newcomer who left, or whose connection dropped, to be on the same visit (see
+// NewcomerLogUtil).
+export const NEWCOMER_VISIT_GAP_MS = 10 * MINUTE_IN_MS;
 // How long after the last login reward, or the account's making, the next can be had (see DBUser.lastLoginRewardAt). Under
 // a day, or someone coming at the same time every day would find it not yet due whenever they came a little early.
 export const LOGIN_REWARD_INTERVAL_MS = 20 * HOUR_IN_MS;

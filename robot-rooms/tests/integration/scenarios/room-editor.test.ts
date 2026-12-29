@@ -552,7 +552,7 @@ describe("a multiplayer room, where the connection matters as it did", () => {
         expect(connectionStates).toEqual(["reconnecting"]);
         expect(ongoingClientProcessExists("reconnect")).toBe(true);
 
-        expect(getHandshake()).toEqual({targetRoomID: "", roomEditorOpen: false});
+        expect(getHandshake()).toMatchObject({targetRoomID: "", roomEditorOpen: false});
         fake.state.connected = true;
         fire("connect");
         expect(connectionStates).toEqual(["reconnecting", "connected"]);

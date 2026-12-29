@@ -1,7 +1,7 @@
 /**
  * What the server logs of how long people wait to get into a room (see ArrivalLogUtil), one line for each room they
- * come to, and of how far they get in the tutorial, as serverMonitor.js reads them. The server's own sockets, on a
- * loopback port, by a clock the test moves.
+ * come to, of how far they get in the tutorial, and of what comes of the newcomers of its A/B test (see NewcomerLogUtil),
+ * as serverMonitor.js reads them. The server's own sockets, on a loopback port, by a clock the test moves.
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
 import http from "http";
@@ -29,8 +29,9 @@ import ServerRoomManager from "../../../src/server/room/serverRoomManager";
 import RoomPickerUtil from "../../../src/server/room/util/roomPickerUtil";
 import SocketsServer from "../../../src/server/sockets/socketsServer";
 import UserContext from "../../../src/server/sockets/types/userContext";
-import { GIT_COMMIT } from "../../../src/server/system/serverConstants";
+import { GIT_COMMIT, NEWCOMER_VISIT_GAP_MS } from "../../../src/server/system/serverConstants";
 import ServerUserManager from "../../../src/server/user/serverUserManager";
+import NewcomerSplitUtil from "../../../src/server/user/util/newcomerSplitUtil";
 import UserSessionUtil from "../../../src/server/user/util/userSessionUtil";
 import UserSignalDispatchUtil from "../../../src/server/user/util/userSignalDispatchUtil";
 import EncodingUtil from "../../../src/shared/networking/util/encodingUtil";
@@ -44,12 +45,18 @@ const HUB_ID = "hubAAAAAAAAAAAAAAAAA";
 const OTHER_HUB_ID = "hubBBBBBBBBBBBBBBBBB";
 const COMPUTER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
 
+const SCRIPTED = COMPUTER.replace("Chrome", "HeadlessChrome");
+
 // What every line says of whoever came, who are guests here, at a computer unless a test says otherwise.
-const ABOUT = {build: GIT_COMMIT, userType: UserTypeEnumMap.Guest, mobile: false};
+const ABOUT = {build: GIT_COMMIT, userType: UserTypeEnumMap.Guest, mobile: false, automated: false};
 
 let server: http.Server;
 let base: string;
 const sockets: Socket[] = [];
+
+// When the next test starts, by the clock they move: long after the last one ended, since the newcomers' log goes by users'
+// ids, which every test starts over.
+let startsAt = Date.now();
 
 const later = (ms: number): void => { vi.setSystemTime(Date.now() + ms); };
 
@@ -64,6 +71,7 @@ const logged = (prefix: string): object[] => vi.mocked(console.log).mock.calls.m
     .filter(line => line.startsWith(prefix)).map(line => JSON.parse(line.slice(prefix.length)));
 const arrivals = (): object[] => logged("Arrival :: ");
 const tutorials = (): object[] => logged("Tutorial :: ");
+const newcomers = (): object[] => logged("Newcomer :: ");
 
 async function makeGuest(singlePlayerMode: string = ""): Promise<string>
 {
@@ -94,6 +102,7 @@ function step(context: UserContext): void
 // A new guest in the tutorial, whose page tells its first so many steps.
 async function enterTutorial(numSteps: number): Promise<UserContext>
 {
+    vi.spyOn(NewcomerSplitUtil, "getStart").mockReturnValue("tutorial");
     const context = await enter(await makeGuest(TUTORIAL_SINGLE_PLAYER_MODE));
     for (let step = 0; step < numSteps; ++step)
     {
@@ -122,6 +131,7 @@ describe("the log of how long people wait to get into a room", () => {
 
     beforeEach(() => {
         vi.useFakeTimers({toFake: ["Date"]});
+        vi.setSystemTime(startsAt);
         for (const method of ["log", "warn", "error", "trace"] as const)
             vi.spyOn(console, method).mockImplementation(() => {});
         vi.spyOn(UserSessionUtil, "joinFirstRoom");
@@ -134,6 +144,7 @@ describe("the log of how long people wait to get into a room", () => {
         for (const socket of sockets.splice(0))
             socket.disconnect();
         await until(() => Object.keys(ServerUserManager.socketUserContexts).length == 0);
+        startsAt = Date.now() + 2 * NEWCOMER_VISIT_GAP_MS;
         vi.restoreAllMocks();
         vi.useRealTimers();
     });
@@ -197,5 +208,27 @@ describe("the log of how long people wait to get into a room", () => {
                 acted: true},
             {...ABOUT, userID: leaver.user.id, end: "left", stepNumber: 0, stayedMs: 3000, acted: false},
         ]);
+    });
+
+    it("tells what came of a newcomer each time they leave, a visit soon gone on with being the same one", async () => {
+        const input = async (context: UserContext) =>
+            await UserSignalDispatchUtil.dispatch(context, "userInputSignal", new ArrayBuffer(0));
+        vi.spyOn(NewcomerSplitUtil, "getStart").mockReturnValueOnce("hub").mockReturnValue(undefined);
+        const userID = await makeGuest(TUTORIAL_SINGLE_PLAYER_MODE);
+        const newcomer = {build: GIT_COMMIT, mobile: false, automated: true, start: "hub", userID,
+            arrivedAt: new Date().toISOString(), roomMs: 0};
+
+        const context = await enter(userID, 1000, SCRIPTED);
+        later(3000);
+        await input(context);
+        sockets[0].disconnect();
+        await until(() => newcomers().length > 0);
+        later(NEWCOMER_VISIT_GAP_MS);
+        await input(await enter(userID, 1000, SCRIPTED));
+        sockets[1].disconnect();
+        await until(() => newcomers().length > 1);
+
+        expect(newcomers()).toMatchObject([{...newcomer, inputMs: 3000},
+            {...newcomer, inputMs: 3000 + NEWCOMER_VISIT_GAP_MS}]);
     });
 });

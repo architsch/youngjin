@@ -157,15 +157,16 @@ async function runPlan(plan)
 
                 case "skipTutorial":
                 {
-                    // New guests start in the tutorial, where navigating to a room ID appears to succeed but
-                    // doesn't; multiplayer checks before this test nothing.
+                    // Some new guests start in the tutorial (see NewcomerSplitUtil), where navigating to a room ID
+                    // appears to succeed but doesn't; multiplayer checks before this test nothing.
                     const skip = page.locator("#uiRoot").getByText("Skip Tutorial", { exact: true });
-                    const appeared = await skip.waitFor({ state: "visible", timeout: action.timeout || 20_000 })
-                        .then(() => true).catch(() => false);
+                    // Only a multiplayer room's screen has this button.
+                    await skip.or(page.locator("#userIdentityButton")).first()
+                        .waitFor({ state: "visible", timeout: action.timeout || 20_000 }).catch(() => {});
 
-                    if (!appeared)
+                    if (!await skip.isVisible())
                     {
-                        // A reused session may have already left the tutorial.
+                        // Started in a hub, or a reused session that has already left the tutorial.
                         record.skipped = "no tutorial active";
                         break;
                     }
@@ -283,8 +284,12 @@ async function runPlan(plan)
                     if (message.length === 0)
                         throw new Error("'say' needs a non-empty message");
 
-                    // Addressed by id, since visible text is localized.
-                    await page.locator("#chatTextInput").fill(message, { timeout: action.timeout || 10_000 });
+                    // Addressed by id, since visible text is localized. A guest who hasn't walked yet is shown how to
+                    // first, without the field (see FTUEHintUtil).
+                    const field = page.locator("#chatTextInput");
+                    for (let i = 0; i < 10 && await field.count() === 0; ++i)
+                        await Interact.walk(page, "ArrowUp", 500);
+                    await field.fill(message, { timeout: action.timeout || 10_000 });
                     await page.locator("#chatSendButton").click({ timeout: action.timeout || 10_000 });
                     record.message = message;
                     if (action.settleMs) await sleep(action.settleMs);

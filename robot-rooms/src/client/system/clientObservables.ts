@@ -17,6 +17,7 @@ import { FeatureFlag } from "../../shared/system/types/featureFlag";
 import AddObjectSignal from "../../shared/object/types/addObjectSignal";
 import { VIEW_DEGREES } from "../../shared/object/util/npcFacingUtil";
 import { Inventory } from "../../shared/inventory/types/inventory";
+import { FTUEElementCode } from "../../shared/user/types/ftueElementCode";
 
 // Core Observables
 
@@ -90,6 +91,10 @@ export const petInjectedObservable = new Observable<{injection: number, position
 // How far to each side of the way the user's player faces the page shows someone, in whole degrees, as the shape of its
 // window has it (see GraphicsManager). Nobody farther off hears the user (see HelperBehaviorUtil.pickListener).
 export const viewDegreesObservable = new Observable<number>(VIEW_DEGREES);
+
+// Fires as the user walks or turns their player, or turns the orbit camera, by hand: how far, in world units or degrees.
+// Nothing else that moves either is told (a push, a door's walk in, a turn to whoever answers). Never peek() it.
+export const steeredObservable = new Observable<{by: "walk" | "turn" | "orbit", amount: number}>();
 
 // Fires with each line someone says in the user's room, the user's own included, as it is said: who, by user id, and
 // what. Never peek() it: it holds the last line.
@@ -196,6 +201,10 @@ export const screenOutlineCapsuleTargetObservable = new Observable<{targetElemen
 // All visible coach marks. New marks join rather than replace; removal is handled by FTUEUtil.
 export const screenCoachMarksObservable = new Observable<CoachMark[]>([]);
 
+// What the first-time hint on the screen teaches, or null: the other marks that come unasked wait while there is one (see
+// FTUEHintUtil).
+export const ftueHintObservable = new Observable<FTUEElementCode | null>(null);
+
 // Diagram (and caption) to show, or null. placement "edge" draws it small beside the action.
 export const screenDiagramObservable = new Observable<
     { diagram: "drag_up" | "drag_sideways", text: string, placement: "center" | "side" } | null>(null);
@@ -261,10 +270,10 @@ export const orbitCameraDistanceRangeRequestObservable =
 // rather than turning to look at it from where it stands (see SelectionStepUtil). False once applied.
 export const orbitCameraAngleHoldRequestObservable = new Observable<boolean>(false);
 
-// This observable notifies its listeners whenever ChatTextInput's input text changes.
+// This observable notifies its listeners whenever ChatTextInput's input text changes, text still being composed included.
 export const chatTextInputObservable = new Observable<string>("");
 
-// Whether the user is typing a line in the chat (see ChatTypingUtil).
+// Whether the user is typing a line in the chat, or about to speak one (see ChatTypingUtil).
 export const chatTypingObservable = new Observable<boolean>(false);
 
 // Whether the chat's microphone listens, or is left out (see ChatVoiceUtil).

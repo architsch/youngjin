@@ -12,12 +12,14 @@ import { PLAYER_RADIUS_XZ } from "../../../shared/object/types/objectTypeConfig/
 import AdminPrefsUtil from "../../../shared/object/util/adminPrefsUtil";
 import ChatTalkUtil from "../../../shared/object/util/chatTalkUtil";
 import FacedPlayerUtil from "../../../shared/object/util/facedPlayerUtil";
-import HelperBehaviorUtil from "../../../shared/object/util/helperBehaviorUtil";
+import HelperBehaviorUtil, { HEARING_DISTANCE } from "../../../shared/object/util/helperBehaviorUtil";
 import NpcFacingUtil from "../../../shared/object/util/npcFacingUtil";
-import PetListenerUtil from "../../../shared/object/util/petListenerUtil";
+import PetListenerUtil, { PET_HEARING_DISTANCE } from "../../../shared/object/util/petListenerUtil";
 
 const LISTENER_KEY = "chatListenerUtil";
 const NPC_TYPE_INDEX = ObjectTypeConfigMap.getIndexByType("Npc");
+// How much nearer than the edge of its hearing a helper or a pet has to be to count as in front of the user.
+const IN_FRONT_HEARING_MARGIN = 1;
 
 type Listener = {objectId: string, at: Vec3, halfWidth: number};
 
@@ -41,6 +43,22 @@ const ChatListenerUtil =
         return [facedPlayer, helper, pet].filter((one): one is Listener => one != undefined)
             .sort((a, b) => Number(isKept(b)) - Number(isKept(a))
                 || (NpcFacingUtil.isFacedOver(speaker, facing, a, b) ? -1 : 1)).map(({objectId}) => objectId);
+    },
+    // Whom the user plainly has in front of them to talk to, whoever they face most directly first: of the helper and the
+    // pet that would hear a line now, those well within their hearing and the middle of the user's view, which are likely
+    // to be there still once it is typed; with neither, the player right in front of the user.
+    findInFront: (): string[] =>
+    {
+        const picked = pick("");
+        if (picked == undefined)
+            return [];
+        const {speaker, facing, viewDegrees, facedPlayer, helper, pet} = picked;
+        const isPlain = (one: Listener | undefined, hearingDistance: number): one is Listener => one != undefined
+            && Math.hypot(one.at.x - speaker.x, one.at.z - speaker.z) <= hearingDistance - IN_FRONT_HEARING_MARGIN
+            && NpcFacingUtil.isCentered(speaker, facing, one.at, viewDegrees);
+        const inFront = [...isPlain(helper, HEARING_DISTANCE) ? [helper] : [], ...isPlain(pet, PET_HEARING_DISTANCE) ? [pet] : []]
+            .sort((a, b) => NpcFacingUtil.isFacedOver(speaker, facing, a, b) ? -1 : 1);
+        return (inFront.length > 0 ? inFront : facedPlayer != undefined ? [facedPlayer] : []).map(({objectId}) => objectId);
     },
     getTalk: (): ChatTalk | undefined =>
     {

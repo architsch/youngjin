@@ -91,6 +91,10 @@ export default class FirstPersonKeyInput
 
     private onNumActiveTextInputsUpdated()
     {
+        // An arrow held as the chat's field comes up and takes the keyboard walks on. As the field loses it, every key is
+        // let go, since the window may have too.
+        if (numActiveInputElementsObservable.peek() > 0 && arrowsWalk())
+            return;
         this.upKeyPressed = false;
         this.downKeyPressed = false;
         this.leftKeyPressed = false;

@@ -10,9 +10,11 @@ import App from "../../../app";
 import GraphicsManager from "../../../graphics/graphicsManager";
 import ClientObjectManager from "../../../object/clientObjectManager";
 import VoxelGameObject from "../../../object/types/gameObject/voxelGameObject";
+import { MODE_SWITCH_OUTLINE_THICKNESS_PX, ORBIT_LEARNED_TURN_DEG } from "../../../system/clientConstants";
 import { orbitCameraAnglesObservable, orbitCameraZoomObservable,
     voxelQuadSelectionObservable } from "../../../system/clientObservables";
 import { ClientEventType } from "../../../system/types/clientEventType";
+import FTUEUtil from "../../../ui/util/ftueUtil";
 import SinglePlayerManager from "../../singlePlayerManager";
 import SinglePlayerRoomQueryUtil from "../../util/singlePlayerRoomQueryUtil";
 import SinglePlayerAction from "../singlePlayerAction";
@@ -27,12 +29,6 @@ const NPC_TAG = "npc";
 const EXIT_DOOR_TAG = "exit";
 const FIRST_WALL_VOLUME_NAME = "wall1";
 const SECOND_WALL_VOLUME_NAME = "wall2";
-
-// Thin outline for the small mode-switch capsule.
-const MODE_SWITCH_OUTLINE_THICKNESS_PX = 2;
-
-// How far the user has to swing the camera around before they are taken to have discovered that they can.
-const TUTORIAL_CAMERA_TURN_DEG = 20;
 
 // How far below the camera edit mode's opening face is looked for: about a block's height, landing in the
 // middle of a block layer for a standing user rather than on the boundary between two.
@@ -83,7 +79,7 @@ const TutorialSinglePlayerModeClientConfig: SinglePlayerModeClientConfig =
             "initial": { // Drag to move
                 startDelay: 0,
                 actionsOnStart: [
-                    {type: "ui_diagram", diagram: "drag_up", text: () => "Drag to move"},
+                    {type: "ui_diagram", diagram: "drag_up", text: () => FTUEUtil.getMoveCaption()},
                     // Kept out of view and out of the way of clicks meant for the room around it.
                     {type: "set_my_player_hidden", hidden: true},
                     {type: "feature_flag", flag: FeatureFlag.HideChatInput, enable: true},
@@ -164,7 +160,7 @@ const TutorialSinglePlayerModeClientConfig: SinglePlayerModeClientConfig =
                     requirements: [{type: "orbit_camera_angle_differs", negate: false,
                         azimuthDeg: () => SinglePlayerManager.getVariable(EDIT_VIEW_AZIMUTH_DEG_VARIABLE),
                         polarDeg: () => SinglePlayerManager.getVariable(EDIT_VIEW_POLAR_DEG_VARIABLE),
-                        minDifferenceDeg: () => TUTORIAL_CAMERA_TURN_DEG}],
+                        minDifferenceDeg: () => ORBIT_LEARNED_TURN_DEG}],
                     nextStep: "select_block",
                     nextStepDelay: 500,
                 }],

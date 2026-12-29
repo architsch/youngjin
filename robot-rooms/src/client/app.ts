@@ -29,6 +29,7 @@ import { preloadGenericWorldSpaceGizmos } from "./graphics/types/gizmo/genericWo
 import "./graphics/particle/util/particleTriggerUtil"; // Side-effect: plays the effects gameplay events call for
 import "./audio/util/audioTriggerUtil"; // Side-effect: plays the sounds gameplay and UI events call for
 import "./ui/util/signInPromptUtil"; // Side-effect: asks a guest to sign in as they gain a dollar
+import "./ui/util/ftueActionUtil"; // Side-effect: records what the user does for the first time, so that nothing shows them how to do it again
 import ParticleSystem from "./graphics/particle/particleSystem";
 import PrecipitationSystem from "./graphics/precipitation/precipitationSystem";
 import DollarBillGameObject from "./object/types/gameObject/dollarBillGameObject";

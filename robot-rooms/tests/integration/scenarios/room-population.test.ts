@@ -5,10 +5,15 @@ import { AddressInfo } from "net";
 import express from "express";
 import { harness } from "../helpers/serverHarness";
 import { getPendingSignals } from "../helpers/invariants";
+import { createMockUser, MockUserOverrides } from "../helpers/mockUser";
+import { FunnelMilestoneEnumMap } from "../../../src/server/analytics/types/funnelMilestone";
 import ServerRoomManager from "../../../src/server/room/serverRoomManager";
 import RoomPickerUtil from "../../../src/server/room/util/roomPickerUtil";
 import PageRouter from "../../../src/server/networking/router/ui/pageRouter";
 import DBUserUtil from "../../../src/server/db/util/dbUserUtil";
+import UserContext from "../../../src/server/sockets/types/userContext";
+import { NEWCOMER_HUB_SHARE } from "../../../src/server/system/serverConstants";
+import NewcomerSplitUtil from "../../../src/server/user/util/newcomerSplitUtil";
 import RequestRoomChangeSignal from "../../../src/shared/room/types/requestRoomChangeSignal";
 import { RoomChangeRejectionReasonEnumMap } from "../../../src/shared/room/types/roomChangeRejectionReason";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
@@ -275,6 +280,24 @@ describe("room population scenarios", () => {
         // Not owed on the next connection either, whatever it names.
         ctx.socket.handshake.auth.targetRoomID = undefined;
         expect(await RoomPickerUtil.pickBestRoomID(ctx.socketUserContext, "appStart")).not.toBe(TUTORIAL_SINGLE_PLAYER_MODE);
+    });
+
+    it.skipIf(NEWCOMER_HUB_SHARE <= 0 || NEWCOMER_HUB_SHARE >= 1)("starts a newcomer in the tutorial or in a hub by their id alone, and nobody else by it", async () => {
+        await setUpHubs({"hub-a": 0});
+        const startOf = (overrides: MockUserOverrides, visit: Partial<UserContext> = {}) => NewcomerSplitUtil.getStart({
+            user: createMockUser({singlePlayerMode: TUTORIAL_SINGLE_PLAYER_MODE, ...overrides}).user,
+            funnel: "", loginCount: 0, ...visit} as UserContext);
+        const ids = Array.from({length: 1000}, (_, i) => `newcomer-${i}`);
+        const [idToTutorial, idToHub] = ["tutorial", "hub"].map(start => ids.find(id => startOf({id}) == start)!);
+
+        for (const [id, newRoomID] of [[idToTutorial, TUTORIAL_SINGLE_PLAYER_MODE], [idToHub, "hub-a"]])
+        {
+            const ctx = harness.connectUser({id, singlePlayerMode: TUTORIAL_SINGLE_PLAYER_MODE});
+            expect(await harness.appStartJoin(ctx)).toEqual({type: "success", newRoomID});
+        }
+        expect([startOf({id: idToHub, userType: UserTypeEnumMap.Member}), startOf({id: idToHub, lastRoomID: "previous"}),
+            startOf({id: idToHub}, {loginCount: 1}), startOf({id: idToHub}, {funnel: FunnelMilestoneEnumMap.TutorialDone})])
+            .toEqual([undefined, undefined, undefined, undefined]);
     });
 
     // ─── The page's address ─────────────────────────────────────────────────

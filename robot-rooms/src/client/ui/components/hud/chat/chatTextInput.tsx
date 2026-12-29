@@ -121,11 +121,16 @@ export default function ChatTextInput({textInput, setTextInput}
         ChatTypingUtil.change(message);
     };
 
+    // Android's keyboards compose every word, Latin ones too, so what is being composed is told as it is typed.
     const onInput = (event: FormEvent<HTMLDivElement>) => {
         if (!(event.nativeEvent as InputEvent).isComposing)
+        {
             commit();
-        else
-            ChatTypingUtil.change(event.currentTarget.textContent ?? "");
+            return;
+        }
+        const message = ChatInputEditUtil.read(event.currentTarget);
+        chatTextInputObservable.set(message);
+        ChatTypingUtil.change(message);
     };
 
     // Enter sends (see ChatSendButton) rather than breaking the line. A chip goes whole.

@@ -94,6 +94,19 @@ export const REORDER_HOLD_MS = 300;
 export const SENT_MESSAGE_MAX_LINES = 2;
 export const SENT_MESSAGE_MIN_TEXT_SCALE = 0.5;
 
+// First-time guidance
+
+// How far the user has to walk (in world units) or turn (in degrees) by hand, all told, before they are taken to know how
+// to move, and how far to turn the orbit camera (in degrees) before they are taken to know that they can (see
+// FTUEActionUtil, and the tutorial).
+export const MOVE_LEARNED_WALK_DISTANCE = 1;
+export const MOVE_LEARNED_TURN_DEG = 30;
+export const ORBIT_LEARNED_TURN_DEG = 20;
+
+// How thick the outline of the switch to edit mode is, which is too small for the line other controls get (in pixels; see
+// ScreenOutlineCapsule).
+export const MODE_SWITCH_OUTLINE_THICKNESS_PX = 2;
+
 // Networking
 
 // How long Socket.IO waits before trying to connect again after a drop: this long at first, growing with each failed

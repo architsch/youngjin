@@ -15,8 +15,9 @@ import { GIT_COMMIT } from "../../system/serverConstants";
 // - step, stepNumber: the last step they came to, by its name and its place, or none and 0 while it was still loading.
 // - stayedMs: how long they were at that.
 // - acted: whether they gave the page any input, which neither a script that opens it nor someone who only looks does.
+// Either says of the page whether a script seems to have opened it (automated), some of which give input too.
 type Visit = {
-    about: {build: string, userType: number, mobile: boolean},
+    about: {build: string, userType: number, mobile: boolean, automated: boolean},
     acted: boolean,
     // Until the first room.
     connectedAt?: number,
@@ -33,14 +34,14 @@ const visits: {[userID: string]: Visit} = {};
 
 const ArrivalLogUtil =
 {
-    noteConnection: ({user, socket}: SocketUserContext): void =>
+    noteConnection: ({user, socket, isMobile, isAutomated}: SocketUserContext): void =>
     {
         // The page may have been refreshed by someone tired of waiting.
         ArrivalLogUtil.noteLeaving(user.id);
 
-        const {issued, headers, auth} = socket.handshake;
+        const {issued, auth} = socket.handshake;
         visits[user.id] = {
-            about: {build: GIT_COMMIT, userType: user.userType, mobile: /Mobi|Android/i.test(headers["user-agent"] ?? "")},
+            about: {build: GIT_COMMIT, userType: user.userType, mobile: isMobile, automated: isAutomated},
             acted: false,
             connectedAt: issued,
             waits: {pageMs: Number.isFinite(auth.pageMs) ? Math.round(auth.pageMs) : undefined},
