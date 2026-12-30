@@ -1,6 +1,6 @@
 import Vec3 from "../../math/types/vec3";
 import Room from "../../room/types/room";
-import { COLLISION_LAYER_HEIGHT, MAX_ROOM_X, MAX_ROOM_Z, STOREY_FLOOR_COLLISION_LAYER,
+import { COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, MAX_ROOM_X, MAX_ROOM_Y, MAX_ROOM_Z, STOREY_FLOOR_COLLISION_LAYER,
     VOXEL_CELL_SIZE } from "../../system/sharedConstants";
 import Voxel from "../../voxel/types/voxel";
 import VoxelVertex from "../../voxel/types/voxelVertex";
@@ -47,6 +47,10 @@ export const CHAT_DOOR_TO_WEB_PAGE = "web";
 // wall is on the level under it.
 export const CHAT_SCENE_FLOOR_HEIGHT = 1;
 export const CHAT_SCENE_HUNG_HEIGHT = PLAYER_HEIGHT + CHAT_SCENE_FLOOR_HEIGHT;
+// What is stood on over a room's first floor: the slab of its second, and its ceiling, the top of which is its roof (see
+// VoxelQueryUtil.isRoofVoxelQuad). So nothing is more floors than this from anything else.
+const SLAB_LAYERS = [STOREY_FLOOR_COLLISION_LAYER, COLLISION_LAYER_MAX];
+export const CHAT_SCENE_MAX_FLOORS = SLAB_LAYERS.length;
 // A place is told from where one stands only this far off, and "far" only from this far.
 export const CHAT_SCENE_MIN_PLACE_DISTANCE = 3;
 export const CHAT_SCENE_FAR_DISTANCE = 10;
@@ -160,10 +164,15 @@ const ChatSceneUtil =
         const roomID = DoorObjectTypeConfig.util.getDestinationRoomId(door);
         return (roomID == door.roomID) ? "" : roomID;
     },
-    // Whether feet stand on the second of a room's two floors: over the middle of the slab between them.
+    // Whether feet stand on the second of a room's two floors.
     isOnSecondFloor: (feet: Vec3): boolean =>
     {
-        return feet.y > (STOREY_FLOOR_COLLISION_LAYER + 0.5) * COLLISION_LAYER_HEIGHT;
+        return getFloor(feet) == 1;
+    },
+    // Whether they stand on its roof, over both.
+    isOnRoof: (feet: Vec3): boolean =>
+    {
+        return getFloor(feet) == SLAB_LAYERS.length;
     },
     // What an answer has its speaker do, about the entry of that number in the scene it was asked with (from 1), if it
     // is about one within its reach; undefined where it needs one and names none. Going to someone who may move is
@@ -276,12 +285,19 @@ function describeHome(room: Room, kiosk: AddObjectSignal, tiedTo: {speaker: stri
 }
 
 // What is told of something a level up (1) or down (-1) from where it is seen from, or level with it (0): another floor
-// only where the two are on different ones of the room's two, since stairs and platforms rise as much; else the rise.
-function tellLevel(level: number, at: Vec3, from: Vec3): Pick<ChatSceneSubject, "floors" | "rise">
+// only where the two are on different ones of the room's, since stairs and platforms rise as much; else the rise.
+function tellLevel(level: number, at: Vec3, from: Vec3): Pick<ChatSceneSubject, "floors" | "onRoof" | "rise">
 {
-    const floors = (level == 0) ? 0
-        : Number(ChatSceneUtil.isOnSecondFloor(at)) - Number(ChatSceneUtil.isOnSecondFloor(from));
-    return (level == 0 || floors != 0) ? {floors} : {floors, rise: level};
+    const floors = (level == 0) ? 0 : getFloor(at) - getFloor(from);
+    if (floors != 0)
+        return ChatSceneUtil.isOnRoof(at) ? {floors, onRoof: true} : {floors};
+    return (level == 0) ? {floors} : {floors, rise: level};
+}
+
+// Which of a room's floors feet stand on, from 0, its roof the last: by the slabs they are over the middle of.
+function getFloor(feet: Vec3): number
+{
+    return SLAB_LAYERS.filter(layer => feet.y > (layer + 0.5) * COLLISION_LAYER_HEIGHT).length;
 }
 
 // Something the scene tells of, which no answer may send it to.
@@ -368,7 +384,8 @@ function isLevel(voxels: Voxel[], vertex: VoxelVertex, walker: VoxelWalker): boo
     });
 }
 
-// How many of the eight ways across the floor from a place are walled within reach: by a block, or the room's own edge.
+// How many of the eight ways across the floor from a place are walled within reach: by a block, or the room's own edge,
+// which is no wall over its roof.
 function countWalls(voxels: Voxel[], place: Vec3): number
 {
     const y = place.y + WALL_HEIGHT;
@@ -377,11 +394,10 @@ function countWalls(voxels: Voxel[], place: Vec3): number
         {
             const x = place.x + dx * out;
             const z = place.z + dz * out;
-            if (x <= 0 || x >= MAX_ROOM_X || z <= 0 || z >= MAX_ROOM_Z
-                || VoxelQueryUtil.isPointInVoxelBlock(voxels, {x, y, z}))
-            {
+            if (x <= 0 || x >= MAX_ROOM_X || z <= 0 || z >= MAX_ROOM_Z)
+                return y < MAX_ROOM_Y;
+            if (VoxelQueryUtil.isPointInVoxelBlock(voxels, {x, y, z}))
                 return true;
-            }
         }
         return false;
     }).length;

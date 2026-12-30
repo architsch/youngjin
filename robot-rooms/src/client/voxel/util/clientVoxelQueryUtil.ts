@@ -6,8 +6,10 @@ import VoxelQueryUtil from "../../../shared/voxel/util/voxelQueryUtil";
 import MeshDataUtil from "../../../shared/graphics/mesh/util/meshDataUtil";
 import VoxelQuadInstanceUtil from "./voxelQuadInstanceUtil";
 import Vec3 from "../../../shared/math/types/vec3";
+import ObjectTransform from "../../../shared/object/types/objectTransform";
+import { roofShownObservable } from "../../system/clientObservables";
 import { COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, MAX_ROOM_X, MAX_ROOM_Y, MAX_ROOM_Z,
-    NEAR_EPSILON, NUM_COLLISION_LAYERS, NUM_VOXEL_COLS, NUM_VOXEL_ROWS, VOXEL_CELL_SIZE, VOXEL_QUAD_GEOMETRY_ID,
+    NEAR_EPSILON, NUM_VOXEL_COLS, NUM_VOXEL_ROWS, VOXEL_CELL_SIZE, VOXEL_QUAD_GEOMETRY_ID,
     VOXEL_TEXTURE_PACK_MATERIAL_ID } from "../../../shared/system/sharedConstants";
 
 // Queries about the room as drawn (vs. VoxelQueryUtil's stored grid): blocks hidden by the orbit camera
@@ -22,9 +24,10 @@ const voxelInstancedMeshId = MeshDataUtil.getInstancedMeshId(
 const ROOM_BOX_MARGIN_IN_BLOCKS = 2;
 const ROOM_BOX_MARGIN = ROOM_BOX_MARGIN_IN_BLOCKS * VOXEL_CELL_SIZE;
 
-// Upper bound on walk steps: enough to cross the whole room and the margin on either side of it along
-// each axis, guarding against degenerate segments.
-const maxGridWalkSteps = NUM_VOXEL_ROWS + NUM_VOXEL_COLS + NUM_COLLISION_LAYERS + 6 * ROOM_BOX_MARGIN_IN_BLOCKS;
+// Upper bound on walk steps: enough to cross the whole room, from as high over it as anyone gets, and the
+// margin on either side of it along each axis, guarding against degenerate segments.
+const maxGridWalkSteps = NUM_VOXEL_ROWS + NUM_VOXEL_COLS
+    + Math.ceil(ObjectTransform.encodableBounds.maxY / COLLISION_LAYER_HEIGHT) + 6 * ROOM_BOX_MARGIN_IN_BLOCKS;
 
 // How far short of a segment's end its walk stops (see walkBlocks), in world units. An end lying where blocks
 // meet, as the middle of an attached object often does, rounds into any of them, and none of them hides it.
@@ -47,6 +50,13 @@ const ClientVoxelQueryUtil =
     getVoxelInstancedMeshId(): string
     {
         return voxelInstancedMeshId;
+    },
+
+    // Whether a quad is drawn: one of the room's faces, or, while its roof shows (see RoofViewUtil), a part of that.
+    isVoxelQuadDrawn(voxels: Voxel[], quadIndex: number): boolean
+    {
+        return (!VoxelQueryUtil.isRoofVoxelQuad(quadIndex) || roofShownObservable.peek())
+            && VoxelQueryUtil.isVoxelQuadOpen(voxels, quadIndex);
     },
 
     // Whether drawn room geometry lies between two points. Walks blocks along the segment (raycasting
@@ -357,7 +367,7 @@ function voxelBlockFaceIsDrawn(voxels: Voxel[], row: number, col: number, collis
         return false;
 
     const quadIndex = VoxelQueryUtil.getVoxelQuadIndex(row, col, facingAxis, orientation, collisionLayer);
-    if (!VoxelQueryUtil.isVoxelQuadVisible(voxels, quadIndex))
+    if (!ClientVoxelQueryUtil.isVoxelQuadDrawn(voxels, quadIndex))
         return false; // Nothing drawn on that side, so nothing there to stop the line.
 
     return !quadIsTakenOutOfSight(quadIndex);

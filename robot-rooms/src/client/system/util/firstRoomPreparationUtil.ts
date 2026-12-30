@@ -15,6 +15,7 @@ import VoxelGameObject from "../../object/types/gameObject/voxelGameObject";
 import PetLineLoadUtil from "../../object/util/petLineLoadUtil";
 import ClientVoxelManager from "../../voxel/clientVoxelManager";
 import { texturePackURLObservable } from "../clientObservables";
+import RoomValidationUtil from "../../../shared/room/util/roomValidationUtil";
 import { DEFAULT_TEXTURE_PACK_PATH } from "../../../shared/system/sharedConstants";
 
 // Gets ready what any room needs while the user's first is still on its way, which takes the server a second or more.
@@ -43,7 +44,8 @@ async function download(): Promise<void>
     // A camera page is never heard, and plays no pets, which chat in what is fetched here.
     if (App.getWatchedUserID().length > 0)
         return;
-    AudioManager.load(App.getEnv().assets_url);
+    // An admin's page has an alarm, the doorbell (see AudioTriggerUtil).
+    AudioManager.load(App.getEnv().assets_url, RoomValidationUtil.userIsAdmin(App.getUser()));
     await PetLineLoadUtil.load(App.getEnv().assets_url);
 }
 
@@ -93,7 +95,7 @@ async function uploadTexturePack(): Promise<void>
         GraphicsManager.getGameRenderer().initTexture(texture);
 }
 
-// A hidden page has no next frame, nor a connection yet (see AwayDisconnectUtil).
+// A hidden page has no next frame, nor, unless it is an admin's, a connection yet (see AwayDisconnectUtil).
 function nextFrameShown(): Promise<void>
 {
     return new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));

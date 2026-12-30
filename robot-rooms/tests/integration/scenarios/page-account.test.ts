@@ -1,8 +1,9 @@
 /**
  * Which requests for the game's page make an account, a guest counted as an arrival under its tag (see
- * @docs/devOps/analytics.md). The server's own pages, on a loopback port.
+ * @docs/devOps/analytics.md), and what a visit leaves on it. The server's own pages, on a loopback port.
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
+import fs from "fs";
 import http from "http";
 import path from "path";
 import { AddressInfo } from "net";
@@ -16,7 +17,13 @@ vi.mock("../../../src/server/analytics/serverAnalyticsManager", () => ({ default
     recordMilestone: vi.fn(async () => {}),
 } }));
 
+const { regionFilePath } = vi.hoisted(() => ({
+    regionFilePath: `${process.env.TMPDIR ?? "/tmp"}/ip-regions-${process.pid}-${Math.random().toString(36).slice(2)}.mmdb` }));
+vi.mock("../../../src/server/system/serverConstants", async importOriginal => ({
+    ...await importOriginal<object>(), IP_REGION_FILE_PATH: regionFilePath }));
+
 import { harness } from "../helpers/serverHarness";
+import buildIpRegionFile from "../helpers/ipRegionFile";
 // After the harness, whose mocks the modules these import must be given.
 import DBUserUtil from "../../../src/server/db/util/dbUserUtil";
 import Router from "../../../src/server/networking/router/router";
@@ -34,10 +41,10 @@ let base: string;
 // Each from an address of its own, past the limits on what comes from one.
 let addressCounter = 0;
 
-function request(method: "GET" | "HEAD", address: string): Promise<Response>
+function request(method: "GET" | "HEAD", address: string, headers: {[name: string]: string} = {}): Promise<Response>
 {
     return fetch(`${base}${address}`, {method, redirect: "manual",
-        headers: {"User-Agent": BROWSER, "X-Forwarded-For": `10.3.0.${++addressCounter}`}});
+        headers: {"User-Agent": BROWSER, "X-Forwarded-For": `10.3.0.${++addressCounter}`, ...headers}});
 }
 
 describe("which requests for the game's page make an account", () => {
@@ -86,4 +93,25 @@ describe("which requests for the game's page make an account", () => {
             expect(response.headers.get("set-cookie")).toBeNull();
             expect(DBUserUtil.createUser).not.toHaveBeenCalled();
         });
+
+    it("keeps with the account where each visit came from, if that is known", async () => {
+        const korea = {country: "South Korea", city: "Seoul"}, france = {country: "France", city: "Paris"};
+        fs.writeFileSync(regionFilePath, buildIpRegionFile([
+            {prefix: [...new Array(12).fill(0), 175, 45], ...korea}, {prefix: [0x2a, 0x01, 0x0e], ...france}]));
+        try
+        {
+            vi.mocked(DBUserUtil.updateLastLogin).mockClear();
+            const response = await request("GET", "/", {"X-Forwarded-For": "175.45.1.2"});
+            expect(vi.mocked(DBUserUtil.createUser).mock.calls[0][6]).toEqual(korea);
+
+            const cookie = response.headers.getSetCookie().map(line => line.split(";")[0]).join("; ");
+            for (const address of ["2a01:e00::1", "203.0.113.9"])
+                await request("GET", "/", {"X-Forwarded-For": address, Cookie: cookie});
+            expect(vi.mocked(DBUserUtil.updateLastLogin).mock.calls.map(call => call[2])).toEqual([france, undefined]);
+        }
+        finally
+        {
+            fs.rmSync(regionFilePath);
+        }
+    });
 });

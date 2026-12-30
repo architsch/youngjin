@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { ATMOSPHERE_FOG_TINT_PARS_GLSL, ATMOSPHERE_GROUND_PARS_GLSL, ATMOSPHERE_PARS_GLSL,
+import { ATMOSPHERE_AIR_PARS_GLSL, ATMOSPHERE_FOG_TINT_PARS_GLSL, ATMOSPHERE_GROUND_PARS_GLSL, ATMOSPHERE_PARS_GLSL,
     ATMOSPHERE_SMOKE_PARS_GLSL } from "./atmosphereGLSL";
 import ValueNoiseTextureUtil from "../util/valueNoiseTextureUtil";
 import { MAX_ROOM_X, MAX_ROOM_Y, MAX_ROOM_Z } from "../../../shared/system/sharedConstants";
@@ -25,6 +25,7 @@ const FRAGMENT_PARS_GLSL = `
     uniform float skyFarDepth;
     ${ATMOSPHERE_PARS_GLSL}
     ${ATMOSPHERE_GROUND_PARS_GLSL}
+    ${ATMOSPHERE_AIR_PARS_GLSL}
     ${ATMOSPHERE_SMOKE_PARS_GLSL}
     ${ATMOSPHERE_FOG_TINT_PARS_GLSL}
 
@@ -61,16 +62,14 @@ const FOG_PARS_GLSL = `
             // Where the ray leaves the room: the far end of the air this fog is made of, so it is
             // tinted over the same stretch a surface's fog is.
             exitPos = cameraPosition + ray * depth;
+            float airDepth = depth * atmosphereAirShare(exitPos);
             #ifdef FOG_EXP2
-                float coverage = 1.0 - exp( - fogDensity * fogDensity * depth * depth );
+                float coverage = 1.0 - exp( - fogDensity * fogDensity * airDepth * airDepth );
             #else
-                float coverage = smoothstep( fogNear, fogFar, depth );
+                float coverage = smoothstep( fogNear, fogFar, airDepth );
             #endif
             if (atmosphereSmoke.y > 0.0 && coverage > 0.0)
-            {
-                coverage *= 1.0 -
-                    atmosphereSmoke.y * atmosphereSmokeThinning(cameraPosition + ray * depth);
-            }
+                coverage *= 1.0 - atmosphereSmoke.y * atmosphereSmokeThinning(exitPos);
             return coverage;
         }
     #endif

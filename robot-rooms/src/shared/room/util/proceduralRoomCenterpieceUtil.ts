@@ -2,6 +2,7 @@ import { GENERATED_WALL_THICKNESS } from "../../system/sharedConstants";
 import ProceduralRoomBuild from "../types/proceduralRoomBuild";
 import RoomPalette from "../types/roomPalette";
 import RoomVolume from "../types/roomVolume";
+import ProceduralRoomAreaUtil from "./proceduralRoomAreaUtil";
 import RoomGenerationUtil from "./roomGenerationUtil";
 import RoomVolumeUtil from "./roomVolumeUtil";
 
@@ -42,7 +43,7 @@ const ProceduralRoomCenterpieceUtil =
         const leastSpan = ProceduralRoomCenterpieceUtil.getLeastSpan();
         for (let span = Math.floor(build.params.centerpieceSpan); span >= leastSpan; --span)
         {
-            const basin = centerIn(plaza, span * wall, ground.collisionLayerMin, rimTop);
+            const basin = ProceduralRoomAreaUtil.centerIn(plaza, span * wall, ground.collisionLayerMin, rimTop);
             const kept = RoomVolumeUtil.getExpandedVolume(basin, CENTERPIECE_WAY_ROUND);
             if (kept.rowMin < plaza.rowMin || kept.rowMax > plaza.rowMax || kept.colMin < plaza.colMin
                 || kept.colMax > plaza.colMax
@@ -59,22 +60,15 @@ const ProceduralRoomCenterpieceUtil =
             plan.pool = {volume: new RoomVolume(basin.rowMin + rim, basin.rowMax - rim, basin.colMin + rim,
                 basin.colMax - rim, rimTop, rimTop), palette: new RoomPalette(palette.wall, palette.prop, palette.prop,
                 palette.prop)};
-            plan.column = [centerIn(plaza, COLUMN_WIDTH, rimTop, bowlLayer - 1),
-                centerIn(plaza, bowlWidth, bowlLayer, bowlLayer), centerIn(plaza, COLUMN_WIDTH, bowlLayer + 1, topLayer)]
+            plan.column = [ProceduralRoomAreaUtil.centerIn(plaza, COLUMN_WIDTH, rimTop, bowlLayer - 1),
+                ProceduralRoomAreaUtil.centerIn(plaza, bowlWidth, bowlLayer, bowlLayer),
+                ProceduralRoomAreaUtil.centerIn(plaza, COLUMN_WIDTH, bowlLayer + 1, topLayer)]
                 .filter(volume => volume.collisionLayerMin <= volume.collisionLayerMax)
                 .map(volume => ({volume, palette: solid}));
             return true;
         }
         return false;
     },
-}
-
-// A square that wide in the plaza's very middle, through those layers.
-function centerIn(plaza: RoomVolume, width: number, layerMin: number, layerMax: number): RoomVolume
-{
-    const rowMin = plaza.rowMin + Math.floor((plaza.rowMax - plaza.rowMin + 1 - width) / 2);
-    const colMin = plaza.colMin + Math.floor((plaza.colMax - plaza.colMin + 1 - width) / 2);
-    return new RoomVolume(rowMin, rowMin + width - 1, colMin, colMin + width - 1, layerMin, layerMax);
 }
 
 export default ProceduralRoomCenterpieceUtil;

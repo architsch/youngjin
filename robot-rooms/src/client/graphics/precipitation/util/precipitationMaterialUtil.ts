@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import LightBlockMapMaterialUtil from "../../light/util/lightBlockMapMaterialUtil";
+import AtmosphereMaterialUtil from "../../util/atmosphereMaterialUtil";
 import { MAX_PRECIPITATION_STREAMS } from "../../shaders/precipitationShader";
 
 // The precipitation material's uniforms, each under its name in the shader (see precipitationShader, which says what
@@ -15,6 +16,7 @@ const uniforms = {
     precipitationSwayReach: {value: new THREE.Vector2()},
     precipitationView: {value: new THREE.Vector3(1, 1, 1)},
     precipitationCover: {value: null as THREE.Texture | null},
+    precipitationRoofShown: {value: false},
     precipitationStreamCount: {value: 0},
     precipitationStreamMin: {value: new Float32Array(4 * MAX_PRECIPITATION_STREAMS)},
     precipitationStreamMax: {value: new Float32Array(4 * MAX_PRECIPITATION_STREAMS)},
@@ -28,8 +30,9 @@ const PrecipitationMaterialUtil =
     bindUniforms: (shader: THREE.WebGLProgramParametersWithUniforms): void =>
     {
         Object.assign(shader.uniforms, uniforms);
-        // What falls reads the lamp field in the vertex stage.
+        // What falls reads the lamp field in the vertex stage, where fog thins it as well.
         LightBlockMapMaterialUtil.bindColorUniform(shader);
+        AtmosphereMaterialUtil.bindAirUniform(shader);
     },
 }
 

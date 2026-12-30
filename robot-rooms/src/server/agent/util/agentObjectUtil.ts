@@ -179,7 +179,7 @@ const AgentObjectUtil =
                 + "dollars, and coming back gives you some once a day."};
 
         const quadIndex = AgentGridUtil.getFaceQuadIndex(request.on);
-        if (quadIndex < 0 || !VoxelQueryUtil.isVoxelQuadVisible(room.voxelGrid.voxels, quadIndex))
+        if (quadIndex < 0 || !VoxelQueryUtil.isVoxelQuadOpen(room.voxelGrid.voxels, quadIndex))
             return {error: describeHiddenFace(request.on)};
         const {center, dir} = AgentGridUtil.getFaceCenter(room.voxelGrid.voxels, quadIndex);
         if (!ObjectAttachmentUtil.allowsFacing(objectTypeIndex, dir))
@@ -295,7 +295,7 @@ const AgentObjectUtil =
         }
 
         const quadIndex = AgentGridUtil.getFaceQuadIndex(on);
-        if (quadIndex < 0 || !VoxelQueryUtil.isVoxelQuadVisible(room.voxelGrid.voxels, quadIndex))
+        if (quadIndex < 0 || !VoxelQueryUtil.isVoxelQuadOpen(room.voxelGrid.voxels, quadIndex))
             return {error: describeHiddenFace(on)};
         const {center, dir} = AgentGridUtil.getFaceCenter(room.voxelGrid.voxels, quadIndex);
         if (!ObjectAttachmentUtil.allowsFacing(obj.objectTypeIndex, dir))

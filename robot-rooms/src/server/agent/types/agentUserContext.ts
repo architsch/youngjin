@@ -26,6 +26,7 @@ export default class AgentUserContext implements UserContext
     homeRents: HomeRent[];
     signalThrottleTimestamps: {[signalType: string]: number} = {};
     lastActedAt: number = Date.now();
+    roomEnteredAt: number = Date.now();
     viewDegrees: number = VIEW_DEGREES;
     recentHistory: RecentHistoryEntry[] = [];
     chatTalk: ChatTalk | undefined = undefined;

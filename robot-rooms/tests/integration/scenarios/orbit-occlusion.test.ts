@@ -51,6 +51,7 @@ import ClientObjectManager from "../../../src/client/object/clientObjectManager"
 import InstancedMeshGraphics from "../../../src/client/object/components/instancedMeshGraphics";
 import OrbitOcclusionHider
     from "../../../src/client/object/components/helpers/player/orbitOcclusionHider";
+import { roofShownObservable } from "../../../src/client/system/clientObservables";
 import GameObject from "../../../src/client/object/types/gameObject/gameObject";
 import ClientVoxelQueryUtil from "../../../src/client/voxel/util/clientVoxelQueryUtil";
 import VoxelQuadInstanceUtil from "../../../src/client/voxel/util/voxelQuadInstanceUtil";
@@ -68,7 +69,7 @@ import PropObjectTypeConfig from "../../../src/shared/object/types/objectTypeCon
 import ObjectScaleUtil from "../../../src/shared/object/util/objectScaleUtil";
 import ObjectUpdateUtil from "../../../src/shared/object/util/objectUpdateUtil";
 import Room from "../../../src/shared/room/types/room";
-import { COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, NUM_COLLISION_LAYERS_PER_STOREY, NUM_VOXEL_QUADS_PER_ROOM, VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
+import { COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, MAX_ROOM_Y, NUM_COLLISION_LAYERS_PER_STOREY, NUM_VOXEL_QUADS_PER_ROOM, VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
 import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
 import VoxelUpdateUtil from "../../../src/shared/voxel/util/voxelUpdateUtil";
 import { createEditingUser } from "../helpers/mockUser";
@@ -100,7 +101,7 @@ const SIGHT_CONE_RADIUS_PER_DISTANCE = 0.3;
 // How far up its target's height the orbit's pivot lies from the middle (see OrbitCameraPose).
 const PIVOT_HEIGHT_PER_HALF_HEIGHT = 0.2;
 
-const WEST = {x: -1, y: 0, z: 0}, EAST = {x: 1, y: 0, z: 0};
+const WEST = {x: -1, y: 0, z: 0}, EAST = {x: 1, y: 0, z: 0}, UP = {x: 0, y: 1, z: 0};
 
 // What every voxel belongs to, as far as the orbit asks: room fabric it may hide.
 const voxelOwner = {components: {orbitOccluder: {}}} as unknown as GameObject;
@@ -245,6 +246,7 @@ beforeEach(() => {
         (objectId == PROP_ID) ? prop : (objectId in room.objectById) ? undefined : voxelOwner);
 
     sightCone.radiusPerDistance = SIGHT_CONE_RADIUS_PER_DISTANCE;
+    roofShownObservable.set(false);
     hiddenInstanceIds.clear();
     vi.spyOn(InstancedMeshGraphics, "setInstanceHidden").mockImplementation((instancedMeshId, instanceId, hidden) => {
         expect(instancedMeshId).toBe(ClientVoxelQueryUtil.getVoxelInstancedMeshId());
@@ -317,6 +319,21 @@ describe("a prop on a wall that is in the way", () => {
             expect(hiddenLayersOf(row, FAR_COL), `row ${row}`).toEqual([]);
         }
         expect(propIsHidden()).toBe(false);
+    });
+});
+
+describe("a prop on the room's roof", () => {
+    it("goes while the camera looks down into the room, and is back once the roof is shown", () => {
+        drawRoom();
+        // Off to the side of the view, where nothing is in the way of anything.
+        attachProp(FIXTURE_PICTURES.square, {x: 4, y: MAX_ROOM_Y, z: 4}, UP);
+        const isHiddenFromAbove = () => {
+            lookAtTileFrom(0, 80, 2 * MAX_ROOM_Y);
+            return propIsHidden();
+        };
+        expect(isHiddenFromAbove()).toBe(true);
+        roofShownObservable.set(true);
+        expect(isHiddenFromAbove()).toBe(false);
     });
 });
 

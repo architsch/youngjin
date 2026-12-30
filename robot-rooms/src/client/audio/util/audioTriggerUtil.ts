@@ -11,7 +11,8 @@ import PetScrapUtil from "../../../shared/object/util/petScrapUtil";
 import PetShownStateUtil from "../../../shared/object/util/petShownStateUtil";
 import { cannonBallBounceObservable, cannonBallBurstObservable, cannonFiredObservable, cannonScrappedObservable,
     dollarsSpentObservable, inventoryGainObservable, loginRewardStageObservable, objectCollectedObservable,
-    objectEditObservable, petInjectedObservable, petStrikeObservable, roomTravelObservable } from "../../system/clientObservables";
+    objectEditObservable, petInjectedObservable, petStrikeObservable, roomTravelObservable,
+    roomVisitorsObservable } from "../../system/clientObservables";
 import AudioManager from "../audioManager";
 import AudioBundleMap from "../maps/audioBundleMap";
 import PetRevivalSoundUtil, { PET_REVIVAL_SOUND_RANGE, PET_REVIVAL_VOLUME } from "./petRevivalSoundUtil";
@@ -42,7 +43,8 @@ let arrivalTimer: ReturnType<typeof setTimeout> | undefined;
 // Which event sounds as what: the one place gameplay and the UI meet sound, so neither calls AudioManager itself. The
 // UI, chat and building make none, whoever builds. What others do sounds where they do it (an object's own, as a fan's
 // wind, sounds where it stands; see FanGameObject, CannonGameObject, PetScrapGameObject), as do others coming and going
-// and collecting, what cannons do, and what befalls pets; what the user does and is given is heard alike from anywhere.
+// and collecting, what cannons do, and what befalls pets; what the user does and is given is heard alike from anywhere,
+// and so is an admin's doorbell.
 const AudioTriggerUtil =
 {
     // Players come and go through doors; the user's own coming and going sounds as they travel (see onRoomTravel), and an
@@ -140,6 +142,12 @@ const AudioTriggerUtil =
         else
             tell(playArrival);
     },
+    // An admin's doorbell, rung once for however many come in together, and in a hidden tab too.
+    onRoomVisitors: (visitors: {joined: string[]}): void =>
+    {
+        if (visitors.joined.length > 0)
+            AudioManager.playAlarm("room/doorbell", {volume: 0.8});
+    },
 }
 
 // A sound of something done, heard at once, unless another was in its moment: so that what one action sets off at once
@@ -200,5 +208,6 @@ inventoryGainObservable.addListener(LISTENER_KEY, guarded(AudioTriggerUtil.onInv
 loginRewardStageObservable.addListener(LISTENER_KEY, guarded(AudioTriggerUtil.onLoginRewardStage));
 dollarsSpentObservable.addListener(LISTENER_KEY, guarded(AudioTriggerUtil.onDollarsSpent));
 roomTravelObservable.addListener(LISTENER_KEY, guarded(AudioTriggerUtil.onRoomTravel));
+roomVisitorsObservable.addListener(LISTENER_KEY, guarded(AudioTriggerUtil.onRoomVisitors));
 
 export default AudioTriggerUtil;

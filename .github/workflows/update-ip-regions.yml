@@ -1,0 +1,43 @@
+# Fetches the month's edition of DB-IP's City Lite, the database by which the servers tell what country and city a visit
+# comes from (see IpRegionUtil). DB-IP brings it out on the 1st of each month.
+#
+# Live and staging read the one file, outside the workspace that each deploy empties, and open it anew at every lookup, so
+# nothing is restarted. A run that fails leaves the edition before in place.
+name: Update IP Regions
+
+on:
+  schedule:
+    - cron: "17 18 3 * *"
+  # A change to this file runs it too, which is how the VPS first gets the database.
+  push:
+    branches: ["main"]
+    paths: [".github/workflows/update-ip-regions.yml"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: "ip-regions"
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: self-hosted
+    timeout-minutes: 30
+
+    steps:
+    - name: Fetch this month's edition
+      # At the lowest priority, since the game runs on this machine too. `shell: bash` fails the step when any part of a
+      # pipe does; the check is that the file ends as a whole one does.
+      shell: bash
+      env:
+        # IP_REGION_FILE_PATH in the server's constants.
+        FILE: /var/lib/robot-rooms/dbip-city-lite.mmdb
+      run: |
+        mkdir -p "$(dirname "$FILE")"
+        trap 'rm -f "$FILE.new"' EXIT
+        curl -fsSL --retry 3 "https://download.db-ip.com/free/dbip-city-lite-$(date -u +%Y-%m).mmdb.gz" \
+          | nice -n 19 ionice -c 3 gunzip > "$FILE.new"
+        tail -c 131072 "$FILE.new" | grep -ac "MaxMind.com"
+        mv "$FILE.new" "$FILE"
+        ls -l "$FILE"

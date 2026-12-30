@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import Vec3 from "../../shared/math/types/vec3";
-import { MINUTE_IN_MS } from "../../shared/system/sharedConstants";
+import { COLLISION_LAYER_HEIGHT, MINUTE_IN_MS, NUM_COLLISION_LAYERS, NUM_VOXEL_COLS, NUM_VOXEL_ROWS }
+    from "../../shared/system/sharedConstants";
 
 // The camera's field of view, top to bottom, in degrees.
 export const CAMERA_FOV_DEGREES = 60;
@@ -157,6 +158,15 @@ export const MIRRORED_LAYER = 1;
 // Minimum light distance: treats lights as having size (a block and a half), since point falloff
 // near the light would spike and clip.
 export const LIGHT_SOURCE_MIN_DISTANCE = 0.75;
+
+// What the light map covers (see LightBlockMap): the room's blocks, and one layer of air over its ceiling, where the
+// light of a lamp on the roof is kept. MAX_Y is how high that is.
+export const LIGHT_BLOCK_MAP_NUM_LAYERS = NUM_COLLISION_LAYERS + 1;
+export const LIGHT_BLOCK_MAP_NUM_BLOCKS = NUM_VOXEL_ROWS * NUM_VOXEL_COLS * LIGHT_BLOCK_MAP_NUM_LAYERS;
+export const LIGHT_BLOCK_MAP_MAX_Y = LIGHT_BLOCK_MAP_NUM_LAYERS * COLLISION_LAYER_HEIGHT;
+
+// How far outside the light map, on any side of it, the lamps' light at its edge has faded out.
+export const LIGHT_BLOCK_MAP_FADE_DISTANCE = 7;
 
 // The head light reads lamp light a region at a time (see LightBlockMap): a square of blocks this wide in
 // world units, one layer high. It needs the light no finer, and what it reads is worked out for every one.

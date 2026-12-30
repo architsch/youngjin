@@ -13,8 +13,8 @@ import { CHAT_PLACE_KINDS } from "../../../../shared/object/types/chatPlaceKind"
 import ChatSceneSubject from "../../../../shared/object/types/chatSceneSubject";
 import { ChatTaskKindEnumMap } from "../../../../shared/object/types/chatTaskKind";
 import { CHAT_SCENE_TIES } from "../../../../shared/object/types/chatSceneTie";
-import { CHAT_SCENE_MAX_DOORS, CHAT_SCENE_MAX_HOMES, CHAT_SCENE_MAX_MOVERS, CHAT_SCENE_MAX_MOVERS_ELSEWHERE,
-    CHAT_SCENE_MAX_THINGS } from "../../../../shared/object/util/chatSceneUtil";
+import { CHAT_SCENE_MAX_DOORS, CHAT_SCENE_MAX_FLOORS, CHAT_SCENE_MAX_HOMES, CHAT_SCENE_MAX_MOVERS,
+    CHAT_SCENE_MAX_MOVERS_ELSEWHERE, CHAT_SCENE_MAX_THINGS } from "../../../../shared/object/util/chatSceneUtil";
 
 const HelperRouter = express.Router();
 
@@ -59,8 +59,8 @@ HelperRouter.post("/reply", UserIdentificationUtil.identifyAnyUser, async (req: 
     const subjects: ChatSceneSubject[] = (around ?? []).map((subject: ChatSceneSubject) => ({
         objectType: subject.objectType, picture: subject.picture, color: subject.color, text: subject.text,
         name: subject.name, tie: subject.tie, ownerName: subject.ownerName, place: subject.place,
-        leadsTo: subject.leadsTo, distance: subject.distance, floors: subject.floors, rise: subject.rise,
-        outOfReach: subject.outOfReach }));
+        leadsTo: subject.leadsTo, distance: subject.distance, floors: subject.floors, onRoof: subject.onRoof,
+        rise: subject.rise, outOfReach: subject.outOfReach }));
     const { reply, task } = await HelperAgentUtil.answerAlone(user.id,
         { objectId, name, personality, placedBy: placedBy?.trim(), look, prefs }, text.trim(),
         { subjects, walksOff: walksOff === true, doing });
@@ -100,7 +100,8 @@ function isSceneSubject(subject: any): boolean
         && (subject.place == undefined || CHAT_PLACE_KINDS.includes(subject.place))
         && (subject.leadsTo == undefined || isTextUpTo(subject.leadsTo, DOCUMENT_ID_MAX_LENGTH))
         && typeof subject.distance == "number" && Number.isFinite(subject.distance) && subject.distance >= 0
-        && Number.isInteger(subject.floors) && Math.abs(subject.floors) <= 1
+        && Number.isInteger(subject.floors) && Math.abs(subject.floors) <= CHAT_SCENE_MAX_FLOORS
+        && (subject.onRoof == undefined || typeof subject.onRoof == "boolean")
         && (subject.rise == undefined || (Number.isInteger(subject.rise) && Math.abs(subject.rise) == 1))
         && (subject.outOfReach == undefined || typeof subject.outOfReach == "boolean");
 }

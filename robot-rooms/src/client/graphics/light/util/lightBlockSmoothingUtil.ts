@@ -1,6 +1,6 @@
 import RoomVolume from "../../../../shared/room/types/roomVolume";
-import { NUM_COLLISION_LAYERS, NUM_VOXEL_BLOCKS, NUM_VOXEL_COLS, NUM_VOXEL_ROWS }
-    from "../../../../shared/system/sharedConstants";
+import { NUM_VOXEL_COLS, NUM_VOXEL_ROWS } from "../../../../shared/system/sharedConstants";
+import { LIGHT_BLOCK_MAP_NUM_BLOCKS, LIGHT_BLOCK_MAP_NUM_LAYERS } from "../../../system/clientConstants";
 
 // Smooths the light field across neighbouring blocks. Linear texture filtering has slope
 // discontinuities at block boundaries that read as facets. Separable per-axis sweeps, which visit
@@ -17,18 +17,18 @@ const NORMALIZE_BY_NUM_NEIGHBORS = [
     1 / (CENTER_WEIGHT + 2 * NEIGHBOR_WEIGHT),
 ];
 
-// Strides follow the block index layout (see VoxelQueryUtil.getVoxelBlockIndex): layer fastest, then
-// column, then row. So a column (one voxel's blocks) is a contiguous run of layers.
+// Strides follow the block index layout (see LightBlockPropagationUtil): layer fastest, then column, then row.
+// So a column (one voxel's blocks) is a contiguous run of layers.
 const LAYER_STRIDE = 1;
-const COL_STRIDE = NUM_COLLISION_LAYERS;
-const ROW_STRIDE = NUM_VOXEL_COLS * NUM_COLLISION_LAYERS;
+const COL_STRIDE = LIGHT_BLOCK_MAP_NUM_LAYERS;
+const ROW_STRIDE = NUM_VOXEL_COLS * LIGHT_BLOCK_MAP_NUM_LAYERS;
 const NUM_COLUMNS = NUM_VOXEL_COLS * NUM_VOXEL_ROWS;
 
 // What the first two sweeps leave for the next, reused across runs (this runs on every lamp drag).
-const lightByLayer = new Float32Array(NUM_VOXEL_BLOCKS * 3);
-const fluxByLayer = new Float32Array(NUM_VOXEL_BLOCKS * 3);
-const lightByCol = new Float32Array(NUM_VOXEL_BLOCKS * 3);
-const fluxByCol = new Float32Array(NUM_VOXEL_BLOCKS * 3);
+const lightByLayer = new Float32Array(LIGHT_BLOCK_MAP_NUM_BLOCKS * 3);
+const fluxByLayer = new Float32Array(LIGHT_BLOCK_MAP_NUM_BLOCKS * 3);
+const lightByCol = new Float32Array(LIGHT_BLOCK_MAP_NUM_BLOCKS * 3);
+const fluxByCol = new Float32Array(LIGHT_BLOCK_MAP_NUM_BLOCKS * 3);
 
 const LightBlockSmoothingUtil =
 {
@@ -41,7 +41,7 @@ const LightBlockSmoothingUtil =
     {
         // A change carries one block along each axis. Each sweep covers what those after it read.
         sweep(light, lightByLayer, flux, fluxByLayer, isOpen, changed, 2, 2,
-            LAYER_STRIDE, NUM_COLLISION_LAYERS);
+            LAYER_STRIDE, LIGHT_BLOCK_MAP_NUM_LAYERS);
         sweep(lightByLayer, lightByCol, fluxByLayer, fluxByCol, isOpen, changed, 2, 1,
             COL_STRIDE, NUM_VOXEL_COLS);
         sweep(lightByCol, outLight, fluxByCol, outFlux, isOpen, changed, 1, 1,
@@ -65,10 +65,10 @@ function sweep(sourceLight: Float32Array | Float64Array, targetLight: Float32Arr
             col < changed.colMin - colMargin || col > changed.colMax + colMargin)
             continue;
 
-        const firstBlockIndex = column * NUM_COLLISION_LAYERS;
+        const firstBlockIndex = column * LIGHT_BLOCK_MAP_NUM_LAYERS;
         // Along x or z a column lies at one position; along y each of its layers is one.
         const columnPosition = Math.floor(firstBlockIndex / stride) % axisLength;
-        for (let layer = 0; layer < NUM_COLLISION_LAYERS; ++layer)
+        for (let layer = 0; layer < LIGHT_BLOCK_MAP_NUM_LAYERS; ++layer)
         {
             const blockIndex = firstBlockIndex + layer;
             const at = blockIndex * 3;

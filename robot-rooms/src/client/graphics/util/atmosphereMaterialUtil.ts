@@ -9,6 +9,8 @@ import { ATMOSPHERE_CLOUD_DRIFT, ATMOSPHERE_FOG_FRAGMENT_GLSL, ATMOSPHERE_FOG_FR
     ATMOSPHERE_SMOKE_CHURN } from "../shaders/atmosphereGLSL";
 import LightBlockMapMaterialUtil from "../light/util/lightBlockMapMaterialUtil";
 import { MIRRORED_LAYER } from "../../system/clientConstants";
+import { roofShownObservable } from "../../system/clientObservables";
+import { MAX_ROOM_Y } from "../../../shared/system/sharedConstants";
 
 // Room air: the sky mesh, shared atmosphere uniforms, and cloud/smoke drift. Shader logic is in
 // atmosphereGLSL. Uniforms live here (not GraphicsManager) to avoid an import cycle.
@@ -25,6 +27,9 @@ const atmosphereGroundUniform = { value: defaultGroundVector() };
 const atmosphereSmokeUniform = { value: defaultSmokeVector() };
 // How much lamps tint the fog, zero until the room has a lamp at all (see setRoomHasLamps).
 const atmosphereFogLampTintUniform = { value: 0 };
+// How far up the air that fogs goes (see update).
+const AIR_WITHOUT_TOP = 1e6;
+const atmosphereAirTopUniform = { value: AIR_WITHOUT_TOP };
 // Running drift totals in noise units, wrapped (see update).
 const atmosphereCloudDriftUniform = { value: new THREE.Vector3() };
 const atmosphereSmokeTravelUniform = { value: new THREE.Vector3() };
@@ -70,6 +75,7 @@ const AtmosphereMaterialUtil =
             shader.uniforms.atmosphereGroundColor = atmosphereGroundColorUniform;
             shader.uniforms.atmospherePeakColor = atmospherePeakColorUniform;
             shader.uniforms.atmosphereGroundShape = atmosphereGroundUniform;
+            AtmosphereMaterialUtil.bindAirUniform(shader);
             bindSmokeUniforms(shader);
             bindFogTintUniforms(shader);
             shader.uniforms.skyColor = skyColorUniform;
@@ -101,6 +107,7 @@ const AtmosphereMaterialUtil =
             existingOnBeforeCompile.call(material, shader, renderer);
 
             ValueNoiseTextureUtil.bindUniform(shader);
+            AtmosphereMaterialUtil.bindAirUniform(shader);
             bindSmokeUniforms(shader);
             bindFogTintUniforms(shader);
 
@@ -121,6 +128,12 @@ const AtmosphereMaterialUtil =
             );
         };
         return material;
+    },
+
+    // For whatever is fogged by a shader of its own (see ATMOSPHERE_AIR_PARS_GLSL).
+    bindAirUniform: (shader: THREE.WebGLProgramParametersWithUniforms): void =>
+    {
+        shader.uniforms.atmosphereAirTop = atmosphereAirTopUniform;
     },
 
     // Sky color where nothing covers it. Fog is layered over it separately by the sky shader.
@@ -179,6 +192,10 @@ const AtmosphereMaterialUtil =
         advanceDrift(atmosphereSmokeTravelUniform.value, smokeDirection, smokeDistance);
         advanceDrift(atmosphereSmokeChurnUniform.value, smokeDirection,
             smokeDistance * (1 - ATMOSPHERE_SMOKE_CHURN));
+
+        // Whoever is out on the room's roof stands over its air. A camera that looks down into the room from as high
+        // (see RoofViewUtil) shows it fogged as it is from within.
+        atmosphereAirTopUniform.value = roofShownObservable.peek() ? MAX_ROOM_Y : AIR_WITHOUT_TOP;
 
         AtmosphereMaterialUtil.setView(camera);
     },

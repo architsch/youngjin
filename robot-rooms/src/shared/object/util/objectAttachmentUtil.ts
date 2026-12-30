@@ -536,7 +536,8 @@ function blockIsSolid(voxels: Voxel[], row: number, col: number, layer: number):
     return voxel != undefined && layer <= COLLISION_LAYER_MAX && VoxelQueryUtil.isVoxelBlockPresent(voxel, layer);
 }
 
-// Inside the room and holding no block.
+// Holding no block, inside the room or in the air over it, where what stands on its roof is (see
+// VoxelQueryUtil.isRoofVoxelQuad).
 function blockIsOpen(voxels: Voxel[], row: number, col: number, layer: number): boolean
 {
     const voxel = VoxelQueryUtil.getVoxel(voxels, row, col);

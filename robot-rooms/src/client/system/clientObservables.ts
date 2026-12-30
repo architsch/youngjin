@@ -12,6 +12,7 @@ import GameMode from "./types/gameMode";
 import PopupState from "../ui/types/popupState";
 import CoachMark from "../ui/types/coachMark";
 import { ChatVoiceState } from "../ui/types/chatVoiceState";
+import UserMonitorState from "../ui/types/userMonitorState";
 import CameraMode from "../graphics/types/cameraMode";
 import { FeatureFlag } from "../../shared/system/types/featureFlag";
 import AddObjectSignal from "../../shared/object/types/addObjectSignal";
@@ -116,6 +117,10 @@ export const petSnoreObservable = new Observable<{position: Vec3}>();
 // The user leaving a room, as the next one comes to take its place, or arriving in one, once it is on screen.
 export const roomTravelObservable = new Observable<{kind: "leave" | "arrive", roomID: string}>();
 
+// Others who have come into the room an admin is in, and who have left it, by name: told on an admin's page alone (see
+// UserMonitorUtil).
+export const roomVisitorsObservable = new Observable<{joined: string[], left: string[]}>();
+
 // Fires with the room's id whenever its occupied blocks change, including scripted chunk edits.
 export const roomShapeChangedObservable = new Observable<string>("");
 
@@ -142,8 +147,9 @@ export const objectSelectionObservable = new Observable<ObjectSelection | null>(
 // one whose type says it can be (see ObjectTypeClientConfig).
 export const playModeSelectionObservable = new Observable<GameObject | null>(null);
 
-// Fires as the user selects something by hand (a click on it, a movement key's step), with what that left selected
-// and what it took, for the history to keep (see RoomEditUtil). Never peek() it: it holds the last one.
+// Fires as the user selects something by hand (a click on it, a movement key's step, a user monitor's button), with
+// what that left selected and what it took, for the history to keep (see RoomEditUtil). Never peek() it: it holds the
+// last one.
 export const manualSelectionObservable = new Observable<{before: VoxelQuadSelection | ObjectSelection | null,
     after: VoxelQuadSelection | ObjectSelection}>();
 
@@ -181,8 +187,11 @@ export const editModeOpeningOverrideObservable = new Observable<(() => boolean) 
 // Number of focused UI inputs; 0 means game input is free.
 export const numActiveInputElementsObservable = new Observable<number>(0);
 
-// Brief notification message (errors, status).
+// Brief notification message (errors, status). Each stacks on those still up; null takes the last one back.
 export const notificationMessageObservable = new Observable<string | null>(null);
+
+// Who is in the game, as the server last told an admin's page: nobody, on anyone else's (see UserMonitorUtil).
+export const userMonitorObservable = new Observable<UserMonitorState>({thisRoom: [], otherRooms: []});
 
 // Headline message (e.g. tutorial instructions).
 export const headlineMessageObservable = new Observable<string | null>(null);
@@ -238,6 +247,9 @@ export const cameraModeObservable = new Observable<CameraMode>({type: "firstPers
 // Fires with how hard the first-person view is to shake for a moment, from 0 to 1 (see PlayerCamera). Never peek()
 // it: it holds the last shake.
 export const cameraShakeObservable = new Observable<number>(0);
+
+// Whether the room's roof is drawn (see RoofViewUtil).
+export const roofShownObservable = new Observable<boolean>(false);
 
 // Whether a scripted step hides the user's own character and its speech bubble, whatever the camera does.
 // Hidden parts are parked out of the room, so raycasts pass through them too.

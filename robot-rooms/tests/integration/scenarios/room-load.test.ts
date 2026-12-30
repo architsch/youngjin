@@ -66,6 +66,7 @@ vi.mock("../../../src/client/graphics/types/gizmo/genericWorldSpaceGizmos", () =
 import * as THREE from "three";
 import App from "../../../src/client/app";
 import TextureFactory from "../../../src/client/graphics/factories/textureFactory";
+import ClientObjectManager from "../../../src/client/object/clientObjectManager";
 import ObjectFactory from "../../../src/client/object/factories/objectFactory";
 import InstancedMeshGraphics from "../../../src/client/object/components/instancedMeshGraphics";
 import LabelText from "../../../src/client/object/components/labelText";
@@ -78,6 +79,8 @@ import EncodableByteString from "../../../src/shared/networking/types/encodableB
 import AddObjectSignal from "../../../src/shared/object/types/addObjectSignal";
 import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
 import ObjectTransform from "../../../src/shared/object/types/objectTransform";
+import RemoveObjectSignal from "../../../src/shared/object/types/removeObjectSignal";
+import SetObjectMetadataSignal from "../../../src/shared/object/types/setObjectMetadataSignal";
 import { SpeakerActivityEnumMap } from "../../../src/shared/object/types/speakerActivity";
 import Room from "../../../src/shared/room/types/room";
 import RoomChangedSignal from "../../../src/shared/room/types/roomChangedSignal";
@@ -216,6 +219,38 @@ describe("a room on its way onto the screen", () => {
         }
         expect(stage.events.filter(event => event.startsWith("loop") || event == "graphics" || event == "compiling"))
             .toEqual(["loop stops", "graphics", "compiling", "loop starts"]);
+    });
+
+    it("comes on though things go from the one being left meanwhile", async () => {
+        // The nearest is unloaded first, and takes the farthest with it.
+        vi.mocked(ObjectFactory.createServerSideObject).mockImplementation(params => ({params, components: {},
+            onSpawn: async () => {}, onSetMetadata: () => {}, update: GameObject.prototype.update,
+            onDespawn: async () => {
+                if (params.objectId == "nearest")
+                    void ClientObjectManager.removeObject("farthest", false);
+            }} as unknown as GameObject));
+        const goTo = async (room: Room) => {
+            const arriving = arrive(room);
+            await settle();
+            letImagesCome();
+            await arriving;
+        };
+        await goTo(makeRoom("left", OTHER_PACK, [thing("Canvas", "nearest", 1, 1), player("them", 5, 5),
+            thing("Canvas", "farthest", 20, 20)]));
+
+        // Said in one batch with the room change.
+        const said = [
+            ClientObjectManager.onSetObjectMetadataSignalReceived(new SetObjectMetadataSignal("left", "player-them",
+                ObjectMetadataKeyEnumMap.Activity, SpeakerActivityEnumMap.Away)),
+            ClientObjectManager.onRemoveObjectSignalReceived(new RemoveObjectSignal("left", "player-them")),
+        ];
+        const going = goTo(makeRoom("next", OTHER_PACK));
+        const outcomes = await Promise.allSettled([...said, going]);
+
+        expect(outcomes.flatMap(outcome => (outcome.status == "rejected") ? [String(outcome.reason)] : [])).toEqual([]);
+        expect(window.location.href, "the page gave the room up").toBe("");
+        expect(App.getCurrentRoom()?.id).toBe("next");
+        expect(["nearest", "player-them", "farthest"].filter(id => ClientObjectManager.getObjectById(id))).toEqual([]);
     });
 });
 

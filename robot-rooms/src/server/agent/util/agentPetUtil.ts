@@ -116,7 +116,7 @@ const AgentPetUtil =
             return {error: spent};
 
         const quadIndex = AgentGridUtil.getFaceQuadIndex(request.on);
-        if (request.on.side != "up" || quadIndex < 0 || !VoxelQueryUtil.isVoxelQuadVisible(room.voxelGrid.voxels, quadIndex))
+        if (request.on.side != "up" || quadIndex < 0 || !VoxelQueryUtil.isVoxelQuadOpen(room.voxelGrid.voxels, quadIndex))
             return {error: "A pet stands on a floor: give the up side of a block that shows (look_blocks tells which do)."};
         const pos = PetBodyUtil.getStandingPos(AgentGridUtil.getFaceCenter(room.voxelGrid.voxels, quadIndex).center);
         // It looks at whoever generated it.

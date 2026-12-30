@@ -33,7 +33,8 @@ import PetSaleUtil from "../../../shared/object/util/petSaleUtil";
 import PetScrapUtil from "../../../shared/object/util/petScrapUtil";
 import PetShownStateUtil, { PET_BATTERY_LEVELS, PET_RUST_LEVELS } from "../../../shared/object/util/petShownStateUtil";
 import Room from "../../../shared/room/types/room";
-import { DIR_VEC_BY_NAME, NUM_COLLISION_LAYERS, PET_PRICE_DOLLARS, UNIT_VEC3 } from "../../../shared/system/sharedConstants";
+import { COLLISION_LAYER_HEIGHT, DIR_VEC_BY_NAME, PET_PRICE_DOLLARS, ROOF_LAYER,
+    UNIT_VEC3 } from "../../../shared/system/sharedConstants";
 import LogUtil from "../../../shared/system/util/logUtil";
 import User from "../../../shared/user/types/user";
 import { UserTypeEnumMap } from "../../../shared/user/types/userType";
@@ -57,9 +58,6 @@ const SCRAP_TYPE_INDEX = ObjectTypeConfigMap.getIndexByType(PetScrapObjectTypeCo
 const DOLLAR = InventoryItemTypeEnumMap.Dollar;
 // How many steps of rust a wrench takes off what a pet shows, at the least: what its health then shows by itself follows.
 const RUST_LEVELS_PER_WRENCH = Math.floor(PET_WRENCH_HEALTH * PET_RUST_LEVELS);
-// How far around a dead pet, in grid vertices and layers, a floor is looked for to leave its scrap on: as far as the room
-// is high, so that one is found under any wall or ledge too narrow for it.
-const SCRAP_SEARCH_RADIUS = NUM_COLLISION_LAYERS;
 // How many times a write of a user's pets that fails is tried, and how long it waits before each further try.
 const SAVE_ATTEMPTS = 3;
 const SAVE_RETRY_MS = 500;
@@ -318,8 +316,8 @@ function getOwner(pet: AddObjectSignal): User
 }
 
 // The dead pet's scrap, under its name and facing the way it faced: on the floor it stood on, or else on the floor that
-// takes one nearest where it would have come down. One that somebody owned they may bring back from it (see
-// PetScrapUtil).
+// takes one nearest where it would have come down, higher than it could have stepped up only where the room has no other.
+// One that somebody owned they may bring back from it (see PetScrapUtil).
 function leaveScrap(room: Room, owner: User, pet: AddObjectSignal): void
 {
     const metadata: ObjectMetadata = {
@@ -340,8 +338,10 @@ function leaveScrap(room: Room, owner: User, pet: AddObjectSignal): void
     if (spot == undefined)
     {
         const standOn = (vertex: VoxelVertex) => new ObjectTransform(VoxelPathUtil.toWorld(vertex), {...UP}, {...UNIT_VEC3});
-        const vertex = VoxelPathUtil.findStandingVertexNear(voxels, PetBodyUtil.getFloorUnder(voxels, feet),
-            SCRAP_SEARCH_RADIUS, candidate => takesScrap(standOn(candidate)), PET_WALKER);
+        const floor = PetBodyUtil.getFloorUnder(voxels, feet);
+        const findUpTo = (highestLayer: number) => VoxelPathUtil.findNearestStandable(voxels, floor,
+            candidate => takesScrap(standOn(candidate)), PET_WALKER, highestLayer);
+        const vertex = findUpTo(Math.round(floor.y / COLLISION_LAYER_HEIGHT) + PET_WALKER.climbLayers) ?? findUpTo(ROOF_LAYER);
         spot = (vertex == undefined) ? undefined : standOn(vertex);
     }
     if (spot == undefined || !makeRoomForScrap(room, owner))

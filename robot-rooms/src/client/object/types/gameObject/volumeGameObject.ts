@@ -25,7 +25,6 @@ export default class VolumeGameObject extends GameObject
 {
     private outline: WorldSpaceOutlineBox | null = null;
     private editButton: WorldSpaceCaptionedButton;
-    private despawned: boolean = false;
 
     constructor(params: AddObjectSignal)
     {
@@ -41,20 +40,13 @@ export default class VolumeGameObject extends GameObject
     {
         await super.onSpawn();
 
-        const outline = await WorldSpaceOutlineBox.create(UNSELECTED_COLOR);
-        if (this.despawned)
-        {
-            outline.dispose();
-            return;
-        }
-        outline.addToParent(GraphicsManager.getScene());
-        this.outline = outline;
+        this.outline = await WorldSpaceOutlineBox.create(UNSELECTED_COLOR);
+        this.outline.addToParent(GraphicsManager.getScene());
         this.refresh();
     }
 
     async onDespawn(): Promise<void>
     {
-        this.despawned = true;
         await super.onDespawn();
 
         this.outline?.dispose();

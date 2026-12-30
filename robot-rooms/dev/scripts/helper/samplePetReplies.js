@@ -9,7 +9,7 @@
 //
 //   node dev/scripts/helper/samplePetReplies.js [--pet=grumpy] [--line="do you like me?"]... [--stranger] [--guest]
 //       [--room] [--amid=fight] [--do] [--memory] [--in=hub] [--then=mainHub]... [--desc="A maze"] [--hubDoor=far]
-//       [--mazeDesc="A maze"] [--secondFloor] [--raised] [--home] [--general="Likes trains"]...
+//       [--mazeDesc="A maze"] [--secondFloor] [--roof] [--raised] [--home] [--general="Likes trains"]...
 //       [--own="Was rude to me"]... [--said="I lost my hat"]... [--said="Bob|nice hat"]... [--heard="Bob|thanks!"]...
 //       [--did=charged]... [--its=charged]... [--its="Bob|Hello, Bob!"]... [--facing=Bob] [--prop=2/241]...
 //       [--foe=would|wont|mixed] [--told] [--raw]
@@ -22,10 +22,10 @@
 // it shows once it has turned to the speaker (see PetUpset), with the need behind it at its height.
 // --do asks it to go places and keep to people instead, and --memory tells it things on one day and asks after them on
 // the next, in a talk begun anew. --in names the kind of room it is in (see ChatRoomKind; the Main Hub by default), and
-// --desc, --hubDoor, --mazeDesc and --secondFloor say more of that room, --raised has Ann, who is on the other floor,
-// stand a little higher up on the pet's own instead, and --home has the speaker rent a home already, as in
-// sampleHelperReplies.js. Each --then names
-// the kind of another room the two go on to, where it hears the same lines again in the same talk, as a pet goes along
+// --desc, --hubDoor, --mazeDesc and --secondFloor say more of that room, --roof has the two talk up on its roof, --raised
+// has Ann, who is on the other floor, stand a little higher up on the pet's own instead, and --home has the speaker rent
+// a home already, as in sampleHelperReplies.js. Each --then names the kind of another room the two go on to, where it
+// hears the same lines again in the same talk, as a pet goes along
 // with its human. Each --general and --own is a line remembered of the speaker beforehand, by every pet and helper or by
 // this pet; each --said is one they said a little before the talk, each --heard one a player said to them, each --did a
 // thing they did in the game meanwhile (a pet got, charged, repaired, resurrected or sold is this pet, unless a name
@@ -133,12 +133,13 @@ export { PetUpsetEnumMap } from "./src/shared/object/types/petUpset";`);
         [GUEST.userID]: {userName: GUEST.name, email: "", loginCount: 1, userType: m.UserTypeEnumMap.Guest},
     });
     const onSecondFloor = args.includes("--secondFloor");
+    const onRoof = args.includes("--roof");
     const rooms = [args, ...given("then").map(kind => [`--in=${kind}`])].map(roomArgs => {
         const room = roomKindOf(m, roomArgs);
         const entries = makeScene(m, {room, hubDoor: hubDoorOf(roomArgs, room), mazeDesc: mazeDescOf(args), onSecondFloor,
-            hasHome: homeRents.length > 0, raised: args.includes("--raised"), props: propsOf(m, args),
+            onRoof, hasHome: homeRents.length > 0, raised: args.includes("--raised"), props: propsOf(m, args),
             foe: {would: true, wont: false, mixed: "mixed"}[given("foe")[0]]});
-        return {entries, setting: {room, roomDesc: roomDescOf(m, roomArgs, room), onSecondFloor,
+        return {entries, setting: {room, roomDesc: roomDescOf(m, roomArgs, room), onSecondFloor, onRoof,
             around: entries.map(entry => entry.subject), keepsPost: false, climbs: true, staysInRoom: keptByRoom,
             goesWithAnother: !keptByRoom && speaker != OWNER, asker: askerIn(m, speaker.userID, room)}};
     });

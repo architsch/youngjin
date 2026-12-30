@@ -26,6 +26,14 @@ const ProceduralRoomAreaUtil =
             (storey == "upper") ? upper.collisionLayerMin : ground.collisionLayerMin,
             (storey == "ground") ? ground.collisionLayerMax : upper.collisionLayerMax);
     },
+    // A square that wide in the very middle of a volume's footprint, through those layers.
+    centerIn: (volume: RoomVolume, width: number, collisionLayerMin: number, collisionLayerMax: number): RoomVolume =>
+    {
+        const rowMin = volume.rowMin + Math.floor((volume.rowMax - volume.rowMin + 1 - width) / 2);
+        const colMin = volume.colMin + Math.floor((volume.colMax - volume.colMin + 1 - width) / 2);
+        return new RoomVolume(rowMin, rowMin + width - 1, colMin, colMin + width - 1, collisionLayerMin,
+            collisionLayerMax);
+    },
     // Whether a volume is as high as both storeys in one, as the plaza is.
     spansBothStoreys: (volume: RoomVolume): boolean =>
     {

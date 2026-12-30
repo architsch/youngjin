@@ -14,7 +14,7 @@ const ProceduralRoomObjectMap: {[objectType: string]: ProceduralRoomObjectEntry}
     Label: {count: 4, add: ProceduralRoomObjectUtil.addLabel},
     Canvas: {count: 40, add: ProceduralRoomObjectUtil.addCanvas},
     Prop: {count: 64, add: ProceduralRoomObjectUtil.addProp},
-    Lamp: {count: 32, add: ProceduralRoomObjectUtil.addLamp},
+    Lamp: {count: 36, add: ProceduralRoomObjectUtil.addLamp},
     Fan: {count: 6, add: ProceduralRoomObjectUtil.addFan},
     Cannon: {count: 3, add: ProceduralRoomObjectUtil.addCannon},
     CannonBall: {absent: "cannons fire their own"},

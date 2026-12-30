@@ -29,7 +29,7 @@ import RemoveVoxelBlockSignal from "../../../src/shared/voxel/types/update/remov
 import SetVoxelQuadTextureSignal from "../../../src/shared/voxel/types/update/setVoxelQuadTextureSignal";
 import MoveVoxelBlockSignal from "../../../src/shared/voxel/types/update/moveVoxelBlockSignal";
 import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
-import { COLLISION_LAYER_MIN, NUM_VOXEL_COLS,
+import { COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, MAX_ROOM_Y, NUM_VOXEL_COLS,
     UNIT_VEC3, ZONE_USER_NAME_FOR_NOBODY } from "../../../src/shared/system/sharedConstants";
 
 // Clear of the boundary walls and the door's wall, from the room's floor to its ceiling. It counts voxels,
@@ -360,6 +360,24 @@ describe("restricted zones", () => {
     });
 
     // ─── Drawing the zones themselves ───
+
+    it("takes in the roof over it where it holds the ceiling's blocks, and not where it stops under them", async () => {
+        await runScenario({
+            name: "a canvas on the roof over a zone",
+            rooms: [EMPTY_HUB],
+            users: [userAtCenter("hub")],
+            assertions: () => {
+                const room = getRoom("hub");
+                const onRoof = new ObjectTransform(voxelMiddle(INSIDE.row, INSIDE.col, MAX_ROOM_Y), {x: 0, y: 1, z: 0},
+                    {...UNIT_VEC3});
+                const isRefused = () => RestrictedZoneUtil.blocksObjectEdit(MEMBER, room, canvasTypeIndex, onRoof);
+                drawZone(room, ZONE);
+                expect(isRefused()).toBe(true);
+                drawZone(room, {...ZONE, collisionLayerMax: COLLISION_LAYER_MAX - 1});
+                expect(isRefused()).toBe(false);
+            },
+        });
+    });
 
     it("is drawn by a hub's admin as a volume kept for a user, which tells the room and leaves it to be saved", async () => {
         await runScenario({

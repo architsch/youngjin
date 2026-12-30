@@ -67,19 +67,17 @@ function setBlock(grid: VoxelGrid, row: number, col: number, layer: number): voi
     grid.voxels[row * NUM_VOXEL_COLS + col].blockLayerMask |= (1 << layer);
 }
 
-// The oracle: a cell layer is solid if it holds a block, lies beyond the layers or lies outside the grid.
+// The oracle: a cell layer is solid if it holds a block, lies under the layers or lies outside the grid. Over the
+// layers is open air.
 function isSolid(grid: VoxelGrid, row: number, col: number, layer: number): boolean
 {
-    if (row < 0 || row >= NUM_VOXEL_ROWS || col < 0 || col >= NUM_VOXEL_COLS ||
-        layer < COLLISION_LAYER_MIN || layer > COLLISION_LAYER_MAX)
-    {
+    if (row < 0 || row >= NUM_VOXEL_ROWS || col < 0 || col >= NUM_VOXEL_COLS || layer < COLLISION_LAYER_MIN)
         return true;
-    }
-    return (grid.voxels[row * NUM_VOXEL_COLS + col].blockLayerMask & (1 << layer)) != 0;
+    return layer <= COLLISION_LAYER_MAX && (grid.voxels[row * NUM_VOXEL_COLS + col].blockLayerMask & (1 << layer)) != 0;
 }
 
 describe("what counts as a block", () => {
-    it("is a cell layer's own bit, with solid rock beyond the layers and outside the grid", () => {
+    it("is a cell layer's own bit, with solid rock under the layers and outside the grid", () => {
         const grid = randomGrid(1);
         let numBlocks = 0;
         for (const row of [-1, ...SAMPLED_ROWS, NUM_VOXEL_ROWS])

@@ -308,7 +308,7 @@ async function draw(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: T
     try
     {
         renderer.setRenderTarget(target);
-        LightBlockMapMaterialUtil.drawWithoutLamps(() => renderer.render(scene, camera));
+        LightBlockMapMaterialUtil.drawWithoutRoomLight(() => renderer.render(scene, camera));
         renderer.readRenderTargetPixels(target, 0, 0, width, height, pixels);
     }
     finally

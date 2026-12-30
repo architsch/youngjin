@@ -65,6 +65,7 @@ import PetSurroundings from "../../../src/shared/object/types/petSurroundings";
 import RemoveObjectSignal from "../../../src/shared/object/types/removeObjectSignal";
 import ResurrectPetSignal from "../../../src/shared/object/types/resurrectPetSignal";
 import SetObjectMetadataSignal from "../../../src/shared/object/types/setObjectMetadataSignal";
+import SetObjectTransformSignal from "../../../src/shared/object/types/setObjectTransformSignal";
 import SetObjectPathSignal, { PATH_SPEED_STEP } from "../../../src/shared/object/types/setObjectPathSignal";
 import { SpeakerActivity, SpeakerActivityEnumMap } from "../../../src/shared/object/types/speakerActivity";
 import AdminPrefsUtil from "../../../src/shared/object/util/adminPrefsUtil";
@@ -109,10 +110,10 @@ import { PET_CLIMB_LAYERS,
 import PhysicsManager from "../../../src/shared/physics/physicsManager";
 import Vec3 from "../../../src/shared/math/types/vec3";
 import Room from "../../../src/shared/room/types/room";
-import { COLLISION_LAYER_HEIGHT, HOUR_IN_MS, INSTANCED_TIN_MATERIAL_ID, MAX_NPC_DROP_LAYERS, NUM_VOXEL_COLS,
-    NUM_VOXEL_ROWS, PET_MESSAGE_MAX_LENGTH, PET_BATTERY_PRICE_DOLLARS, PET_PRICE_DOLLARS, PET_SALE_PRICE_DOLLARS,
-    PET_WRENCH_PRICE_DOLLARS, PLAYER_MESSAGE_EXPIRATION_MS, ROOM_ALMOST_FULL_MARGIN, SIGNAL_BATCH_SEND_INTERVAL,
-    SITE_URL, STOREY_FLOOR_COLLISION_LAYER, UNIT_VEC3,
+import { COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, HOUR_IN_MS, INSTANCED_TIN_MATERIAL_ID, MAX_NPC_DROP_LAYERS,
+    MAX_ROOM_Y, NUM_VOXEL_COLS, NUM_VOXEL_ROWS, PET_MESSAGE_MAX_LENGTH, PET_BATTERY_PRICE_DOLLARS, PET_PRICE_DOLLARS,
+    PET_SALE_PRICE_DOLLARS, PET_WRENCH_PRICE_DOLLARS, PLAYER_MESSAGE_EXPIRATION_MS, ROOM_ALMOST_FULL_MARGIN,
+    SIGNAL_BATCH_SEND_INTERVAL, SITE_URL, STOREY_FLOOR_COLLISION_LAYER, UNIT_VEC3,
     VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
 import User from "../../../src/shared/user/types/user";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
@@ -1417,8 +1418,8 @@ describe("owning a pet", () => {
         // A pet that follows its user has no health of its own to keep, and an id as a record takes.
         expect(add(user, petSignal(user.user, "petAAAA1", identity("Rex", {}, 1)))).toBe(false);
         expect(add(user, petSignal(user.user, "not-a-pet-id"))).toBe(false);
-        // In mid-air, or inside a block.
-        expect(add(user, petSignal(user.user, "petAAAA1", identity(), {x: PET_FLOOR.x, y: 30, z: PET_FLOOR.z}))).toBe(false);
+        // Past the room's side.
+        expect(add(user, petSignal(user.user, "petAAAA1", identity(), {...PET_FLOOR, x: -1}))).toBe(false);
         expect(dollarsOf(user)).toBe(100 * PET_PRICE_DOLLARS);
 
         // In rows of eight, well apart.
@@ -1546,6 +1547,40 @@ describe("owning a pet", () => {
         expect(scraps).toHaveLength(1);
         expect(remove(user, scraps[0].objectId)).toBe(true);
         expect(dollarsOf(user)).toBe(0);
+    });
+
+    it.skipIf(!PET_RECORDS_KEEP_NATURES)("leaves scrap on the room's roof too, which anyone may move there", async () => {
+        const user = await join("someone", OWNER_SPOT, {}, PET_PRICE_DOLLARS);
+        const stranger = await join("a-stranger", STRANGER_SPOT);
+        expect(add(user, petSignal(user.user, "petAAAA1"))).toBe(true);
+        const pet = getRoom().objectById["petAAAA1"], roof = {...PET_FLOOR, y: MAX_ROOM_Y};
+        Object.assign(pet.transform.pos, PetBodyUtil.getStandingPos(roof));
+        PhysicsManager.setObjectTransform(HUB_ID, "petAAAA1", pet.transform, true);
+        expect(report(user, {petAAAA1: {...PetNeedsUtil.getFresh(), health: 0}})).toBe(true);
+        const scrap = getObjects(SCRAP_TYPE_INDEX)[0];
+        expect(scrap.transform.pos).toEqual(roof);
+
+        const further = {...roof, x: roof.x + 2};
+        ServerObjectManager.onSetObjectTransformSignalReceived(stranger.socketUserContext, new SetObjectTransformSignal(HUB_ID,
+            scrap.objectId, new ObjectTransform({...further}, scrap.transform.dir, scrap.transform.scale), true));
+        expect(getRoom().objectById[scrap.objectId].transform.pos).toEqual(further);
+    });
+
+    // The roof is otherwise nearer to it than the floor below.
+    it.skipIf(!PET_RECORDS_KEEP_NATURES || PET_WALKER.climbLayers >= PET_WALKER.bodyLayers)("leaves scrap indoors when it "
+        + "dies there, on a beam too narrow for it under the ceiling", async () => {
+        const user = await join("someone", OWNER_SPOT, {}, PET_PRICE_DOLLARS);
+        expect(add(user, petSignal(user.user, "petAAAA1"))).toBe(true);
+        const pet = getRoom().objectById["petAAAA1"], beam = COLLISION_LAYER_MAX - PET_WALKER.bodyLayers - 1;
+        for (const voxel of getRoom().voxelGrid.voxels)
+        {
+            if (voxel.row == VoxelQueryUtil.getVoxelRowFromWorldZ(PET_FLOOR.z))
+                voxel.blockLayerMask |= 1 << beam;
+        }
+        Object.assign(pet.transform.pos, PetBodyUtil.getStandingPos({...PET_FLOOR, y: (beam + 1) * COLLISION_LAYER_HEIGHT}));
+        PhysicsManager.setObjectTransform(HUB_ID, "petAAAA1", pet.transform, true);
+        expect(report(user, {petAAAA1: {...PetNeedsUtil.getFresh(), health: 0}})).toBe(true);
+        expect(getObjects(SCRAP_TYPE_INDEX)[0].transform.pos.y).toBeLessThan(MAX_ROOM_Y);
     });
 
     const MAX_SCRAPS = ObjectCategoryConfigMap.getMaxCountPerRoom(PetScrapObjectTypeConfig.category);

@@ -420,6 +420,18 @@ describe("the audio manager", () => {
         expect(context.sources[1].playbackRate.value).toBe(1.1);
     });
 
+    it("plays an alarm while the page is hidden, where nothing else sounds", async () => {
+        const {AudioManager} = await importAudioManager(TEST_MAP);
+        AudioManager.load(ASSETS_URL, true);
+        page.input("pointerdown");
+        await settle();
+        page.setVisibility("hidden");
+        AudioManager.play("ui/blip" as never);
+        AudioManager.playAlarm("ui/blip" as never);
+        expect(FakeAudioContext.instances.map(({state, sources}) => [state, sources.length]))
+            .toEqual([["suspended", 0], ["running", 1]]);
+    });
+
     it("hears a positioned sound from where the camera is, as it starts and on every frame, walls and all", async () => {
         const {AudioManager, context} = await readyAudioManager();
         const cameraAt = new THREE.Vector3(10, 2, 10);

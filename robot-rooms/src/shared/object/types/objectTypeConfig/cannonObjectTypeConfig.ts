@@ -125,6 +125,7 @@ const CannonObjectTypeConfig =
                         CannonCompositionUtil.pose(parts, obj.transform.dir, shown, state.ballsLeft);
                 },
             },
+            orbitOccluder: {}, // Part of the face it stands on, as far as the orbit camera is concerned.
             // Only while it is switched off, and no scrap.
             particleEmitter: {
                 baseline: {effect: "cannonSleep", upright: true, faceOffset: SLEEP_EFFECT_HEIGHT},

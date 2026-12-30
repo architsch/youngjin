@@ -51,6 +51,10 @@ export const GUEST_MAX_AGE_BY_TIER_PHASE = [
     20 * DAY_IN_MS, // max age of a "dedicated" guest (20 days)
 ];
 
+// Where the VPS keeps DB-IP's City Lite (see IpRegionUtil), outside the workspace each deploy empties. Written there by
+// update-ip-regions.yml, which names the same path, as maintenance.js does.
+export const IP_REGION_FILE_PATH = "/var/lib/robot-rooms/dbip-city-lite.mmdb";
+
 // Networking
 
 export const URL_STATIC = SITE_URL;

@@ -15,7 +15,7 @@ import { RoomType } from "../types/roomType";
 import RoomVolume from "../types/roomVolume";
 import ProceduralRoomAreaUtil from "./proceduralRoomAreaUtil";
 import ProceduralRoomLayoutUtil from "./proceduralRoomLayoutUtil";
-import RoomGenerationUtil from "./roomGenerationUtil";
+import ProceduralRoomPrefsUtil from "./proceduralRoomPrefsUtil";
 import RoomPrefsUtil from "./roomPrefsUtil";
 import RoomVolumeUtil from "./roomVolumeUtil";
 
@@ -28,16 +28,18 @@ const BALCONY_DEPTH = 2;
 const MIN_OPENING_SPAN = 2;
 const NUM_STAIRCASES = 2;
 const CENTERPIECE_SPAN = 4;
+const NUM_WINDOWS = 2;
+const MAX_WINDOW_SPAN = 6;
+const NUM_SKYLIGHTS = 8;
+const MIN_SKYLIGHT_SPAN = 3;
+const MAX_SKYLIGHT_SPAN = 7;
 const BLOCK_STACK_CHANCE = 0.2;
 const MAX_BLOCK_STACK_HEIGHT = 3;
-// How many steps over any new room's its ambient light is (see RoomGenerationUtil): most of a room this wide is far
-// from the lamp each person carries.
-const AMBIENT_EXTRA_STEPS = 27;
 
 // Rooms made at random from a seed (see @docs/geometry/room_generation.md): an open plaza with a centrepiece, and
 // balconies and rooms round it (see ProceduralRoomLayoutUtil), block work and, where asked for, objects of every type
 // a room can be made with (see ProceduralRoomObjectMap). It decides every room-level parameter, as RoomGenerationUtil
-// does.
+// does, but at random (see ProceduralRoomPrefsUtil).
 const ProceduralRoomUtil =
 {
     getDefaultParams: (seed: number): ProceduralRoomParams =>
@@ -45,8 +47,9 @@ const ProceduralRoomUtil =
         return {seed, texturePackPaths: RoomPaletteMap.getTexturePackPaths(), minRoomDepth: MIN_ROOM_DEPTH,
             maxRoomDepth: MAX_ROOM_DEPTH, minRoomSpan: MIN_ROOM_SPAN, maxRoomSpan: MAX_ROOM_SPAN,
             balconyDepth: BALCONY_DEPTH, minOpeningSpan: MIN_OPENING_SPAN, numStaircases: NUM_STAIRCASES,
-            centerpieceSpan: CENTERPIECE_SPAN, blockStackChance: BLOCK_STACK_CHANCE,
-            maxBlockStackHeight: MAX_BLOCK_STACK_HEIGHT, furnished: true};
+            centerpieceSpan: CENTERPIECE_SPAN, numWindows: NUM_WINDOWS, maxWindowSpan: MAX_WINDOW_SPAN,
+            numSkylights: NUM_SKYLIGHTS, minSkylightSpan: MIN_SKYLIGHT_SPAN, maxSkylightSpan: MAX_SKYLIGHT_SPAN,
+            blockStackChance: BLOCK_STACK_CHANCE, maxBlockStackHeight: MAX_BLOCK_STACK_HEIGHT, furnished: true};
     },
     // Makes a room one, leaving its identity untouched. A furnished room is filled in a physics world of its own,
     // which adding an object goes by (see ObjectUpdateUtil), so it must be one no world is loaded for.
@@ -64,15 +67,13 @@ const ProceduralRoomUtil =
             DoorObjectTypeConfig.util.makeEntranceDoor(room.id, INITIAL_MULTI_PLAYER_ENTRANCE_POS)]);
         if (params.furnished)
             furnish(build);
+        room.prefs = RoomPrefsUtil.encode(ProceduralRoomPrefsUtil.draw(build));
     },
-    // A new room; the DB assigns its ID. Its atmosphere is any new room's but for a brighter ambient light, and what
-    // it is, is for whoever makes it to say (see RoomGenerationUtil).
+    // A new room; the DB assigns its ID. What it is, is for whoever makes it to say (see RoomGenerationUtil).
     generateRoom: (roomName: string, roomType: RoomType, params: ProceduralRoomParams,
         ownerUserID: string = "", ownerUserName: string = ""): Room =>
     {
-        const prefs = RoomGenerationUtil.getPrefs();
-        const room = new Room(undefined, roomName, roomType, ownerUserID, ownerUserName, "",
-            RoomPrefsUtil.encode({...prefs, ambientIntensityStep: prefs.ambientIntensityStep + AMBIENT_EXTRA_STEPS}),
+        const room = new Room(undefined, roomName, roomType, ownerUserID, ownerUserName, "", "" /*prefs*/,
             "" /*roomDesc*/, new VoxelGrid([], new VoxelQuadsRuntimeMemory()), new ObjectGroup([]));
         ProceduralRoomUtil.generateRoomContent(room, params);
         return room;
@@ -84,7 +85,7 @@ function carve(build: ProceduralRoomBuild): void
 {
     const {plan} = build;
     const voxels = build.room.voxelGrid.voxels;
-    for (const {volume, palette} of [...plan.openings, ...plan.areas])
+    for (const {volume, palette} of [...plan.openings, ...plan.areas, ...plan.windows, ...plan.skylights])
         RoomVolumeUtil.carveOutVolume(voxels, volume, palette);
     for (const {volume, palette} of [...plan.steps, ...((plan.basin != undefined) ? [plan.basin] : [])])
         RoomVolumeUtil.fillVolume(voxels, volume, palette);

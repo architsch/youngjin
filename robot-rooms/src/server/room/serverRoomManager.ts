@@ -9,6 +9,7 @@ import SocketRoomContext from "../sockets/types/socketRoomContext";
 import ServerUserManager from "../user/serverUserManager";
 import ArrivalLogUtil from "../user/util/arrivalLogUtil";
 import NewcomerLogUtil from "../user/util/newcomerLogUtil";
+import UserMonitorServerUtil from "../user/util/userMonitorServerUtil";
 import DBRoomUtil from "../db/util/dbRoomUtil";
 import DBUserUtil from "../db/util/dbUserUtil";
 import DBUserWriteQueueUtil from "../db/util/dbUserWriteQueueUtil";
@@ -197,6 +198,7 @@ const ServerRoomManager =
 
             void leavePreviousRoom(socketUserContext, prevRoomShouldExist, savePlayerMetadata, exitDoorId);
             socketUserContext.singlePlayerMode = roomID;
+            socketUserContext.roomEnteredAt = Date.now();
             ActivityLogUtil.noteEntered(socketUserContext, roomID);
             const mem = buildSinglePlayerRoomRuntimeMemory(roomID);
             socketUserContext.addPendingSignalToUser("roomChangedSignal",
@@ -254,7 +256,9 @@ const ServerRoomManager =
         );
         if (!joinedRoomRuntimeMemory)
             return {type: "error"};
+        socketUserContext.roomEnteredAt = Date.now();
         ActivityLogUtil.noteEntered(socketUserContext, roomID);
+        UserMonitorServerUtil.announceArrival(roomID, user.id);
 
         // Persist the last room (single-player rooms are re-entered via singlePlayerMode instead).
         DBUserUtil.setLastRoomID(user.id, roomID).catch(err =>
@@ -370,8 +374,8 @@ const ServerRoomManager =
 
         return true;
     },
-    // No browser in the room is told, only whoever answers for the room here (see ChatSceneWordsUtil): a list of rooms
-    // reads their descriptions anew.
+    // No browser is told but an admin's, by the user monitor (see UserMonitorServerUtil), only whoever answers for the room
+    // here (see ChatSceneWordsUtil): a list of rooms reads their descriptions anew.
     changeRoomDesc: async (room: Room, newRoomDesc: string): Promise<boolean> =>
     {
         const canonicalRoomDesc = RoomDescUtil.canonicalize(newRoomDesc);

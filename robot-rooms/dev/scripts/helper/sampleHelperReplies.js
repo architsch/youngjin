@@ -9,7 +9,7 @@
 //
 //   node dev/scripts/helper/sampleHelperReplies.js [--personality=jester] [--line="how do I build?"]... [--untold]
 //       [--do] [--memory] [--guest] [--post] [--climbs] [--npcDesc="The librarian"] [--in=hub] [--desc="A maze"]
-//       [--hubDoor=far] [--mazeDesc="A maze"] [--secondFloor] [--raised] [--home] [--general="Likes trains"]...
+//       [--hubDoor=far] [--mazeDesc="A maze"] [--secondFloor] [--roof] [--raised] [--home] [--general="Likes trains"]...
 //       [--own="Was rude to me"]... [--said="I lost my hat"]... [--said="Bob|nice hat"]... [--heard="Bob|thanks!"]...
 //       [--did=built]... [--its=told]... [--its="Bob|Hello, Bob!"]... [--facing=Bob] [--prop=2/241]... [--told] [--raw]
 //
@@ -23,9 +23,9 @@
 // default, by the words that mark it as that kind alone), and --hubDoor where the room's door to the Main Hub is: near
 // (within its reach; by default, but in the Main Hub), far or none. The Main Hub has a door to a maze, which nobody has
 // described unless --mazeDesc does, and on the second floor, where --secondFloor has the talk take place, one to a guest
-// room and one to an apartment room. Ann is on the other floor, or with --raised a little higher up on the helper's
-// own. An apartment room has a home for rent and one someone else rents; --home speaks as
-// someone who rents one already (given twice, two). Each --general and --own is a line remembered of the visitor
+// room and one to an apartment room. --roof has the talk take place up on the room's roof, with nearly all else on the
+// floors below. Ann is on the other floor, or with --raised a little higher up on the helper's own. An apartment room
+// has a home for rent and one someone else rents; --home speaks as someone who rents one already (given twice, two). Each --general and --own is a line remembered of the visitor
 // beforehand, by every helper or by this one, and each --said one they said a little before the talk, to a pet, or to the player named before a "|"
 // (see RecentHistoryUtil); each --heard is one that player said to them, face to face, and each --did a thing they did
 // in the game meanwhile (see noteDid in lib/chatSample.js: built, built:elsewhere, look, got, charged:Dot, repaired,
@@ -106,9 +106,10 @@ export { default as NpcObjectTypeConfig } from "./src/shared/object/types/object
     const climbs = args.includes("--climbs");
     const roomDesc = roomDescOf(m, args, room);
     const onSecondFloor = args.includes("--secondFloor");
+    const onRoof = args.includes("--roof");
     const entries = makeScene(m, {room, hubDoor: hubDoorOf(args, room), stays: keepsPost, climbs,
-        mazeDesc: mazeDescOf(args), onSecondFloor, hasHome: homeRents.length > 0, raised: args.includes("--raised"),
-        props: propsOf(m, args)});
+        mazeDesc: mazeDescOf(args), onSecondFloor, onRoof, hasHome: homeRents.length > 0,
+        raised: args.includes("--raised"), props: propsOf(m, args)});
     // A made-up NPC an admin put there, as its metadata would have it.
     const composer = m.NpcObjectTypeConfig.components.spawnedByAny.instancedMeshComposer;
     const look = m.CompositionMetadataUtil.encode(composer.codecType, composer.codecVersion,
@@ -142,7 +143,7 @@ export { default as NpcObjectTypeConfig } from "./src/shared/object/types/object
                 const memory = await m.ChatMemoryUtil.open(VISITOR_ID, helper.key, now, true);
                 const {said, faced} = hearLine(m, args, VISITOR_ID, {key: helper.key, name: helper.name, isPet: false}, room,
                     line, now);
-                const about = m.ChatSceneWordsUtil.compose(memory.text, said, {room, roomDesc, onSecondFloor,
+                const about = m.ChatSceneWordsUtil.compose(memory.text, said, {room, roomDesc, onSecondFloor, onRoof,
                     around: entries.map(entry => entry.subject), keepsPost, climbs, staysInRoom: true,
                     goesWithAnother: false, asker: askerIn(m, VISITOR_ID, room)}, doing);
                 const reply = await m.HelperChatUtil.reply(helper, `${VISITOR_ID}-${personality}-${day}`,

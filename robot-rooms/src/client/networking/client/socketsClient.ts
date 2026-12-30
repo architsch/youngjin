@@ -41,6 +41,7 @@ import UserInputSignal from "../../../shared/user/types/userInputSignal";
 import FrameRateReportSignal from "../../../shared/user/types/frameRateReportSignal";
 import UserViewSignal from "../../../shared/user/types/userViewSignal";
 import SetCookieSignal from "../../../shared/user/types/setCookieSignal";
+import UserMonitorSignal from "../../../shared/user/types/userMonitorSignal";
 import TutorialStepSignal from "../../../shared/singlePlayer/types/tutorialStepSignal";
 import HoldObjectSignal from "../../../shared/object/types/holdObjectSignal";
 import RoomTexturePackChangedSignal from "../../../shared/room/types/roomTexturePackChangedSignal";
@@ -58,6 +59,7 @@ import { HEALTH_ROUTE_PATH } from "../../../shared/system/sharedConstants";
 import { SOCKET_RECONNECTION_DELAY_MAX_MS, SOCKET_RECONNECTION_DELAY_MS } from "../../system/clientConstants";
 import PageLeaveUtil from "../../system/util/pageLeaveUtil";
 import ServerClockUtil from "../../system/util/serverClockUtil";
+import UserMonitorUtil from "../../system/util/userMonitorUtil";
 import VersionSyncUtil from "../../system/util/versionSyncUtil";
 import RoomEditorUtil from "../../singlePlayer/util/roomEditorUtil";
 
@@ -133,6 +135,8 @@ const incomingSignalHandlers: {[signalType: string]: (data: EncodableData) => vo
     {
         document.cookie = (data as SetCookieSignal).cookie;
     },
+    "userMonitorSignal": (data: EncodableData) =>
+        UserMonitorUtil.onUserMonitorSignalReceived(data as UserMonitorSignal),
 }
 
 const lastSignalSentTimes: {[signalType: string]: number} = {};

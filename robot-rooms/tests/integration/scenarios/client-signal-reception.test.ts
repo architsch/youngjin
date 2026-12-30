@@ -33,6 +33,7 @@ import { InventoryItemTypeEnumMap } from "../../../src/shared/inventory/types/in
 import LoginRewardSignal from "../../../src/shared/inventory/types/loginRewardSignal";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
 import { LOGIN_REWARD_DOLLARS, NUM_VOXEL_COLS, STOREY_FLOOR_COLLISION_LAYER } from "../../../src/shared/system/sharedConstants";
+import InstancedMeshGraphics from "../../../src/client/object/components/instancedMeshGraphics";
 import PlayerController from "../../../src/client/object/components/playerController";
 import ObjectPoseUtil from "../../../src/client/object/util/objectPoseUtil";
 import SpawnHotspotUtil from "../../../src/server/room/util/spawnHotspotUtil";
@@ -112,6 +113,52 @@ describe("an object added just as the room was sent", () => {
         await ClientObjectManager.onAddObjectSignalReceived(new AddObjectSignal(ROOM_ID, user.id, user.userName,
             NPC_TYPE_INDEX, NPC_ID, transformTo(HOME), {}));
         expect(add).not.toHaveBeenCalled();
+    });
+});
+
+describe("an object that goes while it is still spawning, in a browser", () => {
+    it("keeps none of the instances it is drawn with", async () => {
+        // The first of its kind on the page, whose meshes are still loading.
+        let loaded = () => {};
+        const loading = new Promise<void>(resolve => { loaded = resolve; });
+        vi.spyOn(InstancedMeshGraphics, "loadInstancedMesh").mockReturnValue(loading);
+        const rented: number[] = [];
+        const returned: number[] = [];
+        const graphics = InstancedMeshGraphics.prototype;
+        vi.spyOn(graphics, "rentInstanceFromPool").mockImplementation(() => rented.push(rented.length) - 1);
+        vi.spyOn(graphics, "returnInstanceToPool").mockImplementation((_meshId, instanceId) => { returned.push(instanceId); });
+        vi.spyOn(graphics, "updateInstanceTransform").mockImplementation(() => {});
+
+        const doings = ["removed", "left-behind"].map(objectId => ClientObjectManager.onAddObjectSignalReceived(
+            new AddObjectSignal(ROOM_ID, user.id, user.userName, ObjectTypeConfigMap.getIndexByType("Mirror"), objectId,
+                transformTo(HOME), {})));
+        await new Promise(resolve => setImmediate(resolve));
+        expect(Object.keys(room.objectById)).toEqual(expect.arrayContaining(["removed", "left-behind"]));
+        doings.push(ClientObjectManager.onRemoveObjectSignalReceived(new RemoveObjectSignal(ROOM_ID, "removed")));
+        await new Promise(resolve => setImmediate(resolve));
+        doings.push(ClientObjectManager.unload());
+        loaded();
+        await Promise.all(doings);
+
+        expect(Object.keys(room.objectById)).not.toEqual(expect.arrayContaining(["left-behind"]));
+        expect(returned.sort()).toEqual(rented);
+    });
+});
+
+describe("someone reloading their page, in a browser", () => {
+    it("is found by their new player, though the old one goes only once it has come in", async () => {
+        const [last, next] = ["last", "next"].map(objectId => ({
+            params: new AddObjectSignal(ROOM_ID, "visitor", "Visitor", ObjectTypeConfigMap.getIndexByType("Player"),
+                objectId, transformTo(HOME), {}),
+            components: {}, onSpawn: async () => {}, onDespawn: async () => {},
+        }) as unknown as GameObject);
+        await ClientObjectManager.addObject(last, false);
+        await ClientObjectManager.addObject(next, false);
+        await ClientObjectManager.removeObject("last", false);
+        expect(ClientObjectManager.getPlayerOfUser("visitor")).toBe(next);
+
+        await ClientObjectManager.removeObject("next", false);
+        expect(ClientObjectManager.getPlayerOfUser("visitor")).toBeUndefined();
     });
 });
 

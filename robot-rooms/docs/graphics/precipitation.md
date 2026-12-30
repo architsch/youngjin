@@ -8,7 +8,7 @@ Reference: @src/client/graphics/precipitation/precipitationSystem.ts , @src/clie
 - Part of the room's atmosphere in `RoomPrefs` (see [lighting.md](lighting.md#atmosphere-settings-roomprefs)): what falls (`PrecipitationType`: nothing, rain or snow), its color, and steps for size, density, fall speed, wind speed, wind direction and turbulence.
 - Rain and snow read the same steps on scales of their own (`RoomPrefsUtil`), so one set of steps is an ordinary rain or an ordinary snow.
 - The customize-room panel's Rain/Snow section shows the type alone while nothing falls.
-- **What generated rooms come with**: nothing falling, whether from `RoomGenerationUtil`, `ProceduralRoomUtil` or a shipped room file. Weather is a judgement about one room, and shows only where its ceiling or a wall has been opened.
+- **What generated rooms come with**: nothing falling, whether from `RoomGenerationUtil` or a shipped room file. Weather is a judgement about one room, and shows only where its ceiling or a wall has been opened. A procedural room always has some, and holes in its ceiling, to try it in.
 
 ## One point a drop, stateless on the GPU
 - All of it is one `THREE.Points`, so one draw call. The vertex stage works out from the clock alone where each point is, so the CPU writes nothing per drop.

@@ -32,6 +32,7 @@ const LIMITS = {
     restarts: 5,              // pm2 restart count since the process was started
     authFailures: 20,         // failed SSH logins in 24h; the inbound rules should leave no more than typos
     memPercent: 85,
+    ipRegionsAgeDays: 40,     // a new edition is fetched every month
 };
 
 const MARKER = "@@__SECTION__@@";
@@ -90,6 +91,8 @@ function auditCommands(refresh)
         ["nginxconf", `for f in /etc/nginx/sites-available/default /etc/nginx/nginx.conf; do ` +
                       `if [ -f "$f" ]; then md5sum "$f" | cut -d' ' -f1; else echo MISSING; fi; done`],
         ["mem",       `free -m | awk '/^Mem:/ {print $2, $3}'`],
+        // IP_REGION_FILE_PATH in the server's constants.
+        ["ipregions", `stat -c '%Y %s' /var/lib/robot-rooms/dbip-city-lite.mmdb 2>/dev/null || echo MISSING`],
     ].filter(([, cmd]) => cmd);
 }
 
@@ -603,6 +606,15 @@ function buildFindings(state)
             "Check the pm2 memory ceilings and whether either app is climbing between audits.");
     }
 
+    if (state.ipRegions == null || state.ipRegions.ageDays > LIMITS.ipRegionsAgeDays)
+    {
+        add("warn", "services", state.ipRegions == null
+            ? "The database of where addresses are from is missing."
+            : `The database of where addresses are from is ${state.ipRegions.ageDays} days old.`,
+            "Without it no visit's country and city are kept with its user; an old one places more and more addresses wrongly. Nothing else depends on it, and the server logs nothing when it is missing.",
+            "Read the last run of update-ip-regions.yml (`gh run list --workflow=update-ip-regions.yml`), then run it again. It restarts nothing.");
+    }
+
     // ── Health ──
     for (const [app, result] of Object.entries(state.health))
     {
@@ -639,6 +651,7 @@ function audit(options)
     const nodePaths = sections.node.split("\n").slice(1).map((l) => l.trim()).filter(Boolean);
     const [memTotal, memUsed] = (sections.mem || "0 0").trim().split(/\s+/).map((n) => parseInt(n, 10) || 0);
     const pm2SavedEpoch = parseInt(sections.pm2saved, 10) || 0;
+    const [ipRegionsEpoch, ipRegionsBytes] = sections.ipregions.split(" ").map((n) => parseInt(n, 10) || 0);
 
     // Reclaimable space, itemised the same way `reclaim` acts on it.
     const detail = [];
@@ -692,6 +705,8 @@ function audit(options)
         },
         services: parseServices(sections.services),
         nginxConfig: parseNginxConfig(sections.nginxconf),
+        ipRegions: ipRegionsEpoch ? { ageDays: Math.floor((Date.now() / 1000 - ipRegionsEpoch) / 86400),
+            sizeMB: Math.round(ipRegionsBytes / 1048576) } : null,
         memory: {
             totalMB: memTotal,
             usedMB: memUsed,

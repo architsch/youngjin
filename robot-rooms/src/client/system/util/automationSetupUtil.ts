@@ -90,8 +90,6 @@ function standingHeight(collisionLayer: number): number
 // Whether a cell is clear a player's height up from this layer.
 function hasHeadroom(voxel: Voxel, collisionLayer: number): boolean
 {
-    if (collisionLayer < COLLISION_LAYER_MIN || collisionLayer + PLAYER_LAYER_COUNT - 1 > COLLISION_LAYER_MAX)
-        return false;
     for (let layer = collisionLayer; layer < collisionLayer + PLAYER_LAYER_COUNT; ++layer)
     {
         if (VoxelQueryUtil.isVoxelBlockPresent(voxel, layer))
@@ -107,11 +105,11 @@ function cellIsStandable(voxel: Voxel, collisionLayer: number): boolean
         (collisionLayer == COLLISION_LAYER_MIN || VoxelQueryUtil.isVoxelBlockPresent(voxel, collisionLayer - 1));
 }
 
-// Standable layers in a cell, lowest first (a cell can offer both storeys).
+// Standable layers in a cell, lowest first (a cell can offer both storeys, and the roof over them).
 function standingLayersIn(voxel: Voxel): number[]
 {
     const layers: number[] = [];
-    for (let layer = COLLISION_LAYER_MIN; layer <= COLLISION_LAYER_MAX; ++layer)
+    for (let layer = COLLISION_LAYER_MIN; layer <= COLLISION_LAYER_MAX + 1; ++layer)
     {
         if (cellIsStandable(voxel, layer))
             layers.push(layer);
@@ -376,7 +374,7 @@ const AutomationSetupUtil =
             pose: () => describePose(),
 
             // Standable spots, nearest first, read from the room grid. The same cell can appear on
-            // both storeys; collisionLayer distinguishes them.
+            // both storeys; collisionLayer distinguishes them. The roof's are listed only when asked for by it.
             standingSpots: (options?: {near?: {x: number, z: number}, collisionLayer?: number,
                 limit?: number}) =>
             {
@@ -393,7 +391,8 @@ const AutomationSetupUtil =
                         const z = VoxelQueryUtil.getWorldZAtVoxelRowCenter(row);
                         for (const layer of standingLayersAt(room.voxelGrid.voxels, x, z))
                         {
-                            if (options?.collisionLayer != undefined && layer != options.collisionLayer)
+                            if (options?.collisionLayer == undefined ? layer > COLLISION_LAYER_MAX
+                                : layer != options.collisionLayer)
                                 continue;
                             spots.push({
                                 x, z, row, col,

@@ -54,9 +54,9 @@ const RoomPreviewObjectUtil =
 {
     // Adds the objects to the levels they are on: their composed parts, in the materials the game draws them in,
     // their pictures and mirrors' glass, but no lettering, which would be too small to read. Only what is on a face
-    // turned toward the camera, as anything else would hang in the air with its back to it. loadImage gives an image's texture,
-    // the same one each time, or nothing for one that can't be had. Returns the materials made here, which are the
-    // caller's to dispose of.
+    // turned toward the camera, as anything else would hang in the air with its back to it, and of a block that is drawn, so
+    // nothing of the roof. loadImage gives an image's texture, the same one each time, or nothing for one that can't be had.
+    // Returns the materials made here, which are the caller's to dispose of.
     addObjects: async (objectGroup: ObjectGroup, levels: RoomPreviewLevel[],
         loadImage: (image: ImageMetadata) => Promise<THREE.Texture | undefined>): Promise<THREE.Material[]> =>
     {
@@ -80,6 +80,8 @@ const RoomPreviewObjectUtil =
             if (Vector3DUtil.dot(normal, ROOM_PREVIEW_VIEW_DIR) <= 0)
                 continue;
             const levelIndex = getLevelIndex(obj, normal, levels);
+            if (levelIndex < 0)
+                continue;
             const level = levels[levelIndex];
 
             // Posed as the game poses it (see GameObject), within its level.
@@ -157,13 +159,12 @@ const RoomPreviewObjectUtil =
     },
 }
 
-// The level holding the block an object is on.
+// The level holding the block an object is on; -1 for a block of the ceiling, which none holds.
 function getLevelIndex(obj: AddObjectSignal, normal: Vec3, levels: RoomPreviewLevel[]): number
 {
     const supportLayer = VoxelQueryUtil.getVoxelCollisionLayerFromWorldY(
         obj.transform.pos.y - 0.5 * COLLISION_LAYER_HEIGHT * normal.y);
-    const levelIndex = levels.findIndex(level => supportLayer >= level.layerMin && supportLayer <= level.layerMax);
-    return (levelIndex >= 0) ? levelIndex : levels.length - 1;
+    return levels.findIndex(level => supportLayer >= level.layerMin && supportLayer <= level.layerMax);
 }
 
 // One instanced mesh of the parts sharing a geometry and a material, as the composer would rent them (see

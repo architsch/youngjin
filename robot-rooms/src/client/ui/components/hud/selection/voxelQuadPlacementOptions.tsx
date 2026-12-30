@@ -25,6 +25,7 @@ import PriceTag from "../../basic/priceTag";
 import { FeatureFlag } from "../../../../../shared/system/types/featureFlag";
 import ClosablePanelUtil from "../../../util/closablePanelUtil";
 import RoomValidationUtil from "../../../../../shared/room/util/roomValidationUtil";
+import VoxelQueryUtil from "../../../../../shared/voxel/util/voxelQueryUtil";
 import LampObjectTypeConfig from "../../../../../shared/object/types/objectTypeConfig/lampObjectTypeConfig";
 import LabelObjectTypeConfig from "../../../../../shared/object/types/objectTypeConfig/labelObjectTypeConfig";
 import MirrorObjectTypeConfig from "../../../../../shared/object/types/objectTypeConfig/mirrorObjectTypeConfig";
@@ -246,6 +247,10 @@ export default function VoxelQuadPlacementOptions(props: {selection: VoxelQuadSe
         }
     };
 
+    // The room's roof takes objects as any floor does, but no block, volume or texture (see
+    // VoxelQueryUtil.isRoofVoxelQuad).
+    const isRoof = VoxelQueryUtil.isRoofVoxelQuad(props.selection.quadIndex);
+
     // Full width, so the rows can scroll horizontally instead of growing. With every add button in the row, it is
     // deeper beneath its buttons where one of them has a price to show there.
     const rowHoldsPrices = !ADD_BUTTONS_IN_SUBMENUS && (offersCannon || offersPets);
@@ -254,16 +259,16 @@ export default function VoxelQuadPlacementOptions(props: {selection: VoxelQuadSe
             <IconButton id="removeVoxelBlockButton" icon={<TrashIcon/>} size="sm" color="red" shortcutKey="Delete"
                 disabled={!VoxelEditUtil.canRemoveVoxelBlock(props.selection)}
                 onClick={() => VoxelEditUtil.tryRemoveVoxelBlock(props.selection)}/>
-            <IconButton id="addVoxelBlockButton" icon={<AddBlockIcon/>} size="sm"
+            {!isRoof && <IconButton id="addVoxelBlockButton" icon={<AddBlockIcon/>} size="sm"
                 disabled={!VoxelEditUtil.canAddVoxelBlock(props.selection)}
-                onClick={() => VoxelEditUtil.tryAddVoxelBlock(props.selection)}/>
+                onClick={() => VoxelEditUtil.tryAddVoxelBlock(props.selection)}/>}
             {ADD_BUTTONS_IN_SUBMENUS && menuButton("decoration", "Decor")}
             {ADD_BUTTONS_IN_SUBMENUS && menuButton("machine", "Toy")}
             {ADD_BUTTONS_IN_SUBMENUS && menuButton("companion", "Robot")}
             {ADD_BUTTONS_IN_SUBMENUS && menuButton("housing", "Housing")}
             {!ADD_BUTTONS_IN_SUBMENUS && [...addButtons.decoration, ...addButtons.machine, ...addButtons.companion,
                 ...addButtons.housing]}
-            {managesVolumes && <IconButton id="addVolumeButton" icon={<AddVolumeIcon/>} size="sm"
+            {managesVolumes && !isRoof && <IconButton id="addVolumeButton" icon={<AddVolumeIcon/>} size="sm"
                 disabled={isDisabled(volumeTypeIndex)} onClick={() => addUnlessMaxCount(volumeTypeIndex,
                     () => ObjectPlacementUtil.tryAddVolume(props.selection))}/>}
         </SelectionToolRow>}
@@ -321,7 +326,7 @@ export default function VoxelQuadPlacementOptions(props: {selection: VoxelQuadSe
             onChoose={compositionIndex => add(() => ObjectPlacementUtil.tryAddZoneRent(props.selection, compositionIndex))}
             onClose={close}
         />}
-        {choosing == null && props.children}
+        {choosing == null && !isRoof && props.children}
     </div>;
 }
 

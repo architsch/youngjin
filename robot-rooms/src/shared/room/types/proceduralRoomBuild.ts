@@ -16,7 +16,8 @@ export default class ProceduralRoomBuild
     readonly room: Room;
     readonly params: ProceduralRoomParams;
     readonly rand: RandomNumberGenerator;
-    readonly plan: ProceduralRoomPlan = {areas: [], rooms: [], openings: [], steps: [], column: [], reserved: []};
+    readonly plan: ProceduralRoomPlan = {areas: [], rooms: [], openings: [], windows: [], steps: [], column: [],
+        skylights: [], reserved: []};
 
     private readonly palettes: RoomPalette[];
     private numPalettesGiven = 0;

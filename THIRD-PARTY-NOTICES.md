@@ -80,6 +80,16 @@ requires no credit; the attribution below is given because it is deserved.
 Each folder's `README.md` records the terms as its source states them, and how
 each file was cut from the recording.
 
+### IP geolocation data — DB-IP
+
+The server tells which country and city a visit comes from by
+[IP to City Lite](https://db-ip.com/db/download/ip-to-city-lite) by
+[DB-IP](https://db-ip.com), used unmodified under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It is neither in this
+repository nor shipped to players: a workflow fetches each month's edition to the
+server. The license requires credit, which the game gives, with a link, wherever it
+shows what the data says (a user's details, which admins read).
+
 ### Pictures from third parties
 
 The pictures listed below, under `public/app/assets/pictures/` (with their

@@ -60,6 +60,7 @@ function currentUser(overrides: Partial<DBUser> = {}): DBRow
         singlePlayerMode: "",
         lastRoomID: "",
         lastLoginAt: 1_000,
+        lastRegion: {country: "", city: ""},
         createdAt: 1_000,
         loginCount: 1,
         ownedRoomID: "",
@@ -344,6 +345,14 @@ describe.skipIf(!emulatorAvailable)("DB query layer (Firestore emulator)", () =>
 
             expect((await EmulatorDB.readStored(COLLECTION_USERS, "u1"))?.loginCount).toBe(4);
             expect(DBUserUtil.getLoginCount((await DBUserUtil.lookUpUserById("u1")).data[0])).toBe(4);
+        });
+
+        it("keeps where the last visit came from, past one from nowhere known", async () => {
+            const region = {country: "South Korea", city: "Seoul"};
+            await EmulatorDB.seed(COLLECTION_USERS, { u1: currentUser() });
+            await DBUserUtil.updateLastLogin("u1", Date.now(), region);
+            await DBUserUtil.updateLastLogin("u1", Date.now());
+            expect((await EmulatorDB.readStored(COLLECTION_USERS, "u1"))?.lastRegion).toEqual(region);
         });
 
         it("migrates an outdated row and applies the update in the same write", async () => {
@@ -696,6 +705,7 @@ describe.skipIf(!emulatorAvailable)("DB query layer (Firestore emulator)", () =>
             expect(row.singlePlayerMode).toBe(TUTORIAL_SINGLE_PLAYER_MODE); // v1 -> v2 derived it
             expect(row.tutorialStep).toBeUndefined();      // v1 -> v2 dropped it
             expect(row.ftue).toBe("");                     // v2 -> v3 added it
+            expect(row.lastRegion).toEqual({country: "", city: ""}); // v12 -> v13 added it
         });
 
         it("hands a migration step the document's own id, whichever query triggered it", async () => {

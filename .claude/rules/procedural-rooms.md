@@ -43,7 +43,8 @@ Paths here are from `robot-rooms/`, where the game's commands run too.
    removed goes, a new rule on where it may be or how many a room holds is met.
 3. **A new kind of block work** (a shape of block, a rule on textures) is the layout's: `ProceduralRoomLayoutUtil` and
    the utils beside it that plan the rooms and the stairs.
-4. **A new room-level parameter** is decided there as well (see [`room-generation.md`](room-generation.md)).
+4. **A new room-level parameter** is decided there as well (see [`room-generation.md`](room-generation.md)): a setting of
+   the room's atmosphere is drawn by `ProceduralRoomPrefsUtil`, within moderate bounds (see *Where the line falls*).
 5. **Everything is drawn from the build's random numbers** (`build.rand`), never from `Math.random`, and no shared
    table is reordered in place: the same seed gives the same room, which the test checks.
 6. **Check it**: `npx vitest run tests/integration/scenarios/procedural-room.test.ts`, with the other checks of the
@@ -62,10 +63,18 @@ Paths here are from `robot-rooms/`, where the game's commands run too.
   it, nothing as solid as a block stands on the plaza's floor but the flights of steps at its sides and the centrepiece
   in its middle (his wish too: a basin with a column in it, for the lamps that light the plaza), and the helpers and
   the room's pets are put there. A change to the layout, or to where a type goes, keeps that; the test checks the plaza.
-- **It is a room to try things in**, so, at his wish (2026-12-22), a type's function keeps it: **bright** everywhere
-  (plain, pale lamps but for a few, and a stronger ambient light than a room starts with: a lamp's upper strengths are
-  made to glare, and a room of them shows nothing), its **cannons switched off** until someone switches one on, and its
+- **It is a room to try things in**, so, at his wish (2026-12-22), a type's function keeps it: **bright**, by its
+  lamps (plain, pale ones but for a few: a lamp's upper strengths are made to glare, and a room of them shows nothing),
+  its **cannons switched off** until someone switches one on, and its
   pictures and props **thickest in the plaza**, where the pets are to react to them.
+- **Its settings are drawn too**, at his wish (2026-12-29: "to let me test out different CustomizeRoomPanel settings
+  quickly"), each "bounded within moderate ranges": random, but never "extreme enough to be visually too annoying and/or
+  disruptive of gameplay". The ambient light and the head light are not drawn: they stay "in their default values", a new
+  room's. It always rains or snows, plainly enough to be seen at once.
+- **It is open to the sky and the land round it**, at his wish of the same day: **parts of its ceiling are open** ("so as
+  to be able to easily see the rain/snow particles fall from the sky"), with nothing hanging in a hole, and a couple of
+  **windows** in its outer walls show the ground. **The strongest fan** stands on the second floor right under the middle
+  of a hole of at least 3 by 3 units, "to test out how far the player can fly above the ceiling".
 - **The plain room** every Hub and Regular room starts as is `RoomGenerationUtil`'s, and stays empty but for its door:
   a new placeable type needs nothing from it (see [`room-generation.md`](room-generation.md)).
 - **The fake players** of the test room (`FakePlayerUtil`) are no part of the generator. What they do is a table of

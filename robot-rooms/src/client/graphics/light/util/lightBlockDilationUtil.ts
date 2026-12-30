@@ -1,5 +1,5 @@
-import { COLLISION_LAYER_HEIGHT, NUM_COLLISION_LAYERS } from "../../../../shared/system/sharedConstants";
-import { LIGHT_REGION_SIZE_XZ } from "../../../system/clientConstants";
+import { COLLISION_LAYER_HEIGHT } from "../../../../shared/system/sharedConstants";
+import { LIGHT_BLOCK_MAP_NUM_LAYERS, LIGHT_REGION_SIZE_XZ } from "../../../system/clientConstants";
 import { getLightLuminance } from "./lightBlockPropagationUtil";
 import LightRegionUtil from "./lightRegionUtil";
 
@@ -24,7 +24,7 @@ const sourceByRegion = new Int32Array(NUM_REGIONS);
 
 // Upper-envelope parabolas for one run (see sweepRun). Stored separately so a run can be overwritten
 // in place.
-const LONGEST_AXIS_LENGTH = Math.max(NUM_COLLISION_LAYERS, LightRegionUtil.numCols, LightRegionUtil.numRows);
+const LONGEST_AXIS_LENGTH = Math.max(LIGHT_BLOCK_MAP_NUM_LAYERS, LightRegionUtil.numCols, LightRegionUtil.numRows);
 const envelopePositions = new Int32Array(LONGEST_AXIS_LENGTH);
 const envelopeLogLuminance = new Float64Array(LONGEST_AXIS_LENGTH);
 const envelopeSources = new Int32Array(LONGEST_AXIS_LENGTH);
@@ -46,9 +46,10 @@ const LightBlockDilationUtil =
         }
 
         // Strides follow the region index layout (layer, col, row); layer steps are shorter in world units.
-        sweepAxis(isOpen, 1, NUM_COLLISION_LAYERS, COLLISION_LAYER_HEIGHT);
-        sweepAxis(isOpen, NUM_COLLISION_LAYERS, LightRegionUtil.numCols, LIGHT_REGION_SIZE_XZ);
-        sweepAxis(isOpen, LightRegionUtil.numCols * NUM_COLLISION_LAYERS, LightRegionUtil.numRows, LIGHT_REGION_SIZE_XZ);
+        sweepAxis(isOpen, 1, LIGHT_BLOCK_MAP_NUM_LAYERS, COLLISION_LAYER_HEIGHT);
+        sweepAxis(isOpen, LIGHT_BLOCK_MAP_NUM_LAYERS, LightRegionUtil.numCols, LIGHT_REGION_SIZE_XZ);
+        sweepAxis(isOpen, LightRegionUtil.numCols * LIGHT_BLOCK_MAP_NUM_LAYERS, LightRegionUtil.numRows,
+            LIGHT_REGION_SIZE_XZ);
 
         for (let regionIndex = 0; regionIndex < NUM_REGIONS; ++regionIndex)
         {

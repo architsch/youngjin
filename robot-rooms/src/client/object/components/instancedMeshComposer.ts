@@ -71,12 +71,14 @@ export default class InstancedMeshComposer extends GameObjectComponent
     {
         composersHiddenFromCamera.delete(this);
 
-        // Return all instances.
+        // Return all instances, each once: a body that has walked out through a door while it was still spawning is
+        // despawned twice (see PlayerGameObject.vanish).
         for (const instancedMeshId in this.instanceIdsByInstancedMeshId)
         {
             const instanceIds = this.instanceIdsByInstancedMeshId[instancedMeshId];
             for (const instanceId of instanceIds)
                 this.instancedMeshGraphics.returnInstanceToPool(instancedMeshId, instanceId);
+            instanceIds.length = 0;
         }
     }
 

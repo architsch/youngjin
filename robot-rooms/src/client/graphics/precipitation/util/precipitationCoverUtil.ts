@@ -4,9 +4,10 @@ import { PrecipitationCoverRect } from "../types/precipitationCoverRect";
 import { COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, MAX_ROOM_X, MAX_ROOM_Y, MAX_ROOM_Z, MID_ROOM_Y, NUM_VOXEL_COLS,
     NUM_VOXEL_ROWS, VOXEL_CELL_SIZE } from "../../../../shared/system/sharedConstants";
 
-// Rain and snow are made over the room and this far round it, between these two heights.
+// Rain and snow are made over the room and this far round it, between these two heights. The upper one is well over
+// whoever stands on the room's roof.
 export const PRECIPITATION_MARGIN = 8;
-export const PRECIPITATION_TOP_Y = MAX_ROOM_Y + 4;
+export const PRECIPITATION_TOP_Y = MAX_ROOM_Y + 8;
 export const PRECIPITATION_BOTTOM_Y = -4;
 // A path is told by where it crosses this height: all of them slant alike, so that names it.
 export const PRECIPITATION_REFERENCE_Y = MID_ROOM_Y;
@@ -256,9 +257,7 @@ function castPath(voxels: Voxel[], u: number, v: number, slantX: number, slantZ:
     depths[index] = depth;
     if (through == 0)
     {
-        // The tops of the highest layer's blocks are never drawn (see VoxelQueryUtil.isVoxelQuadVisible).
-        writeTexel(texels, index, (layer + 1) * COLLISION_LAYER_HEIGHT, 0, 0,
-            PRECIPITATION_FACE.top | ((layer == COLLISION_LAYER_MAX) ? PRECIPITATION_FLAG.unseen : 0));
+        writeTexel(texels, index, (layer + 1) * COLLISION_LAYER_HEIGHT, 0, 0, PRECIPITATION_FACE.top);
         return;
     }
 

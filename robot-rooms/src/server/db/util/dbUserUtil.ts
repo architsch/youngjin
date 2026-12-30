@@ -18,13 +18,15 @@ import runQueryVersionMigration from "../runners/runQueryVersionMigration";
 import DBCacheUtil from "./dbCacheUtil";
 import DBRowIdentityUtil from "./dbRowIdentityUtil";
 import AnonymousGuestUtil from "../../user/util/anonymousGuestUtil";
+import UserRegion from "../../user/types/userRegion";
 
 const DBUserUtil =
 {
     createUser: async (userName: string, userType: UserType,
         email: string, singlePlayerMode: string = TUTORIAL_SINGLE_PLAYER_MODE,
         acquisitionSource: string = ACQUISITION_SOURCE_DIRECT,
-        agentKeyHash: string = ""): Promise<DBQueryResponse<{id: string}>> =>
+        agentKeyHash: string = "",
+        lastRegion: UserRegion = {country: "", city: ""}): Promise<DBQueryResponse<{id: string}>> =>
     {
         LogUtil.log("DBUserUtil.createUser", {userName, userType, email, singlePlayerMode, acquisitionSource}, "low", "info");
         const createdAt = Date.now();
@@ -36,6 +38,7 @@ const DBUserUtil =
             singlePlayerMode,
             lastRoomID: "",
             lastLoginAt: createdAt,
+            lastRegion,
             createdAt,
             loginCount: 0,
             ownedRoomID: "",
@@ -204,7 +207,8 @@ const DBUserUtil =
         await ServerAnalyticsManager.recordMilestone(userID, FunnelMilestoneEnumMap.SignedUp);
         return {success: true, data: []};
     },
-    updateLastLogin: async (userID: string, prevLastLoginAt: number): Promise<void> =>
+    // Without a region, the row keeps the one it has.
+    updateLastLogin: async (userID: string, prevLastLoginAt: number, lastRegion?: UserRegion): Promise<void> =>
     {
         // No cache invalidation here: it would evict users mid-login, which is why getLoginCount reads either copy
         // alike. loginCount counts distinct logins (gap >= LOGIN_COUNT_MIN_GAP_MS), not requests.
@@ -212,9 +216,11 @@ const DBUserUtil =
         await new DBQuery<DBRow>()
             .update(COLLECTION_USERS)
             .noInvalidate()
-            .set(isDistinctLogin
-                ? { lastLoginAt: Date.now(), loginCount: FieldValue.increment(1) }
-                : { lastLoginAt: Date.now() })
+            .set({
+                lastLoginAt: Date.now(),
+                ...(isDistinctLogin ? {loginCount: FieldValue.increment(1)} : {}),
+                ...(lastRegion != undefined ? {lastRegion} : {}),
+            })
             .where("id", "==", userID)
             .run();
 

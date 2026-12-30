@@ -1,5 +1,5 @@
-import { objectSelectionObservable, roomShapeChangedObservable, texturePackURLObservable, voxelBlockEditObservable,
-    voxelQuadSelectionObservable } from "../system/clientObservables";
+import { objectSelectionObservable, roofShownObservable, roomShapeChangedObservable, texturePackURLObservable,
+    voxelBlockEditObservable, voxelQuadSelectionObservable } from "../system/clientObservables";
 import MoveVoxelBlockSignal from "../../shared/voxel/types/update/moveVoxelBlockSignal";
 import Room from "../../shared/room/types/room";
 import VoxelGrid from "../../shared/voxel/types/voxelGrid";
@@ -230,7 +230,7 @@ function refreshSelections()
 
         // If the quad is hidden, select a nearby visible quad.
         const room = App.getCurrentRoom();
-        if (!room || !VoxelQueryUtil.isVoxelQuadVisible(room.voxelGrid.voxels, quadIndex))
+        if (!room || !ClientVoxelQueryUtil.isVoxelQuadDrawn(room.voxelGrid.voxels, quadIndex))
         {
             VoxelQuadSelection.unselect();
             VoxelQuadSelection.trySelectBestQuad(existingSelection.voxel, quadIndex);
@@ -309,5 +309,6 @@ function getVoxelGameObject(room: Room, row: number, col: number): VoxelGameObje
 }
 
 restrictedZonesChangedObservable.addListener("clientVoxelManager", onRestrictedZonesChanged);
+roofShownObservable.addListener("clientVoxelManager", () => ClientObjectManager.redrawRoof());
 
 export default ClientVoxelManager;

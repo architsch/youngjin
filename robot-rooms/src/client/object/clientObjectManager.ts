@@ -41,6 +41,9 @@ const LIVE_METADATA_KEYS: ObjectMetadataKey[] = [ObjectMetadataKeyEnumMap.SentMe
     ObjectMetadataKeyEnumMap.Activity, ObjectMetadataKeyEnumMap.AnswerTo, ObjectMetadataKeyEnumMap.SpokenTo,
     ObjectMetadataKeyEnumMap.PetState, ObjectMetadataKeyEnumMap.PetNeeds];
 
+// The spawn or despawn under way of each object id, the last one asked for (see takeTurn).
+const turnByObjectId: {[objectId: string]: Promise<void>} = {};
+
 // Voxel objects are spawned once (autoUnload=false) and persist for the app's lifetime.
 let voxelsSpawned = false;
 
@@ -153,13 +156,19 @@ const ClientObjectManager =
     {
         for (const objectId of Object.keys(gameObjects))
         {
+            // (One may have gone while another was being removed.)
+            const object = gameObjects[objectId];
+            if (object == undefined)
+                continue;
             // autoUnload=false objects (e.g. voxels) are rebound to the next room, not destroyed.
-            const config = ObjectTypeConfigMap.getConfigByIndex(gameObjects[objectId].params.objectTypeIndex);
+            const config = ObjectTypeConfigMap.getConfigByIndex(object.params.objectTypeIndex);
             if (!config.autoUnload)
                 continue;
             // Objects whose IDs start with "#" (i.e. client-only objects) are excluded from room data.
             await ClientObjectManager.removeObject(objectId, false, !objectId.startsWith("#"));
         }
+        // Those removed before may still be going.
+        await Promise.all(Object.values(turnByObjectId));
     },
     addObject: async (object: GameObject, validate: boolean = true,
         addToRoomData: boolean = true): Promise<boolean> =>
@@ -186,7 +195,7 @@ const ClientObjectManager =
             }
             if (updatable)
                 updatableGameObjects[object.params.objectId] = object;
-            await object.onSpawn();
+            await takeTurn(object.params.objectId, () => object.onSpawn());
             // Counts toward the loading bar during a room load; a no-op otherwise.
             RoomLoadProgressUtil.reportUnitSpawned();
             // The user's own edit. Room loads never validate; remote edits announce themselves on arrival.
@@ -227,12 +236,13 @@ const ClientObjectManager =
             delete gameObjects[objectId];
             if (updatableGameObjects[object.params.objectId] != undefined)
                 delete updatableGameObjects[object.params.objectId];
-            if (object.params.objectTypeIndex === playerTypeIndex)
+            // (Unless their next player is in already, as when they reload their page.)
+            if (playerByUserID[object.params.sourceUserID] === object)
                 delete playerByUserID[object.params.sourceUserID];
             // (A selection in play mode ends with its object; see PlayModeSelectionUtil.)
             if (playModeSelectionObservable.peek() === object)
                 playModeSelectionObservable.set(null);
-            await object.onDespawn(); // Asynchronous despawning process must be called AFTER unregistering the object, since the per-frame update call may still unexpectedly access the object while it is being partially torn down.
+            await takeTurn(objectId, () => object.onDespawn()); // Asynchronous despawning process must be called AFTER unregistering the object, since the per-frame update call may still unexpectedly access the object while it is being partially torn down.
             if (validate)
                 objectEditObservable.set({kind: "remove", object: object.params, own: true});
             return true;
@@ -351,6 +361,15 @@ const ClientObjectManager =
     {
         resyncVoxelsToCurrentGrid(room);
     },
+    // Draws the room's roof, or takes it away, as it is now to be (see RoofViewUtil).
+    redrawRoof: (): void =>
+    {
+        for (const obj of Object.values(gameObjects))
+        {
+            if (obj.params.objectTypeIndex === voxelTypeIndex)
+                (obj as VoxelGameObject).refreshRoof();
+        }
+    },
 
     // Spawns once the object's room is available.
     onAddObjectSignalReceived: async (signal: AddObjectSignal) => {
@@ -365,7 +384,7 @@ const ClientObjectManager =
     },
     // Despawns once the object's room is available.
     onRemoveObjectSignalReceived: async (signal: RemoveObjectSignal) => {
-        if (!await whenObjectInRoom(signal))
+        if (!await App.whenInRoom(signal.roomID) || !roomHolds(signal.objectId))
             return;
         // If the removed object was selected, unselect it.
         const sel = objectSelectionObservable.peek();
@@ -385,7 +404,7 @@ const ClientObjectManager =
     },
     onSetObjectTransformSignalReceived: async (signal: SetObjectTransformSignal) => {
         // A player's move too: one let go of while the room loads may be the last they make for a while.
-        if (!await whenObjectInRoom(signal))
+        if (!await App.whenInRoom(signal.roomID) || !roomHolds(signal.objectId))
             return;
         if (NpcGameObject.isDragged(signal.objectId))
             return;
@@ -410,7 +429,7 @@ const ClientObjectManager =
         }
     },
     onSetObjectMetadataSignalReceived: async (signal: SetObjectMetadataSignal) => {
-        if (!await whenObjectInRoom(signal))
+        if (!await App.whenInRoom(signal.roomID) || !roomHolds(signal.objectId))
             return;
         if (!ClientObjectManager.setObjectMetadata(signal.objectId, signal.metadataKey, signal.metadataValue, false,
             signal.transform))
@@ -440,6 +459,21 @@ const ClientObjectManager =
     },
 }
 
+// The spawns and despawns of one object id go one after another: an object removed while it still spawns (its meshes may
+// be loading) finishes that first, or it would go on taking what its onDespawn is there to give back.
+function takeTurn(objectId: string, spawnOrDespawn: () => Promise<void>): Promise<void>
+{
+    const previous = turnByObjectId[objectId];
+    const turn = (previous == undefined) ? spawnOrDespawn() : previous.then(spawnOrDespawn);
+    // (One that fails holds up none after it.)
+    const ended = turn.catch(() => {}).then(() => {
+        if (turnByObjectId[objectId] === ended)
+            delete turnByObjectId[objectId];
+    });
+    turnByObjectId[objectId] = ended;
+    return turn;
+}
+
 // Where the user comes into a room: in a multiplayer one their player is there already, and a camera page's user is the
 // one it watches.
 function getPlayerStartPos(room: Room): Vec3
@@ -453,11 +487,12 @@ function getPlayerStartPos(room: Room): Vec3
     return player?.transform.pos ?? {x: 0, y: 0, z: 0};
 }
 
-// Whether the user is in a signal's room (see App.whenInRoom) and it holds the signal's object. A room is sent as it
-// stands when its batch goes out, so what was queued before then may be of someone it no longer holds.
-async function whenObjectInRoom({roomID, objectId}: {roomID: string, objectId: string}): Promise<boolean>
+// Whether the user's room holds a signal's object. A room is sent as it stands when its batch goes out, so what was
+// queued before then may be of someone it no longer holds. Not async: its caller would then go on a moment after the
+// check, by when the room may be unloading.
+function roomHolds(objectId: string): boolean
 {
-    return await App.whenInRoom(roomID) && App.getCurrentRoom()!.objectById[objectId] != undefined;
+    return App.getCurrentRoom()?.objectById[objectId] != undefined;
 }
 
 // Someone else's placement, of one of the room's own objects: anything else moved outside physics is no edit.

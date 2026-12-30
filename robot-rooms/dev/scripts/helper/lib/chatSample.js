@@ -22,7 +22,7 @@ export { default as RecentHistoryCookieUtil } from "./src/server/agent/util/rece
 export { default as ActivityLogUtil } from "./src/server/agent/util/activityLogUtil";
 export { default as DBChatMemoryUtil } from "./src/server/db/util/dbChatMemoryUtil";
 export { default as ServerUserManager } from "./src/server/user/serverUserManager";
-export { default as ChatSceneUtil } from "./src/shared/object/util/chatSceneUtil";
+export { default as ChatSceneUtil, CHAT_SCENE_MAX_FLOORS } from "./src/shared/object/util/chatSceneUtil";
 export { default as ObjectTypeConfigMap } from "./src/shared/object/maps/objectTypeConfigMap";
 export { default as MessageLinkUtil } from "./src/shared/object/util/messageLinkUtil";
 export { default as AddObjectSignal } from "./src/shared/object/types/addObjectSignal";
@@ -120,13 +120,14 @@ function registerHubs(m, mazeDesc)
 // ("near"), beyond it ("far"), or none ("none"). stays: for one that keeps to its post, all of it beyond its reach, and
 // no place. climbs: false for one that keeps to its floor, with all on the other beyond its reach. mazeDesc: how the
 // maze is described. onSecondFloor: where it stands, and all that is not told as on another floor, as anyone may in the
-// Main Hub. raised: has that someone stand a little higher up on its own floor instead, as on stairs. props: pictures
+// Main Hub. onRoof: has it stand up on the room's roof, with whoever it answers and someone's pet, and all else on the
+// floors below. raised: has that someone stand a little higher up on its own floor instead, as on stairs. props: pictures
 // of the picture map, each on a prop within its reach (see propsOf). foe: for a pet, whether it attacks the other pet
 // there if asked now (true or false), which it is hostile to then (see PetBiddenAttackUtil), or "mixed": it would, and
 // a second pet is there, Pixel, which it is hostile to and would not; none by default. Each with
 // a stand-in for where it is, for what an answer does about it to be worked out (see ChatSceneUtil.toTask).
 function makeScene(m, {room = "mainHub", hubDoor = "near", stays = false, climbs = true, mazeDesc = "",
-    onSecondFloor = false, hasHome = false, raised = false, props = [], foe = undefined} = {})
+    onSecondFloor = false, onRoof = false, hasHome = false, raised = false, props = [], foe = undefined} = {})
 {
     registerHubs(m, mazeDesc);
     const painting = pictureManifest.images.find(picture => !picture.disabled
@@ -136,7 +137,9 @@ function makeScene(m, {room = "mainHub", hubDoor = "near", stays = false, climbs
         m.ChatThingUtil.describe({objectType: "Lamp", color})?.name == "the purple lamp");
     const mainHubDoor = {objectType: "Door", text: "Main Hub", leadsTo: MAIN_HUB_ID,
         distance: (hubDoor == "near") ? 8 : 26, floors: 0};
-    const onFloor = subject => climbs || subject.floors == 0;
+    const onFloor = subject => (climbs && !onRoof) || subject.floors == 0;
+    const fromRoof = subject => (onRoof && subject.tie != "speaker" && subject.name != "Husky")
+        ? {...subject, floors: subject.floors - m.CHAT_SCENE_MAX_FLOORS} : subject;
     const near = [
         {objectType: "Player", name: "", tie: "speaker", distance: 2, floors: 0},
         ...(painting == undefined ? [] : [{objectType: "Canvas", picture: painting.path, distance: 9, floors: 0}]),
@@ -161,16 +164,16 @@ function makeScene(m, {room = "mainHub", hubDoor = "near", stays = false, climbs
             wouldAttack: false}] : []),
         {objectType: "Npc", name: "Mira", distance: 12, floors: 0},
         {objectType: "Player", name: "Bob", distance: 7, floors: 0},
-    ];
+    ].map(fromRoof);
     const places = [
-        {objectType: "Place", place: "nook", distance: 11, floors: 0},
+        ...(onRoof ? [] : [{objectType: "Place", place: "nook", distance: 11, floors: 0}]),
         {objectType: "Place", place: "open", distance: 4, floors: 0},
         {objectType: "Place", place: "floor", distance: 15, floors: onSecondFloor ? -1 : 1},
     ].filter(onFloor);
     const withinReach = near.filter(onFloor);
     const beyondReach = [...near.filter(subject => !onFloor(subject)), ...(hubDoor == "far" ? [mainHubDoor] : []),
         {objectType: "Player", name: "Ann", distance: 20,
-            ...(raised ? {floors: 0, rise: 1} : {floors: onSecondFloor ? -1 : 1})}];
+            ...(raised ? {floors: 0, rise: 1} : {floors: onSecondFloor || onRoof ? -1 : 1})}];
     const subjects = stays ? [...withinReach, ...beyondReach].map(subject => ({...subject, outOfReach: true}))
         : [...withinReach, ...places, ...beyondReach.map(subject => ({...subject, outOfReach: true}))];
     return subjects.map((subject, index) => ({subject, objectId: `sample-${index}`, at: {x: 0, y: 0, z: 0},

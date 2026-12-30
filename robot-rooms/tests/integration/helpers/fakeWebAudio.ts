@@ -52,6 +52,12 @@ export class FakeBiquadFilterNode extends FakeAudioNode
     readonly frequency = new FakeAudioParam(350);
 }
 
+export class FakeConstantSourceNode extends FakeAudioNode
+{
+    readonly offset = new FakeAudioParam(1);
+    start(): void {}
+}
+
 /** An <audio> element as a stream plays through one; whether play() may start is FakeMediaElement.mayPlay. */
 export class FakeMediaElement
 {
@@ -193,6 +199,7 @@ export class FakeAudioContext
         this.sources.push(source);
         return source;
     }
+    createConstantSource(): FakeConstantSourceNode { return new FakeConstantSourceNode(); }
     async decodeAudioData(bytes: ArrayBuffer): Promise<FakeAudioBuffer> { return await FakeAudioContext.decode(bytes); }
     async resume(): Promise<void> { this.calls.push("resume"); if (FakeAudioContext.mayStart) this.setState("running"); }
     async suspend(): Promise<void> { this.calls.push("suspend"); this.setState("suspended"); }

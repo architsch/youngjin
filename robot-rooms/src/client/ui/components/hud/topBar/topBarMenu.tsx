@@ -5,6 +5,7 @@ import PersonIcon from "../../../svg/icons/personIcon";
 import GameModeToggleSwitch from "../mode/gameModeToggleSwitch";
 import DollarCounter from "../inventory/dollarCounter";
 import MaintenanceReminder from "./maintenanceReminder";
+import UserMonitor from "./userMonitor";
 import User from "../../../../../shared/user/types/user";
 import Room from "../../../../../shared/room/types/room";
 import { RoomTypeEnumMap } from "../../../../../shared/room/types/roomType";
@@ -84,7 +85,11 @@ export default function TopBarMenu({ user, room, roomSettingsOpen, onToggleRoomS
             highlight={identityShown}
             onClick={OwnIdentityUtil.toggle}
         />}
-        <MaintenanceReminder/>
+        {/* What only admins see hangs under the bar. */}
+        <div className="absolute top-full left-2 flex flex-row items-start gap-1">
+            {RoomValidationUtil.userIsAdmin(user) && <UserMonitor/>}
+            <MaintenanceReminder/>
+        </div>
     </div>;
 }
 

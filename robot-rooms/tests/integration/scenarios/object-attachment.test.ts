@@ -144,11 +144,12 @@ describe("where an attached object may go", () => {
         vi.spyOn(console, "log").mockImplementation(() => {});
     });
 
-    it("takes a lamp on any face that holds it: the room's floor and ceiling, a wall, the slab and a platform", async () => {
+    it("takes a lamp on any face that holds it: the room's floor, ceiling and roof, a wall, the slab and a platform", async () => {
         await inTheRoom((user, room) => {
             const onPlatform = {x: PLATFORM_CENTRE.x, z: PLATFORM_CENTRE.z};
             expect(fits(room, lampTypeIndex, {x: 3.5, y: 0, z: 3.5}, UP)).toBe(true);
             expect(fits(room, lampTypeIndex, {x: 3.5, y: CEILING_Y, z: 3.5}, DOWN)).toBe(true);
+            expect(fits(room, lampTypeIndex, {x: 3.5, y: MAX_ROOM_Y, z: 3.5}, UP)).toBe(true);
             expect(fits(room, lampTypeIndex, MIDDLE, FACING)).toBe(true);
             expect(fits(room, lampTypeIndex, {x: 3.5, y: SLAB_TOP_Y, z: 3.5}, UP)).toBe(true);
             expect(fits(room, lampTypeIndex, {x: 3.5, y: SLAB_BOTTOM_Y, z: 3.5}, DOWN)).toBe(true);
@@ -159,9 +160,8 @@ describe("where an attached object may go", () => {
             expect(fits(room, lampTypeIndex, {...onPlatform, y: PLATFORM_MAX.y}, DOWN)).toBe(false);
             expect(fits(room, lampTypeIndex, {...onPlatform, y: PLATFORM_MIN.y}, UP)).toBe(false);
             expect(fits(room, lampTypeIndex, {...onPlatform, x: PLATFORM_MAX.x, y: PLATFORM_MAX.y}, UP)).toBe(false);
-            // Nor does a floor looking down out of the room, or the top of its ceiling.
+            // Nor does a floor looking down out of the room.
             expect(fits(room, lampTypeIndex, {x: 3.5, y: 0, z: 3.5}, DOWN)).toBe(false);
-            expect(fits(room, lampTypeIndex, {x: 3.5, y: MAX_ROOM_Y, z: 3.5}, UP)).toBe(false);
         });
     });
 

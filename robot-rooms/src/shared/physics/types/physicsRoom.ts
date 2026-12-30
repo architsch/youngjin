@@ -1,12 +1,12 @@
 import Room from "../../room/types/room";
-import { MAX_ROOM_X, MAX_ROOM_Y, MAX_ROOM_Z, MID_ROOM_Y } from "../../system/sharedConstants";
+import { MAX_ROOM_X, MAX_ROOM_Z, MID_ROOM_Y } from "../../system/sharedConstants";
 import PhysicsObject from "./physicsObject";
 import PhysicsVoxel from "./physicsVoxel";
 import PhysicsVoxelUtil from "../util/physicsVoxelUtil";
 import { ColliderState } from "./colliderState";
 import { ColliderConfig } from "./colliderConfig";
 import Vec3 from "../../math/types/vec3";
-import { PLAYER_EYE_HEIGHT, PLAYER_HEIGHT } from "../../object/types/objectTypeConfig/playerObjectTypeConfig";
+import ObjectTransform from "../../object/types/objectTransform";
 
 export default class PhysicsRoom
 {
@@ -34,10 +34,6 @@ export default class PhysicsRoom
 const cubeColliderSize = 100;
 const cubeColliderSizeHalf = cubeColliderSize*0.5;
 
-// How far over the ceiling's blocks a player's head gets through a hole in them. At most this, by which their eyes come
-// level with the blocks' upper edges: any higher, they would look down on the tops, which aren't drawn (see VoxelQueryUtil).
-const headroomOverCeiling = 0.5 * PLAYER_HEIGHT - PLAYER_EYE_HEIGHT;
-
 const cubeColliderConfig: ColliderConfig = {
     baseHitboxSize: {sizeX: cubeColliderSize, sizeY: cubeColliderSize, sizeZ: cubeColliderSize},
     applyHardCollisionToOthers: true,
@@ -57,8 +53,9 @@ function makeCubeCollider(centerX: number, centerY: number, centerZ: number): Co
 
 const floor = makeCubeCollider(
     MAX_ROOM_X*0.5, -cubeColliderSizeHalf, MAX_ROOM_Z*0.5);
+// Far over the room's blocks, as high as a position can be told: winds and blasts add up without bound.
 const top = makeCubeCollider(
-    MAX_ROOM_X*0.5, MAX_ROOM_Y + headroomOverCeiling + cubeColliderSizeHalf, MAX_ROOM_Z*0.5);
+    MAX_ROOM_X*0.5, ObjectTransform.encodableBounds.maxY + cubeColliderSizeHalf, MAX_ROOM_Z*0.5);
 const wall_lowerX = makeCubeCollider(
     -cubeColliderSizeHalf, MID_ROOM_Y, MAX_ROOM_Z*0.5);
 const wall_upperX = makeCubeCollider(

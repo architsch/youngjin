@@ -1,4 +1,4 @@
-/** Physics voxels (see PhysicsVoxel), and how far up a room lets a player. */
+/** Physics voxels (see PhysicsVoxel), and a player out on a room's roof. */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import fc from "fast-check";
 import { createTestRoom } from "../helpers/roomContent";
@@ -12,7 +12,7 @@ import PhysicsVoxelUtil from "../../../src/shared/physics/util/physicsVoxelUtil"
 import AABB3 from "../../../src/shared/math/types/aabb3";
 import Geometry3DUtil from "../../../src/shared/math/util/geometry3DUtil";
 import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfigMap";
-import { PLAYER_EYE_HEIGHT, PLAYER_HEIGHT } from "../../../src/shared/object/types/objectTypeConfig/playerObjectTypeConfig";
+import { PLAYER_HEIGHT } from "../../../src/shared/object/types/objectTypeConfig/playerObjectTypeConfig";
 import ObjectGroup from "../../../src/shared/object/types/objectGroup";
 import ObjectTransform from "../../../src/shared/object/types/objectTransform";
 import Room from "../../../src/shared/room/types/room";
@@ -21,7 +21,7 @@ import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
 import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
 import VoxelUpdateUtil from "../../../src/shared/voxel/util/voxelUpdateUtil";
 import { COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, MAX_ROOM_X, MAX_ROOM_Y, MAX_ROOM_Z, MID_ROOM_Y,
-    STOREY_FLOOR_COLLISION_LAYER, UNIT_VEC3 } from "../../../src/shared/system/sharedConstants";
+    NUM_VOXEL_COLS, STOREY_FLOOR_COLLISION_LAYER, UNIT_VEC3 } from "../../../src/shared/system/sharedConstants";
 
 const ROOM_ID = "physics-room";
 const playerTypeIndex = ObjectTypeConfigMap.getIndexByType("Player");
@@ -184,21 +184,26 @@ describe("physics voxels", () => {
 });
 
 describe("a room whose ceiling is broken open", () => {
-    it("lets a player's head through, and their eyes no higher than its upper edges", () => {
+    it("lets a player out onto its roof, and not off that past the room's sides", () => {
         const room = createTestRoom(ROOM_ID, "", RoomTypeEnumMap.Hub);
-        for (const voxel of room.voxelGrid.voxels)
+        for (const voxel of room.voxelGrid.voxels.filter(({col}) => col < 0.5 * NUM_VOXEL_COLS))
             voxel.blockLayerMask &= ~(1 << COLLISION_LAYER_MAX);
         PhysicsManager.load(new RoomRuntimeMemory(room, {}));
+        const at = (x: number, feetY: number) => new ObjectTransform({x, y: feetY + 0.5 * PLAYER_HEIGHT, z: 10},
+            {x: 0, y: 0, z: 1}, {...UNIT_VEC3});
+        PhysicsManager.addObject(ROOM_ID, "player", playerTypeIndex, PhysicsColliderStateUtil.getObjectColliderState(
+            playerTypeIndex, at(0.25 * MAX_ROOM_X, (STOREY_FLOOR_COLLISION_LAYER + 1) * COLLISION_LAYER_HEIGHT))!);
+        const move = (x: number, feetY: number) =>
+            PhysicsManager.setObjectTransform(ROOM_ID, "player", at(x, feetY), false).transform.pos;
 
-        const at = (y: number) => new ObjectTransform({x: 10, y, z: 10}, {x: 0, y: 0, z: 1}, {...UNIT_VEC3});
-        const upstairs = at((STOREY_FLOOR_COLLISION_LAYER + 1) * COLLISION_LAYER_HEIGHT + 0.5 * PLAYER_HEIGHT);
-        PhysicsManager.addObject(ROOM_ID, "player", playerTypeIndex,
-            PhysicsColliderStateUtil.getObjectColliderState(playerTypeIndex, upstairs)!);
-        const {transform} = PhysicsManager.setObjectTransform(ROOM_ID, "player", at(MAX_ROOM_Y + PLAYER_HEIGHT), false);
+        move(0.25 * MAX_ROOM_X, MAX_ROOM_Y + 1); // up through the open half
+        move(0.75 * MAX_ROOM_X, MAX_ROOM_Y + 1); // over to the other
+        const feetY = move(0.75 * MAX_ROOM_X, 0).y - 0.5 * PLAYER_HEIGHT;
+        const {x} = move(2 * MAX_ROOM_X, MAX_ROOM_Y);
         PhysicsManager.unload(ROOM_ID);
 
-        expect(transform.pos.y + 0.5 * PLAYER_HEIGHT).toBeGreaterThan(COLLISION_LAYER_MAX * COLLISION_LAYER_HEIGHT);
-        expect(transform.pos.y + PLAYER_EYE_HEIGHT).toBeLessThanOrEqual(MAX_ROOM_Y + 0.001);
+        expect(feetY).toBeCloseTo(MAX_ROOM_Y, 2);
+        expect(x).toBeLessThan(MAX_ROOM_X);
     });
 });
 

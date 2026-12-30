@@ -3,13 +3,15 @@ import GameObject from "../../../types/gameObject/gameObject";
 import GraphicsManager from "../../../../graphics/graphicsManager";
 import { cameraModeObservable, cameraShakeObservable, orbitCameraAngleHoldRequestObservable,
     orbitCameraDistanceRangeRequestObservable, orbitCameraViewRequestObservable,
-    playModeSelectionObservable } from "../../../../system/clientObservables";
+    playModeSelectionObservable, roofShownObservable } from "../../../../system/clientObservables";
 import AABB3 from "../../../../../shared/math/types/aabb3";
 import FirstPersonCameraPose from "./firstPersonCameraPose";
 import OrbitCameraPose from "./orbitCameraPose";
 import OrbitOcclusionHider from "./orbitOcclusionHider";
 import PlayerPointerInput from "./playerPointerInput";
 import FreeCameraPose from "./freeCameraPose";
+import SkyLightUtil from "../../../../graphics/light/util/skyLightUtil";
+import RoofViewUtil from "../../../../voxel/util/roofViewUtil";
 import Vec3 from "../../../../../shared/math/types/vec3";
 
 const viewReferenceTemp = new THREE.Vector3();
@@ -97,6 +99,8 @@ export default class PlayerCamera
     onDespawn(): void
     {
         this.occlusionHider.revealAll();
+
+        RoofViewUtil.reset();
 
         // Reset light and fog placement when no one is looking through the camera.
         this.viewReferenceOffset = 0;
@@ -213,12 +217,16 @@ export default class PlayerCamera
         this.viewReferenceOffset += (offset - this.viewReferenceOffset) * t;
         GraphicsManager.setViewReferenceOffset(this.viewReferenceOffset);
 
+        this.camera!.updateWorldMatrix(true, false);
+        RoofViewUtil.update(mode, vectorTemp.setFromMatrixPosition(this.camera!.matrixWorld).y);
+
         // Sampled where the head light stands rather than at the camera, so it still yields to the
         // lamps around its subject. The eased pose is the one the light follows.
-        this.camera!.updateWorldMatrix(true, false);
-        GraphicsManager.getLightBlockMap().getNearbyLightAt(
-            this.camera!.localToWorld(viewReferenceTemp.set(0, 0, -this.viewReferenceOffset)),
-            roomLightTemp);
+        const headLightPos = this.camera!.localToWorld(viewReferenceTemp.set(0, 0, -this.viewReferenceOffset));
+        GraphicsManager.getLightBlockMap().getNearbyLightAt(headLightPos, roomLightTemp);
+        // (Not to the sky where the camera looks down into the room, whose roof is then left out.)
+        if (roofShownObservable.peek())
+            SkyLightUtil.addNearbyLight(headLightPos.y, roomLightTemp);
         this.roomLightNearCamera.lerp(roomLightTemp, t);
         GraphicsManager.setPointLightSurroundings(this.roomLightNearCamera);
 

@@ -25,7 +25,7 @@ const MAX_RAW = 93;
 // How many bounces are counted before the count starts over.
 const BOUNCE_COUNT_SPAN = MAX_RAW + 1;
 // How far past the room a place is stored, in world units: past where a ball is removed. A transform holds none
-// beyond the room (see ObjectTransform), which is why a ball's place is kept here.
+// beyond the room's sides (see ObjectTransform), which is why a ball's place is kept here.
 const POS_MARGIN = CANNON_BALL_VANISH_DISTANCE + 4;
 // What each part of a velocity is stored within, in world units a second.
 const MAX_STORED_SPEED = CANNON_BALL_MAX_SPEED + 2;

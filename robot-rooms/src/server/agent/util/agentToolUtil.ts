@@ -20,7 +20,7 @@ import RequestRoomChangeSignal from "../../../shared/room/types/requestRoomChang
 import { RoomTypeEnumMap } from "../../../shared/room/types/roomType";
 import VoxelQueryUtil from "../../../shared/voxel/util/voxelQueryUtil";
 import VoxelPathUtil from "../../../shared/voxel/util/voxelPathUtil";
-import { COLLISION_LAYER_HEIGHT, HELPER_AGENT_NAME, HUB_ROOM_ID_KEYWORD, MAX_ROOM_X, MAX_ROOM_Y, MAX_ROOM_Z,
+import { COLLISION_LAYER_HEIGHT, HELPER_AGENT_NAME, HUB_ROOM_ID_KEYWORD, MAX_ROOM_X, MAX_ROOM_Z,
     OBJECT_MESSAGE_MAX_LENGTH, VOXEL_CELL_SIZE } from "../../../shared/system/sharedConstants";
 import { HEARING_DISTANCE } from "../../../shared/object/util/helperBehaviorUtil";
 import PetBehaviorUtil from "../../../shared/object/util/petBehaviorUtil";
@@ -154,12 +154,11 @@ const AgentToolUtil =
             }))
             .sort((a, b) => a.distance - b.distance);
 
-        // Those still in the room: one that has flown out of it comes back to nobody.
+        // Those in the room or over it: one that has flown out past its sides or its floor comes back to nobody.
         const cannonBalls = Object.values(room.objectById)
             .filter(obj => obj.objectTypeIndex == ObjectTypeConfigMap.getIndexByType(CannonBallObjectTypeConfig.objectType))
             .map(ball => CannonBallStateUtil.getObjectState(ball))
-            .filter(({pos}) => pos.x >= 0 && pos.x <= MAX_ROOM_X && pos.y >= 0 && pos.y <= MAX_ROOM_Y && pos.z >= 0
-                && pos.z <= MAX_ROOM_Z)
+            .filter(({pos}) => pos.x >= 0 && pos.x <= MAX_ROOM_X && pos.y >= 0 && pos.z >= 0 && pos.z <= MAX_ROOM_Z)
             .map(({pos, vel}) => ({
                 at: AgentGridUtil.toGridPosition(pos),
                 // How many cells it goes in a second: toward higher rows (south), columns (east) and layers (up).

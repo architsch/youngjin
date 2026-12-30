@@ -14,6 +14,7 @@ import DevRuntimeUtil from "../../system/util/devRuntimeUtil";
 import MaintenanceUtil from "../../system/util/maintenanceUtil";
 import { SANDBOX_SINGLE_PLAYER_MODE, TUTORIAL_SINGLE_PLAYER_MODE } from "../../../shared/system/sharedConstants";
 import AcquisitionSourceUtil from "../../analytics/util/acquisitionSourceUtil";
+import IpRegionUtil from "./ipRegionUtil";
 
 let cyclicCounter = 0;
 
@@ -155,6 +156,9 @@ async function getUserFromReq(req: Request, res: Response, admitsAnonymousVisito
         return new User(created.data[0].id, userName, userType, email, SANDBOX_SINGLE_PLAYER_MODE);
     }
 
+    // Before the user is looked up, so that nothing comes between that and counting the login.
+    const region = admitsAnonymousVisitors ? await IpRegionUtil.find(req.ip) : undefined;
+
     const userId = UserTokenUtil.getUserIdFromRequest(req);
     if (userId)
     {
@@ -173,7 +177,7 @@ async function getUserFromReq(req: Request, res: Response, admitsAnonymousVisito
         if (dbUser)
         {
             if (admitsAnonymousVisitors)
-                DBUserUtil.updateLastLogin(userId, dbUser.lastLoginAt);
+                DBUserUtil.updateLastLogin(userId, dbUser.lastLoginAt, region);
             return DBUserUtil.fromDBType(dbUser);
         }
         // A new guest would be a way past the blacklist.
@@ -206,7 +210,7 @@ async function getUserFromReq(req: Request, res: Response, admitsAnonymousVisito
     const acquisitionSource = AcquisitionSourceUtil.fromQuery(req.query as Record<string, unknown>);
 
     const result = await DBUserUtil.createUser(guestName, UserTypeEnumMap.Guest, "", initialSinglePlayerMode,
-        acquisitionSource);
+        acquisitionSource, "", region);
     if (!result.success || result.data.length == 0)
     {
         LogUtil.logRaw("Failed to create guest user in Firestore", "high", "error");

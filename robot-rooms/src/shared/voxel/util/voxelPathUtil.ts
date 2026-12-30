@@ -35,7 +35,8 @@ const ON_VERTEX = 1e-6;
 // this may go unseen.
 const STRAIGHT_WALK_STEP = VOXEL_CELL_SIZE / 8;
 
-const ALL_LAYERS = (1 << NUM_COLLISION_LAYERS) - 1;
+// Every layer, and the open air over them too: what stands all round the grid.
+const ALL_LAYERS = ~0;
 const DIRECTIONS: [number, number][] = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [-1, 1], [1, -1], [1, 1]];
 const ANYWHERE = (): boolean => true;
 
@@ -96,9 +97,10 @@ const VoxelPathUtil =
         return best;
     },
     // The standable, open vertex nearest a point, however far: searched shell by shell outward from the vertex nearest
-    // the point, until no shell left could hold a nearer one. Undefined in a room with none at all.
-    findNearestStandable: (voxels: Voxel[], point: Vec3,
-        isOpen: (vertex: VoxelVertex) => boolean = ANYWHERE): VoxelVertex | undefined =>
+    // the point, until no shell left could hold a nearer one. None over highestLayer, which leaves out the roof unless
+    // told otherwise, since nobody is put down there. Undefined in a room with none at all.
+    findNearestStandable: (voxels: Voxel[], point: Vec3, isOpen: (vertex: VoxelVertex) => boolean = ANYWHERE,
+        walker: VoxelWalker = PLAYER_WALKER, highestLayer: number = COLLISION_LAYER_MAX): VoxelVertex | undefined =>
     {
         const from: VoxelVertex = {row: Math.round(point.z / VOXEL_CELL_SIZE), col: Math.round(point.x / VOXEL_CELL_SIZE),
             layer: Math.round(point.y / COLLISION_LAYER_HEIGHT)};
@@ -108,7 +110,7 @@ const VoxelPathUtil =
         const consider = (row: number, col: number, layer: number) => {
             const vertex = {row, col, layer};
             const distanceSqr = Vector3DUtil.distSqr(VoxelPathUtil.toWorld(vertex), point);
-            if (distanceSqr < bestDistanceSqr && VoxelPathUtil.isStandable(voxels, vertex) && isOpen(vertex))
+            if (distanceSqr < bestDistanceSqr && VoxelPathUtil.isStandable(voxels, vertex, walker) && isOpen(vertex))
             {
                 best = vertex;
                 bestDistanceSqr = distanceSqr;
@@ -124,7 +126,7 @@ const VoxelPathUtil =
             // Vertices on the room's outer edge have a voxel outside it under them, and never stand clear.
             const firstCol = Math.max(1, from.col - radius);
             const lastCol = Math.min(NUM_VOXEL_COLS - 1, from.col + radius);
-            for (let layer = Math.max(0, from.layer - radius); layer <= Math.min(NUM_COLLISION_LAYERS - 1, from.layer + radius); ++layer)
+            for (let layer = Math.max(0, from.layer - radius); layer <= Math.min(highestLayer, from.layer + radius); ++layer)
             {
                 const onCap = Math.abs(layer - from.layer) == radius;
                 for (let row = Math.max(1, from.row - radius); row <= Math.min(NUM_VOXEL_ROWS - 1, from.row + radius); ++row)
@@ -326,12 +328,14 @@ function findStep(voxels: Voxel[], from: VoxelVertex, dr: number, dc: number,
     return {row, col, layer};
 }
 
-// Whether the four voxels around the vertex hold no block from one layer to another, both included. Outside the grid
-// and its layers counts as solid (see VoxelQueryUtil).
+// Whether the four voxels around the vertex hold no block from one layer to another, both included. Under the layers,
+// and outside the grid, counts as solid, and over the layers is open air (see VoxelQueryUtil), all of which one bit of
+// the mask stands for.
 function isClear(voxels: Voxel[], row: number, col: number, fromLayer: number, toLayer: number): boolean
 {
-    return fromLayer >= COLLISION_LAYER_MIN && toLayer <= COLLISION_LAYER_MAX
-        && (getBlocksAround(voxels, row, col) & ((1 << (toLayer + 1)) - (1 << fromLayer))) == 0;
+    const from = Math.min(fromLayer, COLLISION_LAYER_MAX + 1);
+    const to = Math.min(toLayer, COLLISION_LAYER_MAX + 1);
+    return from >= COLLISION_LAYER_MIN && (getBlocksAround(voxels, row, col) & ((1 << (to + 1)) - (1 << from))) == 0;
 }
 
 // Whether something is under any of the four voxels around the vertex: a block, or the room's floor (the layer below
@@ -339,8 +343,8 @@ function isClear(voxels: Voxel[], row: number, col: number, fromLayer: number, t
 function isSupported(voxels: Voxel[], row: number, col: number, layer: number): boolean
 {
     const below = layer - 1;
-    return below < COLLISION_LAYER_MIN || below > COLLISION_LAYER_MAX
-        || (getBlocksAround(voxels, row, col) & (1 << below)) != 0;
+    return below < COLLISION_LAYER_MIN
+        || (below <= COLLISION_LAYER_MAX && (getBlocksAround(voxels, row, col) & (1 << below)) != 0);
 }
 
 // The layers that hold a block in any of the four voxels around the vertex, as a mask (see Voxel.blockLayerMask), which

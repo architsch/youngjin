@@ -13,6 +13,8 @@ const placeholderFluxTexture = createPlaceholderTexture(128);
 // reaches already-compiled materials.
 const lightBlockMapColorUniform: {value: THREE.Data3DTexture} = {value: placeholderColorTexture};
 const lightBlockMapFluxUniform: {value: THREE.Data3DTexture} = {value: placeholderFluxTexture};
+const lightBlockMapSkyLightUniform: {value: THREE.Color} = {value: new THREE.Color(0, 0, 0)};
+const noSkyLight = new THREE.Color(0, 0, 0);
 
 const LightBlockMapMaterialUtil =
 {
@@ -23,12 +25,20 @@ const LightBlockMapMaterialUtil =
         lightBlockMapFluxUniform.value = fluxTexture;
     },
 
-    // Draws something that isn't in the room, which its lamps don't light (see RoomPreviewUtil).
-    drawWithoutLamps<T>(draw: () => T): T
+    // What lights whatever is over the room (see SkyLightUtil).
+    setSkyLight(skyLight: THREE.Color)
+    {
+        lightBlockMapSkyLightUniform.value = skyLight;
+    },
+
+    // Draws something that isn't in the room, which neither its lamps nor its sky light (see RoomPreviewUtil).
+    drawWithoutRoomLight<T>(draw: () => T): T
     {
         const colorTexture = lightBlockMapColorUniform.value;
         const fluxTexture = lightBlockMapFluxUniform.value;
+        const skyLight = lightBlockMapSkyLightUniform.value;
         LightBlockMapMaterialUtil.setTextures(placeholderColorTexture, placeholderFluxTexture);
+        LightBlockMapMaterialUtil.setSkyLight(noSkyLight);
         try
         {
             return draw();
@@ -36,6 +46,7 @@ const LightBlockMapMaterialUtil =
         finally
         {
             LightBlockMapMaterialUtil.setTextures(colorTexture, fluxTexture);
+            LightBlockMapMaterialUtil.setSkyLight(skyLight);
         }
     },
 
@@ -56,6 +67,7 @@ const LightBlockMapMaterialUtil =
 
             LightBlockMapMaterialUtil.bindColorUniform(shader);
             shader.uniforms.lightBlockMapFlux = lightBlockMapFluxUniform;
+            shader.uniforms.lightBlockMapSkyLight = lightBlockMapSkyLightUniform;
 
             shader.vertexShader = LIGHT_BLOCK_MAP_PARS_GLSL + shader.vertexShader;
             // After project_vertex, where the instance transform has been applied.

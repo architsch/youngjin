@@ -27,6 +27,7 @@ export default class ParticleEmitter extends GameObjectComponent
     private handle: ParticleEmitterHandle | undefined;
     private level: Waveform | undefined;
     private listeningForRoomShape = false;
+    private hidden = false;
 
     async onSpawn(): Promise<void>
     {
@@ -58,8 +59,25 @@ export default class ParticleEmitter extends GameObjectComponent
             ParticleSystem.clearEmitter(this.handle);
     }
 
+    // As its object is hidden or shown (see OrbitOcclusionHider): the whole stream goes, and comes back, at once.
+    setHidden(hidden: boolean): void
+    {
+        if (hidden == this.hidden)
+            return;
+        this.hidden = hidden;
+        if (hidden)
+        {
+            this.clear();
+            this.handle?.stop();
+            this.handle = undefined;
+        }
+        this.refresh();
+    }
+
     private refresh(): void
     {
+        if (this.hidden)
+            return;
         const descriptor = this.resolveDescriptor();
         if (this.handle != undefined && this.handle.effect !== descriptor.effect)
         {

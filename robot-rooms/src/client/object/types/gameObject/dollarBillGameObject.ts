@@ -122,7 +122,6 @@ export default class DollarBillGameObject extends GameObject
     private instancedMeshGraphics: InstancedMeshGraphics;
     private meshId: string = INSTANCED_MESH_ID;
     private instanceIds: number[] = [];
-    private despawned: boolean = false;
 
     private path: ObjectWaypoint[] = [];
     private nextWaypoint: number = 0;
@@ -199,7 +198,8 @@ export default class DollarBillGameObject extends GameObject
     {
         await super.onSpawn();
         await DollarBillGameObject.preload();
-        if (this.despawned)
+        // Collected meanwhile, it may be on its way to the count already, with instances of its own (see takeOff).
+        if (this.instanceIds.length > 0)
             return;
 
         this.instanceIds = this.rentHalves();
@@ -208,7 +208,6 @@ export default class DollarBillGameObject extends GameObject
 
     async onDespawn(): Promise<void>
     {
-        this.despawned = true;
         await super.onDespawn();
         // Collected, it goes on from here, on what it draws itself with.
         if (!DollarBillGameObject.flying.has(this))

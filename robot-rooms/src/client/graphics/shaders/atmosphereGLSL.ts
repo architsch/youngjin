@@ -239,6 +239,19 @@ export const ATMOSPHERE_FOG_TINT_PARS_GLSL = `
     }
 `;
 
+// How far up the room's air goes, which fog is made of (see AtmosphereMaterialUtil.update). Over it nothing is fogged, and
+// what shows down a hole in the room's roof only by the part of the way that is under it.
+export const ATMOSPHERE_AIR_PARS_GLSL = `
+    uniform float atmosphereAirTop;
+
+    // How much of the straight way from the eye to a place goes through that air.
+    float atmosphereAirShare(vec3 worldPos)
+    {
+        float underTop = atmosphereAirTop - min(cameraPosition.y, worldPos.y);
+        return clamp(underTop / max(abs(cameraPosition.y - worldPos.y), 1e-4), 0.0, 1.0);
+    }
+`;
+
 // World position from the vertex stage (cheaper than reconstructing it per fragment).
 export const ATMOSPHERE_FOG_VERTEX_PARS_GLSL = `
     #ifdef USE_FOG
@@ -261,19 +274,21 @@ export const ATMOSPHERE_FOG_FRAGMENT_PARS_GLSL = `
     #ifdef USE_FOG
         varying vec3 vAtmosphereWorldPos;
     #endif
+    ${ATMOSPHERE_AIR_PARS_GLSL}
     ${ATMOSPHERE_SMOKE_PARS_GLSL}
     ${ATMOSPHERE_FOG_TINT_PARS_GLSL}
 `;
 
-// Replaces three.js's fog chunk (distance math verbatim) so smoke can scale fog *coverage* and lamps
-// can tint its color. Both only run when the fragment is actually fogged (usually false for nearby
-// surfaces), and each is additionally skipped by its own uniform, whole-frame branch.
+// Replaces three.js's fog chunk (its distance math, over the room's own air alone) so smoke can scale fog
+// *coverage* and lamps can tint its color. Both only run when the fragment is actually fogged (usually false for
+// nearby surfaces), and each is additionally skipped by its own uniform, whole-frame branch.
 export const ATMOSPHERE_FOG_FRAGMENT_GLSL = `
     #ifdef USE_FOG
+        float airDepth = vFogDepth * atmosphereAirShare(vAtmosphereWorldPos);
         #ifdef FOG_EXP2
-            float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
+            float fogFactor = 1.0 - exp( - fogDensity * fogDensity * airDepth * airDepth );
         #else
-            float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
+            float fogFactor = smoothstep( fogNear, fogFar, airDepth );
         #endif
         if (fogFactor > 0.0)
         {

@@ -21,6 +21,13 @@ export default interface ProceduralRoomParams
     // How wide the basin of the centrepiece in the plaza's middle is, at the most: less where the plaza leaves less
     // floor to walk round it. With none, the plaza has no centrepiece.
     centerpieceSpan: number;
+    // How many windows are opened in the boundary wall, and how wide each is at the most.
+    numWindows: number;
+    maxWindowSpan: number;
+    // How many holes are opened in the ceiling, and how far each spans, each way: less where what it is over is narrower.
+    numSkylights: number;
+    minSkylightSpan: number;
+    maxSkylightSpan: number;
     // Block work on the rooms' floors: a spot's chance of a stack, and how many layers high one may be.
     blockStackChance: number;
     maxBlockStackHeight: number;

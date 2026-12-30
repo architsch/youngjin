@@ -6,7 +6,8 @@ import { ATMOSPHERE_COLOR_PALETTE_NAME } from "../../../shared/system/sharedCons
 import ColorUtil from "../../../shared/math/util/colorUtil";
 import PhysicsManager from "../../../shared/physics/physicsManager";
 import PrecipitationMaterialParams from "../../../shared/graphics/material/types/precipitationMaterialParams";
-import { graphicsContextRestoredObservable, roomShapeChangedObservable } from "../../system/clientObservables";
+import { graphicsContextRestoredObservable, roofShownObservable,
+    roomShapeChangedObservable } from "../../system/clientObservables";
 import GraphicsManager from "../graphicsManager";
 import MeshFactory from "../factories/meshFactory";
 import { PRECIPITATION_MAX_POINT_SHARE, PRECIPITATION_SPEED_SPREAD } from "../shaders/precipitationShader";
@@ -150,6 +151,7 @@ const PrecipitationSystem =
         uniforms.precipitationSway.value.fromArray(swayAngles);
 
         coverMap.update(physicsRoom, slantX, slantZ);
+        uniforms.precipitationRoofShown.value = roofShownObservable.peek();
         const streamCount = PrecipitationStreamUtil.write(physicsRoom);
         uniforms.precipitationStreamCount.value = streamCount;
         // With nothing to carry a drop off its path, the shader skips all that looks for where it went.

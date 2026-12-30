@@ -132,8 +132,7 @@ function isBodyClear(room: Room, center: Vec3): boolean
     return !meetsBlock(room.voxelGrid.voxels, box) && ObjectObstacleUtil.isBoxClear(room.objectById, box);
 }
 
-// Whether a box reaches into a block, or past the room's sides, floor or ceiling, which count as blocks (see
-// VoxelQueryUtil).
+// Whether a box reaches into a block, or past the room's sides or floor, which count as blocks (see VoxelQueryUtil).
 function meetsBlock(voxels: Voxel[], box: AABB3): boolean
 {
     const {center, halfSize} = box;

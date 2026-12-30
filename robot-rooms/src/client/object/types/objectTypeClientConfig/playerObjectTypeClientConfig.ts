@@ -6,7 +6,8 @@ import PlayerGameObject from "../gameObject/playerGameObject";
 import ObjectTypeClientConfig from "./objectTypeClientConfig";
 
 // Anyone selects anyone's character, to see who they are and have the orbit follow them; its tools change only the
-// user's own (see PlayerEditOptions). A ghost, whom nobody sees, is selected by its own user alone.
+// user's own (see PlayerEditOptions). A ghost, whom nobody sees, is selected by its own user alone, but for an admin's
+// picking it from the user monitor (see UserMonitorUtil).
 const PlayerObjectTypeClientConfig: ObjectTypeClientConfig =
 {
     construct: (params: AddObjectSignal) => new PlayerGameObject(params),

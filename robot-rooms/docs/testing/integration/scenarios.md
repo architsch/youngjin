@@ -28,6 +28,7 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `volume.test.ts` | volumes: the box between two corners, stored and read back, and who may lay one |
 | `object-tags.test.ts` | tags: the stored string, an admin's alone to set, an object found by one |
 | `ghost-mode.test.ts` | admin-only ghost mode: its codec, relay, saving and restoring, a ghost and other players passing through each other |
+| `user-monitor.test.ts` | an admin's list of who is in the game (see [admin.md](../../gameplay/admin.md)): who is sent it and when, and whose coming and going the admin's page tells of |
 | `player-message-expiry.test.ts` | a player's message clearing itself after a while, through the shared dispatch |
 | `player-activity.test.ts` | a player showing what its user is busy with (see [chat.md](../../gameplay/chat.md#what-a-speaker-is-busy-with)) |
 | `player-answer-turn.test.ts` | the user's player turning to the one they are talking with as it answers (see [chat.md](../../gameplay/chat.md#messages)) |
@@ -51,7 +52,7 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `auth-lifecycle.test.ts` | signing in through Google, GitHub or Discord: guests upgraded, members created, existing accounts, verified emails only |
 | `guest-creation-limit.test.ts` | per-client and per-IP caps, budget accounting, and which User-Agents count as bots |
 | `framed-cover.test.ts` | the cover another site's frame gets in place of the game (see [authentication.md](../../networking/authentication.md#connecting)), over the real routes |
-| `page-account.test.ts` | which requests for the game's page make an account (see [analytics.md](../../devOps/analytics.md)), over the real routes |
+| `page-account.test.ts` | which requests for the game's page make an account (see [analytics.md](../../devOps/analytics.md)), and where a visit came from kept with it, over the real routes |
 | `game-page-search.test.ts` | what the game's page tells search engines the game is, over the real routes |
 | `client-scripts.test.ts` | the client's scripts on the site's CDN (see [deployment.md](../../devOps/vps/deployment.md#client-scripts-on-the-cdn)): what publishing adds, and where the page loads them from |
 | `arrival-log.test.ts` | what the server logs of how long people wait to get into a room, of how far they get in the tutorial, and of what comes of a newcomer, over the real sockets |
@@ -75,14 +76,14 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `chat-scene.test.ts` | what a helper or a pet is told is around it (see [ai_chat.md](../../gameplay/ai_chat.md#what-is-around-it)), and the words it is told in |
 | `pet-task.test.ts` | what a pet's own answer sets it about (see [ai_chat.md](../../gameplay/ai_chat.md#tasks)) |
 | `pet-driver.test.ts` | the user's own pets as their browser plays them, told by the server of a talk, and of what is done to the room's blocks |
-| `physics-voxel.test.ts` | the physics voxels objects are kept in, answering as a scan of all the room's objects would; how far up a room lets a player |
+| `physics-voxel.test.ts` | the physics voxels objects are kept in, answering as a scan of all the room's objects would; a player out on a room's roof |
 | `room-generation.test.ts` | every generated room, Hub or Regular: storeys, boundary, entrance door, defaults, the same room every time; and one generated from params of its own |
 | `procedural-room.test.ts` | a room made at random (see [room_generation.md](../../geometry/room_generation.md#procedural-rooms)): its table saying every type of object, what a room from any seed holds, its open plaza with its centrepiece and the balconies over it, every floor walked to, the same room from the same seed |
-| `test-env.test.ts` | a dev server's test room (see [local_dev.md](../../devOps/local_dev.md#test-room)): made as the server starts or left out, what whoever comes in finds, built anew by its cheat code, and the fake players |
+| `test-env.test.ts` | a dev server's test room (see [local_dev.md](../../devOps/local_dev.md#test-room)): made as the server starts or left out, with the extra room beside it, what whoever comes in finds, built anew by its cheat code, and the fake players |
 | `room-map.test.ts` | the single-player room map against the room files shipped |
 | `room-editor.test.ts` | the room editor opening on a new room and keeping the one it has, with the real client over a socket the suite plays the server on, through dropped connections and the game being shut |
 | `room-load.test.ts` | how a browser gets a room onto the screen, with the real app and managers over a stubbed renderer |
-| `away-disconnect.test.ts` | a page left hidden in a multiplayer room disconnected after a delay, and connected again once shown |
+| `away-disconnect.test.ts` | a page left hidden in a multiplayer room disconnected after a delay, and connected again once shown, but for an admin's |
 | `user-input-report.test.ts` | a page telling the server that its user gave it input (see [user_state_management.md](../../networking/user_state_management.md#server-upkeep)) |
 | `user-view-report.test.ts` | a page telling the server how wide a view its window gives (see [pet.md](../../gameplay/pet.md#talking-with-people)) |
 | `frame-rate-cap.test.ts` | the frame rate cap (see [frame_rate.md](../../graphics/frame_rate.md#the-loop)) |
@@ -95,7 +96,7 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `voxel-surface.test.ts` | what counts as a block, where a quad lies, the face a face runs on into along the room's surface |
 | `voxel-quad-visibility.test.ts` | which quads a room draws, kept through any run of edits |
 | `voxel-quad-reselection.test.ts` | where the selection goes once an edit or a removal interrupts it, and what an automatic selection settles on |
-| `client-signal-reception.test.ts` | what a browser does with what the server says of its room: helpers' shown moves, others' changes, bills, rewards, arrivals, door exits |
+| `client-signal-reception.test.ts` | what a browser does with what the server says of its room: helpers' shown moves, others' changes, objects gone mid-spawn, bills, rewards, arrivals, door exits |
 | `sign-in-prompt.test.ts` | asking a guest to sign in, and giving way to a reward's mark |
 | `daily-reward-debug-command.test.ts` | `fast_forward_daily_reward_clock`: an admin's alone, from what is typed to what the server does |
 | `cheat-debug-command.test.ts` | `rosebud`: off the live server, from what is typed to the dollars added; `test env`: a dev server's alone, from what is typed to the test room asked for |
@@ -122,7 +123,7 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `voxel-texture-pack.test.ts` | the atlases the builder writes, and the shipped packs |
 | `tin-look.test.ts` | the tin's look worked out without the GPU, which a pet's picture is painted by |
 | `instanced-mesh-capacity.test.ts` | the generated mesh capacity table matching current code, and a full room fitting it |
-| `lighting.test.ts` | light propagation a block at a time: occlusion, falloff, direction, accumulation, lamps moved and taken away, the map updated in part |
+| `lighting.test.ts` | light propagation a block at a time: occlusion, falloff, direction, accumulation, lamps moved and taken away, the map updated in part, its light fading out past its edges |
 | `particle.test.ts` | particles without a GPU: the ring allocator, parameter rows, effect definitions, the events that trigger effects |
 | `precipitation.test.ts` | rain and snow without a GPU: what stops them as they fall (see [precipitation.md](../../graphics/precipitation.md#what-stops-it-precipitationcovermap)) |
 | `audio.test.ts` | sound (see [audio.md](../../audio/audio.md)) without a browser: the bundle builder, the game's own sounds, positioned sounds, voices, the manager |

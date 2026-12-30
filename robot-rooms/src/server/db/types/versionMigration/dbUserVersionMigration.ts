@@ -87,8 +87,9 @@ const DBUserVersionMigration: DBVersionMigration = [
         return row;
     },
     // v12 -> v13: "ftue" tells what the tutorial has people do too (its letters M to R), which nobody who has been in a
-    // multiplayer room is to be shown as a newcomer is.
+    // multiplayer room is to be shown as a newcomer is. Add "lastRegion", unknown until the next visit.
     async (row: any) => {
+        row.lastRegion = row.lastRegion ?? {country: "", city: ""};
         row.ftue = row.ftue ?? "";
         if ((row.lastRoomID ?? "") != "" || (row.funnel ?? "").includes("r"))
             row.ftue += [..."MNOPQR"].filter(element => !row.ftue.includes(element)).join("");

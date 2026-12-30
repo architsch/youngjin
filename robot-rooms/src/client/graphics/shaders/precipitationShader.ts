@@ -1,11 +1,11 @@
 import * as THREE from "three";
-import { MAX_ROOM_X, MAX_ROOM_Y, MAX_ROOM_Z } from "../../../shared/system/sharedConstants";
+import { MAX_ROOM_Y } from "../../../shared/system/sharedConstants";
 import { PRECIPITATION_AREA_MIN_X, PRECIPITATION_AREA_MIN_Z, PRECIPITATION_AREA_SIZE_X, PRECIPITATION_AREA_SIZE_Z,
     PRECIPITATION_BOTTOM_Y, PRECIPITATION_COVER_HEIGHT, PRECIPITATION_COVER_TEXEL, PRECIPITATION_COVER_TEXELS_PER_UNIT,
     PRECIPITATION_COVER_WIDTH, PRECIPITATION_FACE, PRECIPITATION_FLAG, PRECIPITATION_REFERENCE_Y, PRECIPITATION_TOP_Y }
     from "../precipitation/util/precipitationCoverUtil";
 import { LIGHT_BLOCK_MAP_SAMPLE_PARS_GLSL } from "./lightBlockMapGLSL";
-import { ATMOSPHERE_FOG_TINT_HALF_LIGHT } from "./atmosphereGLSL";
+import { ATMOSPHERE_AIR_PARS_GLSL, ATMOSPHERE_FOG_TINT_HALF_LIGHT } from "./atmosphereGLSL";
 
 // Rain and snow, spliced into a stock PointsMaterial. Every drop or flake is one point, worked out in the vertex
 // stage from the clock alone (see PrecipitationSystem): it falls along a straight slanted path to the first solid
@@ -101,6 +101,8 @@ const PRECIPITATION_VERTEX_PARS_GLSL = `
     // (half the view's width and height in pixels, the largest point in pixels)
     uniform vec3 precipitationView;
     uniform highp sampler2D precipitationCover;
+    // Whether the room's roof is drawn (see RoofViewUtil).
+    uniform bool precipitationRoofShown;
     // The room's streams: each one's box (with its wind speed at the face, and its range), the middle of the face
     // it leaves, and the way it blows.
     uniform int precipitationStreamCount;
@@ -112,6 +114,7 @@ const PRECIPITATION_VERTEX_PARS_GLSL = `
         uniform float fogNear;
         uniform float fogFar;
     #endif
+    ${ATMOSPHERE_AIR_PARS_GLSL}
 
     varying vec4 vPrecipitationColor;
     varying vec4 vPrecipitationShape;
@@ -125,7 +128,7 @@ const PRECIPITATION_VERTEX_PARS_GLSL = `
     const float PRECIPITATION_FALL_SPAN = ${f(PRECIPITATION_TOP_Y - PRECIPITATION_BOTTOM_Y)};
     const vec2 PRECIPITATION_AREA_MIN = vec2(${f(PRECIPITATION_AREA_MIN_X)}, ${f(PRECIPITATION_AREA_MIN_Z)});
     const vec2 PRECIPITATION_AREA_SIZE = vec2(${f(PRECIPITATION_AREA_SIZE_X)}, ${f(PRECIPITATION_AREA_SIZE_Z)});
-    const vec3 PRECIPITATION_ROOM_SIZE = vec3(${f(MAX_ROOM_X)}, ${f(MAX_ROOM_Y)}, ${f(MAX_ROOM_Z)});
+    const float PRECIPITATION_ROOF_Y = ${f(MAX_ROOM_Y)};
     const ivec2 PRECIPITATION_LAST_TEXEL = ivec2(${PRECIPITATION_COVER_WIDTH - 1}, ${PRECIPITATION_COVER_HEIGHT - 1});
     const float PRECIPITATION_TAU = 6.28318530718;
     const float PRECIPITATION_LAMP_TINT_HALF_LIGHT = ${f(ATMOSPHERE_FOG_TINT_HALF_LIGHT)};
@@ -179,6 +182,12 @@ const PRECIPITATION_VERTEX_PARS_GLSL = `
         return float(state >> 8u) * (1.0 / 16777216.0);
     }
 
+    // Whether a face seen from above is drawn: any but the room's roof and what stands on it, while that isn't.
+    bool precipitationTopIsDrawn(float height)
+    {
+        return precipitationRoofShown || height < PRECIPITATION_ROOF_Y - 0.001;
+    }
+
     // What the path that crosses the reference height at a point meets first (see PrecipitationCoverUtil). The
     // map holds it for the path through a texel's middle; this one is told from the face that one met: where it
     // crosses the face's plane, or, past the face's edges, what lies over or under them.
@@ -202,6 +211,7 @@ const PRECIPITATION_VERTEX_PARS_GLSL = `
         if (hit.face == ${PRECIPITATION_FACE.top})
         {
             hit.height = hit.plane;
+            hit.seen = precipitationTopIsDrawn(hit.height);
             return hit;
         }
 
@@ -212,8 +222,7 @@ const PRECIPITATION_VERTEX_PARS_GLSL = `
         hit.height = (abs(slant) > 0.00001) ? PRECIPITATION_REFERENCE_Y - (hit.plane - along) / slant : high + 1.0;
         if (hit.height > high)
         {
-            // The tops of the room's highest blocks are never drawn.
-            hit.seen = (code & ${PRECIPITATION_FLAG.landsOver}) != 0 && high < PRECIPITATION_ROOM_SIZE.y - 0.001;
+            hit.seen = (code & ${PRECIPITATION_FLAG.landsOver}) != 0 && precipitationTopIsDrawn(high);
             hit.height = high;
             hit.face = ${PRECIPITATION_FACE.top};
         }
@@ -589,9 +598,8 @@ const PRECIPITATION_VERTEX_PARS_GLSL = `
 
         vec3 color = precipitationColor * (1.0 - ${f(COLOR_VARIANCE)} * fract(own * 7.13));
         // It takes the lamp light it falls through as lit particles do (see particleShader): the lamps' hue over
-        // its own color, in display space. Skipped while the room has no lamp, and outside the room.
-        if (precipitationLook.y > 0.0 && all(greaterThan(worldPos, vec3(0.0)))
-            && all(lessThan(worldPos, PRECIPITATION_ROOM_SIZE)))
+        // its own color, in display space. Skipped while the room has no lamp.
+        if (precipitationLook.y > 0.0)
         {
             float openness;
             vec3 lamp = lightBlockMapLightAt(worldPos, openness);
@@ -616,7 +624,8 @@ const PRECIPITATION_POINT_VERTEX_GLSL = `
     vPrecipitationInfo = vec4(0.0);
     float precipitationDepth = -mvPosition.z;
     #if defined(USE_FOG) && !defined(FOG_EXP2)
-        vPrecipitationColor.a *= 1.0 - smoothstep(fogNear, fogFar, precipitationDepth);
+        vPrecipitationColor.a *= 1.0
+            - smoothstep(fogNear, fogFar, precipitationDepth * atmosphereAirShare(transformed));
     #endif
     float precipitationPixels = 0.0;
     if (precipitationDrawn > 0.5 && precipitationDepth > 0.0 && vPrecipitationColor.a > 0.003)

@@ -43,7 +43,7 @@ vi.mock("../../../src/client/graphics/types/gizmo/generic/worldSpaceOutlineRect"
 
 // Imported by the modules under test; nothing here needs a running game.
 vi.mock("../../../src/client/object/clientObjectManager", () => ({
-    default: { getMyPlayer: vi.fn(), getObjectById: vi.fn() },
+    default: { getMyPlayer: vi.fn(), getPlayerOfUser: vi.fn(), getObjectById: vi.fn() },
 }));
 
 import * as THREE from "three";
@@ -55,6 +55,7 @@ import VoxelQuadSelection from "../../../src/client/graphics/types/gizmo/voxelQu
 import WorldSpaceSelectionUtil from "../../../src/client/graphics/util/worldSpaceSelectionUtil";
 import ObjectHit from "../../../src/client/graphics/types/objectHit";
 import GameModeUtil from "../../../src/client/system/util/gameModeUtil";
+import UserMonitorSelectionUtil from "../../../src/client/system/util/userMonitorSelectionUtil";
 import OwnIdentityUtil from "../../../src/client/ui/util/ownIdentityUtil";
 import ClientObjectManager from "../../../src/client/object/clientObjectManager";
 import SinglePlayerActionMap from "../../../src/client/singlePlayer/maps/singlePlayerActionMap";
@@ -514,5 +515,38 @@ describe("another player's character", () => {
 
         setGhostMode(character, false);
         expect(shown).toEqual({body: true, bubble: true});
+    });
+
+    it("is let go by the user monitor for what was selected before it, or else for one's own", () => {
+        const {character} = makeCharacterOf("someone-else");
+        const {character: another} = makeCharacterOf("another");
+        const {character: own} = makeCharacterOf(App.getUser().id);
+        (ClientObjectManager.getMyPlayer as Mock).mockReturnValue(own);
+        (ClientObjectManager.getPlayerOfUser as Mock).mockImplementation((userID: string) =>
+            [character, another, own].find(({params}) => params.sourceUserID == userID));
+        const selectAndLetGo = () => {
+            UserMonitorSelectionUtil.toggle("someone-else");
+            expect(objectSelectionObservable.peek()?.gameObject).toBe(character);
+            UserMonitorSelectionUtil.toggle("someone-else");
+        };
+
+        // From play mode, where nothing was.
+        selectAndLetGo();
+        expect(objectSelectionObservable.peek()?.gameObject).toBe(own);
+
+        const quadIndex = floorQuadIndexOf(10, 10);
+        selectQuad(10, 10, quadIndex);
+        selectAndLetGo();
+        expect(voxelQuadSelectionObservable.peek()?.quadIndex).toBe(quadIndex);
+
+        // Past another character the monitor selected, too.
+        UserMonitorSelectionUtil.toggle("another");
+        selectAndLetGo();
+        expect(voxelQuadSelectionObservable.peek()?.quadIndex).toBe(quadIndex);
+
+        // A picture taken down meanwhile, which the room holds no more.
+        ObjectSelection.trySelect(makePicture());
+        selectAndLetGo();
+        expect(objectSelectionObservable.peek()?.gameObject).toBe(own);
     });
 });

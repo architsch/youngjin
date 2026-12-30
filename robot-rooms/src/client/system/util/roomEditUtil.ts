@@ -3,6 +3,7 @@ import SocketsClient from "../../networking/client/socketsClient";
 import ClientObjectManager from "../../object/clientObjectManager";
 import ObjectFactory from "../../object/factories/objectFactory";
 import ClientVoxelManager from "../../voxel/clientVoxelManager";
+import ClientVoxelQueryUtil from "../../voxel/util/clientVoxelQueryUtil";
 import ObjectSelection from "../../graphics/types/gizmo/objectSelection";
 import VoxelQuadSelection from "../../graphics/types/gizmo/voxelQuadSelection";
 import { manualSelectionObservable, objectEditObservable, objectPlacedObservable, objectSelectionObservable,
@@ -10,6 +11,7 @@ import { manualSelectionObservable, objectEditObservable, objectPlacedObservable
 import ClientEvent from "../types/clientEvent";
 import { ClientEventType } from "../types/clientEventType";
 import ClientEventHistoryUtil from "./clientEventHistoryUtil";
+import ReselectionUtil from "./reselectionUtil";
 import EncodableData from "../../../shared/networking/types/encodableData";
 import EncodableByteString from "../../../shared/networking/types/encodableByteString";
 import Room from "../../../shared/room/types/room";
@@ -237,13 +239,13 @@ async function make(room: Room, signal: EncodableData): Promise<boolean>
 // comes to nothing.
 function settleSelection(room: Room, target: VoxelQuadSelection | ObjectSelection | null, vacated: Vec3 | null): void
 {
-    if (target != null && !isSelected(target) && trySelect(room, target))
+    if (target != null && !isSelected(target) && ReselectionUtil.trySelect(room, target))
         return;
 
     const quadSelection = voxelQuadSelectionObservable.peek();
     if (quadSelection != null)
     {
-        if (VoxelQueryUtil.isVoxelQuadVisible(room.voxelGrid.voxels, quadSelection.quadIndex))
+        if (ClientVoxelQueryUtil.isVoxelQuadDrawn(room.voxelGrid.voxels, quadSelection.quadIndex))
             voxelQuadSelectionObservable.notify();
         else
         {
@@ -270,19 +272,6 @@ function isSelected(selection: VoxelQuadSelection | ObjectSelection | null): boo
         return voxelQuadSelectionObservable.peek()?.quadIndex === selection.quadIndex;
     return selection != null &&
         objectSelectionObservable.peek()?.gameObject.params.objectId === selection.gameObject.params.objectId;
-}
-
-function trySelect(room: Room, selection: VoxelQuadSelection | ObjectSelection): boolean
-{
-    if (selection instanceof VoxelQuadSelection)
-    {
-        const voxel = VoxelQueryUtil.getVoxel(room.voxelGrid.voxels,
-            VoxelQueryUtil.getVoxelRowFromQuadIndex(selection.quadIndex),
-            VoxelQueryUtil.getVoxelColFromQuadIndex(selection.quadIndex));
-        return voxel != undefined && VoxelQuadSelection.trySelect(voxel, selection.quadIndex);
-    }
-    const gameObject = ClientObjectManager.getObjectById(selection.gameObject.params.objectId);
-    return gameObject != undefined && gameObject.canBeSelected() && ObjectSelection.trySelect(gameObject);
 }
 
 // ─── Signals as they are kept ───────────────────────────────────────────
@@ -358,7 +347,7 @@ function reselect(roomID: string | undefined, selection: VoxelQuadSelection | Ob
 {
     const room = App.getCurrentRoom();
     if (room == undefined || room.id != roomID || selection == null || isSelected(selection) ||
-        !trySelect(room, selection))
+        !ReselectionUtil.trySelect(room, selection))
     {
         return false;
     }

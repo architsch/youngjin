@@ -7,7 +7,8 @@ import fs from "fs";
 import path from "path";
 
 import BufferState from "../../../src/shared/networking/types/bufferState";
-import { LAST_UNSCALED_OBJECT_GROUP_VERSION, writeLegacyObjectGroup } from "../helpers/legacyObjectGroup";
+import { LAST_TWO_STOREY_HEIGHTS_OBJECT_GROUP_VERSION, LAST_UNSCALED_OBJECT_GROUP_VERSION, TWO_STOREY_Y_RANGE_MAX,
+    writeLegacyObjectGroup } from "../helpers/legacyObjectGroup";
 import ObjectScaleUtil from "../../../src/shared/object/util/objectScaleUtil";
 import CanvasObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/canvasObjectTypeConfig";
 import VoxelGrid from "../../../src/shared/voxel/types/voxelGrid";
@@ -43,7 +44,7 @@ function canvas(objectId: string, y: number): AddObjectSignal
 // wrote (a painting hung at 1.5 reads back uncorrected at 3.0).
 function legacyCanvas(objectId: string, placedHeight: number): AddObjectSignal
 {
-    return canvas(objectId, placedHeight * (ObjectTransform.encodableBounds.maxY / LEGACY_MAX_ROOM_Y));
+    return canvas(objectId, placedHeight * (TWO_STOREY_Y_RANGE_MAX / LEGACY_MAX_ROOM_Y));
 }
 
 // A stored room blob: a real legacy voxel grid, then its objects. Writing an older version writes that
@@ -144,14 +145,17 @@ describe("object transform ranges and migration", () => {
             expect(heights[i]).toBeCloseTo(height, 3);
     });
 
-    it("round-trips a current-version group without moving anything", () => {
-        const heights = [0.5, 2.0, 4.5, 7.5];
-        const blob = buildRoomBlob(encodeCurrentVoxelGrid(),
-            heights.map((y, i) => canvas(`rt-${i}`, y)));
+    it("moves nothing in a group stored before heights went on past the room's blocks, or in one stored since", () => {
+        const inTheRoom = [0.5, 2.0, 4.5, 7.5];
+        for (const [version, heights] of [[LAST_TWO_STOREY_HEIGHTS_OBJECT_GROUP_VERSION, inTheRoom],
+            [ObjectGroup.latestFormatVersion, [...inTheRoom, 11.25]]] as [number, number[]][])
+        {
+            const blob = buildRoomBlob(encodeCurrentVoxelGrid(), heights.map((y, i) => canvas(`rt-${i}`, y)), version);
 
-        const {objectGroup} = decodeRoomBlob(blob);
-        for (const [i, height] of heights.entries())
-            expect(heightsOf(objectGroup)[i]).toBeCloseTo(height, 3);
+            const {objectGroup} = decodeRoomBlob(blob);
+            for (const [i, height] of heights.entries())
+                expect(heightsOf(objectGroup)[i], `version ${version}`).toBeCloseTo(height, 3);
+        }
     });
 
     it("gives every object of a group stored before scale existed its type's base size", () => {

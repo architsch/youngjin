@@ -32,6 +32,7 @@ import VoxelQueryUtil from "../../voxel/util/voxelQueryUtil";
 import ProceduralRoomBuild from "../types/proceduralRoomBuild";
 import ProceduralRoomFace from "../types/proceduralRoomFace";
 import RoomVolume from "../types/roomVolume";
+import ProceduralRoomLightUtil from "./proceduralRoomLightUtil";
 import ProceduralRoomPlacementUtil from "./proceduralRoomPlacementUtil";
 
 const Key = ObjectMetadataKeyEnumMap;
@@ -53,10 +54,10 @@ const MAX_PLAIN_LAMP_INTENSITY = 4;
 const MIN_PLAIN_LAMP_RANGE = 6;
 const MAX_PLAIN_LAMP_RANGE = 10;
 const ANY_LAMP_INTERVAL = 8;
-// A light color is pale whose weakest channel is at least this share of its strongest.
-const PALE_LIGHT_SHARE = 0.6;
 // One canvas in so many is tried on the plaza's basin.
 const BASIN_PICTURE_INTERVAL = 4;
+// One canvas, prop and lamp in so many is on the room's roof.
+const ROOF_INTERVAL = 8;
 
 const DOOR_LABEL = "Hub";
 const LABEL_TEXTS = ["Welcome", "This Way", "Mind the Cannons", "Home for Rent", "Upstairs", "Quiet, Please"];
@@ -72,47 +73,54 @@ const ENTRANCE_NAME = "Entrance";
 // type), and which faces it goes on. Each says whether it added one (see ProceduralRoomPlacementUtil.addOnFace).
 const ProceduralRoomObjectUtil =
 {
-    // Besides the entrance: every other one leads to the hub, as the entrance does; the rest lead nowhere yet, as one
-    // just added by hand does.
+    // Besides the entrance: the first by the plaza, where it is soon found. Every other one leads to the hub, as the
+    // entrance does; the rest lead nowhere yet, as one just added by hand does.
     addDoor: (build: ProceduralRoomBuild, index: number): boolean =>
     {
-        // A door stands on its storey's floor, whatever part of the wall it is asked for on (see ObjectPlacementUtil).
-        const faces = ProceduralRoomPlacementUtil.getWallFaces(build).flatMap(face => {
-            const y = DoorObjectTypeConfig.util.getOriginYOnWall(face.quadIndex);
-            return (y == undefined) ? [] : [{...face, center: {...face.center, y}}];
-        });
         const destination = (index % 2 == 0)
             ? {[Key.DestinationRoomId]: HUB_ROOM_ID_KEYWORD, [Key.Label]: DOOR_LABEL} : {};
-        return ProceduralRoomPlacementUtil.addOnFace(build, "Door", index, faces, () => ({exact: true,
-            metadata: ProceduralRoomPlacementUtil.toMetadata({
-                [Key.DoorType]: `${DoorTypeEnumMap.CustomEntrance}`,
-                [Key.InstancedMeshComposition]: ProceduralRoomPlacementUtil.pickLook(build, "Door"),
-                ...destination,
-            })}));
+        const add = (wallFaces: ProceduralRoomFace[]) =>
+        {
+            // A door stands on its storey's floor, whatever part of the wall it is asked for on (see ObjectPlacementUtil).
+            const faces = wallFaces.flatMap(face => {
+                const y = DoorObjectTypeConfig.util.getOriginYOnWall(face.quadIndex);
+                return (y == undefined) ? [] : [{...face, center: {...face.center, y}}];
+            });
+            return ProceduralRoomPlacementUtil.addOnFace(build, "Door", index, faces, () => ({exact: true,
+                metadata: ProceduralRoomPlacementUtil.toMetadata({
+                    [Key.DoorType]: `${DoorTypeEnumMap.CustomEntrance}`,
+                    [Key.InstancedMeshComposition]: ProceduralRoomPlacementUtil.pickLook(build, "Door"),
+                    ...destination,
+                })}));
+        };
+        return (index == 0 && add(ProceduralRoomPlacementUtil.getPlazaWallFaces(build)))
+            || add(ProceduralRoomPlacementUtil.getWallFaces(build));
     },
     // On the walls, at eye level and high in the hall, but for one in a few on the sides of the plaza's basin, at
-    // whichever of a canvas's own first sizes fits there. Where the basin takes none, on a wall after all.
+    // whichever of a canvas's own first sizes fits there, and one in more any way round on the roof. Where either takes
+    // none, on a wall after all.
     addCanvas: (build: ProceduralRoomBuild, index: number): boolean =>
     {
         const images = getImages(CANVAS_IMAGE_SUBFOLDER);
         if (images.length == 0)
             return false;
-        const add = (faces: ProceduralRoomFace[], sized: boolean) =>
+        const add = (faces: ProceduralRoomFace[], sized: boolean, lying: boolean) =>
             ProceduralRoomPlacementUtil.addOnFace(build, "Canvas", index, faces, () => ({
                 scale: sized ? drawScale(build, "Canvas", index) : undefined,
                 metadata: ProceduralRoomPlacementUtil.toMetadata({
                     [Key.ImagePath]: build.rand.pick(images).path,
                     [Key.InstancedMeshComposition]: ProceduralRoomPlacementUtil.pickLook(build, "Canvas"),
-                    [Key.QuarterTurns]: QuarterTurnsUtil.encode(0),
+                    [Key.QuarterTurns]: QuarterTurnsUtil.encode(lying ? build.rand.randomInt(0, 4) : 0),
                 })}));
         return (index % BASIN_PICTURE_INTERVAL == BASIN_PICTURE_INTERVAL - 1
-                && add(ProceduralRoomPlacementUtil.getBasinFaces(build), false))
+                && add(ProceduralRoomPlacementUtil.getBasinFaces(build), false, false))
+            || (isForRoof(index) && add(ProceduralRoomPlacementUtil.getRoofFaces(build), true, true))
             || add([...ProceduralRoomPlacementUtil.getWallFaces(build),
-                ...ProceduralRoomPlacementUtil.getHighWallFaces(build)], true);
+                ...ProceduralRoomPlacementUtil.getHighWallFaces(build)], true, false);
     },
-    // By turns: upright on a wall; any way round on a floor; any way round on the plaza's floor; and upright on the
-    // sides of its basin, on a wall where that takes none. So half of them are where the room's pets and helpers are.
-    // An image that keeps its own size decides the prop's (see PropObjectTypeConfig).
+    // By turns: upright on a wall; any way round on a floor, every other time the roof; any way round on the plaza's
+    // floor; and upright on the sides of its basin, on a wall where that takes none. So half of them are where the
+    // room's pets and helpers are. An image that keeps its own size decides the prop's (see PropObjectTypeConfig).
     addProp: (build: ProceduralRoomBuild, index: number): boolean =>
     {
         const images = getImages(PROP_IMAGE_SUBFOLDER);
@@ -127,15 +135,16 @@ const ProceduralRoomObjectUtil =
         const turn = index % 4;
         if (turn == 1 || turn == 2)
         {
-            return add((turn == 1) ? ProceduralRoomPlacementUtil.getFloorFaces(build)
+            return add(isForRoof(index) ? ProceduralRoomPlacementUtil.getRoofFaces(build)
+                : (turn == 1) ? ProceduralRoomPlacementUtil.getFloorFaces(build)
                 : ProceduralRoomPlacementUtil.getPlazaFloorFaces(build), true);
         }
         return (turn == 3 && add(ProceduralRoomPlacementUtil.getBasinFaces(build), false))
             || add(ProceduralRoomPlacementUtil.getWallFaces(build), false);
     },
     // The first few on the plaza's column, a side each by turns and all of one pale color, which light the plaza from
-    // its middle. The rest mostly overhead, where a light does most: plain ones, but for one in a few of any color,
-    // strength and reach.
+    // its middle. The rest mostly overhead, where a light does most, and a few on the roof: plain ones, but for one in a
+    // few of any color, strength and reach.
     addLamp: (build: ProceduralRoomBuild, index: number): boolean =>
     {
         const {rand} = build;
@@ -145,23 +154,25 @@ const ProceduralRoomObjectUtil =
                 metadata: ProceduralRoomPlacementUtil.toMetadata({
                     [Key.LightProperties]: LampObjectTypeConfig.util.encodeLightProperties(colorIndex, intensity, range),
                 })}));
-        const pale = build.once("paleLightColors", getPaleLightColors);
         if (index < COLUMN_LAMPS)
         {
             const side = COLUMN_SIDES[index % COLUMN_SIDES.length];
             const faces = ProceduralRoomPlacementUtil.getColumnFaces(build)
                 .filter(face => Vector3DUtil.dot(face.dir, side) > 0.5);
-            if (add(faces, build.once("columnLightColor", () => rand.pick(pale)), COLUMN_LAMP_INTENSITY, COLUMN_LAMP_RANGE))
+            const colorIndex = build.once("columnLightColor", () => ProceduralRoomLightUtil.drawPaleColor(build));
+            if (add(faces, colorIndex, COLUMN_LAMP_INTENSITY, COLUMN_LAMP_RANGE))
                 return true;
         }
-        const faces = (index % 3 != 2) ? ProceduralRoomPlacementUtil.getCeilingFaces(build)
+        const faces = isForRoof(index) ? ProceduralRoomPlacementUtil.getRoofFaces(build)
+            : (index % 3 != 2) ? ProceduralRoomPlacementUtil.getCeilingFaces(build)
             : [...ProceduralRoomPlacementUtil.getWallFaces(build), ...ProceduralRoomPlacementUtil.getHighWallFaces(build)];
         if (index % ANY_LAMP_INTERVAL == ANY_LAMP_INTERVAL - 1)
         {
             return add(faces, rand.randomInt(0, ColorUtil.getPaletteSize(LIGHT_COLOR_PALETTE_NAME)),
                 rand.randomInt(MIN_LAMP_INTENSITY, MAX_LAMP_INTENSITY + 1), rand.randomInt(MIN_LAMP_RANGE, MAX_LAMP_RANGE + 1));
         }
-        return add(faces, rand.pick(pale), rand.randomInt(MIN_PLAIN_LAMP_INTENSITY, MAX_PLAIN_LAMP_INTENSITY + 1),
+        return add(faces, ProceduralRoomLightUtil.drawPaleColor(build),
+            rand.randomInt(MIN_PLAIN_LAMP_INTENSITY, MAX_PLAIN_LAMP_INTENSITY + 1),
             rand.randomInt(MIN_PLAIN_LAMP_RANGE, MAX_PLAIN_LAMP_RANGE + 1));
     },
     addLabel: (build: ProceduralRoomBuild, index: number): boolean =>
@@ -191,45 +202,57 @@ const ProceduralRoomObjectUtil =
     // dark words show on.
     addKiosk: (build: ProceduralRoomBuild, index: number): boolean =>
     {
-        const {rand} = build;
-        const pale = build.once("paleLightColors", getPaleLightColors);
         return ProceduralRoomPlacementUtil.addOnFace(build, "ZoneRent", index,
             ProceduralRoomPlacementUtil.getWallFaces(build), () => ({
                 metadata: ProceduralRoomPlacementUtil.toMetadata({
                     [Key.InstancedMeshComposition]: ProceduralRoomPlacementUtil.pickLook(build, "ZoneRent"),
                     [Key.ZoneRent]: ZoneRentStateUtil.encodeTerms(HOME_NAME, DEFAULT_HOME_RENT_DOLLARS),
-                    [Key.ZoneRentColors]: ZoneRentObjectTypeConfig.util.encodeColors(rand.pick(pale), rand.pick(pale)),
+                    [Key.ZoneRentColors]: ZoneRentObjectTypeConfig.util.encodeColors(
+                        ProceduralRoomLightUtil.drawPaleColor(build), ProceduralRoomLightUtil.drawPaleColor(build)),
                 })}));
     },
-    // By turns: blowing down from a ceiling, up from a floor, across a floor, and across overhead. Across a floor only
-    // where its wind dies out in the open, so that nobody has to walk into it to come in through the wall it reaches.
+    // The first upstairs, blowing at its strongest up through the ceiling (see ProceduralRoomPlan.updraft). The others by
+    // turns: blowing down from a ceiling, up from a floor, across a floor, across overhead, and up from the roof. Across a
+    // floor only where its wind dies out in the open, so that nobody has to walk into it to come in through the wall it
+    // reaches.
     addFan: (build: ProceduralRoomBuild, index: number): boolean =>
     {
         const {rand} = build;
+        const add = (faces: ProceduralRoomFace[], setting: typeof FAN_SETTINGS[number], exact: boolean) =>
+            ProceduralRoomPlacementUtil.addOnFace(build, "Fan", index, faces, () => ({exact,
+                metadata: ProceduralRoomPlacementUtil.toMetadata({
+                    [Key.ForceProperties]: FanObjectTypeConfig.util.encodeForceProperties(setting),
+                    [Key.FanColor]: FanObjectTypeConfig.util.encodeColor(
+                        rand.randomInt(0, ColorUtil.getPaletteSize(FAN_COLOR_PALETTE_NAME))),
+                })}));
+        if (index == 0)
+        {
+            const strongest = FAN_SETTINGS.reduce((a, b) => (b.strength > a.strength) ? b : a);
+            if (add(ProceduralRoomPlacementUtil.getUpdraftFaces(build), strongest, true))
+                return true;
+        }
         const setting = rand.pick(FAN_SETTINGS);
         const voxels = build.room.voxelGrid.voxels;
-        const faces = [
+        const turns = [
             () => ProceduralRoomPlacementUtil.getCeilingFaces(build),
             () => ProceduralRoomPlacementUtil.getFloorFaces(build),
             () => ProceduralRoomPlacementUtil.getWallFaces(build).filter(face => VoxelQueryUtil.getDistanceToOccupiedBlock(
                 voxels, Vector3DUtil.add(face.center, Vector3DUtil.scale(face.dir, 0.5 * VOXEL_CELL_SIZE)), face.dir,
                 setting.range) == Infinity),
             () => ProceduralRoomPlacementUtil.getHighWallFaces(build),
-        ][index % 4]();
-        return ProceduralRoomPlacementUtil.addOnFace(build, "Fan", index, faces, () => ({
-            metadata: ProceduralRoomPlacementUtil.toMetadata({
-                [Key.ForceProperties]: FanObjectTypeConfig.util.encodeForceProperties(setting),
-                [Key.FanColor]: FanObjectTypeConfig.util.encodeColor(
-                    rand.randomInt(0, ColorUtil.getPaletteSize(FAN_COLOR_PALETTE_NAME))),
-            })}));
+            () => ProceduralRoomPlacementUtil.getRoofFaces(build),
+        ];
+        return add(turns[index % turns.length](), setting, false);
     },
-    // As solid as a block, so by turns on a room's floor where a block might stand, and right there; and high on the
-    // hall's walls, out of everyone's way. Switched off, each of them, until someone switches one on to try it.
+    // As solid as a block, so by turns on a room's floor where a block might stand, and right there; high on the hall's
+    // walls, out of everyone's way; and on the roof. Switched off, each of them, until someone switches one on to try it.
     addCannon: (build: ProceduralRoomBuild, index: number): boolean =>
     {
-        const onFloor = index % 2 == 0;
+        const turn = index % 3;
+        const onFloor = turn == 0;
         const faces = onFloor ? ProceduralRoomPlacementUtil.getStandFaces(build)
-            : ProceduralRoomPlacementUtil.getHighWallFaces(build);
+            : (turn == 1) ? ProceduralRoomPlacementUtil.getHighWallFaces(build)
+            : ProceduralRoomPlacementUtil.getRoofFaces(build);
         return ProceduralRoomPlacementUtil.addOnFace(build, "Cannon", index, faces, () => ({exact: onFloor,
             metadata: ProceduralRoomPlacementUtil.toMetadata({
                 [Key.CannonState]: CannonStateUtil.encodeSwitch(false),
@@ -318,15 +341,10 @@ function getImages(subfolderName: string): ImageMetadata[]
         .filter(image => !image.staging);
 }
 
-// The light colors pale enough to light a room by, or all of them where none is.
-function getPaleLightColors(): number[]
+// Whether a canvas, a prop or a lamp is one of those for the roof: never the first of its type, nor one for the basin.
+function isForRoof(index: number): boolean
 {
-    const all = Array.from({length: ColorUtil.getPaletteSize(LIGHT_COLOR_PALETTE_NAME)}, (_, colorIndex) => colorIndex);
-    const pale = all.filter(colorIndex => {
-        const {x, y, z} = ColorUtil.paletteIndexToRGB(LIGHT_COLOR_PALETTE_NAME, colorIndex);
-        return Math.min(x, y, z) >= PALE_LIGHT_SHARE * Math.max(x, y, z);
-    });
-    return (pale.length > 0) ? pale : all;
+    return index % ROOF_INTERVAL == 1;
 }
 
 // The first of a type at the size its type starts at, which is the likeliest to fit; another at a drawn one.

@@ -121,6 +121,9 @@ export const KEEPS_POST_NOTE = "You keep to your post, and never take a step fro
 export const STAYS_IN_ROOM_NOTE = "You never go through this room's doors, and have never been in any other room.";
 const LEAVES_WITH_OWNER_NOTE = "You go through this room's doors only with your owner, never with anyone else.";
 const SECOND_FLOOR = "Its second floor is no other room, but part of this one";
+// Up on its roof (see VoxelQueryUtil.isRoofVoxelQuad), and what to say there of the way down.
+const ON_ITS_ROOF = "You are up on its roof now, over its second floor, out under the open sky.";
+const OFF_ITS_ROOF = "drop through a hole in it, or take a few blocks out of it to make one.";
 const ON_THE_STAIRS = {
     climbs: ": asked to come up or down the stairs, you can go along, all the way (DO FOLLOW).",
     keepsFloor: ". You walk anywhere on the floor you are on, up to whoever calls you too, but never take the stairs to "
@@ -198,23 +201,26 @@ const ChatSceneWordsUtil =
     },
     // Likewise where it is, in a few words, as a line of a pet's talk is marked with it (see PetChatUtil.reply): of the
     // Main Hub, the floor too, since what it says there of guest and apartment rooms goes by that.
-    nameWhere: ({room, onSecondFloor}: ChatSceneSetting): string =>
+    nameWhere: ({room, onSecondFloor, onRoof}: ChatSceneSetting): string =>
     {
-        return `${THIS_ROOM_NAMES[room]}${(room == "mainHub" && onSecondFloor) ? ", on its second floor" : ""}`;
+        return `${THIS_ROOM_NAMES[room]}${onRoof ? ", up on its roof"
+            : (room == "mainHub" && onSecondFloor) ? ", on its second floor" : ""}`;
     },
 }
 
 function describeWhere(scene: ChatSceneSetting): string
 {
-    const {room, roomDesc, keepsPost, climbs, staysInRoom, goesWithAnother} = scene;
+    const {room, roomDesc, onRoof, keepsPost, climbs, staysInRoom, goesWithAnother} = scene;
     const said = getSaid(roomDesc);
     const stays = staysInRoom ? STAYS_IN_ROOM_NOTE : goesWithAnother ? LEAVES_WITH_OWNER_NOTE : undefined;
-    return [`Where you are: ${ROOMS[room]}.${(said.length > 0) ? ` An admin of the game describes it as "${said}".` : ""}`,
+    return [`Where you are: ${ROOMS[room]}.${(said.length > 0) ? ` An admin of the game describes it as "${said}".` : ""}`
+        + (onRoof ? ` ${ON_ITS_ROOF}` : ""),
         ...((stays != undefined) ? [`- ${stays} ${SECOND_FLOOR}`
             + `${ON_THE_STAIRS[keepsPost ? "keepsPost" : climbs ? "climbs" : "keepsFloor"]} ${TO_ANOTHER_ROOM} `
             + `${TO_THE_DOOR[keepsPost ? "keepsPost" : "walks"]}, and they go on without you.`] : []),
         BEHIND_DOORS,
         "What to say if they ask one of these just now, and never otherwise:",
+        ...(onRoof ? [`- Asked how to get down from the roof: ${OFF_ITS_ROOF}`] : []),
         `- Asked where they can build, or whether they can build here: ${describeBuildingPlace(scene)}`,
         describeOwnHome(scene),
         `- Asked where the Main Hub is: ${describeWayToMainHub(scene)}`].join("\n");
@@ -378,7 +384,7 @@ function nameOf(subject: ChatSceneSubject, doorMark: string): string
 {
     if (subject.objectType == "Place")
     {
-        return (subject.place != "floor") ? PLACES[subject.place ?? "open"]
+        return (subject.place != "floor") ? PLACES[subject.place ?? "open"] : subject.onRoof ? "the roof"
             : (subject.floors > 0) ? "the floor above" : (subject.floors < 0) ? "the floor below"
             : `a level spot ${describeRise(subject)}`;
     }
@@ -434,8 +440,10 @@ function whereOf(subject: ChatSceneSubject): string
     const across = CHAT_SCENE_NEARNESS.find(({within}) => subject.distance <= within)?.words ?? CHAT_SCENE_FAR;
     if (subject.objectType == "Place" && subject.place == "floor")
         return across;
+    if (subject.onRoof)
+        return `${across}, up on the roof`;
     if (subject.floors != 0)
-        return `${across}, on the floor ${subject.floors > 0 ? "above" : "below"}`;
+        return `${across}, ${Math.abs(subject.floors) > 1 ? "two floors" : "on the floor"} ${subject.floors > 0 ? "above" : "below"}`;
     // (It has turned to whoever speaks to it.)
     const where = (subject.tie == "speaker") ? `in front of you, ${across}` : across;
     return (subject.rise == undefined) ? where : `${where}, ${describeRise(subject)}`;

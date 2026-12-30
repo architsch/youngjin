@@ -47,6 +47,10 @@ const FIRST_SCALED_TRANSFORM_VERSION = 4;
 // them always had. Earlier ones count them in one, which a room built by more than 255 users overflowed.
 const FIRST_TWO_BYTE_SOURCE_USER_COUNT_VERSION = 8;
 
+// Object format version where heights went on past the room's blocks (see ObjectTransform). Earlier ones are
+// fractions of LEGACY_TWO_STOREY_Y_RANGE_MAX.
+const FIRST_HEIGHTS_OVER_ROOM_VERSION = 12;
+
 // Grid version where the entrance doorway was filled and the entrance door became a stored object.
 // Older grids mean the room never stored its door.
 const FIRST_STORED_ENTRANCE_DOOR_VOXEL_GRID_VERSION = 3;
@@ -58,8 +62,9 @@ const LEGACY_ENTRANCE_POS: Vec3 = {x: 16.5, y: 0, z: 31};
 // VoxelGrid would be an import cycle.
 export const CURRENT_ERA_VOXEL_GRID_VERSION = FIRST_STORED_ENTRANCE_DOOR_VOXEL_GRID_VERSION;
 
-// The vertical range before rooms became two storeys.
-const LEGACY_Y_RANGE_MAX = 4;
+// The vertical range before rooms became two storeys, and from then until heights went on past the room's blocks.
+const LEGACY_ONE_STOREY_Y_RANGE_MAX = 4;
+const LEGACY_TWO_STOREY_Y_RANGE_MAX = 8;
 
 // A lamp's height before lamps could be resized: one layer, which is half the unit square they are now
 // scaled from.
@@ -143,8 +148,8 @@ const converters: ((objectGroup: ObjectGroup, roomID: string, sourceVoxelGridVer
         if (sourceVoxelGridVersion >= FIRST_TWO_STOREY_VOXEL_GRID_VERSION)
             return;
 
-        // Heights were stored as fractions of the legacy range.
-        const yScale = LEGACY_Y_RANGE_MAX / ObjectTransform.encodableBounds.maxY;
+        // Heights were stored as fractions of the one-storey range, and read as ones of the next (see decodeTransform).
+        const yScale = LEGACY_ONE_STOREY_Y_RANGE_MAX / LEGACY_TWO_STOREY_Y_RANGE_MAX;
         for (const object of Object.values(objectGroup.objectById))
         {
             const {pos} = object.transform;
@@ -339,6 +344,9 @@ const converters: ((objectGroup: ObjectGroup, roomID: string, sourceVoxelGridVer
             }
         }
     },
+    () => { // version 11 -> 12
+        // Heights went on past the room's blocks; decodeTransform reads either range, and nothing moved.
+    },
 ];
 
 const ObjectGroupVersionMigration =
@@ -347,11 +355,13 @@ const ObjectGroupVersionMigration =
     // whole, so the scale an older record doesn't carry is filled in here rather than by a converter.
     decodeTransform: (bufferState: BufferState, formatVersion: number): ObjectTransform =>
     {
-        if (formatVersion >= FIRST_SCALED_TRANSFORM_VERSION)
+        if (formatVersion >= FIRST_HEIGHTS_OVER_ROOM_VERSION)
             return ObjectTransform.decode(bufferState) as ObjectTransform;
 
-        const {pos, dir} = ObjectTransform.decodePosAndDir(bufferState);
-        return new ObjectTransform(pos, dir, {...UNIT_VEC3});
+        const {pos, dir} = ObjectTransform.decodePosAndDir(bufferState, LEGACY_TWO_STOREY_Y_RANGE_MAX);
+        const scale = (formatVersion >= FIRST_SCALED_TRANSFORM_VERSION)
+            ? ObjectTransform.decodeScale(bufferState) : {...UNIT_VEC3};
+        return new ObjectTransform(pos, dir, scale);
     },
     // Reads the number of distinct owners out of a body of the given version.
     decodeSourceUserCount: (bufferState: BufferState, formatVersion: number): number =>

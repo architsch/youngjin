@@ -33,10 +33,10 @@ const GameModeUtil =
     },
 
     // Enters edit mode on what a scripted step picks, else on the voxel quad or object the camera faces
-    // within reach, else on what it faces looking toward the ground, else on the user's own character.
-    // The cast is passed in: casting here would import a cycle through GameObject (see
+    // within reach, else on what it faces looking toward the ground, else on the object given, usually the
+    // user's own character. The cast is passed in: casting here would import a cycle through GameObject (see
     // CameraUtil.getObjectsAlongLineOfSight).
-    enterEditMode: (myPlayer: GameObject,
+    enterEditMode: (fallbackObject: GameObject,
         castLineOfSight: (maxDistance: number, pitchDownAngle: number) => ObjectHit[] = () => []): void =>
     {
         if (!GameModeUtil.canChangeGameMode())
@@ -54,7 +54,17 @@ const GameModeUtil =
             return;
         }
         // Forced past scripted locks, since the mode always opens with something selected.
-        ObjectSelection.trySelect(myPlayer, true);
+        ObjectSelection.trySelect(fallbackObject, true);
+    },
+
+    // Selects the object with its tools up: in edit mode already open, or by entering it (no line of sight is cast, so
+    // the mode opens on it).
+    selectInEditMode: (gameObject: GameObject): void =>
+    {
+        if (GameModeUtil.isInEditMode())
+            ObjectSelection.trySelect(gameObject, true);
+        else
+            GameModeUtil.enterEditMode(gameObject);
     },
 
     // Leaving drops the selection, even one pinned by a step (the pin only matters inside the mode).

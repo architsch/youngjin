@@ -32,6 +32,8 @@ export default interface UserContext
     signalThrottleTimestamps: {[signalType: string]: number};
     // When the user last did anything, their arrival to begin with (see IdleDepartureUtil).
     lastActedAt: number;
+    // When they came into the room they are in, a single-player one included (see UserMonitorServerUtil).
+    roomEnteredAt: number;
     // How far to each side of the way they face they see, in degrees: what their page last told (see UserViewSignal), or
     // VIEW_DEGREES for an agent, which has none.
     viewDegrees: number;

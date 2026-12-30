@@ -42,8 +42,9 @@ const problemsTold: Set<string> = new Set();
 // it is given.
 const AudioManager =
 {
-    // Downloads the bundle, once. Nothing plays before the user's first input lets the page make sound.
-    load: (url: string): void =>
+    // Downloads the bundle, once. Nothing plays before the user's first input lets the page make sound. withAlarms:
+    // whether the page has any to play (see playAlarm).
+    load: (url: string, withAlarms: boolean = false): void =>
     {
         const hasClips = Object.keys(map.clips).length > 0;
         if (loadStarted || (!hasClips && Object.keys(map.streams).length == 0))
@@ -53,7 +54,7 @@ const AudioManager =
         const bytes = hasClips ? AudioBundleUtil.download(`${url}/${map.path}`) : undefined;
         // A failure is reported where the bytes are awaited, which may be long after.
         bytes?.catch(() => {});
-        AudioContextUtil.install(context => {
+        AudioContextUtil.install(withAlarms, context => {
             startWaitingVoices(isStreamed);
             if (bytes != undefined)
                 void decodeBundle(context, bytes);
@@ -93,6 +94,13 @@ const AudioManager =
     play: (clip: AudioClipName, options?: AudioPlayOptions): AudioVoice =>
     {
         return launch(new AudioVoice([clip], false, options?.volume ?? 1, options?.rate ?? 1));
+    },
+    // A clip of the bundle once, at a fixed volume, heard while the page is hidden too, on a page loaded with alarms.
+    playAlarm: (clip: AudioClipName, options?: AudioPlayOptions): void =>
+    {
+        const context = AudioContextUtil.getAlarmContext();
+        if (context != undefined && bundle != undefined)
+            startVoice(new AudioVoice([clip], false, options?.volume ?? 1, options?.rate ?? 1), context);
     },
     // A clip once, at a position in the world, which its owner may move while it plays.
     playAt: (clip: AudioClipName, position: Vec3, options?: SpatialAudioPlayOptions): SpatialAudioVoice =>
@@ -178,9 +186,8 @@ function hasOwn(entries: object, clip: string): boolean
     return Object.prototype.hasOwnProperty.call(entries, clip);
 }
 
-function startVoice(voice: AudioVoice): void
+function startVoice(voice: AudioVoice, context: AudioContext = AudioContextUtil.get()!): void
 {
-    const context = AudioContextUtil.get()!;
     voice.start(context, context.destination, (output, onFinished, onReleased) => isStreamed(voice)
         ? new StreamedClipPlayer(context, output, getStreamURL, voice.clips, voice.looping, voice.rate, onFinished,
             onReleased)

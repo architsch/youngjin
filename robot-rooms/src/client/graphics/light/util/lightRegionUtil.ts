@@ -1,6 +1,5 @@
-import { MAX_ROOM_X, MAX_ROOM_Z, NUM_COLLISION_LAYERS, NUM_VOXEL_COLS, VOXEL_CELL_SIZE }
-    from "../../../../shared/system/sharedConstants";
-import { LIGHT_REGION_SIZE_XZ } from "../../../system/clientConstants";
+import { MAX_ROOM_X, MAX_ROOM_Z, NUM_VOXEL_COLS, VOXEL_CELL_SIZE } from "../../../../shared/system/sharedConstants";
+import { LIGHT_BLOCK_MAP_NUM_LAYERS, LIGHT_REGION_SIZE_XZ } from "../../../system/clientConstants";
 
 const NUM_ROWS = MAX_ROOM_Z / LIGHT_REGION_SIZE_XZ;
 const NUM_COLS = MAX_ROOM_X / LIGHT_REGION_SIZE_XZ;
@@ -12,7 +11,7 @@ const LightRegionUtil =
 {
     numRows: NUM_ROWS,
     numCols: NUM_COLS,
-    numRegions: NUM_ROWS * NUM_COLS * NUM_COLLISION_LAYERS,
+    numRegions: NUM_ROWS * NUM_COLS * LIGHT_BLOCK_MAP_NUM_LAYERS,
 
     // The light of each region: the mean over its open blocks. A region no more than half open stands
     // across its place like a wall, and counts as closed.
@@ -23,15 +22,15 @@ const LightRegionUtil =
         {
             for (let regionCol = 0; regionCol < NUM_COLS; ++regionCol)
             {
-                const firstRegionIndex = (regionRow * NUM_COLS + regionCol) * NUM_COLLISION_LAYERS;
-                for (let layer = 0; layer < NUM_COLLISION_LAYERS; ++layer)
+                const firstRegionIndex = (regionRow * NUM_COLS + regionCol) * LIGHT_BLOCK_MAP_NUM_LAYERS;
+                for (let layer = 0; layer < LIGHT_BLOCK_MAP_NUM_LAYERS; ++layer)
                 {
                     let numOpen = 0, sumR = 0, sumG = 0, sumB = 0;
                     for (let row = regionRow * NUM_BLOCKS_PER_SIDE; row < (regionRow + 1) * NUM_BLOCKS_PER_SIDE; ++row)
                     {
                         for (let col = regionCol * NUM_BLOCKS_PER_SIDE; col < (regionCol + 1) * NUM_BLOCKS_PER_SIDE; ++col)
                         {
-                            const blockIndex = (row * NUM_VOXEL_COLS + col) * NUM_COLLISION_LAYERS + layer;
+                            const blockIndex = (row * NUM_VOXEL_COLS + col) * LIGHT_BLOCK_MAP_NUM_LAYERS + layer;
                             if (isOpen[blockIndex] === 0)
                                 continue;
                             ++numOpen;

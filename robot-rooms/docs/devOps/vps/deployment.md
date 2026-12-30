@@ -75,6 +75,7 @@ error_page 502 503 504 /error/deploying.html;
 | `promote-live.yml` | promote staging bundles to live |
 | `rollback-live.yml` | restore the previous live backup |
 | `restart-live.yml` / `restart-staging.yml` | restart in place without building |
+| `update-ip-regions.yml` | every month, fetch the database by which the server tells where a visit comes from (see [user_state_management.md](../../networking/user_state_management.md#where-a-visit-comes-from)) into `/var/lib/robot-rooms`, outside the workspace, for live and staging alike; restarts nothing |
 | `ping-search-engines.yml` | after a publish of the site or a promotion, tell search engines which pages changed (see [analytics.md](../analytics.md#search)) |
 
 Workflows share a concurrency group per app, so they queue rather than interleave; the ping runs apart from the two it follows, so neither waits on it or fails with it. No workflow ships the Nginx config: a change to `dev/config/nginx_*.txt` needs `npm run nginx:update` by hand.

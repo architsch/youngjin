@@ -9,7 +9,7 @@ import VoxelQueryUtil from "../../../shared/voxel/util/voxelQueryUtil";
 import { cameraModeObservable, gameModeObservable, manualSelectionObservable, objectSelectionObservable,
     orbitCameraAnglesObservable, orbitCameraTargetOverrideObservable,
     voxelQuadSelectionObservable } from "../../system/clientObservables";
-import { COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, NEAR_EPSILON,
+import { COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, MAX_ROOM_Y, NEAR_EPSILON,
     VOXEL_CELL_SIZE } from "../../../shared/system/sharedConstants";
 import ObjectSelection from "../types/gizmo/objectSelection";
 import VoxelQuadSelection from "../types/gizmo/voxelQuadSelection";
@@ -156,14 +156,15 @@ export default class WorldSpaceSelectionUtil
     }
 
     // What the orbit frames for a voxel quad: its block, or for the room's own floor the flat tile, which
-    // carries no thickness of its own.
+    // carries no thickness of its own. So for its roof, over which the view then stands (see RoofViewUtil).
     static getVoxelQuadOrbitTarget(voxel: Voxel, quadIndex: number): AABB3
     {
         const collisionLayer = VoxelQueryUtil.getVoxelQuadCollisionLayerFromQuadIndex(quadIndex);
-        if (collisionLayer < COLLISION_LAYER_MIN || collisionLayer > COLLISION_LAYER_MAX)
+        const isRoof = VoxelQueryUtil.isRoofVoxelQuad(quadIndex);
+        if (isRoof || collisionLayer < COLLISION_LAYER_MIN || collisionLayer > COLLISION_LAYER_MAX)
         {
             return {
-                center: {x: VoxelQueryUtil.getWorldXAtVoxelColCenter(voxel.col), y: 0,
+                center: {x: VoxelQueryUtil.getWorldXAtVoxelColCenter(voxel.col), y: isRoof ? MAX_ROOM_Y : 0,
                     z: VoxelQueryUtil.getWorldZAtVoxelRowCenter(voxel.row)},
                 halfSize: {x: 0.5 * VOXEL_CELL_SIZE, y: 0, z: 0.5 * VOXEL_CELL_SIZE},
             };
@@ -171,8 +172,8 @@ export default class WorldSpaceSelectionUtil
         return VoxelQueryUtil.getVoxelBlockBox(voxel.row, voxel.col, collisionLayer);
     }
 
-    // Makes a selection that is the user's own act (a click, a movement key's step), and announces it if it moved
-    // the selection (see manualSelectionObservable). Whether it selected.
+    // Makes a selection that is the user's own act (a click, a movement key's step, a user monitor's button), and
+    // announces it if it moved the selection (see manualSelectionObservable). Whether it selected.
     static trySelectManually(select: () => boolean): boolean
     {
         const quadBefore = voxelQuadSelectionObservable.peek();

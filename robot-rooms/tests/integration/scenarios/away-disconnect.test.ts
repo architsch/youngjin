@@ -1,15 +1,17 @@
 /**
  * A page out of sight makes no connection, nor takes a dropped one up again, until it is shown, and one left hidden
- * lets go of its connection (see AwayDisconnectUtil).
+ * lets go of its connection, but for an admin's (see AwayDisconnectUtil).
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
 import { AWAY_DISCONNECT_DELAY_MS } from "../../../src/shared/system/sharedConstants";
+import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 
-// The page as the browser reports it, and the room the client is in.
+// The page as the browser reports it, whose it is, and the room the client is in.
 const page = vi.hoisted(() => ({
     visibilityState: "visible",
     focused: true,
+    userType: 0,
     roomType: 0,
     documentListeners: {} as {[event: string]: (() => void)[]},
     windowListeners: {} as {[event: string]: (() => void)[]},
@@ -25,7 +27,7 @@ vi.mock("../../../src/client/networking/client/socketsClient", () => ({
 }));
 
 vi.mock("../../../src/client/app", () => ({
-    default: { getCurrentRoom: () => ({ roomType: page.roomType }) },
+    default: { getUser: () => ({ userType: page.userType }), getCurrentRoom: () => ({ roomType: page.roomType }) },
 }));
 
 let SocketsClient: { disconnect: ReturnType<typeof vi.fn>, connect: ReturnType<typeof vi.fn> };
@@ -70,6 +72,7 @@ beforeEach(() => {
     // The mocked modules outlive vi.resetModules, calls and all.
     vi.clearAllMocks();
     page.focused = true;
+    page.userType = UserTypeEnumMap.Member;
     page.roomType = RoomTypeEnumMap.Hub;
     page.documentListeners = {};
     page.windowListeners = {};
@@ -150,6 +153,19 @@ describe("a dropped connection", () => {
     it("is taken up again at once while the page is in sight", async () => {
         await load("visible");
         attemptReconnect();
+        expect(SocketsClient.disconnect).not.toHaveBeenCalled();
+    });
+});
+
+describe("an admin's page", () => {
+    it("connects and stays connected, however long it is out of sight", async () => {
+        page.userType = UserTypeEnumMap.Admin;
+        await load("hidden");
+        attemptReconnect();
+        show();
+        hide();
+        vi.advanceTimersByTime(3 * AWAY_DISCONNECT_DELAY_MS);
+        expect(SocketsClient.connect).toHaveBeenCalledTimes(1);
         expect(SocketsClient.disconnect).not.toHaveBeenCalled();
     });
 });

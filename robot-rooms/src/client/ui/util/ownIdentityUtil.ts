@@ -1,5 +1,4 @@
 import ClientObjectManager from "../../object/clientObjectManager";
-import ObjectSelection from "../../graphics/types/gizmo/objectSelection";
 import GameModeUtil from "../../system/util/gameModeUtil";
 import { objectSelectionObservable } from "../../system/clientObservables";
 
@@ -13,8 +12,7 @@ const OwnIdentityUtil =
         return myPlayer != undefined && GameModeUtil.isInEditMode()
             && objectSelectionObservable.peek()?.gameObject === myPlayer;
     },
-    // Closing it leaves edit mode. Opening it enters edit mode on the user's own character (no line of sight is cast,
-    // so the mode opens on it; see GameModeUtil.enterEditMode), or selects it in edit mode already open.
+    // Closing it leaves edit mode. Opening it selects the user's own character (see GameModeUtil.selectInEditMode).
     toggle: (): void =>
     {
         if (OwnIdentityUtil.isShown())
@@ -23,12 +21,8 @@ const OwnIdentityUtil =
             return;
         }
         const myPlayer = ClientObjectManager.getMyPlayer();
-        if (myPlayer == undefined)
-            return;
-        if (GameModeUtil.isInEditMode())
-            ObjectSelection.trySelect(myPlayer, true);
-        else
-            GameModeUtil.enterEditMode(myPlayer);
+        if (myPlayer != undefined)
+            GameModeUtil.selectInEditMode(myPlayer);
     },
 }
 

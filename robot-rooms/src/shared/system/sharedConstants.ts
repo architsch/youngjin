@@ -174,7 +174,8 @@ export const COLLISION_LAYER_75_TO_80 = 15; // y = [7.5, 8.0]
 export const COLLISION_LAYER_NULL = 16; // where the quads outside the layers are kept: the room's own floor
 
 export const COLLISION_LAYER_MIN = COLLISION_LAYER_00_TO_05;
-export const COLLISION_LAYER_MAX = COLLISION_LAYER_75_TO_80; // Its blocks are the room's ceiling, with only the sky over them.
+export const COLLISION_LAYER_MAX = COLLISION_LAYER_75_TO_80; // Its blocks are the room's ceiling, and their tops its roof, with only the sky over them.
+export const ROOF_LAYER = COLLISION_LAYER_MAX + 1; // The layer that whatever stands on the roof has its feet in. No block can be there.
 
 export const NUM_COLLISION_LAYERS_PER_STOREY = 7;
 
@@ -355,9 +356,6 @@ export const NUM_PHYSICS_VOXELS_X = Math.ceil(MAX_ROOM_X / PHYSICS_VOXEL_SIZE_XZ
 export const NUM_PHYSICS_VOXELS_Y = Math.ceil(MAX_ROOM_Y / PHYSICS_VOXEL_SIZE_Y);
 export const NUM_PHYSICS_VOXELS_Z = Math.ceil(MAX_ROOM_Z / PHYSICS_VOXEL_SIZE_XZ);
 
-// Voxel blocks per room (one layer of one voxel); the buffer size for whole-volume computations.
-export const NUM_VOXEL_BLOCKS = NUM_VOXEL_ROWS * NUM_VOXEL_COLS * NUM_COLLISION_LAYERS;
-
 export const NUM_VOXEL_QUADS_PER_COLLISION_LAYER = 6; // corresponding to 6 sides of a 3D box: [-y, +y, -x, +x, -z, +z]
 export const NUM_VOXEL_QUADS_PER_VOXEL =
     (NUM_VOXEL_QUADS_PER_COLLISION_LAYER * NUM_COLLISION_LAYERS) + 2; // 2 is for the floor quad, which sits outside of the collision layers (It belongs to "COLLISION_LAYER_NULL"), and a spare one before it, by which even indices go on facing "-" and odd ones "+".
@@ -373,7 +371,8 @@ export const MAX_ENCODED_VOXEL_GRID_BYTES = 1 /* format version */ +
             NUM_VOXEL_QUADS_PER_COLLISION_LAYER * NUM_COLLISION_LAYERS);
 
 // Upper bound on simultaneously visible quads (the voxel mesh's size; see VoxelQuadInstanceUtil): one per
-// solid/open boundary, from the room's floor up to the sky, so no room layout can exceed it.
+// solid/open boundary, from the room's floor up to its highest layer, so no room layout can exceed it. The roof is drawn
+// with the instances a room leaves idle (see RoofViewUtil).
 export const MAX_VISIBLE_VOXEL_QUADS_PER_ROOM =
     NUM_COLLISION_LAYERS * NUM_VOXEL_ROWS * NUM_VOXEL_COLS +
     (NUM_VOXEL_COLS - 1) * NUM_VOXEL_ROWS * NUM_COLLISION_LAYERS +

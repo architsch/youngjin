@@ -20,7 +20,7 @@ import PhysicsSphereHit from "../../../shared/physics/types/physicsSphereHit";
 import PhysicsSphereUtil from "../../../shared/physics/util/physicsSphereUtil";
 import Room from "../../../shared/room/types/room";
 import RoomRuntimeMemory from "../../../shared/room/types/roomRuntimeMemory";
-import { MAX_ROOM_X, MAX_ROOM_Y, MAX_ROOM_Z, UNIT_VEC3 } from "../../../shared/system/sharedConstants";
+import { UNIT_VEC3 } from "../../../shared/system/sharedConstants";
 import User from "../../../shared/user/types/user";
 import { UserTypeEnumMap } from "../../../shared/user/types/userType";
 import AgentUserContext from "../../agent/types/agentUserContext";
@@ -296,14 +296,15 @@ function encodeFlight(flight: CannonBallFlight): string
         bounces: flight.bounces, voxelBouncesInARow: flight.voxelBouncesInARow});
 }
 
-// A ball's transform, which holds no place past the room (see ObjectTransform): the nearest in it. It faces the way
-// it flies.
+// A ball's transform, which holds no place past the room's sides (see ObjectTransform): the nearest it holds. It faces
+// the way it flies.
 function getTransform(flight: CannonBallFlight): ObjectTransform
 {
     const {pos, vel} = flight;
+    const {maxX, maxY, maxZ} = ObjectTransform.encodableBounds;
     const dir = (Vector3DUtil.lengthSqr(vel) > 0) ? Vector3DUtil.normalize(vel) : {x: 0, y: 0, z: 1};
-    return new ObjectTransform({x: NumUtil.clampInRange(pos.x, 0, MAX_ROOM_X), y: NumUtil.clampInRange(pos.y, 0, MAX_ROOM_Y),
-        z: NumUtil.clampInRange(pos.z, 0, MAX_ROOM_Z)}, dir, {...UNIT_VEC3});
+    return new ObjectTransform({x: NumUtil.clampInRange(pos.x, 0, maxX), y: NumUtil.clampInRange(pos.y, 0, maxY),
+        z: NumUtil.clampInRange(pos.z, 0, maxZ)}, dir, {...UNIT_VEC3});
 }
 
 export default CannonBallUtil;

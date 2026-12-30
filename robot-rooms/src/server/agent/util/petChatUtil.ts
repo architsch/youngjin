@@ -471,8 +471,8 @@ async function answer(lines: PetPendingLines): Promise<void>
         const doing = (task != undefined && PetShownStateUtil.getObjectState(pet).task == task.kind
             && Date.now() - task.at < PET_TASK_MS[task.kind]) ? task : undefined;
         const setting: ChatSceneSetting = {room: ChatSceneWordsUtil.getRoomKind(room), roomDesc: room.roomDesc,
-            onSecondFloor: ChatSceneUtil.isOnSecondFloor(feet), around: ChatSceneUtil.getTold(scene), keepsPost: false,
-            climbs: true, staysInRoom: ownerUserID.length == 0,
+            onSecondFloor: ChatSceneUtil.isOnSecondFloor(feet), onRoof: ChatSceneUtil.isOnRoof(feet),
+            around: ChatSceneUtil.getTold(scene), keepsPost: false, climbs: true, staysInRoom: ownerUserID.length == 0,
             goesWithAnother: ownerUserID.length > 0 && ownerUserID != userID,
             asker: ChatVisitorUtil.getAsker(userID, roomID)};
         const said = RecentHistoryUtil.describe(ServerUserManager.getSocketUserContext(userID), memoryKey, roomID,

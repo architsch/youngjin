@@ -9,14 +9,18 @@ import LightBlockMap from "../../../src/client/graphics/light/maps/lightBlockMap
 import Voxel from "../../../src/shared/voxel/types/voxel";
 import VoxelQuadsRuntimeMemory from "../../../src/shared/voxel/types/voxelQuadsRuntimeMemory";
 import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
-import { MAX_ROOM_X, NUM_COLLISION_LAYERS, NUM_VOXEL_BLOCKS, NUM_VOXEL_COLS, NUM_VOXEL_ROWS } from "../../../src/shared/system/sharedConstants";
-import { LIGHT_SOURCE_MIN_DISTANCE }
-    from "../../../src/client/system/clientConstants";
+import { COLLISION_LAYER_MAX, MAX_ROOM_X, MAX_ROOM_Y, MAX_ROOM_Z, NUM_COLLISION_LAYERS, NUM_VOXEL_COLS, NUM_VOXEL_ROWS,
+    VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
+import { LIGHT_BLOCK_MAP_FADE_DISTANCE, LIGHT_BLOCK_MAP_MAX_Y, LIGHT_BLOCK_MAP_NUM_BLOCKS, LIGHT_BLOCK_MAP_NUM_LAYERS,
+    LIGHT_SOURCE_MIN_DISTANCE } from "../../../src/client/system/clientConstants";
 
 // ─── Fixtures ───
 
 /** The mask of a voxel holding a block in every layer. */
 const FULL_COLLISION_LAYER_MASK = (1 << NUM_COLLISION_LAYERS) - 1;
+
+/** That of one holding the ceiling's block alone. */
+const CEILING_MASK = 1 << COLLISION_LAYER_MAX;
 
 /** A grid whose every voxel holds a block in each layer the given mask names. */
 function makeVoxels(maskAt: (row: number, col: number) => number): Voxel[]
@@ -32,7 +36,7 @@ function makeVoxels(maskAt: (row: number, col: number) => number): Voxel[]
 }
 
 /** Every voxel hollow, so light spreads unobstructed except at the floor, ceiling and grid edge. */
-const openRoom = () => makeVoxels(() => 0);
+const openRoom = () => makeVoxels(() => CEILING_MASK);
 
 /** Every voxel solid. */
 const solidRoom = () => makeVoxels(() => FULL_COLLISION_LAYER_MASK);
@@ -55,8 +59,8 @@ function setColumns(voxels: Voxel[], footprint: Footprint, mask: number): Voxel[
 /** Stands blocks over a footprint, from the floor to the ceiling. */
 const fill = (voxels: Voxel[], footprint: Footprint) => setColumns(voxels, footprint, FULL_COLLISION_LAYER_MASK);
 
-/** Takes every block over a footprint out. */
-const carve = (voxels: Voxel[], footprint: Footprint) => setColumns(voxels, footprint, 0);
+/** Takes every block over a footprint out, but the ceiling's. */
+const carve = (voxels: Voxel[], footprint: Footprint) => setColumns(voxels, footprint, CEILING_MASK);
 
 /** Stands a wall across the whole room along x, from z on and as thick as told, in a grid (an open room by default). */
 const wallAcross = (z: number, thickness: number, voxels: Voxel[] = openRoom()) =>
@@ -81,20 +85,21 @@ function makeLight(overrides: Partial<LightSource> = {}): LightSource
     };
 }
 
-/** The block holding a world point. */
+/** The light map's block holding a world point. */
 function blockIndexAt(point: Point): number
 {
-    return VoxelQueryUtil.getVoxelBlockIndex(VoxelQueryUtil.getVoxelRowFromWorldZ(point.z),
-        VoxelQueryUtil.getVoxelColFromWorldX(point.x), VoxelQueryUtil.getVoxelCollisionLayerFromWorldY(point.y));
+    return (VoxelQueryUtil.getVoxelRowFromWorldZ(point.z) * NUM_VOXEL_COLS + VoxelQueryUtil.getVoxelColFromWorldX(point.x))
+        * LIGHT_BLOCK_MAP_NUM_LAYERS + VoxelQueryUtil.getVoxelCollisionLayerFromWorldY(point.y);
 }
 
 /** The world-space centre of a block, which is where its light is measured. */
 function blockCenter(blockIndex: number): Point
 {
+    const column = Math.floor(blockIndex / LIGHT_BLOCK_MAP_NUM_LAYERS);
     return {
-        x: VoxelQueryUtil.getWorldXAtVoxelColCenter(VoxelQueryUtil.getVoxelBlockCol(blockIndex)),
-        y: VoxelQueryUtil.getWorldYAtVoxelCollisionLayerCenter(VoxelQueryUtil.getVoxelBlockCollisionLayer(blockIndex)),
-        z: VoxelQueryUtil.getWorldZAtVoxelRowCenter(VoxelQueryUtil.getVoxelBlockRow(blockIndex)),
+        x: VoxelQueryUtil.getWorldXAtVoxelColCenter(column % NUM_VOXEL_COLS),
+        y: VoxelQueryUtil.getWorldYAtVoxelCollisionLayerCenter(blockIndex % LIGHT_BLOCK_MAP_NUM_LAYERS),
+        z: VoxelQueryUtil.getWorldZAtVoxelRowCenter(Math.floor(column / NUM_VOXEL_COLS)),
     };
 }
 
@@ -115,9 +120,9 @@ interface PropagationResult
 
 function propagate(voxels: Voxel[], lights: LightSource[]): PropagationResult
 {
-    const light = new Float64Array(NUM_VOXEL_BLOCKS * 3);
-    const flux = new Float64Array(NUM_VOXEL_BLOCKS * 3);
-    const isOpen = new Uint8Array(NUM_VOXEL_BLOCKS);
+    const light = new Float64Array(LIGHT_BLOCK_MAP_NUM_BLOCKS * 3);
+    const flux = new Float64Array(LIGHT_BLOCK_MAP_NUM_BLOCKS * 3);
+    const isOpen = new Uint8Array(LIGHT_BLOCK_MAP_NUM_BLOCKS);
     LightBlockPropagationUtil.markOpen(voxels, isOpen);
     const scratch = new LightPropagationScratch();
     for (const lightSource of lights)
@@ -149,7 +154,7 @@ function maxAbsoluteDifference(a: ArrayLike<number>, b: ArrayLike<number>): numb
 function countLit(result: PropagationResult, pick: (center: Point) => boolean): number
 {
     let numLit = 0;
-    for (let blockIndex = 0; blockIndex < NUM_VOXEL_BLOCKS; ++blockIndex)
+    for (let blockIndex = 0; blockIndex < LIGHT_BLOCK_MAP_NUM_BLOCKS; ++blockIndex)
     {
         if (result.light[blockIndex * 3] !== 0 && pick(blockCenter(blockIndex)))
             ++numLit;
@@ -317,6 +322,24 @@ describe("Light propagation", () =>
             walled.setLightSourcePosition("lamp", far, {x: 20.25, y: 1.75, z: 20.25});
             walled.update();
             expect(luminanceAt(walled, far)).toBe(0);
+        });
+
+        it("tells the light of a lamp on the roof, which fades out past the map's edges on every axis", () =>
+        {
+            // In a corner of the room.
+            const lamp = {x: MAX_ROOM_X - 0.5 * VOXEL_CELL_SIZE, y: MAX_ROOM_Y + 0.5 * VOXEL_CELL_SIZE,
+                z: MAX_ROOM_Z - 0.5 * VOXEL_CELL_SIZE};
+            const map = mapWithLampAt(lamp);
+            const edges = {x: MAX_ROOM_X, y: LIGHT_BLOCK_MAP_MAX_Y, z: MAX_ROOM_Z};
+            for (const axis of ["x", "y", "z"] as const)
+            {
+                // So much of the way from the edge to where none of the light is left.
+                const lightAt = (share: number) =>
+                    luminanceAt(map, {...lamp, [axis]: edges[axis] + share * LIGHT_BLOCK_MAP_FADE_DISTANCE});
+                expect(lightAt(0.5), axis).toBeGreaterThan(0);
+                expect(lightAt(0.5), axis).toBeLessThan(lightAt(0));
+                expect(lightAt(1.01), axis).toBe(0);
+            }
         });
     });
 

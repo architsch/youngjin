@@ -4,6 +4,7 @@ import { clientFeatureFlagsObservable, gameModeObservable, nearbyObjectSelectorO
 import GraphicsManager from "../../graphicsManager";
 import RoomRuntimeMemory from "../../../../shared/room/types/roomRuntimeMemory";
 import VoxelQueryUtil from "../../../../shared/voxel/util/voxelQueryUtil";
+import ClientVoxelQueryUtil from "../../../voxel/util/clientVoxelQueryUtil";
 import { COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, COLLISION_LAYER_NULL, NUM_VOXEL_QUADS_PER_COLLISION_LAYER, NUM_VOXEL_QUADS_PER_ROOM, VOXEL_CELL_SIZE } from "../../../../shared/system/sharedConstants";
 import WorldSpaceSelectionUtil from "../../util/worldSpaceSelectionUtil";
 import { FeatureFlag } from "../../../../shared/system/types/featureFlag";
@@ -51,8 +52,9 @@ export default class VoxelQuadSelection
     // (see VoxelQueryUtil.getVoxelQuadTransformDimensions).
     getTransformDimensions(): VoxelQuadTransformDimensions
     {
-        return VoxelQueryUtil.getVoxelQuadTransformDimensions(
-            App.getCurrentRoom()?.voxelGrid.voxels ?? [], this.quadIndex);
+        const voxels = App.getCurrentRoom()?.voxelGrid.voxels ?? [];
+        return VoxelQueryUtil.getVoxelQuadTransformDimensions(voxels, this.quadIndex,
+            ClientVoxelQueryUtil.isVoxelQuadDrawn(voxels, this.quadIndex));
     }
 
     static trySelectBestQuadNearby(position: Vec3): boolean
@@ -177,7 +179,7 @@ export default class VoxelQuadSelection
         if (quadIndex < 0 || quadIndex >= NUM_VOXEL_QUADS_PER_ROOM)
             return false;
         const room = App.getCurrentRoom();
-        if (!room || !VoxelQueryUtil.isVoxelQuadVisible(room.voxelGrid.voxels, quadIndex))
+        if (!room || !ClientVoxelQueryUtil.isVoxelQuadDrawn(room.voxelGrid.voxels, quadIndex))
             return false;
 
         // Re-clicking the selection keeps it (see ObjectSelection.trySelect).
@@ -285,7 +287,7 @@ function addVoxelQuadSelectionCandidatesFromLayer(voxels: Voxel[], voxel: Voxel,
             voxel.row, voxel.col, collisionLayer);
         const quadIndex = firstIndex + quadIndexOffset;
         // Register the quad as a candidate only if it is visible.
-        if (VoxelQueryUtil.isVoxelQuadVisible(voxels, quadIndex))
+        if (ClientVoxelQueryUtil.isVoxelQuadDrawn(voxels, quadIndex))
         {
             const dims = VoxelQueryUtil.getVoxelQuadTransformDimensions(
                 voxels, quadIndex, true);

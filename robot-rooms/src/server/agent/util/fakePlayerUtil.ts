@@ -5,6 +5,7 @@ import ObjectTypeConfigMap from "../../../shared/object/maps/objectTypeConfigMap
 import AddObjectSignal from "../../../shared/object/types/addObjectSignal";
 import { ObjectMetadataKeyEnumMap } from "../../../shared/object/types/objectMetadataKey";
 import ObjectTransform from "../../../shared/object/types/objectTransform";
+import DoorObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/doorObjectTypeConfig";
 import { PLAYER_HEIGHT } from "../../../shared/object/types/objectTypeConfig/playerObjectTypeConfig";
 import SetObjectMetadataSignal from "../../../shared/object/types/setObjectMetadataSignal";
 import { SpeakerActivity, SpeakerActivityEnumMap } from "../../../shared/object/types/speakerActivity";
@@ -47,7 +48,8 @@ import AgentToolUtil from "./agentToolUtil";
 import PlayerLookUtil from "./playerLookUtil";
 
 // Who they are: members, each with an account of its own, found again by its email.
-export const FAKE_PLAYER_NAMES = ["FakePlayer1", "FakePlayer2", "FakePlayer3"];
+export const FAKE_PLAYER_NAMES = ["FakePlayer1", "FakePlayer2", "FakePlayer3", "FakePlayer4", "FakePlayer5",
+    "FakePlayer6"];
 // How far from everyone in the room one is put down at the least as it comes in, in world units.
 export const FAKE_PLAYER_ARRIVAL_GAP = 4;
 // The nearest one walks to anyone real of its own accord, in world units.
@@ -55,6 +57,9 @@ export const FAKE_PLAYER_PERSON_GAP = 5;
 // Seconds one rests between two things it does, and types before it says a line.
 export const FAKE_PLAYER_REST_SECONDS_MIN = 10;
 export const FAKE_PLAYER_REST_SECONDS_MAX = 45;
+// Seconds from its setting off for one of its rooms to its setting off for another.
+export const FAKE_PLAYER_STAY_SECONDS_MIN = 60;
+export const FAKE_PLAYER_STAY_SECONDS_MAX = 180;
 export const FAKE_PLAYER_TYPING_SECONDS_MIN = 1.5;
 export const FAKE_PLAYER_TYPING_SECONDS_MAX = 4;
 // Seconds it shows itself editing before what it builds appears, and again after.
@@ -66,11 +71,11 @@ const BUILD_DISTANCE = 3;
 // How many layers above its feet it hangs things, and how many cells off it looks for a wall to hang them on.
 const EYE_LAYERS = 3;
 const WALL_SEARCH_CELLS = 12;
-// How many things of its own it leaves in the room: at that many, it takes the oldest away instead of adding one.
+// How many things of its own it leaves in a room: at that many, it takes the oldest away instead of adding one.
 export const FAKE_PLAYER_MAX_PIECES = 4;
 // How often it answers someone who has just said something within earshot.
 export const FAKE_PLAYER_REPLY_CHANCE = 0.6;
-// Seconds they stay in a room nobody real is in (a page reloading is back well within it).
+// Seconds they stay in the game once nobody real is in any room (a page reloading is back well within it).
 export const FAKE_PLAYER_LINGER_SECONDS = 60;
 // How many pets they own among them at least: each as many as sharing those out evenly gives it.
 export const FAKE_PLAYER_PETS = 2;
@@ -84,6 +89,7 @@ const PICTURE_KINDS: {[pieceKind: string]: string} = {canvas: "painting", prop: 
 const GONE = new Error("The fake player has left.");
 
 const playerTypeIndex = ObjectTypeConfigMap.getIndexByType("Player");
+const doorTypeIndex = ObjectTypeConfigMap.getIndexByType("Door");
 
 const fakePlayers = new Map<string, FakePlayer>();
 // Those on their way into a room, by user ID; all of them coming in, while they are; and those still on their way out.
@@ -105,9 +111,9 @@ export const FAKE_PLAYER_ACTIONS: {name: string, weight: number, act: (fake: Fak
 
 // A dev server's fake players, for trying what several people at once bring about (see TestEnvUtil): users with no
 // one behind them, present as agents are (see AgentUserContext), who now and then walk about, talk, build or change how
-// they look, at random, through the tools an agent plays by, each with pets of its own, which the server plays. None
-// walks up to anyone real. They are told apart from people by their names alone, and no helper or pet answers them (see
-// HelperAgentUtil.hear).
+// they look, at random, through the tools an agent plays by, each with pets of its own, which the server plays. Shared
+// out evenly among their rooms at first, each keeps moving from one to another. None walks up to anyone real. They are
+// told apart from people by their names alone, and no helper or pet answers them (see HelperAgentUtil.hear).
 const FakePlayerUtil =
 {
     isFakePlayer: (userID: string): boolean =>
@@ -118,13 +124,13 @@ const FakePlayerUtil =
     {
         return [...fakePlayers.values()];
     },
-    // Brings into the room those of them not in the game, each as a person arriving, but put down somewhere about the
-    // room (see pickArrival). Asked again meanwhile, it is the same coming in. How many came in.
-    enter: (roomID: string): Promise<number> =>
+    // Brings into the rooms, by turns, those of them not in the game, each as a person arriving, but put down somewhere
+    // about its room (see pickArrival). Asked again meanwhile, it is the same coming in. How many came in.
+    enter: (roomIDs: string[]): Promise<number> =>
     {
-        if (!IS_DEV_SERVER)
+        if (!IS_DEV_SERVER || roomIDs.length == 0)
             return Promise.resolve(0);
-        entering ??= enterAll(roomID).finally(() => {
+        entering ??= enterAll(roomIDs).finally(() => {
             entering = undefined;
         });
         return entering;
@@ -154,13 +160,14 @@ const FakePlayerUtil =
     },
 }
 
-async function enterAll(roomID: string): Promise<number>
+async function enterAll(roomIDs: string[]): Promise<number>
 {
     // One only just sent out is out before it comes in again.
     await leaving;
     let entered = 0;
-    for (const userName of FAKE_PLAYER_NAMES)
+    for (const [i, userName] of FAKE_PLAYER_NAMES.entries())
     {
+        const roomID = roomIDs[i % roomIDs.length];
         if ([...fakePlayers.values()].some(fake => fake.ctx.user.userName == userName))
             continue;
         const dbUser = await findOrCreateAccount(userName);
@@ -180,8 +187,8 @@ async function enterAll(roomID: string): Promise<number>
                 await AgentPresenceUtil.leave(ctx);
                 continue;
             }
-            fakePlayers.set(ctx.user.id, {ctx, busy: false, rest: drawBetween(FAKE_PLAYER_REST_SECONDS_MIN,
-                FAKE_PLAYER_REST_SECONDS_MAX), alone: 0, dressed: false, pieces: []});
+            fakePlayers.set(ctx.user.id, {ctx, roomIDs, stay: drawStay(), busy: false, rest: drawBetween(
+                FAKE_PLAYER_REST_SECONDS_MIN, FAKE_PLAYER_REST_SECONDS_MAX), alone: 0, dressed: false, pieces: []});
             PetCheatUtil.giveOwn(ctx, Math.ceil(FAKE_PLAYER_PETS / FAKE_PLAYER_NAMES.length));
             ++entered;
         }
@@ -242,16 +249,17 @@ async function dismiss(fake: FakePlayer): Promise<void>
 
 function step(fake: FakePlayer, elapsedSeconds: number): void
 {
-    const roomID = ServerRoomManager.currentRoomIDByUserID[fake.ctx.user.id];
-    fake.alone = (roomID != undefined && hasSomeoneReal(roomID)) ? 0 : fake.alone + elapsedSeconds;
-    // Sent out of the game, or left with nobody to play for.
-    if (fake.ctx.isClosed() || roomID == undefined || fake.alone > FAKE_PLAYER_LINGER_SECONDS)
+    fake.alone = isAnyoneRealAround() ? 0 : fake.alone + elapsedSeconds;
+    // Sent out of the game, or left with nobody to play for. (On its way from one room to another, it is in none.)
+    const isOutOfRooms = !fake.busy && ServerRoomManager.currentRoomIDByUserID[fake.ctx.user.id] == undefined;
+    if (fake.ctx.isClosed() || isOutOfRooms || fake.alone > FAKE_PLAYER_LINGER_SECONDS)
     {
         void dismiss(fake);
         return;
     }
     // An agent is kept present by its requests, and it makes none (see AgentUserContext.isConnected).
     fake.ctx.noteRequest();
+    fake.stay -= elapsedSeconds;
     if (fake.pause != undefined)
     {
         fake.pause.left -= elapsedSeconds;
@@ -266,7 +274,9 @@ function step(fake: FakePlayer, elapsedSeconds: number): void
     if (!fake.busy)
     {
         fake.rest -= elapsedSeconds;
-        if (fake.rest <= 0)
+        if (fake.stay <= 0)
+            void act(fake, changeRoom);
+        else if (fake.rest <= 0)
             void act(fake, pickAction(fake));
     }
     // A walk only just begun too: its body takes no step before this (see SocketsServer).
@@ -274,10 +284,10 @@ function step(fake: FakePlayer, elapsedSeconds: number): void
         AgentBodyUtil.stop(fake.ctx);
 }
 
-function hasSomeoneReal(roomID: string): boolean
+// In whichever room: whoever is in another one finds the game going on in this one too.
+function isAnyoneRealAround(): boolean
 {
-    const participants = ServerRoomManager.roomRuntimeMemories[roomID]?.participantUserNameByID ?? {};
-    return Object.keys(participants).some(userID => !FakePlayerUtil.isFakePlayer(userID));
+    return Object.keys(ServerRoomManager.currentRoomIDByUserID).some(userID => !FakePlayerUtil.isFakePlayer(userID));
 }
 
 // A look of its own first, since each arrives looking as every new player does. After that, an answer to a person who
@@ -293,7 +303,8 @@ function pickAction(fake: FakePlayer): (fake: FakePlayer) => Promise<unknown>
     return (FAKE_PLAYER_ACTIONS.find(action => (left -= action.weight) < 0) ?? FAKE_PLAYER_ACTIONS[0]).act;
 }
 
-// Everything an action draws at random it draws before it first waits, so that a test holding the draw holds them all.
+// Everything an action draws at random it draws before it first waits, so that a test holding the draw holds them all;
+// but for where changeRoom comes in, which goes by who is there by then.
 async function act(fake: FakePlayer, action: (fake: FakePlayer) => Promise<unknown>): Promise<void>
 {
     fake.busy = true;
@@ -338,6 +349,33 @@ async function visit(fake: FakePlayer): Promise<void>
         await speak(fake, greeting, typingSeconds);
 }
 
+// Moves on to another of its rooms: out by a door that leads there, or from as near one as it gets (someone real may
+// stand by it), and in as at first, never by the door, where it would step out right in front of whoever is there. How
+// long it stays is counted from its setting off.
+async function changeRoom(fake: FakePlayer): Promise<void>
+{
+    const room = AgentRoomUtil.getCurrentRoom(fake.ctx);
+    const me = AgentRoomUtil.getMyPlayer(fake.ctx);
+    const roomID = pick(fake.roomIDs.filter(id => id != room?.id));
+    const door = pick(Object.values(room?.objectById ?? {}).filter(obj => obj.objectTypeIndex == doorTypeIndex
+        && DoorObjectTypeConfig.util.getDestinationRoomId(obj) == roomID));
+    fake.stay = drawStay();
+    if (roomID == undefined)
+        return;
+    if (door != undefined && me != undefined)
+    {
+        const [front] = DoorEntranceUtil.getWalkIn(door, me.transform.pos);
+        await during(fake, AgentToolUtil.walkTo(fake.ctx, AgentGridUtil.toGridPosition(VoxelPathUtil.feetOf(front.pos))));
+    }
+    await during(fake, ServerRoomManager.changeUserRoom(fake.ctx, roomID, true, true, false, "", door?.objectId,
+        pickArrival(roomID)));
+}
+
+function drawStay(): number
+{
+    return drawBetween(FAKE_PLAYER_STAY_SECONDS_MIN, FAKE_PLAYER_STAY_SECONDS_MAX);
+}
+
 async function chat(fake: FakePlayer): Promise<void>
 {
     const line = pick(FakePlayerLines.chatter);
@@ -368,7 +406,9 @@ async function speak(fake: FakePlayer, line: string, typingSeconds: number): Pro
 // own in the room as it leaves there, or nowhere to add one, takes its oldest away.
 async function build(fake: FakePlayer): Promise<void>
 {
-    const piece = (fake.pieces.length < FAKE_PLAYER_MAX_PIECES) ? planPiece(fake) : undefined;
+    const roomID = ServerRoomManager.currentRoomIDByUserID[fake.ctx.user.id];
+    const numPiecesHere = fake.pieces.filter(piece => piece.roomID == roomID).length;
+    const piece = (numPiecesHere < FAKE_PLAYER_MAX_PIECES) ? planPiece(fake) : undefined;
     const secondsBefore = drawBetween(FAKE_PLAYER_EDIT_SECONDS_MIN, FAKE_PLAYER_EDIT_SECONDS_MAX);
     const secondsAfter = drawBetween(FAKE_PLAYER_EDIT_SECONDS_MIN, FAKE_PLAYER_EDIT_SECONDS_MAX);
     await during(fake, showActivity(fake, SpeakerActivityEnumMap.Editing));
@@ -435,24 +475,27 @@ function planPiece(fake: FakePlayer): {box?: AgentBox, request?: AgentObjectRequ
 
 async function addPiece(fake: FakePlayer, piece: {box?: AgentBox, request?: AgentObjectRequest}): Promise<void>
 {
+    const roomID = ServerRoomManager.currentRoomIDByUserID[fake.ctx.user.id];
     if (piece.box != undefined)
     {
         const result = await AgentBlockUtil.placeBlocks(fake.ctx, piece.box) as {placed?: number};
         if ((result.placed ?? 0) > 0)
-            fake.pieces.push({box: piece.box});
+            fake.pieces.push({roomID, box: piece.box});
     }
     else if (piece.request != undefined)
     {
         const result = await AgentObjectUtil.addObject(fake.ctx, piece.request) as {added?: {id?: string}};
         if (result.added?.id != undefined)
-            fake.pieces.push({objectId: result.added.id});
+            fake.pieces.push({roomID, objectId: result.added.id});
     }
 }
 
-// Whatever hangs on a block of its own goes with it, where it may remove that.
+// Of those in the room it is in. Whatever hangs on a block of its own goes with it, where it may remove that.
 async function removeOldestPiece(fake: FakePlayer): Promise<void>
 {
-    const piece = fake.pieces.shift();
+    const roomID = ServerRoomManager.currentRoomIDByUserID[fake.ctx.user.id];
+    const piece = fake.pieces.find(built => built.roomID == roomID);
+    fake.pieces = fake.pieces.filter(built => built != piece);
     if (piece?.box != undefined)
         await AgentBlockUtil.removeBlocks(fake.ctx, piece.box, true);
     else if (piece?.objectId != undefined)

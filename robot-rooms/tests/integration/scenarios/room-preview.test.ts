@@ -132,10 +132,10 @@ describe("a draw the room's lamps don't light", () => {
         const roomFlux = new THREE.Data3DTexture(new Uint8Array(4), 1, 1, 1);
         LightBlockMapMaterialUtil.setTextures(roomColor, roomFlux);
         expect(uniform.value).toBe(roomColor);
-        expect(LightBlockMapMaterialUtil.drawWithoutLamps(() => uniform.value)).toBe(unlit);
+        expect(LightBlockMapMaterialUtil.drawWithoutRoomLight(() => uniform.value)).toBe(unlit);
         expect(uniform.value).toBe(roomColor);
 
-        expect(() => LightBlockMapMaterialUtil.drawWithoutLamps(() => { throw new Error("no draw"); })).toThrow("no draw");
+        expect(() => LightBlockMapMaterialUtil.drawWithoutRoomLight(() => { throw new Error("no draw"); })).toThrow("no draw");
         expect(uniform.value).toBe(roomColor);
     });
 });

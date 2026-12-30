@@ -5,7 +5,9 @@ import ProceduralRoomBuild from "../types/proceduralRoomBuild";
 import ProceduralRoomWing from "../types/proceduralRoomWing";
 import ProceduralRoomAreaUtil from "./proceduralRoomAreaUtil";
 import ProceduralRoomCenterpieceUtil from "./proceduralRoomCenterpieceUtil";
+import ProceduralRoomSkylightUtil from "./proceduralRoomSkylightUtil";
 import ProceduralRoomStaircaseUtil from "./proceduralRoomStaircaseUtil";
+import ProceduralRoomWindowUtil from "./proceduralRoomWindowUtil";
 import ProceduralRoomWingUtil from "./proceduralRoomWingUtil";
 
 // In walls' thicknesses: how wide the hall before the entrance is, and the least the plaza spans from the entrance's
@@ -15,8 +17,9 @@ const MIN_PLAZA_SPAN = 10;
 
 // The layout of a procedural room (see ProceduralRoomPlan): a plaza in the middle, as high as both storeys, with the
 // entrance's hall into it and a centrepiece in its middle (see ProceduralRoomCenterpieceUtil); a walk round it on each
-// storey, the upper one a balcony; rooms behind the walks (see ProceduralRoomWingUtil). The storey above is there only
-// with a flight up to it (see ProceduralRoomStaircaseUtil).
+// storey, the upper one a balcony; rooms behind the walks (see ProceduralRoomWingUtil), with windows at the backs of
+// some (see ProceduralRoomWindowUtil); holes in the ceiling (see ProceduralRoomSkylightUtil). The storey above is there
+// only with a flight up to it (see ProceduralRoomStaircaseUtil).
 const ProceduralRoomLayoutUtil =
 {
     plan: (build: ProceduralRoomBuild): void =>
@@ -88,6 +91,8 @@ const ProceduralRoomLayoutUtil =
             for (const wing of wings)
                 ProceduralRoomWingUtil.plan(build, wing, storey);
         }
+        ProceduralRoomWindowUtil.plan(build);
+        ProceduralRoomSkylightUtil.plan(build);
     },
 }
 

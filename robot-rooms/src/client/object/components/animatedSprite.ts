@@ -18,6 +18,7 @@ const MIDDLE_ONLY: Vec2[] = [{x: 0, y: 0}];
 export default class AnimatedSprite extends GameObjectComponent
 {
     private handles: SpriteHandle[] = [];
+    private hidden = false;
 
     async onSpawn(): Promise<void>
     {
@@ -40,6 +41,15 @@ export default class AnimatedSprite extends GameObjectComponent
         this.refresh();
     }
 
+    // As its object is hidden or shown (see OrbitOcclusionHider).
+    setHidden(hidden: boolean): void
+    {
+        if (hidden == this.hidden)
+            return;
+        this.hidden = hidden;
+        this.refresh();
+    }
+
     private refresh(): void
     {
         const config = this.componentConfig as {baseline: AnimatedSpriteDescriptor,
@@ -47,7 +57,7 @@ export default class AnimatedSprite extends GameObjectComponent
         const params = this.gameObject.params;
         const descriptor: AnimatedSpriteDescriptor =
             {...config.baseline, ...(config.getOverride?.(params.metadata) ?? {})};
-        const centers = descriptor.centers ?? MIDDLE_ONLY;
+        const centers = this.hidden ? [] : descriptor.centers ?? MIDDLE_ONLY;
 
         if (this.handles.length > 0 && this.handles[0].sprite !== descriptor.sprite)
             this.releaseFrom(0);

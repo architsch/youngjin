@@ -9,7 +9,7 @@ import ObjectTransform from "../../object/types/objectTransform";
 import ObjectAttachmentUtil from "../../object/util/objectAttachmentUtil";
 import ObjectScaleUtil from "../../object/util/objectScaleUtil";
 import ObjectUpdateUtil from "../../object/util/objectUpdateUtil";
-import { COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MIN, COLLISION_LAYER_NULL, DIR_VEC_BY_NAME,
+import { COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, COLLISION_LAYER_NULL, DIR_VEC_BY_NAME,
     VOXEL_CELL_SIZE } from "../../system/sharedConstants";
 import User from "../../user/types/user";
 import { UserTypeEnumMap } from "../../user/types/userType";
@@ -41,6 +41,15 @@ const ProceduralRoomPlacementUtil =
     {
         return build.once("wallFaces", () => build.plan.areas.flatMap(({volume}) =>
             findWallFaces(build, volume, volume.collisionLayerMin + EYE_LEVEL_LAYER)));
+    },
+    // Those round the plaza, along the walks on its own storey.
+    getPlazaWallFaces: (build: ProceduralRoomBuild): ProceduralRoomFace[] =>
+    {
+        const {areas, plaza, rooms} = build.plan;
+        return build.once("plazaWallFaces", () => areas.filter(area => !rooms.includes(area)
+                && !ProceduralRoomAreaUtil.spansBothStoreys(area.volume)
+                && area.volume.collisionLayerMin == plaza?.collisionLayerMin)
+            .flatMap(({volume}) => findWallFaces(build, volume, volume.collisionLayerMin + EYE_LEVEL_LAYER)));
     },
     // The walls of whatever is as high as both storeys, at the eye level of the upper one: over everyone's head, and
     // opened by no passage.
@@ -78,6 +87,13 @@ const ProceduralRoomPlacementUtil =
         return build.once("ceilingFaces", () => build.plan.areas.flatMap(({volume}) =>
             findLevelFaces(build, volume, volume.collisionLayerMax + 1, "-")));
     },
+    // The room's roof, over the areas that reach its ceiling.
+    getRoofFaces: (build: ProceduralRoomBuild): ProceduralRoomFace[] =>
+    {
+        return build.once("roofFaces", () => build.plan.areas
+            .filter(({volume}) => volume.collisionLayerMax == COLLISION_LAYER_MAX - 1)
+            .flatMap(({volume}) => findLevelFaces(build, volume, COLLISION_LAYER_MAX, "+")));
+    },
     // The middles of the spots where something as solid as a block may stand (see
     // ProceduralRoomAreaUtil.getStandSpots), of those no block stands on.
     getStandFaces: (build: ProceduralRoomBuild): ProceduralRoomFace[] =>
@@ -86,13 +102,13 @@ const ProceduralRoomPlacementUtil =
         return build.once("standFaces", () => build.plan.rooms.flatMap(({volume}) =>
             ProceduralRoomAreaUtil.getStandSpots(build, volume)
                 .filter(spot => !VoxelQueryUtil.isVoxelBlockPresentAt(voxels, spot.rowMin, spot.colMin, spot.collisionLayerMin))
-                .map(spot => ({
-                    center: {x: 0.5 * (spot.colMin + spot.colMax + 1) * VOXEL_CELL_SIZE,
-                        y: spot.collisionLayerMin * COLLISION_LAYER_HEIGHT,
-                        z: 0.5 * (spot.rowMin + spot.rowMax + 1) * VOXEL_CELL_SIZE},
-                    dir: {...DIR_VEC_BY_NAME["+y"]},
-                    quadIndex: getQuadIndex(spot.rowMin, spot.colMin, "y", "+", spot.collisionLayerMin - 1),
-                }))));
+                .map(getSpotFace)));
+    },
+    // The middle of the updraft's spot, right under the middle of the hole over it.
+    getUpdraftFaces: (build: ProceduralRoomBuild): ProceduralRoomFace[] =>
+    {
+        const {updraft} = build.plan;
+        return (updraft == undefined) ? [] : [getSpotFace(updraft)];
     },
     // The faces one more object of a type is tried on, in order: every one for the first of a type (index 0), so that
     // a room has one wherever one fits at all, and a few for another.
@@ -231,6 +247,18 @@ function findFloorFaces(build: ProceduralRoomBuild, volume: RoomVolume): Procedu
         .filter(face => !isKeptClear(build, face, volume.collisionLayerMin));
 }
 
+// The floor under a spot, taken as one face: its middle is the spot's.
+function getSpotFace(spot: RoomVolume): ProceduralRoomFace
+{
+    return {
+        center: {x: 0.5 * (spot.colMin + spot.colMax + 1) * VOXEL_CELL_SIZE,
+            y: spot.collisionLayerMin * COLLISION_LAYER_HEIGHT,
+            z: 0.5 * (spot.rowMin + spot.rowMax + 1) * VOXEL_CELL_SIZE},
+        dir: {...DIR_VEC_BY_NAME["+y"]},
+        quadIndex: getQuadIndex(spot.rowMin, spot.colMin, "y", "+", spot.collisionLayerMin - 1),
+    };
+}
+
 // Adds the side of a block that looks that way, where it shows: an opening, or the floor under a flight of steps, has
 // none.
 function pushFace(build: ProceduralRoomBuild, faces: ProceduralRoomFace[], row: number, col: number,
@@ -238,7 +266,7 @@ function pushFace(build: ProceduralRoomBuild, faces: ProceduralRoomFace[], row: 
 {
     const voxels = build.room.voxelGrid.voxels;
     const quadIndex = getQuadIndex(row, col, facingAxis, orientation, layer);
-    if (quadIndex < 0 || !VoxelQueryUtil.isVoxelQuadVisible(voxels, quadIndex))
+    if (quadIndex < 0 || !VoxelQueryUtil.isVoxelQuadOpen(voxels, quadIndex))
         return;
     const dimensions = VoxelQueryUtil.getVoxelQuadTransformDimensions(voxels, quadIndex, true);
     faces.push({

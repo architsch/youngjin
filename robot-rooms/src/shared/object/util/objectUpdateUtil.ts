@@ -137,6 +137,8 @@ const ObjectUpdateUtil =
         if (removeFromRoomData)
         {
             const obj = room.objectById[signal.objectId];
+            if (obj == undefined) // Gone already.
+                return false;
             room.objectGroup.removeObject(signal.objectId);
             markRoomAsDirtyIfPersistent(room, obj);
             RestrictedZoneUtil.noteObjectChange(room, obj);
@@ -255,13 +257,13 @@ const ObjectUpdateUtil =
     setObjectMetadata(user: User, room: Room,
         signal: SetObjectMetadataSignal, validate: boolean = true): boolean
     {
-        if (validate && !ObjectUpdateUtil.canSetObjectMetadata(user, room, signal))
+        const obj = room.objectById[signal.objectId];
+        if (obj == undefined || (validate && !ObjectUpdateUtil.canSetObjectMetadata(user, room, signal)))
         {
             console.error(`ObjectUpdateUtil::setObjectMetadata :: Failed (objectId=${signal.objectId})`);
             return false;
         }
         // Set the metadata.
-        const obj = room.objectById[signal.objectId];
         obj.metadata[signal.metadataKey] = new EncodableByteString(
             ObjectMetadataEntryMap.preprocess(signal.metadataKey, signal.metadataValue,
                 obj.metadata[signal.metadataKey]?.str));

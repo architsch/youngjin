@@ -64,9 +64,14 @@ sections are worth knowing individually:
 | `runtime` | Node.js version against `.nvmrc`, duplicate interpreters, the Actions runner's frozen `PATH`, PM2 per-process status/restarts/memory |
 | `services` | nginx, ssh, fail2ban, pm2-root — active *and* enabled |
 | `nginxConfig` | Whether each config on the machine still matches its copy in `dev/config/`; the main config (`nginx.conf`) holds the map that keeps `/mcp/<key>` addresses, agents' keys among them, out of the access log, so a `differs` there may mean keys are being logged |
+| `ipRegions` | Age and size of the database by which the servers tell what country and city a visit comes from (`null` when missing). `update-ip-regions.yml` fetches a new edition every month |
 | `health` | Public `/health` for live and staging, including the commit each is serving |
 
-Three of these mislead if read naively, and the audit is built around exactly that:
+A finding on `ipRegions` is mended by running its workflow again (`gh workflow run update-ip-regions.yml`), once its
+last run's log has said why it failed: it restarts nothing. Never copy a file to the machine by hand. The file (about
+125 MB) counts toward the disk alone: no server loads it, since either would pass its PM2 memory ceiling with it.
+
+Three of the other sections mislead if read naively, and the audit is built around exactly that:
 
 - **`unattended-upgrades` fails silently.** systemd reports the unit active on a machine that has
   not taken a patch in years, because the visible unit is a shutdown hook rather than the upgrade

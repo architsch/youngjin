@@ -1,7 +1,7 @@
-import { MAX_ROOM_X, MAX_ROOM_Y, MAX_ROOM_Z, VOXEL_CELL_SIZE }
+import { COLLISION_LAYER_HEIGHT, MAX_ROOM_X, MAX_ROOM_Y, MAX_ROOM_Z, VOXEL_CELL_SIZE }
     from "../../../shared/system/sharedConstants";
-import { LIGHT_BLOCK_MAP_AMBIENT_SHARE, LIGHT_BLOCK_MAP_MAX_BRIGHTNESS }
-    from "../../system/clientConstants";
+import { LIGHT_BLOCK_MAP_AMBIENT_SHARE, LIGHT_BLOCK_MAP_FADE_DISTANCE, LIGHT_BLOCK_MAP_MAX_BRIGHTNESS,
+    LIGHT_BLOCK_MAP_MAX_Y } from "../../system/clientConstants";
 
 // Samples the light block map (see LightBlockMap) and adds it to a lit material's lighting. Names
 // are prefixed to avoid colliding with three.js chunks.
@@ -25,19 +25,27 @@ export const LIGHT_BLOCK_MAP_SAMPLE_PARS_GLSL = `
     // Under this filtered openness the sample sits inside a wall, where there is no light to read.
     const float LIGHT_BLOCK_MAP_MIN_OPENNESS = 0.004;
 
+    // Where the map ends (it begins at the world's origin).
+    const vec3 LIGHT_BLOCK_MAP_END = vec3(
+        ${MAX_ROOM_X.toFixed(4)}, ${LIGHT_BLOCK_MAP_MAX_Y.toFixed(4)}, ${MAX_ROOM_Z.toFixed(4)});
+
     // Texture axes are (layer, column, row), following the block index layout.
     vec3 lightBlockMapWorldToUVW(vec3 worldPos)
     {
-        return vec3(
-            worldPos.y * ${(1 / MAX_ROOM_Y).toFixed(8)},
-            worldPos.x * ${(1 / MAX_ROOM_X).toFixed(8)},
-            worldPos.z * ${(1 / MAX_ROOM_Z).toFixed(8)});
+        return (worldPos / LIGHT_BLOCK_MAP_END).yxz;
     }
 
     // Lamp light at a world position, plus the filtered openness, which the caller needs to
-    // renormalize anything else it reads at the same point.
+    // renormalize anything else it reads at the same point. Outside the map it is the light at the map's
+    // nearest edge, fading out with the distance from there (as LightBlockMap has it too).
     vec3 lightBlockMapLightAt(vec3 worldPos, out float openness)
     {
+        openness = 0.0;
+        vec3 outside = max(max(-worldPos, worldPos - LIGHT_BLOCK_MAP_END), vec3(0.0));
+        float share = 1.0 - length(outside) * ${(1 / LIGHT_BLOCK_MAP_FADE_DISTANCE).toFixed(8)};
+        if (share <= 0.0)
+            return vec3(0.0);
+
         vec4 texel = texture(lightBlockMapColor, lightBlockMapWorldToUVW(worldPos));
 
         // Alpha = filtered openness. Dividing it out stops nearby solid (lightless) blocks from
@@ -48,7 +56,7 @@ export const LIGHT_BLOCK_MAP_SAMPLE_PARS_GLSL = `
 
         // Stored as sqrt(brightness).
         vec3 lit = texel.rgb / openness;
-        return lit * lit * ${LIGHT_BLOCK_MAP_MAX_BRIGHTNESS.toFixed(4)};
+        return lit * lit * (${LIGHT_BLOCK_MAP_MAX_BRIGHTNESS.toFixed(4)} * share * share);
     }
     #endif
 `;
@@ -57,6 +65,18 @@ export const LIGHT_BLOCK_MAP_FRAGMENT_PARS_GLSL = `
     ${LIGHT_BLOCK_MAP_PARS_GLSL}
     ${LIGHT_BLOCK_MAP_SAMPLE_PARS_GLSL}
     uniform sampler3D lightBlockMapFlux;
+    uniform vec3 lightBlockMapSkyLight;
+
+    // The sky's light on this fragment (see SkyLightUtil): all of it over the room, less down the sides of a hole in
+    // its ceiling, and none below that. An upright face sees half the sky, and one turned down none.
+    vec3 readSkyLight(vec3 viewSpaceNormal)
+    {
+        float height = vLightBlockMapWorldPos.y + vLightBlockMapWorldNormal.y * ${HALF_BLOCK_GLSL};
+        float share = smoothstep(${(MAX_ROOM_Y - COLLISION_LAYER_HEIGHT).toFixed(4)},
+            ${MAX_ROOM_Y.toFixed(4)} + ${HALF_BLOCK_GLSL}, height);
+        // (The world's up, as the view has it.)
+        return lightBlockMapSkyLight * (share * (0.5 + 0.5 * dot(viewSpaceNormal, viewMatrix[1].xyz)));
+    }
 
     // Returns lamp light at this fragment, plus the direction toward the light (view space, the
     // three.js convention), the facing cosine against the final perturbed normal, and the share of
@@ -126,6 +146,7 @@ export const LIGHT_BLOCK_MAP_FRAGMENT_GLSL = `
             lightBlockMapDirectionalShare * (1.0 - lightBlockMapFacing);
         irradiance += lightBlockMapLit *
             (lightBlockMapAmbientShare + (1.0 - lightBlockMapAmbientShare) * lightBlockMapReach);
+        irradiance += readSkyLight(normal);
 
         // PHONG guard: the specular terms only exist on Blinn-Phong materials. Non-directional light
         // produces no highlight, so the share scales this term.

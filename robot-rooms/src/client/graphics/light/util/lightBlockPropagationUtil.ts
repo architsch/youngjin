@@ -1,26 +1,25 @@
 import Vec3 from "../../../../shared/math/types/vec3";
 import RoomVolume from "../../../../shared/room/types/roomVolume";
 import Voxel from "../../../../shared/voxel/types/voxel";
-import VoxelQueryUtil from "../../../../shared/voxel/util/voxelQueryUtil";
-import { NUM_COLLISION_LAYERS, NUM_VOXEL_BLOCKS, NUM_VOXEL_COLS, NUM_VOXEL_ROWS, VOXEL_CELL_SIZE }
-    from "../../../../shared/system/sharedConstants";
-import { LIGHT_SOURCE_MIN_DISTANCE } from "../../../system/clientConstants";
+import { NUM_VOXEL_COLS, NUM_VOXEL_ROWS, VOXEL_CELL_SIZE } from "../../../../shared/system/sharedConstants";
+import { LIGHT_BLOCK_MAP_NUM_BLOCKS, LIGHT_BLOCK_MAP_NUM_LAYERS, LIGHT_SOURCE_MIN_DISTANCE }
+    from "../../../system/clientConstants";
 import LightSource from "../types/lightSource";
 
 // Spreads light through open blocks into plain buffers (no three.js, so it is testable without a GPU). A
 // flood fill finds what a light reaches and how far round its light goes to get there; brightness comes from
 // straight-line distance, so lamps are balls, not diamonds. The fill is bounded by the light's range.
 
-// Block index strides: layer fastest, then column, then row (see VoxelQueryUtil.getVoxelBlockIndex).
-const COL_STRIDE = NUM_COLLISION_LAYERS;
-const ROW_STRIDE = NUM_VOXEL_COLS * NUM_COLLISION_LAYERS;
+// The strides of the light map's block index: layer fastest, then column, then row, so a voxel's blocks are contiguous.
+const COL_STRIDE = LIGHT_BLOCK_MAP_NUM_LAYERS;
+const ROW_STRIDE = NUM_VOXEL_COLS * LIGHT_BLOCK_MAP_NUM_LAYERS;
 
 // Distances are counted in half blocks, a block being a cube (see VOXEL_CELL_SIZE). Every block's centre
 // lies on that grid, and so does a lamp (see ObjectAttachmentUtil), so a squared distance is a whole number
 // and brightness a table lookup.
 const HALF_BLOCK = 0.5 * VOXEL_CELL_SIZE;
 const MAX_SQUARED_DISTANCE = 4 * (NUM_VOXEL_COLS * NUM_VOXEL_COLS +
-    NUM_VOXEL_ROWS * NUM_VOXEL_ROWS + NUM_COLLISION_LAYERS * NUM_COLLISION_LAYERS);
+    NUM_VOXEL_ROWS * NUM_VOXEL_ROWS + LIGHT_BLOCK_MAP_NUM_LAYERS * LIGHT_BLOCK_MAP_NUM_LAYERS);
 
 // A point touches one block along each axis, or two where it lies between them.
 const MAX_SEEDS = 8;
@@ -35,11 +34,11 @@ const ROUNDER = 1.5 * 2 ** 22;
 export class LightPropagationScratch
 {
     // Steps along the open route from the light; UNREACHED for a block this light has not reached.
-    stepsFromLight = new Int32Array(NUM_VOXEL_BLOCKS).fill(UNREACHED);
+    stepsFromLight = new Int32Array(LIGHT_BLOCK_MAP_NUM_BLOCKS).fill(UNREACHED);
 
     // The fill's queue. Every step is as long as any other, so a block enters it once, and what it
     // holds when the fill ends is everything the light reached.
-    pendingBlockIndices = new Int32Array(NUM_VOXEL_BLOCKS);
+    pendingBlockIndices = new Int32Array(LIGHT_BLOCK_MAP_NUM_BLOCKS);
 
     // The blocks the fill starts from (see startFill).
     seedCols = new Int32Array(MAX_SEEDS);
@@ -57,22 +56,23 @@ export class LightPropagationScratch
 
 const LightBlockPropagationUtil =
 {
-    // Which blocks light can be in: the cell layers holding none. Worked out once per recomputation, since
-    // every pass asks it of every block. Returns the box around the blocks that changed.
+    // Which blocks light can be in: the cell layers holding none, the one over the room always among them. Worked
+    // out once per recomputation, since every pass asks it of every block. Returns the box around the blocks that
+    // changed.
     markOpen(voxels: Voxel[] | undefined, outIsOpen: Uint8Array): RoomVolume
     {
         if (voxels == undefined)
         {
             outIsOpen.fill(0);
-            return new RoomVolume(0, NUM_VOXEL_ROWS - 1, 0, NUM_VOXEL_COLS - 1, 0, NUM_COLLISION_LAYERS - 1);
+            return new RoomVolume(0, NUM_VOXEL_ROWS - 1, 0, NUM_VOXEL_COLS - 1, 0, LIGHT_BLOCK_MAP_NUM_LAYERS - 1);
         }
         const changed = createEmptyVolume();
-        // A voxel's blocks are contiguous, and voxels come in the order of their blocks.
+        // Voxels come in the order of their blocks.
         for (let voxelIndex = 0; voxelIndex < voxels.length; ++voxelIndex)
         {
             const {row, col, blockLayerMask} = voxels[voxelIndex];
-            const firstBlockIndex = voxelIndex * NUM_COLLISION_LAYERS;
-            for (let layer = 0; layer < NUM_COLLISION_LAYERS; ++layer)
+            const firstBlockIndex = voxelIndex * LIGHT_BLOCK_MAP_NUM_LAYERS;
+            for (let layer = 0; layer < LIGHT_BLOCK_MAP_NUM_LAYERS; ++layer)
             {
                 const isOpen = ((blockLayerMask >> layer) & 1) ^ 1;
                 if (outIsOpen[firstBlockIndex + layer] === isOpen)
@@ -115,7 +115,7 @@ const LightBlockPropagationUtil =
         // The box around the blocks reached (empty at first, see createEmptyVolume), in plain numbers for speed.
         let rowMin = NUM_VOXEL_ROWS, rowMax = -1;
         let colMin = NUM_VOXEL_COLS, colMax = -1;
-        let layerMin = NUM_COLLISION_LAYERS, layerMax = -1;
+        let layerMin = LIGHT_BLOCK_MAP_NUM_LAYERS, layerMax = -1;
 
         let queueHead = 0;
         let queueTail = numSeeds;
@@ -123,8 +123,8 @@ const LightBlockPropagationUtil =
         {
             const blockIndex = pendingBlockIndices[queueHead++];
             const steps = stepsFromLight[blockIndex];
-            const layer = blockIndex % NUM_COLLISION_LAYERS;
-            const columnIndex = (blockIndex - layer) / NUM_COLLISION_LAYERS;
+            const layer = blockIndex % LIGHT_BLOCK_MAP_NUM_LAYERS;
+            const columnIndex = (blockIndex - layer) / LIGHT_BLOCK_MAP_NUM_LAYERS;
             const col = columnIndex % NUM_VOXEL_COLS;
             const row = (columnIndex - col) / NUM_VOXEL_COLS;
 
@@ -183,7 +183,7 @@ const LightBlockPropagationUtil =
                 queueTail = reach(blockIndex + ROW_STRIDE, nextSteps, isOpen, scratch, queueTail);
             if (layer > 0 && squaredDistance + 4 - 4 * offsetY < rangeSquared)
                 queueTail = reach(blockIndex - 1, nextSteps, isOpen, scratch, queueTail);
-            if (layer < NUM_COLLISION_LAYERS - 1 && squaredDistance + 4 + 4 * offsetY < rangeSquared)
+            if (layer < LIGHT_BLOCK_MAP_NUM_LAYERS - 1 && squaredDistance + 4 + 4 * offsetY < rangeSquared)
                 queueTail = reach(blockIndex + 1, nextSteps, isOpen, scratch, queueTail);
         }
 
@@ -202,7 +202,7 @@ function roundAmount(amount: number): number
 // With no block in it yet, its minimums lie past its maximums: it meets no volume, and adds nothing to a union.
 function createEmptyVolume(): RoomVolume
 {
-    return new RoomVolume(NUM_VOXEL_ROWS, -1, NUM_VOXEL_COLS, -1, NUM_COLLISION_LAYERS, -1);
+    return new RoomVolume(NUM_VOXEL_ROWS, -1, NUM_VOXEL_COLS, -1, LIGHT_BLOCK_MAP_NUM_LAYERS, -1);
 }
 
 function includeBlock(volume: RoomVolume, row: number, col: number, layer: number): void
@@ -232,10 +232,10 @@ function startFill(isOpen: Uint8Array, outletPos: Vec3, scratch: LightPropagatio
     const outletZ = toHalfBlocks(outletPos.z);
 
     // A centre is an odd count of half blocks along its axis; an even one lies between two blocks.
-    // Clamped to the room, which leaves a light outside it nothing to start from.
+    // Clamped to the map, which leaves a light outside it nothing to start from.
     const lastRow = Math.min(NUM_VOXEL_ROWS - 1, Math.floor(0.5 * outletZ));
     const lastCol = Math.min(NUM_VOXEL_COLS - 1, Math.floor(0.5 * outletX));
-    const lastLayer = Math.min(NUM_COLLISION_LAYERS - 1, Math.floor(0.5 * outletY));
+    const lastLayer = Math.min(LIGHT_BLOCK_MAP_NUM_LAYERS - 1, Math.floor(0.5 * outletY));
 
     let numSeeds = 0;
     for (let row = Math.max(0, Math.floor(0.5 * (outletZ - 1))); row <= lastRow; ++row)
@@ -244,7 +244,7 @@ function startFill(isOpen: Uint8Array, outletPos: Vec3, scratch: LightPropagatio
         {
             for (let layer = Math.max(0, Math.floor(0.5 * (outletY - 1))); layer <= lastLayer; ++layer)
             {
-                const blockIndex = VoxelQueryUtil.getVoxelBlockIndex(row, col, layer);
+                const blockIndex = row * ROW_STRIDE + col * COL_STRIDE + layer;
                 if (isOpen[blockIndex] === 0)
                     continue;
 

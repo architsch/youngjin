@@ -6,6 +6,8 @@ const SOFT = [{ratio: 1, gain: 1}, {ratio: 2, gain: 0.22, decay: 0.05}, {ratio: 
 // A coin's ring: close, unrelated modes, which beat against each other.
 const COIN = [{ratio: 1, gain: 1, decay: 0.3}, {ratio: 1.41, gain: 0.7, decay: 0.22}, {ratio: 2.19, gain: 0.45, decay: 0.14},
     {ratio: 2.89, gain: 0.28, decay: 0.09}, {ratio: 3.71, gain: 0.14, decay: 0.06}];
+// A struck metal bar's, whose upper modes are gone almost at once.
+const CHIME = [{ratio: 1, gain: 1}, {ratio: 2.76, gain: 0.2, decay: 0.06}, {ratio: 5.4, gain: 0.06, decay: 0.025}];
 // A sine with a trace of its octave: a robot's beep.
 const BEEP = [{ratio: 1, gain: 1}, {ratio: 2, gain: 0.08, decay: 0.02}];
 
@@ -70,6 +72,12 @@ export const ProceduralSounds: ProceduralSoundSpec[] = [
         {delay: 0.32, attack: 0.001, decay: 0.35, gain: 0.9, tone: {frequency: [2245, 2245], partials: COIN}},
         {delay: 0.34, attack: 0.02, decay: 0.3, gain: 0.5, tone: {frequency: [659.26, 659.26], partials: SOFT}},
         {delay: 0.34, attack: 0.02, decay: 0.3, gain: 0.5, tone: {frequency: [783.99, 783.99], partials: SOFT}},
+    ]},
+
+    // Someone coming into an admin's room: a doorbell's ding and dong, each struck at its full strength.
+    {name: "room/doorbell", duration: 0.9, peak: 0.5, layers: [
+        {attack: 0, decay: 0.16, gain: 1, tone: {frequency: [659.26, 659.26], partials: CHIME}},
+        {delay: 0.24, attack: 0, decay: 0.19, gain: 1, tone: {frequency: [523.25, 523.25], partials: CHIME}},
     ]},
 
     // A cannon that has fired its last ball, turning to scrap: a soft puff of air, falling away.

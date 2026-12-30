@@ -6,14 +6,17 @@ import MeshFactory from "../../../../graphics/factories/meshFactory";
 import CameraUtil from "../../../../graphics/util/cameraUtil";
 import HiddenOccluder from "../../../../graphics/types/mesh/hiddenOccluder";
 import OccluderCandidate from "../../../../graphics/types/mesh/occluderCandidate";
+import AnimatedSprite from "../../animatedSprite";
 import InstancedMeshComposer from "../../instancedMeshComposer";
 import InstancedMeshGraphics from "../../instancedMeshGraphics";
 import LabelText from "../../labelText";
+import ParticleEmitter from "../../particleEmitter";
 import OrbitCameraPose from "./orbitCameraPose";
 import AABB3 from "../../../../../shared/math/types/aabb3";
 import Vec3 from "../../../../../shared/math/types/vec3";
 import DirUtil from "../../../../../shared/math/util/dirUtil";
 import Geometry3DUtil from "../../../../../shared/math/util/geometry3DUtil";
+import Room from "../../../../../shared/room/types/room";
 import Voxel from "../../../../../shared/voxel/types/voxel";
 import VoxelQueryUtil from "../../../../../shared/voxel/util/voxelQueryUtil";
 import ClientVoxelQueryUtil from "../../../../voxel/util/clientVoxelQueryUtil";
@@ -21,7 +24,8 @@ import VoxelQuadInstanceUtil from "../../../../voxel/util/voxelQuadInstanceUtil"
 import PhysicsColliderStateUtil from "../../../../../shared/physics/util/physicsColliderStateUtil";
 import ObjectAttachmentUtil from "../../../../../shared/object/util/objectAttachmentUtil";
 import { DIRECTION_VECTORS, ORBIT_SIGHT_CONE_RADIUS_PER_DISTANCE } from "../../../../system/clientConstants";
-import { COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, DIR_VEC_BY_CODE, NEAR_EPSILON,
+import { roofShownObservable } from "../../../../system/clientObservables";
+import { COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, DIR_VEC_BY_CODE, MAX_ROOM_Y, NEAR_EPSILON,
     NUM_VOXEL_COLS, NUM_VOXEL_QUADS_PER_COLLISION_LAYER, NUM_VOXEL_ROWS,
     VOXEL_CELL_SIZE } from "../../../../../shared/system/sharedConstants";
 
@@ -35,6 +39,8 @@ import { COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, DIR_V
 // - Voxels are culled by sweeping the target box toward the camera through the grid, then tested
 //   against samples. Other meshes are raycast along the samples, and a hit hides the whole object,
 //   an attached one only along with a block it rests on (see restsOnHiddenBlock).
+// - What stands on the room's roof goes along with that while the camera looks down into the room (see
+//   hideThingsOnRoof).
 // - The target itself is protected (see setProtectedRegion).
 // - Sweeps are throttled: frequent while the camera moves, rare at rest.
 
@@ -129,8 +135,16 @@ export default class OrbitOcclusionHider
     private sweepTagByHiddenQuadIndex: {[quadIndex: number]: number} = {};
     private sweepCount = 0;
 
-    // Everything hidden that is not a voxel quad, keyed by `${meshId}/${instanceId}`.
+    // What is hidden as in the way, but for voxel quads, keyed by `${meshId}/${instanceId}`.
     private hiddenOccluderByKey: {[occluderKey: string]: HiddenOccluder} = {};
+
+    // Whether the camera is over the room and looks down into it, its roof left out (see RoofViewUtil), and what is
+    // hidden along with that, keyed likewise.
+    private roofIsLeftOut = false;
+    private hiddenWithRoofByKey: {[occluderKey: string]: HiddenOccluder} = {};
+
+    // The objects any of that belongs to, by their ids.
+    private hiddenObjectIds: Set<string> = new Set();
 
     // This sweep's candidates, keyed by object (or geometry without one).
     private candidateByKey: {[candidateKey: string]: OccluderCandidate} = {};
@@ -138,14 +152,19 @@ export default class OrbitOcclusionHider
     update(deltaTime: number, camera: THREE.Camera, target: AABB3): void
     {
         this.timeSinceLastSweep += deltaTime;
-        if (this.timeSinceLastSweep < minSweepInterval)
-            return;
-
         camera.getWorldPosition(cameraPos); // Sweeps follow the eased camera, i.e. the rendered one.
-        if (this.timeSinceLastSweep < maxSweepInterval &&
-            cameraPos.distanceToSquared(this.lastSweepCameraPos) < cameraRestDistSqr)
-            return;
+        // What stands on the roof goes, and comes back, as soon as the roof does.
+        const roofIsLeftOut = cameraPos.y > MAX_ROOM_Y && !roofShownObservable.peek();
+        if (roofIsLeftOut === this.roofIsLeftOut)
+        {
+            if (this.timeSinceLastSweep < minSweepInterval)
+                return;
+            if (this.timeSinceLastSweep < maxSweepInterval &&
+                cameraPos.distanceToSquared(this.lastSweepCameraPos) < cameraRestDistSqr)
+                return;
+        }
 
+        this.roofIsLeftOut = roofIsLeftOut;
         this.timeSinceLastSweep = 0;
         this.lastSweepCameraPos.copy(cameraPos);
         this.sweep(target);
@@ -154,17 +173,39 @@ export default class OrbitOcclusionHider
     // Shows everything again (e.g. when the orbit mode ends), leaving nothing hidden behind.
     revealAll(): void
     {
-        for (const quadIndex in this.sweepTagByHiddenQuadIndex)
-            setVoxelQuadHidden(Number(quadIndex), false);
-        this.sweepTagByHiddenQuadIndex = {};
+        this.revealVoxelQuads();
         this.revealHiddenMeshOccluders();
+        revealOccluders(this.hiddenWithRoofByKey);
+        this.hiddenWithRoofByKey = {};
+        this.roofIsLeftOut = false;
+        for (const objectId of this.hiddenObjectIds)
+            setEffectsHidden(objectId, false);
+        this.hiddenObjectIds.clear();
     }
 
     private sweep(target: AABB3): void
     {
-        const room = App.getCurrentRoom();
-        const voxels = room ? room.voxelGrid.voxels : undefined;
+        const hiddenBefore = this.hiddenObjectIds;
+        this.hiddenObjectIds = new Set();
 
+        const room = App.getCurrentRoom();
+        // Hidden instances are parked out of the room where rays can't reach them, so reveal before
+        // raycasting (cheap on these small meshes).
+        this.revealHiddenMeshOccluders();
+        this.hideThingsOnRoof(room);
+        this.hideWhatIsInTheWay(target, room?.voxelGrid.voxels);
+
+        for (const objectId of hiddenBefore)
+        {
+            if (!this.hiddenObjectIds.has(objectId))
+                setEffectsHidden(objectId, false);
+        }
+        for (const objectId of this.hiddenObjectIds)
+            setEffectsHidden(objectId, true);
+    }
+
+    private hideWhatIsInTheWay(target: AABB3, voxels: Voxel[] | undefined): void
+    {
         targetCenterPos.set(target.center.x, target.center.y, target.center.z);
         setTargetBox(target);
         setProtectedRegion(target, voxels);
@@ -172,7 +213,7 @@ export default class OrbitOcclusionHider
         // No exposed part of the target (camera inside it, or all visible faces buried).
         if (!buildSilhouetteSamples(voxels))
         {
-            this.revealAll();
+            this.revealVoxelQuads();
             return;
         }
         setSightCone(target);
@@ -180,6 +221,34 @@ export default class OrbitOcclusionHider
         if (voxels)
             this.hideVoxelQuadsInTheWay(voxels);
         this.hideMeshesInTheWay();
+    }
+
+    // What stands on the room's roof, or it would hang in the air before the view while the roof is left out. Released
+    // by comparison, as the quads are, since there may be much of it. (A part hidden already stays as it is.)
+    private hideThingsOnRoof(room: Room | undefined): void
+    {
+        const hiddenBeforeByKey = this.hiddenWithRoofByKey;
+        this.hiddenWithRoofByKey = {};
+        if (room != undefined && this.roofIsLeftOut)
+        {
+            for (const objectId in room.objectById)
+            {
+                const gameObject = ClientObjectManager.getObjectById(objectId);
+                if (!objectIsOccluder(gameObject) || !objectIsOnRoof(gameObject))
+                    continue;
+                this.hiddenObjectIds.add(objectId);
+                forEachPartOf(gameObject, (mesh, instanceId) => {
+                    const occluder: HiddenOccluder = {mesh, instanceId};
+                    setOccluderHidden(occluder, true);
+                    this.hiddenWithRoofByKey[getOccluderKey(mesh, instanceId)] = occluder;
+                });
+            }
+        }
+        for (const occluderKey in hiddenBeforeByKey)
+        {
+            if (this.hiddenWithRoofByKey[occluderKey] == undefined)
+                setOccluderHidden(hiddenBeforeByKey[occluderKey], false);
+        }
     }
 
     // Voxel geometry
@@ -208,14 +277,17 @@ export default class OrbitOcclusionHider
         }
     }
 
+    private revealVoxelQuads(): void
+    {
+        for (const quadIndex in this.sweepTagByHiddenQuadIndex)
+            setVoxelQuadHidden(Number(quadIndex), false);
+        this.sweepTagByHiddenQuadIndex = {};
+    }
+
     // Other geometry
 
     private hideMeshesInTheWay(): void
     {
-        // Hidden instances are parked out of the room where rays can't reach them, so reveal before
-        // raycasting (cheap on these small meshes).
-        this.revealHiddenMeshOccluders();
-
         this.candidateByKey = {};
         for (let i = 0; i < numSamples; ++i)
             this.collectCandidatesInFrontOf(silhouetteSamples[i], i);
@@ -232,9 +304,11 @@ export default class OrbitOcclusionHider
                 continue; // Part of a face that is left standing.
             }
 
+            // Every part, and not just the one a ray hit.
+            this.hiddenObjectIds.add(candidate.gameObject.params.objectId);
             if (candidate.mesh != undefined)
                 this.hideOccluder(candidate.mesh, candidate.instanceId);
-            this.hideRemainingPartsOf(candidate.gameObject);
+            forEachPartOf(candidate.gameObject, (mesh, instanceId) => this.hideOccluder(mesh, instanceId));
         }
     }
 
@@ -248,7 +322,7 @@ export default class OrbitOcclusionHider
         for (const objectId in room.objectById)
         {
             const gameObject = ClientObjectManager.getObjectById(objectId);
-            if (!objectIsOccluder(gameObject))
+            if (!objectIsOccluder(gameObject) || this.objectIsHiddenWithRoof(gameObject))
                 continue;
             const colliderState = PhysicsColliderStateUtil.getObjectColliderState(
                 gameObject.params.objectTypeIndex, gameObject.params.transform);
@@ -310,11 +384,16 @@ export default class OrbitOcclusionHider
             const instanceId = (intersection.instanceId != undefined) ? intersection.instanceId : -1;
             const gameObject = CameraUtil.getObjectFromIntersection(intersection);
 
-            if (!objectIsOccluder(gameObject) || objectIsProtected(gameObject))
+            if (!objectIsOccluder(gameObject) || objectIsProtected(gameObject) || this.objectIsHiddenWithRoof(gameObject))
                 continue;
 
             this.creditBlockedSample(mesh, instanceId, gameObject, sampleIndex);
         }
+    }
+
+    private objectIsHiddenWithRoof(gameObject: GameObject): boolean
+    {
+        return this.roofIsLeftOut && objectIsOnRoof(gameObject);
     }
 
     // Per-object accounting, so multi-part objects are judged as a whole and a sample through two parts
@@ -338,7 +417,7 @@ export default class OrbitOcclusionHider
 
     private hideOccluder(mesh: THREE.Mesh, instanceId: number): void
     {
-        const occluderKey = `${mesh.name}/${instanceId}`;
+        const occluderKey = getOccluderKey(mesh, instanceId);
         if (this.hiddenOccluderByKey[occluderKey] != undefined)
             return; // Already hidden, by an earlier sample of this same sweep.
 
@@ -347,35 +426,42 @@ export default class OrbitOcclusionHider
         this.hiddenOccluderByKey[occluderKey] = occluder;
     }
 
-    // Hides every part (and the label) of an object found in the way, not just the part a ray hit.
-    private hideRemainingPartsOf(gameObject: GameObject): void
-    {
-        const hideInstance = (instancedMeshId: string, instanceId: number) => {
-            const mesh = MeshFactory.getMesh(instancedMeshId);
-            if (mesh)
-                this.hideOccluder(mesh, instanceId);
-        };
-
-        // A mesh of the object's own, which is not instanced, goes by the object's id (see CameraUtil).
-        const ownMesh = MeshFactory.getMesh(gameObject.params.objectId);
-        if (ownMesh)
-            this.hideOccluder(ownMesh, -1);
-
-        const composer = gameObject.components.instancedMeshComposer as InstancedMeshComposer | undefined;
-        composer?.forEachInstance(hideInstance);
-
-        const labelText = gameObject.components.labelText as LabelText | undefined;
-        labelText?.forEachInstance(hideInstance);
-
-        gameObject.forEachOwnedInstance(hideInstance);
-    }
-
     private revealHiddenMeshOccluders(): void
     {
-        for (const occluderKey in this.hiddenOccluderByKey)
-            setOccluderHidden(this.hiddenOccluderByKey[occluderKey], false);
+        revealOccluders(this.hiddenOccluderByKey);
         this.hiddenOccluderByKey = {};
     }
+}
+
+// Every part an object is drawn by, and its label.
+function forEachPartOf(gameObject: GameObject, visit: (mesh: THREE.Mesh, instanceId: number) => void): void
+{
+    const visitInstance = (instancedMeshId: string, instanceId: number) => {
+        const mesh = MeshFactory.getMesh(instancedMeshId);
+        if (mesh)
+            visit(mesh, instanceId);
+    };
+
+    // A mesh of the object's own, which is not instanced, goes by the object's id (see CameraUtil).
+    const ownMesh = MeshFactory.getMesh(gameObject.params.objectId);
+    if (ownMesh)
+        visit(ownMesh, -1);
+
+    const composer = gameObject.components.instancedMeshComposer as InstancedMeshComposer | undefined;
+    composer?.forEachInstance(visitInstance);
+
+    const labelText = gameObject.components.labelText as LabelText | undefined;
+    labelText?.forEachInstance(visitInstance);
+
+    gameObject.forEachOwnedInstance(visitInstance);
+}
+
+// What an object shows besides its parts: a fan's blades and wind, a cannon's sleep. Nothing for one gone meanwhile.
+function setEffectsHidden(objectId: string, hidden: boolean): void
+{
+    const components = ClientObjectManager.getObjectById(objectId)?.components;
+    (components?.animatedSprite as AnimatedSprite | undefined)?.setHidden(hidden);
+    (components?.particleEmitter as ParticleEmitter | undefined)?.setHidden(hidden);
 }
 
 // The volume the sweep clears a path for, held a hair inside the target itself (see above).
@@ -430,6 +516,13 @@ function pointIsInBlock(voxels: Voxel[] | undefined, x: number, y: number, z: nu
 function objectIsOccluder(gameObject: GameObject | undefined): gameObject is GameObject
 {
     return gameObject != undefined && gameObject.components.orbitOccluder != undefined;
+}
+
+// (By the middle of the roof's blocks, since a stored height is a hair off.)
+function objectIsOnRoof(gameObject: GameObject): boolean
+{
+    const {pos, dir} = gameObject.params.transform;
+    return dir.y > 0 && pos.y > MAX_ROOM_Y - 0.5 * COLLISION_LAYER_HEIGHT;
 }
 
 // Voxel columns are asked per column, of the object that draws it (see VoxelGameObject).
@@ -770,6 +863,17 @@ function setVoxelQuadHidden(quadIndex: number, hidden: boolean): void
         return;
     InstancedMeshGraphics.setInstanceHidden(
         ClientVoxelQueryUtil.getVoxelInstancedMeshId(), instanceId, hidden);
+}
+
+function getOccluderKey(mesh: THREE.Mesh, instanceId: number): string
+{
+    return `${mesh.name}/${instanceId}`;
+}
+
+function revealOccluders(occluderByKey: {[occluderKey: string]: HiddenOccluder}): void
+{
+    for (const occluderKey in occluderByKey)
+        setOccluderHidden(occluderByKey[occluderKey], false);
 }
 
 function setOccluderHidden(occluder: HiddenOccluder, hidden: boolean): void

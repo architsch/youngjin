@@ -148,13 +148,22 @@ export default class VoxelGameObject extends GameObject
         this.forEachQuadIndex(quadIndex => this.updateVoxelQuadInstance(quadIndex));
     }
 
+    // Draws the patch's part of the room's roof, or hands back what drew it (see RoofViewUtil).
+    refreshRoof(): void
+    {
+        if (this.voxels == undefined)
+            return;
+        this.forEachVoxel(voxel =>
+            this.updateVoxelQuadInstance(VoxelQueryUtil.getRoofVoxelQuadIndex(voxel.row, voxel.col)));
+    }
+
     // Rents an instance for a newly visible quad, returns it for a hidden one, or keeps it.
     updateVoxelQuadInstance(quadIndex: number)
     {
         if (this.voxels == undefined)
             throw new Error(`Voxels haven't been defined yet.`);
 
-        if (!VoxelQueryUtil.isVoxelQuadVisible(this.voxels, quadIndex)) // The quad is not drawn, so it holds nothing to draw it with.
+        if (!ClientVoxelQueryUtil.isVoxelQuadDrawn(this.voxels, quadIndex)) // So it holds nothing to draw it with.
         {
             this.releaseVoxelQuadInstance(quadIndex);
             return;
@@ -180,8 +189,9 @@ export default class VoxelGameObject extends GameObject
         const pos = this.params.transform.pos;
         this.instancedMeshGraphics.updateInstanceTransform(instancedMeshId, instanceId,
             worldX - pos.x, offsetY - pos.y, worldZ - pos.z, dirX, dirY, dirZ, scaleX, scaleY, scaleZ);
-        // (A grid's voxels share one quad memory.)
-        this.updateTextureUV(quadIndex, instanceId, this.voxels[0].quadsMem.quads[quadIndex], dims, worldX, worldZ);
+        // (A grid's voxels share one quad memory.) Nobody paints the roof, which is all of the pack's first texture.
+        const quad = VoxelQueryUtil.isRoofVoxelQuad(quadIndex) ? 0 : this.voxels[0].quadsMem.quads[quadIndex];
+        this.updateTextureUV(quadIndex, instanceId, quad, dims, worldX, worldZ);
         // Set on every update: a recycled instance may still carry another quad's outline.
         InstancedMeshGraphics.setInstanceOutline(instancedMeshId, instanceId,
             RestrictedZoneOutlineUtil.getOutlineStrength(quadIndex));

@@ -3,11 +3,12 @@ import RoomVolume from "../../../../shared/room/types/roomVolume";
 import RoomVolumeUtil from "../../../../shared/room/util/roomVolumeUtil";
 import Voxel from "../../../../shared/voxel/types/voxel";
 import Vec3 from "../../../../shared/math/types/vec3";
-import { COLLISION_LAYER_HEIGHT, NUM_COLLISION_LAYERS, NUM_VOXEL_BLOCKS, NUM_VOXEL_COLS,
-    NUM_VOXEL_ROWS, VOXEL_CELL_SIZE } from "../../../../shared/system/sharedConstants";
+import { COLLISION_LAYER_HEIGHT, MAX_ROOM_X, MAX_ROOM_Z, NUM_VOXEL_COLS, NUM_VOXEL_ROWS, VOXEL_CELL_SIZE }
+    from "../../../../shared/system/sharedConstants";
 import NumUtil from "../../../../shared/math/util/numUtil";
 import Vector3DUtil from "../../../../shared/math/util/vector3DUtil";
-import { LIGHT_BLOCK_MAP_MAX_BRIGHTNESS, LIGHT_REGION_SIZE_XZ } from "../../../system/clientConstants";
+import { LIGHT_BLOCK_MAP_FADE_DISTANCE, LIGHT_BLOCK_MAP_MAX_BRIGHTNESS, LIGHT_BLOCK_MAP_MAX_Y,
+    LIGHT_BLOCK_MAP_NUM_BLOCKS, LIGHT_BLOCK_MAP_NUM_LAYERS, LIGHT_REGION_SIZE_XZ } from "../../../system/clientConstants";
 import LightBlockPropagationUtil, { getLightLuminance, LightPropagationScratch }
     from "../util/lightBlockPropagationUtil";
 import LightBlockMapMaterialUtil from "../util/lightBlockMapMaterialUtil";
@@ -17,25 +18,25 @@ import LightRegionUtil from "../util/lightRegionUtil";
 import LightSource from "../types/lightSource";
 
 // All lights except the head light, stored as data and delivered to shaders as 3D textures over the
-// room's blocks. Real THREE lights would recompile every shader when added and shine through walls (see
-// @docs/graphics/lighting.md).
+// room's blocks and the layer of air over them. Real THREE lights would recompile every shader when added and
+// shine through walls (see @docs/graphics/lighting.md).
 export default class LightBlockMap
 {
     // Each block's light from every lamp, added up. Kept from one update to the next, so that one lamp's can
     // be taken out and put back in without the others being worked out again.
-    private summedLightBuffer = new Float64Array(NUM_VOXEL_BLOCKS * 3);
-    private summedFluxBuffer = new Float64Array(NUM_VOXEL_BLOCKS * 3);
+    private summedLightBuffer = new Float64Array(LIGHT_BLOCK_MAP_NUM_BLOCKS * 3);
+    private summedFluxBuffer = new Float64Array(LIGHT_BLOCK_MAP_NUM_BLOCKS * 3);
 
     // The lights in the sums, each as it was added, with the box around the blocks it got to.
     private summedLights = new Map<string, {lightSource: LightSource, reach: RoomVolume}>();
 
     // The sums, smoothed. Unbounded floats (lamps can overlap); exposed into bytes in uploadTextures.
-    private blockLightBuffer = new Float32Array(NUM_VOXEL_BLOCKS * 3);
-    private blockFluxBuffer = new Float32Array(NUM_VOXEL_BLOCKS * 3);
+    private blockLightBuffer = new Float32Array(LIGHT_BLOCK_MAP_NUM_BLOCKS * 3);
+    private blockFluxBuffer = new Float32Array(LIGHT_BLOCK_MAP_NUM_BLOCKS * 3);
 
     // Which blocks are open now, and which were at the update before, by which the lights in the sums were added.
-    private openBlocks = new Uint8Array(NUM_VOXEL_BLOCKS);
-    private previousOpenBlocks = new Uint8Array(NUM_VOXEL_BLOCKS);
+    private openBlocks = new Uint8Array(LIGHT_BLOCK_MAP_NUM_BLOCKS);
+    private previousOpenBlocks = new Uint8Array(LIGHT_BLOCK_MAP_NUM_BLOCKS);
 
     private scratch = new LightPropagationScratch();
 
@@ -47,8 +48,8 @@ export default class LightBlockMap
 
     // RGBA because three.js has no sized format for RGB byte 3D textures. Alpha holds openness (color)
     // and the directional share of the light (flux).
-    private colorBuffer = new Uint8Array(NUM_VOXEL_BLOCKS * 4);
-    private fluxBuffer = new Uint8Array(NUM_VOXEL_BLOCKS * 4);
+    private colorBuffer = new Uint8Array(LIGHT_BLOCK_MAP_NUM_BLOCKS * 4);
+    private fluxBuffer = new Uint8Array(LIGHT_BLOCK_MAP_NUM_BLOCKS * 4);
     private colorTexture: THREE.Data3DTexture;
     private fluxTexture: THREE.Data3DTexture;
 
@@ -64,7 +65,7 @@ export default class LightBlockMap
     {
         // Zero bytes would decode to a direction; start at "no direction" with no directional share.
         this.fluxBuffer.fill(FLUX_ZERO_BYTE);
-        for (let blockIndex = 0; blockIndex < NUM_VOXEL_BLOCKS; ++blockIndex)
+        for (let blockIndex = 0; blockIndex < LIGHT_BLOCK_MAP_NUM_BLOCKS; ++blockIndex)
             this.fluxBuffer[blockIndex * 4 + 3] = 0;
 
         this.colorTexture = createBlockTexture(this.colorBuffer);
@@ -121,18 +122,17 @@ export default class LightBlockMap
     // interpolated so the head light doesn't step as the player crosses regions.
     getNearbyLightAt(worldPos: Vec3, outLight: THREE.Color): THREE.Color
     {
-        if (readOpenCells(this.nearbyLightBuffer, this.openRegions, LightRegionUtil.numCols, LightRegionUtil.numRows,
+        // No open region around, as in the air between two thin walls: the light standing at the point
+        // itself then, which the blocks know.
+        if (!readOpenCells(this.nearbyLightBuffer, this.openRegions, LightRegionUtil.numCols, LightRegionUtil.numRows,
             worldPos.x / LIGHT_REGION_SIZE_XZ, worldPos.y / COLLISION_LAYER_HEIGHT,
             worldPos.z / LIGHT_REGION_SIZE_XZ, outLight))
         {
-            return outLight;
+            readOpenCells(this.blockLightBuffer, this.openBlocks, NUM_VOXEL_COLS, NUM_VOXEL_ROWS,
+                worldPos.x / VOXEL_CELL_SIZE, worldPos.y / COLLISION_LAYER_HEIGHT,
+                worldPos.z / VOXEL_CELL_SIZE, outLight);
         }
-        // No open region around, as in the air between two thin walls: the light standing at the point
-        // itself then, which the blocks know.
-        readOpenCells(this.blockLightBuffer, this.openBlocks, NUM_VOXEL_COLS, NUM_VOXEL_ROWS,
-            worldPos.x / VOXEL_CELL_SIZE, worldPos.y / COLLISION_LAYER_HEIGHT,
-            worldPos.z / VOXEL_CELL_SIZE, outLight);
-        return outLight;
+        return outLight.multiplyScalar(getShareLeftAt(worldPos));
     }
 
     // Spreading the lamps' light is the costly part, so only the lamps an edit touches are spread again.
@@ -216,7 +216,7 @@ export default class LightBlockMap
     // Exposes the accumulated light through the byte range the textures hold.
     private uploadTextures()
     {
-        for (let blockIndex = 0; blockIndex < NUM_VOXEL_BLOCKS; ++blockIndex)
+        for (let blockIndex = 0; blockIndex < LIGHT_BLOCK_MAP_NUM_BLOCKS; ++blockIndex)
         {
             const sourceIndex = blockIndex * 3;
             const targetIndex = blockIndex * 4;
@@ -285,11 +285,21 @@ function toExposedByte(light: number): number
     return Math.sqrt(Math.min(1, light / LIGHT_BLOCK_MAP_MAX_BRIGHTNESS)) * 255;
 }
 
+// How much of the light at the map's edge is left at a point: all of it within the map, and none far enough outside
+// (see LIGHT_BLOCK_MAP_FADE_DISTANCE). As the shaders have it (see lightBlockMapGLSL).
+function getShareLeftAt(worldPos: Vec3): number
+{
+    const distance = Math.hypot(Math.max(0, -worldPos.x, worldPos.x - MAX_ROOM_X),
+        Math.max(0, -worldPos.y, worldPos.y - LIGHT_BLOCK_MAP_MAX_Y),
+        Math.max(0, -worldPos.z, worldPos.z - MAX_ROOM_Z));
+    const share = Math.max(0, 1 - distance / LIGHT_BLOCK_MAP_FADE_DISTANCE);
+    return share * share;
+}
+
 // Reads a field of 3 entries per cell at a point given in cells (centres sit at half-integers), from the
 // open cells around it: closed ones are excluded (not counted as dark), so standing at a wall doesn't
-// bring the head light back. Clamped because the camera may be outside the room. False, and black, where
-// no cell around is open. The grid is the regions' or the blocks': both are indexed layer fastest, then
-// column, then row.
+// bring the head light back. A point outside the map reads its edge. False, and black, where no cell around is
+// open. The grid is the regions' or the blocks': both are indexed layer fastest, then column, then row.
 function readOpenCells(field: Float32Array, isOpen: Uint8Array, numCols: number, numRows: number,
     x: number, y: number, z: number, outLight: THREE.Color): boolean
 {
@@ -309,8 +319,8 @@ function readOpenCells(field: Float32Array, isOpen: Uint8Array, numCols: number,
             for (let layerStep = 0; layerStep < 2; ++layerStep)
             {
                 const layerWeight = layerStep === 0 ? 1 - layerFraction : layerFraction;
-                const cellIndex = (clampedRow * numCols + clampedCol) * NUM_COLLISION_LAYERS +
-                    NumUtil.clampInRange(layer0 + layerStep, 0, NUM_COLLISION_LAYERS - 1);
+                const cellIndex = (clampedRow * numCols + clampedCol) * LIGHT_BLOCK_MAP_NUM_LAYERS +
+                    NumUtil.clampInRange(layer0 + layerStep, 0, LIGHT_BLOCK_MAP_NUM_LAYERS - 1);
                 if (isOpen[cellIndex] === 0)
                     continue;
 
@@ -333,13 +343,13 @@ function createBlockTexture(buffer: Uint8Array): THREE.Data3DTexture
 {
     // Axes follow the block index layout (layer, column, row), since the first dimension varies fastest;
     // shaders swizzle world positions accordingly (see lightBlockMapGLSL).
-    const texture = new THREE.Data3DTexture(buffer, NUM_COLLISION_LAYERS, NUM_VOXEL_COLS, NUM_VOXEL_ROWS);
+    const texture = new THREE.Data3DTexture(buffer, LIGHT_BLOCK_MAP_NUM_LAYERS, NUM_VOXEL_COLS, NUM_VOXEL_ROWS);
     texture.format = THREE.RGBAFormat;
     texture.type = THREE.UnsignedByteType;
     // Data3DTexture defaults to NearestFilter.
     texture.minFilter = THREE.LinearFilter;
     texture.magFilter = THREE.LinearFilter;
-    // Samples pushed outside the boundary wall must read the edge, not wrap around.
+    // Samples outside the map must read its edge, not wrap around.
     texture.wrapS = THREE.ClampToEdgeWrapping;
     texture.wrapT = THREE.ClampToEdgeWrapping;
     texture.wrapR = THREE.ClampToEdgeWrapping;

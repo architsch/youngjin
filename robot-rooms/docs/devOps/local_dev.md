@@ -48,10 +48,11 @@ Use SIGINT or SIGTERM, never SIGKILL, which orphans the Java emulators. E2E runs
 
 ## Test room
 A room with a bit of everything in it, for trying features among the rest of the game. Dev mode only: it is the hub a dev server starts with, so whoever arrives lands in it (`TestEnvUtil`).
-- **Made as the server starts**, at random from a seed its log tells (see [room_generation.md](../geometry/room_generation.md#procedural-rooms)), with something of every type of object. One stored hub: each fresh `npm run dev` makes another, and a restart of the server alone keeps it, with what was built in it.
+- **Made as the server starts**, at random from a seed its log tells (see [room_generation.md](../geometry/room_generation.md#procedural-rooms)), with something of every type of object, every room setting but the two lights drawn, within moderate bounds, windows in its outer walls, holes in its ceiling that rain or snow falls in by, and a fan on the upper storey that blows whoever steps on it up through one of them. One stored hub: each fresh `npm run dev` makes another, and a restart of the server alone keeps it, with what was built in it.
+- **An extra room** beside it, for trying what goes on between rooms: an empty hub, last in the join order, through the test room's door marked "Extra Room". Its own door leads back out of that one.
 - **Plain rooms instead**: `npm run devplain`, or `SKIP_TEST_ENV=true` before another command. The hub is then the empty room every hub starts as. E2E runs start their stack this way.
 - **Pets** of every kind of owner are there for whoever comes in (`PetCheatUtil`): the room's own, their own (a guest has none) and the fake players'.
-- **Fake players** are put down about the room once someone comes in (`FakePlayerUtil`), their pets beside them: members nobody plays, who now and then walk about, chat, build or change how they look, at random, and never walk up to a real person. They leave a while after the last person does, and a restart of the server ends them until someone next comes in.
+- **Fake players** are put down about both rooms once someone comes in, half of them in each (`FakePlayerUtil`), their pets beside them: members nobody plays, who now and then walk about, chat, build or change how they look, at random, and never walk up to a real person. Each moves to the other room every few minutes, at a time of its own. They leave a while after the last person is out of every multiplayer room, and a restart of the server ends them until someone next comes in.
 
 To build the room anew without a restart, send `:debug` as a chat line in a multiplayer room, then type in the panel's command field:
 ```
@@ -59,7 +60,7 @@ test env           # builds the room from a seed it draws and tells, and takes y
 test env <seed>    # builds that room again
 despawn pets       # takes your own pets away, until you next come in
 ```
-On a server started for plain rooms, `test env` makes the room all the same, last among the hubs.
+On a server started for plain rooms, `test env` makes both rooms all the same, last among the hubs.
 
 ## Cookie reset across restarts
 The emulator DB is empty on every fresh start, but browser cookies persist. The server stamps each browser with a boot id (`thingspool_dev_boot_id` cookie) that matches a marker document in the emulated DB. After a full restart the marker is gone, so stale browsers have their auth cookies cleared. A hot reload keeps the marker, so sessions survive. Dev only.

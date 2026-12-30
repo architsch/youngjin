@@ -64,7 +64,7 @@ import DoorObjectTypeConfig, { ENTERING_STRIDE_LENGTH,
     ENTRANCE_DOOR_OBJECT_ID } from "../../../src/shared/object/types/objectTypeConfig/doorObjectTypeConfig";
 import Vec3 from "../../../src/shared/math/types/vec3";
 import Voxel from "../../../src/shared/voxel/types/voxel";
-import { NUM_VOXEL_COLS, PLAYER_SHAPE_PRICE_DOLLARS, VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
+import { COLLISION_LAYER_MAX, NUM_VOXEL_COLS, PLAYER_SHAPE_PRICE_DOLLARS, VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
 import { CANNON_PRICE_DOLLARS }
     from "../../../src/shared/system/sharedConstants";
 import { CANNON_BALL_COUNT } from "../../../src/shared/object/types/objectTypeConfig/cannonObjectTypeConfig";
@@ -1454,6 +1454,17 @@ describe("AI agents", () => {
             expect((await AgentObjectUtil.removeObject(visitor, canvas.id) as any).removed).toBe(canvas.id);
             expect((await AgentObjectUtil.removeObject(visitor, playerIdOf(agent)) as any).error)
                 .toMatch(/Nothing by that id/);
+        });
+
+        it("add_object and move_object take the room's roof as they do a floor, which takes no paint", async () => {
+            const agent = await arriveAgent("Roofer");
+            const roof: AgentFace = {row: 30, column: 30, layer: COLLISION_LAYER_MAX, side: "up"};
+            const lamp = (await AgentObjectUtil.addObject(agent, {type: "lamp", on: roof, width: 1, height: 1}) as any).added;
+            expect(lamp.on).toEqual(roof);
+            const farther = {...roof, column: 40};
+            expect((await AgentObjectUtil.moveObject(agent, lamp.id, farther) as any).moved.on).toEqual(farther);
+            expect((await AgentBlockUtil.paintFaces(agent, {rows: [30], columns: [30], layers: [COLLISION_LAYER_MAX]},
+                ["up"], "water") as any).painted).toBe(0);
         });
 
         it("whats_new tells of what others built, one thing after another as one, but nothing of the agent's own",

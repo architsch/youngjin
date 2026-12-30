@@ -798,8 +798,9 @@ async function answer(helper: HelperState, userID: string, pending: HelperPendin
     const said = RecentHistoryUtil.describe(ctx, identity.key, helper.roomID, pending.lines, Date.now());
     const reply = await HelperChatUtil.reply(identity, userID, line, ChatSceneWordsUtil.compose(memory.text, said,
         {room: roomKind, roomDesc: room?.roomDesc ?? "", onSecondFloor: ChatSceneUtil.isOnSecondFloor(helper.at),
-            around: ChatSceneUtil.getTold(scene), keepsPost: !HelperBehaviorUtil.walksOff(helper),
-            climbs: helper.prefs.canClimb, staysInRoom: true, goesWithAnother: false,
+            onRoof: ChatSceneUtil.isOnRoof(helper.at), around: ChatSceneUtil.getTold(scene),
+            keepsPost: !HelperBehaviorUtil.walksOff(helper), climbs: helper.prefs.canClimb, staysInRoom: true,
+            goesWithAnother: false,
             asker: ChatVisitorUtil.getAsker(userID, helper.roomID)}, ChatVisitorUtil.getDoing(doing, userID)),
         ctx?.user.userName);
     if (!helpers.has(`${helper.roomID}/${helper.objectId}`))

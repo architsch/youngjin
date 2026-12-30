@@ -2,11 +2,12 @@ import AABB3 from "../../math/types/aabb3";
 import Vec3 from "../../math/types/vec3";
 import { PET_BODY_HEIGHT, PET_CLIMB_LAYERS, PET_HITBOX_WIDTH } from "../../graphics/mesh/composition/types/compositionConstants/petCompositionConstants";
 import Room from "../../room/types/room";
-import { COLLISION_LAYER_HEIGHT, MAX_NPC_DROP_LAYERS, MAX_ROOM_X, MAX_ROOM_Y, MAX_ROOM_Z,
+import { COLLISION_LAYER_HEIGHT, MAX_NPC_DROP_LAYERS, MAX_ROOM_X, MAX_ROOM_Z,
     VOXEL_CELL_SIZE } from "../../system/sharedConstants";
 import Voxel from "../../voxel/types/voxel";
 import VoxelWalker from "../../voxel/types/voxelWalker";
 import VoxelQueryUtil from "../../voxel/util/voxelQueryUtil";
+import ObjectTransform from "../types/objectTransform";
 import NpcFacingUtil from "./npcFacingUtil";
 import ObjectObstacleUtil from "./objectObstacleUtil";
 
@@ -48,13 +49,13 @@ const PetBodyUtil =
     {
         return NpcFacingUtil.getDegrees({x: -dir.x, y: 0, z: -dir.z});
     },
-    // Whether a pet with its middle there is inside the room, in no block, and in nothing as solid as one.
+    // Whether a pet with its middle there is in the room or over it, in no block, and in nothing as solid as one.
     isClear: (room: Room, pos: Vec3): boolean =>
     {
         const half = 0.5 * PET_HITBOX_WIDTH - CLEARANCE_MARGIN;
         const halfHeight = 0.5 * PET_BODY_HEIGHT - CLEARANCE_MARGIN;
         if (!(pos.x - half >= 0 && pos.x + half <= MAX_ROOM_X && pos.z - half >= 0 && pos.z + half <= MAX_ROOM_Z
-            && pos.y - halfHeight >= 0 && pos.y + halfHeight <= MAX_ROOM_Y))
+            && pos.y - halfHeight >= 0 && pos.y + halfHeight <= ObjectTransform.encodableBounds.maxY))
         {
             return false;
         }

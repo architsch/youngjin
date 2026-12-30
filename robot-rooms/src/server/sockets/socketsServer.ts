@@ -43,6 +43,7 @@ import PetRevivalServerUtil from "../object/util/petRevivalServerUtil";
 import PetShareServerUtil from "../object/util/petShareServerUtil";
 import IdleDepartureUtil from "../user/util/idleDepartureUtil";
 import KickOutUtil from "../user/util/kickOutUtil";
+import UserMonitorServerUtil from "../user/util/userMonitorServerUtil";
 import UserContext from "./types/userContext";
 
 let io: socketIO.Server;
@@ -148,7 +149,7 @@ const SocketsServer =
         // first (pets ahead of the balls that throw them; balls ahead of the cannons that fire them, so that a new one
         // flies from the next flush, and ahead of the helpers they bounce off, which browsers fly them past where each was
         // last shown), and homes' rents, messages and agents' typing whose time is up are ended, so that their moves and
-        // ends go out with it.
+        // ends go out with it. Last, admins are told who is in the game now.
         let lastFlushAt = Date.now();
         setInterval(() => {
             const now = Date.now();
@@ -167,6 +168,7 @@ const SocketsServer =
             PlayerMessageExpiryUtil.expireAll();
             AgentTypingUtil.expireAll();
             UserSessionUtil.releaseExpiredHolds(now);
+            UserMonitorServerUtil.stepAll();
             lastFlushAt = now;
 
             for (const userID in ServerUserManager.socketUserContexts)

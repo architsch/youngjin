@@ -6,7 +6,7 @@ import ChatThingSubject from "./chatThingSubject";
 // it to what finds its words (see ChatSceneWordsUtil): a thing placed in the room (see ChatThingSubject); a pet
 // ("Pet"), a helper ("Npc"), a person ("Player") or an AI agent ("Agent"), by name; or a place with no thing of its own
 // ("Place"), by its kind. With how far off it is, in world units, and how many of the room's floors up (down, if
-// negative).
+// negative), its roof the last of them.
 type ChatSceneSubject = ChatThingSubject & {
     name?: string,
     // A pet's, and its owner's name where it is someone else's; whoever is answered, or the answering pet's own human (who
@@ -19,6 +19,8 @@ type ChatSceneSubject = ChatThingSubject & {
     leadsTo?: string,
     distance: number,
     floors: number,
+    // Up on the room's roof, told from within it.
+    onRoof?: boolean,
     // On the floor it is told from, higher up (1) or lower down (-1) than a step or two (see ChatSceneUtil.observe).
     rise?: number,
     // Told of, but no answer may send it there (see ChatSceneUtil.observe).

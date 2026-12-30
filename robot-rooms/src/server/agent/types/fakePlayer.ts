@@ -5,16 +5,20 @@ import AgentUserContext from "./agentUserContext";
 export default interface FakePlayer
 {
     ctx: AgentUserContext;
+    // The rooms it moves among, and the seconds until it leaves the one it is in for another.
+    roomIDs: string[];
+    stay: number;
     // While something it does is under way, which the next thing waits for.
     busy: boolean;
     // Seconds until it does something again.
     rest: number;
     // A wait within what it is doing, and what goes on after it.
     pause?: {left: number, resume: () => void};
-    // Seconds its room has been without anyone real.
+    // Seconds there has been nobody real in any room.
     alone: number;
     // Whether it has given itself a look since it came in.
     dressed: boolean;
-    // What it built that it has yet to take away again, oldest first: blocks by their box, a thing by its id.
-    pieces: {box?: AgentBox, objectId?: string}[];
+    // What it built that it has yet to take away again, oldest first, and in which room: blocks by their box, a thing by
+    // its id.
+    pieces: {roomID: string, box?: AgentBox, objectId?: string}[];
 }

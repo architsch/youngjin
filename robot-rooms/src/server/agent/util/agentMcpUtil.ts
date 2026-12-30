@@ -8,7 +8,8 @@ import { CANNON_PRICE_DOLLARS, COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, DROP
     MAX_HOMES_PER_USER, MINUTE_IN_MS, NUM_COLLISION_LAYERS, NUM_COLLISION_LAYERS_PER_STOREY, NUM_VOXEL_COLS,
     NUM_VOXEL_ROWS, OBJECT_MESSAGE_MAX_LENGTH, OBJECT_USER_NAME_MAX_LENGTH, PET_BATTERY_PRICE_DOLLARS,
     PET_PRICE_DOLLARS, PET_SALE_PRICE_DOLLARS, PET_WRENCH_PRICE_DOLLARS, PLAYER_MESSAGE_EXPIRATION_MS,
-    PLAYER_SHAPE_PRICE_DOLLARS, STOREY_FLOOR_COLLISION_LAYER, VOXEL_CELL_SIZE } from "../../../shared/system/sharedConstants";
+    PLAYER_SHAPE_PRICE_DOLLARS, ROOF_LAYER, STOREY_FLOOR_COLLISION_LAYER,
+    VOXEL_CELL_SIZE } from "../../../shared/system/sharedConstants";
 import { PET_ATTACK_DAMAGE_RATE, PET_BLAST_DAMAGE_HOURS, PET_DYING_HOURS, PET_ENERGY_HOURS, PET_HEALTH_HOURS,
     PET_MAX_EDIT_REACTORS, PET_NEXT_SPEAKER_MS, PET_SEARCH_MS, PET_WRENCH_HEALTH } from "../../../shared/object/util/petBehaviorUtil";
 import { TELL_MAX_WAY, TELL_NEAR_DISTANCE } from "../../../shared/object/util/chatTellUtil";
@@ -117,7 +118,10 @@ The room:
   from the bottom (layer 0).
 - A block's sides are north, south, east, west, up and down. The room's own floor is the up side of layer -1, and
   can't be taken out. The room's ceiling is the blocks of its top layer, ${COLLISION_LAYER_MAX}, which can, like any others: a hole in
-  it shows the sky (room_settings tells of what color), and nobody gets out through it.
+  it shows the sky (room_settings tells of what color), and stairs of blocks or a fan's wind up through it lead out onto
+  the roof, the tops of those blocks, where your feet are in layer ${ROOF_LAYER}. Things and pets are put on it as on any
+  floor (the up side of layer ${COLLISION_LAYER_MAX}), but it takes no blocks and no paint, and a restricted zone that reaches the top layer
+  takes in the roof over it. Taking blocks out of it, two by two or more, makes a hole to drop back in through.
 - A person is ${PERSON_LAYERS} layers tall and steps up one layer at a time. A new room has two storeys: layers 0 to
   ${NUM_COLLISION_LAYERS_PER_STOREY - 1}, and above a floor of blocks in layer ${STOREY_FLOOR_COLLISION_LAYER}, layers
   ${STOREY_FLOOR_COLLISION_LAYER + 1} to ${STOREY_FLOOR_COLLISION_LAYER + NUM_COLLISION_LAYERS_PER_STOREY}.
@@ -508,7 +512,7 @@ function defineTools(): {name: string, config: any, handler: any}[]
         column: z.number().int().min(0).max(NUM_VOXEL_COLS - 1),
         layer: z.number().int().min(AgentGridUtil.floorLayer).max(COLLISION_LAYER_MAX)
             .describe(`${AgentGridUtil.floorLayer} with side up is the room's floor, ${COLLISION_LAYER_MAX} with side `
-                + "down its ceiling"),
+                + "down its ceiling and with side up its roof"),
         side,
     }).describe("The block's side it hangs on");
     const objectId = z.string().max(64).describe("Its id, as look gives it");
@@ -617,8 +621,9 @@ function defineTools(): {name: string, config: any, handler: any}[]
                 .describe("With column, the place to walk to"),
             column: z.number().int().min(0).max(NUM_VOXEL_COLS - 1).optional()
                 .describe("With row, the place to walk to"),
-            layer: z.number().int().min(0).max(NUM_COLLISION_LAYERS - 1).optional()
-                .describe("The layer your feet are to stand in there, if not the one they stand in now"),
+            layer: z.number().int().min(0).max(ROOF_LAYER).optional()
+                .describe("The layer your feet are to stand in there, if not the one they stand in now "
+                    + `(${ROOF_LAYER}: on the roof)`),
             person: z.string().max(OBJECT_USER_NAME_MAX_LENGTH).optional().describe("A name, as look gives it."),
         }),
         annotations: {readOnlyHint: false, destructiveHint: false},
@@ -636,7 +641,7 @@ function defineTools(): {name: string, config: any, handler: any}[]
                 .describe("With column, the place to turn toward"),
             column: z.number().int().min(0).max(NUM_VOXEL_COLS - 1).optional()
                 .describe("With row, the place to turn toward"),
-            layer: z.number().int().min(0).max(NUM_COLLISION_LAYERS - 1).optional()
+            layer: z.number().int().min(0).max(ROOF_LAYER).optional()
                 .describe("The place's layer, if not the one your feet stand in"),
             person: z.string().max(OBJECT_USER_NAME_MAX_LENGTH).optional().describe("A name, as look gives it."),
             direction: z.enum(["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"])

@@ -2,6 +2,7 @@ import { DBRow } from "./dbRow";
 import { UserType } from "../../../../shared/user/types/userType";
 import { Inventory } from "../../../../shared/inventory/types/inventory";
 import HomeRent from "../../../object/types/homeRent";
+import UserRegion from "../../../user/types/userRegion";
 
 export default interface DBUser extends DBRow
 {
@@ -13,6 +14,8 @@ export default interface DBUser extends DBRow
     singlePlayerMode: string; // "" if not in singlePlayer mode.
     lastRoomID: string;
     lastLoginAt: number;
+    // Where their last visit came from, if known (see IpRegionUtil); an agent's never is, as its host's isn't its own.
+    lastRegion: UserRegion;
     createdAt: number;
     loginCount: number;
     ownedRoomID: string;

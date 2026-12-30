@@ -18,4 +18,4 @@ export default function MaintenanceReminder()
     return <div id="maintenanceReminder" className={className}>Shutdown is on</div>;
 }
 
-const className = "absolute top-full left-2 px-2 py-0.5 rounded-md bg-black/70 text-xs font-semibold text-amber-400 select-none";
+const className = "px-2 py-0.5 rounded-md bg-black/70 text-xs font-semibold text-amber-400 select-none";

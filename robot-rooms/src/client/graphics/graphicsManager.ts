@@ -7,6 +7,7 @@ import { ATMOSPHERE_COLOR_PALETTE_NAME, LIGHT_COLOR_PALETTE_NAME, MAX_ROOM_X, MA
     MINUTE_IN_MS } from "../../shared/system/sharedConstants";
 import LightBlockMap from "./light/maps/lightBlockMap";
 import { getLightLuminance } from "./light/util/lightBlockPropagationUtil";
+import SkyLightUtil from "./light/util/skyLightUtil";
 import RoomPrefs from "../../shared/room/types/roomPrefs";
 import RoomPrefsUtil, { MAX_FOG_DISTANCE } from "../../shared/room/util/roomPrefsUtil";
 import HeadLightUtil from "../../shared/graphics/light/util/headLightUtil";
@@ -171,7 +172,7 @@ const GraphicsManager =
         pointLight.position.z = -offset;
         refreshFog();
     },
-    // Room lamp light around the head light, which it yields to (see refreshPointLight).
+    // The room's own light around the head light, which it yields to (see refreshPointLight).
     setPointLightSurroundings: (roomLightNearCamera: THREE.Color) =>
     {
         if (currRoomLightNearCamera.equals(roomLightNearCamera))
@@ -202,6 +203,7 @@ const GraphicsManager =
         AtmosphereMaterialUtil.setClouds(cloudColorTemp,
             RoomPrefsUtil.getCloudOpacity(prefs), RoomPrefsUtil.getCloudScale(prefs),
             RoomPrefsUtil.getCloudSoftness(prefs), RoomPrefsUtil.getCloudSpeed(prefs));
+        SkyLightUtil.setSky(skyColorTemp, cloudColorTemp, RoomPrefsUtil.getCloudOpacity(prefs));
         groundColorTemp.set(getPaletteColor(ATMOSPHERE_COLOR_PALETTE_NAME, prefs.groundColorIndex));
         peakColorTemp.set(getPaletteColor(ATMOSPHERE_COLOR_PALETTE_NAME, prefs.groundPeakColorIndex));
         AtmosphereMaterialUtil.setGround(groundColorTemp, peakColorTemp,

@@ -94,13 +94,9 @@ describe("walking paths", () => {
         // Half on a block's edge is still standing.
         fill(voxels, [40, 40], [40, 40], [0, 0]);
         expect(VoxelPathUtil.isStandable(voxels, vertex(41, 41, 1))).toBe(true);
-        // As high as its head clears the room's ceiling, and as far out as all of it is over the grid.
-        const highest = NUM_COLLISION_LAYERS - BODY_LAYERS;
-        for (const [layer, stands] of [[highest, true], [highest + 1, false]] as const)
-        {
-            fill(voxels, [50, 50], [50, 50], [0, layer - 1]);
-            expect(VoxelPathUtil.isStandable(voxels, vertex(50, 50, layer)), `layer ${layer}`).toBe(stands);
-        }
+        // On the room's roof, with only the sky over it, and as far out as all of it is over the grid.
+        fill(voxels, [50, 50], [50, 50], ALL_LAYERS);
+        expect(VoxelPathUtil.isStandable(voxels, vertex(50, 50, NUM_COLLISION_LAYERS))).toBe(true);
         for (const [inward, stands] of [[0, false], [1, true]] as const)
         {
             for (const row of [inward, NUM_VOXEL_ROWS - inward])

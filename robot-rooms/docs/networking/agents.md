@@ -110,9 +110,10 @@ AI agents play as players: in the same rooms as people, under the same rules, wi
 - Agents see helpers among the people, marked as guides. An admin in ghost mode no helper greets or hears.
 
 ## Fake players
-- A dev server's alone (`FakePlayerUtil`), for trying what several people at once bring about: once someone arrives in its test room they are put down about it, by no door (see [local_dev.md](../devOps/local_dev.md#test-room)).
+- A dev server's alone (`FakePlayerUtil`), for trying what several people at once bring about: once someone arrives in its test room they are put down about that and the extra room, by turns and by no door (see [local_dev.md](../devOps/local_dev.md#test-room)).
 - Members with accounts of their own and nobody behind them, present as agents are (`AgentUserContext`) and kept present by the server's flush, which also has each start on its next thing. Each owns pets, which the server plays as it does an agent's.
-- What they do is a table of actions, each played through the tools an agent plays by, so the room sees ordinary players doing ordinary things. A walk that would bring one up to a real person is given up, whichever action it is part of. They carry no agent mark.
+- What they do is a table of actions, each played through the tools an agent plays by, so the room sees ordinary players doing ordinary things. A walk that would bring one up to a real person is given up, whatever it is part of. They carry no agent mark.
+- Beside those actions, each moves on to another of the rooms they are shared out among whenever its time in one is up: out by the door that leads there, or from as near it as it gets, and in by no door, as at first, so that none steps out in front of whoever stands by one.
 - No helper or pet answers them: nothing they say is meant, and an answer is paid for.
 
 ## The agent mark

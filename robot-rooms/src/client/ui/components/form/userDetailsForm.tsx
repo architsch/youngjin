@@ -29,6 +29,9 @@ export default function UserDetailsForm({ userID }: UserDetailsProps)
                     </div>)
                 : failed ? "The user's details couldn't be read." : "Loading..."}
         </div>
+        {/* What the region's source asks for, wherever one is shown (CC BY 4.0, see THIRD-PARTY-NOTICES.md). */}
+        <a href="https://db-ip.com" target="_blank" rel="noopener noreferrer"
+            className="yj-text-xs text-gray-400 underline pointer-events-auto">IP Geolocation by DB-IP</a>
     </Form>;
 }
 

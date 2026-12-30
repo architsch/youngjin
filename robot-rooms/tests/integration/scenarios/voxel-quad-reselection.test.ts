@@ -46,8 +46,8 @@ import App from "../../../src/client/app";
 import GraphicsManager from "../../../src/client/graphics/graphicsManager";
 import VoxelQuadSelection from "../../../src/client/graphics/types/gizmo/voxelQuadSelection";
 import ClientVoxelManager from "../../../src/client/voxel/clientVoxelManager";
-import { clientFeatureFlagsObservable, gameModeObservable, objectSelectionObservable, roomChangedObservable,
-    voxelQuadSelectionObservable,
+import { clientFeatureFlagsObservable, gameModeObservable, objectSelectionObservable, roofShownObservable,
+    roomChangedObservable, voxelQuadSelectionObservable,
     voxelQuadSelectionRestrictionObservable } from "../../../src/client/system/clientObservables";
 import { FeatureFlag } from "../../../src/shared/system/types/featureFlag";
 import { COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, MAX_ROOM_X, MAX_ROOM_Z, NUM_VOXEL_COLS, NUM_VOXEL_ROWS,
@@ -126,6 +126,7 @@ beforeEach(() => {
     gameModeObservable.set("edit");
     voxelQuadSelectionObservable.set(null);
     objectSelectionObservable.set(null);
+    roofShownObservable.set(false);
     // A hub, so anyone may build; an acting user is still required.
     (App.getUser as Mock).mockReturnValue(actingUser);
     useRoom(createRoom(ROOM_ID));
@@ -160,6 +161,16 @@ describe("reselection after the user's own voxel edit", () => {
     it("stays at the ceiling after removing a block of it", () => {
         expect(userRemovesBlockAt(room, forceSelect(room, quadIndexOf(10, 10, "y", "-", COLLISION_LAYER_MAX)))).toBe(true);
         expect(currentSelection(room)).toMatchObject({visible: true, layer: COLLISION_LAYER_MAX});
+    });
+
+    it("opens the room's roof for whoever is over it, a block after another", () => {
+        const tile = VoxelQueryUtil.getRoofVoxelQuadIndex(10, 10);
+        expect(VoxelQuadSelection.trySelect(voxelAt(room, 10, 10), tile)).toBe(false);
+        roofShownObservable.set(true);
+        expect(VoxelQuadSelection.trySelect(voxelAt(room, 10, 10), tile)).toBe(true);
+        expect(userRemovesBlockAt(room, voxelQuadSelectionObservable.peek()!)).toBe(true);
+        expect(VoxelQueryUtil.isVoxelBlockPresentAt(room.voxelGrid.voxels, 10, 10, COLLISION_LAYER_MAX)).toBe(false);
+        expect(currentSelection(room)?.layer).toBe(COLLISION_LAYER_MAX);
     });
 });
 
