@@ -178,7 +178,7 @@ describe("room file: the stored format", () => {
         const room = makeSourceRoom();
 
         expect(Array.from(toBytes(RoomFile.fromRoom(room)))).toEqual(Array.from(concat(
-            encodeString(SIGNATURE).slice(0, -1), [2],
+            encodeString(SIGNATURE).slice(0, -1), [3],
             encodeStoredContent(room),
             encodeString(SOURCE_TEXTURE_PACK_PATH),
             encodeString(SOURCE_PREFS),

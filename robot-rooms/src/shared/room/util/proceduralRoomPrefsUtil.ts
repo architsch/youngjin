@@ -54,9 +54,9 @@ const ProceduralRoomPrefsUtil =
             precipitationSizeStep: drawStep(55, 80),
             precipitationDensityStep: drawStep(60, 85),
             precipitationFallSpeedStep: drawStep(35, 65),
-            precipitationWindSpeedStep: drawStep(0, 45),
-            precipitationWindDirectionStep: drawStep(0, MAX_ROOM_PREFS_STEP),
-            precipitationTurbulenceStep: drawStep(10, 60),
+            windSpeedStep: drawStep(0, 45),
+            windDirectionStep: drawStep(0, MAX_ROOM_PREFS_STEP),
+            windTurbulenceStep: drawStep(10, 60),
             initialJoinPriority,
         };
     },

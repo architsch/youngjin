@@ -1,4 +1,4 @@
-import { numActiveInputElementsObservable } from "../../../../system/clientObservables";
+import { numActiveInputElementsObservable, numOpenPopupsObservable } from "../../../../system/clientObservables";
 import KeyPressUtil from "../../../../ui/util/keyPressUtil";
 import ChatFocusUtil from "../../../../ui/util/chatFocusUtil";
 import PlayerController from "../../playerController";
@@ -104,8 +104,10 @@ export default class FirstPersonKeyInput
     }
 }
 
-// A focused UI input takes the keys for itself, but the chat's lets the arrows through (see ChatFocusUtil).
+// A focused UI input takes the keys for itself, but the chat's lets the arrows through (see ChatFocusUtil). Nobody walks
+// under a popup.
 function arrowsWalk(): boolean
 {
-    return numActiveInputElementsObservable.peek() == 0 || ChatFocusUtil.passesArrowKeys();
+    return numOpenPopupsObservable.peek() == 0
+        && (numActiveInputElementsObservable.peek() == 0 || ChatFocusUtil.passesArrowKeys());
 }

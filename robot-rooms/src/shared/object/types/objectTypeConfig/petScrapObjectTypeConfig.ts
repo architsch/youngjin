@@ -4,7 +4,7 @@ import InstancedMeshCompositionPart from "../../../graphics/mesh/composition/typ
 import PetCompositionUtil from "../../../graphics/mesh/composition/util/petCompositionUtil";
 import Room from "../../../room/types/room";
 import RoomValidationUtil from "../../../room/util/roomValidationUtil";
-import { DIR_VEC_BY_NAME } from "../../../system/sharedConstants";
+import { DIR_VEC_BY_NAME, RELIEF_STEP } from "../../../system/sharedConstants";
 import User from "../../../user/types/user";
 import PetScrapUtil, { PET_REVIVAL_RISE } from "../../util/petScrapUtil";
 import AddObjectSignal from "../addObjectSignal";
@@ -15,16 +15,16 @@ import SetObjectTransformSignal from "../setObjectTransformSignal";
 import ObjectTypeConfig from "./objectTypeConfig";
 
 // The circle of light on the floor under one coming back to life: how wide, against its footprint, and how far off the
-// floor.
+// floor, clear of the glass of a lamp lying there.
 const CIRCLE_SCALE = 3.4;
-const CIRCLE_LIFT = 0.02;
+const CIRCLE_LIFT = 2 * RELIEF_STEP;
 
 // What is left of a pet that ran out of health: its body, dark and as rusty as a pet gets, standing on a floor where it died
-// (see PetServerUtil), the way it faced (its Facing) and still under its name (its PetIdentity). Only the server leaves
-// one, in a restricted zone too. The room keeps it until the pet's owner brings the pet back from it (see PetScrapUtil),
-// they or an admin take it away, there too, or, in a room full of scrap, a newer one takes its place; anyone may move it,
-// subject to restricted zones (see ObjectUpdateUtil), and a cannon ball bounces off it. While the pet is coming back, light
-// falls on it, and it stays where it is.
+// (see PetServerUtil), whatever lies flat there, the way it faced (its Facing) and still under its name (its PetIdentity).
+// Only the server leaves one, in a restricted zone too. The room keeps it until the pet's owner brings the pet back from it
+// (see PetScrapUtil), they or an admin take it away, there too, or, in a room full of scrap, a newer one takes its place;
+// anyone may move it, subject to restricted zones (see ObjectUpdateUtil), and a cannon ball bounces off it. While the pet
+// is coming back, light falls on it, and it stays where it is.
 const PetScrapObjectTypeConfig =
 {
     objectType: "PetScrap",
@@ -34,6 +34,7 @@ const PetScrapObjectTypeConfig =
     attachment: {
         allowedDirections: [DIR_VEC_BY_NAME["+y"]],
         standsOut: true,
+        standsOnFlat: true,
     },
     removableInRestrictedZones: true,
     canUserAddObject: (user: User, room: Room, obj: AddObjectSignal) => {

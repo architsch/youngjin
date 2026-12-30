@@ -37,6 +37,7 @@ import DoorObjectTypeConfig, { ENTRANCE_DIST_IN_FRONT_OF_DOOR,
 import { PLAYER_HEIGHT } from "../../../src/shared/object/types/objectTypeConfig/playerObjectTypeConfig";
 import Room from "../../../src/shared/room/types/room";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
+import OpenSpaceDropUtil from "../../../src/shared/voxel/util/openSpaceDropUtil";
 import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
 import { COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MIN, GENERATED_WALL_THICKNESS, MAX_ROOM_X, MAX_ROOM_Z, NUM_VOXEL_COLS, NUM_VOXEL_ROWS,
     STOREY_FLOOR_COLLISION_LAYER, VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
@@ -139,17 +140,16 @@ describe("The drop the first-person camera pitches by", () => {
     const UPPER_STOREY_LAYER = STOREY_FLOOR_COLLISION_LAYER + 1;
     const UPPER_STOREY_FLOOR_Y = UPPER_STOREY_LAYER * COLLISION_LAYER_HEIGHT;
 
-    /** The measure as FirstPersonCameraPose takes it, from where the player's feet are. */
+    /** The measure as PlayerGazeUtil takes it, from where the player's feet are. */
     function dropAheadOf(footX: number, footZ: number, footY: number, forward: THREE.Vector3): number
     {
         const eye = new THREE.Vector3(footX, footY + 0.8 * PLAYER_HEIGHT, footZ);
-        return ClientVoxelQueryUtil.getOpenSpaceDropAhead(eye, forward, footY);
+        return OpenSpaceDropUtil.getDropAhead(room.voxelGrid.voxels, eye, forward, footY);
     }
 
     it("finds nothing below an upper storey, either side of an arrival's walk out of the doorway", () => {
-        // Arrivals spawn inside the wall behind their door and walk out (see SpawnHotspotUtil). From in
-        // there, sight lines down to the storey below leave through buried faces, which draw nothing —
-        // so the sealed storey would read as a drop and tip the camera down for the length of the walk.
+        // Arrivals spawn inside the wall behind their door and walk out (see SpawnHotspotUtil): were the sealed storey
+        // below to read as a drop from in there, the camera would tip down for the length of the walk.
         const door = makeDoor(WALLS[0].foot, UPPER_STOREY_LAYER);
         const {pos, dir} = door.transform;
         const forward = new THREE.Vector3(dir.x, 0, dir.z);

@@ -1,14 +1,25 @@
 import * as THREE from "three";
 import EmissiveGlyph from "../../../shared/graphics/mesh/composition/types/emissiveGlyph";
+import Vec3 from "../../../shared/math/types/vec3";
+import DirUtil from "../../../shared/math/util/dirUtil";
+import Geometry3DUtil from "../../../shared/math/util/geometry3DUtil";
+import { DIR_VEC_BY_CODE } from "../../../shared/system/sharedConstants";
 import { EMISSIVE_ANIMATION_BLINK, EMISSIVE_ANIMATION_DROOP, EMISSIVE_ANIMATION_FLICKER, EMISSIVE_ANIMATION_STEP,
     EMISSIVE_FLAG_DIMS, EMISSIVE_FLAG_GLARE_OUTLINE, EMISSIVE_KIND_BATTERY, EMISSIVE_KIND_FACE }
     from "../shaders/instancedEmissiveShader";
 
-const targetTemp = new THREE.Vector3();
+// What is up for a part facing each way in an object that isn't turned, by direction code (see DIR_VEC_BY_CODE), worked
+// out once: a room's load bakes thousands.
+const RESTING_UPS = DIR_VEC_BY_CODE.map(dir => Geometry3DUtil.getAxisFacingBasis(dir).up);
+// The squared sine of the angle below which a part points along its object's up, but for rounding.
+const ALONG_UP_EPSILON = 1e-12;
+
+const dirTemp = new THREE.Vector3();
 const positionTemp = new THREE.Vector3();
+const upTemp = new THREE.Vector3();
+const crossTemp = new THREE.Vector3();
 const scaleTemp = new THREE.Vector3();
 const quaternionTemp = new THREE.Quaternion();
-const parentQuaternionTemp = new THREE.Quaternion();
 const rotationTemp = new THREE.Matrix4();
 const colorTemp = new THREE.Color();
 
@@ -16,21 +27,20 @@ const colorTemp = new THREE.Color();
 // (see CompositionThumbnailBuilder), so thumbnails show parts exactly as the game does.
 const InstancedPartUtil =
 {
-    // A part's world matrix: scaled, turned to face dir (in the parent's frame), then offset. The
-    // parent's world matrix must be current.
+    // A part's world matrix: scaled, turned to face dir, then offset, all in the parent's frame, as is its up: the one
+    // given, or else its object's (see findUp). The parent's world matrix must be current.
     bakePartMatrix: (parent: THREE.Object3D,
         offsetX: number, offsetY: number, offsetZ: number,
         dirX: number, dirY: number, dirZ: number,
         xScale: number, yScale: number, zScale: number,
-        out: THREE.Matrix4): THREE.Matrix4 =>
+        out: THREE.Matrix4, up?: Vec3): THREE.Matrix4 =>
     {
-        // As Object3D.lookAt turns a child of the parent, but with no child made: a room's load bakes thousands.
-        targetTemp.set(dirX, dirY, dirZ).applyMatrix4(parent.matrixWorld);
-        positionTemp.setFromMatrixPosition(parent.matrixWorld);
-        quaternionTemp.setFromRotationMatrix(
-            rotationTemp.lookAt(targetTemp, positionTemp, THREE.Object3D.DEFAULT_UP));
-        parentQuaternionTemp.setFromRotationMatrix(rotationTemp.extractRotation(parent.matrixWorld));
-        quaternionTemp.premultiply(parentQuaternionTemp.invert());
+        dirTemp.set(dirX, dirY, dirZ);
+        if (up != undefined)
+            upTemp.set(up.x, up.y, up.z);
+        else
+            findUp(parent, dirTemp, upTemp);
+        quaternionTemp.setFromRotationMatrix(rotationTemp.lookAt(dirTemp, positionTemp.set(0, 0, 0), upTemp));
 
         return out.compose(positionTemp.set(offsetX, offsetY, offsetZ), quaternionTemp,
             scaleTemp.set(xScale, yScale, zScale)).premultiply(parent.matrixWorld);
@@ -102,6 +112,28 @@ const InstancedPartUtil =
         }
         return changed;
     },
+}
+
+// What is up for a part that isn't told: its object's own axis nearest the world's up, so that it turns with its object
+// and yet stands upright on the sides of one laid on a floor. A part that points along that axis rolls as in an object
+// that isn't turned, which is how its thumbnail shows it.
+function findUp(parent: THREE.Object3D, dir: THREE.Vector3, out: THREE.Vector3): void
+{
+    // How far up the world each of the object's axes reaches.
+    const {elements} = parent.matrixWorld;
+    const x = elements[1], y = elements[5], z = elements[9];
+    if (Math.abs(y) >= Math.max(Math.abs(x), Math.abs(z)))
+        out.set(0, Math.sign(y), 0);
+    else if (Math.abs(x) > Math.abs(z))
+        out.set(Math.sign(x), 0, 0);
+    else
+        out.set(0, 0, Math.sign(z));
+
+    if (crossTemp.crossVectors(out, dir).lengthSq() < ALONG_UP_EPSILON)
+    {
+        const restingUp = RESTING_UPS[DirUtil.dirVecToCode(dir)];
+        out.set(restingUp.x, restingUp.y, restingUp.z);
+    }
 }
 
 // A Float32Array, so that what is compared with an attribute's values is rounded as they are.

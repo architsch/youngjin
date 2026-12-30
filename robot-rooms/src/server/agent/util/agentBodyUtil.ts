@@ -9,6 +9,7 @@ import { PLAYER_MAX_TURN_INPUT, PLAYER_MAX_WALK_INPUT, PLAYER_TURN_RATE_PER_INPU
     PLAYER_WALK_SPEED_PER_INPUT } from "../../../shared/object/types/objectTypeConfig/playerObjectTypeConfig";
 import DoorEntranceUtil from "../../../shared/object/util/doorEntranceUtil";
 import ObjectObstacleUtil from "../../../shared/object/util/objectObstacleUtil";
+import PlayerGazeUtil, { MAX_PITCH_DOWN } from "../../../shared/object/util/playerGazeUtil";
 import PhysicsManager from "../../../shared/physics/physicsManager";
 import Room from "../../../shared/room/types/room";
 import VoxelVertex from "../../../shared/voxel/types/voxelVertex";
@@ -89,12 +90,13 @@ const AgentBodyUtil =
             const now = Date.now();
             motion.walk = {waypoints, next: 0, goal, ...options, deadline: now + WALK_TIMEOUT_MS, repaths: 0,
                 nearest: Infinity, nearestAt: now, finish: resolve};
+            motion.lookSpot = undefined;
             motion.settled = false;
         });
     },
-    // Turns the agent where it stands toward a point, replacing any walk under way: a walk to where it is. Resolves with
-    // how the turn ended.
-    face: (ctx: AgentUserContext, point: Vec3): Promise<AgentWalkOutcome> =>
+    // Turns the agent where it stands toward a point, replacing any walk under way: a walk to where it is. lookSpot: what
+    // it then looks up or down at, if at anything (see AgentMotion). Resolves with how the turn ended.
+    face: (ctx: AgentUserContext, point: Vec3, lookSpot?: Vec3): Promise<AgentWalkOutcome> =>
     {
         AgentBodyUtil.stop(ctx);
         const body = getBody(ctx);
@@ -110,6 +112,7 @@ const AgentBodyUtil =
             const now = Date.now();
             motion.walk = {waypoints: [], next: 0, goal: here, faceToward: point, deadline: now + WALK_TIMEOUT_MS,
                 repaths: 0, nearest: Infinity, nearestAt: now, finish: resolve};
+            motion.lookSpot = lookSpot;
             motion.settled = false;
         });
     },
@@ -152,6 +155,7 @@ function stepAgent(ctx: AgentUserContext, elapsedSeconds: number): void
     const steps = active ? Math.max(1, Math.min(MAX_SUB_STEPS, Math.round(elapsedSeconds / SUB_STEP_SECONDS))) : 1;
     const startPos = {...player.transform.pos};
     const startYaw = motion.yaw;
+    const startPitch = motion.pitch;
     let pos = {...startPos};
     let moved = 0;
     let underForce = false;
@@ -160,7 +164,7 @@ function stepAgent(ctx: AgentUserContext, elapsedSeconds: number): void
         const steering = steer(motion, pos, SUB_STEP_SECONDS);
         const step = PhysicsManager.getStepVelocity(room.id, player.objectId, steering, SUB_STEP_SECONDS);
         const target = new ObjectTransform(Vector3DUtil.add(pos, Vector3DUtil.scale(step.velocity, SUB_STEP_SECONDS)),
-            toDir(motion.yaw), player.transform.scale);
+            toDir(motion), player.transform.scale);
         const resolved = PhysicsManager.setObjectTransform(room.id, player.objectId, target, false).transform.pos;
         moved += Math.sqrt(Vector3DUtil.distSqr(pos, resolved));
         pos = {...resolved};
@@ -169,14 +173,16 @@ function stepAgent(ctx: AgentUserContext, elapsedSeconds: number): void
 
     if (motion.walk != undefined)
         checkWalk(motion, room, pos);
+    if (active)
+        aimGaze(motion, room, pos, underForce);
     if (motion.walk == undefined && motion.entering == undefined)
         motion.settled = moved < SETTLED_DISTANCE && !underForce;
 
     if (Vector3DUtil.distSqr(pos, startPos) > SEND_DISTANCE * SEND_DISTANCE
-        || Math.abs(wrapAngle(motion.yaw - startYaw)) > SEND_TURN)
+        || Math.abs(wrapAngle(motion.yaw - startYaw)) > SEND_TURN || Math.abs(motion.pitch - startPitch) > SEND_TURN)
     {
         void AgentSignalUtil.send(ctx, "setObjectTransformSignal", new SetObjectTransformSignal(room.id, player.objectId,
-            new ObjectTransform(pos, toDir(motion.yaw), player.transform.scale), false));
+            new ObjectTransform(pos, toDir(motion), player.transform.scale), false));
     }
 }
 
@@ -200,7 +206,8 @@ function getMotion(ctx: AgentUserContext, room: Room, player: AddObjectSignal): 
     AgentBodyUtil.stop(ctx);
     const yaw = toYaw(player.transform.dir);
     const behindDoor = DoorEntranceUtil.findDoorBehind(room, player.transform.pos) != undefined;
-    ctx.motion = {playerObjectId: player.objectId, yaw, settled: false, heldForArrival: true, entering: behindDoor
+    const pitch = PlayerGazeUtil.getPitch(player.transform.dir);
+    ctx.motion = {playerObjectId: player.objectId, yaw, pitch, settled: false, heldForArrival: true, entering: behindDoor
         ? {dirX: Math.sin(yaw), dirZ: Math.cos(yaw), fromX: player.transform.pos.x, fromZ: player.transform.pos.z,
             timeLeft: ENTERING_MAX_DURATION}
         : undefined};
@@ -255,6 +262,21 @@ function turnToward(motion: AgentMotion, pos: Vec3, point: Vec3, deltaTime: numb
     const turn = Math.max(-TURN_RATE * deltaTime, Math.min(TURN_RATE * deltaTime, difference));
     motion.yaw = wrapAngle(motion.yaw + turn);
     return difference - turn;
+}
+
+// Has it look up or down at the spot it was turned to, or else where a person's view goes by itself (see
+// FirstPersonCameraPose). At once, as a person's is told: the browsers turn the head there.
+function aimGaze(motion: AgentMotion, room: Room, pos: Vec3, underForce: boolean): void
+{
+    if (!underForce && PlayerGazeUtil.isFalling(PhysicsManager.physicsRooms[room.id], pos))
+    {
+        motion.pitch = -MAX_PITCH_DOWN;
+        motion.lookSpot = undefined;
+    }
+    else if (motion.lookSpot != undefined)
+        motion.pitch = PlayerGazeUtil.getPitchToward(pos, motion.lookSpot);
+    else
+        motion.pitch = PlayerGazeUtil.getPitchForRoomAhead(room.voxelGrid.voxels, pos, getFacing(motion.yaw));
 }
 
 // Once a flush: a walk that has run too long ends, and one that stopped getting anywhere, or was pushed off its way,
@@ -334,9 +356,14 @@ function toYaw(dir: Vec3): number
     return Math.atan2(-dir.x, -dir.z);
 }
 
-function toDir(yaw: number): Vec3
+function toDir({yaw, pitch}: AgentMotion): Vec3
 {
-    return {x: -Math.sin(yaw), y: 0, z: -Math.cos(yaw)};
+    return PlayerGazeUtil.withPitch(Vector3DUtil.scale(getFacing(yaw), -1), pitch);
+}
+
+function getFacing(yaw: number): Vec3
+{
+    return {x: Math.sin(yaw), y: 0, z: Math.cos(yaw)};
 }
 
 function wrapAngle(angle: number): number

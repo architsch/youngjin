@@ -61,7 +61,7 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `idle-departure.test.ts` | a player idle for a long while sent out by the server's sweep (see [user_state_management.md](../../networking/user_state_management.md#server-upkeep)), over the real sockets |
 | `socket-refusal.test.ts` | requests the server refuses before any socket is made of them, each answered and logged |
 | `room-api.test.ts` | the room API by caller: creating a room, listing the hubs, texture pack and lighting, describing a room, loading a room file |
-| `ftue.test.ts` | client recording, the hints one at a time, client/server agreement, the add-element command, persistence and migration |
+| `ftue.test.ts` | client recording, the house rules, the hints one at a time, client/server agreement, the add-element command, persistence and migration |
 | `maintenance.test.ts` | an admin closing the game and opening it again (see [user_state_management.md](../../networking/user_state_management.md#closing-the-game-for-maintenance)), over the real routes and sockets |
 | `kick-out.test.ts` | an admin kicking a user out, the blacklist and a user's details (see [user_state_management.md](../../networking/user_state_management.md#kicking-out-and-the-blacklist)), over the real routes and sockets, and the game's page visited by Back |
 | `acquisition-analytics.test.ts` | ref sanitizing, arrival cohorts, count-once milestones, returns |
@@ -96,7 +96,7 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `voxel-surface.test.ts` | what counts as a block, where a quad lies, the face a face runs on into along the room's surface |
 | `voxel-quad-visibility.test.ts` | which quads a room draws, kept through any run of edits |
 | `voxel-quad-reselection.test.ts` | where the selection goes once an edit or a removal interrupts it, and what an automatic selection settles on |
-| `client-signal-reception.test.ts` | what a browser does with what the server says of its room: helpers' shown moves, others' changes, objects gone mid-spawn, bills, rewards, arrivals, door exits |
+| `client-signal-reception.test.ts` | what a browser does with what the server says of its room: helpers' shown moves, how far down others look, others' changes, objects gone mid-spawn, bills, rewards, arrivals, door exits |
 | `sign-in-prompt.test.ts` | asking a guest to sign in, and giving way to a reward's mark |
 | `daily-reward-debug-command.test.ts` | `fast_forward_daily_reward_clock`: an admin's alone, from what is typed to what the server does |
 | `cheat-debug-command.test.ts` | `rosebud`: off the live server, from what is typed to the dollars added; `test env`: a dev server's alone, from what is typed to the test room asked for |
@@ -125,7 +125,7 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `instanced-mesh-capacity.test.ts` | the generated mesh capacity table matching current code, and a full room fitting it |
 | `lighting.test.ts` | light propagation a block at a time: occlusion, falloff, direction, accumulation, lamps moved and taken away, the map updated in part, its light fading out past its edges |
 | `particle.test.ts` | particles without a GPU: the ring allocator, parameter rows, effect definitions, the events that trigger effects |
-| `precipitation.test.ts` | rain and snow without a GPU: what stops them as they fall (see [precipitation.md](../../graphics/precipitation.md#what-stops-it-precipitationcovermap)) |
+| `precipitation.test.ts` | rain and snow without a GPU: what stops them as they fall (see [precipitation.md](../../graphics/precipitation.md#what-stops-it-precipitationcovermap)), where they come down for sounds and pets, and what is heard of the weather |
 | `audio.test.ts` | sound (see [audio.md](../../audio/audio.md)) without a browser: the bundle builder, the game's own sounds, positioned sounds, voices, the manager |
 | `audio-trigger.test.ts` | which event sounds as what (see [audio.md](../../audio/audio.md#what-sounds)) |
 | `pet-voice.test.ts` | a pet's voice (see [audio.md](../../audio/audio.md)), with the audio stood in for |

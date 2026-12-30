@@ -33,14 +33,6 @@ const maxGridWalkSteps = NUM_VOXEL_ROWS + NUM_VOXEL_COLS
 // meet, as the middle of an attached object often does, rounds into any of them, and none of them hides it.
 const SEGMENT_END_CLEARANCE = 0.01;
 
-// Reach for the open-space measure (see getOpenSpaceDropAhead).
-const openSpaceReach = 5; // in world units
-
-// The measure reads one voxel in so many along each side: a world unit apart, which is as fine as an
-// average over that reach needs, and it is taken every frame.
-const openSpaceSampleStride = Math.round(1 / VOXEL_CELL_SIZE);
-
-const blockCenterTemp = new THREE.Vector3();
 const roomBoxTemp = new THREE.Box3();
 const segmentStartTemp = new THREE.Vector3();
 const segmentEndTemp = new THREE.Vector3();
@@ -126,108 +118,6 @@ const ClientVoxelQueryUtil =
         });
         return hit;
     },
-
-    // How far the visible open space ahead drops below the viewer's standing level (>= 0). Measures
-    // where there is room to look, which distinguishes a platform over a floor from an upper storey.
-    // Space above standing level is ignored. Voxels with nothing to look down into (solid, level, or
-    // occluded) count as zero rather than being skipped, so walls weigh against pits. Weighted by
-    // horizontal proximity and facing.
-    getOpenSpaceDropAhead(viewPosition: THREE.Vector3, forwardDir: THREE.Vector3,
-        standingLevelY: number): number
-    {
-        const room = App.getCurrentRoom();
-        if (room == undefined)
-            return 0;
-        const voxels = room.voxelGrid.voxels;
-
-        // An eye buried in solid rock — an arrival still standing in the wall behind its door — has no
-        // open space to measure, and its sight lines would leave through buried faces (see above).
-        if (VoxelQueryUtil.isPointInVoxelBlock(voxels, viewPosition))
-            return 0;
-
-        const forwardLength = Math.hypot(forwardDir.x, forwardDir.z);
-        if (forwardLength < NEAR_EPSILON)
-            return 0; // Facing straight up or down, leaving no direction on the plane to be ahead of.
-        const forwardX = forwardDir.x / forwardLength;
-        const forwardZ = forwardDir.z / forwardLength;
-
-        // The voxels read are fixed in the room, whichever way the square around the viewer falls on them, so
-        // the measure doesn't waver as the viewer moves.
-        const firstSampleAtOrBefore = (index: number) => Math.floor(index / openSpaceSampleStride) * openSpaceSampleStride;
-        const minCol = firstSampleAtOrBefore(VoxelQueryUtil.getVoxelColFromWorldX(viewPosition.x - openSpaceReach));
-        const maxCol = VoxelQueryUtil.getVoxelColFromWorldX(viewPosition.x + openSpaceReach);
-        const minRow = firstSampleAtOrBefore(VoxelQueryUtil.getVoxelRowFromWorldZ(viewPosition.z - openSpaceReach));
-        const maxRow = VoxelQueryUtil.getVoxelRowFromWorldZ(viewPosition.z + openSpaceReach);
-
-        let weightedDropSum = 0;
-        let weightSum = 0;
-        for (let row = minRow; row <= maxRow; row += openSpaceSampleStride)
-        {
-            for (let col = minCol; col <= maxCol; col += openSpaceSampleStride)
-            {
-                // Also what keeps the square of voxels above from reaching outside the room.
-                const voxel = VoxelQueryUtil.getVoxel(voxels, row, col);
-                if (voxel == undefined)
-                    continue;
-
-                // Weight first: a zero-weight voxel can't affect the result.
-                const weight = getVoxelProximityWeight(viewPosition, forwardX, forwardZ, row, col);
-                if (weight <= 0)
-                    continue;
-
-                // Zero is a real answer (see above).
-                const drop = getVisibleDropBelow(voxel, row, col, viewPosition, standingLevelY);
-
-                weightedDropSum += weight * drop;
-                weightSum += weight;
-            }
-        }
-        return (weightSum > 0) ? (weightedDropSum / weightSum) : 0;
-    },
-}
-
-// Weight in [0, 1]: distance falloff times horizontal facing, both fading smoothly to zero at limits.
-function getVoxelProximityWeight(viewPosition: THREE.Vector3, forwardX: number, forwardZ: number,
-    row: number, col: number): number
-{
-    const offsetX = VoxelQueryUtil.getWorldXAtVoxelColCenter(col) - viewPosition.x;
-    const offsetZ = VoxelQueryUtil.getWorldZAtVoxelRowCenter(row) - viewPosition.z;
-    const dist = Math.hypot(offsetX, offsetZ);
-    if (dist >= openSpaceReach)
-        return 0;
-
-    const nearness = 1 - dist / openSpaceReach;
-    if (dist < NEAR_EPSILON)
-        return nearness; // The voxel the viewer stands in, than which none is more in front of him.
-
-    const forwardness = (offsetX * forwardX + offsetZ * forwardZ) / dist; // = dot product between: (1) view direction and, (2) the voxel's offset direction from the view.
-    return (forwardness > 0) ? (nearness * forwardness) : 0;
-}
-
-// Depth of the lowest visible empty block below the standing level, or 0. Uses empty blocks (room to
-// look into) rather than surface heights, so a doorway differs from the wall beside it.
-function getVisibleDropBelow(voxel: Voxel, row: number, col: number, viewPosition: THREE.Vector3,
-    standingLevelY: number): number
-{
-    for (let collisionLayer = COLLISION_LAYER_MIN; collisionLayer <= COLLISION_LAYER_MAX; ++collisionLayer)
-    {
-        // Stop at standing level; also bounds the cost.
-        const blockCenterY = VoxelQueryUtil.getWorldYAtVoxelCollisionLayerCenter(collisionLayer);
-        if (blockCenterY >= standingLevelY)
-            break;
-
-        if (VoxelQueryUtil.isVoxelBlockPresent(voxel, collisionLayer))
-            continue;
-
-        // Block centre is precise enough, given the neighbourhood average.
-        blockCenterTemp.set(VoxelQueryUtil.getWorldXAtVoxelColCenter(col), blockCenterY,
-            VoxelQueryUtil.getWorldZAtVoxelRowCenter(row));
-        if (ClientVoxelQueryUtil.lineSegmentIsBlockedByDrawnVoxelBlock(viewPosition, blockCenterTemp))
-            continue;
-
-        return standingLevelY - blockCenterY;
-    }
-    return 0;
 }
 
 // Walks the blocks a segment passes through after from's own, handing visit each one with the face it is

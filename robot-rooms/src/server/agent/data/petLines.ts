@@ -2,6 +2,7 @@ import PetLineMap, { PET_NAME_SLOT } from "../../../shared/object/maps/petLineMa
 import { PetEditKind } from "../../../shared/object/types/petEditKind";
 import PetLine from "../../../shared/object/types/petLine";
 import PetLineData from "../../../shared/object/types/petLineData";
+import { PetWeatherRemark } from "../../../shared/object/types/petWeatherRemark";
 import PetPictureUtil from "../util/petPictureUtil";
 import { PET_READING_LINES } from "./petReadingLines";
 
@@ -336,6 +337,45 @@ const CHEERS: PetLine[] = [
     plain("I'll stay right here. Go on."),
 ];
 
+// What a pet says of the rain or snow coming down on it or near it, by how it takes that (see
+// PetBehaviorUtil.getWeatherLiking): each fits a pet out in it and one that only sees it.
+const WEATHER_REMARKS: {[kind in PetWeatherRemark]: PetLine[]} = {
+    rainLiked: [happy("Rain! I love rain!"), happy("It's raining! Best weather ever."),
+        happy("Rain on my screen? Yes, please."), happy("A free shower! How nice."),
+        happy("Rain makes everything shiny."), happy("A rainy day. My favorite kind."),
+        happy("Rain, rain, stay all day!"), happy("I want to roll in the rain!"),
+        happy("Look at it come down! Wonderful."), happy("Every drop is a tiny hello."),
+        happy("Puddles! Where are the puddles?"), happy("Rain! Let's go play in it!")],
+    rainNoted: [plain("It's raining. Drip, drip."), plain("Rain. The sky is leaking."), plain("Rain today. Noted."),
+        plain("So that is rain. Wet stuff."), plain("Where does the rain come from?"),
+        plain("Rain only falls one way. Down."), plain("So many drops. I lost count."),
+        plain("The floor is getting a wash."), plain("Rain again. The sky must be full."),
+        plain("Do clouds ever run out of rain?")],
+    rainDisliked: [sorry("Rain. I'd rather stay dry."), sorry("Too wet for me, thank you."),
+        sorry("Rain! Not on my screen, please."), sorry("I don't like getting wet."),
+        sorry("Eek. Rain. Where's a roof?"), sorry("Wet wheels. No, thank you."),
+        sorry("Rain is not for small robots."), sorry("I'd like a roof over me. Now."),
+        sorry("Ugh. Rain. My paint likes it dry."), sorry("Is it going to rain all day?"),
+        sorry("Somebody turn the rain off, please.")],
+    snowLiked: [happy("Snow! I love snow!"), happy("It's snowing! Look, look!"),
+        happy("Snow makes the room so pretty."), happy("I want to roll in the snow!"),
+        happy("Snowflakes! Every one is different."), happy("A snowy day. My favorite kind."),
+        happy("Let it snow all day!"), happy("So soft and light. I love it."), happy("Can I build a snow robot?"),
+        happy("I'll catch a snowflake on my screen!"), happy("Snow is the best kind of weather."),
+        happy("Snow! Let's go play in it!")],
+    snowNoted: [plain("It's snowing. Flake by flake."), plain("Snow. Tiny dots, falling."),
+        plain("So that is snow. Cold stuff."), plain("Where does the snow come from?"),
+        plain("Snow. It lands so softly."), plain("Little dots in the air. Many."),
+        plain("Do snowflakes ever get tired?"), plain("Snow today. Noted."),
+        plain("The sky is full of little flakes."), plain("Is snow just slow rain?")],
+    snowDisliked: [sorry("Snow. Too cold for me."), sorry("Brr. I'd rather stay warm."),
+        sorry("Snow! Not on my wheels, please."), sorry("Cold flakes. No, thank you."),
+        sorry("Eek. Snow. Where's a roof?"), sorry("Snow is not for small robots."),
+        sorry("I don't want a frozen screen."), sorry("I'd like a roof over me. Now."),
+        sorry("Ugh. Snow. My wheels like it warm."), sorry("Is it going to snow all day?"),
+        sorry("Somebody turn the snow off, please.")],
+};
+
 // What a pet says to someone near it who is doing nothing in particular: to its owner, and to anyone else.
 const OWNER_REMARKS: PetLine[] = [
     happy(`${NAME}! Look at me roll.`), happy(`I like it here with you, ${NAME}.`),
@@ -390,6 +430,7 @@ export const PET_LINES: PetLineData = {
     ...PetPictureUtil.build(),
     editRemarks: EDIT_REMARKS,
     cheers: CHEERS,
+    weatherRemarks: WEATHER_REMARKS,
     ownerRemarks: OWNER_REMARKS,
     strangerRemarks: STRANGER_REMARKS,
     readingPersonRemarks: PET_READING_LINES.personRemarks,

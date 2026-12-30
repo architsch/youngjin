@@ -214,8 +214,9 @@ Non-obvious things that will otherwise waste a run:
   the single-player tutorial (others start in a hub, where the action passes at once). Until it
   leaves, `gotoRoom` appears to succeed while the client stays in the tutorial, so every room-list
   and room-entry check silently tests nothing.
-- **`dismissPopups` after every arrival.** Arriving somewhere opens a welcome popup the first
-  time — one for the hub, another for the user's own room. They cover the screen, so a
+- **`dismissPopups` after every arrival.** A new guest's first room, whichever it is, opens the
+  house rules, which only their OK closes (`skipTutorial` and `dismissPopups` press it), and the
+  user's own room opens a welcome popup the first time. They cover the screen, so a
   screenshot taken behind one photographs the popup instead of the room, and a click aimed at
   the HUD lands on the backdrop. The action reports what it dismissed, so an unexpected popup
   is itself a finding.

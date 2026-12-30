@@ -79,6 +79,12 @@ const DBRoomVersionMigration: DBVersionMigration = [
         row.roomDesc = (row.id == LEGACY_MAIN_HUB_ROOM_ID) ? ROOM_MARK_WORDS.mainHub : "";
         return row;
     },
+    // v10 -> v11: the wind is the room's own, and heard, so one stored where nothing falls is stilled (as room files
+    // do in their version 3).
+    async (row: any) => {
+        row.prefs = RoomPrefsVersionMigration.stillWindWhereNothingFalls(row.prefs ?? "");
+        return row;
+    },
 ];
 
 export default DBRoomVersionMigration;

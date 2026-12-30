@@ -163,6 +163,8 @@ async function runPlan(plan)
                     // Only a multiplayer room's screen has this button.
                     await skip.or(page.locator("#userIdentityButton")).first()
                         .waitFor({ state: "visible", timeout: action.timeout || 20_000 }).catch(() => {});
+                    // Over the button, in whichever room a new guest starts.
+                    record.acceptedHouseRules = await Interact.ui.acceptHouseRules(page);
 
                     if (!await skip.isVisible())
                     {
@@ -192,6 +194,7 @@ async function runPlan(plan)
                         if (await backdrop.count() === 0) break;
                         dismissed.push((await backdrop.first().innerText().catch(() => ""))
                             .replace(/\s+/g, " ").trim().substring(0, 120));
+                        if (await Interact.ui.acceptHouseRules(page)) continue;
                         await page.keyboard.press("Escape");
                         // Longer than ESCAPE_KEY_DEBOUNCE_MS, within which the page ignores the next Escape.
                         await sleep(700);

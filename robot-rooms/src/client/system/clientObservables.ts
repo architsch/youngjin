@@ -117,8 +117,8 @@ export const petSnoreObservable = new Observable<{position: Vec3}>();
 // The user leaving a room, as the next one comes to take its place, or arriving in one, once it is on screen.
 export const roomTravelObservable = new Observable<{kind: "leave" | "arrive", roomID: string}>();
 
-// Others who have come into the room an admin is in, and who have left it, by name: told on an admin's page alone (see
-// UserMonitorUtil).
+// Others, but for admins, who have come into the room an admin is in, and who have left it, by name: told on an admin's
+// page alone (see UserMonitorUtil).
 export const roomVisitorsObservable = new Observable<{joined: string[], left: string[]}>();
 
 // Fires with the room's id whenever its occupied blocks change, including scripted chunk edits.

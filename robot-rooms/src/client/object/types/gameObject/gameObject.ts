@@ -213,6 +213,14 @@ export default abstract class GameObject
         return [];
     }
 
+    // How far up or down it looks, which its transform tells along with the way it faces (see PlayerGazeUtil): straight
+    // ahead, for all but a player.
+    getGazePitch(): number
+    {
+        return 0;
+    }
+    setGazePitch(_pitch: number, _headPitch?: number) {}
+
     // What visualObj hangs from, for what is placed about the object's body rather than drawn as it (e.g. a speech
     // bubble): obj itself, unless a subclass poses the body apart from its transform (see NpcGameObject).
     get bodyObj(): THREE.Object3D
@@ -272,8 +280,9 @@ export default abstract class GameObject
         return resized;
     }
 
-    // Not setObjectTransform, which subclasses extend with state the constructor hasn't set up yet.
-    private applyTransform(pos: Vec3, dir: Vec3)
+    // Not setObjectTransform, which subclasses extend with state the constructor hasn't set up yet: one that extends this
+    // reads none.
+    protected applyTransform(pos: Vec3, dir: Vec3)
     {
         ObjectPoseUtil.pose(this.obj, this.config.attachment != undefined, pos, dir);
     }

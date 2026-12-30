@@ -8,6 +8,9 @@ export const SKY_COLOR_CHAR_INDEX = 23;
 export const CLOUD_COLOR_CHAR_INDEX = 7;
 export const GROUND_COLOR_CHAR_INDEX = 12;
 export const GROUND_PEAK_COLOR_CHAR_INDEX = 13;
+// Where it holds what falls (0 for nothing) and how strong the wind is.
+export const PRECIPITATION_TYPE_CHAR_INDEX = 25;
+export const WIND_SPEED_CHAR_INDEX = 30;
 
 // Converts a room's settings, which carry no version of their own, for the stored formats that date them (see
 // DBRoomVersionMigration, RoomFileVersionMigration).
@@ -31,6 +34,15 @@ const RoomPrefsVersionMigration =
             StringUtil.convertVisibleASCIIToRawNumber(prefs, GROUND_PEAK_COLOR_CHAR_INDEX));
         converted = replaceChar(converted, GROUND_COLOR_CHAR_INDEX, ground);
         return replaceChar(converted, GROUND_PEAK_COLOR_CHAR_INDEX, peak);
+    },
+    // The wind stilled where nothing falls. It used to be a setting of what falls, stored at a strength of its own with
+    // nothing to show it by; since it is the room's own, and heard, such a room would have begun to sound of wind.
+    // Where it rains or snows the wind is kept. A string too short to hold one reads back none.
+    stillWindWhereNothingFalls: (prefs: string): string =>
+    {
+        const falls = prefs.length > PRECIPITATION_TYPE_CHAR_INDEX
+            && StringUtil.convertVisibleASCIIToRawNumber(prefs, PRECIPITATION_TYPE_CHAR_INDEX) != 0;
+        return (falls || prefs.length <= WIND_SPEED_CHAR_INDEX) ? prefs : replaceChar(prefs, WIND_SPEED_CHAR_INDEX, 0);
     },
 }
 

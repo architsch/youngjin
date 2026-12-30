@@ -75,10 +75,10 @@ import ObjectUpdateUtil from "../../../src/shared/object/util/objectUpdateUtil";
 import PetBehaviorUtil, { ATTACK_ANGER, ATTACK_SIGHT, BACK_OFF_DISTANCE, BUBBLE_READS, FLEE_HORROR, HEAD_HEIGHT, HIT_DISTANCE,
     PET_ANSWER_WAIT_MS, PET_ATTACK_DAMAGE_RATE, PET_ATTACK_FRIGHT, PET_ATTACK_REACH, PET_BLAST_DAMAGE_HOURS,
     PET_BLAST_FRIGHT, PET_BOUNCE_FRIGHT, PET_CHARGE_STOP_DISTANCE, PET_DYING_HOURS, PET_EDIT_KEEP_OFF,
-    PET_EDIT_SITE_LAPSE_MS, PET_ENERGY_HOURS, PET_ENTERING_TIMEOUT_MS, PET_FRIGHT_RADIUS_BY_BRAVERY, PET_GUST_FRIGHT,
-    PET_HEALTH_HOURS, PET_LEASH_BY_DEPENDENCE, PET_NEXT_SPEAKER_MS, PET_PANIC_START, PET_PANIC_STOP,
-    PET_POWERLESS_PACE, PET_REACTION_MS, PET_START_MS, PET_TYPING_WAIT_MS, PET_WIND_BOUNCE_MS, PET_WRENCH_HEALTH,
-    SLEEP_AT } from "../../../src/shared/object/util/petBehaviorUtil";
+    PET_EDIT_REACTION_LIMIT, PET_EDIT_REACTION_RESET_MS, PET_EDIT_SITE_LAPSE_MS, PET_ENERGY_HOURS,
+    PET_ENTERING_TIMEOUT_MS, PET_FRIGHT_RADIUS_BY_BRAVERY, PET_GUST_FRIGHT, PET_HEALTH_HOURS, PET_LEASH_BY_DEPENDENCE,
+    PET_NEXT_SPEAKER_MS, PET_PANIC_START, PET_PANIC_STOP, PET_POWERLESS_PACE, PET_REACTION_MS, PET_START_MS,
+    PET_TYPING_WAIT_MS, PET_WIND_BOUNCE_MS, PET_WRENCH_HEALTH, SLEEP_AT } from "../../../src/shared/object/util/petBehaviorUtil";
 import MessageLinkUtil from "../../../src/shared/object/util/messageLinkUtil";
 import NpcFacingUtil from "../../../src/shared/object/util/npcFacingUtil";
 import PetLine from "../../../src/shared/object/types/petLine";
@@ -109,7 +109,10 @@ import { PET_CLIMB_LAYERS,
     PET_HITBOX_WIDTH } from "../../../src/shared/graphics/mesh/composition/types/compositionConstants/petCompositionConstants";
 import PhysicsManager from "../../../src/shared/physics/physicsManager";
 import Vec3 from "../../../src/shared/math/types/vec3";
+import { PrecipitationTypeEnumMap } from "../../../src/shared/room/types/precipitationType";
 import Room from "../../../src/shared/room/types/room";
+import RoomPrefsUtil from "../../../src/shared/room/util/roomPrefsUtil";
+import RoomWeatherUtil from "../../../src/shared/room/util/roomWeatherUtil";
 import { COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, HOUR_IN_MS, INSTANCED_TIN_MATERIAL_ID, MAX_NPC_DROP_LAYERS,
     MAX_ROOM_Y, NUM_VOXEL_COLS, NUM_VOXEL_ROWS, PET_MESSAGE_MAX_LENGTH, PET_BATTERY_PRICE_DOLLARS, PET_PRICE_DOLLARS,
     PET_SALE_PRICE_DOLLARS, PET_WRENCH_PRICE_DOLLARS, PLAYER_MESSAGE_EXPIRATION_MS, ROOM_ALMOST_FULL_MARGIN,
@@ -126,6 +129,7 @@ const PET_TYPE_INDEX = ObjectTypeConfigMap.getIndexByType(PetObjectTypeConfig.ob
 const SERVER_PET_TYPE_INDEX = ObjectTypeConfigMap.getIndexByType(ServerPetObjectTypeConfig.objectType);
 const SCRAP_TYPE_INDEX = ObjectTypeConfigMap.getIndexByType(PetScrapObjectTypeConfig.objectType);
 const CANNON_TYPE_INDEX = ObjectTypeConfigMap.getIndexByType(CannonObjectTypeConfig.objectType);
+const LAMP_TYPE_INDEX = ObjectTypeConfigMap.getIndexByType("Lamp");
 const PETS_KEY = ObjectMetadataKeyEnumMap.Pets;
 const DOLLAR = InventoryItemTypeEnumMap.Dollar;
 const FLUSH_SECONDS = SIGNAL_BATCH_SEND_INTERVAL / 1000;
@@ -133,6 +137,8 @@ const ADMIN = new User("an-admin", "Admin", UserTypeEnumMap.Admin, "", "");
 const A = PetActionEnumMap;
 const MIDDLE_LEVEL = 1;
 const TOP_LEVEL = PET_TRAIT_LEVELS - 1;
+// The least dependence of a pet that keeps to people, and so watches them build, if any does.
+const KEEPS_TO_PEOPLE = PET_LEASH_BY_DEPENDENCE.findIndex(leash => leash < Infinity);
 // By when a pet has surely reacted to what it noticed, or to what startled it, in seconds: the longest it takes, and a
 // beat.
 const REACTION_SECONDS = PET_REACTION_MS[1] / 1000 + 0.2;
@@ -283,7 +289,7 @@ function behave(who: PetIdentity = identity(), needs: Partial<PetNeeds> = {}, ow
 function keepToItself(b: PetBehavior): void
 {
     b.nextWanderAt = b.nextTalkAt = b.nextRemarkAt = b.nextHugAt = b.nextPersonRemarkAt = b.nextRompAt = b.nextPlayAt
-        = b.nextEditRemarkAt = Infinity;
+        = b.nextEditRemarkAt = b.nextWeatherAt = b.nextShelterAt = Infinity;
 }
 
 function surroundings(): PetSurroundings
@@ -741,6 +747,73 @@ describe("how a pet behaves", () => {
         }
     });
 
+    it.skipIf(KEEPS_TO_PEOPLE < 0 || PET_EDIT_REACTION_LIMIT < 1)("reacts to someone's building only so many times, until "
+        + "they have left off for a while", async () => {
+        seedRandom(1);
+        const builder = await join("a-builder", STRANGER_SPOT);
+        setActivity(builder, SpeakerActivityEnumMap.Editing);
+        const b = behave(identity("Rex", {dependence: KEEPS_TO_PEOPLE}));
+        keepToItself(b);
+        const SECONDS_BETWEEN = 2;
+        // Builds on for far longer than it takes it to react so often: how many reactions show (a word, a hop, a start).
+        const build = (): number => {
+            let reactions = 0;
+            for (let block = 0; block < 20 * PET_EDIT_REACTION_LIMIT; ++block)
+            {
+                PetBehaviorUtil.noticeEdit(b, surroundings(), "blockAdded", {x: PET_FLOOR.x + 4, y: 0.25, z: PET_FLOOR.z},
+                    builder.user.id);
+                const {sayingUntil, excited, startledUntil} = b;
+                liveMoving(b, SECONDS_BETWEEN);
+                if (b.sayingUntil > sayingUntil || (b.excited && !excited) || b.startledUntil > startledUntil)
+                    ++reactions;
+            }
+            return reactions;
+        };
+        const reactions = build();
+        expect(reactions).toBeGreaterThan(0);
+        expect(reactions).toBeLessThanOrEqual(PET_EDIT_REACTION_LIMIT);
+        vi.setSystemTime(Date.now() + PET_EDIT_REACTION_RESET_MS - 1000 * SECONDS_BETWEEN);
+        expect(build()).toBe(0);
+        vi.setSystemTime(Date.now() + PET_EDIT_REACTION_RESET_MS);
+        expect(build()).toBeGreaterThan(0);
+    });
+
+    it("romps in the rain where it likes it most, and gets out from under it where it likes it least", () => {
+        // It rains straight down on the floor this side of a line a little east of the pet, the storeys over it gone.
+        const room = getRoom();
+        const roofFromX = PET_FLOOR.x + 1.5;
+        room.prefs = RoomPrefsUtil.encode({...RoomPrefsUtil.decode(room.prefs),
+            precipitationType: PrecipitationTypeEnumMap.Rain, windSpeedStep: 0});
+        room.voxelGrid.voxels.filter(voxel => Math.min(voxel.row, voxel.col) >= 1 && voxel.row <= NUM_VOXEL_ROWS - 2
+            && (voxel.col + 1) * VOXEL_CELL_SIZE <= roofFromX).forEach(voxel => { voxel.blockLayerMask = 0; });
+        const isRainedOn = (feet: Vec3) => RoomWeatherUtil.reaches(room.voxelGrid.voxels,
+            {...feet, y: feet.y + HEAD_HEIGHT}, 0, 0);
+        const saysOneOf = (said: {text: string}[], lines: PetLine[]) =>
+            lines.some(line => said[0]?.text.includes(line.text));
+        expect(isRainedOn(PET_FLOOR)).toBe(true);
+
+        const fond = behave(identity("Rex", {curiosity: TOP_LEVEL, bravery: TOP_LEVEL}));
+        keepToItself(fond);
+        fond.nextWeatherAt = 0;
+        expect(saysOneOf(liveMoving(fond, 0.2), PET_LINES.weatherRemarks!.rainLiked)).toBe(true);
+        expect(fond.action).toBe(A.Romp);
+        // Wherever it runs meanwhile, it rains.
+        for (let beat = 0; beat < 20 && fond.action == A.Romp; ++beat)
+        {
+            expect(isRainedOn(fond.path[fond.path.length - 1] ?? fond.at)).toBe(true);
+            liveMoving(fond, 0.2);
+        }
+
+        const wary = behave(identity("Rex", {curiosity: 0, bravery: 0}));
+        keepToItself(wary);
+        wary.nextShelterAt = 0;
+        expect(saysOneOf(liveMoving(wary, 0.2), PET_LINES.weatherRemarks!.rainDisliked)).toBe(true);
+        expect(wary.action).toBe(A.Flee);
+        for (let beat = 0; beat < 100 && wary.path.length > 0; ++beat)
+            liveMoving(wary, 0.2);
+        expect(isRainedOn(wary.at)).toBe(false);
+    });
+
     it("is told to an agent doing whatever it does, in words of its own", async () => {
         const owner = await join("an-owner", OWNER_SPOT, {}, PET_PRICE_DOLLARS);
         expect(add(owner, petSignal(owner.user, "petAAAA1"))).toBe(true);
@@ -925,7 +998,8 @@ describe("what pets say", () => {
     const toAnyone = [...PET_LINES.talks.flat(), ...PET_LINES.readingTalks.flat(),
         ...Object.values(PET_LINES.objectRemarks).flat(), ...Object.values(PET_LINES.readingObjectRemarks).flat(),
         ...Object.values(PET_LINES.pictureRemarks ?? {}).flat(), ...Object.values(PET_LINES.pictureTemplates ?? {}).flat(),
-        ...Object.values(PET_LINES.editRemarks).flat(), ...(PET_LINES.cheers ?? []), ...PET_LINES.strangerRemarks,
+        ...Object.values(PET_LINES.editRemarks).flat(), ...(PET_LINES.cheers ?? []),
+        ...Object.values(PET_LINES.weatherRemarks ?? {}).flat(), ...PET_LINES.strangerRemarks,
         ...PET_LINES.readingPersonRemarks, ...(PET_LINES.residentRemarks ?? [])];
 
     it("is never longer than a bubble takes, however they say it, pictures no control but a battery and a wrench, and spells "
@@ -1566,6 +1640,21 @@ describe("owning a pet", () => {
         expect(getRoom().objectById[scrap.objectId].transform.pos).toEqual(further);
     });
 
+    it.skipIf(!PET_RECORDS_KEEP_NATURES)("leaves scrap right on a lamp it stood on, which may still be moved under it", async () => {
+        const user = await join("someone", OWNER_SPOT, {}, PET_PRICE_DOLLARS);
+        const lyingAt = (pos: Vec3) => new ObjectTransform({...pos}, {x: 0, y: 1, z: 0}, {...UNIT_VEC3});
+        expect(add(user, new AddObjectSignal(HUB_ID, user.user.id, user.user.userName, LAMP_TYPE_INDEX, "a-lamp",
+            lyingAt(PET_FLOOR), {}))).toBe(true);
+        expect(add(user, petSignal(user.user, "petAAAA1"))).toBe(true);
+        expect(report(user, {petAAAA1: {...PetNeedsUtil.getFresh(), health: 0}})).toBe(true);
+        expect(getObjects(SCRAP_TYPE_INDEX)[0].transform.pos).toEqual(PET_FLOOR);
+
+        const further = {...PET_FLOOR, x: PET_FLOOR.x + VOXEL_CELL_SIZE};
+        ServerObjectManager.onSetObjectTransformSignalReceived(user.socketUserContext, new SetObjectTransformSignal(HUB_ID,
+            "a-lamp", lyingAt(further), true));
+        expect(getRoom().objectById["a-lamp"].transform.pos).toEqual(further);
+    });
+
     // The roof is otherwise nearer to it than the floor below.
     it.skipIf(!PET_RECORDS_KEEP_NATURES || PET_WALKER.climbLayers >= PET_WALKER.bodyLayers)("leaves scrap indoors when it "
         + "dies there, on a beam too narrow for it under the ceiling", async () => {
@@ -1793,9 +1882,6 @@ describe("an admin's pets, which stay with the room", () => {
             signal.objectId == "petAAAA1").flatMap((signal: SetObjectPathSignal) => signal.waypoints);
         expect(told.some(waypoint => waypoint.carried && waypoint.pos.x < pushedTo)).toBe(true);
     });
-
-    // (The least dependent goes where it likes, and watches nobody.)
-    const KEEPS_TO_PEOPLE = PET_LEASH_BY_DEPENDENCE.findIndex(leash => leash < Infinity);
 
     it.skipIf(KEEPS_TO_PEOPLE < 0)("come to watch whoever gives a block another texture", async () => {
         seedRandom(1);

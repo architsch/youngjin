@@ -1,12 +1,14 @@
 import { MAX_ROOM_PREFS_STEP } from "../../../../shared/room/util/roomPrefsUtil";
 import { ATMOSPHERE_COLOR_PALETTE_NAME } from "../../../../shared/system/sharedConstants";
 import useEditableRoomPrefs from "../../util/editableRoomPrefs";
+import Text from "../basic/text";
 import TooltipButton from "../input/tooltipButton";
 import FormPaletteColorInput from "../input/formPaletteColorInput";
 import FormRangeInput from "../input/formRangeInput";
 import ScrollPanel from "./scrollPanel";
 
-// Fog settings (see CustomizeRoomPanel, @docs/graphics/lighting.md, useEditableRoomPrefs).
+// Fog settings, and under them its noise: what the code and docs call smoke (see CustomizeRoomPanel,
+// @docs/graphics/lighting.md, useEditableRoomPrefs).
 export default function FogPanel({ anchorElementId, onClose }: Props)
 {
     const [prefs, apply] = useEditableRoomPrefs();
@@ -25,25 +27,64 @@ export default function FogPanel({ anchorElementId, onClose }: Props)
         {/*<TooltipButton id="fogTooltipButton" additionalClassNames="self-center"
             text="The air in the room. Things fade into it between where it starts and where it ends — and so does the sky beyond the room, as far as the room stands in front of it."/>
         */}
-        <div className={COLUMN_CLASS_NAMES}>
-            <FormPaletteColorInput
-                label="Color"
-                paletteName={ATMOSPHERE_COLOR_PALETTE_NAME}
-                currValue={prefs.fogColorIndex}
-                setColorIndex={(index) => apply(next => next.fogColorIndex = index)}
-            />
-            <FormRangeInput
-                label="Near"
-                currValue={String(prefs.fogNearStep)}
-                setValue={setNearStep}
-                min="0" max={MAX_STEP_ATTRIBUTE} step="1"
-            />
-            <FormRangeInput
-                label="Far"
-                currValue={String(prefs.fogFarStep)}
-                setValue={setFarStep}
-                min="0" max={MAX_STEP_ATTRIBUTE} step="1"
-            />
+        {/*<TooltipButton id="smokeTooltipButton" additionalClassNames="self-center"
+            text="The air in your room, unevenly thick rather than an even wash. Where the smoke gathers the fog thins and the room shows through, so Strength is how far it clears — at nothing the air is even again. Drift and Rise are which way it goes: level for dry ice pouring across a floor, climbing for smoke coming off something."/>
+        */}
+        <div className="flex flex-col shrink-0">
+            <div className={COLUMN_CLASS_NAMES}>
+                <FormPaletteColorInput
+                    label="Color"
+                    paletteName={ATMOSPHERE_COLOR_PALETTE_NAME}
+                    currValue={prefs.fogColorIndex}
+                    setColorIndex={(index) => apply(next => next.fogColorIndex = index)}
+                />
+                <FormRangeInput
+                    label="Near"
+                    currValue={String(prefs.fogNearStep)}
+                    setValue={setNearStep}
+                    min="0" max={MAX_STEP_ATTRIBUTE} step="1"
+                />
+                <FormRangeInput
+                    label="Far"
+                    currValue={String(prefs.fogFarStep)}
+                    setValue={setFarStep}
+                    min="0" max={MAX_STEP_ATTRIBUTE} step="1"
+                />
+            </div>
+            <hr className="my-2 border-gray-500"/>
+            <div className={COLUMN_CLASS_NAMES}>
+                <Text content="Noise" size="sm" additionalClassNames="self-center"/>
+                <FormRangeInput
+                    label="Strength"
+                    currValue={String(prefs.fogSmokeAmplitudeStep)}
+                    setValue={(value) => apply(next => next.fogSmokeAmplitudeStep = Number(value))}
+                    min="0" max={MAX_STEP_ATTRIBUTE} step="1"
+                />
+                <FormRangeInput
+                    label="Scale"
+                    currValue={String(prefs.fogSmokeScaleStep)}
+                    setValue={(value) => apply(next => next.fogSmokeScaleStep = Number(value))}
+                    min="0" max={MAX_STEP_ATTRIBUTE} step="1"
+                />
+                <FormRangeInput
+                    label="Speed"
+                    currValue={String(prefs.fogSmokeSpeedStep)}
+                    setValue={(value) => apply(next => next.fogSmokeSpeedStep = Number(value))}
+                    min="0" max={MAX_STEP_ATTRIBUTE} step="1"
+                />
+                <FormRangeInput
+                    label="Drift"
+                    currValue={String(prefs.fogSmokeDriftStep)}
+                    setValue={(value) => apply(next => next.fogSmokeDriftStep = Number(value))}
+                    min="0" max={MAX_STEP_ATTRIBUTE} step="1"
+                />
+                <FormRangeInput
+                    label="Rise"
+                    currValue={String(prefs.fogSmokeRiseStep)}
+                    setValue={(value) => apply(next => next.fogSmokeRiseStep = Number(value))}
+                    min="0" max={MAX_STEP_ATTRIBUTE} step="1"
+                />
+            </div>
         </div>
     </ScrollPanel>;
 }

@@ -8,10 +8,9 @@ import RestrictedZonesPanel from "./restrictedZonesPanel";
 import AmbientLightPanel from "./ambientLightPanel";
 import HeadLightPanel from "./headLightPanel";
 import FogPanel from "./fogPanel";
-import SmokePanel from "./smokePanel";
 import SkyPanel from "./skyPanel";
 import GroundPanel from "./groundPanel";
-import PrecipitationPanel from "./precipitationPanel";
+import WeatherPanel from "./weatherPanel";
 import InitialJoinPriorityPanel from "./initialJoinPriorityPanel";
 import RoomDescPanel from "./roomDescPanel";
 import RoomFilePanel from "./roomFilePanel";
@@ -20,10 +19,9 @@ import RestrictedZonesSection, { RESTRICTED_ZONES_BUTTON_ID } from "./section/re
 import AmbientLightSection, { AMBIENT_LIGHT_BUTTON_ID } from "./section/ambientLightSection";
 import HeadLightSection, { HEAD_LIGHT_BUTTON_ID } from "./section/headLightSection";
 import FogSection, { FOG_BUTTON_ID } from "./section/fogSection";
-import SmokeSection, { SMOKE_BUTTON_ID } from "./section/smokeSection";
 import SkySection, { SKY_BUTTON_ID } from "./section/skySection";
 import GroundSection, { GROUND_BUTTON_ID } from "./section/groundSection";
-import PrecipitationSection, { PRECIPITATION_BUTTON_ID } from "./section/precipitationSection";
+import WeatherSection, { WEATHER_BUTTON_ID } from "./section/weatherSection";
 import InitialJoinPrioritySection, { INITIAL_JOIN_PRIORITY_BUTTON_ID } from "./section/initialJoinPrioritySection";
 import RoomDescSection, { ROOM_DESC_BUTTON_ID } from "./section/roomDescSection";
 import RoomFileSection, { ROOM_FILE_BUTTON_ID } from "./section/roomFileSection";
@@ -84,17 +82,14 @@ export default function CustomizeRoomPanel({ onClose }: Props)
             <FogSection open={openButtonId == FOG_BUTTON_ID}
                 onToggle={() => toggleSubPanel(FOG_BUTTON_ID)}/>
             <div className={DIVIDER_CLASS_NAMES}/>
-            <SmokeSection open={openButtonId == SMOKE_BUTTON_ID}
-                onToggle={() => toggleSubPanel(SMOKE_BUTTON_ID)}/>
-            <div className={DIVIDER_CLASS_NAMES}/>
             <SkySection open={openButtonId == SKY_BUTTON_ID}
                 onToggle={() => toggleSubPanel(SKY_BUTTON_ID)}/>
             <div className={DIVIDER_CLASS_NAMES}/>
             <GroundSection open={openButtonId == GROUND_BUTTON_ID}
                 onToggle={() => toggleSubPanel(GROUND_BUTTON_ID)}/>
             <div className={DIVIDER_CLASS_NAMES}/>
-            <PrecipitationSection open={openButtonId == PRECIPITATION_BUTTON_ID}
-                onToggle={() => toggleSubPanel(PRECIPITATION_BUTTON_ID)}/>
+            <WeatherSection open={openButtonId == WEATHER_BUTTON_ID}
+                onToggle={() => toggleSubPanel(WEATHER_BUTTON_ID)}/>
         </ScrollPanel>
         {/* Outside the row, so dragging a sub-panel doesn't also scroll the row (see ScrollPanel). */}
         {isAdmin && openButtonId == ROOM_FILE_BUTTON_ID &&
@@ -109,14 +104,12 @@ export default function CustomizeRoomPanel({ onClose }: Props)
             <HeadLightPanel anchorElementId={HEAD_LIGHT_BUTTON_ID} onClose={closeSubPanel}/>}
         {openButtonId == FOG_BUTTON_ID &&
             <FogPanel anchorElementId={FOG_BUTTON_ID} onClose={closeSubPanel}/>}
-        {openButtonId == SMOKE_BUTTON_ID &&
-            <SmokePanel anchorElementId={SMOKE_BUTTON_ID} onClose={closeSubPanel}/>}
         {openButtonId == SKY_BUTTON_ID &&
             <SkyPanel anchorElementId={SKY_BUTTON_ID} onClose={closeSubPanel}/>}
         {openButtonId == GROUND_BUTTON_ID &&
             <GroundPanel anchorElementId={GROUND_BUTTON_ID} onClose={closeSubPanel}/>}
-        {openButtonId == PRECIPITATION_BUTTON_ID &&
-            <PrecipitationPanel anchorElementId={PRECIPITATION_BUTTON_ID} onClose={closeSubPanel}/>}
+        {openButtonId == WEATHER_BUTTON_ID &&
+            <WeatherPanel anchorElementId={WEATHER_BUTTON_ID} onClose={closeSubPanel}/>}
         {isHub && openButtonId == INITIAL_JOIN_PRIORITY_BUTTON_ID &&
             <InitialJoinPriorityPanel anchorElementId={INITIAL_JOIN_PRIORITY_BUTTON_ID} onClose={closeSubPanel}/>}
         {isDescribable && openButtonId == ROOM_DESC_BUTTON_ID &&

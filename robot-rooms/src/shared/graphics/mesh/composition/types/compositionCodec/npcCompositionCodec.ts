@@ -5,7 +5,7 @@ import { InstancedMeshCompositionParams } from "../compositionParams/instancedMe
 import PlayerCompositionParams from "../compositionParams/playerCompositionParams";
 import { InstancedMeshCompositionBuilderMap } from "../../maps/instancedMeshCompositionBuilderMap";
 import PlayerCompositionConstants from "../compositionConstants/playerCompositionConstants";
-import { constructSlot, decodeCharacterParams, drawCharacterParams, getCharacterStructuralVariants,
+import { constructHead, constructSlot, decodeCharacterParams, drawCharacterParams, getCharacterStructuralVariants,
     PlayerCompositionCodec } from "./playerCompositionCodec";
 
 // The parts whose shapes a helper takes as a player does; its torso is its own (see NpcTorso).
@@ -51,12 +51,8 @@ function clearOwnShape(params: PlayerCompositionParams): void
 // Where a player's body has them (see PlayerCompositionCodec), but for the torso, placed about the body's middle.
 function constructParts(params: PlayerCompositionParams, parts: InstancedMeshCompositionPart[]): void
 {
-    const map = InstancedMeshCompositionBuilderMap;
-    constructSlot("head", params, parts);
-    constructSlot("ear", params, parts);
-    constructSlot("hat", params, parts);
-    map["PlayerNeckAndWaist"](params, parts).offset(0, 3.5, 0).run();
-    map["NpcTorso"](params, parts).run();
+    constructHead(params, parts);
+    InstancedMeshCompositionBuilderMap["NpcTorso"](params, parts).run();
     constructSlot("arm", params, parts);
     constructSlot("bottom", params, parts);
 }

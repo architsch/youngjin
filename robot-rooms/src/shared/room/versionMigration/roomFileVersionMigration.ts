@@ -4,6 +4,8 @@ import RoomPrefsVersionMigration from "./roomPrefsVersionMigration";
 // (see VoxelGrid, ObjectGroup).
 const prefsConverters: ((prefs: string) => string)[] = [
     RoomPrefsVersionMigration.convertToAtmospherePalette, // version 0 -> 1
+    prefs => prefs, // version 1 -> 2
+    RoomPrefsVersionMigration.stillWindWhereNothingFalls, // version 2 -> 3
 ];
 
 // The first version whose files end with the room's description.

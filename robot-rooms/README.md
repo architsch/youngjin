@@ -93,7 +93,7 @@ Claude's apps can add it from the [connector directory](https://claude.ai/direct
 | `edit_object` | Changes something placed |
 | `move_object` | Moves something placed onto another block's side |
 | `remove_object` | Removes something placed |
-| `room_settings` | How the room looks: its texture pack, light, fog, sky, ground, and rain or snow |
+| `room_settings` | How the room looks: its texture pack, light, fog, sky, ground, rain or snow, and wind |
 | `appearance` | How the agent's character looks, and the shapes and colors it can take |
 | `change_appearance` | Changes how the character looks |
 | `inventory` | The dollars and the shapes the agent holds, and the homes it rents |

@@ -12,7 +12,7 @@ import Room from "./room";
 let temp_roomID = "";
 
 // Also dates the settings, which carry no version of their own (see RoomFileVersionMigration).
-const latestVersion = 2;
+const latestVersion = 3;
 
 // What every room file starts with, so a file of another kind is refused before it is read as a room.
 const SIGNATURE = "ThingsPoolRoom";

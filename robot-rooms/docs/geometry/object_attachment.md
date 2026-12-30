@@ -30,7 +30,7 @@ Checked at the object's own size, not its type's (see [object_update.md](../netw
 - the whole footprint lies inside the room. Its face may lie on the room's own floor, but nothing may reach past that or the room's sides. The room's roof is a floor like any other (see [voxel_grid.md](voxel_grid.md#layout)), so what may face up may lie or stand on it;
 - every block right **behind** the footprint is there (the object is supported), one block deep for every type. Under the layer range lies the room's own floor, which counts as solid; over it is nothing to rest on;
 - at least one cell layer **in front** of it is open (the object is not buried). A type that stands out needs every block its body reaches open instead;
-- it does not overlap another attached object.
+- it does not overlap another attached object. The exception is a type that may stand on what lies flat (`ObjectAttachmentConfig.standsOnFlat`: a pet's scrap): the two share the face, whichever came first, so what is stood on can still be moved and resized.
 
 ## Moving
 The selected object is moved by dragging the inside of its selection outline (`ObjectAttachmentEditGizmos`, on `SelectionEditGizmoUtil`; see [game_mode.md](../gameplay/game_mode.md#editing-a-selection-by-its-outline)). It goes to whichever drawn face is under the pointer (`ClientVoxelQueryUtil`: a grid walk that ignores objects and passes through blocks the orbit camera has hidden). A face its type may not face counts as its own face's plane instead.

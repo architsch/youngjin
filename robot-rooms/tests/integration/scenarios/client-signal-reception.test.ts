@@ -14,10 +14,12 @@ vi.mock("../../../src/client/app", () => ({
         getUser: vi.fn(),
         whenInRoom: vi.fn(),
         getWatchedUserID: vi.fn(() => ""),
+        getFrameTime: vi.fn(),
     },
 }));
 
-vi.mock("../../../src/client/networking/client/socketsClient", () => ({ default: {} }));
+vi.mock("../../../src/client/networking/client/socketsClient", () => ({
+    default: { emitSetObjectTransformSignal: vi.fn() } }));
 
 import * as THREE from "three";
 import App from "../../../src/client/app";
@@ -26,19 +28,27 @@ import LoginRewardUtil, { SHOW_DELAY_MS as REWARD_SHOW_DELAY_MS } from "../../..
 import ClientObjectManager from "../../../src/client/object/clientObjectManager";
 import GameObject from "../../../src/client/object/types/gameObject/gameObject";
 import PlayerGameObject from "../../../src/client/object/types/gameObject/playerGameObject";
-import { dollarsInFlightObservable, loginRewardStageObservable, inventoryObservable, objectEditObservable, roomChangedObservable,
-    screenCoachMarksObservable } from "../../../src/client/system/clientObservables";
+import { dollarsInFlightObservable, loginRewardStageObservable, inventoryObservable, numOpenPopupsObservable, objectEditObservable,
+    roomChangedObservable, screenCoachMarksObservable } from "../../../src/client/system/clientObservables";
 import { SpeakerActivityEnumMap } from "../../../src/shared/object/types/speakerActivity";
 import { InventoryItemTypeEnumMap } from "../../../src/shared/inventory/types/inventoryItemType";
 import LoginRewardSignal from "../../../src/shared/inventory/types/loginRewardSignal";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
 import { LOGIN_REWARD_DOLLARS, NUM_VOXEL_COLS, STOREY_FLOOR_COLLISION_LAYER } from "../../../src/shared/system/sharedConstants";
+import SocketsClient from "../../../src/client/networking/client/socketsClient";
+import InstancedMeshComposer from "../../../src/client/object/components/instancedMeshComposer";
 import InstancedMeshGraphics from "../../../src/client/object/components/instancedMeshGraphics";
+import PeriodicTransformEmitter from "../../../src/client/object/components/periodicTransformEmitter";
+import PeriodicTransformReceiver from "../../../src/client/object/components/periodicTransformReceiver";
 import PlayerController from "../../../src/client/object/components/playerController";
 import ObjectPoseUtil from "../../../src/client/object/util/objectPoseUtil";
 import SpawnHotspotUtil from "../../../src/server/room/util/spawnHotspotUtil";
 import DoorObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/doorObjectTypeConfig";
 import AdminPrefsUtil from "../../../src/shared/object/util/adminPrefsUtil";
+import "../../../src/shared/graphics/mesh/composition/instancedMeshCompositionBuilderMapDependencies";
+import { PLAYER_HEAD_MAX_TILT }
+    from "../../../src/shared/graphics/mesh/composition/types/compositionConstants/playerCompositionConstants";
+import BufferState from "../../../src/shared/networking/types/bufferState";
 import EncodableByteString from "../../../src/shared/networking/types/encodableByteString";
 import RemoveObjectSignal from "../../../src/shared/object/types/removeObjectSignal";
 import { ObjectMetadata } from "../../../src/shared/object/types/objectMetadata";
@@ -180,6 +190,41 @@ describe("a helper's moves in a browser", () => {
     });
 });
 
+describe("how far down a player looks", () => {
+    it("is told with the way they face, and tilts their head alone in another's browser", () => {
+        const PITCH = -0.5 * PLAYER_HEAD_MAX_TILT;
+        const BEHIND = new THREE.Vector3(-0.6, 0, 0.8);
+        const typeIndex = ObjectTypeConfigMap.getIndexByType("Player");
+        const params = new AddObjectSignal(ROOM_ID, "visitor", "Visitor", typeIndex, "their-player",
+            new ObjectTransform({...HOME}, {x: 0, y: 0, z: 1}, {x: 1, y: 1, z: 1}), {});
+
+        // As their own browser tells it, and as it comes over the wire.
+        new PeriodicTransformEmitter({params, config: ObjectTypeConfigMap.getConfigByIndex(typeIndex), isMine: () => true,
+            position: new THREE.Vector3(HOME.x, HOME.y, HOME.z), direction: BEHIND,
+            getGazePitch: () => PITCH} as unknown as GameObject, {}).syncNow();
+        const bytes = new Uint8Array(64);
+        vi.mocked(SocketsClient.emitSetObjectTransformSignal).mock.lastCall![0].transform.encode(new BufferState(bytes, 0));
+        const told = ObjectTransform.decode(new BufferState(bytes, 0)) as ObjectTransform;
+
+        const player = new PlayerGameObject(params);
+        const composer = player.components.instancedMeshComposer as InstancedMeshComposer;
+        composer.onSetMetadata(ObjectMetadataKeyEnumMap.InstancedMeshComposition, "");
+        const parts = composer.getParts();
+        const rest = parts.map(({offset}) => ({...offset}));
+        const receiver = player.components.periodicTransformReceiver as PeriodicTransformReceiver;
+        receiver.setObjectTransform(told);
+        (App.getFrameTime as Mock).mockReturnValue(Infinity);
+        receiver.update(0);
+
+        // The body is upright, turned as told, and nothing of its lower half has moved.
+        expect(player.direction.distanceTo(BEHIND)).toBeLessThan(0.001);
+        expect(parts.filter((_, i) => rest[i].y < 0).map(({offset}) => offset)).toEqual(rest.filter(({y}) => y < 0));
+        // The top of the head leans forward, which is -z in the body's own frame.
+        const top = rest.reduce((highest, {y}, i) => (y > rest[highest].y) ? i : highest, 0);
+        expect(parts[top].offset.z).toBeLessThan(rest[top].z);
+    });
+});
+
 describe("someone else's change to an object, in a browser", () => {
     it("is told of as theirs, and none of what a helper shows of what it is doing is", async () => {
         const changed: [string, string, boolean][] = [];
@@ -282,6 +327,17 @@ describe("what coming back, or a new guest's first multiplayer room, has earned,
 
         (App.getCurrentRoom as Mock).mockReturnValue(room);
         roomChangedObservable.set({room} as any);
+        vi.advanceTimersByTime(REWARD_SHOW_DELAY_MS);
+        expect(marks()).toEqual([MARK]);
+    });
+
+    it("waits for whatever popup is over the count to close", () => {
+        numOpenPopupsObservable.set(1);
+        receive();
+        vi.advanceTimersByTime(60_000);
+        expect(marks()).toEqual([]);
+
+        numOpenPopupsObservable.set(0);
         vi.advanceTimersByTime(REWARD_SHOW_DELAY_MS);
         expect(marks()).toEqual([MARK]);
     });

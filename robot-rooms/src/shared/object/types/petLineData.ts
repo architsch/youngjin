@@ -1,6 +1,7 @@
 import { PetEditKind } from "./petEditKind";
 import PetLine from "./petLine";
 import PetPictureWords from "./petPictureWords";
+import { PetWeatherRemark } from "./petWeatherRemark";
 
 // What pets chat in, beyond their reactions (see PetLineMap): the server's own (see PET_LINES), and a browser's once it
 // has fetched them (see PetLineLoadUtil), so that the client's bundle carries none of it. A word to someone takes
@@ -25,6 +26,8 @@ type PetLineData = {
     // they do (a copy of these written before there were any has none).
     editRemarks: {[kind in PetEditKind]: PetLine[]},
     cheers?: PetLine[],
+    // What it says of the rain or snow coming down on it or near it (a copy written before there were any has none).
+    weatherRemarks?: {[kind in PetWeatherRemark]: PetLine[]},
     // What it says to someone near it doing nothing in particular: its owner, anyone else, and now and then, nameless,
     // a word about a writing; and, of a pet the room keeps, of its being the room's (a copy written before there were
     // any has none).

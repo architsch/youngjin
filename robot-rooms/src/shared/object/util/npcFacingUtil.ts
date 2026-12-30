@@ -1,4 +1,5 @@
 import Vec3 from "../../math/types/vec3";
+import NumUtil from "../../math/util/numUtil";
 
 // Someone sees a helper or a pet no more than this many degrees across the floor off the way they face, unless their page
 // has told how wide its own view is (see UserViewSignal), which is never taken for wider than the most.
@@ -17,8 +18,9 @@ export const FACING_TIE_DEGREES = 10;
 export const VIEW_MIDDLE_SHARE = 0.5;
 
 // An NPC's Facing: which way across the floor a helper faces as the server plays it (see HelperAgentUtil), shown to its
-// room and never kept. Whole degrees clockwise from north (-z, toward row 0) as seen from above. Decoding is total (a
-// value that isn't a number reads as none), so the value needs no validation beyond canonicalize.
+// room and never kept. Whole degrees clockwise from north (-z, toward row 0) as seen from above; then, where its head
+// isn't level, a comma and how many it looks up (below zero, down). Decoding is total (a value that isn't a number reads
+// as none), so the value needs no validation beyond canonicalize.
 const NpcFacingUtil =
 {
     decode: (str: string): number | undefined =>
@@ -26,14 +28,20 @@ const NpcFacingUtil =
         const degrees = parseInt(str.trim());
         return isNaN(degrees) ? undefined : wrap(degrees);
     },
-    encode: (degrees: number): string =>
+    decodePitch: (str: string): number =>
     {
-        return `${wrap(Math.round(degrees))}`;
+        const pitch = parseInt(str.split(",")[1]);
+        return isNaN(pitch) ? 0 : NumUtil.clampInRange(pitch, -90, 90);
+    },
+    encode: (degrees: number, pitch: number = 0): string =>
+    {
+        const up = Math.round(pitch);
+        return `${wrap(Math.round(degrees))}${(up == 0) ? "" : `,${up}`}`;
     },
     canonicalize: (str: string): string =>
     {
         const degrees = NpcFacingUtil.decode(str);
-        return (degrees == undefined) ? "" : NpcFacingUtil.encode(degrees);
+        return (degrees == undefined) ? "" : NpcFacingUtil.encode(degrees, NpcFacingUtil.decodePitch(str));
     },
     // The way a direction points across the floor, its height aside, to the whole degree a Facing holds; and back.
     getDegrees: (dir: Vec3): number =>

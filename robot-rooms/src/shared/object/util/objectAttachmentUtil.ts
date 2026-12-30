@@ -73,7 +73,8 @@ const ObjectAttachmentUtil =
         if (!exposed)
             return false;
 
-        // It overlaps no other attached object, NPCs where the room keeps them (see getNpcs).
+        // It overlaps no other attached object, NPCs where the room keeps them (see getNpcs), unless one of the two may
+        // stand on the other.
         const colliderState = PhysicsColliderStateUtil.getObjectColliderState(objectTypeIndex, tr);
         if (!colliderState)
             throw new Error(`ColliderState not found (objectTypeIndex = ${objectTypeIndex})`);
@@ -82,7 +83,9 @@ const ObjectAttachmentUtil =
         for (const collidingObject of Object.values(collidingObjects))
         {
             if (collidingObject.objectId != objectId && collidingObject.objectTypeIndex != npcTypeIndex &&
-                ObjectTypeConfigMap.getConfigByIndex(collidingObject.objectTypeIndex).attachment)
+                ObjectTypeConfigMap.getConfigByIndex(collidingObject.objectTypeIndex).attachment &&
+                !mayStandOn(objectTypeIndex, collidingObject.objectTypeIndex) &&
+                !mayStandOn(collidingObject.objectTypeIndex, objectTypeIndex))
             {
                 return false;
             }
@@ -407,6 +410,13 @@ function getNpcs(room: Room): AddObjectSignal[]
 {
     const npcTypeIndex = ObjectTypeConfigMap.getIndexByType("Npc");
     return Object.values(room.objectById).filter(obj => obj.objectTypeIndex == npcTypeIndex);
+}
+
+// Whether objects of an attached type may stand on those of another (see ObjectAttachmentConfig.standsOnFlat).
+function mayStandOn(objectTypeIndex: number, otherTypeIndex: number): boolean
+{
+    return ObjectTypeConfigMap.getConfigByIndex(objectTypeIndex).attachment?.standsOnFlat == true
+        && !ObjectTypeConfigMap.getConfigByIndex(otherTypeIndex).attachment?.standsOut;
 }
 
 function restsOnBlock(objectTypeIndex: number, transform: ObjectTransform,

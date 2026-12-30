@@ -64,7 +64,8 @@ import DoorObjectTypeConfig, { ENTERING_STRIDE_LENGTH,
     ENTRANCE_DOOR_OBJECT_ID } from "../../../src/shared/object/types/objectTypeConfig/doorObjectTypeConfig";
 import Vec3 from "../../../src/shared/math/types/vec3";
 import Voxel from "../../../src/shared/voxel/types/voxel";
-import { COLLISION_LAYER_MAX, NUM_VOXEL_COLS, PLAYER_SHAPE_PRICE_DOLLARS, VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
+import { COLLISION_LAYER_MAX, NUM_VOXEL_COLS, PLAYER_SHAPE_PRICE_DOLLARS, ROOF_LAYER,
+    VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
 import { CANNON_PRICE_DOLLARS }
     from "../../../src/shared/system/sharedConstants";
 import { CANNON_BALL_COUNT } from "../../../src/shared/object/types/objectTypeConfig/cannonObjectTypeConfig";
@@ -137,6 +138,7 @@ import { NUM_PACK_VOXEL_TEXTURES,
 import User from "../../../src/shared/user/types/user";
 import ObjectAttachmentUtil from "../../../src/shared/object/util/objectAttachmentUtil";
 import ObjectUpdateUtil from "../../../src/shared/object/util/objectUpdateUtil";
+import PlayerGazeUtil from "../../../src/shared/object/util/playerGazeUtil";
 
 // Room ids as Firestore makes them (twenty letters and digits), which is all travel takes.
 const HUB_ID = "hubAAAAAAAAAAAAAAAAA";
@@ -1095,6 +1097,23 @@ describe("AI agents", () => {
             expect((await flushUntil(AgentToolUtil.face(agent, {row: at.row - 6, column: at.column})) as any).you.facing)
                 .toBe("north");
         });
+
+        it("face has the agent look up at a place whose layer is given, as people see, until it walks on", async () => {
+            const human = await joinHuman("Alice");
+            const agent = await arriveAgent("Bot-1");
+            flush(10);
+            const at = (AgentToolUtil.look(agent) as any).you.at;
+            const pitchSeen = () => PlayerGazeUtil.getPitch(receivedSignals(human).filter(({signalType, signal}) =>
+                signalType == "setObjectTransformSignal" && signal.objectId == playerIdOf(agent)).pop()!.signal.transform.dir);
+
+            await flushUntil(AgentToolUtil.face(agent, {row: at.row - 6, column: at.column, layer: ROOF_LAYER}));
+            flush(10);
+            expect(pitchSeen()).toBeGreaterThan(0.01);
+
+            await flushUntil(AgentToolUtil.walkTo(agent, {row: at.row - 4, column: at.column}));
+            flush(10);
+            expect(pitchSeen()).toBeLessThan(0.01);
+        });
     });
 
     describe("the camera", () => {
@@ -1515,7 +1534,9 @@ describe("AI agents", () => {
                 "sky", "smoke", "texture_pack"]);
             expect(seen.settings.texture_pack).toBe(roomOf(agent).texturePackPath);
             expect(seen.settings.fog).toEqual({color: "#000000", near: 100, far: 100});
-            expect(seen.settings.rain_snow).toEqual({type: "none"});
+            // With nothing falling, the room's wind is all that is told besides.
+            expect(seen.settings.rain_snow.type).toBe("none");
+            expect(Object.keys(seen.settings.rain_snow).sort()).toEqual(["turbulence", "type", "wind_direction", "wind_speed"]);
         });
     });
 

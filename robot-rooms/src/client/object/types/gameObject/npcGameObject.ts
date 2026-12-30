@@ -12,6 +12,7 @@ import GameModeUtil from "../../../system/util/gameModeUtil";
 import { ongoingClientProcessExists } from "../../../system/types/clientProcess";
 import { objectSelectionObservable, singlePlayerObservable } from "../../../system/clientObservables";
 import { SELECTION_COLOR } from "../../../system/clientConstants";
+import PlayerCompositionUtil from "../../../../shared/graphics/mesh/composition/util/playerCompositionUtil";
 import Vec3 from "../../../../shared/math/types/vec3";
 import AddObjectSignal from "../../../../shared/object/types/addObjectSignal";
 import { ObjectMetadataKey, ObjectMetadataKeyEnumMap } from "../../../../shared/object/types/objectMetadataKey";
@@ -41,9 +42,9 @@ let wanderRadiusPreview: {objectId: string, radius: number} | undefined = undefi
 
 // A character an admin stood on a floor (see NpcObjectTypeConfig). Its transform is an attached object's: on the
 // floor, facing up out of it. Its body is built upright about its own middle, so it is posed apart from that transform:
-// stood on the floor, and turned toward the way it faces (see getFacing) over a moment. Its torso is printed as an AI's
-// (see HelperPrint). Where it is played (see isPlayed), it is a helper, an AI character, walking, turning and talking
-// (see HelperBehaviorUtil).
+// stood on the floor, and turned toward the way it faces (see getFacing) over a moment, as its head tilts to where it
+// looks. Its torso is printed as an AI's (see HelperPrint). Where it is played (see isPlayed), it is a helper, an AI
+// character, walking, turning and talking (see HelperBehaviorUtil).
 export default class NpcGameObject extends GameObject
 {
     private body: THREE.Object3D = new THREE.Object3D();
@@ -51,8 +52,9 @@ export default class NpcGameObject extends GameObject
     private speechBubble: SpeechBubble;
     private print: HelperPrint;
     private path: ToldPath = new ToldPath(this.obj);
-    // The way the body faces as drawn (see NpcFacingUtil).
+    // The way the body faces, and how far up or down the head looks, as drawn (see NpcFacingUtil).
     private drawnFacing: number;
+    private drawnPitch: number = 0;
     // Made the first time it is held (see updateWanderCircle).
     private wanderCircle: WorldSpaceOutlineCircle | undefined = undefined;
     private wanderCircleMade: boolean = false;
@@ -113,6 +115,7 @@ export default class NpcGameObject extends GameObject
             this.instancedMeshComposer);
         // What is printed on its body goes where its body is drawn, each time that is.
         this.instancedMeshComposer.instancesPlacedObservable.addListener(LISTENER_KEY, () => this.print.place());
+        this.instancedMeshComposer.partsRebuiltObservable.addListener(LISTENER_KEY, () => this.poseHead());
     }
 
     async onSpawn(): Promise<void>
@@ -171,6 +174,7 @@ export default class NpcGameObject extends GameObject
     {
         this.despawned = true;
         this.instancedMeshComposer.instancesPlacedObservable.removeListener(LISTENER_KEY);
+        this.instancedMeshComposer.partsRebuiltObservable.removeListener(LISTENER_KEY);
         this.print.dispose();
         await super.onDespawn();
         this.wanderCircle?.dispose();
@@ -224,30 +228,44 @@ export default class NpcGameObject extends GameObject
 
     private updateTurn(deltaTime: number)
     {
-        const facing = this.getFacing();
-        const turn = NpcFacingUtil.getTurn(this.drawnFacing, facing);
-        if (turn == 0)
-            return;
-        const step = Math.sign(turn) * Math.min(Math.abs(turn) * (1 - Math.exp(-deltaTime / TURN_SECONDS)),
-            MAX_TURN_SPEED * deltaTime);
-        this.drawnFacing = (Math.abs(turn - step) < TURNED_WITHIN) ? facing : this.drawnFacing + step;
-        this.poseBody();
-        this.notifyTransformChanged();
+        const facing = turnToward(this.drawnFacing, this.getFacing(), deltaTime);
+        if (facing != this.drawnFacing)
+        {
+            this.drawnFacing = facing;
+            this.poseBody();
+            this.notifyTransformChanged();
+        }
+        const pitch = turnToward(this.drawnPitch, NpcFacingUtil.decodePitch(this.getShownFacing()), deltaTime);
+        if (pitch != this.drawnPitch)
+        {
+            this.drawnPitch = pitch;
+            this.poseHead();
+            this.instancedMeshComposer.redrawParts();
+        }
     }
 
-    // The way it faces: a helper's as it is played (its Facing), else as its QuarterTurns has it, which is also the way a
-    // helper this user holds faces, to be edited.
+    // The way it faces: a helper's as it is played, else as its QuarterTurns has it.
     private getFacing(): number
     {
-        const put = NpcFacingUtil.getDegrees(ObjectPoseUtil.getNpcFacing(this.params));
-        if (!this.isPlayed() || NpcGameObject.isHeld(this.params.objectId))
-            return put;
-        return NpcFacingUtil.decode(this.params.metadata[ObjectMetadataKeyEnumMap.Facing]?.str ?? "") ?? put;
+        return NpcFacingUtil.decode(this.getShownFacing())
+            ?? NpcFacingUtil.getDegrees(ObjectPoseUtil.getNpcFacing(this.params));
+    }
+
+    // Its Facing, as a helper is played: none for one this user holds, which faces the way it was put, to be edited.
+    private getShownFacing(): string
+    {
+        return (!this.isPlayed() || NpcGameObject.isHeld(this.params.objectId)) ? ""
+            : this.params.metadata[ObjectMetadataKeyEnumMap.Facing]?.str ?? "";
     }
 
     private poseBody()
     {
         ObjectPoseUtil.poseNpcBody(this.body, this.obj, this.params, NpcFacingUtil.getDir(this.drawnFacing));
+    }
+
+    private poseHead()
+    {
+        PlayerCompositionUtil.poseHead(this.instancedMeshComposer.getParts(), this.drawnPitch * Math.PI / 180);
     }
 
     // An NPC this user holds whose personality is played is shown its wander radius (see BehaviorPrefs), round where it
@@ -277,4 +295,13 @@ export default class NpcGameObject extends GameObject
             this.wanderCircle.setCircle({x: pos.x, y: pos.y + WANDER_CIRCLE_LIFT, z: pos.z}, radius);
         }
     }
+}
+
+// One frame of a turn, in degrees.
+function turnToward(from: number, to: number, deltaTime: number): number
+{
+    const turn = NpcFacingUtil.getTurn(from, to);
+    const step = Math.sign(turn) * Math.min(Math.abs(turn) * (1 - Math.exp(-deltaTime / TURN_SECONDS)),
+        MAX_TURN_SPEED * deltaTime);
+    return (Math.abs(turn - step) < TURNED_WITHIN) ? to : from + step;
 }

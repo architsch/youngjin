@@ -1,14 +1,15 @@
 # Rain and Snow
 
-Reference: @src/client/graphics/precipitation/precipitationSystem.ts , @src/client/graphics/shaders/precipitationShader.ts , @src/client/graphics/precipitation/util/precipitationCoverUtil.ts , @src/client/graphics/precipitation/maps/precipitationCoverMap.ts , @src/client/graphics/precipitation/util/precipitationStreamUtil.ts , @src/shared/room/util/roomPrefsUtil.ts , @src/client/ui/components/panel/precipitationPanel.tsx
+Reference: @src/client/graphics/precipitation/precipitationSystem.ts , @src/client/graphics/shaders/precipitationShader.ts , @src/client/graphics/precipitation/util/precipitationCoverUtil.ts , @src/client/graphics/precipitation/maps/precipitationCoverMap.ts , @src/client/graphics/precipitation/util/precipitationStreamUtil.ts , @src/shared/room/util/roomPrefsUtil.ts , @src/shared/room/util/roomWeatherUtil.ts , @src/client/ui/components/panel/weatherPanel.tsx
 
-`PrecipitationSystem` draws the rain or snow a room is set to have: drops or flakes that fall from above the ceiling, over the room and a margin round it, and stop at the first solid thing. It is only a visual: nothing in gameplay reads it.
+`PrecipitationSystem` draws the rain or snow a room is set to have: drops or flakes that fall from above the ceiling, over the room and a margin round it, and stop at the first solid thing. The drops are only a visual, which nothing reads. Where they come down is told without them by `RoomWeatherUtil`, a cast up the slant through the room's blocks alone: what is heard of the weather (see [audio.md](../audio/audio.md)) and what pets make of it (see [pet.md](../gameplay/pet.md)) go by that.
 
 ## Settings
-- Part of the room's atmosphere in `RoomPrefs` (see [lighting.md](lighting.md#atmosphere-settings-roomprefs)): what falls (`PrecipitationType`: nothing, rain or snow), its color, and steps for size, density, fall speed, wind speed, wind direction and turbulence.
+- Part of the room's atmosphere in `RoomPrefs` (see [lighting.md](lighting.md#atmosphere-settings-roomprefs)): what falls (`PrecipitationType`: nothing, rain or snow), its color, and steps for size, density and fall speed.
+- **The wind is the room's own**: steps for its speed, direction and turbulence, set and kept whether or not anything falls. It slants what falls, and is heard. Rain or snow chosen in still air brings a light wind with it, which leaves with it again unless it was changed (`RoomPrefsUtil`).
 - Rain and snow read the same steps on scales of their own (`RoomPrefsUtil`), so one set of steps is an ordinary rain or an ordinary snow.
-- The customize-room panel's Rain/Snow section shows the type alone while nothing falls.
-- **What generated rooms come with**: nothing falling, whether from `RoomGenerationUtil` or a shipped room file. Weather is a judgement about one room, and shows only where its ceiling or a wall has been opened. A procedural room always has some, and holes in its ceiling, to try it in.
+- The customize-room panel's Weather section (`WeatherPanel`) shows what falls and the wind alone while nothing does.
+- **What generated rooms come with**: nothing falling and no wind, whether from `RoomGenerationUtil` or a shipped room file. Weather is a judgement about one room, and shows only where its ceiling or a wall has been opened. A procedural room always has some, with whatever wind it drew and holes in its ceiling, to try it in.
 
 ## One point a drop, stateless on the GPU
 - All of it is one `THREE.Points`, so one draw call. The vertex stage works out from the clock alone where each point is, so the CPU writes nothing per drop.

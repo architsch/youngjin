@@ -11,6 +11,7 @@ import { getSampledUV, getUVScales } from "../../shaders/instancedTexturePackSha
 import { TIN_RUST_ATTRIBUTE } from "../../shaders/instancedTinShader";
 import { EMISSIVE_GLYPH_ATTRIBUTE, EMISSIVE_GLYPH_SHAPE_ATTRIBUTE } from "../../shaders/instancedEmissiveShader";
 import EmissiveGlyph from "../../../../shared/graphics/mesh/composition/types/emissiveGlyph";
+import Vec3 from "../../../../shared/math/types/vec3";
 
 const matrixTemp = new THREE.Matrix4();
 const sphereTemp = new THREE.Sphere();
@@ -217,7 +218,7 @@ export default class InstancedMeshBinding
     updateInstanceTransform(gameObject: GameObject, instanceId: number,
         offsetX: number, offsetY: number, offsetZ: number,
         dirX: number, dirY: number, dirZ: number,
-        xScale: number = 1, yScale: number = 1, zScale: number = 1)
+        xScale: number = 1, yScale: number = 1, zScale: number = 1, up?: Vec3)
     {
         if (!this.instancedMesh)
         {
@@ -227,7 +228,7 @@ export default class InstancedMeshBinding
         gameObject.obj.updateMatrixWorld(); // Recurses to visualObj, so its (possibly bounced) world matrix is current too.
         // Baked under visualObj so cosmetic transforms (e.g. EasingMotion's bounce) apply to the instance.
         InstancedPartUtil.bakePartMatrix(gameObject.visualObj,
-            offsetX, offsetY, offsetZ, dirX, dirY, dirZ, xScale, yScale, zScale, matrixTemp);
+            offsetX, offsetY, offsetZ, dirX, dirY, dirZ, xScale, yScale, zScale, matrixTemp, up);
         this.updateInstanceMatrix(gameObject, instanceId, matrixTemp);
     }
 

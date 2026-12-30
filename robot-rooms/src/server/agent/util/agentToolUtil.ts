@@ -9,6 +9,7 @@ import { SpeakerActivityEnumMap } from "../../../shared/object/types/speakerActi
 import DoorObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/doorObjectTypeConfig";
 import DollarBillObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/dollarBillObjectTypeConfig";
 import CannonBallObjectTypeConfig from "../../../shared/object/types/objectTypeConfig/cannonBallObjectTypeConfig";
+import { PLAYER_EYE_HEIGHT, PLAYER_HEIGHT } from "../../../shared/object/types/objectTypeConfig/playerObjectTypeConfig";
 import CannonBallStateUtil from "../../../shared/object/util/cannonBallStateUtil";
 import { InventoryItemTypeEnumMap } from "../../../shared/inventory/types/inventoryItemType";
 import LabelTextUtil from "../../../shared/object/util/labelTextUtil";
@@ -222,8 +223,8 @@ const AgentToolUtil =
         const outcome = await AgentBodyUtil.walk(ctx, goal, options);
         return {outcome, note: WALK_OUTCOME_NOTES[outcome], you: describeMe(ctx)};
     },
-    // Turns where the agent stands: toward a person in the room, a voxel (its layer, if not given, the one the agent
-    // stands in), or a heading.
+    // Turns where the agent stands: toward a person in the room, whose eyes it then looks at, or a voxel, which it looks up
+    // or down at where its layer is given, or a heading.
     face: async (ctx: AgentUserContext, target: {row?: number, column?: number, layer?: number, person?: string,
         direction?: AgentHeading}): Promise<object> =>
     {
@@ -231,28 +232,31 @@ const AgentToolUtil =
         const me = AgentRoomUtil.getMyPlayer(ctx);
         if (room == undefined || me == undefined)
             return {error: "You aren't in a room."};
-        const myFeet = VoxelPathUtil.feetOf(me.transform.pos);
 
         let point: Vec3;
+        let looksAtPoint = false;
         if (target.person != undefined && target.person.trim().length > 0)
         {
             const person = findPerson(room, me, target.person);
             if (person == undefined)
                 return {error: `Nobody named "${target.person}" is in this room.`};
-            point = person.feet;
+            const {x, y, z} = person.feet;
+            point = {x, y: y + 0.5 * PLAYER_HEIGHT + PLAYER_EYE_HEIGHT, z};
+            looksAtPoint = true;
         }
         else if (target.row != undefined && target.column != undefined)
         {
-            const layer = target.layer ?? AgentGridUtil.toGridPosition(myFeet).layer;
-            point = {x: VoxelQueryUtil.getWorldXAtVoxelColCenter(target.column), y: layer * COLLISION_LAYER_HEIGHT,
+            point = {x: VoxelQueryUtil.getWorldXAtVoxelColCenter(target.column),
+                y: VoxelQueryUtil.getWorldYAtVoxelCollisionLayerCenter(target.layer ?? 0),
                 z: VoxelQueryUtil.getWorldZAtVoxelRowCenter(target.row)};
+            looksAtPoint = target.layer != undefined;
         }
         else if (target.direction != undefined)
-            point = Vector3DUtil.add(myFeet, AgentGridUtil.getHeadingDir(target.direction));
+            point = Vector3DUtil.add(me.transform.pos, AgentGridUtil.getHeadingDir(target.direction));
         else
             return {error: "Give a row and a column (and a layer), a person's name, or a direction."};
 
-        const outcome = await AgentBodyUtil.face(ctx, point);
+        const outcome = await AgentBodyUtil.face(ctx, point, looksAtPoint ? point : undefined);
         return {outcome, note: (outcome == "arrived") ? "You face that way." : WALK_OUTCOME_NOTES[outcome],
             you: describeMe(ctx)};
     },

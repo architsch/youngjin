@@ -1,8 +1,8 @@
 import LoginRewardSignal from "../../../shared/inventory/types/loginRewardSignal";
 import { RoomTypeEnumMap } from "../../../shared/room/types/roomType";
 import App from "../../app";
-import { ftueHintObservable, loginRewardStageObservable, ongoingClientProcessesObservable, roomChangedObservable,
-    screenCoachMarksObservable } from "../../system/clientObservables";
+import { ftueHintObservable, loginRewardStageObservable, numOpenPopupsObservable, ongoingClientProcessesObservable,
+    roomChangedObservable, screenCoachMarksObservable } from "../../system/clientObservables";
 import { ongoingClientProcessExists } from "../../system/types/clientProcess";
 import ClientInventoryManager from "../clientInventoryManager";
 
@@ -16,9 +16,9 @@ let welcomeDollarsToShow = 0;
 
 // Shows what coming back, or a new guest's first multiplayer room, has earned the user, which the server has given them
 // already (see ServerInventoryManager): the count rises with a coach mark beneath it, both bouncing. It waits until that
-// can be seen, the count being only on a multiplayer room's screen, and nothing being seen behind the loading screen or on
-// a hidden page, and until the user has been shown how to move (see FTUEHintUtil). Until then the count doesn't show the
-// dollars.
+// can be seen, the count being only on a multiplayer room's screen, and nothing being seen behind the loading screen, under
+// a popup or on a hidden page, and until the user has been shown how to move (see FTUEHintUtil). Until then the count
+// doesn't show the dollars.
 const LoginRewardUtil =
 {
     onLoginRewardSignalReceived: (signal: LoginRewardSignal): void =>
@@ -29,6 +29,7 @@ const LoginRewardUtil =
             ongoingClientProcessesObservable.addListener(LISTENER_KEY, tryShow);
             roomChangedObservable.addListener(LISTENER_KEY, tryShow);
             ftueHintObservable.addListener(LISTENER_KEY, tryShow);
+            numOpenPopupsObservable.addListener(LISTENER_KEY, tryShow);
             document.addEventListener("visibilitychange", tryShow);
         }
         if (signal.welcome)
@@ -44,12 +45,14 @@ function tryShow(): void
 {
     const room = App.getCurrentRoom();
     if (dailyDollarsToShow + welcomeDollarsToShow == 0 || room == undefined || room.roomType == RoomTypeEnumMap.SinglePlayer
-        || ongoingClientProcessExists() || document.hidden || ftueHintObservable.peek() != null)
+        || ongoingClientProcessExists() || document.hidden || ftueHintObservable.peek() != null
+        || numOpenPopupsObservable.peek() > 0)
         return;
 
     ongoingClientProcessesObservable.removeListener(LISTENER_KEY);
     roomChangedObservable.removeListener(LISTENER_KEY);
     ftueHintObservable.removeListener(LISTENER_KEY);
+    numOpenPopupsObservable.removeListener(LISTENER_KEY);
     document.removeEventListener("visibilitychange", tryShow);
     const daily = dailyDollarsToShow;
     const welcome = welcomeDollarsToShow;

@@ -16,6 +16,11 @@ import { ongoingClientProcessExists } from "../../../../system/types/clientProce
 // second finger lands), so the arbitration lives in one place. Presses are the canvas's alone; the wheel
 // and a pinch's fingers are heard page-wide, since edit mode gives them to the camera over the 2D UI too.
 
+// How far off a click on the open sky points: far past any room, so that walking barely changes the pitch toward it.
+const SKY_SPOT_DISTANCE = 10000;
+
+const rayTemp = new THREE.Ray();
+
 export default class PlayerPointerInput
 {
     private dragInput: PointerDragInput = new PointerDragInput();
@@ -40,7 +45,7 @@ export default class PlayerPointerInput
         return this.zoomInput.viewScale;
     }
 
-    // Where a play-mode click since the previous frame hit a voxel quad or object (world space), if one did.
+    // The spot a play-mode click since the previous frame pointed at (world space), if there was one.
     get clickedPoint(): THREE.Vector3 | undefined
     {
         return this.frameClickedPoint;
@@ -218,15 +223,17 @@ export default class PlayerPointerInput
         const gameObject = (intersection == undefined) ? undefined : CameraUtil.getObjectFromIntersection(intersection);
         const selectedBefore = playModeSelectionObservable.peek();
         PlayModeSelectionUtil.onWorldClick(gameObject);
-        if (intersection == undefined || gameObject == undefined)
-            return;
-        gameObject.onClick(intersection.instanceId ?? -1, intersection.point);
+        if (intersection != undefined && gameObject != undefined)
+            gameObject.onClick(intersection.instanceId ?? -1, intersection.point);
 
-        // In play mode, the eye camera pitches toward the hit (see FirstPersonCameraPose), but for a click that ends a
-        // selection, after which it goes back to rest.
+        // In play mode, the eye camera pitches toward the spot pointed at, the open sky's too (see
+        // FirstPersonCameraPose), but for a click that ends a selection, after which it goes back to rest.
         const endedSelection = selectedBefore != null && playModeSelectionObservable.peek() == null;
         if (gameModeObservable.peek() == "play" && !endedSelection)
-            this.pendingClickedPoint = intersection.point.clone();
+        {
+            this.pendingClickedPoint = intersection?.point.clone()
+                ?? CameraUtil.getPointerRay(ev, rayTemp).at(SKY_SPOT_DISTANCE, new THREE.Vector3());
+        }
     }
 
     // For gestures whose end will never arrive (lost focus, player removed).

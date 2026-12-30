@@ -198,5 +198,6 @@ export default class PlayerController extends GameObjectComponent
             this.rigidbody!.isUnderForce());
         // A mirror shows the body where the view has it, so that the two move as one while the camera trails a push.
         this.composer?.setReflectionOffset(this.playerCamera.getTrail());
+        this.gameObject.setGazePitch(this.playerCamera.getAimedPitch(), this.playerCamera.getGazePitch());
     }
 }

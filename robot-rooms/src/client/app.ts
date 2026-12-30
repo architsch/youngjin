@@ -41,6 +41,7 @@ import SinglePlayerManager from "./singlePlayer/singlePlayerManager";
 import RoomLoadProgressUtil from "./system/util/roomLoadProgressUtil";
 import WatchedPlayerCameraUtil from "./object/util/watchedPlayerCameraUtil";
 import AudioManager from "./audio/audioManager";
+import WeatherSoundSystem from "./audio/weatherSoundSystem";
 import RoomResumeUtil from "./system/util/roomResumeUtil";
 import FrameRateReportUtil from "./system/util/frameRateReportUtil";
 import FrameRateCapUtil from "./system/util/frameRateCapUtil";
@@ -323,6 +324,7 @@ async function unloadCurrentRoom()
     ParticleSystem.unload();
     PrecipitationSystem.unload();
     AudioManager.unload();
+    WeatherSoundSystem.unload();
     PhysicsManager.unload(currentRoom.id);
     GraphicsManager.stopLoop();
 
@@ -349,6 +351,7 @@ function update(frameTime: number)
     PrecipitationSystem.update(deltaTime);
     GraphicsManager.update();
     AudioManager.update();
+    WeatherSoundSystem.update(deltaTime);
     SinglePlayerManager.update(deltaTime);
     updateObservable.set(deltaTime);
 

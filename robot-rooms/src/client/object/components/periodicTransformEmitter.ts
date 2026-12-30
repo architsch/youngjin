@@ -8,6 +8,8 @@ import { SIGNAL_BATCH_SEND_INTERVAL } from "../../../shared/system/sharedConstan
 import App from "../../app";
 import { roomResumedObservable } from "../../system/clientObservables";
 import { RoomTypeEnumMap } from "../../../shared/room/types/roomType";
+import Vec3 from "../../../shared/math/types/vec3";
+import PlayerGazeUtil from "../../../shared/object/util/playerGazeUtil";
 
 const syncIntervalInMillis = SIGNAL_BATCH_SEND_INTERVAL;
 
@@ -21,7 +23,7 @@ export default class PeriodicTransformEmitter extends GameObjectComponent
     private ignorePhysics: boolean;
     private lastSyncTime: number = 0;
     private lastSyncedPosition: THREE.Vector3 = new THREE.Vector3();
-    private lastSyncedRotation: THREE.Euler = new THREE.Euler();
+    private lastSyncedDirection: THREE.Vector3 = new THREE.Vector3();
     private roomID: string;
     private updateEnabled: boolean = false;
 
@@ -36,7 +38,7 @@ export default class PeriodicTransformEmitter extends GameObjectComponent
 
         this.lastSyncTime = performance.now();
         this.lastSyncedPosition.copy(this.gameObject.position);
-        this.lastSyncedRotation.copy(this.gameObject.rotation);
+        this.lastSyncedDirection.copy(this.gameObject.params.transform.dir);
 
         this.roomID = App.getCurrentRoom()!.id;
         // Known before the object's components have spawned, as syncNow may be called while they do.
@@ -79,16 +81,15 @@ export default class PeriodicTransformEmitter extends GameObjectComponent
 
         this.lastSyncTime = performance.now();
         this.lastSyncedPosition.copy(this.gameObject.position);
-        this.lastSyncedRotation.copy(this.gameObject.rotation);
+        const dir = this.getDirectionToTell();
+        this.lastSyncedDirection.copy(dir);
 
-        vec3Temp.setFromEuler(this.lastSyncedRotation).normalize();
-        this.gameObject.obj.getWorldDirection(vec3Temp);
         const params = new SetObjectTransformSignal(
             this.roomID,
             this.gameObject.params.objectId,
             new ObjectTransform(
                 {x: this.lastSyncedPosition.x, y: this.lastSyncedPosition.y, z: this.lastSyncedPosition.z},
-                {x: vec3Temp.x, y: vec3Temp.y, z: vec3Temp.z},
+                dir,
                 this.gameObject.params.transform.scale
             ),
             this.ignorePhysics
@@ -99,9 +100,13 @@ export default class PeriodicTransformEmitter extends GameObjectComponent
     private isChanged(): boolean
     {
         return Math.abs(this.gameObject.position.distanceToSquared(this.lastSyncedPosition)) > minSyncDistSqr ||
-            Math.abs(this.gameObject.rotation.x - this.lastSyncedRotation.x) > minSyncAngle ||
-            Math.abs(this.gameObject.rotation.y - this.lastSyncedRotation.y) > minSyncAngle ||
-            Math.abs(this.gameObject.rotation.z - this.lastSyncedRotation.z) > minSyncAngle;
+            this.lastSyncedDirection.angleTo(vec3Temp.copy(this.getDirectionToTell())) > minSyncAngle;
+    }
+
+    // The way the object faces, and how far up or down it looks.
+    private getDirectionToTell(): Vec3
+    {
+        return PlayerGazeUtil.withPitch(this.gameObject.direction, this.gameObject.getGazePitch());
     }
 
     private getListenerKey(): string

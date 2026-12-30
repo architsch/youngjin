@@ -38,6 +38,7 @@ import ObjectObstacleUtil from "./objectObstacleUtil";
 import ObjectScaleUtil from "./objectScaleUtil";
 import PetBodyUtil from "./petBodyUtil";
 import PetOwnerUtil from "./petOwnerUtil";
+import PlayerGazeUtil from "./playerGazeUtil";
 import QuarterTurnsUtil from "./quarterTurnsUtil";
 import ZoneRentStateUtil from "./zoneRentStateUtil";
 
@@ -199,7 +200,7 @@ const HelperBehaviorUtil =
         const prefs = BehaviorPrefsUtil.getObjectPrefs(obj);
         const behavior: HelperBehavior = {objectId: obj.objectId, name: "", prefs,
             home: {...obj.transform.pos}, homeQuarterTurns: quarterTurns, at: {...obj.transform.pos}, lift: 0,
-            facing: HelperBehaviorUtil.getFacingPut(quarterTurns), saying: "", spokenTo: [], sayingTo: "",
+            facing: HelperBehaviorUtil.getFacingPut(quarterTurns), pitch: 0, saying: "", spokenTo: [], sayingTo: "",
             path: [], pathFrom: undefined,
             walk: "wander", blockedSince: undefined, task: undefined, talkingWith: [], talkingSince: 0, frozenUntil: 0,
             nextWanderAt: now + randomBetween([0, getIdleTime(prefs)]), returnHomeAt: 0, lastTalkAt: -Infinity,
@@ -295,9 +296,9 @@ const HelperBehaviorUtil =
             answer: task.told?.answer ?? "", readAt: behavior.nextBubbleAt};
     },
     // Its word back to another helper or a pet that has come up to it with a word, where it is free to say one: it stops
-    // and turns to where that one stands at once, and says it once that one's word has been read. The answer that one
-    // came with for it, or else fixed words. Whether it has a word back.
-    answerVisitor: (behavior: HelperBehavior, surroundings: HelperSurroundings, visitorAt: Vec3, answer: string,
+    // and turns to look at that one at once (at its eyes, or a pet's middle), and says it once that one's word has been
+    // read. The answer that one came with for it, or else fixed words. Whether it has a word back.
+    answerVisitor: (behavior: HelperBehavior, surroundings: HelperSurroundings, visitorSpot: Vec3, answer: string,
         readAt: number, now: number): boolean =>
     {
         if (surroundings.isHeld() || HelperBehaviorUtil.isSpeaking(behavior, now))
@@ -306,7 +307,7 @@ const HelperBehaviorUtil =
         HelperBehaviorUtil.talkWith(behavior, [], now);
         if (behavior.walk != "task")
             behavior.path = [];
-        faceToward(behavior, surroundings, visitorAt);
+        lookAt(behavior, surroundings, visitorSpot);
         behavior.nextBubbleAt = Math.max(now, readAt);
         behavior.returnHomeAt = Math.max(behavior.returnHomeAt, behavior.nextBubbleAt + getReadMs(words));
         HelperBehaviorUtil.say(behavior, words, [], now);
@@ -321,6 +322,11 @@ const HelperBehaviorUtil =
     getShownAt: (behavior: HelperBehavior): Vec3 =>
     {
         return {x: behavior.at.x, y: behavior.at.y + behavior.lift, z: behavior.at.z};
+    },
+    // Where its eyes are, as it stands.
+    getEyes: (behavior: HelperBehavior): Vec3 =>
+    {
+        return PlayerGazeUtil.getEyes(getMiddle(behavior));
     },
     // What a thing placed in a room is, if an answer could send a helper or a pet to look at it (see ChatSceneUtil).
     describeThing: (obj: AddObjectSignal): ChatThingSubject | undefined =>
@@ -1032,7 +1038,7 @@ function getTaskGaze(behavior: HelperBehavior, surroundings: HelperSurroundings,
     if (task == undefined)
         return undefined;
     const K = ChatTaskKindEnumMap;
-    const asker = surroundings.getPerson(task.userID);
+    const asker = getEyesOf(surroundings.getPerson(task.userID));
     if (task.kind == K.Go)
         return (task.saysAt == undefined) ? undefined : task.point;
     if (task.kind == K.Lead && task.saysAt != undefined)
@@ -1040,25 +1046,28 @@ function getTaskGaze(behavior: HelperBehavior, surroundings: HelperSurroundings,
     if (task.kind == K.Lead)
         return (task.waiting || now < task.glanceUntil) ? asker : undefined;
     if (task.kind == K.Join || (task.kind == K.Tell && task.way == "open"))
-        return findTarget(surroundings, task.targetId)?.at;
+        return findTarget(surroundings, task.targetId)?.spot;
     return (task.kind == K.Follow || task.kind == K.Hop || task.kind == K.Tell) ? asker : undefined;
 }
 
-// Whom it goes up to or keeps to, where they are now, how far short of them it stands, and whose player they are ("" for
-// none): a person or an AI agent (by their player), a pet, or another helper (by its NPC); none once they are gone.
+// Whom it goes up to or keeps to, where they are now, the spot it looks at them at (their eyes, or a pet's middle), how
+// far short of them it stands, and whose player they are ("" for none): a person or an AI agent (by their player), a pet,
+// or another helper (by its NPC); none once they are gone.
 function findTarget(surroundings: HelperSurroundings, targetId: string):
-    {at: Vec3, keep: number, userID: string} | undefined
+    {at: Vec3, spot: Vec3, keep: number, userID: string} | undefined
 {
     const helper = surroundings.getOtherHelpers().find(other => other.objectId == targetId);
     if (helper != undefined)
-        return {at: helper.at, keep: KEPT_FROM_HELPER, userID: ""};
+        return {at: helper.at, spot: HelperBehaviorUtil.getEyes(helper), keep: KEPT_FROM_HELPER, userID: ""};
     const obj = surroundings.objectById[targetId];
     if (obj == undefined)
         return undefined;
+    const {pos} = obj.transform;
     if (PetOwnerUtil.isPet(obj))
-        return {at: PetBodyUtil.getFeet(obj.transform.pos), keep: JOIN_DISTANCE, userID: ""};
+        return {at: PetBodyUtil.getFeet(pos), spot: pos, keep: JOIN_DISTANCE, userID: ""};
     return (ObjectTypeConfigMap.getConfigByIndex(obj.objectTypeIndex).objectType == "Player")
-        ? {at: VoxelPathUtil.feetOf(obj.transform.pos), keep: KEPT_FROM_PERSON, userID: obj.sourceUserID} : undefined;
+        ? {at: VoxelPathUtil.feetOf(pos), spot: PlayerGazeUtil.getEyes(pos), keep: KEPT_FROM_PERSON,
+            userID: obj.sourceUserID} : undefined;
 }
 
 // Its way to the place nearest a point that it can walk to (see findReach), which no other helper stands at or is going
@@ -1580,22 +1589,24 @@ function getIdleTime(prefs: BehaviorPrefs): number
 
 // Standing, it looks at what a task has it face (see getTaskGaze), else at whom it talks with, and else, at home, the
 // way it was put: once a talk is over, or as soon as it walks in, which leaves it facing the way it came. Thinking of
-// an answer, it turns to whom it is for as soon as it has nothing else left to say.
+// an answer, it turns to whom it is for as soon as it has nothing else left to say. Its head goes up or down at what it
+// looks at, and is level again once that is nothing.
 function look(behavior: HelperBehavior, surroundings: HelperSurroundings, now: number, arrived: boolean = false): void
 {
     if (behavior.answering != undefined && behavior.bubbles.length == 0 && now >= behavior.nextBubbleAt)
         HelperBehaviorUtil.talkWith(behavior, [behavior.answering], now);
     const taskGaze = (behavior.answering == undefined) ? getTaskGaze(behavior, surroundings, now) : undefined;
-    const them = getGazeTarget(behavior, surroundings, now);
-    if (taskGaze != undefined)
-        faceToward(behavior, surroundings, taskGaze);
-    else if (them != undefined)
-        faceToward(behavior, surroundings, them);
+    const spot = taskGaze ?? getEyesOf(getGazeTarget(behavior, surroundings, now));
+    if (spot != undefined)
+        lookAt(behavior, surroundings, spot);
     else if (HelperBehaviorUtil.isSamePlace(behavior.at, behavior.home)
         && (arrived || now - behavior.lastTalkAt >= STAY_AFTER_TALK_MS))
     {
         face(behavior, surroundings, HelperBehaviorUtil.getFacingPut(behavior.homeQuarterTurns));
     }
+    // (Speaking to nobody it finds here, it is having a word back with a visitor: see answerVisitor.)
+    else if (!HelperBehaviorUtil.isSpeaking(behavior, now))
+        face(behavior, surroundings, behavior.facing);
 }
 
 // Where whom it talks with stand: those it speaks to, or is about to answer, wherever they are in its room, each in turn
@@ -1619,19 +1630,41 @@ function getGazeTarget(behavior: HelperBehavior, surroundings: HelperSurrounding
         .sort((a, b) => distanceAcross(a, behavior.at) - distanceAcross(b, behavior.at))[0];
 }
 
-function faceToward(behavior: HelperBehavior, surroundings: HelperSurroundings, point: Vec3): void
+// The eyes of someone standing there (a player's position is its middle), if anyone is.
+function getEyesOf(playerPos: Vec3 | undefined): Vec3 | undefined
+{
+    return (playerPos == undefined) ? undefined : PlayerGazeUtil.getEyes(playerPos);
+}
+
+// Where its body's middle is, as a player's place is told.
+function getMiddle({at}: HelperBehavior): Vec3
+{
+    return {x: at.x, y: at.y + 0.5 * PLAYER_HEIGHT, z: at.z};
+}
+
+function lookAt(behavior: HelperBehavior, surroundings: HelperSurroundings, spot: Vec3): void
+{
+    faceToward(behavior, surroundings, spot,
+        Math.round(PlayerGazeUtil.getPitchToward(getMiddle(behavior), spot) * 180 / Math.PI));
+}
+
+function faceToward(behavior: HelperBehavior, surroundings: HelperSurroundings, point: Vec3, pitch: number = 0): void
 {
     if (distanceAcross(point, behavior.at) >= SAME_PLACE)
         face(behavior, surroundings,
-            NpcFacingUtil.getDegrees({x: point.x - behavior.at.x, y: 0, z: point.z - behavior.at.z}));
+            NpcFacingUtil.getDegrees({x: point.x - behavior.at.x, y: 0, z: point.z - behavior.at.z}), pitch);
 }
 
 // Browsers turn it there over a moment (see NpcGameObject).
-function face(behavior: HelperBehavior, surroundings: HelperSurroundings, degrees: number): void
+function face(behavior: HelperBehavior, surroundings: HelperSurroundings, degrees: number, pitch: number = 0): void
 {
-    if (Math.abs(NpcFacingUtil.getTurn(behavior.facing, degrees)) < MIN_TURN_DEGREES)
+    if (Math.abs(NpcFacingUtil.getTurn(behavior.facing, degrees)) < MIN_TURN_DEGREES
+        && Math.abs(pitch - behavior.pitch) < MIN_TURN_DEGREES)
+    {
         return;
+    }
     behavior.facing = degrees;
+    behavior.pitch = pitch;
     surroundings.showFacing();
 }
 

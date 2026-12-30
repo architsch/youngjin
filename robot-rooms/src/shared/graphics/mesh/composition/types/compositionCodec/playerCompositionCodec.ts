@@ -10,7 +10,9 @@ import InstancedMeshIdMap from "../../../maps/instancedMeshIdMap";
 import { InstancedMeshCompositionParams } from "../compositionParams/instancedMeshCompositionParams";
 import PlayerCompositionParams from "../compositionParams/playerCompositionParams";
 import { InstancedMeshCompositionBuilderMap } from "../../maps/instancedMeshCompositionBuilderMap";
-import PlayerCompositionConstants, { NUM_FREE_PLAYER_PART_TYPES } from "../compositionConstants/playerCompositionConstants";
+import PlayerCompositionConstants, { NUM_FREE_PLAYER_PART_TYPES,
+    PLAYER_NECK_RISE_IN_UNITS } from "../compositionConstants/playerCompositionConstants";
+import PlayerCompositionUtil from "../../util/playerCompositionUtil";
 
 export const PlayerCompositionCodec: InstancedMeshCompositionCodec = {
     encode: (params: InstancedMeshCompositionParams,
@@ -107,6 +109,19 @@ export function constructSlot(slotName: string, params: PlayerCompositionParams,
     parts: InstancedMeshCompositionPart[]): void
 {
     SLOT_PART_CONSTRUCTORS[slotName](params, parts);
+}
+
+// The head, with the ears and hat that tilt with it (see PlayerCompositionUtil), and the neck, which goes on up into it.
+export function constructHead(params: PlayerCompositionParams, parts: InstancedMeshCompositionPart[]): void
+{
+    const numPartsBefore = parts.length;
+    SLOT_PART_CONSTRUCTORS.head(params, parts);
+    SLOT_PART_CONSTRUCTORS.ear(params, parts);
+    SLOT_PART_CONSTRUCTORS.hat(params, parts);
+    PlayerCompositionUtil.markHead(parts.slice(numPartsBefore));
+
+    InstancedMeshCompositionBuilderMap["PlayerNeckAndWaist"](params, parts)
+        .offset(0, 3.5 + 0.5 * PLAYER_NECK_RISE_IN_UNITS, 0).scale(1, 1 + PLAYER_NECK_RISE_IN_UNITS, 1).run();
 }
 
 // Variants of a character's body whose parts are the same in every look but for the slots named (see
@@ -233,19 +248,12 @@ const SLOT_PART_CONSTRUCTORS: {[slotName: string]:
 function constructParts(params: PlayerCompositionParams,
     parts: InstancedMeshCompositionPart[])
 {
-    const map = InstancedMeshCompositionBuilderMap;
-
-    SLOT_PART_CONSTRUCTORS.head(params, parts);
-    SLOT_PART_CONSTRUCTORS.ear(params, parts);
-    SLOT_PART_CONSTRUCTORS.hat(params, parts);
-
-    map["PlayerNeckAndWaist"](params, parts)
-        .offset(0, 3.5, 0).run();
+    constructHead(params, parts);
 
     SLOT_PART_CONSTRUCTORS.torso(params, parts);
     SLOT_PART_CONSTRUCTORS.arm(params, parts);
 
-    map["PlayerNeckAndWaist"](params, parts)
+    InstancedMeshCompositionBuilderMap["PlayerNeckAndWaist"](params, parts)
         .offset(0, -5.5, 0).run();
 
     SLOT_PART_CONSTRUCTORS.bottom(params, parts);

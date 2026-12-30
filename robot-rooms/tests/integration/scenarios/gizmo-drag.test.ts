@@ -1,5 +1,6 @@
 /** Canvas pointer arbitration between gizmo drags and the camera (PlayerPointerInput + GizmoDragUtil). */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import type * as THREE from "three";
 
 // A stand-in canvas that records its listeners, so events can be fired at them directly.
 const canvasListeners: {[type: string]: (ev: any) => void} = {};
@@ -27,7 +28,8 @@ vi.mock("../../../src/client/graphics/graphicsManager", () => ({
 
 // What a tap on the world would do; watched to see whether one got through.
 vi.mock("../../../src/client/graphics/util/cameraUtil", () => ({
-    default: {castFromPointer: vi.fn(() => undefined), getObjectFromIntersection: vi.fn()},
+    default: {castFromPointer: vi.fn(() => undefined), getObjectFromIntersection: vi.fn(),
+        getPointerRay: (_ev: PointerEvent, out: THREE.Ray) => out},
 }));
 
 import PlayerPointerInput from "../../../src/client/object/components/helpers/player/playerPointerInput";

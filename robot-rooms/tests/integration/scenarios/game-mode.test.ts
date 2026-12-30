@@ -53,6 +53,7 @@ import VoxelGameObject from "../../../src/client/object/types/gameObject/voxelGa
 import ObjectSelection from "../../../src/client/graphics/types/gizmo/objectSelection";
 import VoxelQuadSelection from "../../../src/client/graphics/types/gizmo/voxelQuadSelection";
 import WorldSpaceSelectionUtil from "../../../src/client/graphics/util/worldSpaceSelectionUtil";
+import CameraMode from "../../../src/client/graphics/types/cameraMode";
 import ObjectHit from "../../../src/client/graphics/types/objectHit";
 import GameModeUtil from "../../../src/client/system/util/gameModeUtil";
 import UserMonitorSelectionUtil from "../../../src/client/system/util/userMonitorSelectionUtil";
@@ -60,6 +61,8 @@ import OwnIdentityUtil from "../../../src/client/ui/util/ownIdentityUtil";
 import ClientObjectManager from "../../../src/client/object/clientObjectManager";
 import SinglePlayerActionMap from "../../../src/client/singlePlayer/maps/singlePlayerActionMap";
 import PlayerGameObject from "../../../src/client/object/types/gameObject/playerGameObject";
+import PlayerCamera from "../../../src/client/object/components/helpers/player/playerCamera";
+import PlayerPointerInput from "../../../src/client/object/components/helpers/player/playerPointerInput";
 // The client's config of a player's character, which registers itself on load (see ObjectTypeClientConfigMap): who may
 // select one is read off it.
 import "../../../src/client/object/types/objectTypeClientConfig/playerObjectTypeClientConfig";
@@ -71,7 +74,8 @@ import { cameraModeObservable, clientFeatureFlagsObservable, editModeOpeningOver
 import { FeatureFlag } from "../../../src/shared/system/types/featureFlag";
 import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfigMap";
 import { PLAYER_HEIGHT } from "../../../src/shared/object/types/objectTypeConfig/playerObjectTypeConfig";
-import { COLLISION_LAYER_MIN, GENERATED_WALL_THICKNESS, UNIT_VEC3 } from "../../../src/shared/system/sharedConstants";
+import { COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MIN, GENERATED_WALL_THICKNESS, NUM_VOXEL_ROWS, STOREY_FLOOR_COLLISION_LAYER,
+    UNIT_VEC3 } from "../../../src/shared/system/sharedConstants";
 import ObjectTransform from "../../../src/shared/object/types/objectTransform";
 import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
 import Room from "../../../src/shared/room/types/room";
@@ -417,6 +421,37 @@ describe("a scripted step pointing the camera", () => {
             .toBe(VoxelQueryUtil.getWorldXAtVoxelColCenter(10));
         expect(freedMode.type == "orbit" && freedMode.target.center.z)
             .toBe(VoxelQueryUtil.getWorldZAtVoxelRowCenter(10));
+    });
+});
+
+describe("how far down the user's own character looks", () => {
+    it("goes by where it stands, in edit mode as in play mode", () => {
+        // In the middle of the upper storey, looking out over the half of it whose floor is gone.
+        const middle = 0.5 * NUM_VOXEL_ROWS;
+        for (const voxel of room.voxelGrid.voxels)
+        {
+            if (voxel.row < middle)
+                voxel.blockLayerMask &= ~(1 << STOREY_FLOOR_COLLISION_LAYER);
+        }
+        const obj = new THREE.Object3D();
+        obj.position.set(VoxelQueryUtil.getWorldXAtVoxelColCenter(middle),
+            (STOREY_FLOOR_COLLISION_LAYER + 1) * COLLISION_LAYER_HEIGHT + 0.5 * PLAYER_HEIGHT,
+            VoxelQueryUtil.getWorldZAtVoxelRowCenter(middle));
+        const player = {obj, position: obj.position} as unknown as GameObject;
+        const pointer = {dragDelta: new THREE.Vector2(), viewScale: 1} as unknown as PlayerPointerInput;
+
+        const pitchIn = (mode: CameraMode) => {
+            cameraModeObservable.set(mode);
+            const camera = new PlayerCamera();
+            camera.onSpawn(player, pointer);
+            for (let frame = 0; frame < 60; ++frame)
+                camera.update(1 / 60, player, {x: 0, y: 0, z: 0}, false);
+            return camera.getGazePitch();
+        };
+        const pitchInPlay = pitchIn({type: "firstPerson"});
+        expect(pitchInPlay).toBeLessThan(0);
+        expect(pitchIn({type: "orbit", target: {center: {x: 5, y: 5, z: 5}, halfSize: {x: 1, y: 1, z: 1}}}))
+            .toBeCloseTo(pitchInPlay, 6);
     });
 });
 

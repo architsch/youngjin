@@ -40,8 +40,8 @@ export const ObjectMetadataKeyEnumMap: Record<string, number> =
     FanColor: 16,
     // "1" on an AI agent's player, set by the server at spawn (see ServerUserManager.addUserToRoom). No signal may set it.
     AgentMark: 17,
-    // Which way a helper faces as the server plays it, shown to its room and never kept (see NpcFacingUtil). No signal
-    // may set it.
+    // Which way a helper faces, and how far up or down it looks, as the server plays it, shown to its room and never kept
+    // (see NpcFacingUtil). No signal may set it.
     Facing: 18,
     // Retired (slots 19 and 20 reserved): a helper's wander radius and personality, now in its BehaviorPrefs. Read only
     // by ObjectGroup's migration.

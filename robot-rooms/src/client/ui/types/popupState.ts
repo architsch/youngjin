@@ -21,6 +21,7 @@ type PopupState =
     | { popupType: "confirm", params: ConfirmProps }
     | { popupType: "notice"; params: NoticeProps }
     | { popupType: "myRoomWelcome" }
+    | { popupType: "houseRules" }
     | { popupType: "imageChooser"; params: ImageChooserProps }
     | { popupType: "doorDestination"; params: DoorDestinationProps }
     | { popupType: "doorSettings"; params: DoorSettingsProps }

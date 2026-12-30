@@ -24,17 +24,19 @@ const UserMonitorUtil =
         const thisRoom = latestFirst.filter(isHere);
         userMonitorObservable.set({thisRoom, otherRooms: latestFirst.filter(entry => !isHere(entry))});
 
-        // Those the admin found in the room are no news, nor are those in the room the admin has left.
-        const joined = thisRoom.filter(entry => isLaterThan(entry, own) && !before.some(seen => isSameVisit(seen, entry)));
+        // Those the admin found in the room are no news, nor are those in the room the admin has left, nor other admins.
+        const joined = thisRoom.filter(entry => !entry.isAdmin && isLaterThan(entry, own) &&
+            !before.some(seen => isSameVisit(seen, entry)));
         const left = isSameVisit(findOwn(before), own)
-            ? before.filter(({userID}) => !thisRoom.some(entry => entry.userID == userID)) : [];
+            ? before.filter(({userID, isAdmin}) => !isAdmin && !thisRoom.some(entry => entry.userID == userID)) : [];
         if (joined.length > 0 || left.length > 0)
             roomVisitorsObservable.set({joined: joined.map(getName), left: left.map(getName)});
     },
-    // Whether they came into the admin's room a moment ago, the admin there already.
+    // Whether they came into the admin's room a moment ago, the admin there already. Never another admin.
     isNewcomer: (entry: UserMonitorEntry, now: number): boolean =>
     {
-        return now - entry.enteredAt < NEWCOMER_MS && isLaterThan(entry, findOwn(userMonitorObservable.peek().thisRoom));
+        return !entry.isAdmin && now - entry.enteredAt < NEWCOMER_MS &&
+            isLaterThan(entry, findOwn(userMonitorObservable.peek().thisRoom));
     },
     // As "3m 9s", with a blank for each digit it is short of the longest, so that what stands after it keeps its place.
     formatStay: (stayMs: number): string =>

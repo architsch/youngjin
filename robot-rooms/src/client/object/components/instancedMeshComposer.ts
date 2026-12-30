@@ -210,8 +210,8 @@ export default class InstancedMeshComposer extends GameObjectComponent
     {
         this.decodeParts(this.encodeParts());
     }
-    // The parts as they stand, for an object that moves some of its own between rebuilds (a cannon's barrel; see
-    // CannonGameObject): it says so with redrawParts once it has.
+    // The parts as they stand, for an object that moves some of its own between rebuilds (a cannon's barrel, a character's
+    // head; see CannonGameObject, PlayerGameObject, NpcGameObject): it says so with redrawParts once it has.
     getParts(): InstancedMeshCompositionPart[]
     {
         return this.instancedMeshComposition.parts;
@@ -317,7 +317,7 @@ export default class InstancedMeshComposer extends GameObjectComponent
             this.instancedMeshGraphics.updateInstanceTransform(
                 instancedMeshId, instanceId,
                 part.offset.x + offset.x, parked ? -9999 : part.offset.y + offset.y, part.offset.z + offset.z,
-                part.dir.x, part.dir.y, part.dir.z, part.scale.x, part.scale.y, part.scale.z);
+                part.dir.x, part.dir.y, part.dir.z, part.scale.x, part.scale.y, part.scale.z, part.up);
             if (INSTANCE_COLORED_MATERIAL_IDS.includes(part.materialId))
             {
                 this.instancedMeshGraphics.updateInstanceColor(

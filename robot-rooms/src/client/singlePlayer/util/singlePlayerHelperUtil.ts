@@ -104,7 +104,9 @@ function beat(room: Room, now: number): void
     const me = getMyPosition();
     for (const helper of helpers.values())
     {
-        if (user != undefined && me != undefined && !helper.greeted && HelperBehaviorUtil.isInEarshot(helper, me))
+        // (Not while the house rules are over the screen; see HouseRulesUtil.)
+        if (user != undefined && me != undefined && !helper.greeted && HelperBehaviorUtil.isInEarshot(helper, me)
+            && FTUEUtil.hasFTUEElement(FTUEElementCodeEnumMap.HouseRules))
         {
             helper.greeted = true;
             HelperBehaviorUtil.say(helper, HelperBehaviorUtil.getGreeting(helper, [user.userName], false), [user.id], now);
@@ -126,8 +128,8 @@ function beat(room: Room, now: number): void
         const host = helpers.get(addressed?.objectId ?? "");
         if (addressed != undefined && host != undefined)
         {
-            HelperBehaviorUtil.answerVisitor(host, surroundingsOf(host, room), helper.at, addressed.answer,
-                addressed.readAt, now);
+            HelperBehaviorUtil.answerVisitor(host, surroundingsOf(host, room), HelperBehaviorUtil.getEyes(helper),
+                addressed.answer, addressed.readAt, now);
         }
     }
 }
@@ -305,7 +307,7 @@ function surroundingsOf(helper: SinglePlayerHelper, room: Room): HelperSurroundi
         showAt: () => ClientObjectManager.showObjectTransform(helper.objectId, HelperBehaviorUtil.getShownAt(helper),
             {...UP}),
         showFacing: () => ClientObjectManager.setObjectMetadata(helper.objectId, ObjectMetadataKeyEnumMap.Facing,
-            NpcFacingUtil.encode(helper.facing), false),
+            NpcFacingUtil.encode(helper.facing, helper.pitch), false),
         showSaying: () => {
             const me = ClientObjectManager.getMyPlayer()?.params.objectId ?? "";
             ClientObjectManager.setObjectMetadata(helper.objectId, ObjectMetadataKeyEnumMap.SpokenTo,

@@ -121,7 +121,7 @@ describe("what an admin's page makes of it", () => {
         roomVisitorsObservable.addListener("test", visitors => { news.push(visitors); });
         const tell = (...entries: [userID: string, roomID: string, enteredAt: number][]) =>
             UserMonitorUtil.onUserMonitorSignalReceived(new UserMonitorSignal(entries.map(([userID, roomID, enteredAt]) =>
-                ({userID, userName: userID, isAdmin: userID == "admin", roomID, roomDesc: "", enteredAt}))));
+                ({userID, userName: userID, isAdmin: userID.startsWith("admin"), roomID, roomDesc: "", enteredAt}))));
         const listed = () => {
             const {thisRoom, otherRooms} = userMonitorObservable.peek();
             return [thisRoom, otherRooms].map(entries => entries.map(({userID}) => userID));
@@ -129,6 +129,10 @@ describe("what an admin's page makes of it", () => {
 
         tell(["early", ROOM, 1], ["admin", ROOM, 2]);
         tell(["early", ROOM, 1], ["admin", ROOM, 2], ["late", ROOM, 3]);
+        tell(["admin", ROOM, 2], ["late", ROOM, 3]);
+        // Another admin coming and going, which is no news.
+        tell(["admin", ROOM, 2], ["late", ROOM, 3], ["admin2", ROOM, 4]);
+        expect(listed()).toEqual([["admin2", "late", "admin"], []]);
         tell(["admin", ROOM, 2], ["late", ROOM, 3]);
         // The admin on the way to another room, and there.
         tell(["admin", "", 2], ["late", ROOM, 3]);

@@ -103,14 +103,14 @@ const PrecipitationSystem =
         buildPromise ??= build().catch(err => console.error("PrecipitationSystem :: Failed to build:", err));
 
         const fallSpeed = RoomPrefsUtil.getPrecipitationFallSpeed(prefs);
-        const wind = RoomPrefsUtil.getPrecipitationWind(prefs);
+        const slant = RoomPrefsUtil.getPrecipitationSlant(prefs);
         const size = RoomPrefsUtil.getPrecipitationSize(prefs);
         const turbulence = RoomPrefsUtil.getPrecipitationTurbulence(prefs);
         density = RoomPrefsUtil.getPrecipitationDensity(prefs);
         cycleSeconds = FALL_SPAN * MEAN_SPEED_FACTOR / fallSpeed;
         landedShare = Math.min(nature.landedSeconds / cycleSeconds, MAX_LANDED_SHARE);
-        slantX = wind.x / fallSpeed;
-        slantZ = wind.z / fallSpeed;
+        slantX = slant.x;
+        slantZ = slant.z;
 
         swaying = turbulence > 0;
         swayRates[0] = TAU / nature.gustSeconds[0];

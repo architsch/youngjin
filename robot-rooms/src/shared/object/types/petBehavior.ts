@@ -86,6 +86,10 @@ type PetBehavior = {
     nextNeedWordsAt: number,
     nextRompAt: number,
     nextPlayAt: number,
+    // Likewise of what falls in the room: when it next makes something of it, and when it next looks whether to get out
+    // from under it.
+    nextWeatherAt: number,
+    nextShelterAt: number,
     // Until when it begins none of those of its own accord, having just been at one.
     quietUntil: number,
     // Until when it may still be on its way into the room, doing nothing else (see PetBehaviorUtil.enter); 0 once it is
@@ -137,9 +141,11 @@ type PetBehavior = {
     editSites: {[userID: string]: PetEditSite},
     watch: {userID: string, arrived: boolean, approaching: boolean, placed: boolean, seenAt: number, nextMoveAt: number,
         nextReactionAt: number, nextWordAt: number, rompUntil: number, rompFrom: Vec3} | undefined,
-    // A happy moment that may yet set it romping about for joy, until then; and where a romp began.
+    // A happy moment that may yet set it romping about for joy, until then; where a romp began; and whether it is one in
+    // the rain or snow, which keeps to where that comes down.
     gleeUntil: number,
     rompFrom: Vec3 | undefined,
+    rompInWeather: boolean,
     // A game with another pet (see PetAction): until when it plays at most, whether it began it, whether the other has
     // taken it up, since when the other has shown no part in it; in a chase, whether the other was last seen chasing it,
     // until when it stands having been caught, when it next looks again for where to run or how to get to the other, and

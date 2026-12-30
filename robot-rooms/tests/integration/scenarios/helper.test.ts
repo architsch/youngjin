@@ -139,7 +139,8 @@ const ANSWER_SECONDS = Math.ceil(ANSWER_PAUSE_MS / 1000) + 1;
 // before them; or of as few as take it past the longest a reply may be.
 const fitBefore = (sentence: string, closing: string) => sentence.repeat(Math.floor(
     (NPC_MESSAGE_MAX_LENGTH - MessageLinkUtil.getVisibleLength(closing) - 1 - CUT_MARK.length) / sentence.length));
-const TOLD_BASICS = FTUEElementUtil.toChar(FTUEElementCodeEnumMap.Basics);
+const ACCEPTED_RULES = FTUEElementUtil.toChar(FTUEElementCodeEnumMap.HouseRules);
+const TOLD_BASICS = ACCEPTED_RULES + FTUEElementUtil.toChar(FTUEElementCodeEnumMap.Basics);
 const TOPICS_HEADING = "On your mind today, only for when a visitor leaves the subject to you:";
 
 // Claude, stood in for: what it was asked, the answers it gives in turn (or the one it writes to what it is asked, where
@@ -273,11 +274,11 @@ function saidBy(objectId: string): string[]
 }
 
 // The ways a helper was shown facing, in turn, as the room was shown it (see NpcFacingUtil).
-function facingsOf(objectId: string): number[]
+function facingsOf(objectId: string): string[]
 {
     return shown.filter(({signalType, signal, userID}) => userID == undefined && signalType == "setObjectMetadataSignal"
         && signal.objectId == objectId && signal.metadataKey == ObjectMetadataKeyEnumMap.Facing)
-        .map(({signal}) => NpcFacingUtil.decode(signal.metadataValue)!);
+        .map(({signal}) => signal.metadataValue);
 }
 
 // Whether a helper was shown thinking of an answer, in turn, as the room was shown it.
@@ -414,8 +415,8 @@ function playerOf(userID: string)
     return ServerUserManager.getPlayerObject(userID)!;
 }
 
-// Most come to a helper told how to walk and build already, by the tutorial (see FTUEElementCodeEnumMap.Basics), as
-// joinPerson's do unless given a record without it.
+// Most come to a helper told how to walk and build already, by the tutorial (see FTUEElementCodeEnumMap.Basics), and with
+// the house rules accepted, as joinPerson's do unless given a record without them.
 async function joinPerson(userName: string, funnel: string = "", roomID: string = FIRST_HUB_ID,
     loginCount: number = 0, ftue: string = TOLD_BASICS): Promise<ConnectedUser>
 {
@@ -598,6 +599,18 @@ describe("helpers", () => {
         expect(claude.requests).toEqual([]);
     });
 
+    it("greets nobody still reading the house rules, until they accept them", async () => {
+        const mira = standNpc(FIRST_HUB_ID, "Mira");
+        await live(1);
+        const alice = await joinPerson("Alice", "", FIRST_HUB_ID, 0, "");
+        await live(6);
+        expect(saidBy(mira)).toEqual([]);
+
+        alice.user.ftue = TOLD_BASICS;
+        await live(6);
+        expect(saidBy(mira)).toHaveLength(1);
+    });
+
     it("tells whoever it greets who was never told how to walk and build, in its own words after its greeting, once for "
         + "good, whichever helper tells them", async () => {
         vi.mocked(DBUserUtil.setFTUE).mockClear();
@@ -605,7 +618,7 @@ describe("helpers", () => {
         const bo = standNpc(LATER_HUB_ID, "Bo");
         await live(1);
         // One who skipped the tutorial, and one it taught, come near together.
-        const alice = await joinPerson("Alice", "", FIRST_HUB_ID, 0, "");
+        const alice = await joinPerson("Alice", "", FIRST_HUB_ID, 0, ACCEPTED_RULES);
         const bob = await joinPerson("Bob");
         await live(20);
         expect(saidBy(mira)).toEqual(["Hi everyone, welcome to Robot Rooms! I'm Mira. Ask me anything. Some of my answers "
@@ -1219,6 +1232,21 @@ describe("helpers", () => {
             .toEqual([`${alice},${bob}`, "", alice]);
     });
 
+    it("looks up at someone who speaks to it from higher up", async () => {
+        const mira = standNpc(FIRST_HUB_ID, "Mira", undefined, 0, behaviorPrefs({wanderRadius: 0}));
+        const alice = await joinPerson("Alice", "an");
+        const lookOnceSpokenTo = async () => {
+            await talk(alice, "hi Mira!");
+            await live(ANSWER_SECONDS);
+            return NpcFacingUtil.decodePitch(facingsOf(mira).at(-1)!);
+        };
+        await liveUntilQuiet(FIRST_HUB_ID, mira);
+        expect(await lookOnceSpokenTo()).toBe(0);
+
+        playerOf(alice.user.id).transform.pos.y += 1;
+        expect(await lookOnceSpokenTo()).toBeGreaterThan(0);
+    });
+
     it("is shown thinking of an answer the moment it hears a line, before the pause it waits for", async () => {
         const mira = standNpc(FIRST_HUB_ID, "Mira");
         await live(1);
@@ -1240,6 +1268,7 @@ describe("helpers", () => {
         await live(1);
         const ghost = harness.connectUser({id: "id-Ghost", userName: "Ghost", userType: UserTypeEnumMap.Admin,
             playerMetadata: {[ObjectMetadataKeyEnumMap.AdminPrefs]: AdminPrefsUtil.encode({ghostMode: true})}});
+        ghost.user.ftue = TOLD_BASICS;
         await harness.joinRoom(ghost, FIRST_HUB_ID);
         await live(6);
         await talk(ghost, "hi Mira!");

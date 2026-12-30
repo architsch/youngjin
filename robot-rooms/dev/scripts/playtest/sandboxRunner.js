@@ -452,6 +452,7 @@ async function leaveTutorial(page)
         return;
 
     console.log("[sandbox] Session started in the tutorial — skipping it.");
+    await Interact.ui.acceptHouseRules(page);
     await skipButton.click();
     await Interact.ui.confirm(page);
     await waitForGameReady(page);
@@ -584,7 +585,7 @@ function makeContext({ page, outDir, slug, files, runScript })
 
     const hideHUD = () => showHUD(false);
 
-    /** Closes popups (e.g. a first-visit welcome) by pressing Escape until none remain. */
+    /** Closes popups (e.g. a first-visit welcome): the house rules by their OK, the rest by Escape, until none remain. */
     const dismissPopups = async () =>
     {
         for (let i = 0; i < 4; ++i)
@@ -592,6 +593,8 @@ function makeContext({ page, outDir, slug, files, runScript })
             const open = await page.locator('#uiRoot div[class*="z-40"]').count();
             if (open == 0)
                 return i;
+            if (await Interact.ui.acceptHouseRules(page))
+                continue;
             await page.keyboard.press("Escape");
             // Longer than ESCAPE_KEY_DEBOUNCE_MS, within which the page ignores the next Escape.
             await page.waitForTimeout(700);

@@ -15,8 +15,9 @@ type HelperBehavior = {
     at: Vec3,
     // How far over its floor it is shown, mid-hop (see HelperBehaviorUtil.getShownAt).
     lift: number,
-    // As shown (see NpcFacingUtil).
+    // As shown (see NpcFacingUtil): the way it faces, and how far up its head looks (below zero, down).
     facing: number,
+    pitch: number,
     saying: string,
     // Whom those words are for, by user id: nobody, for its words to another helper or a pet.
     spokenTo: string[],

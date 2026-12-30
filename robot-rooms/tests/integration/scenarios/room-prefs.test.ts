@@ -65,9 +65,9 @@ function arbitraryPrefs(): fc.Arbitrary<RoomPrefs>
         precipitationSizeStep: steps,
         precipitationDensityStep: steps,
         precipitationFallSpeedStep: steps,
-        precipitationWindSpeedStep: steps,
-        precipitationWindDirectionStep: steps,
-        precipitationTurbulenceStep: steps,
+        windSpeedStep: steps,
+        windDirectionStep: steps,
+        windTurbulenceStep: steps,
         initialJoinPriority: fc.integer({min: 0, max: MAX_ROOM_INITIAL_JOIN_PRIORITY}),
     });
 }
@@ -235,5 +235,19 @@ describe("a room's rain or snow", () => {
         const stored = RoomPrefsUtil.encode({...defaultPrefs, precipitationType: PrecipitationTypeEnumMap.Snow})
             .substring(0, PRE_PRECIPITATION_PREFS_LENGTH);
         expect(RoomPrefsUtil.decode(stored).precipitationType).toBe(PrecipitationTypeEnumMap.None);
+    });
+});
+
+describe("a room's wind", () => {
+    it("is stilled in a room stored with nothing falling, and left as it was where it rained or snowed", () => {
+        // Such a room held a wind with nothing to show it by: read as it was, it would begin to sound of one.
+        fc.assert(fc.property(arbitraryPrefs(), (prefs) => {
+            const stilled = RoomPrefsVersionMigration.stillWindWhereNothingFalls(RoomPrefsUtil.encode(prefs));
+            const falls = prefs.precipitationType != PrecipitationTypeEnumMap.None;
+            expect(RoomPrefsUtil.decode(stilled)).toEqual({...prefs, windSpeedStep: falls ? prefs.windSpeedStep : 0});
+        }));
+        // One stored before a room could have rain or snow holds no wind, and is left as it is.
+        const stored = RoomPrefsUtil.encode(defaultPrefs).substring(0, PRE_PRECIPITATION_PREFS_LENGTH);
+        expect(RoomPrefsVersionMigration.stillWindWhereNothingFalls(stored)).toBe(stored);
     });
 });

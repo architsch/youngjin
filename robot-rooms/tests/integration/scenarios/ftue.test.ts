@@ -34,6 +34,7 @@ const _mockDBUserUtil = vi.hoisted(() => ({
 vi.mock("../../../src/client/app", () => ({
     default: {
         getUser: () => _clientUser.current,
+        getWatchedUserID: () => "",
     },
 }));
 
@@ -241,6 +242,7 @@ describe("FTUE element records (client)", () => {
             AddBlock: "P",
             RemoveBlock: "Q",
             ExitEditMode: "R",
+            HouseRules: "S",
         });
     });
 });
@@ -263,6 +265,33 @@ describe("FTUE coach marks (client)", () => {
         FTUEUtil.tryAddFTUEElement(FTUEElementCodeEnumMap.AddCanvas);
 
         expect(screenCoachMarksObservable.peek()).toEqual([]);
+    });
+});
+
+// ─── Client side: the house rules ─────────────────────────────────────────
+
+describe("House rules (client)", () => {
+    // Each page loads the util afresh, and is sent its first room twice, as a room may be.
+    async function openPage()
+    {
+        vi.resetModules();
+        const { popupStateObservable } = await import("../../../src/client/system/clientObservables");
+        const { default: HouseRulesUtil } = await import("../../../src/client/ui/util/houseRulesUtil");
+        const popups: string[] = [];
+        popupStateObservable.addListener("test", ({ popupType }) => { popups.push(popupType); });
+        HouseRulesUtil.onRoomEntered();
+        HouseRulesUtil.onRoomEntered();
+        return { HouseRulesUtil, popups };
+    }
+
+    it("come up once a page until accepted, and never again", async () => {
+        expect((await openPage()).popups).toEqual(["houseRules"]);
+
+        const { HouseRulesUtil, popups } = await openPage();
+        HouseRulesUtil.accept();
+        expect(popups).toEqual(["houseRules", "none"]);
+
+        expect((await openPage()).popups).toEqual([]);
     });
 });
 
@@ -325,6 +354,23 @@ describe("FTUE hints (client)", () => {
         expect(shown()).toBe(Talk);
         playOut(Talk);
         expect(shown()).toBeNull();
+    });
+
+    it("wait under a popup, none of their time passing", async () => {
+        const marked = () => observables.screenCoachMarksObservable.peek().map(mark => mark.ftueElementCode);
+        await openPageInHub();
+        observables.numOpenPopupsObservable.set(1);
+        expect(shown()).toBeNull();
+        observables.numOpenPopupsObservable.set(0);
+        expect(shown()).toBe(Move);
+
+        FTUEUtil.tryAddFTUEElement(Move);
+        observables.numOpenPopupsObservable.set(1);
+        play(hints.EDIT_MODE_HINT_DELAY);
+        observables.numOpenPopupsObservable.set(0);
+        expect(marked()).toEqual([]);
+        play(hints.EDIT_MODE_HINT_DELAY);
+        expect(marked()).toEqual([FTUEElementCodeEnumMap.EnterEditMode]);
     });
 
     it("remind whoever sends by the button of the Enter key, once ever", async () => {

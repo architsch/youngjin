@@ -79,6 +79,7 @@ A real browser and socket. Data assertions use the page's authenticated request 
 - `start` accepts `ref` (an analytics cohort tag) and `devUser` (local dev mode only).
 - `sessionFile` persists cookies between plans. It is written even when actions fail.
 - `say` sends chat through the real HUD input and needs non-empty text.
+- **The [house rules](../../networking/ftue.md#house-rules) cover a new guest's screen** until OK is pressed. `skipTutorial` and `dismissPopups` press it; Escape doesn't close them.
 - **Always `skipTutorial` before anything multiplayer.** A new guest may start in the tutorial, where room navigation silently does nothing. In a hub it passes at once.
 - **Always `end`.** Otherwise the player lingers until the stale-socket sweep, which the next run reads as a bug.
 - Ready-made plans are in `dev/scripts/playtest/plans/`. Artifacts go to `temp/playtest/artifacts/`.

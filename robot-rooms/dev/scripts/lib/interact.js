@@ -657,6 +657,17 @@ const ui =
         await sleep(options.settleMs ?? 250);
     },
 
+    // Presses OK on the house rules, which cover the screen of whoever is new to them, in the first room they come to,
+    // and which nothing else closes (see HouseRulesUtil). Whether they were up.
+    async acceptHouseRules(page)
+    {
+        const ok = ui.locator(page, "houseRulesOkButton");
+        if (!(await ok.isVisible())) return false;
+        await ok.click();
+        await ok.waitFor({state: "hidden", timeout: 5000});
+        return true;
+    },
+
     // A disabled control is the app refusing (usually what's under test), so it's reported as such.
     async click(page, elementId, options = {})
     {

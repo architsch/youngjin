@@ -11,7 +11,7 @@ import { objectSelectionObservable, roomVisitorsObservable,
 const REFRESH_MS = 250;
 
 // Who is in the admin's room, over who is anywhere else in the game (see UserMonitorUtil), where the mouse has the room
-// of each told. Its outline pulses as someone comes into the admin's room.
+// of each told. Its outline pulses as someone who is no admin comes into the admin's room.
 export default function UserMonitorPanel()
 {
     const [{thisRoom, otherRooms}, setState] = useState<UserMonitorState>(userMonitorObservable.peek());

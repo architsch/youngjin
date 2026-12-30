@@ -20,7 +20,7 @@ const MARKER = "__localFreshRoom";
 const ROOM_TYPES = { hub: 0, regular: 1 };
 const DEFAULT_ROOM_TYPE = ROOM_TYPES.regular;
 
-const ROOM_VERSION = 10; // Mirrors DBRoomVersionMigration's length.
+const ROOM_VERSION = 11; // Mirrors DBRoomVersionMigration's length.
 const CONTENT_FILE = "content.bin";
 
 // Seeded dev users in ?devuser=N order (see DevUserSeedUtil); the room must be owned by the run's user.

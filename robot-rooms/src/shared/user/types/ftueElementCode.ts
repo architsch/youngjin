@@ -27,4 +27,6 @@ export const FTUEElementCodeEnumMap: Record<string, number> =
     AddBlock: 15,
     RemoveBlock: 16,
     ExitEditMode: 17,
+    // Pressed OK on the house rules, which every user is shown once (see HouseRulesUtil). No coach mark.
+    HouseRules: 18,
 }

@@ -65,7 +65,6 @@ import ChatTalkUtil from "../../../shared/object/util/chatTalkUtil";
 import { PET_TYPING_WAIT_MS } from "../../../shared/object/util/petBehaviorUtil";
 import FacedPlayerUtil from "../../../shared/object/util/facedPlayerUtil";
 import PetListenerUtil from "../../../shared/object/util/petListenerUtil";
-import PetBodyUtil from "../../../shared/object/util/petBodyUtil";
 
 // Helpers: the NPCs an admin stands in multiplayer rooms (see NpcObjectTypeConfig), which the server plays as AI guides,
 // so that a newcomer never arrives to an empty world, each as its BehaviorPrefs have it (one whose personality isn't
@@ -676,6 +675,7 @@ function followHome(helper: HelperState, room: Room, now: number): void
     helper.path = [];
     helper.frozenUntil = now + FROZEN_AFTER_MOVE_MS;
     helper.facing = HelperBehaviorUtil.getFacingPut(quarterTurns);
+    helper.pitch = 0;
     send(helper, "setObjectMetadataSignal", facingSignal(helper));
 }
 
@@ -686,7 +686,7 @@ function catchUpOn(helper: HelperState): {signalType: string, signal: EncodableD
     const signals: {signalType: string, signal: EncodableData}[] = [];
     if (!HelperBehaviorUtil.isSamePlace(helper.at, helper.home))
         signals.push({signalType: "setObjectTransformSignal", signal: transformSignal(helper)});
-    if (helper.facing != HelperBehaviorUtil.getFacingPut(helper.homeQuarterTurns))
+    if (helper.facing != HelperBehaviorUtil.getFacingPut(helper.homeQuarterTurns) || helper.pitch != 0)
         signals.push({signalType: "setObjectMetadataSignal", signal: facingSignal(helper)});
     if (helper.saying.length > 0)
     {
@@ -699,7 +699,7 @@ function catchUpOn(helper: HelperState): {signalType: string, signal: EncodableD
 }
 
 // Each visitor who comes near is greeted once in each of their logins (see UserContext.loginCount), not each time they
-// come into the room; a ghost not at all while it is one.
+// come into the room; a ghost not at all while it is one, nor anyone the house rules are still over the screen of.
 function noticeVisitors(helper: HelperState, memory: RoomRuntimeMemory, now: number): void
 {
     for (const [userID, name] of Object.entries(memory.participantUserNameByID))
@@ -707,7 +707,8 @@ function noticeVisitors(helper: HelperState, memory: RoomRuntimeMemory, now: num
         const ctx = ServerUserManager.getSocketUserContext(userID);
         const player = ServerUserManager.getPlayerObject(userID);
         if (ctx == undefined || player == undefined || helper.greetedLogins.get(userID)?.loginCount === ctx.loginCount
-            || AdminPrefsUtil.isGhost(player) || !HelperBehaviorUtil.isInEarshot(helper, player.transform.pos))
+            || AdminPrefsUtil.isGhost(player) || !HelperBehaviorUtil.isInEarshot(helper, player.transform.pos)
+            || isReadingHouseRules(ctx))
         {
             continue;
         }
@@ -745,6 +746,13 @@ function greet(helper: HelperState, now: number): void
 function needsBasics(ctx: UserContext): boolean
 {
     return !(ctx instanceof AgentUserContext) && !FTUEElementUtil.has(ctx.user.ftue, FTUEElementCodeEnumMap.Basics);
+}
+
+// Whether someone has yet to press OK on the house rules, the first thing any browser shows its user (see HouseRulesUtil).
+// An agent is told them in its instructions.
+function isReadingHouseRules(ctx: UserContext): boolean
+{
+    return !(ctx instanceof AgentUserContext) && !FTUEElementUtil.has(ctx.user.ftue, FTUEElementCodeEnumMap.HouseRules);
 }
 
 // Speakers who have paused are answered in turn, each once the helper has given the answer before, as a person answers a
@@ -864,8 +872,8 @@ function answerVisit(helper: HelperState, now: number): void
     const log = (addressed != undefined && addressed.brought.length > 0) ? helper.noted?.log : undefined;
     if (addressed != undefined && host != undefined)
     {
-        if (HelperBehaviorUtil.answerVisitor(host, surroundingsOf(host), helper.at, addressed.answer, addressed.readAt, now)
-            && log != undefined && addressed.answer.length > 0)
+        if (HelperBehaviorUtil.answerVisitor(host, surroundingsOf(host), HelperBehaviorUtil.getEyes(helper),
+            addressed.answer, addressed.readAt, now) && log != undefined && addressed.answer.length > 0)
         {
             ActivityLogUtil.noteAnswer(log, addressed.answer);
         }
@@ -876,9 +884,8 @@ function answerVisit(helper: HelperState, now: number): void
             addressed.answer, addressed.readAt - now, log);
     }
     const visit = PetChatUtil.takeVisit(helper.roomID, helper.objectId);
-    if (visit != undefined && HelperBehaviorUtil.answerVisitor(helper, surroundingsOf(helper),
-        PetBodyUtil.getFeet(visit.pet.transform.pos), visit.answer, now + visit.wait, now)
-        && visit.log != undefined && visit.answer.length > 0)
+    if (visit != undefined && HelperBehaviorUtil.answerVisitor(helper, surroundingsOf(helper), visit.pet.transform.pos,
+        visit.answer, now + visit.wait, now) && visit.log != undefined && visit.answer.length > 0)
     {
         ActivityLogUtil.noteAnswer(visit.log, visit.answer);
     }
@@ -948,7 +955,7 @@ function transformSignal(helper: HelperState): SetObjectTransformSignal
 function facingSignal(helper: HelperState): SetObjectMetadataSignal
 {
     return new SetObjectMetadataSignal(helper.roomID, helper.objectId, ObjectMetadataKeyEnumMap.Facing,
-        NpcFacingUtil.encode(helper.facing));
+        NpcFacingUtil.encode(helper.facing, helper.pitch));
 }
 
 function speechSignal(helper: HelperState, text: string): SetObjectMetadataSignal

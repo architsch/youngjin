@@ -23,6 +23,7 @@ import User from "../../shared/user/types/user";
 import AuthPromptForm from "./components/form/authPromptForm";
 import DestinationChooserForm from "./components/form/destinationChooserForm";
 import MyRoomWelcomeForm from "./components/form/myRoomWelcomeForm";
+import HouseRulesForm from "./components/form/houseRulesForm";
 import { bottomUIHeightObservable, clientFeatureFlagsObservable, gameModeObservable, numActiveInputElementsObservable, playModeSelectionObservable, popupStateObservable, roomChangedObservable } from "../system/clientObservables";
 import RoomRuntimeMemory from "../../shared/room/types/roomRuntimeMemory";
 import ImageGridChooserForm from "./components/form/imageGridChooserForm";
@@ -55,6 +56,7 @@ import ExitConfirmationUtil from "./util/exitConfirmationUtil";
 import GameMode from "../system/types/gameMode";
 import FTUEUtil from "./util/ftueUtil";
 import FTUEHintUtil from "./util/ftueHintUtil";
+import HouseRulesUtil from "./util/houseRulesUtil";
 import { FTUEElementCodeEnumMap } from "../../shared/user/types/ftueElementCode";
 import DoorSettingsForm from "./components/form/doorSettingsForm";
 import CustomizeRoomPanel from "./components/panel/customizeRoomPanel";
@@ -88,6 +90,8 @@ export default function UIRoot({ env, user }: UIRootProps)
                 PopupUtil.openPopup({popupType: "myRoomWelcome"});
                 FTUEUtil.tryAddFTUEElement(FTUEElementCodeEnumMap.EnterMyRoom);
             }
+            // Last, so that it is on top.
+            HouseRulesUtil.onRoomEntered();
         });
         gameModeObservable.addListener("ui_root", (mode: GameMode) => {
             setInEditMode(mode == "edit");
@@ -124,14 +128,17 @@ export default function UIRoot({ env, user }: UIRootProps)
             : env.static_server_url;
     };
 
-    // Back gestures close the topmost thing: a popup, then a panel (see ClosablePanelUtil). With nothing to
-    // close, a second back gesture leaves the page. Edit mode is not theirs to close (see GameModeUtil).
+    const topPopupType = popupStack[popupStack.length - 1]?.popupType;
+
+    // Back gestures close the topmost thing: a popup, then a panel (see ClosablePanelUtil). With nothing they can
+    // close, a second back gesture leaves the page. Edit mode is not theirs to close (see GameModeUtil), nor are the
+    // house rules (see HouseRulesUtil).
     useCloseGesture((kind) => {
         // Escape is first handled by a focused input (blur, palette close); back gestures aren't.
         if (kind == "escape" && numActiveInputElementsObservable.peek() > 0)
             return;
 
-        if (popupStack.length == 0 && !ClosablePanelUtil.hasOpenPanel())
+        if (topPopupType == "houseRules" || (topPopupType == undefined && !ClosablePanelUtil.hasOpenPanel()))
         {
             // Nothing to close: back leaves only on the second press.
             if (kind == "back")
@@ -149,7 +156,7 @@ export default function UIRoot({ env, user }: UIRootProps)
     });
 
     // Shortcut keys click their controls only where a click could reach them, which the popup on top decides.
-    useShortcutKeyListener(popupStack[popupStack.length - 1]?.popupType);
+    useShortcutKeyListener(topPopupType);
 
     // In edit mode the movement keys move the selection, though never under a popup.
     useSelectionStepKeyListener(popupStack.length > 0);
@@ -243,6 +250,9 @@ export default function UIRoot({ env, user }: UIRootProps)
                 </Popup>;
                 case "myRoomWelcome": return <Popup key={i} title="" showCloseButton={true}>
                     <MyRoomWelcomeForm/>
+                </Popup>;
+                case "houseRules": return <Popup key={i} title="House Rules" closesOnBackdrop={false}>
+                    <HouseRulesForm/>
                 </Popup>;
                 case "imageChooser": return <Popup key={i} showCloseButton={true}>
                     <ImageGridChooserForm

@@ -131,15 +131,22 @@ export default class PlayerCamera
         if (angleHoldRequest)
             orbitCameraAngleHoldRequestObservable.set(false);
 
-        if (mode.type !== "firstPerson")
-            this.firstPersonPose.releaseLook();
         if (mode.type !== "orbit")
             this.orbitWorldPoseKept = false;
-        // A play-mode selection over, the gaze that went to it goes back to rest.
+        // First person left, or a play-mode selection over, the gaze that went to a click goes back to rest.
         const selected = playModeSelectionObservable.peek();
-        if (this.selectedInPlayMode != null && selected == null)
+        if (mode.type !== "firstPerson" || (this.selectedInPlayMode != null && selected == null))
             this.firstPersonPose.endLook();
         this.selectedInPlayMode = selected;
+
+        // In every mode, since the player's head shows it (see getGazePitch).
+        if (this.pointerInput != undefined)
+        {
+            this.firstPersonPose.updateGaze(deltaTime, player, this.pointerInput.clickedPoint, imposedDisplacement,
+                underForce);
+        }
+        else
+            this.firstPersonPose.followGaze(player.getGazePitch());
 
         let interpRate: number;
 
@@ -181,9 +188,7 @@ export default class PlayerCamera
                 this.occlusionHider.revealAll();
                 this.orbitTarget = undefined;
             }
-            interpRate = this.firstPersonPose.updatePose(deltaTime, player, this.camera!,
-                this.pointerInput?.clickedPoint, imposedDisplacement, underForce,
-                this.positionInterpTarget, this.quaternionInterpTarget);
+            interpRate = this.firstPersonPose.updatePose(this.positionInterpTarget, this.quaternionInterpTarget);
         }
         else if (mode.type == "free")
         {
@@ -240,6 +245,18 @@ export default class PlayerCamera
     getTrail(): Vec3
     {
         return this.appliedTrailOffset;
+    }
+
+    // How far up or down the player looks, whichever mode the camera is in (see FirstPersonCameraPose).
+    getGazePitch(): number
+    {
+        return this.firstPersonPose.getGazePitch();
+    }
+
+    // How far up or down that gaze is going.
+    getAimedPitch(): number
+    {
+        return this.firstPersonPose.getAimedPitch();
     }
 
     // Notes where the orbit's eased pose stands in the world (without the trail, which is laid on after it).

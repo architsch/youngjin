@@ -290,10 +290,14 @@ function getBlock(quadIndex: number): number
 updateObservable.addListener(LISTENER_KEY, deltaTime => {
     if (!inMultiplayerRoom || ongoingClientProcessExists())
         return;
-    for (const moment of Object.keys(secondsSince) as (keyof typeof secondsSince)[])
-        secondsSince[moment]! += deltaTime;
-    if (current != undefined)
-        shownSeconds.set(current, (shownSeconds.get(current) ?? 0) + deltaTime);
+    // Nothing comes due while a popup is read, the house rules above all (see HouseRulesUtil).
+    if (numOpenPopupsObservable.peek() == 0)
+    {
+        for (const moment of Object.keys(secondsSince) as (keyof typeof secondsSince)[])
+            secondsSince[moment]! += deltaTime;
+        if (current != undefined)
+            shownSeconds.set(current, (shownSeconds.get(current) ?? 0) + deltaTime);
+    }
     secondsSinceCheck += deltaTime;
     if (secondsSinceCheck < CHECK_INTERVAL)
         return;
@@ -317,5 +321,7 @@ voxelBlockEditObservable.addListener(LISTENER_KEY, ({kind, quadIndex, own}) => {
 singlePlayerObservable.addListener(LISTENER_KEY, check);
 // At once, or the prompt to sign in would come up as a reward's mark goes, only to make way for the next hint.
 loginRewardStageObservable.addListener(LISTENER_KEY, check);
+// At once, and before LoginRewardUtil hears of it, or a reward would come up between a popup's going and the next hint.
+numOpenPopupsObservable.addListener(LISTENER_KEY, check);
 
 export default FTUEHintUtil;

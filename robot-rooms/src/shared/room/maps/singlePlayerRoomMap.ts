@@ -2,6 +2,6 @@
 import RoomMapUtil from "../util/roomMapUtil";
 import RoomMap from "../types/roomMap";
 
-const roomPaths: string[] = ["empty","sandbox","tutorial"]
+const roomPaths: string[] = ["empty","sandbox","tutorial","tutorial_fancy"]
 
 RoomMapUtil.setRoomMap("SinglePlayerRoomMap", new RoomMap("rooms", roomPaths));

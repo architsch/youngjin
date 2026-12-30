@@ -3,7 +3,9 @@ import Voxel from "../../voxel/types/voxel";
 import { PET_BODY_HEIGHT,
     PET_BODY_WIDTH } from "../../graphics/mesh/composition/types/compositionConstants/petCompositionConstants";
 import PhysicsManager from "../../physics/physicsManager";
-import { COLLISION_LAYER_HEIGHT, HOUR_IN_MS, PLAYER_MESSAGE_EXPIRATION_MS,
+import { PrecipitationTypeEnumMap } from "../../room/types/precipitationType";
+import RoomWeatherUtil from "../../room/util/roomWeatherUtil";
+import { COLLISION_LAYER_HEIGHT, HOUR_IN_MS, MAX_ROOM_X, MAX_ROOM_Z, PLAYER_MESSAGE_EXPIRATION_MS,
     VOXEL_CELL_SIZE } from "../../system/sharedConstants";
 import VoxelReach from "../../voxel/types/voxelReach";
 import VoxelVertex from "../../voxel/types/voxelVertex";
@@ -60,8 +62,9 @@ import StringUtil from "../../math/util/stringUtil";
 // a talk with someone who spoke to it (by its name too, which it answers where it stands) or is typing it a line,
 // getting out of a fan's wind that holds it up (staying with whoever called it gives way to that too), what its own
 // answer to someone set it about for a while (see PetTask), sleep, a word on what someone built, a romp or a game it is
-// at, watching someone build, and only then its idle doings (a chat with another pet, a hug, a word to someone near, a
-// word on something placed near it, a game with another pet, a romp, a wander), each a good while after the last. It
+// at, watching someone build, getting out from under rain or snow it dislikes, and only then its idle doings (a chat
+// with another pet, a hug, a word to someone near, a word on something placed near it, a romp in the rain or snow it
+// likes or a word on it, a game with another pet, a romp, a wander), each a good while after the last. It
 // keeps to people (see findCompanion): near one as they play, its owner above anyone else, and where one builds while
 // they do. Out of battery it does none of these but wander, and that slowly (see PET_POWERLESS_PACE). Put down behind a
 // door, it walks out of it before anything else (see enter). Whatever happens to
@@ -282,6 +285,10 @@ const EDIT_VIEW_HEIGHT = 3;
 const EDIT_VISIT_MS = 8000;
 // So many pets at most react to what anyone builds at once, watching them at it or off to say a word on it.
 export const PET_MAX_EDIT_REACTORS = 3;
+// How many times one pet reacts to what the same person builds (a word, a hop, a start, a romp or a sad look) before it
+// leaves them to it, counted anew once they have built nothing for longer than this.
+export const PET_EDIT_REACTION_LIMIT = 5;
+export const PET_EDIT_REACTION_RESET_MS = 60_000;
 // Watching someone build (see continueWatch): how long after they last did anything they are still building; how much
 // farther than it would watch from what they last built may get before it goes to see it again, which it looks for this
 // often at most, from afar heading first for anywhere within so many points of the grid of it; how long it leaves
@@ -411,6 +418,24 @@ const WIND_SPELL_GAP_MS = 1000;
 const WIND_ESCAPE_REACH = 6;
 const WIND_ESCAPE_RETRY_MS = 2000;
 const WINDLESS_TRIES = 8;
+// The rain or snow of a room (see RoomWeather), which a pet likes or doesn't (see getWeatherLiking): how far along its
+// floor it notices where that comes down, how soon it looks again having found none, and how long it leaves between
+// two moments over it, each a romp in it as often as it likes it, and else a word on it. Under it against its liking,
+// it looks this often whether to get out, which it does as often as it dislikes it: as far as this, to a place clear
+// of it by this much all round, at this pace, or as often again in a fright; and with nowhere to go, it looks again
+// only this long after. One that likes it strolls only where it comes down this share of as often as it likes it; one
+// that doesn't strolls only where it doesn't as often as it dislikes it.
+const WEATHER_SIGHT = 6;
+const WEATHER_RETRY_MS = 4000;
+const WEATHER_MOMENT_MS = [60_000, 150_000];
+const SHELTER_LOOK_MS = 3000;
+const SHELTER_REACH = 8;
+const SHELTER_MARGIN = 1;
+const SHELTER_SPEED = 2.2;
+const SHELTER_RETRY_MS = 20_000;
+const WEATHER_STROLL_SHARE = 0.5;
+// A place and what lies SHELTER_MARGIN from it each way, by how far along x and z.
+const SHELTER_SIDES = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
 // Its name said: how long it still heeds that while something more pressing keeps it, how long it stays with whoever
 // said it, and how long it keeps trying to get there.
 const CALL_HEED_MS = 4000;
@@ -516,12 +541,13 @@ const PetBehaviorUtil =
             nextNeedWordsAt: now + randomBetween([1000, 4000]),
             nextRompAt: now + randomBetween(PET_ROMP_INTERVAL_MS_BY_SOCIABILITY[sociability]),
             nextPlayAt: now + 0.5 * randomBetween(PET_PLAY_INTERVAL_MS_BY_SOCIABILITY[sociability]),
+            nextWeatherAt: now + Math.random() * WEATHER_RETRY_MS, nextShelterAt: now + Math.random() * SHELTER_LOOK_MS,
             quietUntil: 0, enteringUntil: 0, notices: [],
             topic: 0, turn: 0, talkStarter: false, talkNextAt: Infinity, talkDeadline: Infinity,
             talkedWith: "", talkedWithUntil: 0, invitation: undefined, charging: false, backOffUntil: 0, pressUntil: 0,
             lastAttackedAt: -Infinity, seenAttacking: {}, setOn: undefined, frightAt: undefined, windSpell: undefined,
             companion: undefined, strayed: false, editSites: {}, watch: undefined, gleeUntil: 0, rompFrom: undefined,
-            game: undefined, playInvitation: undefined, playedWith: "", playedWithUntil: 0,
+            rompInWeather: false, game: undefined, playInvitation: undefined, playedWith: "", playedWithUntil: 0,
             visited: [{...at}], pendingEdit: undefined, editVisit: undefined, calledBy: undefined, stayUntil: 0,
             heard: [], reply: undefined, answeredAt: -Infinity, typist: undefined, talkHeldUntil: 0, heldFrom: undefined,
             upset: PetUpsetEnumMap.None, task: undefined, visit: undefined, chatReach: CHAT_BREAK_DISTANCE,
@@ -643,6 +669,12 @@ const PetBehaviorUtil =
     {
         return PET_LEASH_BY_DEPENDENCE[traits.dependence];
     },
+    // How a pet of such a nature takes rain or snow, by how curious and how brave it is: from -1, for one as little of
+    // both as a pet can be, which keeps out of it, to 1, for one as much of both, which loves it, and evenly between.
+    getWeatherLiking: (traits: PetTraits): number =>
+    {
+        return (traits.curiosity + traits.bravery) / TOP_LEVEL - 1;
+    },
     // How fast it goes along its way now, in world units a second: slowed (see getPace), at a speed a way can be told
     // exactly (see SetObjectPathSignal), which a share of its pace seldom is.
     getSpeed: (b: PetBehavior): number =>
@@ -687,9 +719,10 @@ const PetBehaviorUtil =
     // (see PetBehavior.editSites), which may draw it to watch them at it (see findCompanion), and which it keeps out of
     // the way of (see isOutOfTheWay), strolling off a moment later from where it idles if that is right by it. Near
     // enough, with nothing else on, it may mean to say a word on it once it has taken it in, the likelier the more it
-    // depends on people; but not on what whoever it keeps to builds, which it watches instead. byUserID: whose doing it
-    // is, "" where whoever plays the pet can't tell; viewFrom: where they watch it from, if whoever plays the pet knows
-    // (its user's own camera); else where their player is.
+    // depends on people; but not on what whoever it keeps to builds, which it watches instead, nor once it has reacted to
+    // them enough (see hasReactedEnough). byUserID: whose doing it is, "" where whoever plays the pet can't tell;
+    // viewFrom: where they watch it from, if whoever plays the pet knows (its user's own camera); else where their player
+    // is.
     noticeEdit: (b: PetBehavior, s: PetSurroundings, kind: PetEditKind, at: Vec3, byUserID: string,
         viewFrom?: Vec3): void =>
     {
@@ -703,7 +736,7 @@ const PetBehaviorUtil =
                 Math.max(b.editSites[byUserID].noticedAt, s.now + randomBetween(PET_REACTION_MS)));
         }
         if (!isFree(b) || PetBehaviorUtil.isPowerless(b) || b.pendingEdit != undefined || b.companion?.userID == byUserID
-            || s.now < Math.max(b.nextEditRemarkAt, b.quietUntil)
+            || s.now < Math.max(b.nextEditRemarkAt, b.quietUntil) || hasReactedEnough(b, s.now, byUserID)
             || Math.hypot(at.x - b.at.x, at.y - b.at.y, at.z - b.at.z) > EDIT_NOTICE_DISTANCE)
         {
             return;
@@ -1276,6 +1309,13 @@ function act(b: PetBehavior, s: PetSurroundings): void
         b.pendingEdit = undefined;
     }
 
+    if (isFree(b) && now >= b.nextShelterAt)
+    {
+        b.nextShelterAt = now + SHELTER_LOOK_MS;
+        if (takeShelter(b, s, companion))
+            return;
+    }
+
     // Its idle doings, each begun only a good while after the last (see QUIET_MS).
     const quiet = now < b.quietUntil;
     const {dependence, sociability} = b.identity.traits;
@@ -1378,6 +1418,14 @@ function act(b: PetBehavior, s: PetSurroundings): void
         }
     }
 
+    if (!quiet && isFree(b) && now >= b.nextWeatherAt)
+    {
+        const where = findWeather(b, s);
+        b.nextWeatherAt = now + ((where == undefined) ? WEATHER_RETRY_MS : randomBetween(WEATHER_MOMENT_MS));
+        if (where != undefined && reactToWeather(b, s, where))
+            return;
+    }
+
     if (!quiet && isFree(b) && now >= b.nextPlayAt)
     {
         const playmate = findPetToJoin(b, s, PLAY_DISTANCE);
@@ -1448,22 +1496,25 @@ function findCompanion(b: PetBehavior, s: PetSurroundings): PetCompanion | undef
 }
 
 // Those it may keep to: each person in the room but a ghost, where they are building (see getLiveSite), and else where
-// they stand as they play; not one in edit mode who builds nothing, nor one with a page open over the game, nor one away;
-// and someone it doesn't know building somewhere. A pet that goes where it likes keeps to nobody building.
+// they stand as they play; not one in edit mode who builds nothing, or whose building it has reacted to enough (see
+// hasReactedEnough), nor one with a page open over the game, nor one away; and someone it doesn't know building
+// somewhere. A pet that goes where it likes keeps to nobody building.
 function getCompanions(b: PetBehavior, s: PetSurroundings): PetCompanion[]
 {
     const watches = PetBehaviorUtil.getLeash(b.identity.traits) < Infinity;
+    const findSite = (userID: string) => (watches && !hasReactedEnough(b, s.now, userID))
+        ? getLiveSite(b, s.now, userID) : undefined;
     const companions: PetCompanion[] = [];
     for (const person of s.people)
     {
-        const site = watches ? getLiveSite(b, s.now, person.userID) : undefined;
+        const site = findSite(person.userID);
         if (site != undefined || person.playing)
         {
             companions.push({userID: person.userID, objectId: person.objectId, at: site?.at ?? person.at,
                 building: site != undefined});
         }
     }
-    const unknown = watches ? getLiveSite(b, s.now, "") : undefined;
+    const unknown = findSite("");
     if (unknown != undefined)
         companions.push({userID: "", objectId: "", at: unknown.at, building: true});
     return companions;
@@ -1489,25 +1540,42 @@ function getLiveSite(b: PetBehavior, now: number, userID: string): PetEditSite |
     return (site != undefined && now >= site.noticedAt && now - site.lastAt <= PET_EDIT_SITE_LAPSE_MS) ? site : undefined;
 }
 
+// How many times it has reacted to what someone builds, since they last built nothing for a while (see
+// PET_EDIT_REACTION_RESET_MS).
+function countReactions(b: PetBehavior, now: number, userID: string): number
+{
+    const site = b.editSites[userID];
+    return (site == undefined || now - site.lastAt > PET_EDIT_REACTION_RESET_MS) ? 0 : site.reactions;
+}
+
+// Whether it leaves someone to what they build, having reacted to it as many times as it does (see
+// PET_EDIT_REACTION_LIMIT), the last of them seen out: its word read, its hop or its romp over.
+function hasReactedEnough(b: PetBehavior, now: number, userID: string): boolean
+{
+    return countReactions(b, now, userID) >= PET_EDIT_REACTION_LIMIT
+        && !(b.watch?.userID == userID && now < Math.max(b.sayingUntil, b.joyUntil));
+}
+
 // Keeps where someone builds (see PetBehavior.editSites): someone at it anew it takes in only a moment later; and those
-// who have built nothing for a while it forgets.
+// who have built nothing for a while it forgets, though not before it would count its reactions to them anew.
 function noteSite(b: PetBehavior, now: number, userID: string, kind: PetEditKind, at: Vec3, viewFrom: Vec3 | undefined):
     void
 {
     for (const key of Object.keys(b.editSites))
     {
-        if (now - b.editSites[key].lastAt > PET_EDIT_SITE_LAPSE_MS)
+        if (now - b.editSites[key].lastAt > Math.max(PET_EDIT_SITE_LAPSE_MS, PET_EDIT_REACTION_RESET_MS))
             delete b.editSites[key];
     }
     const seenFrom = (viewFrom == undefined) ? undefined : {...viewFrom};
+    const reactions = countReactions(b, now, userID);
     const site = b.editSites[userID];
-    if (site == undefined)
+    if (site == undefined || now - site.lastAt > PET_EDIT_SITE_LAPSE_MS)
     {
         b.editSites[userID] = {at: {...at}, kind, work: [{...at}], viewFrom: seenFrom,
-            noticedAt: now + randomBetween(PET_REACTION_MS), lastAt: now};
+            noticedAt: now + randomBetween(PET_REACTION_MS), lastAt: now, reactions};
         return;
     }
-    Object.assign(site, {at: {...at}, kind, viewFrom: seenFrom ?? site.viewFrom, lastAt: now});
+    Object.assign(site, {at: {...at}, kind, viewFrom: seenFrom ?? site.viewFrom, lastAt: now, reactions});
     // (Built in a column it keeps a place of, that place is the latest again.)
     const same = site.work.findIndex(place => flatDistance(place, at) < 0.5 * VOXEL_CELL_SIZE);
     site.work.push((same < 0) ? {...at} : site.work.splice(same, 1)[0]);
@@ -1615,9 +1683,9 @@ function wander(b: PetBehavior, s: PetSurroundings, companion: PetCompanion | un
 }
 
 // A stroll of its own: within its leash of whoever it keeps to, if anyone; the most sociable often up to another pet;
-// not by a pet it hates, nor in the way of anyone building (see isOutOfTheWay), where it has anywhere else; and else
-// where is as curious as it is (see pickWanderPlace), but where no wind lifts it. With nowhere such to go (them out of
-// its reach, say), anywhere it can get to will do.
+// not by a pet it hates, nor in the way of anyone building (see isOutOfTheWay), where it has anywhere else; where the
+// rain or snow suits it (see keepToItsWeather); and else where is as curious as it is (see pickWanderPlace), but where
+// no wind lifts it. With nowhere such to go (them out of its reach, say), anywhere it can get to will do.
 function stroll(b: PetBehavior, s: PetSurroundings, anchor: Vec3 | undefined, leash: number): void
 {
     const reach = findReach(b, s, WANDER_REACH);
@@ -1637,12 +1705,26 @@ function stroll(b: PetBehavior, s: PetSurroundings, anchor: Vec3 | undefined, le
     if (places.length == 0)
         return;
     const clear = places.filter(vertex => isOutOfTheWay(b, s.now, VoxelPathUtil.toWorld(vertex)));
-    const goal = pickOutOfWind(s, (clear.length > 0) ? clear : places, pool => pickWanderPlace(b, s, pool));
+    const goal = pickOutOfWind(s, keepToItsWeather(b, s, (clear.length > 0) ? clear : places),
+        pool => pickWanderPlace(b, s, pool));
     if (goal == undefined)
         return;
     setAction(b, s.now, A.Wander);
     walkAlong(b, s, reach, goal, WALK_SPEED);
     rememberPlace(b, VoxelPathUtil.toWorld(goal));
+}
+
+// Of the places a stroll might take it to, those where the rain or snow suits it, as often as it minds (see
+// WEATHER_STROLL_SHARE): where that comes down, for a pet that likes it, and where it doesn't, for one that doesn't.
+// All of them where none would do.
+function keepToItsWeather(b: PetBehavior, s: PetSurroundings, vertices: VoxelVertex[]): VoxelVertex[]
+{
+    const liking = PetBehaviorUtil.getWeatherLiking(b.identity.traits);
+    const minding = (liking > 0) ? WEATHER_STROLL_SHARE * liking : -liking;
+    if (s.weather == undefined || Math.random() >= minding)
+        return vertices;
+    const suited = vertices.filter(vertex => isUnderWeather(s, VoxelPathUtil.toWorld(vertex)) == (liking > 0));
+    return (suited.length > 0) ? suited : vertices;
 }
 
 // After whoever it keeps to, round what is in the way: to anywhere on their floor within its leash of them that it can
@@ -2026,6 +2108,95 @@ function isInWind(s: PetSurroundings, feet: Vec3, slack: number): boolean
     const {center, halfSize} = PetBodyUtil.getBox(PetBodyUtil.getStandingPos(feet));
     return PhysicsManager.getPush(s.roomID,
         {center, halfSize: {x: halfSize.x + slack, y: halfSize.y, z: halfSize.z + slack}}).y > 0;
+}
+
+// Whether the room's rain or snow comes down on a pet with its feet at a point: on its head, that is.
+function isUnderWeather(s: PetSurroundings, feet: Vec3): boolean
+{
+    return s.weather != undefined && RoomWeatherUtil.reaches(s.voxels, {x: feet.x, y: feet.y + HEAD_HEIGHT, z: feet.z},
+        s.weather.slantX, s.weather.slantZ);
+}
+
+// Whether none comes down at a place, nor SHELTER_MARGIN from it any way within the room's sides.
+function isSheltered(s: PetSurroundings, place: Vec3): boolean
+{
+    return !SHELTER_SIDES.some(([alongX, alongZ]) => {
+        const side = {x: place.x + SHELTER_MARGIN * alongX, y: place.y, z: place.z + SHELTER_MARGIN * alongZ};
+        return side.x > 0 && side.x < MAX_ROOM_X && side.z > 0 && side.z < MAX_ROOM_Z && isUnderWeather(s, side);
+    });
+}
+
+// Where the rain or snow comes down for it to make something of: where it stands, or else one of a few places near it
+// on its floor that it could walk straight to. Undefined with none found, or nothing falling.
+function findWeather(b: PetBehavior, s: PetSurroundings): Vec3 | undefined
+{
+    if (s.weather == undefined)
+        return undefined;
+    return isUnderWeather(s, b.at) ? b.at
+        : findStraightRun(b, s, b.at, WEATHER_SIGHT, place => isUnderWeather(s, place));
+}
+
+// What it makes of the rain or snow coming down at a place: off to romp in it, as often as it likes it, and else a word
+// on it where it stands, turned to it. Whether it did either.
+function reactToWeather(b: PetBehavior, s: PetSurroundings, where: Vec3): boolean
+{
+    if (Math.random() < PetBehaviorUtil.getWeatherLiking(b.identity.traits) && startRomp(b, s, where))
+        return true;
+    const line = pickWeatherLine(b, s);
+    if (line == undefined)
+        return false;
+    setAction(b, s.now, A.ObjectRemark);
+    b.standFacing = getFacingToward(b.at, where);
+    speak(b, s.now, line);
+    b.actionUntil = b.sayingUntil;
+    return true;
+}
+
+// Its word on what falls in the room: glad, wary or neither, as it likes it.
+function pickWeatherLine(b: PetBehavior, s: PetSurroundings): PetLine | undefined
+{
+    const liking = PetBehaviorUtil.getWeatherLiking(b.identity.traits);
+    const falling = (s.weather?.type == PrecipitationTypeEnumMap.Snow) ? "snow" : "rain";
+    const taken = (liking > 0) ? "Liked" : (liking < 0) ? "Disliked" : "Noted";
+    return PetLineMap.pickWeatherRemark(`${falling}${taken}`, hasOwner(b));
+}
+
+// Out from under the rain or snow coming down on it against its liking, as often as it dislikes it: to the nearest place
+// it can get to that is clear of it all round (see isSheltered), or else that none comes down on, where nobody stands
+// and no wind lifts it, within its leash of whoever it keeps to as they play; at a brisk walk, or as often again in a
+// fright; with a wary word, if it is saying nothing. Whether it set off.
+function takeShelter(b: PetBehavior, s: PetSurroundings, companion: PetCompanion | undefined): boolean
+{
+    const liking = PetBehaviorUtil.getWeatherLiking(b.identity.traits);
+    const onItsWay = b.action == A.Wander && b.speed == SHELTER_SPEED && b.path.length > 0;
+    if (liking >= 0 || onItsWay || !isUnderWeather(s, b.at) || Math.random() >= -liking)
+        return false;
+    const reach = findReach(b, s, SHELTER_REACH);
+    const anchor = (companion?.building == false) ? companion.at : undefined;
+    const leash = PetBehaviorUtil.getLeash(b.identity.traits);
+    const places = (reach?.vertices ?? []).map(vertex => ({vertex, place: VoxelPathUtil.toWorld(vertex)}))
+        .filter(({place}) => anchor == undefined || flatDistance(place, anchor) <= leash)
+        .sort((a, c) => getSpan(b.at, a.place) - getSpan(b.at, c.place));
+    const fits = (place: Vec3) => isRoomy(s, place) && !isLifted(s, place);
+    const out = places.find(({place}) => isSheltered(s, place) && fits(place))
+        ?? places.find(({place}) => !isUnderWeather(s, place) && fits(place));
+    if (reach == undefined || out == undefined)
+    {
+        b.nextShelterAt = s.now + SHELTER_RETRY_MS;
+        return false;
+    }
+    const frightened = Math.random() < -liking;
+    setAction(b, s.now, frightened ? A.Flee : A.Wander);
+    if (frightened)
+    {
+        b.actionUntil = s.now + randomBetween(FLEE_MS);
+        b.frightAt = undefined;
+    }
+    walkAlong(b, s, reach, out.vertex, frightened ? FLEE_SPEED : SHELTER_SPEED);
+    const line = (s.now >= b.sayingUntil) ? pickWeatherLine(b, s) : undefined;
+    if (line != undefined)
+        speak(b, s.now, line);
+    return true;
 }
 
 // Off to the place it can get to that is farthest from there: straight away from it, or nearly, where it can run straight
@@ -2838,6 +3009,9 @@ function remarkOnEdit(b: PetBehavior, s: PetSurroundings, edit: NonNullable<PetB
     if (line == undefined)
         return;
     setAction(b, s.now, A.EditRemark);
+    const site = b.editSites[edit.byUserID];
+    if (site != undefined)
+        ++site.reactions;
     b.nextEditRemarkAt = s.now + EDIT_REMARK_INTERVAL_MS;
     b.editVisit = {at: {...edit.at}, line: {text: line.text, mood: isTakenAway(edit.kind) ? -1 : 1},
         until: s.now + EDIT_VISIT_MS};
@@ -2957,7 +3131,8 @@ function startWatch(b: PetBehavior, s: PetSurroundings, companion: PetCompanion)
 // Watching someone build: where it sees what they last built, out of their way (see findEditView), it stands turned to
 // it, has a word for it as it first comes, and reacts to each thing they do after (see reactToEdit); and as they build
 // out of its sight, or come to build too near it, or turn to watch it along a line through where it stands, it goes to
-// watch from elsewhere. Whether it goes on: for as long as it keeps to them, and they build.
+// watch from elsewhere. Its last reaction to them (see PET_EDIT_REACTION_LIMIT) it only sees out. Whether it goes on: for
+// as long as it keeps to them, and they build.
 function continueWatch(b: PetBehavior, s: PetSurroundings, companion: PetCompanion | undefined): boolean
 {
     const watch = b.watch;
@@ -2971,6 +3146,8 @@ function continueWatch(b: PetBehavior, s: PetSurroundings, companion: PetCompani
             runAboutForJoy(b, s, watch.rompFrom, WATCH_ROMP_REACH);
         return true;
     }
+    if (countReactions(b, now, watch.userID) >= PET_EDIT_REACTION_LIMIT)
+        return true;
     // On its way: from afar, only until it is near enough to see where to watch from.
     if (b.path.length > 0 && !b.stuck)
     {
@@ -2994,6 +3171,7 @@ function continueWatch(b: PetBehavior, s: PetSurroundings, companion: PetCompani
     {
         watch.arrived = true;
         watch.seenAt = site.lastAt;
+        ++site.reactions;
         cheerOn(b, s, site);
     }
     else if (site.lastAt > watch.seenAt && now >= watch.nextReactionAt && now >= site.lastAt + PET_REACTION_MS[0])
@@ -3039,7 +3217,8 @@ function goToWatch(b: PetBehavior, s: PetSurroundings, site: PetEditSite): boole
 
 // Something more someone it watches has built: a word now and then, a hop for joy, a start, or a little romp about where
 // it stands, by their shares (see WATCH_SHARES); else it only turns to it. What they take away it sees a little sadly:
-// a word now and then, as often, else a sad look.
+// a word now and then, as often, else a sad look. Each counts as a reaction (see PET_EDIT_REACTION_LIMIT), but for only
+// turning to it, and for a hop or a sad look that merely goes on.
 function reactToEdit(b: PetBehavior, s: PetSurroundings, site: PetEditSite): void
 {
     const now = s.now;
@@ -3049,18 +3228,21 @@ function reactToEdit(b: PetBehavior, s: PetSurroundings, site: PetEditSite): voi
     {
         if (draw < WATCH_SHARES.word && now >= watch.nextWordAt && now >= b.sayingUntil)
             cheerOn(b, s, site);
-        else
-            feelSad(b, now);
+        else if (!feelSad(b, now))
+            return;
     }
     else if ((draw -= WATCH_SHARES.word) < 0)
     {
         if (now >= watch.nextWordAt && now >= b.sayingUntil)
             cheerOn(b, s, site);
-        else
-            hopForJoy(b, now);
+        else if (!hopForJoy(b, now))
+            return;
     }
     else if ((draw -= WATCH_SHARES.hop) < 0)
-        hopForJoy(b, now);
+    {
+        if (!hopForJoy(b, now))
+            return;
+    }
     else if ((draw -= WATCH_SHARES.start) < 0)
         b.startledUntil = now + STARTLED_MS;
     else if ((draw -= WATCH_SHARES.romp) < 0)
@@ -3070,6 +3252,9 @@ function reactToEdit(b: PetBehavior, s: PetSurroundings, site: PetEditSite): voi
         b.joyUntil = watch.rompUntil;
         feelGlad(b, watch.rompUntil);
     }
+    else
+        return;
+    ++site.reactions;
 }
 
 // A word to someone it watches build: with a smile, on what they just did, or on whatever they do; or a little sadly,
@@ -3083,11 +3268,12 @@ function cheerOn(b: PetBehavior, s: PetSurroundings, site: PetEditSite): void
         speak(b, s.now, {text: line.text, mood: sad ? -1 : 1});
 }
 
-// A hop or two for joy where it stands, glad.
-function hopForJoy(b: PetBehavior, now: number): void
+// A hop or two for joy where it stands, glad. Whether it wasn't hopping already.
+function hopForJoy(b: PetBehavior, now: number): boolean
 {
     b.joyUntil = Math.max(b.joyUntil, now + randomBetween(WATCH_HOP_MS));
     feelGlad(b, b.joyUntil);
+    return !b.excited;
 }
 
 // Its face glad until then, and a while after.
@@ -3097,12 +3283,13 @@ function feelGlad(b: PetBehavior, until: number): void
     b.moodUntil = Math.max(b.moodUntil, until + randomBetween(PET_MOOD_LINGER_MS));
 }
 
-// Its face sad for a while from now, its hopping for joy over.
-function feelSad(b: PetBehavior, now: number): void
+// Its face sad for a while from now, its hopping for joy over. Whether it didn't look sad already.
+function feelSad(b: PetBehavior, now: number): boolean
 {
     b.mood = -1;
     b.moodUntil = Math.max(b.moodUntil, now + randomBetween(PET_MOOD_LINGER_MS));
     b.joyUntil = 0;
+    return b.expression != FaceExpressionEnumMap.Sad;
 }
 
 // Whether a pet standing on a place sees a point, which may be in a block just built: a little this side of it counts.
@@ -3348,12 +3535,14 @@ function gladden(b: PetBehavior, until: number): void
 }
 
 // Off on a romp, running about for joy a while near where it is, hopping, glad, its words to anyone put away as it turns
-// from them. Whether it found anywhere to run to.
-function startRomp(b: PetBehavior, s: PetSurroundings): boolean
+// from them; or, for joy at the rain or snow, about a place that comes down on, keeping to where it does, with a word on
+// it. Whether it found anywhere to run to.
+function startRomp(b: PetBehavior, s: PetSurroundings, weatherAt?: Vec3): boolean
 {
     setAction(b, s.now, A.Romp);
     b.actionUntil = s.now + randomBetween(ROMP_MS);
-    b.rompFrom = {...b.at};
+    b.rompFrom = {...(weatherAt ?? b.at)};
+    b.rompInWeather = weatherAt != undefined;
     if (!runAboutForJoy(b, s, b.rompFrom, ROMP_REACH))
     {
         endAction(b, s.now);
@@ -3361,8 +3550,12 @@ function startRomp(b: PetBehavior, s: PetSurroundings): boolean
     }
     if (b.addressee.length > 0)
         hush(b);
-    if (Math.random() < ROMP_WORDS_CHANCE && s.now >= b.sayingUntil)
-        speak(b, s.now, PetLineMap.pickCueLine("romp"));
+    if ((b.rompInWeather || Math.random() < ROMP_WORDS_CHANCE) && s.now >= b.sayingUntil)
+    {
+        const line = b.rompInWeather ? pickWeatherLine(b, s) : PetLineMap.pickCueLine("romp");
+        if (line != undefined)
+            speak(b, s.now, line);
+    }
     feelGlad(b, b.actionUntil);
     return true;
 }
@@ -3376,13 +3569,13 @@ function continueRomp(b: PetBehavior, s: PetSurroundings): boolean
 }
 
 // Off at a run to somewhere it can get to on its floor, within so far of a place, and neither right by where it is, nor
-// by a pet it hates, nor in the way of anyone building (see isOutOfTheWay), nor where a wind lifts it. Whether it found
-// one.
+// by a pet it hates, nor in the way of anyone building (see isOutOfTheWay), nor where a wind lifts it, nor, on a romp in
+// the rain or snow, where none comes down. Whether it found one.
 function runAboutForJoy(b: PetBehavior, s: PetSurroundings, from: Vec3, reach: number): boolean
 {
     const passes = (place: Vec3) => onSameFloor(place, b.at) && flatDistance(place, from) <= reach
         && flatDistance(place, b.at) >= MIN_ROMP_RUN && isRoomy(s, place) && !isNearHated(b, s, place)
-        && isOutOfTheWay(b, s.now, place);
+        && isOutOfTheWay(b, s.now, place) && (!b.rompInWeather || isUnderWeather(s, place));
     const dash = findStraightRun(b, s, from, reach, place => passes(place) && !isLifted(s, place));
     if (dash != undefined)
     {
@@ -3749,7 +3942,10 @@ function setAction(b: PetBehavior, now: number, action: number, targetId: string
     if (action != A.Watch)
         b.watch = undefined;
     if (action != A.Romp)
+    {
         b.rompFrom = undefined;
+        b.rompInWeather = false;
+    }
     if (!isGame(action))
         b.game = undefined;
     if (b.path.length > 0)

@@ -3,6 +3,7 @@ import path from "path";
 import fs from "fs";
 import { MAX_GUESTS_PER_CLIENT, WINDOW_MS } from "../../../src/server/user/util/guestCreationLimitUtil";
 import { MINUTE_IN_MS } from "../../../src/shared/system/sharedConstants";
+import { TIMEOUTS } from "../helpers/constants";
 
 const AUTH_STATE_PATH = path.join(__dirname, "../.auth/guest.json");
 const AUTH_STATE_MAX_AGE_MS = 30 * 60 * 1000; // 30 minutes
@@ -51,6 +52,11 @@ setup("authenticate as guest", async ({ page }) => {
 
     // Verify the authenticated game page rendered
     await expect(page.locator("#gameCanvasRoot")).toBeAttached({ timeout: 30_000 });
+
+    // Over a new guest's screen until accepted, which is kept for the tests (see HouseRulesUtil).
+    const acceptHouseRules = page.locator("#houseRulesOkButton");
+    await acceptHouseRules.click({ timeout: TIMEOUTS.ROOM_LOAD });
+    await expect(acceptHouseRules).toBeHidden();
 
     // Save cookies for reuse by all authenticated test projects
     await page.context().storageState({ path: AUTH_STATE_PATH });

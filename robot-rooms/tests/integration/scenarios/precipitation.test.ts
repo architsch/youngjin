@@ -1,6 +1,12 @@
-/** Rain and snow: what stops them as they fall (see PrecipitationCoverUtil). */
+/**
+ * Rain and snow: what stops them as they fall (see PrecipitationCoverUtil), where they come down for what goes by that
+ * without drawing them (see RoomWeatherUtil), and what is heard of them and of the wind (see WeatherSoundMixUtil,
+ * WeatherExposureUtil).
+ */
 import { describe, it, expect } from "vitest";
 import { createTestRoom } from "../helpers/roomContent";
+import WeatherExposureUtil, { WEATHER_SOUND_RANGE } from "../../../src/client/audio/util/weatherExposureUtil";
+import WeatherSoundMixUtil from "../../../src/client/audio/util/weatherSoundMixUtil";
 import PrecipitationCoverMap from "../../../src/client/graphics/precipitation/maps/precipitationCoverMap";
 import PrecipitationCoverUtil, { PRECIPITATION_AREA_MIN_X, PRECIPITATION_AREA_MIN_Z, PRECIPITATION_COVER_HEIGHT,
     PRECIPITATION_COVER_TEXEL as TEXEL, PRECIPITATION_COVER_TEXELS_PER_UNIT, PRECIPITATION_COVER_WIDTH,
@@ -9,11 +15,15 @@ import PrecipitationCoverUtil, { PRECIPITATION_AREA_MIN_X, PRECIPITATION_AREA_MI
 import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfigMap";
 import PhysicsManager from "../../../src/shared/physics/physicsManager";
 import { ColliderConfig } from "../../../src/shared/physics/types/colliderConfig";
+import { PrecipitationTypeEnumMap } from "../../../src/shared/room/types/precipitationType";
 import RoomRuntimeMemory from "../../../src/shared/room/types/roomRuntimeMemory";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
+import RoomPrefsUtil, { MAX_ROOM_PREFS_STEP } from "../../../src/shared/room/util/roomPrefsUtil";
+import RoomWeatherUtil from "../../../src/shared/room/util/roomWeatherUtil";
 import Voxel from "../../../src/shared/voxel/types/voxel";
 import VoxelGrid from "../../../src/shared/voxel/types/voxelGrid";
-import { COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, MAX_ROOM_Y, NUM_VOXEL_COLS, VOXEL_CELL_SIZE }
+import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
+import { COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, MAX_ROOM_X, MAX_ROOM_Y, MAX_ROOM_Z, NUM_VOXEL_COLS, VOXEL_CELL_SIZE }
     from "../../../src/shared/system/sharedConstants";
 
 const ROOM_ID = "rainy-room";
@@ -108,5 +118,56 @@ describe("what stops rain and snow", () => {
         {
             PhysicsManager.unload(ROOM_ID);
         }
+    });
+});
+
+describe("where rain and snow come down, for what is heard of them and for pets", () => {
+    it("is under a gap in the ceiling, or as far beside it as the wind has carried them since", () => {
+        const voxels = noBlocks();
+        voxels.forEach(voxel => { voxel.blockLayerMask = 1 << COLLISION_LAYER_MAX; });
+        voxels[ROW * NUM_VOXEL_COLS + COL].blockLayerMask = 0;
+        const underIt = {x: CELL_X, y: 1, z: CELL_Z};
+        expect(RoomWeatherUtil.reaches(voxels, underIt, 0, 0)).toBe(true);
+        expect(RoomWeatherUtil.reaches(voxels, {...underIt, x: CELL_X + 2}, 0, 0)).toBe(false);
+
+        // Going half as far along as it falls, it lands that much past the gap of what it fell from the ceiling's middle.
+        const SLANT = 0.5;
+        const carried = SLANT * ((COLLISION_LAYER_MAX + 0.5) * COLLISION_LAYER_HEIGHT - underIt.y);
+        expect(RoomWeatherUtil.reaches(voxels, {...underIt, x: CELL_X + carried}, SLANT, 0)).toBe(true);
+        expect(RoomWeatherUtil.reaches(voxels, underIt, SLANT, 0)).toBe(false);
+    });
+});
+
+describe("what is heard of the weather", () => {
+    const still = {...RoomPrefsUtil.decode(""), windSpeedStep: 0, precipitationSizeStep: MAX_ROOM_PREFS_STEP};
+    const {None, Rain, Snow} = PrecipitationTypeEnumMap;
+
+    it("is the wind, whatever falls, and rain of drops large enough besides: snow lands without a sound", () => {
+        const heard = (prefs: typeof still) => {
+            const mix = WeatherSoundMixUtil.get(prefs);
+            return (mix == undefined) ? "nothing"
+                : [WeatherSoundMixUtil.hasWind(mix) ? "wind" : "", WeatherSoundMixUtil.hasRain(mix) ? "rain" : ""].join("");
+        };
+        const windy = {...still, windSpeedStep: MAX_ROOM_PREFS_STEP};
+        expect([None, Rain, Snow].map(type => heard({...still, precipitationType: type}))).toEqual(["nothing", "rain", "nothing"]);
+        expect([None, Rain, Snow].map(type => heard({...windy, precipitationType: type}))).toEqual(["wind", "windrain", "wind"]);
+        expect(heard({...still, precipitationType: Rain, precipitationSizeStep: 0})).toBe("nothing");
+    });
+
+    it("is all of it out in the open, less of it under a gap in the ceiling, and less again in a closed room", () => {
+        const ear = {x: 0.5 * MAX_ROOM_X + 0.5 * VOXEL_CELL_SIZE, y: 1, z: 0.5 * MAX_ROOM_Z + 0.5 * VOXEL_CELL_SIZE};
+        const hear = (voxels: Voxel[]) => WeatherExposureUtil.measure(voxels, ear, {x: 1, y: 0, z: 0}, 0, 0,
+            {level: 0, cutoffHz: 0, pan: 0}).level;
+        const room = createTestRoom(ROOM_ID, "", RoomTypeEnumMap.Hub).voxelGrid.voxels;
+        expect(hear(noBlocks())).toBe(1);
+        const indoors = hear(room);
+
+        // Opened to the sky a third of as far as the weather is heard, each way.
+        const isNear = (voxel: Voxel) => Math.max(Math.abs((voxel.col + 0.5) * VOXEL_CELL_SIZE - ear.x),
+            Math.abs((voxel.row + 0.5) * VOXEL_CELL_SIZE - ear.z)) < WEATHER_SOUND_RANGE / 3;
+        room.filter(isNear).forEach(voxel => { voxel.blockLayerMask = 0; });
+        const underGap = hear(room);
+        expect(underGap).toBeGreaterThan(indoors);
+        expect(underGap).toBeLessThan(1);
     });
 });

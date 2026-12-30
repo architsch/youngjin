@@ -20,7 +20,7 @@ A folder gets one line here, saying what it holds. Its modules are named in the 
 
 ### `/src` - Main Source Code
 - **`/client`** - Client-side code (browser)
-  - `/audio` - Sound (AudioManager): clips cut from the one bundled file, streams, which event sounds as what, and a pet's voice
+  - `/audio` - Sound (AudioManager): clips cut from the one bundled file, streams, which event sounds as what, a pet's voice, and the weather's sound, which the browser makes as it plays
   - `/graphics` - 3D graphics for game objects, voxels, and world-space gizmos
   - `/inventory` - What the user holds, as the server tells it (ClientInventoryManager), and what they earn, buy and rent with it
   - `/networking` - Client-side networking (SocketsClient for Socket.IO, RestAPI and the API clients over it)
@@ -114,5 +114,6 @@ The game's own rules, beside the repository's (see [`../CLAUDE.md`](../CLAUDE.md
 - **A Tweaked Constant Fails No Test** ([`tests-and-constants.md`](../.claude/rules/tests-and-constants.md)): no test fails only because a constant under `src/` took another value. A test reads the constant and follows it, and holds no setting to a value or to another setting.
 - **No Test Is Left to Luck** ([`tests-and-luck.md`](../.claude/rules/tests-and-luck.md)): no test passes in one run and fails in the next with nothing changed. One seen to fail now and then is mended or reported, never just run again.
 - **Obsolete Audio Files Are Removed Unasked** ([`audio-files.md`](../.claude/rules/audio-files.md)): whenever a change touches the game's sounds, the audio files under `../public/app/assets/audio` that nothing uses any more go in the same change, unasked, but never one a build on the server still plays: staging, live, or the backup a rollback restores.
+- **A Sound Is Made in Code Where It Can Be** ([`synthesized-sounds.md`](../.claude/rules/synthesized-sounds.md)): a new sound is made by code, in the browser as it plays or by the build, and not shipped as a recording, wherever that helps performance and saves memory and bandwidth; a recording is for what code can't make sound real. The same holds for anything else code can make as well as a file would.
 - **New Images Are Marked New, and Named for Whoever Speaks of Them** ([`new-images.md`](../.claude/rules/new-images.md)): whenever images are added to the picture map, they take the New mark from the ones added before them (a chooser offers the new ones first, tagged), and what helpers, pets and agents call each of them, and what pets say of it, is checked, in the same change, unasked.
 - **New Kinds of User Activity Are Put to the Maker** ([`activity-logs.md`](../.claude/rules/activity-logs.md)): whenever a feature gives people a new kind of thing to do in the game, the maker is asked whether it becomes a kind of activity log in the 5-minute history that helpers and pets are told of whoever they answer (`ActivityLog`): none is added unasked, and none passed over in silence. A new type of placeable object gets its words in `ACTIVITY_THING_WORDS` unasked.

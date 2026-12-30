@@ -1,4 +1,4 @@
-import { MAX_ROOM_PREFS_STEP } from "../../../../shared/room/util/roomPrefsUtil";
+import RoomPrefsUtil, { MAX_ROOM_PREFS_STEP } from "../../../../shared/room/util/roomPrefsUtil";
 import { PrecipitationTypeEnumMap } from "../../../../shared/room/types/precipitationType";
 import { ATMOSPHERE_COLOR_PALETTE_NAME } from "../../../../shared/system/sharedConstants";
 import useEditableRoomPrefs from "../../util/editableRoomPrefs";
@@ -8,20 +8,21 @@ import FormPaletteColorInput from "../input/formPaletteColorInput";
 import FormRangeInput from "../input/formRangeInput";
 import ScrollPanel from "./scrollPanel";
 
-// Rain and snow settings (see CustomizeRoomPanel, @docs/graphics/precipitation.md, useEditableRoomPrefs). All but
-// the type are left out while nothing falls, when they would change nothing to be seen.
-export default function PrecipitationPanel({ anchorElementId, onClose }: Props)
+// A room's weather settings: its rain or snow, and its wind (see CustomizeRoomPanel, @docs/graphics/precipitation.md,
+// useEditableRoomPrefs). While nothing falls, how it would fall is left out, since it would change nothing to be
+// seen; the wind stays, since it is heard all the same.
+export default function WeatherPanel({ anchorElementId, onClose }: Props)
 {
     const [prefs, apply] = useEditableRoomPrefs();
     const falling = prefs.precipitationType != PrecipitationTypeEnumMap.None;
 
-    return <ScrollPanel id="precipitationOptions" anchorElementId={anchorElementId} onClose={onClose} size="lg">
+    return <ScrollPanel id="weatherOptions" anchorElementId={anchorElementId} onClose={onClose} size="lg">
         <div className={COLUMN_CLASS_NAMES}>
             <div className="flex flex-row items-center gap-1">
-                <Text content="Type" size="sm"/>
+                <Text content="Rain/Snow" size="sm"/>
                 <DropdownInput id="precipitationTypeInput" options={TYPE_OPTIONS}
                     currValue={String(prefs.precipitationType)}
-                    setValue={(value) => apply(next => next.precipitationType = Number(value))}
+                    setValue={(value) => apply(next => RoomPrefsUtil.choosePrecipitationType(next, Number(value)))}
                 />
             </div>
             {falling && <>
@@ -45,32 +46,32 @@ export default function PrecipitationPanel({ anchorElementId, onClose }: Props)
                 />
             </>}
         </div>
-        {falling && <div className={COLUMN_CLASS_NAMES}>
-            <FormRangeInput
+        <div className={COLUMN_CLASS_NAMES}>
+            {falling && <FormRangeInput
                 label="Fall Speed"
                 currValue={String(prefs.precipitationFallSpeedStep)}
                 setValue={(value) => apply(next => next.precipitationFallSpeedStep = Number(value))}
                 min="0" max={MAX_STEP_ATTRIBUTE} step="1"
-            />
+            />}
             <FormRangeInput
                 label="Wind Speed"
-                currValue={String(prefs.precipitationWindSpeedStep)}
-                setValue={(value) => apply(next => next.precipitationWindSpeedStep = Number(value))}
+                currValue={String(prefs.windSpeedStep)}
+                setValue={(value) => apply(next => next.windSpeedStep = Number(value))}
                 min="0" max={MAX_STEP_ATTRIBUTE} step="1"
             />
             <FormRangeInput
                 label="Wind Direction"
-                currValue={String(prefs.precipitationWindDirectionStep)}
-                setValue={(value) => apply(next => next.precipitationWindDirectionStep = Number(value))}
+                currValue={String(prefs.windDirectionStep)}
+                setValue={(value) => apply(next => next.windDirectionStep = Number(value))}
                 min="0" max={MAX_STEP_ATTRIBUTE} step="1"
             />
             <FormRangeInput
                 label="Turbulence"
-                currValue={String(prefs.precipitationTurbulenceStep)}
-                setValue={(value) => apply(next => next.precipitationTurbulenceStep = Number(value))}
+                currValue={String(prefs.windTurbulenceStep)}
+                setValue={(value) => apply(next => next.windTurbulenceStep = Number(value))}
                 min="0" max={MAX_STEP_ATTRIBUTE} step="1"
             />
-        </div>}
+        </div>
     </ScrollPanel>;
 }
 

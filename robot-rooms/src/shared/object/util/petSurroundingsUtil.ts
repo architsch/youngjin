@@ -1,4 +1,5 @@
 import Room from "../../room/types/room";
+import RoomWeatherUtil from "../../room/util/roomWeatherUtil";
 import VoxelPathUtil from "../../voxel/util/voxelPathUtil";
 import ObjectTypeConfigMap from "../maps/objectTypeConfigMap";
 import PetPersonSighting from "../types/petPersonSighting";
@@ -37,7 +38,8 @@ const PetSurroundingsUtil =
                     playing: SpeakerActivityUtil.isInPlay(SpeakerActivityUtil.get(obj))});
             }
         }
-        return {now, roomID: room.id, voxels: room.voxelGrid.voxels, objectById: room.objectById, pets, people};
+        return {now, roomID: room.id, voxels: room.voxelGrid.voxels, objectById: room.objectById, pets, people,
+            weather: RoomWeatherUtil.read(room.prefs)};
     },
     // The room as one of its pets finds it: with the others.
     seenBy: (surroundings: PetSurroundings, objectId: string): PetSurroundings =>

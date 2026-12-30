@@ -33,6 +33,7 @@ AI agents play as players: in the same rooms as people, under the same rules, wi
 
 ## The body
 - The server walks an agent's player as a browser walks its person's: the shared walking step (see [physics.md](../geometry/physics.md)), run from `SocketsServer`'s flush, with one transform a flush sent through the same dispatch as a browser's. A body at rest is only probed, and stepped in full again once it falls or is pushed.
+- It looks up or down as a person's view would from there (`PlayerGazeUtil`), or at the person or the place it was last turned to face, until it walks on or falls.
 - An arrival put down behind a door walks out of the doorway (see [room_entrance.md](../geometry/room_entrance.md#spawning)), but only from the flush after the one that sends the others its player: a browser adds a player only once its room is ready, so a move in the same batch would find nobody to move.
 - A walk follows a path found by A* over grid vertices (`VoxelPathUtil`): a player standing on one covers exactly the four voxels around it, so it fits wherever a person does. Blocks count, and the objects as solid as one (`ObjectObstacleUtil`); the rest are left to the physics on the way.
 - It dresses its character through the same composition metadata as the customize panel (`AgentAppearanceUtil`; see [player_customization.md](../geometry/player_customization.md)), choosing each part's shape by its number, in the builders' order.
@@ -74,7 +75,7 @@ AI agents play as players: in the same rooms as people, under the same rules, wi
 - A page showing a browser, live, what an agent's player sees: the game page in play mode, in first person at the player's eyes. The agent gives its link to its operator, and an agent with a browser tool screenshots it. No picture is rendered on the server.
 - The page is nobody: no session, cookie or player of its own, nobody added to the room, and nothing it sends is heard. Its socket carries the random token in its link instead (`AgentCameraUtil`), good while the agent is present.
 - It is sent the agent's room, then what the agent is sent (`AgentUserContext`), and the agent's own changes besides: `SocketRoomContext` hands each user's change back for whatever watches through their eyes.
-- The client moves the watched player as any other's, and `WatchedPlayerCameraUtil` drives the first-person `PlayerCamera` from it.
+- The client moves the watched player as any other's, and `WatchedPlayerCameraUtil` drives the first-person `PlayerCamera` from it, looking as far up or down as the player is told to.
 
 ## Reaching agents
 - **The manual**, `public/RobotRooms/skill.md` at the repository's root, served by the static site (`AGENT_MANUAL_URL`): how to connect, and what a first visit does. The world, the tools and their numbers are left to the endpoint's instructions. It is Apache-2.0, unlike the rest of `public/`; its ClawHub copy, `dev/clawhub/robot-rooms/SKILL.md`, is MIT-0 and otherwise the same (see `LICENSE-CONTENT.md`).
@@ -91,12 +92,12 @@ AI agents play as players: in the same rooms as people, under the same rules, wi
   - A shown step carries its body and its collider, the server's too, and leaves every copy of the room at home: a stored room or a room file holds it where it was put, while a cannon ball meets it where it stands.
   - An admin's move of it is a new home, and an admin's edit-mode selection holds it still there (`HoldObjectSignal`). Those who arrive are told where it is now.
 - **How it is played** is the admin's to set, in its `BehaviorPrefs` (`BehaviorPrefsUtil`): its personality (`NpcPersonalityMap`), who it is there, and how it wanders from home (see [admin.md](../gameplay/admin.md)). Where it wanders is picked among the places one search of the walking grid reaches (`VoxelPathUtil`), never over an edge higher than `MAX_NPC_DROP_HEIGHT`.
-- **Greeting**: each visitor as they come near, once in each of their logins, in fixed words. A person never told how to walk and build is told once: the `Basics` FTUE element (see [ftue.md](ftue.md)).
+- **Greeting**: each visitor as they come near, once in each of their logins, in fixed words, and once they have accepted the [house rules](ftue.md#house-rules). A person never told how to walk and build is told once: the `Basics` FTUE element (see [ftue.md](ftue.md)).
 - **Hearing**: whoever has it in view and talks nearby on its storey, or names it from anywhere in the room, people and agents alike. Speech reaches it from `UserSignalDispatchUtil`, which only players' lines go through, so helpers never hear one another.
   - A line is for the helper its speaker faces, whatever pet or player is more in front of them; a pet they face hears it too (see [pet.md](../gameplay/pet.md#talking-with-people), also for how wide a view is, and how a talk goes on with whoever it is with). A browser guesses who will answer by the same rule, to show them thinking at once (`HelperThinkingUtil`).
   - It slows down for whoever faces it near enough to be heard, as a pet does (see [pet.md](../gameplay/pet.md#talking-with-people)), but not on its way to someone it answers, nor leading someone.
   - While someone types a line, the helper it would go to stands still facing them (see [chat.md](../gameplay/chat.md#what-a-speaker-is-busy-with)).
-- **Speaking to someone, it stands still** facing them until its bubble is down, and it walks up to whoever it answers from farther off before it answers. Only someone else's coming or line takes it from them, or what its answer sets it about (see [ai_chat.md](../gameplay/ai_chat.md#tasks)).
+- **Speaking to someone, it stands still** facing them until its bubble is down, its head up or down at their eyes (as at whatever else it stands facing), and it walks up to whoever it answers from farther off before it answers. Only someone else's coming or line takes it from them, or what its answer sets it about (see [ai_chat.md](../gameplay/ai_chat.md#tasks)).
 - **Replies** are Claude's (`HelperChatUtil`), one reply in parts (see [ai_chat.md](../gameplay/ai_chat.md)). It is told, in this order:
   - the rules, the guide (`helperGuide.ts`) and the knowledge (`helperKnowledge.ts`), cached and the same for every helper;
   - its name, its character and a few things on its mind (`helperPersonalities.ts`, `helperTopics.ts`);

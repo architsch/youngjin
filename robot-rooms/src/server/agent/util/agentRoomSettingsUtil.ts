@@ -57,11 +57,13 @@ const SETTINGS: {[group: string]: {[setting: string]: Setting}} = {
         size: {pref: "precipitationSizeStep"},
         density: {pref: "precipitationDensityStep"},
         fall_speed: {pref: "precipitationFallSpeedStep"},
-        wind_speed: {pref: "precipitationWindSpeedStep"},
-        wind_direction: {pref: "precipitationWindDirectionStep"},
-        turbulence: {pref: "precipitationTurbulenceStep"},
+        wind_speed: {pref: "windSpeedStep"},
+        wind_direction: {pref: "windDirectionStep"},
+        turbulence: {pref: "windTurbulenceStep"},
     },
 };
+// What of rain_snow is the room's wind, which blows whether or not anything falls.
+const WIND_SETTINGS = ["wind_speed", "wind_direction", "turbulence"];
 
 // How a room looks, as its owner sets it in the browser's customize-room panel, by the same names.
 const AgentRoomSettingsUtil =
@@ -79,14 +81,14 @@ function describe(room: Room): AgentRoomSettings
 {
     const prefs = RoomPrefsUtil.decode(room.prefs);
     const settings: AgentRoomSettings = {texture_pack: room.texturePackPath};
+    // With nothing falling, the panel leaves out how it would fall, and so does this: the wind is all that is left.
+    const falls = prefs.precipitationType != PrecipitationTypeEnumMap.None;
     for (const [group, groupSettings] of Object.entries(SETTINGS))
     {
-        settings[group] = Object.fromEntries(Object.entries(groupSettings).map(([name, setting]) =>
-            [name, tell(setting, prefs[setting.pref])]));
+        settings[group] = Object.fromEntries(Object.entries(groupSettings)
+            .filter(([name]) => falls || groupSettings != SETTINGS.rain_snow || name == "type" || WIND_SETTINGS.includes(name))
+            .map(([name, setting]) => [name, tell(setting, prefs[setting.pref])]));
     }
-    // With nothing falling, the panel leaves out how it would fall, and so does this.
-    if (prefs.precipitationType == PrecipitationTypeEnumMap.None)
-        settings.rain_snow = {type: tell(SETTINGS.rain_snow.type, prefs.precipitationType)};
     return settings;
 }
 

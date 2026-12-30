@@ -43,14 +43,14 @@ export default function ScrollPanel({ children, id, onClose, closeRowContent, an
     const rowClassNames = `flex flex-row items-stretch ${tight ? "gap-2 p-2" : "gap-3"}`;
     const closeButton = closable && <IconButton id={id ? `${id}Close` : undefined} icon={<CloseIcon/>} size="sm"
         onClick={() => onCloseRef.current?.()}/>;
-    const panel = <div className={`flex flex-col gap-1 items-start min-w-0 ${anchored ? "w-fit max-w-full shrink-0" : ""} ${additionalClassNames}`}>
+    const panel = <div className={`flex flex-col gap-1 items-start min-w-0 ${anchored ? "w-fit max-w-full max-h-full shrink-0" : ""} ${additionalClassNames}`}>
         {closeRowContent
             ? <div className="flex flex-row items-center gap-3 w-full">
                 {closeButton}
                 {closeRowContent}
             </div>
             : closeButton}
-        <div id={id} className={`${tight ? "" : "p-2"} flex flex-col w-fit max-w-full ${maxHeightClassNames[size]} bg-gray-700 rounded-lg pointer-events-auto yj-surface-convex`}>
+        <div id={id} className={`${tight ? "" : "p-2"} flex flex-col w-fit max-w-full ${anchored ? "min-h-0" : ""} ${maxHeightClassNames[size]} bg-gray-700 rounded-lg pointer-events-auto yj-surface-convex`}>
             {overhang
                 // The scroller clips, so it reaches up past the panel's edge; only the row inside it takes
                 // pointer input, which keeps that extra room click-through, and only the row shows the hints.
@@ -86,10 +86,11 @@ export default function ScrollPanel({ children, id, onClose, closeRowContent, an
     </div>;
 }
 
-// Max heights before scrolling; the taller cap is for content that must be seen whole (e.g. room plan).
+// Max heights before scrolling; the taller cap is for content that must be seen whole (e.g. room plan), and
+// leaves a phone more of the room in view. An anchored panel is also never taller than the space above its entry.
 const maxHeightClassNames = {
     md: "max-h-[30vh]",
-    lg: "max-h-[58vh]",
+    lg: "max-h-[75vh] phone:max-h-[58vh]",
 };
 
 // Gap between an anchored panel and the entry it hangs above.

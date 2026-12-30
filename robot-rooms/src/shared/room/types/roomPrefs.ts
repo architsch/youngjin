@@ -46,17 +46,19 @@ export default interface RoomPrefs
     groundSoftnessStep: number;
 
     // Rain or snow (see PrecipitationTypeEnumMap; none by default): its color ("Atmosphere" palette), a drop's or a
-    // flake's size, how many fill the air, how fast they fall, the wind that carries them across the ground (its
-    // speed and bearing), and how much that wind wavers. Each step is read on the scale of what falls (see
+    // flake's size, how many fill the air, and how fast they fall. Each step is read on the scale of what falls (see
     // RoomPrefsUtil).
     precipitationType: number;
     precipitationColorIndex: number;
     precipitationSizeStep: number;
     precipitationDensityStep: number;
     precipitationFallSpeedStep: number;
-    precipitationWindSpeedStep: number;
-    precipitationWindDirectionStep: number;
-    precipitationTurbulenceStep: number;
+
+    // The room's wind, whether or not anything falls (none by default): its speed, its bearing, and how much it
+    // wavers. It is heard (see WeatherSoundSystem), and carries what falls across the ground.
+    windSpeedStep: number;
+    windDirectionStep: number;
+    windTurbulenceStep: number;
 
     // Hubs only: where this one stands in the order the balancer fills hubs, smallest first (see
     // RoomPickerUtil). Other room types carry it and never have it read.

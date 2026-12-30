@@ -32,6 +32,7 @@ On connect (`UserSessionUtil`, as on an agent's first request), `RoomPickerUtil`
   - a spot with no object of its own by a placeholder object carrying a tag. The player starts on the floor under the object tagged as the start. With none, they come in by the room's default entrance door, as into a multiplayer room (see [room_entrance.md](../geometry/room_entrance.md#spawning)), and in a room without one start in its middle, or as near it as its blocks let anyone stand.
 - A thing the room lacks is reported once and read as nothing, so a step carries on as well as it can.
 - The tutorial is a single storey: a row of small rooms separated by walls that steps take down, each under a volume of its name. Its fixtures are the receptionist (an Idle NPC; see [NPCs](#npcs)) and the exit door.
+- `tutorial_fancy` is another design of the tutorial's room, with the same tags and volumes, kept in the map for later. No mode plays it.
 
 ### Room editor
 - A single-player mode of its own, open to admins only, with no steps: the admin edits the room with every edit-mode tool, as the superuser of a room nobody else is in.

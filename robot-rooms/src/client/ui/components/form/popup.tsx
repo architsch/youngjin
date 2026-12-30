@@ -6,7 +6,7 @@ import { MOUSE_DRAG_THRESHOLD_PX, TOUCH_DRAG_THRESHOLD_PX } from "../../../syste
 import { numOpenPopupsObservable } from "../../../system/clientObservables";
 import PopupUtil from "../../util/popupUtil";
 
-export default function Popup({ children, showCloseButton = false, title = "" }: Props)
+export default function Popup({ children, showCloseButton = false, closesOnBackdrop = true, title = "" }: Props)
 {
     const hasTopBar = showCloseButton || title.length > 0;
     const downOnBackdropRef = useRef(false);
@@ -36,7 +36,8 @@ export default function Popup({ children, showCloseButton = false, title = "" }:
             const thresholdPx = downIsMouseRef.current
                 ? MOUSE_DRAG_THRESHOLD_PX : TOUCH_DRAG_THRESHOLD_PX;
             const movedTooFar = dx * dx + dy * dy > thresholdPx * thresholdPx;
-            const shouldClose = downOnBackdropRef.current && e.target === e.currentTarget && !movedTooFar;
+            const shouldClose = closesOnBackdrop && downOnBackdropRef.current && e.target === e.currentTarget
+                && !movedTooFar;
             downOnBackdropRef.current = false;
             if (shouldClose)
                 PopupUtil.closePopup();
@@ -66,5 +67,6 @@ interface Props
 {
     children: ReactNode;
     showCloseButton?: boolean;
+    closesOnBackdrop?: boolean;
     title?: string;
 }

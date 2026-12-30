@@ -69,38 +69,6 @@ const BUILDER_TYPE_BY_PART: {[part: string]: string} = {
     bottom: "PlayerBottom",
 };
 
-// Where the codec places each slot, in grid units, the left ear and arm mirrored; and the heights of the neck and the
-// waist every body has. A test holds these to the codec (see PlayerCompositionCodec).
-const SLOT_PLACEMENTS: {[part: string]: {x: number, y: number, z: number, mirrored: boolean}[]} = {
-    head: [{x: 0, y: 6, z: 0, mirrored: false}],
-    ear: [{x: 2.5, y: 6, z: 0, mirrored: false}, {x: -2.5, y: 6, z: 0, mirrored: true}],
-    hat: [{x: 0, y: 9, z: 0, mirrored: false}],
-    torso: [{x: 0, y: -1, z: 0, mirrored: false}],
-    arm: [{x: 2.5, y: -1, z: 0, mirrored: false}, {x: -2.5, y: -1, z: 0, mirrored: true}],
-    bottom: [{x: 0, y: -8, z: 0, mirrored: false}],
-};
-const NECK_Y = 3.5;
-const WAIST_Y = -5.5;
-
-function buildSlot(part: string, params: InstancedMeshCompositionParams): InstancedMeshCompositionPart[]
-{
-    const parts: InstancedMeshCompositionPart[] = [];
-    for (const {x, y, z, mirrored} of SLOT_PLACEMENTS[part])
-    {
-        const builder = InstancedMeshCompositionBuilderMap[`${BUILDER_TYPE_BY_PART[part]}_${params.types[part]}`](
-            params, parts).offset(x, y, z);
-        (mirrored ? builder.mirrored() : builder).run();
-    }
-    return parts;
-}
-
-function buildFixed(params: InstancedMeshCompositionParams, y: number): InstancedMeshCompositionPart[]
-{
-    const parts: InstancedMeshCompositionPart[] = [];
-    InstancedMeshCompositionBuilderMap["PlayerNeckAndWaist"](params, parts).offset(0, y, 0).run();
-    return parts;
-}
-
 // A part's extent as a box, a cylinder's by its axis and diameter, and the axes across which it has flat faces: a box's
 // three, a cylinder's own (its ends), and none of a square's, which lies over another face on purpose (the eyes).
 interface PartBox
@@ -132,19 +100,17 @@ function toPartBox(part: InstancedMeshCompositionPart): PartBox
     return {min: center.map((c, i) => c - half[i]), max: center.map((c, i) => c + half[i]), flatAxes};
 }
 
-// Every shape of every slot ("head 3", numbered from 1 as agents number them), and the neck and waist, as boxes.
+// A whole body with every shape of every slot in turn ("head 3", numbered from 1 as agents number them), as boxes.
 function getPartBoxesByShape(): {[shape: string]: PartBox[]}
 {
-    const {params} = PlayerCompositionCodec.getRandomComposition(0, UNIT_VEC3);
-    const byShape: {[shape: string]: PartBox[]} = {
-        "neck and waist": [...buildFixed(params, NECK_Y), ...buildFixed(params, WAIST_Y)].map(toPartBox),
-    };
-    for (const part of Object.keys(SLOT_PLACEMENTS))
+    const {params, parts} = PlayerCompositionCodec.getRandomComposition(0, UNIT_VEC3);
+    const byShape: {[shape: string]: PartBox[]} = {};
+    for (const part of Object.keys(BUILDER_TYPE_BY_PART))
     {
         for (let type = 0; type < PlayerCompositionConstants.numTypes[part]; ++type)
         {
-            byShape[`${part} ${type + 1}`] = buildSlot(part, {...params, types: {...params.types, [part]: type}})
-                .map(toPartBox);
+            const encoded = PlayerCompositionCodec.encode({...params, types: {...params.types, [part]: type}}, parts);
+            byShape[`${part} ${type + 1}`] = decodePlayerComposition(playerCodecPrefix() + encoded).parts.map(toPartBox);
         }
     }
     return byShape;
@@ -410,7 +376,7 @@ describe("indexed mesh composition", () => {
 // ─── How a part is placed ──────────────────────────────────────────────
 
 describe("composition part placement", () => {
-    it("a part is drawn where three.js has a child of its object, turned to the part's direction", () => {
+    it("a part turns whole with its object, from where three.js has a child of one not turned", () => {
         const placements: [THREE.Vector3, THREE.Euler, number][] = [
             [new THREE.Vector3(0, 0, 0), new THREE.Euler(0, 0, 0), 1],
             [new THREE.Vector3(12.5, 3, -7), new THREE.Euler(0, Math.PI / 2, 0), 1],
@@ -428,16 +394,16 @@ describe("composition part placement", () => {
             for (const dir of DIR_VEC_BY_CODE)
             {
                 const child = new THREE.Object3D();
-                object.add(child);
-                child.lookAt(object.localToWorld(new THREE.Vector3(dir.x, dir.y, dir.z)));
+                child.lookAt(new THREE.Vector3(dir.x, dir.y, dir.z));
                 child.position.set(0.3, -0.7, 1.2);
                 child.scale.set(0.5, 2, 1.5);
-                child.updateMatrixWorld();
+                child.updateMatrix();
+                const expected = child.matrix.premultiply(object.matrixWorld);
 
                 const drawn = InstancedPartUtil.bakePartMatrix(object, 0.3, -0.7, 1.2, dir.x, dir.y, dir.z, 0.5, 2, 1.5,
                     new THREE.Matrix4());
-                drawn.elements.forEach((element, i) => expect(element).toBeCloseTo(child.matrixWorld.elements[i], 4));
-                object.remove(child);
+                // No finer, since three.js leans a child that faces straight up or down a little off it.
+                drawn.elements.forEach((element, i) => expect(element).toBeCloseTo(expected.elements[i], 3));
             }
         }
     });

@@ -4,6 +4,7 @@ import { PetEditKind } from "../types/petEditKind";
 import PetLine from "../types/petLine";
 import PetLineData from "../types/petLineData";
 import PetPictureWords from "../types/petPictureWords";
+import { PetWeatherRemark } from "../types/petWeatherRemark";
 import MessageLinkUtil from "../util/messageLinkUtil";
 
 const happy = (text: string): PetLine => ({text, mood: 1});
@@ -195,6 +196,11 @@ const PetLineMap =
         const cheer = (cheers.length > 0 && Math.random() < CHEER_CHANCE) ? pickFrom("cheers", cheers, owned) : undefined;
         return (cheer != undefined) ? PetLineMap.vary(cheer) : PetLineMap.pickEditRemark(kind, owned);
     },
+    pickWeatherRemark: (kind: PetWeatherRemark, owned: boolean): PetLine | undefined =>
+    {
+        const line = pickFrom(`weather:${kind}`, lines?.weatherRemarks?.[kind] ?? [], owned);
+        return (line == undefined) ? undefined : PetLineMap.vary(line);
+    },
     // A word to someone by name: its owner, or anyone else, among them, from a pet the room keeps, some of its being the
     // room's; now and then one, nameless, about a writing.
     pickPersonRemark: (toOwner: boolean, name: string, owned: boolean): PetLine | undefined =>
@@ -251,7 +257,8 @@ const PetLineMap =
         const chat = (lines == undefined) ? [] : [...lines.talks.flat(), ...lines.readingTalks.flat(),
             ...Object.values(lines.objectRemarks).flat(), ...Object.values(lines.readingObjectRemarks).flat(),
             ...Object.values(lines.pictureRemarks ?? {}).flat(), ...Object.values(lines.pictureTemplates ?? {}).flat(),
-            ...Object.values(lines.editRemarks).flat(), ...(lines.cheers ?? []), ...lines.readingPersonRemarks,
+            ...Object.values(lines.editRemarks).flat(), ...(lines.cheers ?? []),
+            ...Object.values(lines.weatherRemarks ?? {}).flat(), ...lines.readingPersonRemarks,
             ...[...lines.ownerRemarks, ...lines.strangerRemarks, ...(lines.residentRemarks ?? [])].map(line =>
                 withName(line, "W".repeat(MAX_NAME_LENGTH)))];
         return [...chat, ...Object.values(CUE_LINES).flat().map(line => withName(line, "W".repeat(MAX_NAME_LENGTH))),

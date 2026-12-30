@@ -17,6 +17,9 @@ import { ObjectMetadataKey, ObjectMetadataKeyEnumMap } from "../../../../shared/
 import AdminPrefsUtil from "../../../../shared/object/util/adminPrefsUtil";
 import DoorEntranceUtil from "../../../../shared/object/util/doorEntranceUtil";
 import ObjectPathUtil from "../../../../shared/object/util/objectPathUtil";
+import PlayerGazeUtil from "../../../../shared/object/util/playerGazeUtil";
+import PlayerCompositionUtil from "../../../../shared/graphics/mesh/composition/util/playerCompositionUtil";
+import Vec3 from "../../../../shared/math/types/vec3";
 import App from "../../../app";
 
 const playerHalfHeightWithMargin = 0.5 * PLAYER_HEIGHT + 1;
@@ -24,6 +27,8 @@ const playerRadiusWithMargin = PLAYER_RADIUS_XZ + 1;
 const WALK_SPEED = PLAYER_WALK_SPEED_PER_INPUT * PLAYER_MAX_WALK_INPUT;
 // A body walking into a door turns the way it goes as fast as a player can turn.
 const WALK_IN_TURN_RATE = PLAYER_TURN_RATE_PER_INPUT * PLAYER_MAX_TURN_INPUT;
+// The least change of its pitch a head is posed anew for, in radians.
+const HEAD_POSE_STEP = 0.002;
 
 const UP = new THREE.Vector3(0, 1, 0);
 const vector3Temp = new THREE.Vector3();
@@ -40,6 +45,11 @@ export default class PlayerGameObject extends GameObject
     // Cached from the AdminPrefs metadata, since the user's own visibility is recomputed per frame.
     private ghostMode: boolean;
     private tooCloseToCamera: boolean = false;
+
+    // How far up or down it looks (see PlayerGazeUtil), and how far its head has got there: its user's own camera says (see
+    // PlayerController), or its transform (see PeriodicTransformReceiver).
+    private gazePitch: number;
+    private headPitch: number;
 
     // The walk into a door, as the body's middle goes, and the waypoint it is going to.
     private walkIn: ObjectWaypoint[] = [];
@@ -71,6 +81,9 @@ export default class PlayerGameObject extends GameObject
         if (!this.speechBubble)
             throw new Error("PlayerGameObject requires SpeechBubble component");
 
+        this.gazePitch = this.headPitch = PlayerGazeUtil.getPitch(params.transform.dir);
+        this.instancedMeshComposer.partsRebuiltObservable.addListener("playerGameObject", () => this.poseHead());
+
         this.ghostMode = AdminPrefsUtil.getObjectPrefs(params).ghostMode;
         // Before spawn, so a ghost is never drawn for a frame.
         this.refreshOtherPlayerVisibility();
@@ -98,6 +111,22 @@ export default class PlayerGameObject extends GameObject
     getLineEffect(): SpeechLineEffect
     {
         return "pop";
+    }
+
+    getGazePitch(): number
+    {
+        return this.gazePitch;
+    }
+    // pitch: where its user's view is going, as the others are told it (already eased, the head would be late there).
+    // headPitch: how far that view has got, which its user's own page shows.
+    setGazePitch(pitch: number, headPitch: number = pitch)
+    {
+        this.gazePitch = pitch;
+        if (Math.abs(headPitch - this.headPitch) < HEAD_POSE_STEP)
+            return;
+        this.headPitch = headPitch;
+        this.poseHead();
+        this.instancedMeshComposer.redrawParts();
     }
 
     onSetMetadata(key: ObjectMetadataKey, value: string)
@@ -143,6 +172,17 @@ export default class PlayerGameObject extends GameObject
             if (component !== this.instancedMeshComposer)
                 await component.onDespawn?.();
         }
+    }
+
+    // The body stays upright whatever its direction tells of looking up or down, which is its head's to show.
+    protected applyTransform(pos: Vec3, dir: Vec3)
+    {
+        super.applyTransform(pos, {x: dir.x, y: 0, z: dir.z});
+    }
+
+    private poseHead(): void
+    {
+        PlayerCompositionUtil.poseHead(this.instancedMeshComposer.getParts(), this.headPitch);
     }
 
     private walkOn(deltaTime: number): void

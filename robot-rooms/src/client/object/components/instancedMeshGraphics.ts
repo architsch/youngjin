@@ -4,6 +4,7 @@ import MaterialParams from "../../../shared/graphics/material/types/materialPara
 import InstancedMeshBinding from "../../graphics/types/mesh/instancedMeshBinding";
 import MeshDataUtil from "../../../shared/graphics/mesh/util/meshDataUtil";
 import EmissiveGlyph from "../../../shared/graphics/mesh/composition/types/emissiveGlyph";
+import Vec3 from "../../../shared/math/types/vec3";
 
 // instancedMeshId = MeshDataUtil.getInstancedMeshId(geometryId, materialId)
 const bindingMap: {[instancedMeshId: string]: InstancedMeshBinding } = {};
@@ -84,11 +85,11 @@ export default class InstancedMeshGraphics extends GameObjectComponent
     updateInstanceTransform(instancedMeshId: string, instanceId: number,
         offsetX: number, offsetY: number, offsetZ: number,
         dirX: number, dirY: number, dirZ: number,
-        xScale: number = 1, yScale: number = 1, zScale: number = 1)
+        xScale: number = 1, yScale: number = 1, zScale: number = 1, up?: Vec3)
     {
         bindingMap[instancedMeshId].updateInstanceTransform(
             this.gameObject, instanceId,
-            offsetX, offsetY, offsetZ, dirX, dirY, dirZ, xScale, yScale, zScale);
+            offsetX, offsetY, offsetZ, dirX, dirY, dirZ, xScale, yScale, zScale, up);
     }
 
     // See InstancedMeshBinding.updateInstanceMatrix.
