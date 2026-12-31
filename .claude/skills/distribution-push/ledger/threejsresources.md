@@ -29,3 +29,5 @@ Later on 11-30: **listed on the Games page**, three hours after the form was sen
 2026-12-18: `/games/robot-rooms` and `/showcase/thingspool` answer 200; 80 arrivals in 30 days, 18 through the tutorial, 6 who built, 5 who chatted, none back on a later day.
 
 2026-12-26: the page stands. 68 arrivals in 30 days, 16 through the tutorial, 6 who built, 5 who chatted, none back on a later day; two in the last seven days, so it has slowed as the game moved down its list.
+
+2026-12-31: stands, with its older text. 50 arrivals in 30 days, 9 through the tutorial, 3 built, 3 chatted.

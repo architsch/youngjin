@@ -17,3 +17,5 @@ Kit at `temp/distribution/mvdatabase/`. Approved with that day's researched venu
 2026-12-18: not included (its "Live XR Platforms" view, 37 records, read in his Chrome); no reply; no arrival.
 
 2026-12-26: not included (its "Live XR Platforms" view, 37 records, read in his Chrome); no reply; no arrival. It expires on 12-30.
+
+2026-12-31: not included (its "Live XR Platforms" view, 37 records); no reply and no arrival in 31 days. Expired: no longer checked.

@@ -21,3 +21,5 @@ Kit at `temp/distribution/agent-nexus/`. Approved with that day's researched ven
 2026-12-18: live and approved, with the same two untrue lines, which can't be edited.
 
 2026-12-26: live and approved, with the same two untrue lines, which can't be edited.
+
+2026-12-31: live and approved; its two untrue lines stay.

@@ -35,3 +35,5 @@ Later on 11-20, at his yes, the assistant emailed that address from his Gmail, i
 Later on 12-19, at his yes to its text: the assistant sent it to info@indielisted.com from his Gmail, typed in Gmail's own compose window (12:21 KST): "Robot Rooms (listed as ThingsPool): its name, and a new description if you want one" (kit at `temp/distribution/search-copy-2026-12-19/indielisted-mail.md`). The sent copy reads back with one recipient and the listing's address bare. No reply to the note of 11-20 had come before it. Two requests made; no third. Look for the listing's name to change.
 
 2026-12-26: still ThingsPool (`/games/robot-rooms/` answers 404), and no reply to the mail of 12-19. Four `indielisted` arrivals in 30 days (12-17 to 12-24), none past arriving.
+
+2026-12-31: **renamed**, within 12 days of the second mail: its page is "Robot Rooms: play it free online & similar sites", with a description close to the one offered, and one in Spanish, still at `/games/thingspool/`. 7 `indielisted` arrivals in 30 days, none past arriving.

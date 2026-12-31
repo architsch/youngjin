@@ -27,3 +27,5 @@ Submitted by the assistant in his Chrome at his request, once he had signed in t
 2026-12-18: "Play Robot Rooms Online Free" answers 200; one `browse-games` arrival in 30 days (cohort 12-03, who played through).
 
 2026-12-26: live as Robot Rooms, with the text it was given in November. Six `browse-games` arrivals in 30 days (12-03 to 12-25), one of whom played, built and chatted.
+
+2026-12-31: live, with its text of November. 10 arrivals in 30 days, one of whom played, built and chatted.

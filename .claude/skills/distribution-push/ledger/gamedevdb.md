@@ -15,3 +15,5 @@ Later on 12-18, once the badge was live (c27ff9be, published by Pages): "Verify 
 Later on 12-19, at his yes ("replace the description on GameDevDB with the new one"): in his dashboard (`gamedevdb.com/app/my-tools/robot-rooms`) the "Short description", which takes 500 characters, became the search copy's 300-character opening (295): "Robot Rooms is a free 3D multiplayer sandbox game in your browser, where you can build with blocks, raise robot pets, and chat with other players online. It is a building game and a virtual pet game in one, set in a shared world of rooms. No download or sign-up is needed: just open it and play." The name, "Generative AI", Sandbox, Free, Browser and ThingsPool were left as they were; the form has no tags, and its link can be changed only by writing to the site. "Save changes" answered "Changes saved", the listing stayed "Published" with no new review, and the public page served the new text at once as its description for search engines.
 
 2026-12-26: live, with the search copy's description as its description for search engines. No `gamedevdb` arrival yet.
+
+2026-12-31: live; no arrival.

@@ -11,3 +11,5 @@ Kit at `temp/distribution/ottersplay/`. Found by that day's search; its form, sc
 2026-12-18: still "Waiting for review" in the free queue, no payment (its status link, in his Chrome); no mail; no arrival.
 
 2026-12-26: still "Waiting for review" in the free queue, no payment (its status link, in his Chrome); no mail; no arrival.
+
+2026-12-31: still "Waiting for review" in its free queue; no mail; no arrival. On 12-28 one GitHub account suggested two MCP servers to mcpHQ's list (issues #2300 and #2299), OttersPlay's own (a search over its games, for agents) and Zadely's, each as the vendor, so the two sites seem to have one operator. Zadely is the site whose submit page led to a betting site ([its record](zadely.md)).

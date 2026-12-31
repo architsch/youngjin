@@ -17,6 +17,7 @@ import FirebaseUtil from "../../networking/util/firebaseUtil";
 import runQueryVersionMigration from "../runners/runQueryVersionMigration";
 import DBCacheUtil from "./dbCacheUtil";
 import DBRowIdentityUtil from "./dbRowIdentityUtil";
+import DBUserWriteQueueUtil from "./dbUserWriteQueueUtil";
 import AnonymousGuestUtil from "../../user/util/anonymousGuestUtil";
 import UserRegion from "../../user/types/userRegion";
 
@@ -118,15 +119,16 @@ const DBUserUtil =
 
         return result;
     },
-    setFTUE: async (userID: string, ftue: string): Promise<DBQueryResponse<DBRow>> =>
+    // In turn with the user's other writes: each writes the whole record, so an older one landing last would lose an
+    // element.
+    setFTUE: async (userID: string, ftue: string): Promise<void> =>
     {
         LogUtil.log("DBUserUtil.setFTUE", {userID, ftue}, "low", "info");
-        const result = await new DBQuery<DBRow>()
+        await DBUserWriteQueueUtil.run(userID, () => new DBQuery<DBRow>()
             .update(COLLECTION_USERS)
             .set({"ftue": ftue})
             .where("id", "==", userID)
-            .run();
-        return result;
+            .run());
     },
     setLastRoomID: async (userID: string, roomID: string): Promise<void> =>
     {

@@ -17,3 +17,5 @@ Kit at `temp/distribution/massivelyop/`. Approved with that day's researched ven
 2026-12-18: no post (its search, read in his Chrome); no reply; no arrival.
 
 2026-12-26: no post (its search, read in his Chrome); no reply; no arrival. It expires on 12-30.
+
+2026-12-31: no post ("No results for your search"); no reply and no arrival in 31 days. Expired: no longer checked.

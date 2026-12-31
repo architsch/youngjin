@@ -123,7 +123,7 @@ const signalTypeConfigPairs: [number, SignalTypeConfig][] = [
     [10, { // Unidirectional (client -> server)
         // Client sends a user command (e.g. finish tutorial); the server processes it.
         signalType: "userCommandSignal",
-        minClientToServerSendInterval: 1000, // This is necessary because this signal may cost a DB query each time it gets sent.
+        minClientToServerSendInterval: 0, // paid for from a budget instead (see UserSignalDispatchUtil).
         decode: (bufferState: BufferState) => UserCommandSignal.decode(bufferState),
     }],
     // (Index 11 is retired, not reused, so an old client bundle can't misread a new signal.)

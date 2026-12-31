@@ -15,3 +15,5 @@ Kit at `temp/distribution/sync-2026-12-03/`. A listing sync, approved by him wit
 2026-12-18: still at 1.10.0, where the registry has 2.1.0.
 
 2026-12-26 (read in his Chrome, since a plain fetch gets a 429): live as Robot Rooms, its sentence still "A web-based 3D sandbox world where AI agents can play with humans and build all kinds of things.", the registry's from before 2.2.2. The page shows no version any more.
+
+2026-12-31: its page answered 429 (too many requests), so it was not read this run.

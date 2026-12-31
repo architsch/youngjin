@@ -605,7 +605,8 @@ describe.skipIf(!emulatorAvailable)("DB query layer (Firestore emulator)", () =>
         // What an arrival does (see ServerRoomManager.readPlayerMetadata), without which a player would come back with, and
         // then be saved with, less than they left with.
         it("hands whoever comes back what they last left with, however reads and writes of their row overlapped", async () => {
-            const step = fc.constantFrom("load the page", "leave", "buy a pet", "log in", "pick up a bill", "come back");
+            const step = fc.constantFrom("load the page", "leave", "buy a pet", "log in", "pick up a bill", "learn",
+                "come back");
             let numRuns = 0;
             await fc.assert(fc.asyncProperty(fc.array(step, { minLength: 2, maxLength: 10 }),
                 fc.array(fc.integer({ min: 0, max: 12 }), { minLength: 5, maxLength: 20 }), async (steps, delays) => {
@@ -619,9 +620,12 @@ describe.skipIf(!emulatorAvailable)("DB query layer (Firestore emulator)", () =>
                     onCommit: async commit => { await wait(); const result = await commit(); await wait(); return result; } });
                 const underWay: Promise<unknown>[] = [];
                 let kept: {[key: string]: string} = { look: "0" };
+                let ftue = "";
                 const comeBack = async () => {
                     await DBUserWriteQueueUtil.settle(userID);
-                    expect((await DBUserUtil.lookUpUserById(userID)).data[0].playerMetadata).toEqual(kept);
+                    const row = (await DBUserUtil.lookUpUserById(userID)).data[0];
+                    expect(row.playerMetadata).toEqual(kept);
+                    expect(row.ftue).toBe(ftue);
                 };
                 try {
                     for (const [i, name] of steps.entries())
@@ -642,6 +646,8 @@ describe.skipIf(!emulatorAvailable)("DB query layer (Firestore emulator)", () =>
                             underWay.push(DBUserUtil.updateLastLogin(userID, Date.now()));
                         else if (name == "pick up a bill")
                             underWay.push(DBInventoryUtil.addItem(userID, InventoryItemTypeEnumMap.Dollar, 1));
+                        else if (name == "learn")
+                            underWay.push(DBUserUtil.setFTUE(userID, ftue += "A"));
                         else
                             await comeBack();
                         await wait();

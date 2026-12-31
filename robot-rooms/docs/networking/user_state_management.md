@@ -27,7 +27,7 @@ A page's first room is a while in coming, which the client spends on what any ro
 On join, metadata is resolved from: **(1)** an in-memory recent-disconnect buffer, **(2)** `DBUser`, once the user's own writes have landed, **(3)** empty, for a row that is gone.
 
 - **A row that couldn't be read is not an empty one**: the player then arrives without its metadata, marked so, and is never saved over the row, which still holds it (their [pets](../gameplay/pet.md) among it).
-- **A user's writes of their row go one at a time**, in the order asked (`DBUserWriteQueueUtil`): the save as they leave, each change of which pets they own, which writes that one key and their dollars in a transaction, leaving the rest alone (`DBPetUtil`), and each change of what helpers and pets remember of them, which writes those texts alone (`DBChatMemoryUtil`). A shutdown waits for them.
+- **A user's writes of their row go one at a time**, in the order asked (`DBUserWriteQueueUtil`): the save as they leave, each change of which pets they own, which writes that one key and their dollars in a transaction, leaving the rest alone (`DBPetUtil`), each change of what helpers and pets remember of them, which writes those texts alone (`DBChatMemoryUtil`), and each [FTUE element](ftue.md) they experience. A shutdown waits for them.
 - **A cached row is never from before its last write** (`DBCacheUtil`): what a read overtaken by a write returned isn't kept, and a write drops what was cached while it was under way. So the row a page has just read serves its user's arrival as well.
 
 The buffer is filled synchronously whenever a session ends (disconnect, or eviction by a newer socket), before the asynchronous DB write. It covers:

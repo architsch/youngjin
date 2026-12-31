@@ -19,3 +19,5 @@ Later on 12-12, at his word: the branch add-robot-rooms got b9ea9e0, its Offers 
 2026-12-18: #542 is open and mergeable, with no comment; nothing merged since 11-23, 485 open.
 
 2026-12-26: #542 is open and mergeable, with no comment; nothing merged since 11-23, 693 open.
+
+2026-12-31: #542 is open and mergeable, with no comment; nothing merged there since 11-23, and 826 wait. It expires on 2027-01-02.

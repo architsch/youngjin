@@ -13,3 +13,5 @@ Kit at `temp/distribution/osg-flaviosilva/`. Approved with that day's researched
 2026-12-18: the entry stands (on `master`); one `osg-flaviosilva` arrival in all (12-02).
 
 2026-12-26: the entry stands (on `master`); one `osg-flaviosilva` arrival in all (12-02).
+
+2026-12-31: the entry stands; still one arrival in all (12-02).

@@ -174,6 +174,9 @@ export const USER_BUDGETS: {[kind in UserBudgetKind]: {capacity: number, refillP
     // What a browser tells of the pets it plays (see PetDriverUtil): the ways they set off on, what they show and say,
     // and how they are. Each of as many pets as a user owns tells a few things a second at most.
     petSignals: {capacity: 240, refillPerSecond: 48},
+    // Commands (see UserCommandUtil), each of which may cost a DB write. Someone learning to play sends several within a
+    // second (see FTUEActionUtil), and a page whose line stalled all it held back at once.
+    commands: {capacity: 30, refillPerSecond: 1},
     // An agent's calls of tools that change nothing, and of the others.
     agentReads: {capacity: 30, refillPerSecond: 1},
     agentActions: {capacity: 15, refillPerSecond: 0.5},

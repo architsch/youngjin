@@ -3,10 +3,17 @@
 Every command here runs in this project's folder, `robot-rooms/`, and the paths these pages give are relative to it, but for the static site's `public/`, the license files, `.github/` and `.claude/`, which are at the repository's root. So is the site's own generator, with its templates (the repository's `ssg/`), which is no part of this project: the root `CLAUDE.md` gives its commands.
 
 ## Prerequisites
-1. `gcloud auth application-default login`. `devRunner.js` and the reply samplers read secrets from Secret Manager with these credentials (`dev/scripts/lib/secrets.js`; see [firebase.md](firebase.md)).
-2. `npm install -g firebase-tools pm2`. Both are global CLIs, so **switching Node.js versions strands them and breaks `npm run dev`**. Reinstall them after a switch (see [maintenance.md](vps/maintenance.md#global-clis-do-not-survive-a-nodejs-switch)).
-3. A JDK on `PATH` (the Firestore and Storage emulators run on the JVM).
-4. LAME on `PATH` (`brew install lame`), but only to rebuild the audio bundle once a clip changes; SSG fails without it then (see [audio.md](../audio/audio.md)).
+1. Node.js at the version in `.nvmrc`, and `npm ci`.
+2. `npm install -g firebase-tools pm2`. Both are global CLIs, so **switching Node.js versions strands them and breaks `npm run dev`**. Reinstall them after a switch (see [maintenance.md](vps/maintenance.md#global-clis-do-not-survive-a-nodejs-switch)). The emulators need no `firebase login`.
+3. Java 21 or later on `PATH` (the Firestore and Storage emulators run on the JVM).
+4. `npx playwright install chromium`. SSG draws the compositions' thumbnails in it, in a fresh clone and whenever a composition changes, and the server doesn't start without it then.
+5. LAME on `PATH` (`brew install lame`), but only to rebuild the audio bundle once a clip changes; SSG fails without it then (see [audio.md](../audio/audio.md)).
+6. For AI replies, access to the maker's Google project: `gcloud auth application-default login`. `devRunner.js` and the reply samplers read secrets from Secret Manager with these credentials (`dev/scripts/lib/secrets.js`; see [firebase.md](firebase.md)). The samplers need them, or `ANTHROPIC_API_KEY` in the environment; a dev server goes on [without them](#without-the-makers-secrets).
+
+### Without the maker's secrets
+Where Secret Manager can't be read, whatever the reason, `devRunner.js` says why, puts fixed stand-ins in place of the missing secrets and runs as with `SKIP_AI_REPLIES=true`. Nothing else is lost: dev mode fakes every sign-in provider, and the database is emulated. Only `devRunner.js` in dev mode has the stand-ins; staging and live start from `bootstrap.js`, which stops without its secrets.
+
+Nothing is looked up where the environment holds all four secrets already, so AI replies on a key of one's own take `ANTHROPIC_API_KEY` there, with any value for each of the others (`JWT_SECRET_KEY`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`).
 
 ## Running
 | Command | Purpose |
@@ -24,7 +31,7 @@ Open `http://127.0.0.1:3000`. Stop with `Ctrl+C`, then run `npm stop`.
 
 SSG here builds the game's static content alone (its error pages and the assets it loads). The dev server also stands in for the static site, serving `public/` as it is, so a page of the site shows a changed source only once the site is built again (`npm run build` in the repository's `ssg/`).
 
-AI agents connect at `http://127.0.0.1:3000/mcp`. Helpers and pets answer through Claude as on the VPS, since `devRunner.js` loads `ANTHROPIC_API_KEY` with the other secrets; their replies spend the helpers' real API credit, though the daily cap counts only what this server's emulated database has seen (see [firebase.md](firebase.md#runtime-secrets)). For a run that shouldn't spend, `SKIP_AI_REPLIES=true npm run dev` leaves the key out (helpers only greet, and pets answer in a fixed word or two), and `ANTHROPIC_BASE_URL` points replies at a stand-in instead. `node dev/scripts/helper/sampleHelperReplies.js` hears each personality without a server, and `node dev/scripts/helper/samplePetReplies.js` a few pets, each loading the key the same way unless it is in the environment. The samplers spend outside the helpers' daily cap but within one of their own, shared by every sampler on the machine through a ledger per UTC day in `~/.robot-rooms/helperSampling`, which worktrees share too (`dev/scripts/helper/lib/samplingBudget.js`); once it is spent they ask for no more, and `HELPER_SAMPLING_BUDGET_DOLLARS=<dollars>` sets another for one run.
+AI agents connect at `http://127.0.0.1:3000/mcp`. Helpers and pets answer through Claude as on the VPS where `devRunner.js` can load `ANTHROPIC_API_KEY` with the other secrets; their replies spend the helpers' real API credit, though the daily cap counts only what this server's emulated database has seen (see [firebase.md](firebase.md#runtime-secrets)). For a run that shouldn't spend, `SKIP_AI_REPLIES=true npm run dev` leaves the key out (helpers only greet, and pets answer in a fixed word or two), and `ANTHROPIC_BASE_URL` points replies at a stand-in instead. `node dev/scripts/helper/sampleHelperReplies.js` hears each personality without a server, and `node dev/scripts/helper/samplePetReplies.js` a few pets, each loading the key the same way unless it is in the environment. The samplers spend outside the helpers' daily cap but within one of their own, shared by every sampler on the machine through a ledger per UTC day in `~/.robot-rooms/helperSampling`, which worktrees share too (`dev/scripts/helper/lib/samplingBudget.js`); once it is spent they ask for no more, and `HELPER_SAMPLING_BUDGET_DOLLARS=<dollars>` sets another for one run.
 
 ### If the emulator ports stay open
 `Ctrl+C` signals the whole process group. `npm stop` alone does not: it frees port 3000, but the emulators keep 8080, 9199, 4400, 4500, 9150 and 4000. To end a detached run the way `Ctrl+C` would:

@@ -15,3 +15,5 @@ Kit at `temp/distribution/mmorpg-com/`. Approved by him with the run's short lis
 2026-12-18: not listed (its "Jump to Game" menu, 3,117 entries, holds no Robot Rooms; read in his Chrome); no mail; no arrival.
 
 2026-12-26: not listed (its "Jump to Game" menu, 3,117 entries, holds no Robot Rooms; read in his Chrome); no mail; no arrival.
+
+2026-12-31: not listed (3,117 entries in its games menu); no mail; no arrival. It expires on 2027-01-02.

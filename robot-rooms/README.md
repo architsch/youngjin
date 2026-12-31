@@ -119,6 +119,23 @@ The Robot Rooms source code is open source under the Apache License 2.0. It is b
 
 This folder is the whole project: its npm scripts run here, and the paths in its documents are relative to it. What ThingsPool's site serves for the game (its assets, its error pages and the agents' manual) is in [`public/`](../public), at the repository's root; the site's own pages are built by a generator of their own, in [`ssg/`](../ssg).
 
+## Quick Start
+
+You can run the whole game on your own machine, with no account and no key. You need macOS or Linux, [Node.js](https://nodejs.org) 24, and a Java runtime, version 21 or later (for the Firebase emulators, which stand in for the database).
+
+```
+git clone --depth 1 https://github.com/architsch/youngjin.git
+cd youngjin/robot-rooms
+npm install -g firebase-tools pm2     # the emulators, and the runner of the dev server
+npm ci
+npx playwright install chromium       # the build draws some of the game's pictures with it
+npm run dev
+```
+
+The first start takes a minute or two. Once it says `Listening to port 3000.`, open http://127.0.0.1:3000. You arrive as a guest, usually in the tutorial: skip it to get to a room with a bit of everything in it. To play as an admin instead, open http://127.0.0.1:3000/?devuser=4. Stop the game with `Ctrl+C`.
+
+On your own machine, signing in makes a test account without contacting Google, GitHub or Discord, and the AI characters say only fixed words. The [Local Development Guide](docs/devOps/local_dev.md) has the rest.
+
 ## Documentation
 
 - **Summary**

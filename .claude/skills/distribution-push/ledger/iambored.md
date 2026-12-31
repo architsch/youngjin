@@ -9,3 +9,5 @@ Found 2026-12-18 (registry: a button over its own library of sites, and a "Submi
 Later on 12-18: he answered the sum and sent it himself ("completed the submission"), so the line is `posted`. "We'll check it out!", and no reply is promised: look for `iambored` arrivals.
 
 2026-12-26: no mail; no `iambored` arrival.
+
+2026-12-31: no mail; no arrival.

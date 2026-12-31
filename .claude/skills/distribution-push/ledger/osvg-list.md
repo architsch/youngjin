@@ -21,3 +21,5 @@ Later on 11-20: merged at 18:00 KST by 66Ton99 ("Thank you!", b544758), the same
 2026-12-18: the entry stands (on `master`); 20 `osvg-list` arrivals in 30 days, one through the tutorial.
 
 2026-12-26: the entry stands and is true; 27 `osvg-list` arrivals in 30 days, two through the tutorial, none who built or chatted.
+
+2026-12-31: the entry stands. 22 arrivals in 30 days, one through the tutorial.

@@ -9,3 +9,5 @@ Found 2026-12-18 (registry): a lever that picks a random free browser game, free
 Sent at his yes the same day ("yes to all three"), the text link's Copy clicked first: "Got it. Your link checks out, and we'll email you once your game is in the machine." A person plays each game before it goes live; mail comes to his Gmail when it does, then a play report every Monday.
 
 2026-12-26: three `randomwebgame` arrivals, all on 12-18 and none past arriving: its own checks of the link as the form was sent. No mail yet, and the game is neither on its home page nor in its sitemap.
+
+2026-12-31: not live (not among the 996 addresses of its sitemap, and `/play/robot-rooms/` answers 404); no mail; its three arrivals, all of 12-18, are its own checks.

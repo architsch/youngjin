@@ -15,10 +15,18 @@ const AI_SECRET_NAMES = ["ANTHROPIC_API_KEY"];
 
 async function main()
 {
-    const skipAIReplies = process.env.SKIP_AI_REPLIES == "true";
-    if (skipAIReplies)
-        AI_SECRET_NAMES.forEach(name => delete process.env[name]);
-    await loadSecrets("devRunner", SECRET_NAMES, skipAIReplies ? [] : AI_SECRET_NAMES);
+    if (process.env.SKIP_AI_REPLIES == "true")
+        leaveOutAISecrets();
+    try
+    {
+        await loadSecrets("devRunner", SECRET_NAMES, process.env.SKIP_AI_REPLIES == "true" ? [] : AI_SECRET_NAMES);
+    }
+    catch (err)
+    {
+        if (process.env.MODE != "dev")
+            throw err;
+        standInForSecrets(err);
+    }
 
     console.log(`========================================
 Env Variables in DevRunner:
@@ -90,6 +98,24 @@ main().catch((err) => {
     console.error("[devRunner] Fatal error:", err);
     process.exit(1);
 });
+
+function leaveOutAISecrets()
+{
+    AI_SECRET_NAMES.forEach(name => delete process.env[name]);
+}
+
+// Lets a clone run without the maker's Google project: dev sign-in contacts no provider (see DevOAuthUtil), and the
+// database is emulated. The values stay the same from run to run, so that a hot reload signs nobody out.
+function standInForSecrets(err)
+{
+    const names = SECRET_NAMES.filter(name => !process.env[name]);
+    names.forEach(name => process.env[name] = `dev-stand-in-for-${name}`);
+    // A key the environment happens to hold is not spent unasked.
+    process.env.SKIP_AI_REPLIES = "true";
+    leaveOutAISecrets();
+    console.warn(`[devRunner] No access to Google Secret Manager (${err.message})
+[devRunner] Going on with stand-ins for ${names.join(", ")}, and without AI replies: all else works as usual (see docs/devOps/local_dev.md).`);
+}
 
 function compile(webpackConfig, onAfterCompile)
 {

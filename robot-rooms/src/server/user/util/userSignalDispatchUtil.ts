@@ -72,6 +72,8 @@ const handlers: {[signalType: string]: (ctx: UserContext, bufferState: BufferSta
         return true;
     },
     userCommandSignal: async (ctx, bufferState) => {
+        if (!UserBudgetUtil.trySpend(ctx.user.id, "commands"))
+            return false;
         await UserCommandUtil.onUserCommandSignalReceived(ctx, UserCommandSignal.decode(bufferState) as UserCommandSignal);
         return true;
     },

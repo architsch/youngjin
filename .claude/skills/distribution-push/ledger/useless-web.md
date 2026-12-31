@@ -13,3 +13,5 @@ Kit at `temp/distribution/useless-web/`. Found by that day's research; its home 
 2026-12-18: no `useless-web` arrival yet.
 
 2026-12-26: no `useless-web` arrival yet.
+
+2026-12-31: no mail; no arrival.

@@ -15,3 +15,5 @@ Kit at `temp/distribution/freetogame/`. Approved by him with the run's short lis
 2026-12-18: not listed (72 games, the newest released on 2026-05-26); no reply; no arrival.
 
 2026-12-26: not listed (72 browser games, the newest released on 2026-05-26); no reply; no arrival.
+
+2026-12-31: not listed (72 games, the newest of 2026-05-26); no reply; no arrival. It expires on 2027-01-02.

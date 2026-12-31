@@ -27,3 +27,5 @@ Later on 12-19: its mail of 15:36 KST, "Your free boost for Robot Rooms has star
 2026-12-26, later that day: he pressed "Save changes", and the public page's main button now reads "Play Robot Rooms on app.thingspool.net" and goes out through `/go/robot-rooms`; Instant Play is gone from it. The page counts 15 plays in 7 days.
 
 2026-12-26: its mail of that day (13:02 UTC): "Robot Rooms got all 10 plays from its free boost", from sponsored spots seen 117 times. So ten of its arrivals were the boost's.
+
+2026-12-31: 17 plays in all, 16 of them in the week its mail of 12-28 tells of, and 1 upvote; Instant Play still off. 137 arrivals in 30 days. Of the 47 in the last six days, 4 finished the tutorial, 1 built, 1 chatted and 1 signed up: the first from there to get past arriving.

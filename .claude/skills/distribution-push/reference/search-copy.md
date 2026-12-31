@@ -243,6 +243,20 @@ publishes at his word.
 - **Indielisted** (2026-12-19): the page's title is the name with "play it free online & similar sites",
   and its description the curator's own sentence, so a wrong name there costs the page every search for
   the game.
+- **MCP Collection** (2026-12-31): the page's title is the name with "MCP Server", and its description for search
+  engines puts the tagline after "<name> is a communication MCP server:", so only some 110 characters of it are shown:
+  the 100-character line for agents, not the 200 one.
+- **mcpHQ** (2026-12-31): the page's title is the name with "MCP install for Cursor, Claude, and VS Code", and its
+  description the entry's one sentence (240 at most), so the 200-character text for agents is made one sentence. Its
+  link to the project is a followed one, so the game's page goes there, tagged, not the manual.
+- **WebCatalog** (2026-12-31): the page's title is the name with "Play on Mac, Windows, Linux", its description one or
+  two sentences, and its link `nofollow`.
+- **OnlineGaming.Directory** (2026-12-31): the page's title is the name with "Reviews, Votes & Info", its description for
+  search engines the blurb (255 at most) cut at 160 characters, so the 160-character opening is the one that shows whole
+  (the 200 one went there, its head words inside the cut), and its share picture the logo.
+  Its tags are a list of its own, each with an indexable page ("Top Virtual-Pets Games & Sites"): of those that fit,
+  `pets`, `free`, `explore`, `browser-based-game` and `virtual-pets` are the fullest, and none says multiplayer or 3D.
+  Its link goes through a counter, `nofollow`.
 - **A venue that takes an address alone** reads the linked page's own title and description.
 
 ## Seen in search
@@ -258,6 +272,7 @@ browser".
 |---|---|---|---|
 | 2026-12-19, before the new titles and texts were live | Found for none of the four, its name included | None found | 14 page loads in the 15 days the log keeps (13 visitors): 12 from Google, 2 from Baidu, all at the front door |
 | 2026-12-26 | Found for none of the four, its name included | None found | 16 page loads in the 15 days the log keeps (12 visitors): 14 from Google, 2 from Baidu, all at the front door; 12 of the 16 since 12-19 |
+| 2026-12-31 | Found for none of the four, its name included | None found for the phrases. Searched by their own domains, some are taken in through list pages: Foundplay's tag pages, Jumpstick's Online Games, 3dwebgames.com's list of games, ModDB's robots tag | 22 page loads in the 15 days the log keeps (17 visitors): 21 from Google, 1 from Baidu |
 
 ## Keeping it current
 

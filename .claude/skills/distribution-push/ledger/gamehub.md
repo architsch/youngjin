@@ -13,3 +13,5 @@ Kit at `temp/distribution/gamehub/`. Found 2026-12-13 (registry); its submit pag
 Later on 12-19 (20:10 KST, its public page read without a browser): the pitch is the search copy's, less its last sentence: "A free 3D multiplayer sandbox game in your browser. Build with blocks, raise robot pets, and chat with other players online." The page's description for search engines opens with it, GameHub's own "Play free in your browser…" after it. The ten tags and the description are the older ones still: one of the three texts asked for is in, some ten hours after the message. No mail came with it.
 
 2026-12-26: the pitch stands, with the older tags and description. 12 `gamehub` arrivals in 30 days, none past arriving.
+
+2026-12-31: live, with the older tags and description. 14 arrivals in 30 days, none past arriving.

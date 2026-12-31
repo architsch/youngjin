@@ -17,6 +17,7 @@ import RemoveVoxelBlockSignal from "../../../src/shared/voxel/types/update/remov
 import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
 import SetObjectMetadataSignal from "../../../src/shared/object/types/setObjectMetadataSignal";
 import { ObjectMetadataKeyEnumMap } from "../../../src/shared/object/types/objectMetadataKey";
+import UserCommandSignal from "../../../src/shared/user/types/userCommandSignal";
 
 const HUB_ID = "hubAAAAAAAAAAAAAAAAA";
 
@@ -136,6 +137,15 @@ describe("users' budgets", () => {
 
         wait(1 / refillPerSecond);
         expect(await say(talker, "and now")).toBe(true);
+    });
+
+    it("lets commands by however close together, until their budget is spent", async () => {
+        const learner = await joinHuman("Learner");
+        const command = () => dispatchAs(learner, "userCommandSignal", new UserCommandSignal("addFTUEElement A"));
+
+        for (let i = 0; i < USER_BUDGETS.commands.capacity; ++i)
+            expect(await command(), `command ${i}`).toBe(true);
+        expect(await command()).toBe(false);
     });
 
     it("keeps a user's budgets across their connections", async () => {

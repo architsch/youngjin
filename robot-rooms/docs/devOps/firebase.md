@@ -13,7 +13,7 @@ Per-collection configuration, **composite indexes in particular**, must exist fo
 | Context | Auth |
 |---|---|
 | VPS apps | Service-account key `/root/service-account-key.json` via `GOOGLE_APPLICATION_CREDENTIALS` |
-| Local dev and manual deploys | Application Default Credentials (`gcloud auth application-default login`) |
+| Manual deploys, and local dev for its AI replies | Application Default Credentials (`gcloud auth application-default login`); a dev server runs [without them](local_dev.md#without-the-makers-secrets) too |
 
 CI never authenticates to Firebase. The service account is `firebase-adminsdk-fbsvc@thingspool.iam.gserviceaccount.com`. Key rotation is covered in [networking-and-security.md](vps/networking-and-security.md#firebase-admin-sdk-credentials-setup-for-the-vps).
 
@@ -36,7 +36,7 @@ CI never authenticates to Firebase. The service account is `firebase-adminsdk-fb
 ## Runtime secrets
 Secrets live in Secret Manager, not GitHub: `JWT_SECRET_KEY`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, and the optional `ANTHROPIC_API_KEY`, `GITHUB_OAUTH_CLIENT_ID`/`_SECRET` and `DISCORD_OAUTH_CLIENT_ID`/`_SECRET` (a sign-in provider without its pair isn't offered). Live and staging share them, so each OAuth client registers both servers' callbacks (`/<user API path>/login_<provider>_callback`): GitHub's must be a GitHub App, since an OAuth App takes one callback URL. They are loaded into `process.env` by `dev/scripts/bootstrap.js` (VPS) and `devRunner.js` (local). To add a required secret, create it and add its name to both scripts; an optional one goes in `bootstrap.js`'s `OPTIONAL_SECRET_NAMES`, and in `devRunner.js` too if a local server needs it.
 
-`ANTHROPIC_API_KEY` is optional: without it helpers only greet (see [agents.md](../networking/agents.md#helpers)). A local server loads it too, unless started with `SKIP_AI_REPLIES=true` (see [local_dev.md](local_dev.md)). What helpers spend is kept per day in `helper_spending` (`staging_helper_spending` on staging).
+`ANTHROPIC_API_KEY` is optional: without it helpers only greet (see [agents.md](../networking/agents.md#helpers)). A local server loads it too where it has access, unless started with `SKIP_AI_REPLIES=true` (see [local_dev.md](local_dev.md)). What helpers spend is kept per day in `helper_spending` (`staging_helper_spending` on staging).
 
 ## What is deployed manually
 **No workflow deploys Firebase assets.** This keeps the runtime account at least privilege and keeps code deploys decoupled from Firebase.

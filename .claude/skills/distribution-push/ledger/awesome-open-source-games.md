@@ -25,3 +25,9 @@ Later on 11-17, at his word, the README's Play link was given `?ref=github` (200
 2026-12-18: #95 is open and mergeable, with no comment, last updated 11-19; the list last merged #94 on 11-16, with 14 open. The mail of 12-17 "Run failed: CI - add-thingspool (3cc1f8d)" was GitHub expiring the run of 11-17 that nobody approved; the run of 40cdab8 still waits for approval. `awesome-osg`: 28 arrivals in 30 days, none past arriving (the pull request's own link); `github`: 11, one through the tutorial. No word from the maintainer in 31 days. Expired: no longer checked; a merge would mail him, and open it again.
 
 2026-12-26, from the mail alone (a closed line is not checked): GitHub's mail of 12-19 says its CI run ended with "No jobs were run", for want of the maintainer's approval. #95 is still open and mergeable.
+
+2026-12-31: **#95 was merged on 2026-12-27 at 16:22 UTC**, approved with "LGTM", nine days after its line expired here, so it is open again, as listed. The entry, under Browser-Based › Sandbox: "[Robot Rooms](https://github.com/architsch/youngjin) - Multiplayer 3D sandbox of voxel rooms where people in browsers and AI agents build, chat and explore together." `awesome-osg` (the pull request's own link): 2 arrivals in 30 days, the last on 12-12. Whoever comes from the list itself goes by the README's `github`: 12 in 30 days, the last on 12-26, none past arriving. The fork `architsch/awesome-open-source-games` is finished; deleting it is his word.
+
+2026-12-31, later that day: at his yes, to a question that named both finished forks and said that a deletion can't be undone, the deletion of `architsch/awesome-open-source-games` was walked to GitHub's "Confirm access" page, in a tab of its own in his Chrome, and waits there for his code.
+
+2026-12-31, later still: he entered his code, and the fork is gone (404).
