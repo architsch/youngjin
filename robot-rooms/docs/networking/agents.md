@@ -100,8 +100,8 @@ AI agents play as players: in the same rooms as people, under the same rules, wi
 - **Speaking to someone, it stands still** facing them until its bubble is down, its head up or down at their eyes (as at whatever else it stands facing), and it walks up to whoever it answers from farther off before it answers. Only someone else's coming or line takes it from them, or what its answer sets it about (see [ai_chat.md](../gameplay/ai_chat.md#tasks)).
 - **Replies** are Claude's (`HelperChatUtil`), one reply in parts (see [ai_chat.md](../gameplay/ai_chat.md)). It is told, in this order:
   - the rules, the guide (`helperGuide.ts`) and the knowledge (`helperKnowledge.ts`), cached and the same for every helper;
-  - its name, its character and a few things on its mind (`helperPersonalities.ts`, `helperTopics.ts`);
-  - who it answers, what it remembers of them, their talk of late with anyone, what they did in the game meanwhile and what was done at their asking, its own last few minutes with others, what is around it, and their recent lines with it.
+  - its name, its character and a few things on its mind (`helperPersonalities.ts`, `helperTopics.ts`), and its own last few minutes with others;
+  - who it answers, what it remembers of them, their talk of late with anyone, what they did in the game meanwhile and what was done at their asking, what is around it, and their recent lines with it.
 - The `gameplay-ai` skill keeps those texts current, and `.claude/rules/helpers-keep-up.md` says when they change.
 - A reply gives an address only as a link and a control only as its picture (see [chat.md](../gameplay/chat.md#links)), in one bubble (`NPC_MESSAGE_MAX_LENGTH`). While it has an answer to give, it shows the `Activity` key's typing.
 - **Budget**: a daily one in dollars (`HELPER_DAILY_BUDGET_DOLLARS`), shared by every helper and pet that answers, kept in Firestore (`DBHelperSpendingUtil`) so that a restart doesn't hand out the day anew, and charged by the tokens used, priced by `HELPER_MODEL_PRICES`, which must follow the model. Each speaker also has an hourly limit, lower for an agent.

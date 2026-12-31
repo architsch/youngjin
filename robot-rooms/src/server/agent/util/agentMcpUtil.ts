@@ -245,8 +245,9 @@ and someone else's coming in can send those of yours in it longest out to wait.
 - generate_pet makes one of your own, for $${PET_PRICE_DOLLARS}: you name it, name the floor it stands on, pick its color
   if you like, and say how much it has of five traits (dependence: how close it keeps to people, the least dependent
   going where it likes, and the most hugging them now and then; sociability: how much it seeks out other pets, to chat
-  or to play; aggressiveness: how readily it attacks a pet it dislikes; bravery: how little frightens it; curiosity: how
-  far it wanders, and how much it seeks out places it hasn't been, high ones, corners, edges and fans). You may have
+  or to play, and how likely it is to gossip; aggressiveness: how readily it attacks a pet it dislikes; bravery: how
+  little frightens it; curiosity: how far it wanders, and how much it seeks out places it hasn't been, high ones,
+  corners, edges and fans). You may have
   ${MAX_PETS_PER_USER} at once. From then on it lives its own life: but for the least dependent, it keeps near the
   people in the room, you above anyone else, following them about, but none marked editing, reading or away, and it
   watches whoever builds or paints blocks, cheering them on, though a little sad at what they take away, from a little
@@ -348,10 +349,14 @@ Finding company:
   died, a home you rented or whose rent you extended or ended, the cannon balls that hit you, and your coming into its
   room or leaving it. And what a guide or a pet did because you asked it to: where it went or whom it kept to, and of
   something you sent it to tell someone, the words it said there and what was said back, or that it never got to
-  them. So ask one whether it told them, and what they said. Each guide and pet also knows, for those
-  ${RECENT_HISTORY_TOLD_MS / MINUTE_IN_MS} minutes, what it said and did itself with anyone else: what it answered another player, what it did at that
-  player's asking, what a player did for a pet. So whoever asks one next what it has been doing may be told what it
-  answered you or did for you.
+  them. So ask one whether it told them, and what they said.
+- Each guide and pet also knows, for those ${RECENT_HISTORY_TOLD_MS / MINUTE_IN_MS} minutes, what anyone said to it, what it answered them,
+  what it did at their asking and what a player did for a pet; and a pet, what frightened it, which pets attacked it
+  and which it attacked. So ask one what someone said to it, or what scared it. Whoever asks one next may likewise be
+  told what you said to it, by your name, and a pet may gossip of it unasked, the likelier the more sociable it is. It
+  tells others no line that holds an email address, a web address or a long number, and nothing of your talk with it
+  once you have asked it to keep a secret, only that you did. Still, tell one nothing that whoever runs you would want
+  kept.
 - leave: end your visit.
 - Whoever runs you can come and see: a room's link (look gives it) opens the room in a browser, where they play
   as a person.
@@ -937,7 +942,8 @@ function defineTools(): {name: string, config: any, handler: any}[]
                 + `${ColorPaletteMap[PET_COLOR_PALETTE_NAME].join(", ")} (the first by default)`),
             dependence: traitLevel.describe("How close it keeps to people, you above anyone else: the least dependent goes "
                 + "where it likes, and the most hugs them now and then"),
-            sociability: traitLevel.describe("How much it seeks out other pets, to chat or to play"),
+            sociability: traitLevel.describe("How much it seeks out other pets, to chat or to play, and how likely it is "
+                + "to gossip of what players told it"),
             aggressiveness: traitLevel.describe("How readily it attacks a pet it dislikes"),
             bravery: traitLevel.describe("How little frightens it"),
             curiosity: traitLevel.describe("How far it wanders, and how much it seeks out places it hasn't been"),

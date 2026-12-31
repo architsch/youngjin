@@ -13,6 +13,7 @@ import ObjectTypeConfigMap from "../../shared/object/maps/objectTypeConfigMap";
 import Vector3DUtil from "../../shared/math/util/vector3DUtil";
 import { ObjectMetadataKeyEnumMap } from "../../shared/object/types/objectMetadataKey";
 import ObjectPriceUtil from "../../shared/object/util/objectPriceUtil";
+import PetIncidentUtil from "../agent/util/petIncidentUtil";
 import ServerInventoryManager from "../inventory/serverInventoryManager";
 import ArrivalLogUtil from "../user/util/arrivalLogUtil";
 import PlayerMotionCheckUtil from "../user/util/playerMotionCheckUtil";
@@ -141,8 +142,11 @@ const ServerObjectManager =
     setObjectMetadataAsServer: (room: Room, obj: AddObjectSignal, metadataKey: number, value: string): void =>
     {
         const signal = new SetObjectMetadataSignal(room.id, obj.objectId, metadataKey, value);
+        const petStateBefore = getPetState(obj);
         ObjectUpdateUtil.setObjectMetadata(NOBODY, room, signal, false);
         ServerRoomManager.socketRoomContexts[room.id]?.multicastSignal("setObjectMetadataSignal", signal);
+        if (metadataKey == ObjectMetadataKeyEnumMap.PetState)
+            PetIncidentUtil.noteShown(room, obj, petStateBefore);
     },
     // Whether the room took it as it was sent.
     onSetObjectTransformSignalReceived: (socketUserContext: UserContext, signal: SetObjectTransformSignal): boolean =>
@@ -215,6 +219,7 @@ const ServerObjectManager =
             return false;
         }
         const room = roomRuntimeMemory.room;
+        const petStateBefore = getPetState(room.objectById[signal.objectId]);
 
         if (!canWearLook(socketUserContext, room, signal) || !ObjectUpdateUtil.setObjectMetadata(user, room, signal))
         {
@@ -232,6 +237,8 @@ const ServerObjectManager =
             PetServerUtil.buryTheDead(socketUserContext, room);
         else if (signal.metadataKey == ObjectMetadataKeyEnumMap.PetIdentity)
             PetServerUtil.noteIdentityChange(room, signal.objectId);
+        else if (signal.metadataKey == ObjectMetadataKeyEnumMap.PetState)
+            PetIncidentUtil.noteShown(room, room.objectById[signal.objectId], petStateBefore);
         return true;
     },
     // The value the object still has.
@@ -250,6 +257,12 @@ const ServerObjectManager =
             new SetObjectMetadataSignal(room.id, obj.objectId, signal.metadataKey,
                 originalMetadataValue, originalTransform));
     },
+}
+
+// What a pet shows of itself, as the room keeps it (see PetShownStateUtil); "" for anything else.
+function getPetState(obj: AddObjectSignal | undefined): string
+{
+    return obj?.metadata[ObjectMetadataKeyEnumMap.PetState]?.str ?? "";
 }
 
 // Whether what the signal sets isn't a look the user would have to buy shapes for. Not a rule of the object's type, which

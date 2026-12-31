@@ -11,13 +11,13 @@
 //       [--room] [--amid=fight] [--do] [--memory] [--in=hub] [--then=mainHub]... [--desc="A maze"] [--hubDoor=far]
 //       [--mazeDesc="A maze"] [--secondFloor] [--roof] [--raised] [--home] [--general="Likes trains"]...
 //       [--own="Was rude to me"]... [--said="I lost my hat"]... [--said="Bob|nice hat"]... [--heard="Bob|thanks!"]...
-//       [--did=charged]... [--its=charged]... [--its="Bob|Hello, Bob!"]... [--facing=Bob] [--prop=2/241]...
-//       [--foe=would|wont|mixed] [--told] [--raw]
+//       [--did=charged]... [--from="Bob|I lost my hat"]... [--its=charged]... [--its="Bob|Hello, Bob!"]...
+//       [--befell=burst]... [--gossip] [--facing=Bob] [--prop=2/241]... [--foe=would|wont|mixed] [--apart] [--told] [--raw]
 //
-// Each --line replaces the default lines; each pet hears them in turn, as one conversation, from its own human, or from
-// someone else: with --stranger a member, with --guest a guest, whom the game has named. With --room each is a pet the
-// room keeps instead, which is nobody's, kept at the health and the charge nearest its state: it hears them from the
-// admin who generated it, or likewise from someone else.
+// Each --line replaces the default lines; each pet hears them in turn, as one conversation, or with --apart each in a
+// talk of its own, from its own human, or from someone else: with --stranger a member, with --guest a guest, whom the
+// game has named. With --room each is a pet the room keeps instead, which is nobody's, kept at the health and the charge
+// nearest its state: it hears them from the admin who generated it, or likewise from someone else.
 // --amid=fight, fright or woken has each one that has broken off a fight or a fright to answer, or just woken to, as
 // it shows once it has turned to the speaker (see PetUpset), with the need behind it at its height.
 // --do asks it to go places and keep to people instead, and --memory tells it things on one day and asks after them on
@@ -30,10 +30,12 @@
 // this pet; each --said is one they said a little before the talk, each --heard one a player said to them, each --did a
 // thing they did in the game meanwhile (a pet got, charged, repaired, resurrected or sold is this pet, unless a name
 // follows: --did=charged:Dot; one that died is always another of theirs; or a thing this pet did at their asking:
-// followed, told, sent, nottold or toldby), each --its a thing the pet said or did itself of late with another player,
-// Bob (a line it answered him, as "Bob|...", what it did at his asking, or what he did for it: charged, repaired or
-// resurrected), and --facing the
-// player before them as they speak, and each --prop a picture on a prop near the pet, as in sampleHelperReplies.js.
+// followed, told, sent, nottold or toldby), each --from a line another player, Bob, said to the pet, each --its a thing
+// the pet said or did itself of late with him (a line it answered him, as "Bob|...", what it did at his asking, or what he
+// did for it: charged, repaired or resurrected), each --befell a fright or a fight it had (see noteBefell in
+// lib/chatSample.js: burst, bounce, gust, fight, rain, snow, attacked or attack), and --facing the player before them as
+// they speak, and each --prop a picture on a prop near the pet, as in sampleHelperReplies.js. --gossip has it pass
+// on what Bob said, where the line leaves room for that, as the server has it now and then (see PetGossipUtil).
 // --foe has each be hostile to Husky, the other pet near it, and found to attack it if asked now (--foe=would) or not to
 // (--foe=wont), as the server finds before it asks (see PetBiddenAttackUtil): to hear --line="attack Husky!". With
 // --foe=mixed a second pet, Pixel, is near too, which it is hostile to and found not to attack, while it would Husky.
@@ -103,8 +105,9 @@ async function main()
     const args = process.argv.slice(2);
     const chosen = args.find(arg => arg.startsWith("--pet="))?.split("=")[1];
     const given = flag => args.filter(arg => arg.startsWith(`--${flag}=`)).map(arg => arg.slice(flag.length + 3));
-    const talks = given("line").length > 0 ? [given("line")] : args.includes("--memory") ? MEMORY_LINES
-        : [args.includes("--do") ? DO_LINES : DEFAULT_LINES];
+    const apart = args.includes("--apart");
+    const talks = given("line").length > 0 ? (apart ? given("line").map(line => [line]) : [given("line")])
+        : args.includes("--memory") ? MEMORY_LINES : [args.includes("--do") ? DO_LINES : DEFAULT_LINES];
     const speaker = args.includes("--guest") ? GUEST : args.includes("--stranger") ? STRANGER : OWNER;
     const keptByRoom = args.includes("--room");
     const amidName = given("amid")[0];
@@ -114,6 +117,7 @@ async function main()
     const model = watchModel();
 
     const m = load("samplePetReplies", `export { default as PetChatUtil } from "./src/server/agent/util/petChatUtil";
+export { default as PetGossipUtil } from "./src/server/agent/util/petGossipUtil";
 export { default as PetIdentityUtil, PET_FIXED_HEALTHS, PET_FIXED_ENERGIES, PET_COLOR_PALETTE_NAME }
     from "./src/shared/object/util/petIdentityUtil";
 export { ColorPaletteMap } from "./src/shared/math/maps/colorPaletteMap";
@@ -175,10 +179,11 @@ export { PetUpsetEnumMap } from "./src/shared/object/types/petUpset";`);
         // As the server keys what a pet remembers (see PetChatUtil).
         const memoryKey = keptByRoom ? `${ROOM_ID}/${pet.objectId}`
             : m.ChatMemoryUtil.getPetKey(OWNER.userID, pet.objectId);
-        rows[speaker.userID] = {
+        const remembered = () => ({
             ...(given("general").length > 0 ? {[m.CHAT_MEMORY_GENERAL_KEY]: given("general").join("\n")} : {}),
             ...(given("own").length > 0 ? {[memoryKey]: given("own").join("\n")} : {}),
-        };
+        });
+        rows[speaker.userID] = remembered();
 
         console.log(`\n== ${kind}\n${m.PetChatUtil.getInstructions(pet, needs).split("\n\n").slice(-4).join("\n")
             .split("\n").map(line => `  ${line}`).join("\n")}\n`);
@@ -186,6 +191,12 @@ export { PetUpsetEnumMap } from "./src/shared/object/types/petUpset";`);
         {
             // Each talk on a day of its own, begun anew, with what is remembered read from the row again.
             const now = Date.now() + day * DAY_IN_MS;
+            if (apart)
+            {
+                // (Once what the talk before it had remembered is written.)
+                await new Promise(resolve => setTimeout(resolve, 50));
+                rows[speaker.userID] = remembered();
+            }
             m.ChatMemoryUtil.reset();
             m.PetChatUtil.reset();
             const left = beginHistory(m, args, speaker.userID, rooms[0].setting.room, now,
@@ -202,14 +213,20 @@ export { PetUpsetEnumMap } from "./src/shared/object/types/petUpset";`);
                 for (const [i, line] of lines.entries())
                 {
                     const memory = await m.ChatMemoryUtil.open(speaker.userID, memoryKey, now, false);
-                    const {said, faced} = hearLine(m, args, speaker.userID, {key: memoryKey, name, isPet: true},
+                    const {own, theirs, faced} = hearLine(m, args, speaker.userID, {key: memoryKey, name, isPet: true},
                         setting.room, line, now);
-                    const about = m.ChatSceneWordsUtil.compose(memory.text, said, setting, doing,
+                    const about = m.ChatSceneWordsUtil.compose(memory.text, theirs, setting, doing,
                         m.PetChatUtil.getBrokeOff(pet));
+                    const gossip = args.includes("--gossip") ? pickGossip(m, speaker.userID, memoryKey, traits, line, now)
+                        : undefined;
+                    const gossipTold = (gossip == undefined) ? "" : m.PetGossipUtil.describe(gossip);
                     if (i == 0 && args.includes("--told"))
-                        printTold(`${about}\n\n${m.ChatSceneWordsUtil.describeBiddenAttack(setting.around)}`);
+                    {
+                        printTold([own, about, m.ChatSceneWordsUtil.describeBiddenAttack(setting.around), gossipTold]
+                            .filter(part => part.length > 0).join("\n\n"));
+                    }
                     const reply = await m.PetChatUtil.reply(pet, needs, speaker, line, about,
-                        m.ChatSceneWordsUtil.nameWhere(setting) + faced, entries);
+                        m.ChatSceneWordsUtil.nameWhere(setting) + faced, entries, own, gossipTold);
                     const shownLength = m.MessageLinkUtil.getVisibleLength(reply?.text ?? "");
                     console.log(`> ${line}\n  (${String(shownLength).padStart(2)}, ${MOOD_FACES[reply?.mood ?? 0]}) `
                         + `${reply?.text ?? "(no reply)"}`);
@@ -218,6 +235,8 @@ export { PetUpsetEnumMap } from "./src/shared/object/types/petUpset";`);
                     if (reply == undefined)
                         continue;
                     m.ChatMemoryUtil.apply(memory, reply.edits, now);
+                    if (gossip != undefined)
+                        m.PetGossipUtil.noteSaid(gossip, speaker.userID, reply.text);
                     noteReply(m, speaker.userID, {key: memoryKey, name, isPet: true}, reply, entries, setting.room, now);
                     doing = printParts(m, reply, entries, doing);
                 }
@@ -226,6 +245,23 @@ export { PetUpsetEnumMap } from "./src/shared/object/types/petUpset";`);
         await printRemembered(rows, speaker.userID);
     }
     console.log(`\n${JSON.stringify(m.HelperChatUtil.getUsageToday())}`);
+}
+
+// What a pet that is to gossip passes on to whoever said a line to it, if the line leaves room for it and there is
+// anything (see PetGossipUtil).
+function pickGossip(m, userID, memoryKey, traits, line, now)
+{
+    const {random} = Math;
+    Math.random = () => 0;
+    try
+    {
+        const others = m.RecentHistoryUtil.getWithOthers(m.ServerUserManager.getSocketUserContext(userID), memoryKey, now);
+        return m.PetGossipUtil.pick(others, traits, userID, line);
+    }
+    finally
+    {
+        Math.random = random;
+    }
 }
 
 main().catch(err => {

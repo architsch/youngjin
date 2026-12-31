@@ -56,6 +56,7 @@ for search, and the listings that could take it were changed or asked to (see
 | 2026-12-31 | [MCP Collection](ledger/mcpcollection.md) | `mcpcollection` | posted | 12-31: accepted for review (id 2683), "usually within 48 hours" | 2027-01-30 |
 | 2026-12-31 | [mcpHQ (AI, Agents, and Memory)](ledger/mcphq.md) | `mcphq` | posted | 12-31: #2468 open, mergeable; reviewed on Sundays, Wednesdays and Fridays | 2027-01-30 |
 | 2026-12-31 | [WebCatalog](ledger/webcatalog.md) | `webcatalog` | posted | 12-31: sent by him; it mails him only if the game is added | 2027-01-30 |
+| 2026-12-31 | [HelloGitHub](ledger/hellogithub.md) | `hellogithub` | posted | 12-31: sent by him, #5618, with four pictures; being taken shows only in the monthly issue, the next on 01-28 | 2027-01-30 |
 | 2027-01-04 | [GameSpew](ledger/gamespew.md) | `gamespew` | prepared | 12-31: scheduled in his Gmail at his yes, for 01-04 at 18:00 KST; `posted` once it stands under Sent | 2027-02-03 |
 
 ## Listed: checked by the funnel report, and at the venue when the game changes what the listing says

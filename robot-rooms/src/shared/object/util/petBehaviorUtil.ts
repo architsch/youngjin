@@ -24,6 +24,7 @@ import { PetCue } from "../types/petCue";
 import { PetEditKind } from "../types/petEditKind";
 import PetEditSite from "../types/petEditSite";
 import { FaceExpressionEnumMap } from "../types/faceExpression";
+import { PetFrightCause, PetFrightCauseEnumMap } from "../types/petFrightCause";
 import { ObjectMetadataKeyEnumMap } from "../types/objectMetadataKey";
 import PetIdentity from "../types/petIdentity";
 import { PetInjection, PetInjectionEnumMap } from "../types/petInjection";
@@ -115,16 +116,16 @@ export const ANGRY_AT = 0.5;
 export const ATTACK_ANGER = 0.7;
 // A fright (see expose): how far it carries to a pet, by how brave the pet is, losing little of its force at first and
 // the most toward its end; and what an attack beginning, a cannon ball bursting and a body thrown by a fan's wind each
-// rouse at its middle, in anger and in horror, with the share of that distance it reaches.
+// rouse at its middle, in anger and in horror, with the share of that distance it reaches, and what it is remembered as.
 export const PET_FRIGHT_RADIUS_BY_BRAVERY = [13, 10, 7];
-export const PET_ATTACK_FRIGHT = {anger: 0.3, horror: 0.5, reach: 1};
-export const PET_BLAST_FRIGHT = {anger: 0.1, horror: 0.7, reach: 1};
-export const PET_GUST_FRIGHT = {anger: 0.05, horror: 0.35, reach: 1};
+export const PET_ATTACK_FRIGHT = {anger: 0.3, horror: 0.5, reach: 1, cause: PetFrightCauseEnumMap.Fight};
+export const PET_BLAST_FRIGHT = {anger: 0.1, horror: 0.7, reach: 1, cause: PetFrightCauseEnumMap.Burst};
+export const PET_GUST_FRIGHT = {anger: 0.05, horror: 0.35, reach: 1, cause: PetFrightCauseEnumMap.Gust};
 // A cannon ball bouncing frightens less than one bursting: by these shares of that one's force and reach.
 export const PET_BOUNCE_FRIGHT_SHARE = {force: 0.6, reach: 0.75};
 export const PET_BOUNCE_FRIGHT = {anger: PET_BOUNCE_FRIGHT_SHARE.force * PET_BLAST_FRIGHT.anger,
     horror: PET_BOUNCE_FRIGHT_SHARE.force * PET_BLAST_FRIGHT.horror,
-    reach: PET_BOUNCE_FRIGHT_SHARE.reach * PET_BLAST_FRIGHT.reach};
+    reach: PET_BOUNCE_FRIGHT_SHARE.reach * PET_BLAST_FRIGHT.reach, cause: PetFrightCauseEnumMap.Bounce};
 
 // What it notices, it reacts to only after a moment, in milliseconds: something built, its name, someone speaking to
 // it, what was put into it, another pet asking it to chat, its owner gone off; and what startles it (a blast, a push,
@@ -545,10 +546,11 @@ const PetBehaviorUtil =
             quietUntil: 0, enteringUntil: 0, notices: [],
             topic: 0, turn: 0, talkStarter: false, talkNextAt: Infinity, talkDeadline: Infinity,
             talkedWith: "", talkedWithUntil: 0, invitation: undefined, charging: false, backOffUntil: 0, pressUntil: 0,
-            lastAttackedAt: -Infinity, seenAttacking: {}, setOn: undefined, frightAt: undefined, windSpell: undefined,
-            companion: undefined, strayed: false, editSites: {}, watch: undefined, gleeUntil: 0, rompFrom: undefined,
-            rompInWeather: false, game: undefined, playInvitation: undefined, playedWith: "", playedWithUntil: 0,
-            visited: [{...at}], pendingEdit: undefined, editVisit: undefined, calledBy: undefined, stayUntil: 0,
+            lastAttackedAt: -Infinity, seenAttacking: {}, setOn: undefined, frightAt: undefined,
+            frightCause: PetFrightCauseEnumMap.None, windSpell: undefined, companion: undefined, strayed: false,
+            editSites: {}, watch: undefined, gleeUntil: 0, rompFrom: undefined, rompInWeather: false, game: undefined,
+            playInvitation: undefined, playedWith: "", playedWithUntil: 0, visited: [{...at}], pendingEdit: undefined,
+            editVisit: undefined, calledBy: undefined, stayUntil: 0,
             heard: [], reply: undefined, answeredAt: -Infinity, typist: undefined, talkHeldUntil: 0, heldFrom: undefined,
             upset: PetUpsetEnumMap.None, task: undefined, visit: undefined, chatReach: CHAT_BREAK_DISTANCE,
             asksForBatteryNext: true,
@@ -702,6 +704,7 @@ const PetBehaviorUtil =
             facing: b.turning ? b.wayFacing : (b.path.length == 0 || b.backingOff) ? b.standFacing : undefined,
             targetId: b.targetId,
             upset: b.dead ? PetUpsetEnumMap.None : b.upset,
+            frightCause: (!b.dead && b.upset == PetUpsetEnumMap.Fright) ? b.frightCause : PetFrightCauseEnumMap.None,
             task: (b.task != undefined && isStillAt(b.task)) ? b.task.kind : 0,
         };
     },
@@ -765,15 +768,15 @@ const PetBehaviorUtil =
     },
     // A fright near it (see PET_FRIGHT_RADIUS_BY_BRAVERY): a moment later, it rouses its anger and its horror, the less
     // the farther off it was, each by what the pet is like (see takeFright). fighterIds: the pets fighting there, if any.
-    expose: (b: PetBehavior, s: PetSurroundings, at: Vec3, fright: {anger: number, horror: number, reach: number},
-        fighterIds: string[] = []): void =>
+    expose: (b: PetBehavior, s: PetSurroundings, at: Vec3,
+        fright: {anger: number, horror: number, reach: number, cause: PetFrightCause}, fighterIds: string[] = []): void =>
     {
         const {aggressiveness, bravery} = b.identity.traits;
         const share = PetBehaviorUtil.getFrightShare(Math.hypot(at.x - b.at.x, at.y - b.at.y, at.z - b.at.z),
             fright.reach * PET_FRIGHT_RADIUS_BY_BRAVERY[bravery]);
         if (b.dead || share <= 0)
             return;
-        note(b, {kind: "fright", due: s.now + randomBetween(PET_START_MS), at: {...at},
+        note(b, {kind: "fright", due: s.now + randomBetween(PET_START_MS), at: {...at}, cause: fright.cause,
             anger: fright.anger * ANGER_GAIN_BY_AGGRESSIVENESS[aggressiveness] * share,
             horror: fright.horror * HORROR_GAIN_BY_BRAVERY[bravery] * share, fighterIds});
     },
@@ -1028,6 +1031,7 @@ function takeFright(b: PetBehavior, s: PetSurroundings, fright: Extract<PetNotic
     b.needs.anger = Math.min(1, b.needs.anger + fright.anger);
     b.needs.horror = Math.min(1, b.needs.horror + fright.horror);
     b.frightAt = {...fright.at};
+    b.frightCause = fright.cause;
     wake(b, s.now);
     if (PetBehaviorUtil.isPowerless(b) || b.action == A.Attack || b.action == A.Panic)
         return;
@@ -1087,6 +1091,7 @@ function noticeAttacks(b: PetBehavior, s: PetSurroundings, attackers: PetSightin
                 startAttack(b, s, attacker.objectId);
             else
             {
+                b.frightCause = PetFrightCauseEnumMap.Attack;
                 startFlee(b, s, attacker.at);
                 speak(b, s.now, PetLineMap.pickCueLine("attacked"));
             }
@@ -2191,6 +2196,8 @@ function takeShelter(b: PetBehavior, s: PetSurroundings, companion: PetCompanion
     {
         b.actionUntil = s.now + randomBetween(FLEE_MS);
         b.frightAt = undefined;
+        b.frightCause = (s.weather?.type == PrecipitationTypeEnumMap.Snow) ? PetFrightCauseEnumMap.Snow
+            : PetFrightCauseEnumMap.Rain;
     }
     walkAlong(b, s, reach, out.vertex, frightened ? FLEE_SPEED : SHELTER_SPEED);
     const line = (s.now >= b.sayingUntil) ? pickWeatherLine(b, s) : undefined;

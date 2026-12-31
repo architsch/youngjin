@@ -1,7 +1,9 @@
 import SinglePlayerModeConfigMap from "../../../shared/singlePlayer/maps/singlePlayerModeConfigMap";
 import { MINUTE_IN_MS } from "../../../shared/system/sharedConstants";
 import OwnHistoryEntry from "../types/ownHistoryEntry";
+import PetIncidentLog from "../types/petIncidentLog";
 import RecentHistoryEntry from "../types/recentHistoryEntry";
+import ChatPrivacyUtil from "./chatPrivacyUtil";
 import RecentHistoryUtil, { RECENT_HISTORY_TOLD_MS } from "./recentHistoryUtil";
 
 // The most kept of one helper or pet, the newest, and how often what is no longer told is let go of, whoever's it is.
@@ -10,19 +12,28 @@ const SWEEP_INTERVAL_MS = MINUTE_IN_MS;
 
 // By the key of a helper's or a pet's memory (see ChatMemoryUtil).
 const entriesByKey = new Map<string, OwnHistoryEntry[]>();
+const incidentsByKey = new Map<string, PetIncidentLog[]>();
+// When each user last asked each helper or pet to keep a secret, by its key and their id (see hasConfided).
+const confidedAt = new Map<string, number>();
 let sweptAt = 0;
 
-// What each helper and each pet said and did of late, and what was done for it or brought to it, for it to know when
-// anyone speaks to it next (see RecentHistoryUtil.describe): what it answered someone, what it did at someone's asking,
-// what another helper or pet was sent to tell it, and what someone did for a pet. Each is the very entry that a user has
-// among what they said and did, filed for whoever it is of besides (see getKeys), with who that user is. What people
-// said to it is theirs alone, and never here. Kept in memory by its key, wherever a pet goes and whoever connects or
-// leaves; what a user's page has kept of theirs is filed again as they connect (see adopt).
+// What each helper and each pet heard, said and did of late, and what was done for it or brought to it, for it to know
+// when anyone speaks to it next (see RecentHistoryUtil.describe): what someone said to it, what it answered them, what
+// it did at someone's asking, what another helper or pet was sent to tell it, and what someone did for a pet. Each is
+// the very entry that a user has among what they said and did, filed for whoever it is of besides (see getKeys), with
+// who that user is; none with words of a kind that is told to nobody else (see ChatPrivacyUtil). A pet's frights and
+// fights, which are no user's, are kept beside them (see PetIncidentUtil). Kept in memory by its key, wherever a pet
+// goes and whoever connects or leaves; what a user's page has kept of theirs is filed again as they connect (see adopt).
 const OwnHistoryUtil =
 {
     // Files an entry of what a user said and did for every helper and pet it is of, where it is not filed yet.
     file: (entry: RecentHistoryEntry, of: {userID: string, name: string}): void =>
     {
+        if (RecentHistoryUtil.isLine(entry) && RecentHistoryUtil.isConfiding(entry))
+        {
+            for (const id of entry.heardBy.map(({key}) => `${key}\n${of.userID}`))
+                confidedAt.set(id, Math.max(entry.at, confidedAt.get(id) ?? 0));
+        }
         for (const key of getKeys(entry))
         {
             const kept = OwnHistoryUtil.getRecent(key, entry.at);
@@ -34,7 +45,23 @@ const OwnHistoryUtil =
     // What is still told of a helper or a pet, in the order it was filed.
     getRecent: (key: string, now: number): OwnHistoryEntry[] =>
     {
-        return (entriesByKey.get(key) ?? []).filter(({entry}) => now - entry.at <= RECENT_HISTORY_TOLD_MS);
+        return (entriesByKey.get(key) ?? []).filter(({entry}) => isTold(entry.at, now));
+    },
+    // Whether a user asked it to keep a secret, and what they said in the minutes after that could still be told: longer
+    // than their asking is among its own, since the secret itself often comes after it.
+    hasConfided: (key: string, userID: string, now: number): boolean =>
+    {
+        return isKeptSecret(confidedAt.get(`${key}\n${userID}`) ?? -Infinity, now);
+    },
+    fileIncident: (petKey: string, log: PetIncidentLog): void =>
+    {
+        incidentsByKey.set(petKey, [...OwnHistoryUtil.getIncidents(petKey, log.at), log].slice(-MAX_ENTRIES));
+        sweep(log.at);
+    },
+    // A pet's frights and fights that it is still told of, in the order they happened.
+    getIncidents: (petKey: string, now: number): PetIncidentLog[] =>
+    {
+        return (incidentsByKey.get(petKey) ?? []).filter(({at}) => isTold(at, now));
     },
     // What a user's page has kept of what they said and did (see RecentHistoryCookieUtil), as they connect: an entry
     // that a helper or a pet holds too is that very one again, so that what comes of it is known to both and neither is
@@ -52,22 +79,36 @@ const OwnHistoryUtil =
     reset: (): void =>
     {
         entriesByKey.clear();
+        incidentsByKey.clear();
+        confidedAt.clear();
         sweptAt = 0;
     },
 }
 
-// The helpers and pets an entry is of, by their keys: whoever answered a user with a line, in a room the server plays (a
-// single-player room's helpers go by one key in every user's own copy of it, so their talk stays with their user);
-// whoever did something at a user's asking, and the helper or the pet it has told something; and the pet a user did
-// something for, unless that was to sell it.
+function isTold(at: number, now: number): boolean
+{
+    return now - at <= RECENT_HISTORY_TOLD_MS;
+}
+
+// at: when they asked for it to be kept.
+function isKeptSecret(at: number, now: number): boolean
+{
+    return now - at <= 2 * RECENT_HISTORY_TOLD_MS;
+}
+
+// The helpers and pets an entry is of, by their keys: whoever heard a user's line, or answered them with one, in a room
+// the server plays (a single-player room's helpers go by one key in every user's own copy of it, so their talk stays
+// with their user), unless its words are told to nobody else; whoever did something at a user's asking, and the helper
+// or the pet it has told something; and the pet a user did something for, unless that was to sell it.
 function getKeys(entry: RecentHistoryEntry): string[]
 {
     if (RecentHistoryUtil.isLine(entry))
     {
-        const {speaker} = entry;
-        const answered = speaker != undefined && speaker.kind != "player" && entry.toUser === true
-            && !(entry.roomID in SinglePlayerModeConfigMap);
-        return answered ? [speaker.key] : [];
+        const {speaker, heardBy} = entry;
+        if (entry.roomID in SinglePlayerModeConfigMap || ChatPrivacyUtil.hasPrivateDetails(entry.text))
+            return [];
+        return (speaker == undefined) ? heardBy.map(({key}) => key)
+            : (speaker.kind != "player" && entry.toUser === true) ? [speaker.key] : [];
     }
     if (entry.kind == "task")
     {
@@ -99,13 +140,24 @@ function sweep(now: number): void
     if (now - sweptAt < SWEEP_INTERVAL_MS)
         return;
     sweptAt = now;
-    for (const [key, entries] of entriesByKey)
+    keepOnly(entriesByKey, ({entry}) => isTold(entry.at, now));
+    keepOnly(incidentsByKey, ({at}) => isTold(at, now));
+    for (const [id, at] of confidedAt)
     {
-        const recent = entries.filter(({entry}) => now - entry.at <= RECENT_HISTORY_TOLD_MS);
-        if (recent.length == 0)
-            entriesByKey.delete(key);
-        else if (recent.length < entries.length)
-            entriesByKey.set(key, recent);
+        if (!isKeptSecret(at, now))
+            confidedAt.delete(id);
+    }
+}
+
+function keepOnly<T>(keptByKey: Map<string, T[]>, passes: (kept: T) => boolean): void
+{
+    for (const [key, kept] of keptByKey)
+    {
+        const passing = kept.filter(passes);
+        if (passing.length == 0)
+            keptByKey.delete(key);
+        else if (passing.length < kept.length)
+            keptByKey.set(key, passing);
     }
 }
 

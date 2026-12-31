@@ -10,9 +10,10 @@ import { FeatureFlag } from "../../../shared/system/types/featureFlag";
 import { EDIT_MODE_OPENING_REACH, EDIT_MODE_OPENING_TILT } from "../clientConstants";
 
 // Owns the current game mode (see @docs/gameplay/game_mode.md). Followers watch gameModeObservable.
-// Edit mode is entered and left only via the top-bar switch (opening on what the camera faces); a back
-// gesture does not close it. It's open to everyone; permissions are checked per edit. Every crossing checks
-// canChangeGameMode, so a lock never rests on the switch alone.
+// Edit mode is entered and left via the top-bar switch (opening on what the camera faces), or by picking a character in
+// the HUD and by an admin's user monitor (see selectInEditMode, UserMonitorSelectionUtil); a back gesture does not close
+// it. It's open to everyone; permissions are checked per edit. Every crossing checks canChangeGameMode, so a lock never
+// rests on the switch alone.
 
 const GameModeUtil =
 {

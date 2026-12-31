@@ -59,6 +59,7 @@ import PetIdentity from "../../../src/shared/object/types/petIdentity";
 import { PetInjectionEnumMap } from "../../../src/shared/object/types/petInjection";
 import PetNeeds from "../../../src/shared/object/types/petNeeds";
 import PetShownState from "../../../src/shared/object/types/petShownState";
+import { PetFrightCauseEnumMap } from "../../../src/shared/object/types/petFrightCause";
 import { PetSpeechToneEnumMap } from "../../../src/shared/object/types/petSpeechTone";
 import { PetUpsetEnumMap } from "../../../src/shared/object/types/petUpset";
 import PetSurroundings from "../../../src/shared/object/types/petSurroundings";
@@ -427,6 +428,7 @@ describe("what a pet shows of itself, and how it is", () => {
             {nil: undefined}),
         targetId: fc.constantFrom("", "petAAAA2", "@17"),
         upset: fc.constantFrom(...Object.values(PetUpsetEnumMap)),
+        frightCause: fc.constantFrom(...Object.values(PetFrightCauseEnumMap)),
         task: fc.constantFrom(0, ...Object.values(ChatTaskKindEnumMap)),
     });
     const levelArb = fc.integer({min: 0, max: 1000}).map(n => n / 1000);

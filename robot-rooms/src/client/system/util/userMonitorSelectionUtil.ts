@@ -23,22 +23,29 @@ const UserMonitorSelectionUtil =
         const userID = selected?.params.sourceUserID;
         return (userID != undefined && ClientObjectManager.getPlayerOfUser(userID) === selected) ? userID : undefined;
     },
-    // Selects someone's character, a ghost's too, once the page has put it up. One selected already is let go for what
-    // was selected before it, past any others selected here, or for the admin's own where that can't be selected now.
+    // Selects someone's character, or lets go of it where it is selected already: for what was selected before it, past
+    // any others selected here, or for the admin's own where that can't be selected now. Letting go of the admin's own
+    // leaves edit mode.
     toggle: (userID: string): void =>
     {
         const selection = objectSelectionObservable.peek();
-        if (selection != null && UserMonitorSelectionUtil.getSelectedUserID() == userID)
-        {
+        if (selection == null || UserMonitorSelectionUtil.getSelectedUserID() != userID)
+            UserMonitorSelectionUtil.select(userID);
+        else if (userID == App.getUser().id)
+            GameModeUtil.exitEditMode();
+        else
             goBackFrom(selection);
-            return;
-        }
+    },
+    // A ghost's character too. False if the page has put up none of theirs.
+    select: (userID: string): boolean =>
+    {
         const player = ClientObjectManager.getPlayerOfUser(userID);
         if (player == undefined)
-            return;
+            return false;
         const before = latest;
         WorldSpaceSelectionUtil.trySelectManually(() => { GameModeUtil.selectInEditMode(player); return true; });
         latest = before;
+        return true;
     },
 }
 

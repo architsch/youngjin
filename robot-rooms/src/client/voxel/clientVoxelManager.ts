@@ -22,6 +22,7 @@ import TextureFactory from "../graphics/factories/textureFactory";
 import ImageMapUtil from "../../shared/graphics/image/util/imageMapUtil";
 import ClientVoxelQueryUtil from "./util/clientVoxelQueryUtil";
 import GraphicsManager from "../graphics/graphicsManager";
+import OpenAirUtil from "../graphics/util/openAirUtil";
 
 const ClientVoxelManager =
 {
@@ -34,6 +35,7 @@ const ClientVoxelManager =
 
         // The block map outlives rooms; this also drops the previous room's lamps.
         GraphicsManager.getLightBlockMap().resetForRoom(room.voxelGrid.voxels);
+        OpenAirUtil.setVoxels(room.voxelGrid.voxels);
 
         await ClientVoxelManager.applyVoxelTexturePack(room.texturePackPath);
     },
@@ -261,6 +263,7 @@ function holdsBlock(room: Room, quadIndex: number): boolean
 function onRoomShapeChanged(room: Room)
 {
     GraphicsManager.getLightBlockMap().requestRecomputation();
+    OpenAirUtil.requestUpdate();
     roomShapeChangedObservable.set(room.id);
 }
 

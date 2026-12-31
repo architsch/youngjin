@@ -197,9 +197,11 @@ const HelperChatUtil =
     // A helper's answer to a line said to it ("Name: ..."), or undefined if none could be had (see getRefusal, which
     // callers ask first): its words, and what it wrote to do after them and to have remembered. about: what it is told
     // of whoever it answers and of what is around it, without which it is asked for its words alone.
-    // calledName: their name, which its words don't call them by (see ChatReplyUtil.withoutCalling).
+    // calledName: their name, which its words don't call them by (see ChatReplyUtil.withoutCalling). own: its own last few
+    // minutes with others (see RecentHistoryUtil.describe), told ahead of all that is about whoever it answers, so that
+    // what it reads last is about them alone.
     reply: async (helper: HelperIdentity, userID: string, line: string, about: string = "",
-        calledName: string = ""): Promise<ChatReply | undefined> =>
+        calledName: string = "", own: string = ""): Promise<ChatReply | undefined> =>
     {
         const now = Date.now();
         const key = `${helper.key}\n${userID}`;
@@ -215,7 +217,7 @@ const HelperChatUtil =
         countReply(userID, now);
         conversation.turns.push({role: "user", content: line});
 
-        const reply = await ask(helper, conversation, about, calledName);
+        const reply = await ask(helper, conversation, {own, about}, calledName);
         if (reply == undefined)
         {
             conversation.turns.pop();
@@ -230,12 +232,14 @@ const HelperChatUtil =
     // What Claude writes for another of the game's speakers (a pet; see PetChatUtil), told who it is and how to talk,
     // to the talk so far, as written, line breaks and all: paid for from the same day's budget as a helper's reply, and
     // counted in the same hour of whoever it is for (callers ask getRefusal first). Undefined if nothing could be had.
-    write: async (userID: string, system: string, turns: HelperChatTurn[], maxOutputTokens: number): Promise<string | undefined> =>
+    // forThisReply: what it is told of this one reply alone, if anything, after the line it answers.
+    write: async (userID: string, system: string, turns: HelperChatTurn[], maxOutputTokens: number,
+        forThisReply: string = ""): Promise<string | undefined> =>
     {
         countReply(userID, Date.now());
         try
         {
-            const written = await send([{type: "text", text: system}], turns, maxOutputTokens);
+            const written = await send([{type: "text", text: system}], turns, maxOutputTokens, forThisReply);
             return written.length > 0 ? written : undefined;
         }
         catch (err)
@@ -284,18 +288,18 @@ const HelperChatUtil =
     },
 }
 
-async function ask(helper: HelperIdentity, conversation: HelperConversation, about: string,
+async function ask(helper: HelperIdentity, conversation: HelperConversation, told: {own: string, about: string},
     calledName: string): Promise<ChatReply | undefined>
 {
     try
     {
-        const written = ChatReplyUtil.parse(await request(helper, conversation, about));
+        const written = ChatReplyUtil.parse(await request(helper, conversation, told));
         const reply = toShown(written, calledName);
         // A link the cut leaves out is often what the reply was for, so it is asked for once more, shorter; the first,
         // cut, is said if that one loses its link too.
         if (hasLink(written.speech) && !hasLink(reply.speech))
         {
-            const shorter = await request(helper, conversation, about, SHORTER_NOTE)
+            const shorter = await request(helper, conversation, told, SHORTER_NOTE)
                 .then(rewritten => toShown(ChatReplyUtil.parse(rewritten), calledName), () => undefined);
             if (shorter != undefined && hasLink(shorter.speech))
                 return shorter;
@@ -340,7 +344,8 @@ function countReply(userID: string, now: number): void
 // What the model wrote for a helper, once paid for; with a note added to what the helper is told, if given. How to
 // write what it does and what is remembered comes right after the rules, cached with them, and only where it is told
 // what both are about.
-async function request(helper: HelperIdentity, conversation: HelperConversation, about: string, note?: string): Promise<string>
+async function request(helper: HelperIdentity, conversation: HelperConversation, {own, about}: {own: string, about: string},
+    note?: string): Promise<string>
 {
     const {turns, topics, mood} = conversation;
     const role = NpcPersonalityMap.getRole(helper.personality);
@@ -353,13 +358,15 @@ async function request(helper: HelperIdentity, conversation: HelperConversation,
             + topics.map(topic => `- ${topic}`).join("\n") : "");
     return await send([{type: "text", text: RULES, cache_control: {type: "ephemeral"}},
         ...(about.length > 0 ? [{type: "text", text: CHAT_PROTOCOL.helper, cache_control: {type: "ephemeral"}}] : []),
-        {type: "text", text: identity},
+        {type: "text", text: (own.length > 0) ? `${identity}\n\n${own}` : identity},
         ...(about.length > 0 ? [{type: "text", text: `${about}\n\n${CHAT_REMINDER.helper}`}] : []),
         ...(note != undefined ? [{type: "text", text: note}] : [])], turns, MAX_OUTPUT_TOKENS);
 }
 
-// What the model wrote to a talk, told what its system blocks say, as written, once paid for.
-async function send(system: object[], turns: HelperChatTurn[], maxOutputTokens: number): Promise<string>
+// What the model wrote to a talk, told what its system blocks say, and what is told after the talk's last line, if
+// anything, as written, once paid for.
+async function send(system: object[], turns: HelperChatTurn[], maxOutputTokens: number,
+    forThisReply: string = ""): Promise<string>
 {
     const response = await fetch(`${API_BASE_URL}/v1/messages`, {
         method: "POST",
@@ -373,7 +380,8 @@ async function send(system: object[], turns: HelperChatTurn[], maxOutputTokens: 
             thinking: {type: "disabled"},
             system,
             // Starting with the person, as the API asks, even once the oldest lines are forgotten.
-            messages: turns.slice(turns.findIndex(turn => turn.role == "user")),
+            messages: [...turns.slice(turns.findIndex(turn => turn.role == "user")),
+                ...(forThisReply.length > 0) ? [{role: "system", content: forThisReply}] : []],
         }),
     });
     if (!response.ok)

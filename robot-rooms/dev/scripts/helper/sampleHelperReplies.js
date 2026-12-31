@@ -11,10 +11,12 @@
 //       [--do] [--memory] [--guest] [--post] [--climbs] [--npcDesc="The librarian"] [--in=hub] [--desc="A maze"]
 //       [--hubDoor=far] [--mazeDesc="A maze"] [--secondFloor] [--roof] [--raised] [--home] [--general="Likes trains"]...
 //       [--own="Was rude to me"]... [--said="I lost my hat"]... [--said="Bob|nice hat"]... [--heard="Bob|thanks!"]...
-//       [--did=built]... [--its=told]... [--its="Bob|Hello, Bob!"]... [--facing=Bob] [--prop=2/241]... [--told] [--raw]
+//       [--did=built]... [--from="Bob|I lost my hat"]... [--its=told]... [--its="Bob|Hello, Bob!"]... [--facing=Bob]
+//       [--prop=2/241]... [--apart] [--told] [--raw]
 //
-// Each --line replaces the default lines; each personality hears them in turn, as one conversation. --untold speaks as
-// someone never told how to walk and build (see FTUEElementCodeEnumMap.Basics), as helpers are told of them. --do asks
+// Each --line replaces the default lines; each personality hears them in turn, as one conversation, or with --apart each
+// in a talk of its own. --untold speaks as someone never told how to walk and build (see
+// FTUEElementCodeEnumMap.Basics), as helpers are told of them. --do asks
 // it to go places and keep to people instead, and --memory tells it things on one day and asks after them on the next,
 // in a talk begun anew. --guest speaks as a guest, whom the game has named; --post asks a helper that keeps to its
 // post, --climbs one that goes to other floors too, and --npcDesc one an admin describes so (see BehaviorPrefs; by
@@ -30,10 +32,10 @@
 // (see RecentHistoryUtil); each --heard is one that player said to them, face to face, and each --did a thing they did
 // in the game meanwhile (see noteDid in lib/chatSample.js: built, built:elsewhere, look, got, charged:Dot, repaired,
 // resurrected, sold, died, rented, extended, ended, hit:3, entered, left; or a thing this helper did at their asking:
-// followed, told, sent, nottold or toldby, see noteTask there); the three kinds are told in the order given. Each --its
-// is a thing the helper said or did itself of late with another player, Bob (see OwnHistoryUtil; noteIts there): a line
-// it answered him, as "Bob|...", or what it did at his asking, by the same words (--its=told:me, something it told the
-// visitor for him).
+// followed, told, sent, nottold or toldby, see noteTask there); the three kinds are told in the order given. Each --from
+// is a line another player, Bob, said to the helper, and each --its a thing it said or did itself of late with him (see
+// OwnHistoryUtil; noteIts there): a line it answered him, as "Bob|...", or what it did at his asking, by the same words
+// (--its=told:me, something it told the visitor for him).
 // --facing has them say every line with that player in front of them (Bob is in the room). Each --prop
 // puts a prop showing that picture of the picture map near the helper (see propsOf).
 // --told prints what each talk's first reply was told of itself, the visitor and the room, and --raw what the model
@@ -82,8 +84,9 @@ async function main()
     const args = process.argv.slice(2);
     const chosen = args.find(arg => arg.startsWith("--personality="))?.split("=")[1];
     const given = flag => args.filter(arg => arg.startsWith(`--${flag}=`)).map(arg => arg.slice(flag.length + 3));
-    const talks = given("line").length > 0 ? [given("line")] : args.includes("--memory") ? MEMORY_LINES
-        : [args.includes("--do") ? DO_LINES : DEFAULT_LINES];
+    const apart = args.includes("--apart");
+    const talks = given("line").length > 0 ? (apart ? given("line").map(line => [line]) : [given("line")])
+        : args.includes("--memory") ? MEMORY_LINES : [args.includes("--do") ? DO_LINES : DEFAULT_LINES];
     const speaker = args.includes("--untold") ? "not yet told how to play" : "knows how to play";
 
     // What each reply was asked with, for the things on the helper's mind, and what the model wrote for it.
@@ -123,15 +126,22 @@ export { default as NpcObjectTypeConfig } from "./src/shared/object/types/object
     {
         const helper = {key: `sample/${personality}`, name: "Pip", place: m.ChatSceneWordsUtil.describeRoom(room), self,
             personality};
-        rows[VISITOR_ID] = {
+        const remembered = () => ({
             ...(given("general").length > 0 ? {[m.CHAT_MEMORY_GENERAL_KEY]: given("general").join("\n")} : {}),
             ...(given("own").length > 0 ? {[helper.key]: given("own").join("\n")} : {}),
-        };
+        });
+        rows[VISITOR_ID] = remembered();
         console.log(`\n== ${personality}`);
         for (const [day, lines] of talks.entries())
         {
             // Each talk on a day of its own, begun anew, with what is remembered read from the row again.
             const now = Date.now() + day * DAY_IN_MS;
+            if (apart)
+            {
+                // (Once what the talk before it had remembered is written.)
+                await new Promise(resolve => setTimeout(resolve, 50));
+                rows[VISITOR_ID] = remembered();
+            }
             m.ChatMemoryUtil.reset();
             // (What it is doing as the talk begins, and at whose asking: the visitor's own, once a reply has set it about
             // something.)
@@ -141,21 +151,21 @@ export { default as NpcObjectTypeConfig } from "./src/shared/object/types/object
             for (const [i, line] of lines.entries())
             {
                 const memory = await m.ChatMemoryUtil.open(VISITOR_ID, helper.key, now, true);
-                const {said, faced} = hearLine(m, args, VISITOR_ID, {key: helper.key, name: helper.name, isPet: false}, room,
-                    line, now);
-                const about = m.ChatSceneWordsUtil.compose(memory.text, said, {room, roomDesc, onSecondFloor, onRoof,
+                const {own, theirs, faced} = hearLine(m, args, VISITOR_ID,
+                    {key: helper.key, name: helper.name, isPet: false}, room, line, now);
+                const about = m.ChatSceneWordsUtil.compose(memory.text, theirs, {room, roomDesc, onSecondFloor, onRoof,
                     around: entries.map(entry => entry.subject), keepsPost, climbs, staysInRoom: true,
                     goesWithAnother: false, asker: askerIn(m, VISITOR_ID, room)}, doing);
                 const reply = await m.HelperChatUtil.reply(helper, `${VISITOR_ID}-${personality}-${day}`,
-                    `(${speaker}${faced}) ${line}`, about, (isGuest ? GUEST : MEMBER).userName);
+                    `(${speaker}${faced}) ${line}`, about, (isGuest ? GUEST : MEMBER).userName, own);
                 if (i == 0)
                 {
                     const identity = model.asked?.system.map(block => block.text)
-                        .find(text => /^You(r name is| have no name)/.test(text));
+                        .find(text => /^You(r name is| have no name)/.test(text))?.replace(`\n\n${own}`, "");
                     console.log(`  ${identity?.match(/Your mood today.*/)?.[0] ?? "(no mood)"}\n`
                         + `  ${identity?.split(/\n\nOn your mind today.*\n/)[1] ?? "(nothing on its mind)"}`);
                     if (args.includes("--told"))
-                        printTold(`${self}\n\n${about}`);
+                        printTold(`${self}\n\n${own}\n\n${about}`);
                 }
                 // As long as it shows, a link counting as its label and a picture as its control's words.
                 const shown = m.MessageLinkUtil.getVisibleLength(reply?.speech ?? "");

@@ -27,7 +27,7 @@ import { harness } from "../helpers/serverHarness";
 import HelperAgentUtil from "../../../src/server/agent/util/helperAgentUtil";
 import OwnHistoryUtil from "../../../src/server/agent/util/ownHistoryUtil";
 import RecentHistoryCookieUtil from "../../../src/server/agent/util/recentHistoryCookieUtil";
-import RecentHistoryUtil from "../../../src/server/agent/util/recentHistoryUtil";
+import RecentHistoryUtil, { RECENT_HISTORY_TOLD_MS } from "../../../src/server/agent/util/recentHistoryUtil";
 import DBUserUtil from "../../../src/server/db/util/dbUserUtil";
 import CookieUtil from "../../../src/server/networking/util/cookieUtil";
 import ServerObjectManager from "../../../src/server/object/serverObjectManager";
@@ -299,8 +299,36 @@ describe("what a user has said and done lately", () => {
         await until(() => ServerUserManager.getSocketUserContext(userID) == undefined);
 
         await enter(userID, "a-page-loaded-anew", cookie);
-        const told = RecentHistoryUtil.describe(ctx(), mira.key, HUB_ID, [], Date.now());
-        expect(told.split("Hello there!")).toHaveLength(2);
+        const {own, theirs} = RecentHistoryUtil.describe(ctx(), mira.key, HUB_ID, [], Date.now());
+        expect(`${own}${theirs}`.split("Hello there!")).toHaveLength(2);
+    });
+
+    it("is told to whoever else asks the helper they said it to, but for a secret and an address", async () => {
+        const [alice, bob] = [await makeGuest(), await makeGuest()];
+        await enter(alice, "a-page");
+        await enter(bob, "another-page");
+        const mira = {key: `${HUB_ID}/mira`, name: "Mira", isPet: false};
+        const start = Date.now();
+        const say = (userID: string, name: string, text: string, at: number = start) => {
+            const line = RecentHistoryUtil.noteLine(ServerUserManager.getSocketUserContext(userID)!, text, HUB_ID, "", at);
+            line.heardBy.push(mira);
+            OwnHistoryUtil.file(line, {userID, name});
+        };
+        const toldTo = (userID: string, at: number = start) =>
+            RecentHistoryUtil.describe(ServerUserManager.getSocketUserContext(userID), mira.key, HUB_ID, [], at);
+
+        say(alice, "Alice", "my cat is named Miso");
+        say(alice, "Alice", "write to me at alice@example.com");
+        expect(toldTo(bob).own).toMatch(/Alice [^\n]*said to you: "my cat is named Miso"/);
+        expect(toldTo(bob).own).not.toContain("alice@example.com");
+        say(alice, "Alice", "I am moving to Rome");
+        say(alice, "Alice", "don't tell anyone, ok?");
+        expect(toldTo(bob).own).toMatch(/Alice [^\n]*asked you to keep it a secret/);
+        expect(toldTo(bob).own).not.toMatch(/Rome|Miso/);
+        expect(toldTo(alice).theirs).toContain("I am moving to Rome");
+        // What they add to it later stays as secret, once their asking itself is told no longer.
+        say(alice, "Alice", "my new street is Via Roma", start + 0.5 * RECENT_HISTORY_TOLD_MS);
+        expect(toldTo(bob, start + 1.4 * RECENT_HISTORY_TOLD_MS).own).not.toContain("Via Roma");
     });
 
     it("fits what a browser takes in one cookie, the newest of it kept, however much they said", async () => {

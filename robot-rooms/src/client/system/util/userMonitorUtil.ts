@@ -10,8 +10,8 @@ export const NEWCOMER_MS = 5000;
 const LONGEST_STAY_MINUTES = 999;
 const LONGEST_STAY = `${LONGEST_STAY_MINUTES}m 59s`;
 
-// What an admin's page makes of the server's word of who is in the game: the lists the user monitor shows, and news of
-// those who come into the admin's room, and leave it, while the admin is there.
+// What an admin's page makes of the server's word of who is in the game, or was of late: the lists the user monitor shows,
+// and news of those who come into the admin's room, and leave it, while the admin is there.
 const UserMonitorUtil =
 {
     onUserMonitorSignalReceived: ({entries}: UserMonitorSignal): void =>
@@ -19,10 +19,11 @@ const UserMonitorUtil =
         const before = userMonitorObservable.peek().thisRoom;
         const own = findOwn(entries);
         const isHere = (entry: UserMonitorEntry) =>
-            entry === own || (entry.roomID == own?.roomID && isShared(entry.roomID));
-        const latestFirst = [...entries].sort((a, b) => b.enteredAt - a.enteredAt);
-        const thisRoom = latestFirst.filter(isHere);
-        userMonitorObservable.set({thisRoom, otherRooms: latestFirst.filter(entry => !isHere(entry))});
+            entry === own || (entry.roomID == own?.roomID && UserMonitorUtil.isShared(entry.roomID));
+        const recentVisitors = [...entries].sort((a, b) => b.enteredAt - a.enteredAt);
+        const present = recentVisitors.filter(entry => entry.present);
+        const thisRoom = present.filter(isHere);
+        userMonitorObservable.set({thisRoom, otherRooms: present.filter(entry => !isHere(entry)), recentVisitors});
 
         // Those the admin found in the room are no news, nor are those in the room the admin has left, nor other admins.
         const joined = thisRoom.filter(entry => !entry.isAdmin && isLaterThan(entry, own) &&
@@ -31,6 +32,11 @@ const UserMonitorUtil =
             ? before.filter(({userID, isAdmin}) => !isAdmin && !thisRoom.some(entry => entry.userID == userID)) : [];
         if (joined.length > 0 || left.length > 0)
             roomVisitorsObservable.set({joined: joined.map(getName), left: left.map(getName)});
+    },
+    // Whether several can be in a room together: a single-player room is each user's own.
+    isShared: (roomID: string): boolean =>
+    {
+        return roomID != "" && SinglePlayerModeConfigMap[roomID] == undefined;
     },
     // Whether they came into the admin's room a moment ago, the admin there already. Never another admin.
     isNewcomer: (entry: UserMonitorEntry, now: number): boolean =>
@@ -51,12 +57,6 @@ const UserMonitorUtil =
 function findOwn(entries: UserMonitorEntry[]): UserMonitorEntry | undefined
 {
     return entries.find(({userID}) => userID == App.getUser().id);
-}
-
-// Whether several can be in it together: a single-player room is each user's own.
-function isShared(roomID: string): boolean
-{
-    return roomID != "" && SinglePlayerModeConfigMap[roomID] == undefined;
 }
 
 function isLaterThan(entry: UserMonitorEntry, own: UserMonitorEntry | undefined): boolean

@@ -114,8 +114,9 @@ export const petSnoreObservable = new Observable<{position: Vec3}>();
 // What else befalls the user, or those around them, for whatever presents it (see AudioTriggerUtil). Never peek() one:
 // it holds the last event.
 
-// The user leaving a room, as the next one comes to take its place, or arriving in one, once it is on screen.
-export const roomTravelObservable = new Observable<{kind: "leave" | "arrive", roomID: string}>();
+// The user leaving a room, as the next one comes to take its place, or arriving in one, once it is on screen; or refused
+// the one they asked for, and staying in theirs ("" for none yet).
+export const roomTravelObservable = new Observable<{kind: "leave" | "arrive" | "refused", roomID: string}>();
 
 // Others, but for admins, who have come into the room an admin is in, and who have left it, by name: told on an admin's
 // page alone (see UserMonitorUtil).
@@ -190,8 +191,9 @@ export const numActiveInputElementsObservable = new Observable<number>(0);
 // Brief notification message (errors, status). Each stacks on those still up; null takes the last one back.
 export const notificationMessageObservable = new Observable<string | null>(null);
 
-// Who is in the game, as the server last told an admin's page: nobody, on anyone else's (see UserMonitorUtil).
-export const userMonitorObservable = new Observable<UserMonitorState>({thisRoom: [], otherRooms: []});
+// Who is in the game, or was of late, as the server last told an admin's page: nobody, on anyone else's (see
+// UserMonitorUtil).
+export const userMonitorObservable = new Observable<UserMonitorState>({thisRoom: [], otherRooms: [], recentVisitors: []});
 
 // Headline message (e.g. tutorial instructions).
 export const headlineMessageObservable = new Observable<string | null>(null);

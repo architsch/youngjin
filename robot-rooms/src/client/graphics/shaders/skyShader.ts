@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { ATMOSPHERE_AIR_PARS_GLSL, ATMOSPHERE_FOG_TINT_PARS_GLSL, ATMOSPHERE_GROUND_PARS_GLSL, ATMOSPHERE_PARS_GLSL,
     ATMOSPHERE_SMOKE_PARS_GLSL } from "./atmosphereGLSL";
+import OpenAirUtil from "../util/openAirUtil";
 import ValueNoiseTextureUtil from "../util/valueNoiseTextureUtil";
 import { MAX_ROOM_X, MAX_ROOM_Y, MAX_ROOM_Z } from "../../../shared/system/sharedConstants";
 
@@ -29,24 +30,74 @@ const FRAGMENT_PARS_GLSL = `
     ${ATMOSPHERE_SMOKE_PARS_GLSL}
     ${ATMOSPHERE_FOG_TINT_PARS_GLSL}
 
-    // Room footprint on XZ, starting at the origin (see VoxelQueryUtil), and how high its blocks reach.
-    const vec2 SKY_ROOM_SIZE = vec2(${MAX_ROOM_X.toFixed(1)}, ${MAX_ROOM_Z.toFixed(1)});
-    const float SKY_ROOM_HEIGHT = ${MAX_ROOM_Y.toFixed(1)};
+    // The room's size; it starts at the origin (see VoxelQueryUtil).
+    const vec3 SKY_ROOM_SIZE = vec3(${MAX_ROOM_X.toFixed(1)}, ${MAX_ROOM_Y.toFixed(1)}, ${MAX_ROOM_Z.toFixed(1)});
+
+    // How open to the air the room is, from 0 to 1 (see OpenAirUtil). Where walls and a ceiling stand, the sky's fog
+    // ends at them and is lit as their own is there, so that a window matches the wall around it. In the open that
+    // would draw the sides of the room in the empty air, so there the edges between them are rounded off, and the
+    // fog is lit by the air all along the view.
+    uniform float skyOpenAir;
+
+    // How sharp those edges stay: the lower, the rounder.
+    const float SKY_OPEN_EDGE_SHARPNESS = 8.0;
+    // At how many places along the view the light is read.
+    const int SKY_OPEN_AIR_LIGHT_SAMPLES = 4;
 
     // View depth at which a ray (scaled to one unit of view depth) exits the room: through the nearest
-    // boundary wall or, going up, through its top. Seen from over the room, that is as far as from the same
-    // way under its top, so that no edge shows along the horizon. Clamped to [0, far plane].
+    // boundary wall or, going up, through its top. A side the eye is beyond counts as if it were as far
+    // ahead, or the fog would end at a line where the view passes along it. Clamped to (0, far plane].
     float skyRoomExitDepth(vec3 origin, vec3 ray)
     {
-        vec2 heading = step(0.0, ray.xz);
-        vec2 wall = heading * SKY_ROOM_SIZE;
-        // Avoids division by zero for rays parallel to a wall.
-        vec2 closing = mix(vec2(-1.0), vec2(1.0), heading) * max(abs(ray.xz), vec2(1e-5));
-        vec2 exitDepth = (wall - origin.xz) / closing;
-        float depth = min(exitDepth.x, exitDepth.y);
-        if (ray.y > 0.0)
-            depth = min(depth, abs(SKY_ROOM_HEIGHT - origin.y) / max(ray.y, 1e-5));
-        return clamp(depth, 0.0, skyFarDepth);
+        // How far off the side ahead is along each axis, and how much of that a unit of view depth covers: the
+        // ray leaves by the side where that is the most.
+        vec3 distances = abs(mix(origin, SKY_ROOM_SIZE - origin, step(0.0, ray)));
+        vec3 shares = vec3(abs(ray.x), max(ray.y, 0.0), abs(ray.z)) / max(distances, vec3(1e-4));
+        float depth = 1.0 / max(max(shares.x, shares.y), max(shares.z, 1e-5));
+
+        if (skyOpenAir > 0.0)
+        {
+            // (Two sides are about as near where they meet.)
+            vec3 nearness = pow(shares * depth, vec3(SKY_OPEN_EDGE_SHARPNESS));
+            float edge = nearness.x + nearness.y + nearness.z - 1.0;
+            depth *= pow(1.0 + skyOpenAir * edge, -1.0 / SKY_OPEN_EDGE_SHARPNESS);
+        }
+        return min(depth, skyFarDepth);
+    }
+
+    // Where the view comes into the room on its way to the exit: at the eye from within, and only at the
+    // exit where it passes the room by.
+    vec3 skyRoomEntry(vec3 exitPos)
+    {
+        if (cameraPosition == clamp(cameraPosition, vec3(0.0), SKY_ROOM_SIZE))
+            return cameraPosition;
+
+        // (Never nothing along an axis, as it divides.)
+        vec3 way = exitPos - cameraPosition + vec3(1e-5);
+        vec3 toOrigin = -cameraPosition / way;
+        vec3 toFarCorner = (SKY_ROOM_SIZE - cameraPosition) / way;
+        vec3 into = min(toOrigin, toFarCorner);
+        vec3 outOf = max(toOrigin, toFarCorner);
+        float entry = max(max(into.x, into.y), max(into.z, 0.0));
+        return (entry < min(min(outOf.x, outOf.y), min(outOf.z, 1.0))) ? cameraPosition + way * entry : exitPos;
+    }
+
+    vec3 skyFogColor(vec3 baseColor, vec3 exitPos)
+    {
+        if (atmosphereFogLampTint <= 0.0 || skyOpenAir <= 0.0)
+            return atmosphereFogColor(baseColor, exitPos);
+
+        // The opener the room, the farther back from the exit.
+        vec3 start = mix(exitPos, skyRoomEntry(exitPos), skyOpenAir);
+        vec3 lit = vec3(0.0);
+        for (int i = 0; i < SKY_OPEN_AIR_LIGHT_SAMPLES; ++i)
+        {
+            vec3 airPos = mix(start, exitPos, (float(i) + 0.5) / float(SKY_OPEN_AIR_LIGHT_SAMPLES));
+            lit += lightBlockMapTexelLight(texture(lightBlockMapColor, lightBlockMapWorldToUVW(airPos)));
+        }
+        // (One share does for all of them: they are within the map, or all at the exit.)
+        lit *= lightBlockMapShareAt(exitPos) / float(SKY_OPEN_AIR_LIGHT_SAMPLES);
+        return atmosphereFogColorIn(baseColor, lit);
     }
 `;
 
@@ -59,8 +110,7 @@ const FOG_PARS_GLSL = `
         float skyFogCoverage(vec3 ray, out vec3 exitPos)
         {
             float depth = skyRoomExitDepth(cameraPosition, ray);
-            // Where the ray leaves the room: the far end of the air this fog is made of, so it is
-            // tinted over the same stretch a surface's fog is.
+            // Where the ray leaves the room: the far end of the air this fog is made of.
             exitPos = cameraPosition + ray * depth;
             float airDepth = depth * atmosphereAirShare(exitPos);
             #ifdef FOG_EXP2
@@ -101,7 +151,7 @@ const FOG_GLSL = `
         if (skyFog > 0.0)
         {
             gl_FragColor.rgb = mix(gl_FragColor.rgb,
-                atmosphereFogColor(fogColor, skyFogExitPos), skyFog);
+                skyFogColor(fogColor, skyFogExitPos), skyFog);
         }
     #endif
 `;
@@ -109,6 +159,7 @@ const FOG_GLSL = `
 export default function installSkyShader(shader: THREE.WebGLProgramParametersWithUniforms)
 {
     ValueNoiseTextureUtil.bindUniform(shader);
+    OpenAirUtil.bindUniform(shader);
 
     shader.vertexShader = VERTEX_PARS_GLSL + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace(

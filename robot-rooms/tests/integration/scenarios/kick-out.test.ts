@@ -210,12 +210,12 @@ describe("kicking out and the blacklist", () => {
         vi.restoreAllMocks();
     });
 
-    it("are an admin's alone, as a user's details are", async () => {
+    it("are an admin's alone, as a user's details and log are", async () => {
         const member = await makeUser(UserTypeEnumMap.Member, "member");
         const {socket} = await enter(member);
-        const requests: [string, object][] = [["user/details", {userID: member}], ["user/blacklist", {}],
-            ["user/kick_out", {userID: member, blacklisting: true}], ["user/blacklist_add", {userName: "member"}],
-            ["user/blacklist_remove", {userID: member}]];
+        const requests: [string, object][] = [["user/details", {userID: member}], ["user/log", {userID: member}],
+            ["user/blacklist", {}], ["user/kick_out", {userID: member, blacklisting: true}],
+            ["user/blacklist_add", {userName: "member"}], ["user/blacklist_remove", {userID: member}]];
         const others = [undefined, await makeUser(UserTypeEnumMap.Guest, "guest"),
             await makeUser(UserTypeEnumMap.Member, "other")];
 

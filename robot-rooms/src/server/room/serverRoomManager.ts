@@ -10,6 +10,7 @@ import ServerUserManager from "../user/serverUserManager";
 import ArrivalLogUtil from "../user/util/arrivalLogUtil";
 import NewcomerLogUtil from "../user/util/newcomerLogUtil";
 import UserMonitorServerUtil from "../user/util/userMonitorServerUtil";
+import VisitorLogUtil from "../user/util/visitorLogUtil";
 import DBRoomUtil from "../db/util/dbRoomUtil";
 import DBUserUtil from "../db/util/dbUserUtil";
 import DBUserWriteQueueUtil from "../db/util/dbUserWriteQueueUtil";
@@ -182,6 +183,7 @@ const ServerRoomManager =
 
         if (roomID == undefined) // (roomID == undefined) means "Do not add the user to any of the rooms". This scenario occurs usually when the user simply exits the app (i.e. disconnects from the server).
         {
+            VisitorLogUtil.noteRoom(user.id, null);
             await leavePreviousRoom(socketUserContext, prevRoomShouldExist, savePlayerMetadata, exitDoorId);
             return {type: "success", newRoomID: undefined};
         }
@@ -200,6 +202,7 @@ const ServerRoomManager =
             socketUserContext.singlePlayerMode = roomID;
             socketUserContext.roomEnteredAt = Date.now();
             ActivityLogUtil.noteEntered(socketUserContext, roomID);
+            VisitorLogUtil.noteRoom(user.id, {id: roomID, desc: ""});
             const mem = buildSinglePlayerRoomRuntimeMemory(roomID);
             socketUserContext.addPendingSignalToUser("roomChangedSignal",
                 new RoomChangedSignal(mem));
@@ -258,6 +261,7 @@ const ServerRoomManager =
             return {type: "error"};
         socketUserContext.roomEnteredAt = Date.now();
         ActivityLogUtil.noteEntered(socketUserContext, roomID);
+        VisitorLogUtil.noteRoom(user.id, {id: roomID, desc: joinedRoomRuntimeMemory.room.roomDesc});
         UserMonitorServerUtil.announceArrival(roomID, user.id);
 
         // Persist the last room (single-player rooms are re-entered via singlePlayerMode instead).

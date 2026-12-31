@@ -28,7 +28,7 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `volume.test.ts` | volumes: the box between two corners, stored and read back, and who may lay one |
 | `object-tags.test.ts` | tags: the stored string, an admin's alone to set, an object found by one |
 | `ghost-mode.test.ts` | admin-only ghost mode: its codec, relay, saving and restoring, a ghost and other players passing through each other |
-| `user-monitor.test.ts` | an admin's list of who is in the game (see [admin.md](../../gameplay/admin.md)): who is sent it and when, and whose coming and going the admin's page tells of |
+| `user-monitor.test.ts` | an admin's list of who is in the game or was of late (see [admin.md](../../gameplay/admin.md)): who is sent it and when, the log of what each did, whose coming and going the admin's page tells of, and its way to someone in another room |
 | `player-message-expiry.test.ts` | a player's message clearing itself after a while, through the shared dispatch |
 | `player-activity.test.ts` | a player showing what its user is busy with (see [chat.md](../../gameplay/chat.md#what-a-speaker-is-busy-with)) |
 | `player-answer-turn.test.ts` | the user's player turning to the one they are talking with as it answers (see [chat.md](../../gameplay/chat.md#messages)) |

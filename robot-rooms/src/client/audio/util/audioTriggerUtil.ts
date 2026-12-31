@@ -29,6 +29,9 @@ export const PET_SOUND_RANGE = 14;
 export const CANNON_FIRE_VOLUME = 2.4;
 export const CANNON_BOUNCE_VOLUME = 1.2;
 export const CANNON_EXPLOSION_VOLUME = 2;
+// How loud an admin's doorbell is, over its clip's own loudness: past 2 it distorts, since the clip reaches half of full
+// scale (see ProceduralSounds).
+export const DOORBELL_VOLUME = 1.9;
 // How far either way the pitch of a sound heard over and over is varied, so that no two of them sound alike.
 export const PITCH_VARIATION = 0.05;
 // How long the moment lasts whose sounds are heard as one (see tell).
@@ -126,8 +129,10 @@ const AudioTriggerUtil =
     },
     // A door shutting behind the user as they leave a room, and one opening as they come into the next, once the first
     // has shut.
-    onRoomTravel: (travel: {kind: "leave" | "arrive", roomID: string}): void =>
+    onRoomTravel: (travel: {kind: "leave" | "arrive" | "refused", roomID: string}): void =>
     {
+        if (travel.kind == "refused")
+            return;
         clearTimeout(arrivalTimer);
         arrivalTimer = undefined;
         if (travel.kind == "leave")
@@ -146,7 +151,7 @@ const AudioTriggerUtil =
     onRoomVisitors: (visitors: {joined: string[]}): void =>
     {
         if (visitors.joined.length > 0)
-            AudioManager.playAlarm("room/doorbell", {volume: 0.8});
+            AudioManager.playAlarm("room/doorbell", {volume: DOORBELL_VOLUME});
     },
 }
 

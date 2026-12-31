@@ -3,6 +3,7 @@ import { ChatTaskKind, ChatTaskKindEnumMap } from "../../../shared/object/types/
 import { HOUR_IN_MS, MINUTE_IN_MS } from "../../../shared/system/sharedConstants";
 import ActivityLog from "../types/activityLog";
 import TaskLog from "../types/taskLog";
+import ChatPrivacyUtil from "./chatPrivacyUtil";
 
 type EditLog = Extract<ActivityLog, {kind: "edit"}>;
 type PetLog = Extract<ActivityLog, {kind: "pet"}>;
@@ -81,6 +82,10 @@ const ActivityLogWordsUtil =
     {
         return (name.length > 0) ? `${name} (${SOMEONE_KINDS.player}, ${NOT_THE_SPEAKER})`
             : `${SOMEONE_KINDS.player} (${NOT_THE_SPEAKER})`;
+    },
+    quote: (text: string): string =>
+    {
+        return `"${text.replace(/["“”]/g, "'")}"`;
     },
     // What they did: "" for what whoever answers is not told, the rooms they came into and left but for its own.
     // other: by name, the user whose doing it is, where it is told to whoever answers someone else (see OwnHistoryUtil).
@@ -170,6 +175,11 @@ function describeTask(log: TaskLog, told: Told, apart: boolean): string
         return log.failed ? `${begun}, but never got to` : `${begun}, and ${(doer == "you") ? "are" : "is"} not there yet`;
     if (log.said == undefined)
         return begun;
+    // (Whoever had no part in it is told nothing private of it.)
+    const words = `${log.said} ${log.answer ?? ""}`;
+    if (apart && (ChatPrivacyUtil.hasPrivateDetails(words) || ChatPrivacyUtil.asksToKeep(words)))
+        return `${asker} asked, and ${doer} told ${to} something private`;
+    const {quote} = ActivityLogWordsUtil;
     const answerer = (to == "you") ? "you" : (log.to != undefined && log.to.name.length > 0) ? log.to.name : "that one";
     return `${asker} asked, and ${doer} told ${to}: ${quote(log.said)}`
         + ((log.answer == undefined) ? "" : `; ${answerer} answered: ${quote(log.answer)}`);
@@ -182,11 +192,6 @@ function describeTaskTarget(to: NonNullable<TaskLog["to"]>, told: Told): string
     if (to.kind == "")
         return (to.name.length > 0) ? to.name : "someone";
     return (to.key == told.listenerKey) ? "you" : ActivityLogWordsUtil.nameSomeone(to.name, to.kind);
-}
-
-function quote(text: string): string
-{
-    return `"${text.replace(/["“”]/g, "'")}"`;
 }
 
 function describePet(pet: {key: string, name: string, own: boolean}, listenerKey: string): string

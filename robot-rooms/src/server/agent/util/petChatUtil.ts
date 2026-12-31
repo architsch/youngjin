@@ -49,6 +49,7 @@ import ChatVisitorUtil from "./chatVisitorUtil";
 import HelperAgentUtil from "./helperAgentUtil";
 import HelperChatUtil from "./helperChatUtil";
 import PetBiddenAttackUtil from "./petBiddenAttackUtil";
+import PetGossipUtil from "./petGossipUtil";
 import PlayerLookUtil from "./playerLookUtil";
 import RecentHistoryUtil from "./recentHistoryUtil";
 
@@ -90,7 +91,7 @@ const U = PetUpsetEnumMap;
 const MOOD_SIGNS: {[sign: string]: number} = {"+": 1, "-": -1, "=": 0};
 // Whole replies, told last but for a fight or a fright the pet is in (see PET_CHARACTER.fight): a pet whose rules show
 // its line alone as the form writes nothing after it otherwise.
-export const PET_REPLY_FORM = `Only for the form, five replies:
+export const PET_REPLY_FORM = `Only for the form, five replies to other people, none of them about the one speaking to you:
 +I like it here!
 NOTE none
 
@@ -105,8 +106,8 @@ NOTE Y+ Brought me a new wheel
 FACE ANGRY
 NOTE Y+ Called me a rust bucket
 
-=A baker? I have never tasted bread.
-NOTE Y+ Works as a baker`;
+=A long train ride? I have never been on one.
+NOTE Y+ Took a long train ride today`;
 // A run of the robot's sounds a pet's voice makes by itself (see PetVoiceUtil), written out as words of their own: at
 // a line's start or after a sentence's end, up to a comma or the end of a sentence, or of the line.
 export const PET_ROBOT_SOUND = String.raw`(?:be+p|bo+p|bi+p|ble+p|bli+p|blo+p|bz+t?|whi+r+)`;
@@ -361,9 +362,12 @@ const PetChatUtil =
     // which it is asked for its line alone. where: where they both are, and whom else the speaker faced, if anyone (see
     // ChatSceneWordsUtil.nameWhere, RecentHistoryUtil.describeFaced), kept with the line, since a pet's talk goes along
     // from room to room and it would go by what it said in another. scene: what is around it, by whose numbers its
-    // answer names what it does, and which says which pets it attacks if asked (see markFoes), as it is then told.
-    reply: async (pet: AddObjectSignal, needs: PetNeeds, speaker: {userID: string, isAgent: boolean},
-        text: string, about: string = "", where: string = "", scene: ChatSceneEntry[] = []): Promise<PetReply | undefined> =>
+    // answer names what it does, and which says which pets it attacks if asked (see markFoes), as it is then told. own:
+    // its own last few minutes (see RecentHistoryUtil.describe), told ahead of all that is about whoever it answers, so
+    // that what it reads last is about them alone. gossip: what it feels like passing on, if anything (see PetGossipUtil).
+    reply: async (pet: AddObjectSignal, needs: PetNeeds, speaker: {userID: string, isAgent: boolean}, text: string,
+        about: string = "", where: string = "", scene: ChatSceneEntry[] = [], own: string = "",
+        gossip: string = ""): Promise<PetReply | undefined> =>
     {
         const now = Date.now();
         const key = `${pet.objectId}\n${speaker.userID}`;
@@ -384,10 +388,11 @@ const PetChatUtil =
         const amid = getAmid(PetShownStateUtil.getObjectState(pet));
         const attacks = ChatSceneWordsUtil.describeBiddenAttack(ChatSceneUtil.getTold(scene));
         const instructions = PetChatUtil.getInstructions(pet, needs) + (about.length == 0 ? ""
-            : `\n\n${CHAT_PROTOCOL.pet}\n\n${who.told}${about}${(attacks.length > 0) ? `\n\n${attacks}` : ""}\n\n`
-                + `${CHAT_REMINDER.pet}\n${PET_REPLY_FORM}`)
+            : `\n\n${CHAT_PROTOCOL.pet}\n\n${(own.length > 0) ? `${own}\n\n` : ""}${who.told}${about}`
+                + `${(attacks.length > 0) ? `\n\n${attacks}` : ""}\n\n${CHAT_REMINDER.pet}\n${PET_REPLY_FORM}`)
             + ((amid == undefined) ? "" : `\n\n${amid.tone}`);
-        const written = await HelperChatUtil.write(speaker.userID, instructions, conversation.turns, MAX_OUTPUT_TOKENS);
+        const written = await HelperChatUtil.write(speaker.userID, instructions, conversation.turns, MAX_OUTPUT_TOKENS,
+            gossip);
         const parts = (written == undefined) ? undefined : ChatReplyUtil.parse(written, true);
         // An attack that it was not found to make is not made, whatever it wrote: its words said it would be, so a fixed
         // no stands in for them.
@@ -475,15 +480,22 @@ async function answer(lines: PetPendingLines): Promise<void>
             around: ChatSceneUtil.getTold(scene), keepsPost: false, climbs: true, staysInRoom: ownerUserID.length == 0,
             goesWithAnother: ownerUserID.length > 0 && ownerUserID != userID,
             asker: ChatVisitorUtil.getAsker(userID, roomID)};
-        const said = RecentHistoryUtil.describe(ServerUserManager.getSocketUserContext(userID), memoryKey, roomID,
-            lines.lines, Date.now());
-        reply = await PetChatUtil.reply(pet, needs, {userID, isAgent: lines.isAgent},
-            lines.lines.map(({text}) => text).join(" "),
-            ChatSceneWordsUtil.compose(memory.text, said, setting, ChatVisitorUtil.getDoing(doing, userID),
-                PetChatUtil.getBrokeOff(pet)),
-            ChatSceneWordsUtil.nameWhere(setting) + RecentHistoryUtil.describeFaced(lines.lines), scene);
+        const ctx = ServerUserManager.getSocketUserContext(userID);
+        const {own, theirs} = RecentHistoryUtil.describe(ctx, memoryKey, roomID, lines.lines, Date.now());
+        const brokeOff = PetChatUtil.getBrokeOff(pet);
+        const text = lines.lines.map(line => line.text).join(" ");
+        // (One in a fight or a fright has that on its mind.)
+        const gossip = (brokeOff != undefined) ? undefined
+            : PetGossipUtil.pick(RecentHistoryUtil.getWithOthers(ctx, memoryKey, Date.now()),
+                PetIdentityUtil.getObjectIdentity(pet).traits, userID, text);
+        reply = await PetChatUtil.reply(pet, needs, {userID, isAgent: lines.isAgent}, text,
+            ChatSceneWordsUtil.compose(memory.text, theirs, setting, ChatVisitorUtil.getDoing(doing, userID), brokeOff),
+            ChatSceneWordsUtil.nameWhere(setting) + RecentHistoryUtil.describeFaced(lines.lines), scene, own,
+            (gossip == undefined) ? "" : PetGossipUtil.describe(gossip));
         if (reply != undefined)
             ChatMemoryUtil.apply(memory, reply.edits, Date.now());
+        if (reply != undefined && gossip != undefined)
+            PetGossipUtil.noteSaid(gossip, userID, reply.text);
     }
     const {room, pet, speaker} = find(roomID, petObjectId, userID) ?? {};
     if (room == undefined || pet == undefined || speaker == undefined)

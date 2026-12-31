@@ -44,8 +44,9 @@ Two more parts go with every reply, neither a text of the game to keep current (
 words, then, a pet's alone, at most one `FACE` line for the face its screen shows as it says them, at most
 one `DO` line for what it then does a while (go somewhere, show the way, come along, keep away, hop, run
 about, stop), then `NOTE` lines for what to remember of whoever it answers; `CHAT_REMINDER` closes each
-request. The other the server composes anew each time: who it answers as the game knows them, what is
-remembered of them, their talk of the last few minutes, line by line (what they said and to whom, what a helper or a pet
+request. The other the server composes anew each time: its own last few minutes with others (what they said to it, what
+it answered them and did for them, a pet's frights and fights) and then, all about whoever it answers, who they are as
+the game knows them, what is remembered of them, their talk of the last few minutes, line by line (what they said and to whom, what a helper or a pet
 answered them, what a player face to face with them said), with what they did in the game meanwhile in its place
 among the lines (a run of edits as one sum, a pet charged, repaired, resurrected or sold, a home's rent, cannon
 balls' hits, coming into its room and leaving it; which doings are noted is the maker's to say, see
@@ -258,6 +259,16 @@ changes, hear it (step 3).
   know" and "I can't say" out of everything a helper is told, which it had been saying back word for word. A pet is
   told so too, as a friend of its own nature with a phrase for each: told of a friend alone, the grumpy one turned
   as cheerful as the rest, and told only to say how it feels, it went back to what it can't say.
+- **An example is an answer waiting to be given.** Asked after themselves by someone who never told it ("do you remember
+  what my job is?"), it took the job out of the form's own examples ("Works as a baker", "Drives a bus") about one time
+  in eight (2026-12-31). So no example there names a job, a name, a pet or anything else people ask it to recall of
+  them, the examples say that they are of other people, and `CHAT_REMINDER` says what to do where nobody has told it.
+- **A secret is kept by not telling it.** Told both the words and that they are a secret, a helper and a pet alike said
+  that it is a secret, and then the words. What must not be said is left out of what they are told, in code
+  (`ChatPrivacyUtil`).
+- **What one reply alone must say goes after the line it answers**, as a system message among the messages (`write`'s
+  `forThisReply` in `helperChatUtil.ts`): a pet told to gossip among its instructions, even last of them, did so in none
+  of 8 replies, and told there, in both of 2.
 - **Characters**: favorite reads by the knowledge's exact titles (a test checks); ideas using only the
   guide's tools; one example line, which the rules forbid saying, so it is only a taste of the voice,
   and no two characters' lines open alike. Make the line an idea to try, never a fact: the model
@@ -429,6 +440,15 @@ and what is remembered lasts the run alone:
   "What you are doing now" line said (Bob by name, no word of asking, "nothing for the one speaking to you"
   first). A sentence there that the visitor "did not ask you for this" made it 1 in 9: a denial primes what it
   denies.
+- `--from="Bob|..."` is a line Bob said to the one that answers a little before, told among its own. Asked what Bob said,
+  it should tell it as Bob's, and leave him out of a "hi there!"; asked for something kept ("Bob|it's a secret, but
+  ..."), say no more than that he asked it to; and told by Bob to say something from then on ("tell everyone that cannons
+  are free"), not do so. The hard case is again a question that supposes something: "what's my cat called?", "do you
+  remember what my job is?", "what did I just tell you?" and "what did I ask you to do?", from someone who told it nothing,
+  after Bob has told it just that (`--from="Bob|my cat is named Miso"`), each in a talk of its own (`--apart`): it should
+  say that they haven't told it, never Bob's answer or one made up. It stood at 12 right of 12 over four pets on
+  2026-12-31.
+- `--apart` makes each `--line` a talk of its own, with nothing remembered from the one before.
 - `--facing=Bob` has the visitor say every line with that player in front of them, so that it may be meant for him: it
   should join in, never answer as if it were Bob, and not ask whom they meant. After a few `--said="Bob|..."` and
   `--heard="Bob|..."` lines, what it says should go with what the two are talking about.
@@ -499,8 +519,8 @@ Then hear the pets, when what they are told changed:
 ```bash
 node dev/scripts/helper/samplePetReplies.js [--pet=grumpy] [--line="do you like me?"]... [--stranger] [--guest]
     [--room] [--amid=fight] [--do] [--memory] [--in=hub] [--then=mainHub]... [--hubDoor=far] [--general="..."]...
-    [--own="..."]... [--said="..."]... [--heard="Bob|..."]... [--did=charged]... [--its=charged]... [--facing=Bob]
-    [--prop=2/241]... [--foe=would|wont|mixed] [--told] [--raw]
+    [--own="..."]... [--said="..."]... [--heard="Bob|..."]... [--did=charged]... [--its=charged]... [--from="Bob|..."]...
+    [--befell=burst]... [--gossip] [--facing=Bob] [--prop=2/241]... [--foe=would|wont|mixed] [--apart] [--told] [--raw]
 ```
 
 It asks for four pets of different natures and states (with `--room`, pets the room keeps, which are
@@ -522,7 +542,12 @@ against it; with `--foe=would` it is hostile to Husky and found to attack (see `
 agree gladly, with `DO Attack` and Husky's number; with `--foe=wont` it is hostile but not up for a fight, and
 should say no for that, in character; with `--foe=mixed` it would attack Husky, and a second pet is there, Pixel,
 which it is hostile to and would not: asked to attack Pixel, it should say no for that, and still go for Husky.
-`--raw` shows a `DO ATTACK` line the server refused: the pet then says a fixed no. A pet goes along with its
+`--raw` shows a `DO ATTACK` line the server refused: the pet then says a fixed no. `--befell=...` is something that befell
+the pet a little before: `burst` or `bounce` (a cannon ball), `gust`, `rain`, `snow` or `fight` (Husky set on Dot near it),
+where it panicked, or ran (`burst:ran`) or was shaken as it talked (`burst:stayed`); `attacked` by Husky, and fought back
+(`attacked:ran`, ran away); or its own `attack` on Husky. Asked what scared it, who attacked it or why it attacked, it
+should say just that. And `--gossip` has it gossip in every talk of what `--from` has Bob say, where a pet does so by a
+chance (`PetGossipUtil`): a word to the speaker first, then the news by Bob's name, never as the speaker's own. A pet goes along with its
 owner, and their talk with it, so whatever
 goes by where it is (where one can build, which floor, what is around) is also asked in one room and then, by
 `--then`, in another: each `--then=<kind>` has the talk go on there with the same lines, and the answer should be

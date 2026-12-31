@@ -583,5 +583,9 @@ describe("another player's character", () => {
         ObjectSelection.trySelect(makePicture());
         selectAndLetGo();
         expect(objectSelectionObservable.peek()?.gameObject).toBe(own);
+
+        // One's own, which leaves edit mode.
+        UserMonitorSelectionUtil.toggle(App.getUser().id);
+        expect([ObjectSelection.isSelected(), GameModeUtil.isInEditMode()]).toEqual([false, false]);
     });
 });

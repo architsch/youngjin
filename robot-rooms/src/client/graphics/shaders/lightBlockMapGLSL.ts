@@ -35,28 +35,38 @@ export const LIGHT_BLOCK_MAP_SAMPLE_PARS_GLSL = `
         return (worldPos / LIGHT_BLOCK_MAP_END).yxz;
     }
 
+    // Outside the map, the light is that at its nearest edge, fading out with the distance from there (as
+    // LightBlockMap has it too): how much of it a world position still has.
+    float lightBlockMapShareAt(vec3 worldPos)
+    {
+        vec3 outside = max(max(-worldPos, worldPos - LIGHT_BLOCK_MAP_END), vec3(0.0));
+        float share = max(1.0 - length(outside) * ${(1 / LIGHT_BLOCK_MAP_FADE_DISTANCE).toFixed(8)}, 0.0);
+        return share * share;
+    }
+
+    // The lamp light in a texel of the map.
+    vec3 lightBlockMapTexelLight(vec4 texel)
+    {
+        // Alpha = filtered openness. Dividing it out stops nearby solid (lightless) blocks from
+        // darkening samples. Stored as sqrt(brightness).
+        vec3 lit = texel.rgb / max(texel.a, LIGHT_BLOCK_MAP_MIN_OPENNESS);
+        return lit * lit * ${LIGHT_BLOCK_MAP_MAX_BRIGHTNESS.toFixed(4)};
+    }
+
     // Lamp light at a world position, plus the filtered openness, which the caller needs to
-    // renormalize anything else it reads at the same point. Outside the map it is the light at the map's
-    // nearest edge, fading out with the distance from there (as LightBlockMap has it too).
+    // renormalize anything else it reads at the same point.
     vec3 lightBlockMapLightAt(vec3 worldPos, out float openness)
     {
         openness = 0.0;
-        vec3 outside = max(max(-worldPos, worldPos - LIGHT_BLOCK_MAP_END), vec3(0.0));
-        float share = 1.0 - length(outside) * ${(1 / LIGHT_BLOCK_MAP_FADE_DISTANCE).toFixed(8)};
+        float share = lightBlockMapShareAt(worldPos);
         if (share <= 0.0)
             return vec3(0.0);
 
         vec4 texel = texture(lightBlockMapColor, lightBlockMapWorldToUVW(worldPos));
-
-        // Alpha = filtered openness. Dividing it out stops nearby solid (lightless) blocks from
-        // darkening samples.
         openness = texel.a;
         if (openness < LIGHT_BLOCK_MAP_MIN_OPENNESS)
             return vec3(0.0);
-
-        // Stored as sqrt(brightness).
-        vec3 lit = texel.rgb / openness;
-        return lit * lit * (${LIGHT_BLOCK_MAP_MAX_BRIGHTNESS.toFixed(4)} * share * share);
+        return lightBlockMapTexelLight(texel) * share;
     }
     #endif
 `;

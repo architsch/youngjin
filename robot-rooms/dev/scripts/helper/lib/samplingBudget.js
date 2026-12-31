@@ -13,13 +13,15 @@ const MAX_IN_FLIGHT = 12;
 // Outside the checkout, so that runs from a worktree or another copy of the repository count against the same day.
 const LEDGER_DIR = path.join(os.homedir(), ".robot-rooms", "helperSampling");
 const STOPPED_EXIT_CODE = 3;
+// Dollars a million tokens of each kind, by the beginning of a model's id, for one asked in place of the helpers' own.
+const OTHER_MODEL_PRICES = {"claude-sonnet-5-6": {input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.1}};
 
 let guarded = false;
 
 // From now on, every request this process sends to the model waits its turn, is written down once paid for, and is
-// never sent once the day's budget is spent: the run then ends as soon as those in flight are back. prices: dollars a
-// million tokens of each kind, as HelperChatUtil is given them (HELPER_MODEL_PRICES).
-function guardSpending(prices)
+// never sent once the day's budget is spent: the run then ends as soon as those in flight are back. helperPrices: dollars
+// a million tokens of each kind, as HelperChatUtil is given them (HELPER_MODEL_PRICES).
+function guardSpending(helperPrices)
 {
     if (guarded)
         return;
@@ -69,10 +71,12 @@ function guardSpending(prices)
             ledger.spent += Number(line.split(" ")[1]) || 0;
         return ledger.spent;
     };
-    const priceOf = usage => Math.ceil((usage.input_tokens ?? 0) * prices.input
-        + (usage.output_tokens ?? 0) * prices.output
-        + (usage.cache_creation_input_tokens ?? 0) * prices.cacheWrite
-        + (usage.cache_read_input_tokens ?? 0) * prices.cacheRead);
+    const priceOf = (usage, model) => {
+        const prices = Object.entries(OTHER_MODEL_PRICES).find(([id]) => model.startsWith(id))?.[1] ?? helperPrices;
+        return Math.ceil((usage.input_tokens ?? 0) * prices.input + (usage.output_tokens ?? 0) * prices.output
+            + (usage.cache_creation_input_tokens ?? 0) * prices.cacheWrite
+            + (usage.cache_read_input_tokens ?? 0) * prices.cacheRead);
+    };
     const dollars = micro => `$${(micro / 1_000_000).toFixed(4)}`;
     const report = () => `${dollars(spentThisRun)} in this run, ${dollars(spentToday())} of today's (UTC) `
         + `${dollars(budget)} by every sampler on this machine`;
@@ -103,8 +107,8 @@ function guardSpending(prices)
         try
         {
             const response = await realFetch(url, init);
-            const usage = await response.clone().json().then(data => data.usage, () => undefined);
-            const price = (usage == undefined) ? 0 : priceOf(usage);
+            const {usage, model = ""} = await response.clone().json().catch(() => ({}));
+            const price = (usage == undefined) ? 0 : priceOf(usage, model);
             if (price > 0)
             {
                 spentThisRun += price;

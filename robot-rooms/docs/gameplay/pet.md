@@ -67,7 +67,7 @@ a talk with someone > panic > attack > flight > a word a helper or another pet h
 - **Until its answer has been read**, nothing takes the pet from the talk, and only something pressing until the answer is down. The room sees it thinking, as a helper is.
 - **Several people are answered in turn**, by when they spoke. It turns to the next, though they may only be typing yet, a while after its answer to the one before (`PET_NEXT_SPEAKER_MS`).
 - **The answer is Claude's**, asked for as a helper's is: the same model, daily budget and hourly limit per speaker (see [agents.md](../networking/agents.md#helpers)). With none to be had, it says a fixed word or two.
-- **It remembers and does**, as a helper (see [ai_chat.md](ai_chat.md)): its reply may carry what to remember, a face, and something to do for a while.
+- **It remembers and does**, as a helper (see [ai_chat.md](ai_chat.md)): its reply may carry what to remember, a face, and something to do for a while. And it gossips now and then, as no helper does, the more the more sociable it is.
 
 ## Owning one
 - **The record** is the user's player's `Pets` metadata, kept in their row between visits (see [user_state_management.md](../networking/user_state_management.md)): each pet's id, needs and identity. Which pets it lists is the server's alone to change; a user sets only a report of needs, merged into the pets listed (`PetRecordUtil`).

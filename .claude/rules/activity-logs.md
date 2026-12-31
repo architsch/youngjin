@@ -63,17 +63,29 @@ helper and pet", with one condition and one addition, both below.
   and the word said back, or that it never got to them. A task over in a moment (a hop, a run about) and giving one up
   are not noted. A new kind of task gets its words there (`TASK_WORDS` in `ActivityLogWordsUtil`) in the same change, or
   is left out for being as slight as those: a kind without words is not noted.
-- **Each helper and each pet has its own five minutes** (`OwnHistoryUtil`): what the model had it answer anyone, what
-  it did at anyone's asking, what another helper or pet was sent to tell it, and what someone did for a pet. They are
-  the users' own entries, held by both. "I think user-owned pets should have their own 5-minute histories, too": a
-  user's pet goes by its owner and its own id, so it keeps them from room to room and through its owner's reloads.
-- **Never what people said to it.** A person's words reach nobody but whoever answers them. What a helper or a pet
-  answered them, and what it did for them, it may tell the next person who asks: the privacy policy says so.
+- **Each helper and each pet has its own five minutes** (`OwnHistoryUtil`): what people said to it, what the model had
+  it answer them, what it did at anyone's asking, what another helper or pet was sent to tell it, what someone did for
+  a pet, and a pet's frights and fights. All but the last are the users' own entries, held by both. "I think user-owned
+  pets should have their own 5-minute histories, too": a user's pet goes by its owner and its own id, so it keeps them
+  from room to room and through its owner's reloads.
+- **What people said to it, it may tell others**, at his word of 2026-12-31: "when player A says something to the pet and
+  then player B comes over and asks the pet what player A just said, the pet will be able to answer player B correctly".
+  Until then a person's words reached nobody but whoever answered them. What he agreed to with it, which the privacy
+  policy and the agents' instructions say too:
+  - **Only to someone who asks**, but that a pet may also gossip, "although not always (High-sociability pets should have
+    higher chance of gossiping than low-sociability pets)" (`PetGossipUtil`). A helper never does.
+  - **Nothing private**: no line with an email address, a web address or a long number, and nothing of a player's talk
+    with it once they ask it to keep a secret (`ChatPrivacyUtil`). Both are kept from it in code: told a secret and that
+    it is one, the model says "it's a secret", and then the secret.
+- **A pet's frights and fights** (`PetIncidentUtil`), of the same day: what had it panic or run away, another pet's attack
+  on it with whether it fought back or ran, and its own attack on one, unless someone asked for that, which is a task.
+  A slight start and a shying away are not noted, and several frights alike in a row are one.
 - **Told apart, never as one list.** His condition: "please make sure that the AI responder won't be confused and/or
   interpret its context in an erroneous way, due to the fact that it now has two simultaneous histories (that of the
-  user and that of itself)". So a reply is told whoever it answers in one list, and what it said and did with others
-  in a list of its own, each line naming its player as someone else (`RecentHistoryUtil.describe`). A change to either
-  is heard through the model on someone who asks what they asked of it, having asked nothing (see the
+  user and that of itself)", and again of people's words: "The only thing I am worried about is the problem of "mixing
+  people up"". So what it heard, said and did with others is a list of its own, each line naming its player as someone
+  else, told ahead of all that is about whoever it answers (`RecentHistoryUtil.describe`). A change to either is heard
+  through the model on someone who asks what they asked of it or told it, having done neither (see the
   [`gameplay-ai`](../skills/gameplay-ai/SKILL.md) skill).
 - **What its own history holds is his to say**, as the kinds are: a new thing done by, for or to a helper or a pet is
   put to him with whether it is among that one's own minutes too.

@@ -5,7 +5,7 @@ import EncodableRaw2ByteNumber from "../../networking/types/encodableRaw2ByteNum
 import EncodableRawByteNumber from "../../networking/types/encodableRawByteNumber";
 import UserMonitorEntry from "./userMonitorEntry";
 
-// Everyone in the game, told to admins alone (see UserMonitorServerUtil).
+// Everyone in the game, and everyone gone from it of late, told to admins alone (see UserMonitorServerUtil).
 export default class UserMonitorSignal extends EncodableData
 {
     entries: UserMonitorEntry[];
@@ -19,11 +19,12 @@ export default class UserMonitorSignal extends EncodableData
     encode(bufferState: BufferState)
     {
         new EncodableRaw2ByteNumber(this.entries.length).encode(bufferState);
-        for (const {userID, userName, isAdmin, roomID, roomDesc, enteredAt} of this.entries)
+        for (const {userID, userName, isAdmin, present, roomID, roomDesc, enteredAt} of this.entries)
         {
             new EncodableByteString(userID).encode(bufferState);
             new EncodableByteString(userName).encode(bufferState);
             new EncodableRawByteNumber(isAdmin ? 1 : 0).encode(bufferState);
+            new EncodableRawByteNumber(present ? 1 : 0).encode(bufferState);
             new EncodableByteString(roomID).encode(bufferState);
             new EncodableByteString(roomDesc).encode(bufferState);
             new EncodableByteString(`${enteredAt}`).encode(bufferState);
@@ -39,10 +40,11 @@ export default class UserMonitorSignal extends EncodableData
             const userID = (EncodableByteString.decode(bufferState) as EncodableByteString).str;
             const userName = (EncodableByteString.decode(bufferState) as EncodableByteString).str;
             const isAdmin = (EncodableRawByteNumber.decode(bufferState) as EncodableRawByteNumber).n == 1;
+            const present = (EncodableRawByteNumber.decode(bufferState) as EncodableRawByteNumber).n == 1;
             const roomID = (EncodableByteString.decode(bufferState) as EncodableByteString).str;
             const roomDesc = (EncodableByteString.decode(bufferState) as EncodableByteString).str;
             const enteredAt = parseInt((EncodableByteString.decode(bufferState) as EncodableByteString).str);
-            entries.push({userID, userName, isAdmin, roomID, roomDesc, enteredAt});
+            entries.push({userID, userName, isAdmin, present, roomID, roomDesc, enteredAt});
         }
         return new UserMonitorSignal(entries);
     }

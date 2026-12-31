@@ -32,6 +32,7 @@ import LogUtil from "../../../shared/system/util/logUtil";
 import ErrorUtil from "../../../shared/system/util/errorUtil";
 import ServerRoomManager from "../../room/serverRoomManager";
 import ServerUserManager from "../../user/serverUserManager";
+import VisitorLogUtil from "../../user/util/visitorLogUtil";
 import PhysicsManager from "../../../shared/physics/physicsManager";
 import HoldObjectSignal from "../../../shared/object/types/holdObjectSignal";
 import RoomValidationUtil from "../../../shared/room/util/roomValidationUtil";
@@ -211,7 +212,8 @@ const HelperAgentUtil =
     // is for (see HelperBehaviorUtil.pickListener), each of which answers it, and whom they are talking with from then on;
     // or else for the helper it is for once they face one nearby (see hearLateLines), but for one said facing another
     // player (see FacedPlayerUtil), which was for them. Whoever answers them later is told of it too (see
-    // RecentHistoryUtil), and so is whoever answers a player they said it in front of (see noteForTalkers).
+    // RecentHistoryUtil), and so are whoever answers a player they said it in front of (see noteForTalkers), the helper and
+    // the pet that heard it, whomever they answer next (see OwnHistoryUtil), and admins (see VisitorLogUtil).
     // Only a player's own lines come here: what a helper says goes to its room directly (see send), so helpers never
     // hear one another, nor answer one another at the key's expense. A ghost isn't heard while it is one, since an
     // answer would show everyone it is there; nor is a fake player (see FakePlayerUtil), whose chatter nobody means.
@@ -231,6 +233,7 @@ const HelperAgentUtil =
         const facedPlayerName = faced?.sourceUserName ?? "";
         const line = RecentHistoryUtil.noteLine(ctx, text, ServerRoomManager.currentRoomIDByUserID[userID],
             facedPlayerName, now);
+        VisitorLogUtil.noteLine(userID, line);
         ctx.chatTalk = ChatTalkUtil.afterLine([helper, pet], now);
         if (pet != undefined)
             PetChatUtil.hear(ctx, pet.objectId, line);
@@ -238,16 +241,18 @@ const HelperAgentUtil =
             keepToAnswer(helper, ctx, line, now);
         else if (pet == undefined && facedPlayerName.length == 0)
             state.unheardLines.set(userID, {ctx, line});
+        OwnHistoryUtil.file(line, {userID, name: ctx.user.userName});
         RecentHistoryCookieUtil.keep(ctx);
         noteForTalkers(player, line, faced);
     },
     // A line someone said in a single-player room, whose helpers their browser plays: only noted, for whoever answers them
-    // (see RecentHistoryUtil).
+    // (see RecentHistoryUtil) and for admins.
     hearAlone: (ctx: UserContext, text: string): void =>
     {
         if (text.trim().length == 0)
             return;
-        RecentHistoryUtil.noteLine(ctx, text.trim(), ctx.singlePlayerMode, "", Date.now());
+        VisitorLogUtil.noteLine(ctx.user.id,
+            RecentHistoryUtil.noteLine(ctx, text.trim(), ctx.singlePlayerMode, "", Date.now()));
         RecentHistoryCookieUtil.keep(ctx);
     },
     // A helper or a pet has answered someone, which keeps their talk going (see ChatTalkUtil).
@@ -342,9 +347,9 @@ const HelperAgentUtil =
             line.heardBy.push({key: identity.key, name: identity.name, isPet: false});
         RecentHistoryCookieUtil.keep(ctx);
         const memory = await ChatMemoryUtil.open(userID, identity.key, Date.now(), true);
-        const said = RecentHistoryUtil.describe(ctx, identity.key, ctx.singlePlayerMode, lines, Date.now());
+        const {theirs} = RecentHistoryUtil.describe(ctx, identity.key, ctx.singlePlayerMode, lines, Date.now());
         const reply = await HelperChatUtil.reply(identity, userID, `(${tag}) ${text}`, ChatSceneWordsUtil.compose(
-            memory.text, said, {room: "singlePlayer", roomDesc: "", onSecondFloor: false, around: around.subjects,
+            memory.text, theirs, {room: "singlePlayer", roomDesc: "", onSecondFloor: false, around: around.subjects,
                 keepsPost: !around.walksOff, climbs: BehaviorPrefsUtil.decode(npc.prefs ?? "").canClimb, staysInRoom: true,
                 goesWithAnother: false, asker: ChatVisitorUtil.getAsker(userID, "")},
                 (around.doing == undefined) ? undefined : {kind: around.doing, hasTarget: false}),
@@ -615,6 +620,7 @@ function hearLateLines(now: number): void
         state.unheardLines.delete(userID);
         ctx.chatTalk = ChatTalkUtil.afterLine([helper], now);
         keepToAnswer(helper, ctx, line, now);
+        OwnHistoryUtil.file(line, {userID, name: ctx.user.userName});
         RecentHistoryCookieUtil.keep(ctx);
     }
 }
@@ -803,14 +809,14 @@ async function answer(helper: HelperState, userID: string, pending: HelperPendin
     const memory = await ChatMemoryUtil.open(userID, identity.key, Date.now(), true);
     const scene = observe(helper, userID);
     const doing = HelperBehaviorUtil.getTask(helper);
-    const said = RecentHistoryUtil.describe(ctx, identity.key, helper.roomID, pending.lines, Date.now());
-    const reply = await HelperChatUtil.reply(identity, userID, line, ChatSceneWordsUtil.compose(memory.text, said,
+    const {own, theirs} = RecentHistoryUtil.describe(ctx, identity.key, helper.roomID, pending.lines, Date.now());
+    const reply = await HelperChatUtil.reply(identity, userID, line, ChatSceneWordsUtil.compose(memory.text, theirs,
         {room: roomKind, roomDesc: room?.roomDesc ?? "", onSecondFloor: ChatSceneUtil.isOnSecondFloor(helper.at),
             onRoof: ChatSceneUtil.isOnRoof(helper.at), around: ChatSceneUtil.getTold(scene),
             keepsPost: !HelperBehaviorUtil.walksOff(helper), climbs: helper.prefs.canClimb, staysInRoom: true,
             goesWithAnother: false,
             asker: ChatVisitorUtil.getAsker(userID, helper.roomID)}, ChatVisitorUtil.getDoing(doing, userID)),
-        ctx?.user.userName);
+        ctx?.user.userName, own);
     if (!helpers.has(`${helper.roomID}/${helper.objectId}`))
         return;
     if (reply == undefined)

@@ -1,8 +1,6 @@
-import { HOUR_IN_MS } from "../../../shared/system/sharedConstants";
 import UserDetailLine from "../types/userDetailLine";
-
-// Korea keeps no daylight saving time.
-const KST_OFFSET_MS = 9 * HOUR_IN_MS;
+import VisitorLogPart from "../types/visitorLogPart";
+import KstTimeUtil from "./kstTimeUtil";
 
 // How the document's times are named, all in milliseconds (see DBUser): createdAt, rentEndTime.
 const TIME_FIELD_NAME = /(At|Time)$/;
@@ -22,20 +20,23 @@ const UserDetailsUtil =
                 return [{name, value: "", depth}, ...UserDetailsUtil.getLines(value, depth + 1)];
             });
     },
+    // Both of the form's tabs as text, to be copied: the lines of each, or the words shown in their place.
+    toText: (profile: UserDetailLine[] | string, log: VisitorLogPart[][] | string): string =>
+    {
+        const profileLines = (typeof profile == "string") ? [profile]
+            : profile.map(({name, value, depth}) => `${"    ".repeat(depth)}${name}: ${value}`.trimEnd());
+        const logLines = (typeof log == "string") ? [log] : log.map(parts => parts.map(({text}) => text).join(""));
+        return ["[Profile]", ...profileLines, "", "[Log]", ...logLines].join("\n");
+    },
 }
 
 function describeValue(name: string, value: unknown): string
 {
     if (typeof value == "number" && TIME_FIELD_NAME.test(name))
-        return (value > 0) ? describeTime(value) : NOTHING;
+        return (value > 0) ? KstTimeUtil.describe(value) : NOTHING;
     if (value == undefined || value === "" || typeof value == "object")
         return NOTHING;
     return String(value);
-}
-
-function describeTime(timeMs: number): string
-{
-    return `${new Date(timeMs + KST_OFFSET_MS).toISOString().slice(0, 19).replace("T", " ")} (KST)`;
 }
 
 export default UserDetailsUtil;

@@ -1,6 +1,7 @@
 import { ChatTaskKind } from "./chatTaskKind";
 import { PetAction } from "./petAction";
 import { FaceExpression } from "./faceExpression";
+import { PetFrightCause } from "./petFrightCause";
 import { PetUpset } from "./petUpset";
 
 // What a pet shows of itself, as its PetState metadata holds it (see PetShownStateUtil): all a browser draws it from,
@@ -33,6 +34,9 @@ export default interface PetShownState
     targetId: string;
     // In a fight or a fright, or just woken (see PetUpsetEnumMap), which an answer it gives is told (see PetChatUtil).
     upset: PetUpset;
+    // What put it in the fright it is in (see PetFrightCauseEnumMap), if it is in one, which the server notes among its
+    // last few minutes (see PetIncidentUtil).
+    frightCause: PetFrightCause;
     // What an answer of its own has set it about (see ChatTaskKindEnumMap), until its part in that is done (its word
     // said, or there), or 0: told to its next answer likewise.
     task: ChatTaskKind;

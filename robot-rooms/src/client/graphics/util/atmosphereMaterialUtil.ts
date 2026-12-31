@@ -2,6 +2,7 @@ import * as THREE from "three";
 import RoomPrefsUtil from "../../../shared/room/util/roomPrefsUtil";
 import Vec3 from "../../../shared/math/types/vec3";
 import installSkyShader from "../shaders/skyShader";
+import OpenAirUtil from "./openAirUtil";
 import ValueNoiseTextureUtil from "./valueNoiseTextureUtil";
 import { VALUE_NOISE_FBM_PERIOD } from "../shaders/valueNoiseGLSL";
 import { ATMOSPHERE_CLOUD_DRIFT, ATMOSPHERE_FOG_FRAGMENT_GLSL, ATMOSPHERE_FOG_FRAGMENT_PARS_GLSL,
@@ -197,6 +198,7 @@ const AtmosphereMaterialUtil =
         // (see RoofViewUtil) shows it fogged as it is from within.
         atmosphereAirTopUniform.value = roofShownObservable.peek() ? MAX_ROOM_Y : AIR_WITHOUT_TOP;
 
+        OpenAirUtil.update();
         AtmosphereMaterialUtil.setView(camera);
     },
 

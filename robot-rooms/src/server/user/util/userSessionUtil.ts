@@ -17,6 +17,7 @@ import NewcomerLogUtil from "./newcomerLogUtil";
 import NewcomerSplitUtil from "./newcomerSplitUtil";
 import SeatHoldUtil from "./seatHoldUtil";
 import DropLogUtil from "./dropLogUtil";
+import VisitorLogUtil from "./visitorLogUtil";
 
 // How a connected user arrives and leaves, whatever carries them (see UserContext).
 const UserSessionUtil =
@@ -36,6 +37,7 @@ const UserSessionUtil =
             console.warn(held ? `(UserSessionUtil) Releasing a held place for a new page (userID = ${ctx.user.id})`
                 : `(UserSessionUtil) Replacing existing connection for userID = ${ctx.user.id} (likely page refresh)`);
             ServerUserManager.removeUser(ctx.user.id);
+            VisitorLogUtil.noteExited(ctx.user.id);
             await ServerRoomManager.changeUserRoom(oldContext, undefined, false, true, false);
             if (!held)
                 oldContext.disconnect(AddressUtil.getErrorPageURL("auth-duplication"));
@@ -51,6 +53,7 @@ const UserSessionUtil =
             return false;
         }
         ServerUserManager.addUser(ctx);
+        VisitorLogUtil.noteJoined(ctx.user);
         return true;
     },
     // The same page connecting again while its player is still in a multiplayer room (see SeatHoldUtil): the context
@@ -138,6 +141,7 @@ const UserSessionUtil =
         EditRateLogUtil.flush(ctx.user);
         ArrivalLogUtil.noteLeaving(ctx.user.id);
         NewcomerLogUtil.noteLeaving(ctx.user);
+        VisitorLogUtil.noteExited(ctx.user.id);
         await ServerRoomManager.changeUserRoom(ctx, undefined, false, true, false);
     },
     // Takes out each user whose place was held for longer than their page took to come back.

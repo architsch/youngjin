@@ -44,6 +44,7 @@ import PetShareServerUtil from "../object/util/petShareServerUtil";
 import IdleDepartureUtil from "../user/util/idleDepartureUtil";
 import KickOutUtil from "../user/util/kickOutUtil";
 import UserMonitorServerUtil from "../user/util/userMonitorServerUtil";
+import VisitorLogUtil from "../user/util/visitorLogUtil";
 import UserContext from "./types/userContext";
 
 let io: socketIO.Server;
@@ -208,6 +209,7 @@ const SocketsServer =
 
             // Evict expired entries from the disconnect-metadata buffer.
             ServerUserManager.evictExpiredDisconnectMetadata(RECENT_DISCONNECT_METADATA_TTL_MS);
+            VisitorLogUtil.forgetOld(currTime);
         }, 5000);
     },
     saveAndDisconnectAllUsers: async (): Promise<void> =>

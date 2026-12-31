@@ -28,6 +28,7 @@ export { default as MessageLinkUtil } from "./src/shared/object/util/messageLink
 export { default as AddObjectSignal } from "./src/shared/object/types/addObjectSignal";
 export { default as ObjectTransform } from "./src/shared/object/types/objectTransform";
 export { ChatTaskKindEnumMap } from "./src/shared/object/types/chatTaskKind";
+export { PetFrightCauseEnumMap } from "./src/shared/object/types/petFrightCause";
 export { FaceExpressionEnumMap } from "./src/shared/object/types/faceExpression";
 export { CANVAS_IMAGE_SUBFOLDER } from "./src/shared/object/types/objectTypeConfig/canvasObjectTypeConfig";
 export { UserTypeEnumMap } from "./src/shared/user/types/userType";
@@ -234,29 +235,34 @@ function propsOf(m, args)
 
 // Begins anew what a visitor said and did of late (see RecentHistoryUtil), and what whoever answers them said and did
 // itself (see OwnHistoryUtil): the lines a sampler's --said and --heard give, the doings its --did gives (see noteDid)
-// and what its --its gives of the answerer's own (see noteIts), in their order, a minute apart, the last a minute
-// before. A --said one they said to another pet, called Dot, or, given as "Bob|...", to another player, called Bob; a
-// --heard one, given as "Bob|...", that player said to them, face to face. answerer: whoever answers (the key of its
-// memory, its name and whether it is a pet). Returns what the last of them leaves it doing still, if anything, as it is
-// told (see ChatDoing): at the visitor's asking, or at Bob's.
+// and, of the answerer's own, the lines its --from gives, what its --its gives (see noteIts) and what its --befell gives
+// (see noteBefell), in their order, a minute apart, the last a minute before. A --said one they said to another pet,
+// called Dot, or, given as "Bob|...", to another player, called Bob; a --heard one, given as "Bob|...", that player said
+// to them, face to face; and a --from one, given so too, that player said to whoever answers. answerer: whoever answers
+// (the key of its memory, its name and whether it is a pet). Returns what the last of them leaves it doing still, if
+// anything, as it is told (see ChatDoing): at the visitor's asking, or at Bob's.
 function beginHistory(m, args, userID, room, now, answerer)
 {
     const context = m.ServerUserManager.getSocketUserContext(userID);
     context.recentHistory = [];
     m.OwnHistoryUtil.reset();
-    const given = args.filter(arg => /^--(said|heard|did|its)=/.test(arg));
+    const given = args.filter(arg => /^--(said|heard|did|from|its|befell)=/.test(arg));
     const toDoing = (kind, otherAsker) => (kind == undefined) ? undefined
         : {kind, hasTarget: kind == m.ChatTaskKindEnumMap.Tell, ...(otherAsker == undefined) ? {} : {otherAsker}};
     let left = undefined;
     for (const [i, arg] of given.entries())
     {
-        const [, kind, playerName = "", text] = /^--(said|heard|did|its)=(?:([^|]+)\|)?(.*)$/s.exec(arg);
+        const [, kind, playerName = "", text] = /^--(said|heard|did|from|its|befell)=(?:([^|]+)\|)?(.*)$/s.exec(arg);
         const at = now - (given.length - i) * 60 * 1000;
         left = undefined;
         if (kind == "did")
             left = toDoing(noteDid(m, context, text, room, at, answerer));
         else if (kind == "its")
             left = toDoing(noteIts(m, context, playerName, text, room, at, answerer), OTHER_PLAYER.name);
+        else if (kind == "from")
+            noteFrom(m, playerName, text, room, at, answerer);
+        else if (kind == "befell")
+            noteBefell(m, text, at, answerer);
         else if (kind == "heard")
             m.RecentHistoryUtil.noteHeard(context, playerName, {text, at, roomID: room, heardBy: [], facedPlayerName: ""}, true);
         else
@@ -397,6 +403,33 @@ function noteIts(m, visitor, playerName, did, room, at, answerer)
     return undefined;
 }
 
+// A line another player, Bob or the one named, said to whoever answers.
+function noteFrom(m, playerName, text, room, at, answerer)
+{
+    const context = {recentHistory: [], user: {id: OTHER_PLAYER.userID, userName: playerName || OTHER_PLAYER.name}};
+    const line = m.RecentHistoryUtil.noteLine(context, text, room, "", at);
+    line.heardBy.push(answerer);
+    m.OwnHistoryUtil.file(line, {userID: context.user.id, name: context.user.userName});
+}
+
+// One fright or fight a sampler's --befell has the pet that answers have had of late, noted as the server notes it (see
+// PetIncidentUtil): "burst" or "bounce" (a cannon ball), "gust", "rain", "snow" or "fight" (Husky set on Dot near it), which
+// had it panic, or with ":ran" run away, or with ":stayed" stay to talk; "attacked" (Husky, Bob's pet, set on it, and it
+// fought back, or with ":ran" ran away); or "attack" (it set on Husky unasked).
+function noteBefell(m, what, at, answerer)
+{
+    const [kind, did = ""] = what.split(":");
+    const C = m.PetFrightCauseEnumMap;
+    const cause = {burst: C.Burst, bounce: C.Bounce, gust: C.Gust, fight: C.Fight, rain: C.Rain, snow: C.Snow}[kind];
+    const husky = {key: "sample-told-Husky", name: "Husky", owner: OTHER_PLAYER};
+    const log = (cause != undefined) ? {kind: "fright", cause, did: did || "panicked",
+            ...(cause == C.Fight) ? {fight: {by: husky, on: {key: "sample-told-Dot", name: "Dot"}}} : {}}
+        : (kind == "attacked") ? {kind, by: husky, did: did || "foughtBack"} : (kind == "attack") ? {kind, on: husky} : undefined;
+    if (log == undefined || !answerer.isPet)
+        throw new Error(`--befell takes, for a pet, burst, bounce, gust, fight, rain, snow, attacked or attack, not "${what}"`);
+    m.OwnHistoryUtil.fileIncident(answerer.key, {at, ...log});
+}
+
 // Keeps what a helper or a pet answered a visitor in their talk of late and among its own words, as the server does
 // (see HelperAgentUtil.noteAnswerWords), and with it what the reply set it about at their asking, as the server notes
 // that once it is at it (see ActivityLogUtil.noteTask): nothing comes of it here, so one sent to tell someone something
@@ -418,16 +451,16 @@ function noteReply(m, userID, speaker, reply, entries, room, now)
     m.ActivityLogUtil.noteTask(asker, speaker, task.kind, to, now);
 }
 
-// What whoever hears a visitor's line (by the key of its memory, its name and whether it is a pet) is told of their talk
-// of late, as the server notes that line and tells it, and what the line's mark ends in, said facing the player a
-// sampler's --facing names, if any.
+// What whoever hears a visitor's line (by the key of its memory, its name and whether it is a pet) is told of its own
+// last few minutes (own) and of theirs (theirs), as the server notes that line and tells it, and what the line's mark
+// ends in, said facing the player a sampler's --facing names, if any.
 function hearLine(m, args, userID, listener, room, line, now)
 {
     const context = m.ServerUserManager.getSocketUserContext(userID);
     const facedName = args.find(arg => arg.startsWith("--facing="))?.slice("--facing=".length) ?? "";
     const heard = m.RecentHistoryUtil.noteLine(context, line, room, facedName, now);
     heard.heardBy.push(listener);
-    return {said: m.RecentHistoryUtil.describe(context, listener.key, room, [heard], now),
+    return {...m.RecentHistoryUtil.describe(context, listener.key, room, [heard], now),
         faced: m.RecentHistoryUtil.describeFaced([heard])};
 }
 

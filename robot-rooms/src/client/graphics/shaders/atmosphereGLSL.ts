@@ -207,21 +207,16 @@ export const ATMOSPHERE_FOG_LAMP_TINT = 0.45;
 // The far end, not the middle of the stretch: a fragment is only fogged at all once it is distant, so
 // the middle lies in dark air well short of the lamp and no glow appears around it. Sampling the far
 // end also keeps the fog over a given point a property of the air there rather than of where the
-// player happens to be standing.
+// player happens to be standing. (The sky of a room open to the air has no such point: see skyShader.)
 export const ATMOSPHERE_FOG_TINT_PARS_GLSL = `
     uniform float atmosphereFogLampTint;
     ${LIGHT_BLOCK_MAP_SAMPLE_PARS_GLSL}
 
     const float ATMOSPHERE_FOG_TINT_HALF_LIGHT = ${ATMOSPHERE_FOG_TINT_HALF_LIGHT.toFixed(4)};
 
-    vec3 atmosphereFogColor(vec3 baseColor, vec3 airPos)
+    // The fog's color in air with this much lamp light in it.
+    vec3 atmosphereFogColorIn(vec3 baseColor, vec3 lit)
     {
-        if (atmosphereFogLampTint <= 0.0)
-            return baseColor;
-
-        float openness;
-        vec3 lit = lightBlockMapLightAt(airPos, openness);
-
         // How much lamp light is in this air, and what color it is, kept apart. The amount has to
         // saturate, since lamp light is unbounded; the color must not, or compressing the brightest
         // channel first would wash a strong lamp white. Guarded rather than branched: with no light
@@ -236,6 +231,15 @@ export const ATMOSPHERE_FOG_TINT_PARS_GLSL = `
         // filtered through the fog's. Scaling the fog color instead leaves its hue in charge, so a
         // green lamp in slate air can only ever come out slate-green.
         return baseColor + lampColor * (amount * atmosphereFogLampTint);
+    }
+
+    vec3 atmosphereFogColor(vec3 baseColor, vec3 airPos)
+    {
+        if (atmosphereFogLampTint <= 0.0)
+            return baseColor;
+
+        float openness;
+        return atmosphereFogColorIn(baseColor, lightBlockMapLightAt(airPos, openness));
     }
 `;
 

@@ -4,6 +4,7 @@ import { PetAction } from "./petAction";
 import { PetEditKind } from "./petEditKind";
 import PetEditSite from "./petEditSite";
 import { FaceExpression } from "./faceExpression";
+import { PetFrightCause } from "./petFrightCause";
 import PetIdentity from "./petIdentity";
 import PetLine from "./petLine";
 import PetNeeds from "./petNeeds";
@@ -121,8 +122,9 @@ type PetBehavior = {
     lastAttackedAt: number,
     seenAttacking: {[objectId: string]: boolean},
     setOn: {byId: string, due: number} | undefined,
-    // Where what last frightened it was, which it runs from.
+    // Where what last frightened it was, which it runs from, and what it was.
     frightAt: Vec3 | undefined,
+    frightCause: PetFrightCause,
     // Its last spell of bouncing in a fan's wind that holds it up where it stands: how many times it has come down and
     // gone up again, of how many it lets itself, whether it was on its way down at its height when last seen bouncing,
     // and when that was; until when it may bounce at most (see PetBehaviorUtil); and when it last looked for a way out

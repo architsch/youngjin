@@ -5,6 +5,7 @@ import { ChatTaskKindEnumMap } from "../types/chatTaskKind";
 import { ObjectMetadataKeyEnumMap } from "../types/objectMetadataKey";
 import { PetActionEnumMap } from "../types/petAction";
 import { FaceExpressionEnumMap } from "../types/faceExpression";
+import { PetFrightCauseEnumMap } from "../types/petFrightCause";
 import PetShownState from "../types/petShownState";
 import { PetSpeechToneEnumMap } from "../types/petSpeechTone";
 import { PetUpsetEnumMap } from "../types/petUpset";
@@ -35,6 +36,8 @@ const SLEEPY_FLAG = 1;
 const POWERLESS_FLAG = 2;
 const EXCITED_FLAG = 4;
 const TONE_SHIFT = 3;
+// Above how upset it is, in the same character, what put it in a fright.
+const FRIGHT_CAUSE_SHIFT = 3;
 // A facing is kept to this many degrees, in one character, which holds 0 for none.
 export const FACING_STEP = 4;
 const MAX_TARGET_ID_LENGTH = 32;
@@ -43,6 +46,7 @@ const actions = Object.values(PetActionEnumMap);
 const expressions = Object.values(FaceExpressionEnumMap);
 const tones = Object.values(PetSpeechToneEnumMap);
 const upsets = Object.values(PetUpsetEnumMap);
+const frightCauses = Object.values(PetFrightCauseEnumMap);
 const tasks = Object.values(ChatTaskKindEnumMap);
 
 // Encodes and decodes what a pet shows of itself (see PetShownState). Decoding is total, so any string is a value: by
@@ -58,7 +62,8 @@ const PetShownStateUtil =
         const flags = read(FLAGS_CHAR_INDEX);
         const tone = flags >> TONE_SHIFT;
         const facing = read(FACING_CHAR_INDEX);
-        const upset = read(UPSET_CHAR_INDEX);
+        const upset = read(UPSET_CHAR_INDEX) & ((1 << FRIGHT_CAUSE_SHIFT) - 1);
+        const frightCause = read(UPSET_CHAR_INDEX) >> FRIGHT_CAUSE_SHIFT;
         const task = read(TASK_CHAR_INDEX);
         return {
             action: actions.includes(action) ? action : PetActionEnumMap.Idle,
@@ -75,6 +80,7 @@ const PetShownStateUtil =
             facing: (facing == 0) ? undefined : (facing - 1) * FACING_STEP,
             targetId: str.slice(HEAD_LENGTH, HEAD_LENGTH + MAX_TARGET_ID_LENGTH),
             upset: upsets.includes(upset) ? upset : PetUpsetEnumMap.None,
+            frightCause: frightCauses.includes(frightCause) ? frightCause : PetFrightCauseEnumMap.None,
             task: tasks.includes(task) ? task : 0,
         };
     },
@@ -98,7 +104,9 @@ const PetShownStateUtil =
         chars[TURN_CHAR_INDEX] = write(state.turn);
         chars[FACING_CHAR_INDEX] = write((state.facing == undefined || !Number.isFinite(state.facing)) ? 0
             : 1 + Math.round((((state.facing % 360) + 360) % 360) / FACING_STEP) % (360 / FACING_STEP));
-        chars[UPSET_CHAR_INDEX] = write(upsets.includes(state.upset) ? state.upset : PetUpsetEnumMap.None);
+        chars[UPSET_CHAR_INDEX] = write((upsets.includes(state.upset) ? state.upset : PetUpsetEnumMap.None)
+            | ((frightCauses.includes(state.frightCause) ? state.frightCause : PetFrightCauseEnumMap.None)
+                << FRIGHT_CAUSE_SHIFT));
         chars[TASK_CHAR_INDEX] = write(tasks.includes(state.task) ? state.task : 0);
         return chars.join("") + state.targetId.slice(0, MAX_TARGET_ID_LENGTH);
     },

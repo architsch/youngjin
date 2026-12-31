@@ -1191,14 +1191,19 @@ is spent once: a second suggestion needs real news behind it. Inclusion is alway
 - **HelloGitHub** (521xueweihan/HelloGitHub, 199,691 stars, and hellogithub.com; Chinese and English): a monthly issue
   on the 28th of some 40 open-source projects, a few of them their makers' own, things to open in a browser among them.
   A suggestion is a GitHub issue by its form (`submit-en.yaml`, title "[Open Source] …": the repository's address, a
-  category (`JS` holds TypeScript), a title of 50 characters, a description of 32 to 256, highlights; screenshots
-  optional). "You're welcome to recommend your own projects"; "Do not use copied content"; whoever is taken is told in
-  the issue. Its guidelines (issue #271) call four things a must in a project's documents: an introduction, its
-  features, **a quick start** and a license; stars are optional for a maker's own project. About 30 suggestions a day,
-  so long odds, for the largest reach among developers found so far. **Ready once pushed:** since
-  2026-12-31 a clone runs without the maker's Google project, and the game's README has a quick start, both uncommitted
-  that day. One suggestion is all it takes, so check first that GitHub shows the quick start. Its site has no entry for
-  the game. **Verified:** 2026-12-31.
+  category (`JS` holds TypeScript), a title of 50 characters, a description of 32 to 256, highlights; code and
+  screenshots optional). "You're welcome to recommend your own projects"; "Do not use copied content". Its guidelines
+  (issue #271) call four things a must in a project's documents: an introduction, its features, **a quick start** and a
+  license; stars are optional for a maker's own project. One suggestion is all it takes. An entry links the repository
+  by its own name, so the game would stand there as `youngjin`, with a headline and a few sentences in the editors'
+  words. **Its odds, counted on 2026-12-31:** of the 123 projects in Nos. 127 to 129, ten had been suggested, eight of
+  them by their makers, out of about 1,570 suggestions sent in those three months: one in 160, and December brought
+  twice as many as November. The ten had waited 4 to 120 days, half of them more than 30. All ten had a picture (three
+  in four of the others do), six showed commands or code, and all were in Chinese (13 in 14 suggestions are). None got
+  a comment or a label, though the form promises word to whoever is taken: look for the repository in the new issue,
+  `content/en/HelloGitHub<N>.md`. The largest reach among developers found so far. Its site has no entry for the game,
+  and GitHub shows the game's quick start since the push of 2026-12-31. Kit at `temp/distribution/hellogithub/`; the
+  ledger has where it stands. **Verified:** 2026-12-31.
 - **OpenSourceVideoGames/list** (68 stars, 27 forks; the fork of leereilly/games that kept going after that one was
   archived): Browser-Based › Sandbox holds 3d.city, Blk Game, Cube Engine and Project Cube. "please create an Issue,
   or even better fork this repository and submit a pull request". Its `AGENTS.md`: the source must be public, the
@@ -1944,10 +1949,10 @@ Surveyed on 2026-12-31, by the assistant alone: the phrases of the search copy s
 Hotel" beside them; the leads left on 12-26; and the directories of MCP servers that a list of 100 of them names. Three
 took the game on his yes, the same day: GameSpew (an email, for 2027-01-04), MCP Collection (its API) and mcpHQ's list
 (a pull request). Two he sent himself that day, their forms filled for him: OnlineGaming.Directory (live at once) and
-WebCatalog. HelloGitHub, the largest find, waits on the push of the quick start written that day. The phrases still lead
-mostly to portals that host games and to articles by editors; what they had not led to before is directories of virtual
-pets and of web apps. Two listings given up or left waiting came through by themselves (awesome-open-source-games after
-forty days, Indielisted's new name).
+WebCatalog. HelloGitHub, the largest find, he sent the same day too, once GitHub showed the quick start written for it.
+The phrases still lead mostly to portals that host games and to articles by editors; what they had not led to before is
+directories of virtual pets and of web apps. Two listings given up or left waiting came through by themselves
+(awesome-open-source-games after forty days, Indielisted's new name).
 
 For the AI-agents angle (see SKILL.md), added 2026-10-20 and not yet verified:
 - AI-curious subreddits (r/mcp, r/artificial, r/ClaudeAI, r/AI_Agents, r/LocalLLaMA), each to be

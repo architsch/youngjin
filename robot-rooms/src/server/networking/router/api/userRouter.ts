@@ -6,6 +6,7 @@ import UserTokenUtil from "../../../user/util/userTokenUtil";
 import UserIdentificationUtil from "../../../user/util/userIdentificationUtil";
 import BlacklistUtil from "../../../user/util/blacklistUtil";
 import KickOutUtil from "../../../user/util/kickOutUtil";
+import VisitorLogUtil from "../../../user/util/visitorLogUtil";
 import DBQueryResponse from "../../../db/types/dbQueryResponse";
 import DBUser from "../../../db/types/row/dbUser";
 import DBSearchUtil from "../../../db/util/dbSearchUtil";
@@ -105,6 +106,17 @@ UserRouter.post("/details", UserIdentificationUtil.identifyAdmin, async (req: Re
         return;
     }
     res.status(200).json({ details: {...document, id: userID, agentKeyHash: document.agentKeyHash ? "(hidden)" : ""} });
+});
+
+// What they did in the game of late, the latest first (see VisitorLogUtil).
+UserRouter.post("/log", UserIdentificationUtil.identifyAdmin, (req: Request, res: Response): void => {
+    const userID: unknown = req.body?.userID;
+    if (!isUserID(userID))
+    {
+        res.status(400).send("Missing or invalid userID.");
+        return;
+    }
+    res.status(200).json({ log: VisitorLogUtil.getLog(userID, Date.now()) });
 });
 
 UserRouter.post("/kick_out", UserIdentificationUtil.identifyAdmin, async (req: Request, res: Response): Promise<void> => {

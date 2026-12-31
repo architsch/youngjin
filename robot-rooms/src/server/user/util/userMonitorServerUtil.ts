@@ -4,14 +4,15 @@ import RoomValidationUtil from "../../../shared/room/util/roomValidationUtil";
 import ServerRoomManager from "../../room/serverRoomManager";
 import SocketUserContext from "../../sockets/types/socketUserContext";
 import ServerUserManager from "../serverUserManager";
+import VisitorLogUtil from "./visitorLogUtil";
 
 // What each connection was last told. A page that connects again has missed what was sent meanwhile, and its new
 // connection (see SocketUserContext.takeOver) isn't here, so it is told anew.
 const lastToldByConnection = new WeakMap<object, string>();
 
 // Keeps admins, and nobody else, told of who is in the game, in which room, what room that is and since when (see
-// UserMonitor): people and agents alike, ghosts, and whoever has lost their connection for a moment. An agent, never an
-// admin, is told nothing.
+// UserMonitor): people and agents alike, ghosts, and whoever has lost their connection for a moment; and of who has left
+// it of late (see VisitorLogUtil). An agent, never an admin, is told nothing.
 const UserMonitorServerUtil =
 {
     // Queues what has changed, for the flush that follows.
@@ -54,17 +55,19 @@ function tell(admins: SocketUserContext[]): void
 
 function getEntries(): UserMonitorEntry[]
 {
-    return Object.values(ServerUserManager.socketUserContexts).map(({user, singlePlayerMode, roomEnteredAt}) => {
+    const present = Object.values(ServerUserManager.socketUserContexts).map(({user, singlePlayerMode, roomEnteredAt}) => {
         const roomID = ServerRoomManager.currentRoomIDByUserID[user.id] ?? singlePlayerMode;
         return {
             userID: user.id,
             userName: user.userName,
             isAdmin: RoomValidationUtil.userIsAdmin(user),
+            present: true,
             roomID,
             roomDesc: ServerRoomManager.roomRuntimeMemories[roomID]?.room.roomDesc ?? "",
             enteredAt: roomEnteredAt,
         };
     });
+    return [...present, ...VisitorLogUtil.getAbsent(Date.now())];
 }
 
 export default UserMonitorServerUtil;

@@ -34,6 +34,11 @@ const UserAPIClient =
     {
         return await RestAPI.post(getURL("details"), { data: { userID } });
     },
+    // What they did in the game of late comes as {log}, the latest first (see VisitorLogEntry).
+    getLog: async (userID: string): Promise<RestAPIResponse> =>
+    {
+        return await RestAPI.post(getURL("log"), { data: { userID } });
+    },
     // {wasPresent, stored}: whether they were still in the game, and as for the shutdown.
     kickOut: async (userID: string, blacklisting: boolean): Promise<RestAPIResponse> =>
     {

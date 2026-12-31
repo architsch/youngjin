@@ -9,7 +9,7 @@ import ChatMemory from "../types/chatMemory";
 import ChatMemoryEdit from "../types/chatMemoryEdit";
 import ChatMemoryView from "../types/chatMemoryView";
 import ChatTargetMemory from "../types/chatTargetMemory";
-import ChatReplyUtil from "./chatReplyUtil";
+import ChatPrivacyUtil from "./chatPrivacyUtil";
 import ChatVisitorUtil from "./chatVisitorUtil";
 
 // The most lines kept of a user for every helper and pet, and by one helper or pet of its own; the most characters in a
@@ -25,10 +25,6 @@ export const CHAT_MEMORY_GENERAL_KEY = "general";
 const RECORD = /^#(\d+) (\d+) (\d+)$/;
 // Held in memory this long after it was last asked for.
 const HELD_MS = 30 * MINUTE_IN_MS;
-// What no line holds: a web address, or a long number (a phone's, a card's, a date of birth).
-const WEB_ADDRESS = /https?:\/\/|www\./i;
-const SPLIT_NUMBER = /(?<=\d)[\s().-]+(?=\d)/g;
-const LONG_NUMBER = /\d{7,}/;
 const NO_LINES = "(nothing yet)";
 
 // By user id: what is remembered of each, and each one's row as it is being read.
@@ -276,15 +272,12 @@ function change(lines: string[], edits: ChatMemoryEdit[], sameLines: boolean, mo
 }
 
 // A line as it is kept: plain words on one line, no longer than a line may be; undefined for one that isn't kept at all,
-// empty or holding what no line holds (an email address, a web address, a long number).
+// empty or holding what no line holds (see ChatPrivacyUtil).
 function clean(text: string): string | undefined
 {
     const plain = text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").replace(/^["'“”\s]+|["'“”\s]+$/g, "");
-    if (plain.length == 0 || ChatReplyUtil.hasEmail(plain) || WEB_ADDRESS.test(plain)
-        || LONG_NUMBER.test(plain.replace(SPLIT_NUMBER, "")))
-    {
+    if (plain.length == 0 || ChatPrivacyUtil.hasPrivateDetails(plain))
         return undefined;
-    }
     return StringUtil.truncateByCodePoints(plain, CHAT_MEMORY_MAX_LINE_LENGTH).trim();
 }
 

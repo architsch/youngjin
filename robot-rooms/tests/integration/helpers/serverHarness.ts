@@ -405,6 +405,7 @@ import IdleDepartureUtil from "../../../src/server/user/util/idleDepartureUtil";
 import BlacklistUtil from "../../../src/server/user/util/blacklistUtil";
 import KickOutUtil from "../../../src/server/user/util/kickOutUtil";
 import PlayerMessageExpiryUtil from "../../../src/server/user/util/playerMessageExpiryUtil";
+import VisitorLogUtil from "../../../src/server/user/util/visitorLogUtil";
 import UserRoomChangeResult from "../../../src/server/room/types/userRoomChangeResult";
 import SocketUserContext from "../../../src/server/sockets/types/socketUserContext";
 import DBUserVersionMigration from "../../../src/server/db/types/versionMigration/dbUserVersionMigration";
@@ -508,6 +509,7 @@ export const harness = {
         IdleDepartureUtil.clear();
         KickOutUtil.clear();
         BlacklistUtil.clear();
+        VisitorLogUtil.clear();
 
         resetStores();
         resetUserCounter();

@@ -148,6 +148,7 @@ const App =
             return;
         if (ongoingClientProcessExists("roomChange"))
             endClientProcess("roomChange");
+        roomTravelObservable.set({kind: "refused", roomID: currentRoom?.id ?? ""});
         notificationMessageObservable.set(getRoomChangeRejectionMessage(roomChangeRejectedSignal.reason));
     },
 }
