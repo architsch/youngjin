@@ -86,12 +86,12 @@ function describe(room: Room): AgentRoomSettings
 {
     const prefs = RoomPrefsUtil.decode(room.prefs);
     const settings: AgentRoomSettings = {texture_pack: room.texturePackPath};
-    // The panel leaves out how anything would fall while nothing does, and what color an outside that is the sky would
-    // be, and so does this.
+    // The panel leaves out how anything would fall while nothing does, and the outside's color while nothing is drawn in
+    // it, and so does this.
     const leftOut: Setting[] = [];
     if (prefs.precipitationType == PrecipitationTypeEnumMap.None)
         leftOut.push(SETTINGS.rain_snow.color, SETTINGS.rain_snow.size, SETTINGS.rain_snow.density, SETTINGS.rain_snow.fall_speed);
-    if (prefs.outside == RoomOutsideEnumMap.Sky)
+    if (!RoomPrefsUtil.outsideColorIsUsed(prefs))
         leftOut.push(SETTINGS.edit_view.outside_color);
     for (const [group, groupSettings] of Object.entries(SETTINGS))
     {

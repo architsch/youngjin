@@ -456,6 +456,12 @@ const RoomPrefsUtil =
     {
         return NumUtil.normalizeInRange(prefs.windTurbulenceStep, 0, MAX_ROOM_PREFS_STEP);
     },
+    // Whether anything is drawn in the outside's color: the outside itself, or the blocks that are cut through to see what
+    // is selected (see RoomSolidSystem).
+    outsideColorIsUsed: (prefs: RoomPrefs): boolean =>
+    {
+        return prefs.outside == RoomOutsideEnumMap.Color || prefs.openAreaExposure == OpenAreaExposureEnumMap.Near;
+    },
     // Sets what falls, as whoever chooses it does. Rain or snow chosen where nothing fell and the air was still brings
     // a light wind with it, and nothing chosen again takes that wind away, unless it was changed meanwhile.
     choosePrecipitationType: (prefs: RoomPrefs, precipitationType: PrecipitationType): void =>

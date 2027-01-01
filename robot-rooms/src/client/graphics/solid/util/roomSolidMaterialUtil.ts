@@ -14,44 +14,56 @@ const uniforms = {
     roomOutsideColor: {value: new THREE.Color(0, 0, 0)},
 };
 
-// The two materials' own (see roomSolidShader).
+// The two materials' own that are drawn by roomSolidShader.
 const nearUniforms = {
     roomNearCenter: {value: RoomExposureUtil.getNearRegion().center},
     roomNearHalfSize: {value: RoomExposureUtil.getNearRegion().halfSize},
 };
-const faceViewUniform = {value: ROOM_SOLID_VIEW.shell};
+const plainViewUniform = {value: ROOM_SOLID_VIEW.cover};
 
 const RoomSolidMaterialUtil =
 {
     uniforms,
-    faceViewUniform,
 
     bindCellUniforms: (shader: THREE.WebGLProgramParametersWithUniforms): void =>
     {
         Object.assign(shader.uniforms, uniforms);
     },
-    // Draws the faces as the room's own are drawn, by the material of those. The far ones are seen from within, behind
-    // those of the room that lie in the same place, once its polygonOffset is on (see RoomSolidSystem).
-    createFaceMaterial: <T extends THREE.Material>(roomMaterial: T): T =>
+    // Draws the shell as the room's own faces are drawn, by the material of those.
+    createSurfaceMaterial: <T extends THREE.Material>(roomMaterial: T): T =>
     {
         const material = roomMaterial.clone();
-        material.side = THREE.DoubleSide;
-        material.polygonOffsetFactor = 1;
-        material.polygonOffsetUnits = 4;
-        install(material, "RoomSolidFaces", faceViewUniform, roomMaterial);
+        install(material, "RoomSolidSurface", {value: ROOM_SOLID_VIEW.shell}, roomMaterial);
         return material;
     },
-    // Draws them in the outside's color, in front of the room's roof, which lies in the same place.
+    // Draws the cover, or the faces seen from within, in the outside's color (see setPlainView).
     createPlainMaterial: (): THREE.MeshBasicMaterial =>
     {
-        const material = new THREE.MeshBasicMaterial({fog: false, side: THREE.DoubleSide});
-        material.color = uniforms.roomOutsideColor.value;
+        const material = createOutsideColorMaterial();
+        material.side = THREE.DoubleSide;
         material.polygonOffset = true;
-        material.polygonOffsetFactor = -1;
-        material.polygonOffsetUnits = -4;
-        install(material, "RoomSolidPlain", {value: ROOM_SOLID_VIEW.cover});
+        install(material, "RoomSolidPlain", plainViewUniform);
         return material;
     },
+    createLiningMaterial: (): THREE.MeshBasicMaterial =>
+    {
+        return createOutsideColorMaterial();
+    },
+    // Some of the room's own faces lie in the same place. The cover goes in front of its roof, and what is seen from within
+    // behind its ceiling.
+    setPlainView: (material: THREE.Material, cameraIsInside: boolean): void =>
+    {
+        plainViewUniform.value = cameraIsInside ? ROOM_SOLID_VIEW.within : ROOM_SOLID_VIEW.cover;
+        material.polygonOffsetFactor = cameraIsInside ? 1 : -1;
+        material.polygonOffsetUnits = cameraIsInside ? 4 : -4;
+    },
+}
+
+function createOutsideColorMaterial(): THREE.MeshBasicMaterial
+{
+    const material = new THREE.MeshBasicMaterial({fog: false});
+    material.color = uniforms.roomOutsideColor.value;
+    return material;
 }
 
 function install(material: THREE.Material, cacheKey: string, view: {value: number}, base?: THREE.Material): void

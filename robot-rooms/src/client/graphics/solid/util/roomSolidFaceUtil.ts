@@ -39,17 +39,24 @@ const RoomSolidFaceUtil =
         InstancedPartUtil.setInstanceTextureRect(uvStart as THREE.BufferAttribute, uvSampleSize as THREE.BufferAttribute,
             instanceId, params, x, y, width, height);
     },
-    // Sends the first so many instances to the GPU, as they were written.
-    upload: (mesh: THREE.InstancedMesh, numInstances: number): void =>
+    // Each sends the first so many instances to the GPU, as they were written.
+    uploadPlaces: (mesh: THREE.InstancedMesh, numInstances: number): void =>
+    {
+        upload(mesh.instanceMatrix, numInstances);
+    },
+    uploadTextures: (mesh: THREE.InstancedMesh, numInstances: number): void =>
     {
         const {uvStart, uvSampleSize} = mesh.geometry.attributes;
-        for (const attrib of [mesh.instanceMatrix, uvStart as THREE.BufferAttribute, uvSampleSize as THREE.BufferAttribute])
-        {
-            attrib.clearUpdateRanges();
-            attrib.addUpdateRange(0, numInstances * attrib.itemSize);
-            attrib.needsUpdate = true;
-        }
+        upload(uvStart as THREE.BufferAttribute, numInstances);
+        upload(uvSampleSize as THREE.BufferAttribute, numInstances);
     },
+}
+
+function upload(attrib: THREE.BufferAttribute, numInstances: number): void
+{
+    attrib.clearUpdateRanges();
+    attrib.addUpdateRange(0, numInstances * attrib.itemSize);
+    attrib.needsUpdate = true;
 }
 
 function getShape(quadIndex: number): {dims: VoxelQuadTransformDimensions, matrix: Float32Array}

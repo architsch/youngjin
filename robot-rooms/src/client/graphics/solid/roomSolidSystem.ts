@@ -10,18 +10,14 @@ import { roomShapeChangedObservable, voxelBlockEditObservable } from "../../syst
 import RoomExposureUtil from "../../voxel/util/roomExposureUtil";
 import MeshFactory from "../factories/meshFactory";
 import GraphicsManager from "../graphicsManager";
-import { ROOM_SOLID_VIEW } from "../shaders/roomSolidShader";
 import RoomCellMap from "./maps/roomCellMap";
 import RoomSolidFaceUtil from "./util/roomSolidFaceUtil";
 import RoomSolidMaterialUtil from "./util/roomSolidMaterialUtil";
 
 // How many faces the carved cells can be lined with: more than a sight line through all of a room takes.
 const MAX_LINING_FACES = 8192;
-// The far faces are drawn after everything, so that only what shows of them is shaded, and before the sky, which they cover
-// (see AtmosphereMaterialUtil).
-const WITHIN_RENDER_ORDER = 998;
-// First of all, so that nothing it covers is shaded.
-const COVER_RENDER_ORDER = -1;
+// First of all, so that nothing behind what is all one color is shaded.
+const PLAIN_RENDER_ORDER = -1;
 const LISTENER_KEY = "RoomSolidSystem";
 // A block's six sides, in the order of its quads: the way to the cell each looks at.
 const SIDES = [
@@ -30,15 +26,15 @@ const SIDES = [
     {row: -1, col: 0, layer: 0}, {row: 1, col: 0, layer: 0},
 ];
 
-type FaceMesh = THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshPhongMaterial>;
-type PlainMesh = THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+type SurfaceMesh = THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshPhongMaterial>;
 
-const {uniforms, faceViewUniform} = RoomSolidMaterialUtil;
+const {uniforms} = RoomSolidMaterialUtil;
 
 let buildPromise: Promise<void> | undefined;
 // Set once their shaders are compiled: the frame that first drew them would otherwise stall on that. The plain one has the
-// surface's faces.
-let meshes: {group: THREE.Group, surface: FaceMesh, plain: PlainMesh, lining: FaceMesh} | undefined;
+// surface's faces, and the lining is the sides of what is carved.
+let meshes: {group: THREE.Group, surface: SurfaceMesh, roomMaterial: THREE.MeshPhongMaterial,
+    plain: THREE.InstancedMesh, lining: THREE.InstancedMesh} | undefined;
 // The quad each of the surface's faces shows, and the texture it was last given.
 let surfaceQuads: number[] = [];
 let surfaceTextures: number[] = [];
@@ -54,6 +50,8 @@ const cameraPosTemp = new THREE.Vector3();
 
 // The room's solid blocks where they stand in the orbit view, but for the cells carved out of the camera's way (see
 // RoomExposureUtil, @docs/graphics/camera_control.md): the room's own mesh has only the faces that look into the open.
+// None of what it draws can be selected, so it is in the outside's color, but for the blocks' outside under the sky, which
+// has its textures.
 const RoomSolidSystem =
 {
     load: (roomVoxels: Voxel[]): void =>
@@ -97,18 +95,20 @@ const RoomSolidSystem =
         if (meshes == undefined)
             return;
 
-        const {surface, plain, lining} = meshes;
-        // (A texture pack is swapped on the room's own material, which the lining has.)
-        surface.material.map = lining.material.map;
-        refreshSurface(surface, voxels!);
+        const {surface, roomMaterial, plain, lining} = meshes;
         refreshLining(lining, voxels!);
-
         const cameraIsInside = RoomExposureUtil.pointIsInRoomInView(
             GraphicsManager.getCamera().getWorldPosition(cameraPosTemp));
-        faceViewUniform.value = cameraIsInside ? ROOM_SOLID_VIEW.within : ROOM_SOLID_VIEW.shell;
-        surface.renderOrder = cameraIsInside ? WITHIN_RENDER_ORDER : 0;
-        surface.material.polygonOffset = cameraIsInside;
-        plain.visible = outsideIsPlain && !cameraIsInside;
+        plain.visible = outsideIsPlain || cameraIsInside;
+        surface.visible = !plain.visible;
+        if (plain.visible)
+        {
+            RoomSolidMaterialUtil.setPlainView(plain.material as THREE.Material, cameraIsInside);
+            return;
+        }
+        // (A texture pack is swapped on the room's own material.)
+        surface.material.map = roomMaterial.map;
+        refreshSurface(surface, voxels!);
     },
 }
 
@@ -133,7 +133,7 @@ function refreshCells(roomVoxels: Voxel[]): void
 }
 
 // Gives each of the surface's faces the texture of what it shows.
-function refreshSurface(surface: FaceMesh, roomVoxels: Voxel[]): void
+function refreshSurface(surface: SurfaceMesh, roomVoxels: Voxel[]): void
 {
     if (!surfaceIsStale)
         return;
@@ -150,30 +150,26 @@ function refreshSurface(surface: FaceMesh, roomVoxels: Voxel[]): void
         changed = true;
     });
     if (changed)
-        RoomSolidFaceUtil.upload(surface, surfaceQuads.length);
+        RoomSolidFaceUtil.uploadTextures(surface, surfaceQuads.length);
 }
 
-// A block's own quad. An open cell shows the room's own floor from below, and from within the underside of the highest
-// block over it.
+// A block's own quad, or the room's floor, which is all that an open cell shows, from below.
 function getQuadIndexToShow(roomVoxels: Voxel[], quadIndex: number): number
 {
     const row = VoxelQueryUtil.getVoxelRowFromQuadIndex(quadIndex);
     const col = VoxelQueryUtil.getVoxelColFromQuadIndex(quadIndex);
     const layer = VoxelQueryUtil.getVoxelQuadCollisionLayerFromQuadIndex(quadIndex);
-    if (VoxelQueryUtil.isVoxelBlockPresentAt(roomVoxels, row, col, layer))
-        return quadIndex;
-    return (layer == COLLISION_LAYER_MIN) ? VoxelQueryUtil.getFloorVoxelQuadIndex(row, col)
-        : VoxelQueryUtil.getVoxelQuadIndex(row, col, "y", "-", COLLISION_LAYER_MAX);
+    return (layer == COLLISION_LAYER_MIN && !VoxelQueryUtil.isVoxelBlockPresentAt(roomVoxels, row, col, layer))
+        ? VoxelQueryUtil.getFloorVoxelQuadIndex(row, col) : quadIndex;
 }
 
 // What the blocks left standing show to the carved ones among them, and the floor under those.
-function refreshLining(lining: FaceMesh, roomVoxels: Voxel[]): void
+function refreshLining(lining: THREE.InstancedMesh, roomVoxels: Voxel[]): void
 {
     if (!liningIsStale)
         return;
     liningIsStale = false;
 
-    const quads = roomVoxels[0].quadsMem.quads;
     let count = 0;
     for (const cellIndex of RoomExposureUtil.getCarvedCells())
     {
@@ -195,30 +191,30 @@ function refreshLining(lining: FaceMesh, roomVoxels: Voxel[]): void
                 continue;
             else // (Opposite sides are next to each other.)
                 quadIndex = VoxelQueryUtil.getFirstVoxelQuadIndexInLayer(sideRow, sideCol, sideLayer) + (side ^ 1);
-            RoomSolidFaceUtil.place(lining, count, quadIndex);
-            RoomSolidFaceUtil.setTexture(lining, count, quadIndex, quads[quadIndex] & 0b01111111,
-                VoxelGameObject.materialParams!);
-            ++count;
+            RoomSolidFaceUtil.place(lining, count++, quadIndex);
         }
     }
     lining.count = count;
-    RoomSolidFaceUtil.upload(lining, count);
+    RoomSolidFaceUtil.uploadPlaces(lining, count);
 }
 
 async function build(): Promise<void>
 {
     surfaceQuads = collectSurfaceQuads();
     surfaceTextures = new Array<number>(surfaceQuads.length).fill(-1);
-    const params = VoxelGameObject.materialParams!;
-    const surface = await MeshFactory.createDetachedInstancedMesh(VOXEL_QUAD_GEOMETRY_ID, params, surfaceQuads.length) as FaceMesh;
-    const lining = await MeshFactory.createDetachedInstancedMesh(VOXEL_QUAD_GEOMETRY_ID, params, MAX_LINING_FACES) as FaceMesh;
-    surface.material = RoomSolidMaterialUtil.createFaceMaterial(lining.material);
+    const surface = await MeshFactory.createDetachedInstancedMesh(VOXEL_QUAD_GEOMETRY_ID, VoxelGameObject.materialParams!,
+        surfaceQuads.length) as SurfaceMesh;
+    const roomMaterial = surface.material;
+    surface.material = RoomSolidMaterialUtil.createSurfaceMaterial(roomMaterial);
     surfaceQuads.forEach((quadIndex, i) => RoomSolidFaceUtil.place(surface, i, quadIndex));
-    lining.count = 0;
-    const plain = new THREE.InstancedMesh(surface.geometry, RoomSolidMaterialUtil.createPlainMaterial(), 0);
+    const plain = MeshFactory.createDetachedInstancedMeshLike(surface, RoomSolidMaterialUtil.createPlainMaterial(), 0);
     plain.instanceMatrix = surface.instanceMatrix;
     plain.count = surfaceQuads.length;
-    plain.renderOrder = COVER_RENDER_ORDER;
+    plain.renderOrder = PLAIN_RENDER_ORDER;
+    const lining = MeshFactory.createDetachedInstancedMeshLike(surface, RoomSolidMaterialUtil.createLiningMaterial(),
+        MAX_LINING_FACES);
+    lining.count = 0;
+    lining.renderOrder = PLAIN_RENDER_ORDER;
 
     const group = new THREE.Group();
     group.name = "RoomSolid";
@@ -239,7 +235,7 @@ async function build(): Promise<void>
     {
         console.warn("RoomSolidSystem :: Its shaders are left to the first frame that draws them:", err);
     }
-    meshes = {group, surface, plain, lining};
+    meshes = {group, surface, roomMaterial, plain, lining};
 }
 
 // Every quad on the sides of the grid, which is all that shows of its blocks from outside: those of its four walls and its

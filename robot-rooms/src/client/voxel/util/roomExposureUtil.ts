@@ -123,8 +123,8 @@ const RoomExposureUtil =
             && carvedFlags[RoomExposureUtil.getCellIndex(row, col, collisionLayer)] == 1;
     },
 
-    // The cells near what is orbited are drawn whatever color the outside is, so that a face selected on the room's own
-    // border still has its surroundings, and a pet on the roof something under its feet.
+    // Near what is orbited, the outside's color leaves the room's roof and its openings to be seen, so that a face selected
+    // there still has its surroundings, and a pet on the roof something under its feet.
     setNearRegion: (orbited: AABB3): void =>
     {
         for (const axis of ["x", "y", "z"] as const)

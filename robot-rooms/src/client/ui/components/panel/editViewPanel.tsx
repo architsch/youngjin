@@ -1,5 +1,6 @@
 import { OpenAreaExposureEnumMap } from "../../../../shared/room/types/openAreaExposure";
 import { RoomOutsideEnumMap } from "../../../../shared/room/types/roomOutside";
+import RoomPrefsUtil from "../../../../shared/room/util/roomPrefsUtil";
 import { ATMOSPHERE_COLOR_PALETTE_NAME } from "../../../../shared/system/sharedConstants";
 import useEditableRoomPrefs from "../../util/editableRoomPrefs";
 import Text from "../basic/text";
@@ -8,12 +9,12 @@ import FormPaletteColorInput from "../input/formPaletteColorInput";
 import ScrollPanel from "./scrollPanel";
 
 // How a room is seen while it is edited (see CustomizeRoomPanel, @docs/graphics/camera_control.md, useEditableRoomPrefs).
-// The color is left out while the outside is the sky.
+// The color is left out while nothing is drawn in it.
 export default function EditViewPanel({ anchorElementId, onClose }: Props)
 {
     const [prefs, apply] = useEditableRoomPrefs();
 
-    return <ScrollPanel id="editViewOptions"anchorElementId={anchorElementId} onClose={onClose} size="lg">
+    return <ScrollPanel id="editViewOptions" anchorElementId={anchorElementId} onClose={onClose} size="lg">
         <div className={COLUMN_CLASS_NAMES}>
             <div className="flex flex-row items-center gap-1">
                 <Text content="Open Areas" size="sm"/>
@@ -29,7 +30,7 @@ export default function EditViewPanel({ anchorElementId, onClose }: Props)
                     setValue={(value) => apply(next => next.outside = Number(value))}
                 />
             </div>
-            {prefs.outside == RoomOutsideEnumMap.Color && <FormPaletteColorInput
+            {RoomPrefsUtil.outsideColorIsUsed(prefs) && <FormPaletteColorInput
                 label="Outside Color"
                 paletteName={ATMOSPHERE_COLOR_PALETTE_NAME}
                 currValue={prefs.outsideColorIndex}

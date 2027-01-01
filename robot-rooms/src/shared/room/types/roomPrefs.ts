@@ -61,7 +61,8 @@ export default interface RoomPrefs
     windTurbulenceStep: number;
 
     // How the room is seen while it is edited: which of its open areas (see OpenAreaExposureEnumMap), what is outside it
-    // (see RoomOutsideEnumMap), and the color of an outside that is one ("Atmosphere" palette).
+    // (see RoomOutsideEnumMap), and the color of an outside that is one and of whatever blocks are cut through to see the
+    // selection ("Atmosphere" palette).
     openAreaExposure: number;
     outside: number;
     outsideColorIndex: number;

@@ -1537,7 +1537,7 @@ describe("AI agents", () => {
             // With nothing falling, the room's wind is all that is told besides.
             expect(seen.settings.rain_snow.type).toBe("none");
             expect(Object.keys(seen.settings.rain_snow).sort()).toEqual(["turbulence", "type", "wind_direction", "wind_speed"]);
-            // An outside that is the sky has no color of its own.
+            // With all of the room shown under the sky, nothing is in the outside's color.
             expect(Object.keys(seen.settings.edit_view).sort()).toEqual(["open_areas", "outside"]);
         });
     });

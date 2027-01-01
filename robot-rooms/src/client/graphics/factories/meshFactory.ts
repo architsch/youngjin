@@ -162,6 +162,12 @@ const MeshFactory =
     {
         return await buildInstancedMesh(geometryId, materialParams, numInstances);
     },
+    // Another one of such a mesh's geometry, by a material that reads nothing the instances have besides their places.
+    createDetachedInstancedMeshLike: (mesh: THREE.InstancedMesh, material: THREE.Material,
+        numInstances: number): THREE.InstancedMesh =>
+    {
+        return new THREE.InstancedMesh(mesh.geometry, material, numInstances);
+    },
     // A mesh of quads, given by their four corners each: counter-clockwise from the bottom left, as seen from in
     // front. uvs: none for one drawn without a texture.
     createDetachedQuadMesh: (positions: Float32Array, normals: Float32Array, uvs: Float32Array | undefined,

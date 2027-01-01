@@ -7,10 +7,9 @@ import { ROOM_CELL_HOLDS_BLOCK, ROOM_CELL_IS_CARVED, ROOM_CELL_PARS_GLSL } from 
 
 // Which faces are kept.
 export const ROOM_SOLID_VIEW = {
-    // The blocks' faces turned to a camera outside the room.
+    // The blocks' faces turned to a camera outside the room, but for the carved ones.
     shell: 0,
-    // What the outside's color covers of a room whose outside is plain: every cell turned to the camera but the carved
-    // ones, and those near what is orbited, which the shell then draws alone.
+    // Those, and wherever it isn't near what is orbited, the room's openings and its roof as well.
     cover: 1,
     // The blocks' far faces, as a camera inside the room sees them.
     within: 2,
@@ -24,6 +23,7 @@ const VERTEX_PARS_GLSL = `
     ${ROOM_CELL_PARS_GLSL}
 
     // Whether the view asks for a cell's face, by the way it faces and whether it is turned to the camera.
+    // (ClientVoxelQueryUtil has lines of sight stop at the same ones.)
     bool roomSolidFaceIsKept(ivec3 cell, vec3 normal, bool isTurned)
     {
         int flags = roomCellAt(cell);
@@ -38,10 +38,11 @@ const VERTEX_PARS_GLSL = `
         if (!isTurned || (flags & ${ROOM_CELL_IS_CARVED}) != 0)
             return false;
         bool isNear = all(lessThan(abs((vec3(cell) + 0.5) * ROOM_CELL_SIZE - roomNearCenter), roomNearHalfSize));
-        bool isCovered = roomOutsideIsPlain && !isNear;
-        // (An open cell has the room's own floor to show from below.)
-        return (roomSolidView == ${ROOM_SOLID_VIEW.cover}) ? isCovered
-            : (!isCovered && (holdsBlock || normal.y < -0.5));
+        if (roomSolidView == ${ROOM_SOLID_VIEW.cover} && !isNear)
+            return true;
+        // (A roof that shows is the room's own. From below, an open cell has the room's floor to show.)
+        bool isRoof = normal.y > 0.5 && cell.y == ROOM_LAST_CELL.y;
+        return normal.y < -0.5 || (holdsBlock && !isRoof);
     }
 `;
 
@@ -49,19 +50,15 @@ const VERTEX_PARS_GLSL = `
 const VERTEX_GLSL = `
     vec3 roomSolidMiddle = instanceMatrix[3].xyz;
     vec3 roomSolidNormal = normalize(instanceMatrix[2].xyz);
-    // The tops are those of the layer under the highest, which comes and goes whole: while it is there they go up to its
-    // own, which the room's own mesh draws from outside.
+    // The tops are those of the layer under the highest, which comes and goes whole: while it is there they go up to its own.
     float roomSolidRise = (roomSolidNormal.y > 0.5) ? roomCellsTop - roomSolidMiddle.y : 0.0;
     roomSolidMiddle.y += roomSolidRise;
     gl_Position += projectionMatrix * (viewMatrix * vec4(0.0, roomSolidRise, 0.0, 0.0));
 
     bool roomSolidIsTurned = dot(roomSolidNormal, cameraPosition - roomSolidMiddle) > 0.0;
     ivec3 roomSolidCell = ivec3(floor((roomSolidMiddle - 0.5 * ROOM_CELL_SIZE * roomSolidNormal) / ROOM_CELL_SIZE));
-    if (roomSolidMiddle.y > roomCellsTop || (roomSolidRise > 0.0 && roomSolidView == ${ROOM_SOLID_VIEW.shell})
-        || !roomSolidFaceIsKept(roomSolidCell, roomSolidNormal, roomSolidIsTurned))
-    {
+    if (roomSolidMiddle.y > roomCellsTop || !roomSolidFaceIsKept(roomSolidCell, roomSolidNormal, roomSolidIsTurned))
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-    }
 `;
 
 export default function installRoomSolidShader(shader: THREE.WebGLProgramParametersWithUniforms)
