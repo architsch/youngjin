@@ -42,7 +42,7 @@ Rebuild requests (a lamp changed, block work edited) are batched and handled onc
 - Rooms and room files stored with the earlier "Fog" and "Scenery" palettes are converted as they are read (`AtmospherePaletteVersionMigration`): each color goes to the one that looks nearest by CIEDE2000, since plain RGB distance gives greys a hue. The ground's two colors stay distinct where they were, since their difference is all the relief it shows.
 - Unconfigured (missing) values decode to defaults.
 - **Concurrent edits**: saves are deferred briefly. While a local edit is pending, lighting updates from the server are ignored, so the last writer wins without flicker.
-- One setting in `RoomPrefs` is not atmosphere: a hub's join priority rides along in the same string, since it is a small integer stored on the room like the rest ([room_population.md](../networking/room_population.md)).
+- Not everything in `RoomPrefs` is atmosphere. How the room is seen in the orbit view ([camera_control.md](camera_control.md#the-solid-blocks-in-view-roomsolidsystem)) and a hub's join priority ([room_population.md](../networking/room_population.md)) ride along in the same string, since they are small integers stored on the room like the rest.
 
 ## Air, sky and ground (`atmosphereGLSL`, `skyShader`)
 - **Fog and smoke** are read by **world position**, so smoke is a 3D volume inside the room. Smoke changes fog *coverage*; lamps change its *color*. Smoke has no hard edge, and its shearing field moves more slowly than the smoke itself, so the smoke deforms rather than scrolls.
@@ -51,7 +51,7 @@ Rebuild requests (a lamp changed, block work edited) are batched and handled onc
 - The lamp's color **rides on top of** the fog's, so neither takes the other over: the fog color stays the floor of every channel, and a lamp only ever adds, as it only ever adds to a surface. The two failures either side of this are worth knowing: adding lamp light in *linear* space buries the fog color, whose linear value is far smaller than a lamp's, while *scaling* the fog color leaves its hue permanently in charge, so a green lamp in slate air can only come out slate-green.
 - A room with no lamps keeps exactly the color its owner picked, and one with no lamps at all skips the sample on a whole-frame branch.
 - **Lit particles** (a fan's wind) take the lamps' light as the fog does, by the same saturating measure, per vertex, and skip it the same way: in display space, the lamps' hue rides on top of the particle's own color. The sum is then scaled back under white by its brightest channel, so a pale particle still takes on the hue instead of clipping white.
-- The **sky** is read by **view direction**. It is a full-screen quad drawn **last** among opaque objects, depth-tested at the far plane, so pixels already covered by walls are skipped. It writes no depth.
+- The **sky** is read by **view direction**. It is a full-screen quad drawn **last** among opaque objects, depth-tested at the far plane, so pixels already covered by walls are skipped. It writes no depth. In the orbit view of a room with one color outside it, that is what it paints wherever the ray doesn't leave through an opening (see [camera_control.md](camera_control.md#the-solid-blocks-in-view-roomsolidsystem)).
 - **No seam at the room's edge**: the sky is fogged by the room's air along the view ray, measured as view depth up to the room's walls, or its top for a ray going up, and clamped to the far plane, thinned by the smoke where the ray exits the room, and tinted by the lamp light at that exit point — the far end of its stretch, as a surface's fog is tinted at its own. So a gap in a wall shows the same fog as the wall beside it, and a hole in the ceiling the same as the ceiling round it.
 - **No box in the open air** (`OpenAirUtil`): where walls and ceiling are gone, such fog would still end where they were, and show the room as a box of light with dark edges. So the more of them the room as a whole has lost, the rounder those edges, and the more the tint is gathered from a few block map samples along the view, in place of the one at its end. A room that has most of them keeps the fog above as it is.
 - **The air ends at the room's top** for whoever is over it: while the roof shows (`RoofViewUtil`), a line of sight is fogged only by its part under that top, so the roof is clear to its far end and a hole in it still shows the room's fog. To any other camera the air has no top, one that looks down into the room from over it included.
@@ -77,7 +77,8 @@ Generation writes every setting explicitly (see [room_generation.md](../geometry
 - a pastel blue sky with some white clouds, seen once the ceiling or a wall is broken open;
 - smoke on (invisible until the owner pulls the fog in);
 - ground as two near-blacks, because a room with no ground would float in a void;
-- no rain or snow, and no wind (see [precipitation.md](precipitation.md#settings)).
+- no rain or snow, and no wind (see [precipitation.md](precipitation.md#settings));
+- every open area seen in the orbit view, with the sky outside: a new room is for anyone to see and build in, and hiding some of it is for one made to be explored (see [camera_control.md](camera_control.md#the-solid-blocks-in-view-roomsolidsystem)).
 
 A room that stored no setting is read with `RoomPrefsUtil`'s defaults instead (a black sky, no clouds). They stay as they are, since a new default would repaint every such room: what new rooms start with is changed in `RoomGenerationUtil`.
 

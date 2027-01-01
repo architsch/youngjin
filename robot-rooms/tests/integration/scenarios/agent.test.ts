@@ -1530,13 +1530,15 @@ describe("AI agents", () => {
 
             const seen = AgentRoomSettingsUtil.look(agent) as any;
             expect(Object.keys(seen).sort()).toEqual(["note", "settings"]);
-            expect(Object.keys(seen.settings).sort()).toEqual(["ambient_light", "fog", "ground", "head_light", "rain_snow",
-                "sky", "smoke", "texture_pack"]);
+            expect(Object.keys(seen.settings).sort()).toEqual(["ambient_light", "edit_view", "fog", "ground",
+                "head_light", "rain_snow", "sky", "smoke", "texture_pack"]);
             expect(seen.settings.texture_pack).toBe(roomOf(agent).texturePackPath);
             expect(seen.settings.fog).toEqual({color: "#000000", near: 100, far: 100});
             // With nothing falling, the room's wind is all that is told besides.
             expect(seen.settings.rain_snow.type).toBe("none");
             expect(Object.keys(seen.settings.rain_snow).sort()).toEqual(["turbulence", "type", "wind_direction", "wind_speed"]);
+            // An outside that is the sky has no color of its own.
+            expect(Object.keys(seen.settings.edit_view).sort()).toEqual(["open_areas", "outside"]);
         });
     });
 

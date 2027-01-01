@@ -305,12 +305,12 @@ const Geometry3DUtil =
     // a face plane of the box, that is a quadratic in how far the centre has come.
     coneReachesAABB: (apex: Vec3, baseCenter: Vec3, radiusPerDistance: number, box: AABB3): boolean =>
     {
-        const length = Math.hypot(baseCenter.x - apex.x, baseCenter.y - apex.y, baseCenter.z - apex.z);
+        // (Math.hypot is many times slower than this, and thousands of boxes may be asked about at once.)
+        const wayX = baseCenter.x - apex.x, wayY = baseCenter.y - apex.y, wayZ = baseCenter.z - apex.z;
+        const length = Math.sqrt(wayX * wayX + wayY * wayY + wayZ * wayZ);
         if (length == 0)
             return false;
-        const axisX = (baseCenter.x - apex.x) / length;
-        const axisY = (baseCenter.y - apex.y) / length;
-        const axisZ = (baseCenter.z - apex.z) / length;
+        const axisX = wayX / length, axisY = wayY / length, axisZ = wayZ / length;
 
         // The box's bounds, from the apex.
         const minX = box.center.x - box.halfSize.x - apex.x, maxX = box.center.x + box.halfSize.x - apex.x;
@@ -332,9 +332,13 @@ const Geometry3DUtil =
         const centerX = 0.5 * (minX + maxX), centerY = 0.5 * (minY + maxY), centerZ = 0.5 * (minZ + maxZ);
         const along = centerX * axisX + centerY * axisY + centerZ * axisZ;
         const across = Math.sqrt(Math.max(0, centerX * centerX + centerY * centerY + centerZ * centerZ - along * along));
-        const boxRadius = Math.hypot(box.halfSize.x, box.halfSize.y, box.halfSize.z);
+        const boxRadius = Math.sqrt(box.halfSize.x * box.halfSize.x + box.halfSize.y * box.halfSize.y +
+            box.halfSize.z * box.halfSize.z);
         if (across - radiusPerDistance * along > (boxRadius + CONE_CLEARANCE_MARGIN) * Math.sqrt(1 + slopeSqr))
             return false;
+        // Nor does one whose middle is in the cone need it.
+        if (along >= 0 && along <= length && across <= radiusPerDistance * along)
+            return true;
 
         // The ball's own radius per distance, and how far it travels: past the base, to touch the cone at its rim.
         const ballSlopeSqr = slopeSqr / (1 + slopeSqr);

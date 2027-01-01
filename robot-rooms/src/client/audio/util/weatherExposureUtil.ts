@@ -5,6 +5,7 @@ import { COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, MAX_R
     VOXEL_CELL_SIZE } from "../../../shared/system/sharedConstants";
 import Voxel from "../../../shared/voxel/types/voxel";
 import VoxelQueryUtil from "../../../shared/voxel/util/voxelQueryUtil";
+import RoomExposureUtil from "../../voxel/util/roomExposureUtil";
 import WeatherExposure from "../types/weatherExposure";
 import SpatialAudioUtil, { SPATIAL_AUDIO_MAX_PAN, SPATIAL_AUDIO_MIN_DISTANCE,
     SPATIAL_AUDIO_OPEN_CUTOFF_HZ } from "./spatialAudioUtil";
@@ -29,7 +30,8 @@ let heardSide = 0;
 // How much of a room's weather reaches the camera. It is listened for at places spread evenly through the room and
 // round it, every other block: at the camera's own height, wherever what falls gets to, and over the roof, where it all
 // does. Each is heard the less the farther off it is and the more walls stand in between: blocks as they stand, whatever
-// of them the camera has hidden.
+// of them the camera has hidden. A camera outside a room that has no weather round it (see RoomExposureUtil) hears that
+// inside the room alone.
 const WeatherExposureUtil =
 {
     // slantX, slantZ: how far across the ground what falls goes for each unit it falls (none, for wind alone).
@@ -39,7 +41,8 @@ const WeatherExposureUtil =
         heard = heardCutoff = heardSide = 0;
         // What would be heard out in the open: every place at the camera's height, nothing in between.
         let open = 0;
-        const underSky = ear.y < SKY_Y;
+        const onlyInRoom = RoomExposureUtil.outsideIsPlain() && !RoomExposureUtil.pointIsInRoomInView(ear);
+        const underSky = ear.y < SKY_Y && !onlyInRoom;
         const skyRise = SKY_Y - ear.y;
         const minI = Math.ceil((ear.x - WEATHER_SOUND_RANGE - MIDDLE) / LISTENING_STEP);
         const maxI = Math.floor((ear.x + WEATHER_SOUND_RANGE - MIDDLE) / LISTENING_STEP);
@@ -59,8 +62,11 @@ const WeatherExposureUtil =
                 const weight = getWeight(across);
                 open += weight;
                 placeTemp.y = ear.y;
-                if (RoomWeatherUtil.reaches(voxels, placeTemp, slantX, slantZ))
+                if ((!onlyInRoom || RoomExposureUtil.pointIsInRoomInView(placeTemp))
+                    && RoomWeatherUtil.reaches(voxels, placeTemp, slantX, slantZ))
+                {
                     hear(voxels, ear, earRight, weight, across);
+                }
                 if (!underSky)
                     continue;
                 const distance = Math.sqrt(across * across + skyRise * skyRise);

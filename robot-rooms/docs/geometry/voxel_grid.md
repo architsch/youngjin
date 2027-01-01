@@ -13,7 +13,7 @@ Reference: @src/shared/voxel/types/voxel.ts , @src/shared/voxel/types/voxelGrid.
 
 ## Quads
 - A cell layer has six textured **quads**, one per face of its block, and each voxel has one more for the room's own floor (and a spare one beside it, which nothing draws). In memory a quad is only a texture index, which names a cell of the room's texture pack atlas (see [texture.md](texture.md#voxel-texture-packs)).
-- Whether a quad is drawn is never stored. The blocks decide it (`VoxelQueryUtil`), so it cannot fall out of step with them: a block's face is drawn unless it looks at another block, and everything past the grid's sides and under it counts as blocks, which leaves the room without an outer shell. Over its top is open air, and the roof is the one exception: drawn at times (see [Rendering](#rendering)), and a face to break its block by and to put objects on.
+- Whether a quad is drawn is never stored. The blocks decide it (`VoxelQueryUtil`), so it cannot fall out of step with them: a block's face is drawn unless it looks at another block, and everything past the grid's sides and under it counts as blocks, which leaves the room without an outer shell of its own (see [Rendering](#rendering)). Over its top is open air, and the roof is the one exception: drawn at times (see [Rendering](#rendering)), and a face to break its block by and to put objects on.
 - A covered quad keeps its texture for when it is uncovered again.
 - A texture tile spans a world unit, not a quad. A quad shows the part of the tile it lies over, so neighbouring faces in one texture read as one surface.
 
@@ -28,13 +28,14 @@ Reference: @src/shared/voxel/types/voxel.ts , @src/shared/voxel/types/voxelGrid.
 - The whole room is one instanced mesh, sized for the most quads any layout can show: one per boundary between a block and open space. Instances are lent to visible quads and returned when those quads are hidden (`VoxelQuadInstanceUtil`).
 - As a result, a raycast hit reports an instance, which must be mapped back to a quad and may map to none. A quad that is not shown holds no instance. That is a different state from a quad that the orbit camera has hidden on purpose.
 - The roof is drawn only for whoever is over it, and in edit mode while what is selected is on it or in the top layer, a ceiling block's underside included (`RoofViewUtil`): it would hide the room from a camera that looks down into it. So it is edited from within the room too, by selecting the ceiling and turning the view over it. It is all of the texture pack's first texture, by instances lent like any others.
+- The solid blocks this mesh draws nothing of are drawn apart from it, in edit mode alone and only in a room set to show no more than what is near the selection (see [camera_control.md](../graphics/camera_control.md#the-solid-blocks-in-view-roomsolidsystem)).
 - The quads are drawn by `VoxelGameObject`s, each owning the voxels of one square patch of the floor plan, since every game object is a node of the scene that is walked each frame. The objects outlive rooms: on arrival each takes the same patch of the new grid.
 - An edit redraws only the quads it announces on `voxelQuadChangeObservable`: the ones it repaints and the ones it covers or uncovers. A block changed any other way leaves the mesh stale.
 
 ## Queries
 - `VoxelQueryUtil` (shared): grid conventions such as voxel positions, quad indices, a face's place and size, whether a cell layer holds a block, which quads are drawn, and which face a face runs on into along the room's surface.
 - `VoxelPathUtil` (shared): walking paths, by A* between grid vertices, for agents', helpers' and pets' bodies, each by how tall it is, how high it climbs and how far down it goes in one step (`VoxelWalker`); and whether a body walks straight from one point to another across a layer's floor (the vertex nearest each point of the line standable). It relies on a player's body being narrower than two cells, so that one standing on a vertex covers the four cells around it, and counts only blocks (see [agents.md](../networking/agents.md#the-body)).
-- `ClientVoxelQueryUtil` (client): questions about the room as it is currently drawn, which can differ from the stored room while the orbit camera hides blocks. It answers:
+- `ClientVoxelQueryUtil` (client): questions about the room as it is currently drawn, which can differ from the stored room while the orbit camera hides blocks or has the solid ones drawn. It answers:
   - whether the room blocks the line between two points, found by walking the cell layers along the segment (a block an end of the segment lies in, or right against, is excluded);
   - how far the room ahead drops below the viewpoint, as a view-weighted average that drives the first-person camera pitch (see [camera_control.md](../graphics/camera_control.md)).
 

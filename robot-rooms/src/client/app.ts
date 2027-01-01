@@ -32,6 +32,7 @@ import "./ui/util/signInPromptUtil"; // Side-effect: asks a guest to sign in as 
 import "./ui/util/ftueActionUtil"; // Side-effect: records what the user does for the first time, so that nothing shows them how to do it again
 import ParticleSystem from "./graphics/particle/particleSystem";
 import PrecipitationSystem from "./graphics/precipitation/precipitationSystem";
+import RoomSolidSystem from "./graphics/solid/roomSolidSystem";
 import DollarBillGameObject from "./object/types/gameObject/dollarBillGameObject";
 import PlayerGameObject from "./object/types/gameObject/playerGameObject";
 import RoomTexturePackChangedSignal from "../shared/room/types/roomTexturePackChangedSignal";
@@ -305,6 +306,7 @@ async function loadRoom(roomRuntimeMemory: RoomRuntimeMemory)
     if (currentRoom.roomType != RoomTypeEnumMap.SinglePlayer)
         await DollarBillGameObject.preload();
     PrecipitationSystem.load(currentRoom.id);
+    RoomSolidSystem.load(currentRoom.voxelGrid.voxels);
     // Before the first frame, so the room isn't lit like the previous one.
     RoomLightingUtil.applyRoomLighting(currentRoom.prefs);
     PhysicsManager.load(roomRuntimeMemory);
@@ -324,6 +326,7 @@ async function unloadCurrentRoom()
     // After the objects have released their sprites, emitters and sounds.
     ParticleSystem.unload();
     PrecipitationSystem.unload();
+    RoomSolidSystem.unload();
     AudioManager.unload();
     WeatherSoundSystem.unload();
     PhysicsManager.unload(currentRoom.id);
@@ -349,6 +352,7 @@ function update(frameTime: number)
     DollarBillGameObject.updateFlying(deltaTime);
     PlayerGameObject.updateWalkingIn(deltaTime);
     ParticleSystem.update(deltaTime);
+    RoomSolidSystem.update();
     PrecipitationSystem.update(deltaTime);
     GraphicsManager.update();
     AudioManager.update();

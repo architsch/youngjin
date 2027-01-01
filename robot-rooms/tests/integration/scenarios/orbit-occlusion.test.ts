@@ -54,6 +54,7 @@ import OrbitOcclusionHider
 import { roofShownObservable } from "../../../src/client/system/clientObservables";
 import GameObject from "../../../src/client/object/types/gameObject/gameObject";
 import ClientVoxelQueryUtil from "../../../src/client/voxel/util/clientVoxelQueryUtil";
+import RoomExposureUtil from "../../../src/client/voxel/util/roomExposureUtil";
 import VoxelQuadInstanceUtil from "../../../src/client/voxel/util/voxelQuadInstanceUtil";
 import { FRAMED_PANEL_BOARD_RELIEF, FRAMED_PANEL_CONTENT_LIFT }
     from "../../../src/shared/graphics/mesh/composition/types/compositionConstants/framedPanelCompositionConstants";
@@ -68,8 +69,10 @@ import ObjectTransform from "../../../src/shared/object/types/objectTransform";
 import PropObjectTypeConfig from "../../../src/shared/object/types/objectTypeConfig/propObjectTypeConfig";
 import ObjectScaleUtil from "../../../src/shared/object/util/objectScaleUtil";
 import ObjectUpdateUtil from "../../../src/shared/object/util/objectUpdateUtil";
+import { OpenAreaExposureEnumMap } from "../../../src/shared/room/types/openAreaExposure";
 import Room from "../../../src/shared/room/types/room";
-import { COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, MAX_ROOM_Y, NUM_COLLISION_LAYERS_PER_STOREY, NUM_VOXEL_QUADS_PER_ROOM, VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
+import RoomPrefsUtil from "../../../src/shared/room/util/roomPrefsUtil";
+import { COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, MAX_ROOM_Y, NUM_COLLISION_LAYERS, NUM_COLLISION_LAYERS_PER_STOREY, NUM_VOXEL_QUADS_PER_ROOM, VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
 import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
 import VoxelUpdateUtil from "../../../src/shared/voxel/util/voxelUpdateUtil";
 import { createEditingUser } from "../helpers/mockUser";
@@ -247,6 +250,8 @@ beforeEach(() => {
 
     sightCone.radiusPerDistance = SIGHT_CONE_RADIUS_PER_DISTANCE;
     roofShownObservable.set(false);
+    RoomExposureUtil.setRoomPrefs(RoomPrefsUtil.decode(""));
+    RoomExposureUtil.setOrbitViewOn(true);
     hiddenInstanceIds.clear();
     vi.spyOn(InstancedMeshGraphics, "setInstanceHidden").mockImplementation((instancedMeshId, instanceId, hidden) => {
         expect(instancedMeshId).toBe(ClientVoxelQueryUtil.getVoxelInstancedMeshId());
@@ -386,3 +391,25 @@ describe("the cone of sight", () => {
     });
 });
 
+describe("solid blocks that stand in the view", () => {
+    it("are cut away before the target, and hide what else is open among them", () => {
+        // Two chambers side by side in a room otherwise solid, the tile in the middle of one's floor.
+        const OTHER_ROW = ROW + 8, ALL_LAYERS = 2 ** NUM_COLLISION_LAYERS - 1, CHAMBER_LAYERS = 0b111111;
+        for (const voxel of room.voxelGrid.voxels)
+        {
+            const isInChamber = Math.abs(voxel.col - COL) <= 1 &&
+                (Math.abs(voxel.row - ROW) <= 1 || Math.abs(voxel.row - OTHER_ROW) <= 1);
+            voxel.blockLayerMask = isInChamber ? ALL_LAYERS & ~CHAMBER_LAYERS : ALL_LAYERS;
+        }
+        drawRoom();
+        const seesFloorAt = (row: number) => !ClientVoxelQueryUtil.lineSegmentIsBlockedByDrawnVoxelBlock(
+            camera.position, new THREE.Vector3(TILE.center.x, 0, VoxelQueryUtil.getWorldZAtVoxelRowCenter(row)));
+
+        lookAtTileFrom(0, 60);
+        expect([seesFloorAt(ROW), seesFloorAt(OTHER_ROW)]).toEqual([true, true]);
+
+        RoomExposureUtil.setRoomPrefs({...RoomPrefsUtil.decode(""), openAreaExposure: OpenAreaExposureEnumMap.Near});
+        lookAtTileFrom(0, 60);
+        expect([seesFloorAt(ROW), seesFloorAt(OTHER_ROW)]).toEqual([true, false]);
+    });
+});

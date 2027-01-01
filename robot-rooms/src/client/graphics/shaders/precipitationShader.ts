@@ -6,6 +6,7 @@ import { PRECIPITATION_AREA_MIN_X, PRECIPITATION_AREA_MIN_Z, PRECIPITATION_AREA_
     from "../precipitation/util/precipitationCoverUtil";
 import { LIGHT_BLOCK_MAP_SAMPLE_PARS_GLSL } from "./lightBlockMapGLSL";
 import { ATMOSPHERE_AIR_PARS_GLSL, ATMOSPHERE_FOG_TINT_HALF_LIGHT } from "./atmosphereGLSL";
+import { ROOM_CELL_PARS_GLSL } from "./roomCellGLSL";
 
 // Rain and snow, spliced into a stock PointsMaterial. Every drop or flake is one point, worked out in the vertex
 // stage from the clock alone (see PrecipitationSystem): it falls along a straight slanted path to the first solid
@@ -115,6 +116,7 @@ const PRECIPITATION_VERTEX_PARS_GLSL = `
         uniform float fogFar;
     #endif
     ${ATMOSPHERE_AIR_PARS_GLSL}
+    ${ROOM_CELL_PARS_GLSL}
 
     varying vec4 vPrecipitationColor;
     varying vec4 vPrecipitationShape;
@@ -612,6 +614,21 @@ const PRECIPITATION_VERTEX_PARS_GLSL = `
         precipitationTint = vec4(color, opacity);
         return worldPos;
     }
+
+    // Whether the room shows what falls at a place, where all outside it is one color: inside it, or through an opening.
+    bool precipitationIsShownAt(vec3 place)
+    {
+        if (!roomOutsideIsPlain)
+            return true;
+        // (A streak is drawn as far off as its middle is, so from outside, one that stands out of the room would show over
+        // what hides it.)
+        float rise = roomHasInside(cameraPosition) ? 0.0
+            : (precipitationDrawn < 1.5) ? abs(precipitationAxisA.y) : precipitationSize;
+        if (roomHasInside(place) && place.y + rise < roomCellsTop)
+            return true;
+        float leave;
+        return roomIsLeftThroughOpening(cameraPosition, place - cameraPosition, leave) && leave < 1.0;
+    }
 `;
 
 // In place of the stock point size, once the point is projected: its size on the screen, and the shape its
@@ -758,6 +775,8 @@ export default function installPrecipitationShader(shader: THREE.WebGLProgramPar
         `
         #include <begin_vertex>
         transformed = precipitationCompute();
+        if (precipitationDrawn > 0.5 && !precipitationIsShownAt(transformed))
+            precipitationDrawn = 0.0;
         `
     );
     shader.vertexShader = shader.vertexShader.replace("gl_PointSize = size;", PRECIPITATION_POINT_VERTEX_GLSL);

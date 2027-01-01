@@ -47,7 +47,7 @@ export default function ImageGrid({
                     flipRow={false}
                     highlight={gridCoords.col == selectedCol && gridCoords.row == selectedRow}
                     autoScrollToHighlight={true}
-                    additionalClassNames={""}
+                    additionalClassNames="cursor-pointer"
                     onClick={() => onSelect(gridCoords.col, gridCoords.row)}
                 />})
             }

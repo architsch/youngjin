@@ -14,14 +14,14 @@ const ProceduralRoomPrefsUtil =
 {
     // A procedural room's settings, drawn each by itself, so that one room after another shows what they do, but each from
     // the middle of what it takes: plain to see, and in nobody's way. The two lights are a new room's, by which the lamps
-    // and the rest show as they do in any room. It always rains or snows, into the holes in its ceiling (see
-    // ProceduralRoomSkylightUtil).
+    // and the rest show as they do in any room, and so is how it is seen while it is edited, which suits a room this open.
+    // It always rains or snows, into the holes in its ceiling (see ProceduralRoomSkylightUtil).
     draw: (build: ProceduralRoomBuild): RoomPrefs =>
     {
         const {rand} = build;
         const drawStep = (least: number, most: number) => rand.randomInt(least, most + 1);
         const {ambientColorIndex, ambientIntensityStep, headLightColorIndex, headLightPowerStep, headLightRangeStep,
-            initialJoinPriority} = RoomGenerationUtil.getPrefs();
+            openAreaExposure, outside, outsideColorIndex, initialJoinPriority} = RoomGenerationUtil.getPrefs();
         const skyColorIndex = drawColor(build, 0.4, 0.95);
         const groundColorIndex = drawColor(build, 0.1, 0.6);
         return {
@@ -57,6 +57,9 @@ const ProceduralRoomPrefsUtil =
             windSpeedStep: drawStep(0, 45),
             windDirectionStep: drawStep(0, MAX_ROOM_PREFS_STEP),
             windTurbulenceStep: drawStep(10, 60),
+            openAreaExposure,
+            outside,
+            outsideColorIndex,
             initialJoinPriority,
         };
     },

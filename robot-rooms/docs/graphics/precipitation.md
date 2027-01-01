@@ -16,6 +16,7 @@ Reference: @src/client/graphics/precipitation/precipitationSystem.ts , @src/clie
 - A point keeps three random numbers for good: when in the cycle it starts, how fast it falls, how its look differs. Where it falls is drawn anew each cycle.
 - Every path is a straight line, all slanted alike by the room's wind. A point falls along its path to the first solid thing on it, and for a moment after is what it left there, flat on the face it met: a ring for a drop, a melting patch for a flake.
 - A streak, a flake and what lands are shapes the fragment stage draws inside the point's square, which the vertex stage sizes in pixels, never larger than the GPU's largest point.
+- In the orbit view of a room with one color outside it, only what is inside the room, or seen through an opening, is drawn (see [camera_control.md](camera_control.md#the-solid-blocks-in-view-roomsolidsystem)).
 - The density is how many points are drawn; fewer are while adaptive resolution is at its floor (see [frame_rate.md](frame_rate.md)).
 - It is built the first time a room has anything fall, its shader compiled before it shows, so a room without weather costs nothing.
 

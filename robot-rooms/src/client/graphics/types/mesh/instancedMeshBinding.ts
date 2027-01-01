@@ -260,9 +260,7 @@ export default class InstancedMeshBinding
         markInstanceForUpload(this.instancedMesh!.instanceMatrix, instanceId);
     }
 
-    // The rect of texels the instance shows (e.g. a cell, a region of cells, or part of one), from the centre of
-    // its first texel to the centre of its last, so filtering never reads past it. In texels from the texture's
-    // bottom-left.
+    // The rect of texels the instance shows (see InstancedPartUtil.setInstanceTextureRect).
     updateInstanceTextureRect(gameObject: GameObject, instanceId: number,
         texelX: number, texelY: number, texelWidth: number, texelHeight: number)
     {
@@ -271,18 +269,11 @@ export default class InstancedMeshBinding
             console.error(`InstancedMesh hasn't been loaded yet (objectId = ${gameObject.params.objectId})`);
             return;
         }
-        const params = this.materialParams as InstancedTexturePackMaterialParams;
-
         const uvStartBufferAttrib = this.instancedMesh.geometry.getAttribute("uvStart") as THREE.InstancedBufferAttribute;
-        uvStartBufferAttrib.setXY(instanceId,
-            (texelX + 0.5) / params.textureWidth, (texelY + 0.5) / params.textureHeight);
-        markInstanceForUpload(uvStartBufferAttrib, instanceId);
-
-        // The shader spans one cell less a texel per unit of sample size (see getUVScales).
         const uvSampleSizeBufferAttrib = this.instancedMesh.geometry.getAttribute("uvSampleSize") as THREE.InstancedBufferAttribute;
-        uvSampleSizeBufferAttrib.setXY(instanceId,
-            (texelWidth - 1) / (params.textureGridCellWidth - 1),
-            (texelHeight - 1) / (params.textureGridCellHeight - 1));
+        InstancedPartUtil.setInstanceTextureRect(uvStartBufferAttrib, uvSampleSizeBufferAttrib, instanceId,
+            this.materialParams as InstancedTexturePackMaterialParams, texelX, texelY, texelWidth, texelHeight);
+        markInstanceForUpload(uvStartBufferAttrib, instanceId);
         markInstanceForUpload(uvSampleSizeBufferAttrib, instanceId);
     }
 

@@ -4,6 +4,7 @@ import IconButton from "../input/iconButton";
 import CloseIcon from "../../svg/icons/closeIcon";
 import { MOUSE_DRAG_THRESHOLD_PX, TOUCH_DRAG_THRESHOLD_PX } from "../../../system/clientConstants";
 import { numOpenPopupsObservable } from "../../../system/clientObservables";
+import usePopupDrag from "../../util/popupDrag";
 import PopupUtil from "../../util/popupUtil";
 
 export default function Popup({ children, showCloseButton = false, closesOnBackdrop = true, title = "" }: Props)
@@ -12,6 +13,8 @@ export default function Popup({ children, showCloseButton = false, closesOnBackd
     const downOnBackdropRef = useRef(false);
     const downPosRef = useRef({ x: 0, y: 0 });
     const downIsMouseRef = useRef(false);
+    const popupRef = useRef<HTMLDivElement>(null);
+    const onPopupPointerDown = usePopupDrag(popupRef);
 
     useEffect(() => {
         numOpenPopupsObservable.change(n => n + 1);
@@ -43,7 +46,8 @@ export default function Popup({ children, showCloseButton = false, closesOnBackd
                 PopupUtil.closePopup();
         }}
     >
-        <div className="relative w-fit h-fit p-1 text-lg text-gray-200 bg-gray-600 rounded-lg yj-surface-convex">
+        <div ref={popupRef} onPointerDown={onPopupPointerDown}
+            className="relative w-fit h-fit p-1 text-lg text-gray-200 bg-gray-600 rounded-lg yj-surface-convex">
             {hasTopBar && <div className="flex flex-col">
                 <div className="flex flex-row">
                     {title.length > 0 && <Text size="sm" content={title}/>}
@@ -61,7 +65,8 @@ export default function Popup({ children, showCloseButton = false, closesOnBackd
     </div>
 }
 
-const className = "absolute inset-0 z-40 pointer-events-auto flex justify-center items-center bg-black/50";
+// Clipped, or a field of a popup dragged partway off the screen would scroll the whole UI layer as it takes focus.
+const className = "absolute inset-0 z-40 overflow-clip pointer-events-auto flex justify-center items-center bg-black/50";
 
 interface Props
 {

@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { ATMOSPHERE_AIR_PARS_GLSL, ATMOSPHERE_FOG_TINT_PARS_GLSL, ATMOSPHERE_GROUND_PARS_GLSL, ATMOSPHERE_PARS_GLSL,
     ATMOSPHERE_SMOKE_PARS_GLSL } from "./atmosphereGLSL";
+import { ROOM_CELL_PARS_GLSL } from "./roomCellGLSL";
+import RoomSolidMaterialUtil from "../solid/util/roomSolidMaterialUtil";
 import OpenAirUtil from "../util/openAirUtil";
 import ValueNoiseTextureUtil from "../util/valueNoiseTextureUtil";
 import { MAX_ROOM_X, MAX_ROOM_Y, MAX_ROOM_Z } from "../../../shared/system/sharedConstants";
@@ -29,6 +31,7 @@ const FRAGMENT_PARS_GLSL = `
     ${ATMOSPHERE_AIR_PARS_GLSL}
     ${ATMOSPHERE_SMOKE_PARS_GLSL}
     ${ATMOSPHERE_FOG_TINT_PARS_GLSL}
+    ${ROOM_CELL_PARS_GLSL}
 
     // The room's size; it starts at the origin (see VoxelQueryUtil).
     const vec3 SKY_ROOM_SIZE = vec3(${MAX_ROOM_X.toFixed(1)}, ${MAX_ROOM_Y.toFixed(1)}, ${MAX_ROOM_Z.toFixed(1)});
@@ -128,20 +131,26 @@ const FOG_PARS_GLSL = `
 // View ray: unproject the screen position, then rotate into world space with three.js's own
 // viewMatrix (uploaded at draw time, so it's never a frame stale; its transpose undoes the rotation).
 // The ray is scaled to unit view depth for the fog. Fog is computed first so fully fogged pixels skip
-// painting the expensive sky.
+// painting the expensive sky. Where all outside the room is one color, the sky shows through its openings
+// alone (see roomCellGLSL).
 const FRAGMENT_GLSL = `
     vec4 skyViewPoint = skyInverseProjection * vec4(vSkyScreenPos, -1.0, 1.0);
     vec3 skyViewRay = skyViewPoint.xyz / skyViewPoint.w;
     vec3 skyRay = (skyViewRay / -skyViewRay.z) * mat3(viewMatrix);
     vec3 skyDir = normalize(skyRay);
-    #ifdef USE_FOG
-        vec3 skyFogExitPos;
-        float skyFog = skyFogCoverage(skyRay, skyFogExitPos);
-    #else
-        float skyFog = 0.0;
-    #endif
-    if (skyFog < 1.0)
-        diffuseColor.rgb = atmosphereGround(atmosphereColor(skyColor, skyDir), skyDir);
+    float skyFog = 0.0;
+    vec3 skyFogExitPos;
+    float skyRoomLeave;
+    if (roomOutsideIsPlain && !roomIsLeftThroughOpening(cameraPosition, skyRay, skyRoomLeave))
+        diffuseColor.rgb = roomOutsideColor;
+    else
+    {
+        #ifdef USE_FOG
+            skyFog = skyFogCoverage(skyRay, skyFogExitPos);
+        #endif
+        if (skyFog < 1.0)
+            diffuseColor.rgb = atmosphereGround(atmosphereColor(skyColor, skyDir), skyDir);
+    }
 `;
 
 // Replaces the stock fog chunk (same position and color space as every surface's fog), within the
@@ -160,6 +169,7 @@ export default function installSkyShader(shader: THREE.WebGLProgramParametersWit
 {
     ValueNoiseTextureUtil.bindUniform(shader);
     OpenAirUtil.bindUniform(shader);
+    RoomSolidMaterialUtil.bindCellUniforms(shader);
 
     shader.vertexShader = VERTEX_PARS_GLSL + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace(

@@ -112,7 +112,7 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `image-map-editor.test.ts` | the image map editor's processing core: sampling, the source library, entries, the new mark, building a map |
 | `image-prep.test.ts` | the picture preparation tool: cut-outs, and a plan carried out |
 | `orbit-camera.test.ts` | the orbit camera kept out of what it frames |
-| `orbit-occlusion.test.ts` | what the orbit hides to see its target, and its cone of sight |
+| `orbit-occlusion.test.ts` | what the orbit hides to see its target, its cone of sight, and solid blocks standing in the view |
 | `line-of-sight.test.ts` | lines of sight through room geometry: doors, the storeys' floors |
 | `instanced-mesh-raycast.test.ts` | the game's own cast through an instanced mesh against three.js's |
 | `composition.test.ts` | player, door and indexed mesh composition codecs, and who may set one |

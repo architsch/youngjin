@@ -128,12 +128,13 @@ const CameraUtil =
     },
 }
 
-// Hits through a point of the view (in NDC) within a distance, nearest first, into the shared array.
+// Hits through a point of the view (in NDC) within a distance, nearest first, into the shared array: none behind solid
+// blocks that stand in the view, which are in no mesh registered here (see RoomSolidSystem).
 function castThroughView(ndc: THREE.Vector2, far: number, pitchDownAngle: number = 0): THREE.Intersection[]
 {
     raycaster.setFromCamera(ndc, GraphicsManager.getCamera());
     pitchDown(raycaster.ray.direction, pitchDownAngle);
-    raycaster.far = far;
+    raycaster.far = Math.min(far, ClientVoxelQueryUtil.getSightDistanceAlongRay(raycaster.ray));
 
     intersectionsTemp.length = 0;
     raycaster.intersectObjects(MeshFactory.getMeshes(), true, intersectionsTemp);

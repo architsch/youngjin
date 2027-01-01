@@ -5,6 +5,7 @@ import Voxel from "../../../shared/voxel/types/voxel";
 import VoxelQueryUtil from "../../../shared/voxel/util/voxelQueryUtil";
 import MeshDataUtil from "../../../shared/graphics/mesh/util/meshDataUtil";
 import VoxelQuadInstanceUtil from "./voxelQuadInstanceUtil";
+import RoomExposureUtil from "./roomExposureUtil";
 import Vec3 from "../../../shared/math/types/vec3";
 import ObjectTransform from "../../../shared/object/types/objectTransform";
 import { roofShownObservable } from "../../system/clientObservables";
@@ -36,6 +37,7 @@ const SEGMENT_END_CLEARANCE = 0.01;
 const roomBoxTemp = new THREE.Box3();
 const segmentStartTemp = new THREE.Vector3();
 const segmentEndTemp = new THREE.Vector3();
+const entryPointTemp = new THREE.Vector3();
 
 const ClientVoxelQueryUtil =
 {
@@ -54,8 +56,9 @@ const ClientVoxelQueryUtil =
     // Whether drawn room geometry lies between two points. Walks blocks along the segment (raycasting
     // the voxel mesh would test every instance). A block an end of the segment lies inside is excluded
     // (a camera inside a wall isn't blinded; the target's own block doesn't hide it). A block stops the
-    // segment only if the face it enters through is drawn, so the rock around the room — solid but with
-    // nothing drawn on the outside — lets the segment through, just as it lets the eye through.
+    // segment only if something is drawn where it enters, so the rock around the room — solid but, unless
+    // it stands in the view (see RoomExposureUtil), with nothing drawn on the outside — lets the segment
+    // through, just as it lets the eye through.
     lineSegmentIsBlockedByDrawnVoxelBlock(from: THREE.Vector3, to: THREE.Vector3): boolean
     {
         const room = App.getCurrentRoom();
@@ -63,11 +66,12 @@ const ClientVoxelQueryUtil =
             return false;
         const voxels = room.voxelGrid.voxels;
         return walkBlocks(from, to, (row, col, collisionLayer, entryAxis, entryOrientation) =>
-            voxelBlockFaceIsDrawn(voxels, row, col, collisionLayer, entryAxis, entryOrientation));
+            voxelBlockFaceIsDrawn(voxels, row, col, collisionLayer, entryAxis, entryOrientation)
+            || solidIsDrawn(voxels, row, col, collisionLayer, entryAxis, entryOrientation));
     },
 
-    // How many walls stand between two points, up to max: the blocks the segment enters through a drawn face, as
-    // lineSegmentIsBlockedByDrawnVoxelBlock judges one. A wall however thick is entered once.
+    // How many walls stand between two points, up to max: the blocks that would stop the segment, as
+    // lineSegmentIsBlockedByDrawnVoxelBlock judges them. A wall however thick is entered once.
     countDrawnVoxelBlocksBetween(from: THREE.Vector3, to: THREE.Vector3, max: number): number
     {
         const room = App.getCurrentRoom();
@@ -76,41 +80,28 @@ const ClientVoxelQueryUtil =
         const voxels = room.voxelGrid.voxels;
         let count = 0;
         walkBlocks(from, to, (row, col, collisionLayer, entryAxis, entryOrientation) => {
-            if (voxelBlockFaceIsDrawn(voxels, row, col, collisionLayer, entryAxis, entryOrientation))
+            if (voxelBlockFaceIsDrawn(voxels, row, col, collisionLayer, entryAxis, entryOrientation)
+                || solidIsDrawn(voxels, row, col, collisionLayer, entryAxis, entryOrientation))
+            {
                 ++count;
+            }
             return count >= max;
         });
         return count;
     },
 
-    // The first drawn face the ray meets, as lineSegmentIsBlockedByDrawnVoxelBlock judges one: where it
-    // is met, and the axis direction the face looks along. Objects are not considered.
+    // The first of the room's drawn faces the ray meets with nothing solid before it, as
+    // lineSegmentIsBlockedByDrawnVoxelBlock judges both: where it is met, and the axis direction the face
+    // looks along. Objects are not considered.
     getFirstDrawnFaceAlongRay(ray: THREE.Ray): {point: Vec3, normal: Vec3} | undefined
     {
-        const room = App.getCurrentRoom();
-        if (room == undefined)
-            return undefined;
-        const voxels = room.voxelGrid.voxels;
-
-        // Only the stretch through the room can meet a face, and the walk is bounded by the room's size.
-        // The box reaches past the room so that a walk from outside enters every block through a face, and
-        // one leaving through the floor crosses it before it ends.
-        roomBoxTemp.min.set(-ROOM_BOX_MARGIN, -ROOM_BOX_MARGIN, -ROOM_BOX_MARGIN);
-        roomBoxTemp.max.set(MAX_ROOM_X + ROOM_BOX_MARGIN, MAX_ROOM_Y + ROOM_BOX_MARGIN,
-            MAX_ROOM_Z + ROOM_BOX_MARGIN);
-        const span = getRaySpanInBox(ray, roomBoxTemp);
-        if (span == undefined)
-            return undefined;
-        ray.at(span.enter, segmentStartTemp);
-        ray.at(span.exit, segmentEndTemp);
-
         let hit: {point: Vec3, normal: Vec3} | undefined = undefined;
-        walkBlocks(segmentStartTemp, segmentEndTemp, (row, col, collisionLayer, entryAxis,
-            entryOrientation, along) =>
+        walkRoomAlongRay(ray, (voxels, row, col, collisionLayer, entryAxis, entryOrientation, point) =>
         {
+            if (solidIsDrawn(voxels, row, col, collisionLayer, entryAxis, entryOrientation))
+                return true;
             if (!voxelBlockFaceIsDrawn(voxels, row, col, collisionLayer, entryAxis, entryOrientation))
                 return false;
-            const point = segmentStartTemp.clone().lerp(segmentEndTemp, along);
             const normal: Vec3 = {x: 0, y: 0, z: 0};
             normal[entryAxis] = (entryOrientation == "+") ? 1 : -1;
             hit = {point: {x: point.x, y: point.y, z: point.z}, normal};
@@ -118,6 +109,50 @@ const ClientVoxelQueryUtil =
         });
         return hit;
     },
+
+    // How far along a ray one sees before solid blocks that stand in the view (see RoomExposureUtil) hide the
+    // rest: Infinity where none do.
+    getSightDistanceAlongRay(ray: THREE.Ray): number
+    {
+        let distance = Infinity;
+        if (RoomExposureUtil.solidStandsInView())
+        {
+            walkRoomAlongRay(ray, (voxels, row, col, collisionLayer, entryAxis, entryOrientation, point) =>
+            {
+                if (!solidIsDrawn(voxels, row, col, collisionLayer, entryAxis, entryOrientation))
+                    return false;
+                // (A hair short of it, since what covers the room's roof lies on that.)
+                distance = ray.origin.distanceTo(point) - SEGMENT_END_CLEARANCE;
+                return true;
+            });
+        }
+        return distance;
+    },
+}
+
+// Walks the blocks a ray passes through (see walkBlocks), handing visit the place each is entered at.
+function walkRoomAlongRay(ray: THREE.Ray, visit: (voxels: Voxel[], row: number, col: number, collisionLayer: number,
+    entryAxis: "x" | "y" | "z", entryOrientation: "-" | "+", point: THREE.Vector3) => boolean): void
+{
+    const room = App.getCurrentRoom();
+    if (room == undefined)
+        return;
+    const voxels = room.voxelGrid.voxels;
+
+    // Only the stretch through the room can meet a face, and the walk is bounded by the room's size.
+    // The box reaches past the room so that a walk from outside enters every block through a face, and
+    // one leaving through the floor crosses it before it ends.
+    roomBoxTemp.min.set(-ROOM_BOX_MARGIN, -ROOM_BOX_MARGIN, -ROOM_BOX_MARGIN);
+    roomBoxTemp.max.set(MAX_ROOM_X + ROOM_BOX_MARGIN, MAX_ROOM_Y + ROOM_BOX_MARGIN,
+        MAX_ROOM_Z + ROOM_BOX_MARGIN);
+    const span = getRaySpanInBox(ray, roomBoxTemp);
+    if (span == undefined)
+        return;
+    ray.at(span.enter, segmentStartTemp);
+    ray.at(span.exit, segmentEndTemp);
+    walkBlocks(segmentStartTemp, segmentEndTemp, (row, col, collisionLayer, entryAxis, entryOrientation, along) =>
+        visit(voxels, row, col, collisionLayer, entryAxis, entryOrientation,
+            entryPointTemp.lerpVectors(segmentStartTemp, segmentEndTemp, along)));
 }
 
 // Walks the blocks a segment passes through after from's own, handing visit each one with the face it is
@@ -261,6 +296,41 @@ function voxelBlockFaceIsDrawn(voxels: Voxel[], row: number, col: number, collis
         return false; // Nothing drawn on that side, so nothing there to stop the line.
 
     return !quadIsTakenOutOfSight(quadIndex);
+}
+
+// Whether solid blocks that stand in the view (see RoomExposureUtil) are drawn where a line enters a cell, over what
+// voxelBlockFaceIsDrawn tells of: RoomSolidSystem's side of it, which the two keep alike.
+function solidIsDrawn(voxels: Voxel[], row: number, col: number, collisionLayer: number,
+    facingAxis: "x" | "y" | "z", orientation: "-" | "+"): boolean
+{
+    if (!RoomExposureUtil.solidStandsInView() || !cellIsInView(row, col, collisionLayer)
+        || RoomExposureUtil.cellIsCarved(row, col, collisionLayer))
+    {
+        return false;
+    }
+    const holdsBlock = VoxelQueryUtil.isVoxelBlockPresentAt(voxels, row, col, collisionLayer);
+    const step = (orientation == "+") ? 1 : -1;
+    const rowBefore = row + ((facingAxis == "z") ? step : 0);
+    const colBefore = col + ((facingAxis == "x") ? step : 0);
+    const layerBefore = collisionLayer + ((facingAxis == "y") ? step : 0);
+    if (cellIsInView(rowBefore, colBefore, layerBefore))
+    {
+        // Inside the room, only round what is carved out of the blocks.
+        return holdsBlock && RoomExposureUtil.cellIsCarved(rowBefore, colBefore, layerBefore)
+            && VoxelQueryUtil.isVoxelBlockPresentAt(voxels, rowBefore, colBefore, layerBefore);
+    }
+    if (RoomExposureUtil.outsideIsPlain() && !RoomExposureUtil.cellIsNear(row, col, collisionLayer))
+        return true;
+    // (A roof that shows is the room's own.)
+    const isRoof = facingAxis == "y" && orientation == "+" && collisionLayer == COLLISION_LAYER_MAX;
+    const isUnderside = facingAxis == "y" && orientation == "-";
+    return isUnderside || (holdsBlock && !isRoof);
+}
+
+function cellIsInView(row: number, col: number, collisionLayer: number): boolean
+{
+    return VoxelQueryUtil.isVoxelBlockWithinBound(row, col, collisionLayer)
+        && collisionLayer <= RoomExposureUtil.getHighestLayerInView();
 }
 
 // Quads not on show hold no instance (see VoxelQuadInstanceUtil), so they aren't "taken out of sight".

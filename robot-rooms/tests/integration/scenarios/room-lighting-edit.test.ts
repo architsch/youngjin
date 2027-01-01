@@ -24,6 +24,10 @@ vi.mock("../../../src/client/graphics/graphicsManager", () => ({
     },
 }));
 
+vi.mock("../../../src/client/graphics/solid/roomSolidSystem", () => ({
+    default: { setRoomPrefs: () => {} },
+}));
+
 vi.mock("../../../src/client/networking/client/roomAPIClient", () => ({
     default: {
         changeRoomPrefs: async (prefs: string) => {

@@ -60,6 +60,12 @@ export default interface RoomPrefs
     windDirectionStep: number;
     windTurbulenceStep: number;
 
+    // How the room is seen while it is edited: which of its open areas (see OpenAreaExposureEnumMap), what is outside it
+    // (see RoomOutsideEnumMap), and the color of an outside that is one ("Atmosphere" palette).
+    openAreaExposure: number;
+    outside: number;
+    outsideColorIndex: number;
+
     // Hubs only: where this one stands in the order the balancer fills hubs, smallest first (see
     // RoomPickerUtil). Other room types carry it and never have it read.
     initialJoinPriority: number;

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import LightBlockMapMaterialUtil from "../../light/util/lightBlockMapMaterialUtil";
+import RoomSolidMaterialUtil from "../../solid/util/roomSolidMaterialUtil";
 import AtmosphereMaterialUtil from "../../util/atmosphereMaterialUtil";
 import { MAX_PRECIPITATION_STREAMS } from "../../shaders/precipitationShader";
 
@@ -33,6 +34,7 @@ const PrecipitationMaterialUtil =
         // What falls reads the lamp field in the vertex stage, where fog thins it as well.
         LightBlockMapMaterialUtil.bindColorUniform(shader);
         AtmosphereMaterialUtil.bindAirUniform(shader);
+        RoomSolidMaterialUtil.bindCellUniforms(shader);
     },
 }
 

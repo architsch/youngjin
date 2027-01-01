@@ -1,6 +1,7 @@
 import App from "../../../app";
 import GraphicsManager from "../../graphicsManager";
 import PrecipitationSystem from "../../precipitation/precipitationSystem";
+import RoomSolidSystem from "../../solid/roomSolidSystem";
 import WeatherSoundSystem from "../../../audio/weatherSoundSystem";
 import RoomAPIClient from "../../../networking/client/roomAPIClient";
 import RoomPrefs from "../../../../shared/room/types/roomPrefs";
@@ -64,6 +65,7 @@ function applyToScene(prefs: string)
     const decodedPrefs = RoomPrefsUtil.decode(prefs);
     GraphicsManager.setRoomLightingPrefs(decodedPrefs);
     PrecipitationSystem.setRoomPrefs(decodedPrefs);
+    RoomSolidSystem.setRoomPrefs(decodedPrefs);
     WeatherSoundSystem.setRoomPrefs(decodedPrefs);
 }
 

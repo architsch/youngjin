@@ -4,7 +4,9 @@ import fc from "fast-check";
 import RoomPrefsUtil, { MAX_ROOM_INITIAL_JOIN_PRIORITY, MAX_ROOM_PREFS_STEP }
     from "../../../src/shared/room/util/roomPrefsUtil";
 import RoomPrefs from "../../../src/shared/room/types/roomPrefs";
+import { OpenAreaExposureEnumMap } from "../../../src/shared/room/types/openAreaExposure";
 import { PrecipitationTypeEnumMap } from "../../../src/shared/room/types/precipitationType";
+import { RoomOutsideEnumMap } from "../../../src/shared/room/types/roomOutside";
 import ColorUtil from "../../../src/shared/math/util/colorUtil";
 import StringUtil from "../../../src/shared/math/util/stringUtil";
 import { ColorPaletteMap } from "../../../src/shared/math/maps/colorPaletteMap";
@@ -17,7 +19,7 @@ import RoomPrefsVersionMigration, { CLOUD_COLOR_CHAR_INDEX as CLOUD_CHAR, FOG_CO
 import { ATMOSPHERE_COLOR_PALETTE_NAME, LIGHT_COLOR_PALETTE_NAME } from "../../../src/shared/system/sharedConstants";
 
 // Every encodable character, so decoding is exercised over its whole domain.
-const prefsStrings = fc.array(fc.integer({min: 33, max: 126}), {maxLength: 34})
+const prefsStrings = fc.array(fc.integer({min: 33, max: 126}), {maxLength: 37})
     .map(codes => codes.map(code => String.fromCharCode(code)).join(""));
 
 // Any string: a stored value is whatever the document holds, not what this version wrote.
@@ -68,6 +70,10 @@ function arbitraryPrefs(): fc.Arbitrary<RoomPrefs>
         windSpeedStep: steps,
         windDirectionStep: steps,
         windTurbulenceStep: steps,
+        openAreaExposure: fc.constantFrom(...Object.values(OpenAreaExposureEnumMap)),
+        outside: fc.constantFrom(...Object.values(RoomOutsideEnumMap)),
+        outsideColorIndex: fc.integer({min: 0,
+            max: ColorUtil.getPaletteSize(ATMOSPHERE_COLOR_PALETTE_NAME) - 1}),
         initialJoinPriority: fc.integer({min: 0, max: MAX_ROOM_INITIAL_JOIN_PRIORITY}),
     });
 }
@@ -249,5 +255,19 @@ describe("a room's wind", () => {
         // One stored before a room could have rain or snow holds no wind, and is left as it is.
         const stored = RoomPrefsUtil.encode(defaultPrefs).substring(0, PRE_PRECIPITATION_PREFS_LENGTH);
         expect(RoomPrefsVersionMigration.stillWindWhereNothingFalls(stored)).toBe(stored);
+    });
+});
+
+// String length before a room could say how it is seen while it is edited (through its wind).
+const PRE_EXPOSURE_PREFS_LENGTH = 33;
+
+describe("how a room is seen while it is edited", () => {
+    it("shows all its open areas under the sky in a room stored before that could be set", () => {
+        // Every room predates the setting: read any other way, each would turn into a cave in the dark.
+        const stored = RoomPrefsUtil.encode({...defaultPrefs, openAreaExposure: OpenAreaExposureEnumMap.Near,
+            outside: RoomOutsideEnumMap.Color}).substring(0, PRE_EXPOSURE_PREFS_LENGTH);
+        const {openAreaExposure, outside} = RoomPrefsUtil.decode(stored);
+        expect({openAreaExposure, outside}).toEqual(
+            {openAreaExposure: OpenAreaExposureEnumMap.All, outside: RoomOutsideEnumMap.Sky});
     });
 });

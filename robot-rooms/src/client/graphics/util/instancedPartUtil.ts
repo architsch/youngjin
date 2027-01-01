@@ -3,6 +3,7 @@ import EmissiveGlyph from "../../../shared/graphics/mesh/composition/types/emiss
 import Vec3 from "../../../shared/math/types/vec3";
 import DirUtil from "../../../shared/math/util/dirUtil";
 import Geometry3DUtil from "../../../shared/math/util/geometry3DUtil";
+import InstancedTexturePackMaterialParams from "../../../shared/graphics/material/types/instancedTexturePackMaterialParams";
 import { DIR_VEC_BY_CODE } from "../../../shared/system/sharedConstants";
 import { EMISSIVE_ANIMATION_BLINK, EMISSIVE_ANIMATION_DROOP, EMISSIVE_ANIMATION_FLICKER, EMISSIVE_ANIMATION_STEP,
     EMISSIVE_FLAG_DIMS, EMISSIVE_FLAG_GLARE_OUTLINE, EMISSIVE_KIND_BATTERY, EMISSIVE_KIND_FACE }
@@ -44,6 +45,19 @@ const InstancedPartUtil =
 
         return out.compose(positionTemp.set(offsetX, offsetY, offsetZ), quaternionTemp,
             scaleTemp.set(xScale, yScale, zScale)).premultiply(parent.matrixWorld);
+    },
+
+    // "InstancedTexturePack" inputs: the rect of texels the instance shows (e.g. a cell, a region of cells, or part of
+    // one), from the centre of its first texel to the centre of its last, so filtering never reads past it. In texels
+    // from the texture's bottom-left.
+    setInstanceTextureRect: (uvStartAttrib: THREE.BufferAttribute, uvSampleSizeAttrib: THREE.BufferAttribute,
+        instanceId: number, params: InstancedTexturePackMaterialParams,
+        texelX: number, texelY: number, texelWidth: number, texelHeight: number): void =>
+    {
+        uvStartAttrib.setXY(instanceId, (texelX + 0.5) / params.textureWidth, (texelY + 0.5) / params.textureHeight);
+        // The shader spans one cell less a texel per unit of sample size (see getUVScales).
+        uvSampleSizeAttrib.setXY(instanceId, (texelWidth - 1) / (params.textureGridCellWidth - 1),
+            (texelHeight - 1) / (params.textureGridCellHeight - 1));
     },
 
     // Colors are sRGB [0,255]; converted to the working color space, as three.js does for material colors.

@@ -1,7 +1,9 @@
 import Room from "../../../shared/room/types/room";
 import RoomPrefs from "../../../shared/room/types/roomPrefs";
 import RoomPrefsUtil, { MAX_ROOM_PREFS_STEP } from "../../../shared/room/util/roomPrefsUtil";
+import { OpenAreaExposureEnumMap } from "../../../shared/room/types/openAreaExposure";
 import { PrecipitationTypeEnumMap } from "../../../shared/room/types/precipitationType";
+import { RoomOutsideEnumMap } from "../../../shared/room/types/roomOutside";
 import ColorUtil from "../../../shared/math/util/colorUtil";
 import { ATMOSPHERE_COLOR_PALETTE_NAME, LIGHT_COLOR_PALETTE_NAME } from "../../../shared/system/sharedConstants";
 import AgentUserContext from "../types/agentUserContext";
@@ -61,9 +63,12 @@ const SETTINGS: {[group: string]: {[setting: string]: Setting}} = {
         wind_direction: {pref: "windDirectionStep"},
         turbulence: {pref: "windTurbulenceStep"},
     },
+    edit_view: {
+        open_areas: {pref: "openAreaExposure", kinds: OpenAreaExposureEnumMap},
+        outside: {pref: "outside", kinds: RoomOutsideEnumMap},
+        outside_color: {pref: "outsideColorIndex", palette: ATMOSPHERE_COLOR_PALETTE_NAME},
+    },
 };
-// What of rain_snow is the room's wind, which blows whether or not anything falls.
-const WIND_SETTINGS = ["wind_speed", "wind_direction", "turbulence"];
 
 // How a room looks, as its owner sets it in the browser's customize-room panel, by the same names.
 const AgentRoomSettingsUtil =
@@ -81,12 +86,17 @@ function describe(room: Room): AgentRoomSettings
 {
     const prefs = RoomPrefsUtil.decode(room.prefs);
     const settings: AgentRoomSettings = {texture_pack: room.texturePackPath};
-    // With nothing falling, the panel leaves out how it would fall, and so does this: the wind is all that is left.
-    const falls = prefs.precipitationType != PrecipitationTypeEnumMap.None;
+    // The panel leaves out how anything would fall while nothing does, and what color an outside that is the sky would
+    // be, and so does this.
+    const leftOut: Setting[] = [];
+    if (prefs.precipitationType == PrecipitationTypeEnumMap.None)
+        leftOut.push(SETTINGS.rain_snow.color, SETTINGS.rain_snow.size, SETTINGS.rain_snow.density, SETTINGS.rain_snow.fall_speed);
+    if (prefs.outside == RoomOutsideEnumMap.Sky)
+        leftOut.push(SETTINGS.edit_view.outside_color);
     for (const [group, groupSettings] of Object.entries(SETTINGS))
     {
         settings[group] = Object.fromEntries(Object.entries(groupSettings)
-            .filter(([name]) => falls || groupSettings != SETTINGS.rain_snow || name == "type" || WIND_SETTINGS.includes(name))
+            .filter(([, setting]) => !leftOut.includes(setting))
             .map(([name, setting]) => [name, tell(setting, prefs[setting.pref])]));
     }
     return settings;

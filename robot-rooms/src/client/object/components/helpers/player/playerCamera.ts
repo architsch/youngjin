@@ -12,6 +12,7 @@ import PlayerPointerInput from "./playerPointerInput";
 import FreeCameraPose from "./freeCameraPose";
 import SkyLightUtil from "../../../../graphics/light/util/skyLightUtil";
 import RoofViewUtil from "../../../../voxel/util/roofViewUtil";
+import RoomExposureUtil from "../../../../voxel/util/roomExposureUtil";
 import Vec3 from "../../../../../shared/math/types/vec3";
 
 const viewReferenceTemp = new THREE.Vector3();
@@ -24,6 +25,10 @@ const eulerTemp = new THREE.Euler();
 // GraphicsManager.setViewReferenceOffset). Past it, an orbit lights and fogs the room the way it
 // looks from beside its subject, rather than from wherever the camera was pulled back to.
 const maxViewReferenceDistance = 8;
+
+// How near the player's eyes a camera coming back to them from an orbit has to be for the room to be shown as in first
+// person again (see RoomExposureUtil).
+const orbitLeftDistance = 1;
 
 // Stiffness of the spring the first-person camera trails the physics' moves on (see updateTrail). Never capped:
 // a wind lifting or throwing the player fast leaves it further behind, since any limit would jolt the camera into
@@ -101,6 +106,7 @@ export default class PlayerCamera
         this.occlusionHider.revealAll();
 
         RoofViewUtil.reset();
+        RoomExposureUtil.setOrbitViewOn(false);
 
         // Reset light and fog placement when no one is looking through the camera.
         this.viewReferenceOffset = 0;
@@ -205,6 +211,9 @@ export default class PlayerCamera
         this.camera!.quaternion.slerp(this.quaternionInterpTarget, t);
         if (mode.type === "orbit")
             this.keepOrbitWorldPose(player.obj);
+        RoomExposureUtil.setOrbitViewOn(mode.type === "orbit" || (mode.type === "firstPerson"
+            && RoomExposureUtil.isOrbitViewOn()
+            && this.camera!.position.distanceTo(this.positionInterpTarget) > orbitLeftDistance));
 
         this.updateTrail(deltaTime, imposedDisplacement, mode.type === "firstPerson");
         player.obj.getWorldQuaternion(quaternionTemp).invert();

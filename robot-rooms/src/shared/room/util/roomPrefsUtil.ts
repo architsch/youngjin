@@ -1,6 +1,8 @@
 import RoomPrefs from "../types/roomPrefs";
 import { PrecipitationType, PrecipitationTypeEnumMap } from "../types/precipitationType";
 import { PrecipitationScale } from "../types/precipitationScale";
+import { OpenAreaExposureEnumMap } from "../types/openAreaExposure";
+import { RoomOutsideEnumMap } from "../types/roomOutside";
 import StringUtil from "../../math/util/stringUtil";
 import NumUtil from "../../math/util/numUtil";
 import ColorUtil from "../../math/util/colorUtil";
@@ -54,6 +56,8 @@ export const MIN_GROUND_SOFTNESS = 0.006;
 export const MAX_GROUND_SOFTNESS = 0.30;
 
 const MAX_PRECIPITATION_TYPE = Math.max(...Object.values(PrecipitationTypeEnumMap));
+const MAX_OPEN_AREA_EXPOSURE = Math.max(...Object.values(OpenAreaExposureEnumMap));
+const MAX_OUTSIDE = Math.max(...Object.values(RoomOutsideEnumMap));
 
 // Rain and snow share their settings' steps, each read on a scale of its own, so that the same steps are an
 // ordinary rain or an ordinary snow.
@@ -122,6 +126,10 @@ const DEFAULT_WIND_DIRECTION_STEP = 12;
 const DEFAULT_WIND_TURBULENCE_STEP = 30;
 // The light wind that rain or snow brings with it where the air was still (see choosePrecipitationType).
 export const LIGHT_WIND_SPEED_STEP = 20;
+// A room is seen whole under its own sky while it is edited, until it is made a place to be dug out and discovered.
+const DEFAULT_OPEN_AREA_EXPOSURE = OpenAreaExposureEnumMap.All;
+const DEFAULT_OUTSIDE = RoomOutsideEnumMap.Sky;
+const DEFAULT_OUTSIDE_COLOR_INDEX = 0; // black
 // Mid-range, so a hub can be promoted as well as demoted relative to the ones generation opens.
 const DEFAULT_INITIAL_JOIN_PRIORITY = 5;
 
@@ -169,6 +177,9 @@ const PRECIPITATION_FALL_SPEED_CHAR_INDEX = 29;
 const WIND_SPEED_CHAR_INDEX = 30;
 const WIND_DIRECTION_CHAR_INDEX = 31;
 const WIND_TURBULENCE_CHAR_INDEX = 32;
+const OPEN_AREA_EXPOSURE_CHAR_INDEX = 33;
+const OUTSIDE_CHAR_INDEX = 34;
+const OUTSIDE_COLOR_CHAR_INDEX = 35;
 
 // Encodes and decodes RoomPrefs. Decoding is total and establishes all invariants (indices in palettes,
 // steps in range, a valid fog span); the server stores only canonicalized strings.
@@ -236,6 +247,12 @@ const RoomPrefsUtil =
             windSpeedStep: readStep(prefs, WIND_SPEED_CHAR_INDEX, DEFAULT_WIND_SPEED_STEP),
             windDirectionStep: readStep(prefs, WIND_DIRECTION_CHAR_INDEX, DEFAULT_WIND_DIRECTION_STEP),
             windTurbulenceStep: readStep(prefs, WIND_TURBULENCE_CHAR_INDEX, DEFAULT_WIND_TURBULENCE_STEP),
+            openAreaExposure: NumUtil.clampInRange(
+                readStep(prefs, OPEN_AREA_EXPOSURE_CHAR_INDEX, DEFAULT_OPEN_AREA_EXPOSURE),
+                0, MAX_OPEN_AREA_EXPOSURE),
+            outside: NumUtil.clampInRange(readStep(prefs, OUTSIDE_CHAR_INDEX, DEFAULT_OUTSIDE), 0, MAX_OUTSIDE),
+            outsideColorIndex: readPaletteIndex(prefs, OUTSIDE_COLOR_CHAR_INDEX,
+                ATMOSPHERE_COLOR_PALETTE_NAME, DEFAULT_OUTSIDE_COLOR_INDEX),
             initialJoinPriority: NumUtil.clampInRange(
                 readStep(prefs, INITIAL_JOIN_PRIORITY_CHAR_INDEX, DEFAULT_INITIAL_JOIN_PRIORITY),
                 0, MAX_ROOM_INITIAL_JOIN_PRIORITY),
@@ -285,6 +302,12 @@ const RoomPrefsUtil =
         chars[WIND_SPEED_CHAR_INDEX] = writeStep(prefs.windSpeedStep);
         chars[WIND_DIRECTION_CHAR_INDEX] = writeStep(prefs.windDirectionStep);
         chars[WIND_TURBULENCE_CHAR_INDEX] = writeStep(prefs.windTurbulenceStep);
+        chars[OPEN_AREA_EXPOSURE_CHAR_INDEX] = StringUtil.convertRawNumberToVisibleASCII(
+            clampToWholeStep(prefs.openAreaExposure, MAX_OPEN_AREA_EXPOSURE));
+        chars[OUTSIDE_CHAR_INDEX] = StringUtil.convertRawNumberToVisibleASCII(
+            clampToWholeStep(prefs.outside, MAX_OUTSIDE));
+        chars[OUTSIDE_COLOR_CHAR_INDEX] = writePaletteIndex(prefs.outsideColorIndex,
+            ATMOSPHERE_COLOR_PALETTE_NAME);
         return chars.join("");
     },
     // The settings of a room that has stored none, written out. What a new room starts with is RoomGenerationUtil's to say.

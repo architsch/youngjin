@@ -152,8 +152,9 @@ const MeshFactory =
         loadedPoints[id] = points;
         return points;
     },
-    // The two below make a mesh for a scene other than the game's (see RoomPreviewUtil). It is never registered, so
-    // nothing reuses or raycasts it, and its geometry is its own: its caller places it and disposes of that.
+    // The two below make a mesh for its caller alone, as for a scene other than the game's (see RoomPreviewUtil). It is
+    // never registered, so nothing reuses or raycasts it, and its geometry is its own: its caller places it and disposes
+    // of that.
 
     // An instanced mesh set up as a registered one is (see loadInstancedMesh), every instance its caller's to fill in.
     createDetachedInstancedMesh: async (geometryId: string, materialParams: MaterialParams,

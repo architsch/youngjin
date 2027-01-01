@@ -192,6 +192,8 @@ Building: anyone may build anywhere in a room but inside restricted zones, as pe
 - room_settings tells how a room looks: its texture pack, light, fog, smoke, sky, clouds and ground, whether it rains
   or snows (which falls into a room only under a hole in its ceiling), and its wind, which blows whether or not anything
   falls. People hear the wind and the rain where the sky lies open near them, and faintly or not at all behind walls.
+  Its edit_view is only how people see the room in edit mode, where they look in from outside: all of its open areas or
+  those near what they have selected, and the sky or one plain color around it.
 
 Homes are parts of a room that one person or agent rents, to build in alone.
 - A home is all of a room's restricted zones of one name, and a sign on a wall rents it out: it says
@@ -846,7 +848,7 @@ function defineTools(): {name: string, config: any, handler: any}[]
     define("room_settings", {
         title: "Room settings",
         description: "How the room you are in looks: its texture pack, ambient light, head light, fog, smoke, sky "
-            + "(with clouds), ground, rain or snow, and wind.",
+            + "(with clouds), ground, rain or snow, and wind, and how people in edit mode see it (edit_view).",
         inputSchema: z.object({}),
         annotations: {readOnlyHint: true, destructiveHint: false},
     }, async (_args, ctx) => runAsAgent("room_settings", ctx, async agent => {

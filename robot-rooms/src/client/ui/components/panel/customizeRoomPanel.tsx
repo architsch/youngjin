@@ -11,6 +11,7 @@ import FogPanel from "./fogPanel";
 import SkyPanel from "./skyPanel";
 import GroundPanel from "./groundPanel";
 import WeatherPanel from "./weatherPanel";
+import EditViewPanel from "./editViewPanel";
 import InitialJoinPriorityPanel from "./initialJoinPriorityPanel";
 import RoomDescPanel from "./roomDescPanel";
 import RoomFilePanel from "./roomFilePanel";
@@ -22,6 +23,7 @@ import FogSection, { FOG_BUTTON_ID } from "./section/fogSection";
 import SkySection, { SKY_BUTTON_ID } from "./section/skySection";
 import GroundSection, { GROUND_BUTTON_ID } from "./section/groundSection";
 import WeatherSection, { WEATHER_BUTTON_ID } from "./section/weatherSection";
+import EditViewSection, { EDIT_VIEW_BUTTON_ID } from "./section/editViewSection";
 import InitialJoinPrioritySection, { INITIAL_JOIN_PRIORITY_BUTTON_ID } from "./section/initialJoinPrioritySection";
 import RoomDescSection, { ROOM_DESC_BUTTON_ID } from "./section/roomDescSection";
 import RoomFileSection, { ROOM_FILE_BUTTON_ID } from "./section/roomFileSection";
@@ -90,6 +92,9 @@ export default function CustomizeRoomPanel({ onClose }: Props)
             <div className={DIVIDER_CLASS_NAMES}/>
             <WeatherSection open={openButtonId == WEATHER_BUTTON_ID}
                 onToggle={() => toggleSubPanel(WEATHER_BUTTON_ID)}/>
+            <div className={DIVIDER_CLASS_NAMES}/>
+            <EditViewSection open={openButtonId == EDIT_VIEW_BUTTON_ID}
+                onToggle={() => toggleSubPanel(EDIT_VIEW_BUTTON_ID)}/>
         </ScrollPanel>
         {/* Outside the row, so dragging a sub-panel doesn't also scroll the row (see ScrollPanel). */}
         {isAdmin && openButtonId == ROOM_FILE_BUTTON_ID &&
@@ -110,6 +115,8 @@ export default function CustomizeRoomPanel({ onClose }: Props)
             <GroundPanel anchorElementId={GROUND_BUTTON_ID} onClose={closeSubPanel}/>}
         {openButtonId == WEATHER_BUTTON_ID &&
             <WeatherPanel anchorElementId={WEATHER_BUTTON_ID} onClose={closeSubPanel}/>}
+        {openButtonId == EDIT_VIEW_BUTTON_ID &&
+            <EditViewPanel anchorElementId={EDIT_VIEW_BUTTON_ID} onClose={closeSubPanel}/>}
         {isHub && openButtonId == INITIAL_JOIN_PRIORITY_BUTTON_ID &&
             <InitialJoinPriorityPanel anchorElementId={INITIAL_JOIN_PRIORITY_BUTTON_ID} onClose={closeSubPanel}/>}
         {isDescribable && openButtonId == ROOM_DESC_BUTTON_ID &&
