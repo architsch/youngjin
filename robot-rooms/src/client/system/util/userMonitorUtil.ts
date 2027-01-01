@@ -16,11 +16,15 @@ const UserMonitorUtil =
 {
     onUserMonitorSignalReceived: ({entries}: UserMonitorSignal): void =>
     {
-        const before = userMonitorObservable.peek().thisRoom;
+        const {thisRoom: before, recentVisitors: listedBefore} = userMonitorObservable.peek();
         const own = findOwn(entries);
         const isHere = (entry: UserMonitorEntry) =>
             entry === own || (entry.roomID == own?.roomID && UserMonitorUtil.isShared(entry.roomID));
-        const recentVisitors = [...entries].sort((a, b) => b.enteredAt - a.enteredAt);
+        // Whoever the server tells of no longer stays listed, as gone, while the page is open.
+        const toldIDs = new Set(entries.map(({userID}) => userID));
+        const untold = listedBefore.filter(({userID}) => !toldIDs.has(userID))
+            .map(entry => ({...entry, present: false, roomID: "", roomDesc: ""}));
+        const recentVisitors = [...entries, ...untold].sort((a, b) => b.enteredAt - a.enteredAt);
         const present = recentVisitors.filter(entry => entry.present);
         const thisRoom = present.filter(isHere);
         userMonitorObservable.set({thisRoom, otherRooms: present.filter(entry => !isHere(entry)), recentVisitors});

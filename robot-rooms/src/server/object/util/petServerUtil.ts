@@ -44,6 +44,7 @@ import ActivityLogUtil from "../../agent/util/activityLogUtil";
 import ChatMemoryUtil from "../../agent/util/chatMemoryUtil";
 import DBInventoryUtil from "../../db/util/dbInventoryUtil";
 import DBPetUtil from "../../db/util/dbPetUtil";
+import DBUserUtil from "../../db/util/dbUserUtil";
 import DBUserWriteQueueUtil from "../../db/util/dbUserWriteQueueUtil";
 import ServerInventoryManager from "../../inventory/serverInventoryManager";
 import ServerRoomManager from "../../room/serverRoomManager";
@@ -160,6 +161,26 @@ const PetServerUtil =
         ServerInventoryManager.addItem(ctx, DOLLAR, price, false);
         keep(room, ctx.user.id, records.filter(owned => owned != record), price);
         ActivityLogUtil.notePet(ctx, "sold", toNoted(ctx, room, pet));
+        // It can't come back, as one that died may from its scrap.
+        void ChatMemoryUtil.forget(ctx.user.id, ChatMemoryUtil.getPetKey(ctx.user.id, pet.objectId), Date.now());
+    },
+    // After an object was taken away, or made way for another: without its scrap a dead pet can't come back, and forgets its
+    // owner. Not where they have it back already (scrap can be left over, as after a crash), nor where a room file is
+    // loaded over the room, since another may bring the scrap back.
+    onObjectRemoved: async (removed: AddObjectSignal): Promise<void> =>
+    {
+        const petId = (removed.objectTypeIndex == SCRAP_TYPE_INDEX) ? PetScrapUtil.getPetId(removed) : "";
+        if (petId.length == 0)
+            return;
+        // The owner's row lists their pets wherever they are, once what is being written of it has landed.
+        const ownerUserID = removed.sourceUserID;
+        await DBUserWriteQueueUtil.settle(ownerUserID);
+        const owner = await DBUserUtil.findUserById(ownerUserID);
+        if (owner == undefined)
+            return;
+        const owned = PetRecordUtil.decode(owner.playerMetadata[ObjectMetadataKeyEnumMap.Pets] ?? "");
+        if (!owned.some(record => record.petId == petId))
+            await ChatMemoryUtil.forget(ownerUserID, ChatMemoryUtil.getPetKey(ownerUserID, petId), Date.now());
     },
     // After a user's word on how their pets are (see PetRecordUtil.encodeReport): each one in the room that has run
     // out of health dies.
@@ -363,6 +384,7 @@ function makeRoomForScrap(room: Room, owner: User): boolean
         {
             return false;
         }
+        void PetServerUtil.onObjectRemoved(oldest);
     }
     return true;
 }

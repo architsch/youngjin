@@ -44,7 +44,7 @@ const KILLED_PET_SECONDS = 10;
 // "discharge pet": one of the user's pets in the room, at random, is out of battery at once.
 const DISCHARGE_PET_COMMAND = "discharge pet";
 
-// The debug panel's commands (see DebugStats), each run by the text typed for it.
+// The debug panel's commands (see DebugStats), each run by the text typed for it, and listed in DebugCommandMap.
 const DebugCommandUtil =
 {
     // Runs what was typed, whatever its case, or says that it is no command.

@@ -27,6 +27,7 @@ import HouseRulesForm from "./components/form/houseRulesForm";
 import { bottomUIHeightObservable, clientFeatureFlagsObservable, gameModeObservable, numActiveInputElementsObservable, playModeSelectionObservable, popupStateObservable, roomChangedObservable } from "../system/clientObservables";
 import RoomRuntimeMemory from "../../shared/room/types/roomRuntimeMemory";
 import ImageGridChooserForm from "./components/form/imageGridChooserForm";
+import DebugCommandsForm from "./components/form/debugCommandsForm";
 import ConsoleLogForm from "./components/form/consoleLogForm";
 import AdminAssetSettingsEditor from "./components/form/adminAssetSettingsEditor";
 import ConfirmForm from "./components/form/confirmForm";
@@ -260,6 +261,9 @@ export default function UIRoot({ env, user }: UIRootProps)
                         initialChoicePath={state.params.initialChoicePath}
                         onChoose={(path) => state.params.onChoose(path)}
                     />
+                </Popup>;
+                case "debugCommands": return <Popup key={i} title="Debug Commands" showCloseButton={true}>
+                    <DebugCommandsForm onApply={state.params.onApply}/>
                 </Popup>;
                 case "consoleLog": return <Popup key={i} title="Console Log" showCloseButton={true}>
                     <ConsoleLogForm/>

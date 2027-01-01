@@ -43,7 +43,8 @@ export default function PetEditOptions(props: EditOptionsProps)
     const pet = props.selection.gameObject.params;
     const injectButton = (id: string, name: string, tooltip: string, injection: PetInjection) =>
         <div className="relative shrink-0">
-            <Button id={id} name={name} size="md" tooltip={tooltip} disabled={!PetInjectUtil.canInject(pet, injection)}
+            <Button id={id} name={name} size="sm" additionalClassNames="font-semibold" tooltip={tooltip}
+                disabled={!PetInjectUtil.canInject(pet, injection)}
                 onClick={() => PetInjectUtil.inject(pet, injection)}/>
             <PriceTag dollars={PetInjectionUtil.getPrice(injection)} additionalClassNames={UNDER_BUTTON_CLASS_NAMES}/>
         </div>;
@@ -51,13 +52,13 @@ export default function PetEditOptions(props: EditOptionsProps)
     // The row is deeper beneath its buttons, for what is shown under each.
     return <SelectionToolRow additionalClassNames="pb-6">
         {PetSellUtil.isSeller(pet) && <div className="relative shrink-0">
-            <IconButton id="removePetButton" icon={<TrashIcon/>} size="md" color="red" shortcutKey="Delete"
+            <IconButton id="removePetButton" icon={<TrashIcon/>} size="sm" color="red" shortcutKey="Delete"
                 disabled={!ObjectEditUtil.canRemoveObject(props.selection)}
                 onClick={() => PetSellUtil.openConfirmPopup(props.selection)}
             />
             <PriceTag dollars={PetSellUtil.getPrice(pet)} gain={true} additionalClassNames={UNDER_BUTTON_CLASS_NAMES}/>
         </div>}
-        {PetEditUtil.canEdit(props.selection) && <IconButton id="editPetButton" icon={<GearIcon/>} size="md"
+        {PetEditUtil.canEdit(props.selection) && <IconButton id="editPetButton" icon={<GearIcon/>} size="sm"
             onClick={() => PetEditUtil.open(props.selection)}/>}
         {PetInjectionUtil.takesBattery(pet) && injectButton("injectBatteryButton", "Charge",
             "This will recharge your pet's battery.", PetInjectionEnumMap.Battery)}

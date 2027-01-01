@@ -6,10 +6,17 @@ import { debugPanelOpenObservable } from "../clientObservables";
 
 // The line of chat that opens the debug panel, whatever its case.
 const OPEN_PANEL_LINE = ":debug";
+// The key that, with Ctrl, opens and closes it: the one left of 1, by its place, whatever the layout types there.
+const TOGGLE_PANEL_KEY_CODE = "Backquote";
 
 // Where the debug panel (see DebugStats) can be had, and how: nothing on the screen offers it.
 const DebugPanelUtil =
 {
+    // Ctrl on a Mac too, whose Command+` is the system's own (the next window).
+    isToggleKey: (ev: KeyboardEvent): boolean =>
+    {
+        return ev.code == TOGGLE_PANEL_KEY_CODE && ev.ctrlKey && !ev.metaKey && !ev.altKey && !ev.shiftKey && !ev.repeat;
+    },
     // Multiplayer rooms, and the room editor, which needs its commands too: one starts a new room there, another shows
     // its volumes.
     isAvailable: (room: Room | undefined): boolean =>

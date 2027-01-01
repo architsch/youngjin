@@ -23,8 +23,8 @@ import EditOptionsProps from "../../../types/editOptionsProps";
 
 // Admin tools for a selected rent kiosk: remove, frame (one of its looks, the first frameless), ink, the colors it glows
 // in while nobody rents its home and while somebody does, and its terms: the name of the restricted zones it rents out as
-// one home (see HomeUtil), and what a month there costs. The frame list shows beneath this row, its button a toggle, or
-// in its place until closed (see SUB_PANELS_BENEATH_SELECTION_TOOLS).
+// one home (see HomeUtil), and what a month there costs. The frame list, their one panel, always shows beneath this row,
+// or else a button raises it in the row's place until closed (see SUB_PANELS_BENEATH_SELECTION_TOOLS).
 export default function ZoneRentEditOptions(props: EditOptionsProps)
 {
     // Read off the kiosk as they are asked, as every edit of it re-announces the selection (see ClientObjectManager).
@@ -52,15 +52,14 @@ export default function ZoneRentEditOptions(props: EditOptionsProps)
     // Full width, so the rows can scroll horizontally instead of growing.
     return <div className="flex flex-col gap-1 w-full">
         {toolsShown && <SelectionToolRow>
-            <IconButton id="removeZoneRentButton" icon={<TrashIcon/>} size="md" color="red" shortcutKey="Delete"
+            <IconButton id="removeZoneRentButton" icon={<TrashIcon/>} size="sm" color="red" shortcutKey="Delete"
                 disabled={!ObjectEditUtil.canRemoveObject(props.selection)}
                 onClick={() => ObjectEditUtil.openRemoveConfirmPopup(props.selection, "Want to remove this rent kiosk?",
                     getRemovalWarning(props))}
             />
-            <IconButton id="changeZoneRentFrameButton" icon={<PictureFrameIcon/>} size="md"
-                highlight={customizingFrame}
+            {!SUB_PANELS_BENEATH_SELECTION_TOOLS && <IconButton id="changeZoneRentFrameButton" icon={<PictureFrameIcon/>} size="sm"
                 onClick={() => props.setOpenPanel("compositionThumbnail")}
-            />
+            />}
             <div className="flex flex-row items-center gap-1 shrink-0">
                 <Text content="Text" size="sm"/>
                 <PaletteColorInput

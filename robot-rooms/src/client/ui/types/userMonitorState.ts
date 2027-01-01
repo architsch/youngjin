@@ -7,6 +7,6 @@ export default interface UserMonitorState
     // The room the admin is in, the admin included.
     thisRoom: UserMonitorEntry[];
     otherRooms: UserMonitorEntry[];
-    // All of those, and whoever has left the game of late.
+    // All of those, and whoever has left the game of late, or since the page was opened.
     recentVisitors: UserMonitorEntry[];
 }

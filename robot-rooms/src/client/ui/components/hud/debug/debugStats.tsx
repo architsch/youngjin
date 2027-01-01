@@ -3,6 +3,7 @@ import App from "../../../../app";
 import ClientObjectManager from "../../../../object/clientObjectManager";
 import { debugPanelOpenObservable, numOpenPopupsObservable, popupStateObservable,
     voxelQuadSelectionObservable } from "../../../../system/clientObservables";
+import RoomValidationUtil from "../../../../../shared/room/util/roomValidationUtil";
 import VoxelQueryUtil from "../../../../../shared/voxel/util/voxelQueryUtil";
 import Button from "../../input/button";
 import RobotRoomsEnv from "../../../../system/types/robotRoomsEnv";
@@ -10,8 +11,10 @@ import TextInput from "../../input/textInput";
 import GraphicsManager from "../../../../graphics/graphicsManager";
 import ParticleSystem from "../../../../graphics/particle/particleSystem";
 import DebugCommandUtil from "../../../../system/util/debugCommandUtil";
+import DebugPanelUtil from "../../../../system/util/debugPanelUtil";
 import FrameRateCapUtil from "../../../../system/util/frameRateCapUtil";
 import ClosablePanelUtil from "../../../util/closablePanelUtil";
+import PopupUtil from "../../../util/popupUtil";
 
 // The debug panel, which shows nothing until it is opened (see DebugPanelUtil).
 export default function DebugStats({env}: Props)
@@ -25,6 +28,18 @@ export default function DebugStats({env}: Props)
     useEffect(() => {
         debugPanelOpenObservable.addListener("ui.debugStats", setDisplay);
         return () => debugPanelOpenObservable.removeListener("ui.debugStats");
+    }, []);
+
+    // The toggle key works from any text field (the chat's has the keyboard most of the time), but not under a popup.
+    useEffect(() => {
+        const onKeyDown = (ev: KeyboardEvent) => {
+            if (!DebugPanelUtil.isToggleKey(ev) || numOpenPopupsObservable.peek() > 0)
+                return;
+            ev.preventDefault();
+            debugPanelOpenObservable.set(!debugPanelOpenObservable.peek());
+        };
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
     }, []);
 
     // The command field has the keyboard from the moment the panel opens.
@@ -125,6 +140,17 @@ export default function DebugStats({env}: Props)
             commandFieldRef.current?.blur();
     };
 
+    const applyCommand = (command: string) => {
+        setState(prev => ({...prev, debugCommand: command}));
+        commandFieldRef.current?.focus();
+    };
+
+    // The field lets the keyboard go, so that Escape closes the popup.
+    const openCommandList = () => {
+        commandFieldRef.current?.blur();
+        PopupUtil.openPopup({popupType: "debugCommands", params: {onApply: applyCommand}});
+    };
+
     return <div className={className}>
         <Button name="Close Debugger" size="xs" color="red" onClick={() => debugPanelOpenObservable.set(false)}/>
         <div className="m-0 p-1 text-xs text-gray-400 text-nowrap bg-black overflow-auto pointer-events-auto rounded-md">
@@ -135,6 +161,8 @@ export default function DebugStats({env}: Props)
             {voxelQuadSelectionDescLine}
             <br/>
             <div className="flex flex-row items-center gap-1">
+                {RoomValidationUtil.userIsAdmin(App.getUser()) &&
+                    <Button id="debugCommandsButton" name="?" size="xs" onClick={openCommandList}/>}
                 <TextInput size="xs" placeholder="Debug Command" fieldRef={commandFieldRef}
                     currValue={state.debugCommand}
                     setTextInput={(input: string) => setState(prev => ({...prev, debugCommand: input}))}

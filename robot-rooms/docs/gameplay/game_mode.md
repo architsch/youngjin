@@ -45,7 +45,7 @@ The mode is stored separately from camera state, because the camera briefly has 
 
   | | Off: in the tools' place | On: beneath the tools |
   |---|---|---|
-  | The tool row | stands down for the panel | stays, the buttons that raise panels its toggles; a face's chooser takes its place, as when off |
+  | The tool row | stands down for the panel | stays, the buttons that raise panels its toggles (none where the type has only one panel); a face's chooser takes its place, as when off |
   | Putting a panel away | its close button, or a back gesture | a face's chooser as when off; an object's never, one of its type's always showing (its first to begin with) |
   | The selection moves to another object | the panel stays open if that object's type declares it too, whatever its type; anything else closes it | the panel stays if that type declares it too; otherwise that type's first shows |
   | An object just added | stays selected; a type with more to pick opens on that panel (`ObjectTypeClientConfig.installPanel`: a canvas's frame, frameless unless picked), which closing it or selecting anything else ends | stays selected; a type with more to pick opens on that panel too, as on any other of its own; otherwise, tools that open on the chooser it was picked in carry on from where that was left |

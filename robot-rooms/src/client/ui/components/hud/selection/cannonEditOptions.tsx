@@ -18,12 +18,12 @@ export default function CannonEditOptions(props: EditOptionsProps)
         return null;
 
     return <SelectionToolRow>
-        <IconButton id="removeCannonButton" icon={<TrashIcon/>} size="md" color="red"
+        <IconButton id="removeCannonButton" icon={<TrashIcon/>} size="sm" color="red"
             shortcutKey="Delete" disabled={!canRemove}
             onClick={() => ObjectEditUtil.openRemoveConfirmPopup(props.selection, "Want to remove this?")}
         />
         {scrap && <IconButton id="rotateCannonScrapButton" icon={<RotateClockwiseIcon/>}
-            size="md" disabled={!ObjectEditUtil.canQuarterTurn(props.selection)}
+            size="sm" disabled={!ObjectEditUtil.canQuarterTurn(props.selection)}
             onClick={() => ObjectEditUtil.tryQuarterTurn(props.selection)}
         />}
     </SelectionToolRow>;

@@ -14,7 +14,7 @@ import EditOptionsProps from "../../../types/editOptionsProps";
 export default function VolumeEditOptions(props: EditOptionsProps)
 {
     return <SelectionToolRow>
-        <IconButton id="removeVolumeButton" icon={<TrashIcon/>} size="md" color="red" shortcutKey="Delete"
+        <IconButton id="removeVolumeButton" icon={<TrashIcon/>} size="sm" color="red" shortcutKey="Delete"
             disabled={!ObjectEditUtil.canRemoveObject(props.selection)}
             onClick={() => ObjectEditUtil.openRemoveConfirmPopup(props.selection, "Want to remove this volume?")}
         />

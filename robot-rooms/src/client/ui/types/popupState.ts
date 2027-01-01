@@ -1,5 +1,6 @@
 import AddToBlacklistProps from "./addToBlacklistProps";
 import ConfirmProps from "./confirmProps";
+import DebugCommandsProps from "./debugCommandsProps";
 import DoorDestinationProps from "./doorDestinationProps";
 import DoorSettingsProps from "./doorSettingsProps";
 import EditPetProps from "./editPetProps";
@@ -25,6 +26,7 @@ type PopupState =
     | { popupType: "imageChooser"; params: ImageChooserProps }
     | { popupType: "doorDestination"; params: DoorDestinationProps }
     | { popupType: "doorSettings"; params: DoorSettingsProps }
+    | { popupType: "debugCommands"; params: DebugCommandsProps }
     | { popupType: "consoleLog" }
     | { popupType: "adminAssetSettings" }
     | { popupType: "roomFilePreview"; params: RoomFilePreviewProps }

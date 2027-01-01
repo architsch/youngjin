@@ -30,16 +30,16 @@ export default function DoorEditOptions(props: EditOptionsProps)
     // Full width, so the rows can scroll horizontally instead of growing.
     return <div className="flex flex-col gap-1 w-full">
         {toolsShown && <SelectionToolRow>
-            <IconButton id="removeDoorButton" icon={<TrashIcon/>} size="md" color="red" shortcutKey="Delete"
+            <IconButton id="removeDoorButton" icon={<TrashIcon/>} size="sm" color="red" shortcutKey="Delete"
                 disabled={!ObjectEditUtil.canRemoveObject(props.selection)}
                 onClick={() => ObjectEditUtil.openRemoveConfirmPopup(props.selection,
                     "Want to remove this door?")}
             />
-            <IconButton id="changeDoorLabelButton" icon={<TextCursorIcon/>} size="md"
+            <IconButton id="changeDoorLabelButton" icon={<TextCursorIcon/>} size="sm"
                 highlight={customizingText}
                 onClick={() => props.setOpenPanel("labelText")}
             />
-            <IconButton id="changeDoorDestinationButton" icon={<DestinationIcon/>} size="md"
+            <IconButton id="changeDoorDestinationButton" icon={<DestinationIcon/>} size="sm"
                 onClick={() => PopupUtil.openPopup({popupType: "doorDestination", params: {
                     initialDestinationRoomID:
                         DoorObjectTypeConfig.util.getDestinationRoomId(props.selection.gameObject.params),
@@ -55,11 +55,11 @@ export default function DoorEditOptions(props: EditOptionsProps)
                         ObjectMetadataKeyEnumMap.DestinationUrl, url),
                 }})}
             />
-            <IconButton id="customizeDoorButton" icon={<PaintBrushIcon/>} size="md"
+            <IconButton id="customizeDoorButton" icon={<PaintBrushIcon/>} size="sm"
                 highlight={customizing}
                 onClick={() => props.setOpenPanel("compositionThumbnail")}
             />
-            <IconButton id="doorSettingsButton" icon={<GearIcon/>} size="md"
+            <IconButton id="doorSettingsButton" icon={<GearIcon/>} size="sm"
                 onClick={() => PopupUtil.openPopup({popupType: "doorSettings", params: {
                     isDefaultEntrance:
                         DoorObjectTypeConfig.util.getDoorType(props.selection.gameObject.params)
@@ -71,7 +71,7 @@ export default function DoorEditOptions(props: EditOptionsProps)
             />
             {/* Set apart: it uses the door rather than editing it (a selected door can't be clicked through). */}
             <div className="w-px shrink-0 self-stretch bg-gray-600"/>
-            <IconButton id="enterDoorButton" icon={<DoorIcon/>} size="md" color="green"
+            <IconButton id="enterDoorButton" icon={<DoorIcon/>} size="sm" color="green"
                 onClick={() => (props.selection.gameObject as DoorGameObject).enter()}
             />
         </SelectionToolRow>}

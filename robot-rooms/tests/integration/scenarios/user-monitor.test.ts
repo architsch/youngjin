@@ -208,14 +208,16 @@ describe("what an admin's page makes of it", () => {
         // Another admin coming and going, which is no news.
         tell(["admin", ROOM, 2], ["late", ROOM, 3], ["admin2", ROOM, 4], ["early", "", 1]);
         expect(listed()).toEqual([["admin2", "late", "admin"], [], ["admin2", "late", "admin", "early"]]);
+        // Those the server tells of no longer stay among the recent visitors.
         tell(["admin", ROOM, 2], ["late", ROOM, 3]);
+        expect(listed()).toEqual([["late", "admin"], [], ["admin2", "late", "admin", "early"]]);
         // The admin on the way to another room, and there.
         tell(["admin", "", 2], ["late", ROOM, 3]);
-        tell(["admin", OTHER_ROOM, 4], ["late", ROOM, 3], ["resident", OTHER_ROOM, 1]);
-        expect(listed()).toEqual([["admin", "resident"], ["late"], ["admin", "late", "resident"]]);
+        tell(["admin", OTHER_ROOM, 5], ["late", ROOM, 3], ["resident", OTHER_ROOM, 0]);
+        expect(listed()).toEqual([["admin", "resident"], ["late"], ["admin", "admin2", "late", "early", "resident"]]);
         // Each in a tutorial of their own.
-        tell(["admin", TUTORIAL_SINGLE_PLAYER_MODE, 5], ["late", TUTORIAL_SINGLE_PLAYER_MODE, 6]);
-        expect(listed()).toEqual([["admin"], ["late"], ["late", "admin"]]);
+        tell(["admin", TUTORIAL_SINGLE_PLAYER_MODE, 6], ["late", TUTORIAL_SINGLE_PLAYER_MODE, 7]);
+        expect(listed()).toEqual([["admin"], ["late"], ["late", "admin", "admin2", "early", "resident"]]);
 
         expect(news).toEqual([{joined: ["late"], left: []}, {joined: [], left: ["early"]}]);
     });

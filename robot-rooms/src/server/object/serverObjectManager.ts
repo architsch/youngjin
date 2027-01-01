@@ -104,6 +104,7 @@ const ServerObjectManager =
             socketUserContext);
         if (petSold != undefined)
             PetServerUtil.sell(socketUserContext, room, petSold);
+        void PetServerUtil.onObjectRemoved(removed);
         HomeRentServerUtil.onObjectRemoved(room, removed);
         return true;
     },

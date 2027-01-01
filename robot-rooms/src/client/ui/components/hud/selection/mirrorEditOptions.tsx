@@ -17,8 +17,8 @@ const OPACITY_LABELS = Array.from({length: NUM_MIRROR_OPACITY_STEPS},
     (_, step) => `${Math.round(100 * step / (NUM_MIRROR_OPACITY_STEPS - 1))}%`);
 
 // Admin tools for a selected mirror: remove, frame (one of its looks, the first frameless), and its surface's color and
-// opacity over the reflection (one stored setting). The frame list shows beneath this row, its button a toggle, or in
-// its place until closed (see SUB_PANELS_BENEATH_SELECTION_TOOLS).
+// opacity over the reflection (one stored setting). The frame list, their one panel, always shows beneath this row, or
+// else a button raises it in the row's place until closed (see SUB_PANELS_BENEATH_SELECTION_TOOLS).
 export default function MirrorEditOptions(props: EditOptionsProps)
 {
     // Read off the mirror each render, as every edit of it re-announces the selection (see ClientObjectManager).
@@ -45,14 +45,14 @@ export default function MirrorEditOptions(props: EditOptionsProps)
     // Full width, so the rows can scroll horizontally instead of growing.
     return <div className="flex flex-col gap-1 w-full">
         {toolsShown && <SelectionToolRow>
-            <IconButton id="removeMirrorButton" icon={<TrashIcon/>} size="md" color="red" shortcutKey="Delete"
+            <IconButton id="removeMirrorButton" icon={<TrashIcon/>} size="sm" color="red" shortcutKey="Delete"
                 disabled={!ObjectEditUtil.canRemoveObject(props.selection)}
                 onClick={() => ObjectEditUtil.openRemoveConfirmPopup(props.selection, "Want to remove this mirror?")}
             />
-            <IconButton id="changeMirrorFrameButton" icon={<PictureFrameIcon/>} size="md"
-                disabled={!canRaisePanel} highlight={customizingFrame}
+            {!SUB_PANELS_BENEATH_SELECTION_TOOLS && <IconButton id="changeMirrorFrameButton" icon={<PictureFrameIcon/>} size="sm"
+                disabled={!canRaisePanel}
                 onClick={() => props.setOpenPanel("compositionThumbnail")}
-            />
+            />}
             <div className="flex flex-row items-center gap-1 shrink-0">
                 <Text content="Color" size="sm" additionalClassNames="shrink-0"/>
                 <PaletteColorInput
@@ -66,6 +66,7 @@ export default function MirrorEditOptions(props: EditOptionsProps)
                 <Text content="Opacity" size="sm" additionalClassNames="shrink-0"/>
                 <StepperInput
                     id="mirrorOpacityInput"
+                    size="sm"
                     currValue={surface.opacityStep}
                     numValues={OPACITY_LABELS.length}
                     labels={OPACITY_LABELS}

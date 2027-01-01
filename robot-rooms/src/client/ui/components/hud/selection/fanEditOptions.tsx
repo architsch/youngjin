@@ -28,7 +28,7 @@ export default function FanEditOptions(props: EditOptionsProps)
     const canEditSetting = canEditFan(props.selection, ObjectMetadataKeyEnumMap.ForceProperties);
 
     return <SelectionToolRow>
-        <IconButton id="removeFanButton" icon={<TrashIcon/>} size="md" color="red" shortcutKey="Delete"
+        <IconButton id="removeFanButton" icon={<TrashIcon/>} size="sm" color="red" shortcutKey="Delete"
             disabled={!ObjectEditUtil.canRemoveObject(props.selection)}
             onClick={() => ObjectEditUtil.openRemoveConfirmPopup(props.selection, "Want to remove this?")}
         />
@@ -45,6 +45,7 @@ export default function FanEditOptions(props: EditOptionsProps)
         <div className="flex flex-row items-center gap-1 shrink-0">
             <Text content="Blades" size="sm" additionalClassNames="shrink-0"/>
             <StepperInput
+                size="sm"
                 currValue={FAN_SETTINGS.indexOf(setting)}
                 numValues={FAN_SETTINGS.length}
                 labels={BLADES_LABELS}

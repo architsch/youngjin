@@ -413,7 +413,7 @@ describe("the room editor keeping its room", () => {
     });
 });
 
-describe("the debug panel, which only a line of chat opens", () => {
+describe("the debug panel, which a line of chat opens", () => {
     afterEach(() => debugPanelOpenObservable.set(false));
 
     it("opens in a multiplayer room on that line, whatever its case, which isn't then said", async () => {

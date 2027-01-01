@@ -34,6 +34,7 @@ import ObjectTypeConfigMap from "../../../src/shared/object/maps/objectTypeConfi
 import PetLineMap, { PET_LINES_ASSET_PATH, PICTURE_REMARK_CHANCE } from "../../../src/shared/object/maps/petLineMap";
 // What pets chat in, as the server has it (a browser fetches it instead).
 import { PET_LINES } from "../../../src/server/agent/data/petLines";
+import ChatMemoryUtil, { CHAT_MEMORY_GENERAL_KEY } from "../../../src/server/agent/util/chatMemoryUtil";
 import PetChatUtil, { PET_ROBOT_SOUND } from "../../../src/server/agent/util/petChatUtil";
 import { PET_MODEL_NAME } from "../../../src/client/object/util/petPlateDrawUtil";
 import AgentPetUtil from "../../../src/server/agent/util/agentPetUtil";
@@ -1589,6 +1590,26 @@ describe("owning a pet", () => {
         expect(storedRecordsOf(user.user.id)).toEqual([]);
     });
 
+    it("forgets its owner once sold, an answer of its still on its way included", async () => {
+        const user = await join("a-talker", OWNER_SPOT, {}, PET_PRICE_DOLLARS);
+        expect(add(user, petSignal(user.user, "petAAAA1"))).toBe(true);
+        const key = ChatMemoryUtil.getPetKey(user.user.id, "petAAAA1");
+        const open = () => ChatMemoryUtil.open(user.user.id, key, Date.now(), false);
+        const kept = () => harness.getStoredChatMemory(user.user.id);
+        ChatMemoryUtil.apply(await open(), [{scope: "target", line: undefined, text: "Likes frogs"}], Date.now());
+        await DBUserWriteQueueUtil.settle(user.user.id);
+        expect(kept()).toEqual({[key]: expect.stringContaining("Likes frogs")});
+
+        const onItsWay = await open();
+        expect(remove(user, "petAAAA1")).toBe(true);
+        await vi.waitFor(() => expect(kept()).toEqual({}));
+        // What it noted for every helper and pet to share is still theirs.
+        ChatMemoryUtil.apply(onItsWay, [{scope: "general", line: undefined, text: "Loves jazz"},
+            {scope: "target", line: undefined, text: "Said goodbye"}], Date.now());
+        await DBUserWriteQueueUtil.settle(user.user.id);
+        expect(kept()).toEqual({[CHAT_MEMORY_GENERAL_KEY]: "Loves jazz"});
+    });
+
     it("dies once its user's report has it out of health: gone, unlisted, and left as scrap only its owner or an admin removes", async () => {
         const user = await join("someone", OWNER_SPOT, {}, PET_PRICE_DOLLARS);
         const stranger = await join("a-stranger", STRANGER_SPOT);
@@ -1674,19 +1695,43 @@ describe("owning a pet", () => {
         expect(getObjects(SCRAP_TYPE_INDEX)[0].transform.pos.y).toBeLessThan(MAX_ROOM_Y);
     });
 
+    // Scrap of someone's pet, as if left there long ago.
+    function putScrap(objectId: string, owner: ConnectedUser, petId: string, reviving: boolean = false): void
+    {
+        getRoom().objectGroup.addObject(new AddObjectSignal(HUB_ID, owner.user.id, owner.user.userName, SCRAP_TYPE_INDEX,
+            objectId, new ObjectTransform({...OTHER_PET_FLOOR}, {x: 0, y: 1, z: 0}, {...UNIT_VEC3}),
+            {[ObjectMetadataKeyEnumMap.PetState]: new EncodableByteString(PetScrapUtil.encodeState(petId, reviving))}));
+    }
+
     const MAX_SCRAPS = ObjectCategoryConfigMap.getMaxCountPerRoom(PetScrapObjectTypeConfig.category);
     it.skipIf(MAX_SCRAPS < 2 || !PET_RECORDS_KEEP_NATURES)("leaves scrap in a room full of it too, in place of the oldest "
-        + "not coming back to life", async () => {
+        + "not coming back to life, whose pet then forgets its owner", async () => {
         const user = await join("someone", OWNER_SPOT, {}, PET_PRICE_DOLLARS);
+        const owner = await join("an-owner", STRANGER_SPOT);
         const petIds = Array.from({length: MAX_SCRAPS}, (_, i) => String(i).padStart(PET_ID_LENGTH, "p"));
-        petIds.forEach((petId, i) => getRoom().objectGroup.addObject(new AddObjectSignal(HUB_ID, "an-owner", "Owner",
-            SCRAP_TYPE_INDEX, `scrap${i}`, new ObjectTransform({...OTHER_PET_FLOOR}, {x: 0, y: 1, z: 0}, {...UNIT_VEC3}),
-            {[ObjectMetadataKeyEnumMap.PetState]: new EncodableByteString(PetScrapUtil.encodeState(petId, i == 0))})));
+        petIds.forEach((petId, i) => putScrap(`scrap${i}`, owner, petId, i == 0));
+        const keyOf = (petId: string) => ChatMemoryUtil.getPetKey(owner.user.id, petId);
+        harness.setStoredChatMemory(owner.user.id, Object.fromEntries(petIds.map(petId => [keyOf(petId), "Likes frogs"])));
 
         expect(add(user, petSignal(user.user, "petAAAA1"))).toBe(true);
         expect(report(user, {petAAAA1: {...PetNeedsUtil.getFresh(), health: 0}})).toBe(true);
-        expect(getObjects(SCRAP_TYPE_INDEX).map(scrap => PetScrapUtil.getPetId(scrap)))
-            .toEqual([petIds[0], ...petIds.slice(2), "petAAAA1"]);
+        const left = [petIds[0], ...petIds.slice(2)];
+        expect(getObjects(SCRAP_TYPE_INDEX).map(scrap => PetScrapUtil.getPetId(scrap))).toEqual([...left, "petAAAA1"]);
+        await vi.waitFor(() => expect(Object.keys(harness.getStoredChatMemory(owner.user.id)!)).toEqual(left.map(keyOf)));
+    });
+
+    it.skipIf(!PET_RECORDS_KEEP_NATURES)("forgets its owner once its scrap is taken away, unless they have it back already",
+        async () => {
+        const user = await join("a-loser", OWNER_SPOT, {}, PET_PRICE_DOLLARS);
+        expect(add(user, petSignal(user.user, "petAAAA1"))).toBe(true);
+        const [alive, dead] = ["petAAAA1", "petAAAA2"].map(petId => ChatMemoryUtil.getPetKey(user.user.id, petId));
+        harness.setStoredChatMemory(user.user.id, {[alive]: "Likes frogs", [dead]: "Likes frogs"});
+        // The first's left over from before it came back.
+        putScrap("scrap1", user, "petAAAA1");
+        putScrap("scrap2", user, "petAAAA2");
+        expect(remove(user, "scrap1")).toBe(true);
+        expect(remove(user, "scrap2")).toBe(true);
+        await vi.waitFor(() => expect(Object.keys(harness.getStoredChatMemory(user.user.id)!)).toEqual([alive]));
     });
 });
 

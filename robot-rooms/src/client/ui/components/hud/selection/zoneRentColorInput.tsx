@@ -14,7 +14,7 @@ export default function ZoneRentColorInput({label, colorIndex, setColorIndex, pr
             currValue={colorIndex}
             setColorIndex={setColorIndex}
         />
-        <Button id={previewButtonId} name="Preview" size="xs" highlight={previewed}
+        <Button id={previewButtonId} name="Preview" size="sm" highlight={previewed}
             onClick={() => setPreviewed(!previewed)}/>
     </div>;
 }

@@ -11,7 +11,7 @@ export default function RemovableEditOptions(props: EditOptionsProps)
     if (!ObjectEditUtil.canRemoveObject(props.selection))
         return null;
     return <SelectionToolRow>
-        <IconButton id="removeObjectButton" icon={<TrashIcon/>} size="md" color="red" shortcutKey="Delete"
+        <IconButton id="removeObjectButton" icon={<TrashIcon/>} size="sm" color="red" shortcutKey="Delete"
             onClick={() => ObjectEditUtil.openRemoveConfirmPopup(props.selection, "Want to remove this?")}
         />
     </SelectionToolRow>;

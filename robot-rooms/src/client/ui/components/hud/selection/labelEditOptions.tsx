@@ -23,15 +23,15 @@ export default function LabelEditOptions(props: EditOptionsProps)
     // Full width, so the rows can scroll horizontally instead of growing.
     return <div className="flex flex-col gap-1 w-full">
         {toolsShown && <SelectionToolRow>
-            <IconButton id="removeLabelButton" icon={<TrashIcon/>} size="md" color="red" shortcutKey="Delete"
+            <IconButton id="removeLabelButton" icon={<TrashIcon/>} size="sm" color="red" shortcutKey="Delete"
                 disabled={!ObjectEditUtil.canRemoveObject(props.selection)}
                 onClick={() => ObjectEditUtil.openRemoveConfirmPopup(props.selection, "Want to remove this label?")}
             />
-            <IconButton id="changeLabelTextButton" icon={<TextCursorIcon/>} size="md"
+            <IconButton id="changeLabelTextButton" icon={<TextCursorIcon/>} size="sm"
                 highlight={customizingText}
                 onClick={() => props.setOpenPanel("labelText")}
             />
-            <IconButton id="changeLabelFrameButton" icon={<PictureFrameIcon/>} size="md"
+            <IconButton id="changeLabelFrameButton" icon={<PictureFrameIcon/>} size="sm"
                 highlight={customizingFrame}
                 onClick={() => props.setOpenPanel("compositionThumbnail")}
             />

@@ -23,8 +23,9 @@ const INTENSITY_LABELS = getLabels(MIN_LAMP_INTENSITY, MAX_LAMP_INTENSITY);
 const RANGE_LABELS = getLabels(MIN_LAMP_RANGE, MAX_LAMP_RANGE);
 
 // Lamp tools: remove, resize (to one of its sizes, where it stands), or change its light (one stored setting
-// that also colors the glow; intensity and range are separate dials, see LampLightUtil). The size list shows
-// beneath this row, or in its place until closed (see SUB_PANELS_BENEATH_SELECTION_TOOLS).
+// that also colors the glow; intensity and range are separate dials, see LampLightUtil). The size list, their one
+// panel, always shows beneath this row, or else a button raises it in the row's place until closed (see
+// SUB_PANELS_BENEATH_SELECTION_TOOLS).
 export default function LampEditOptions(props: EditOptionsProps)
 {
     // Read off the lamp each render, as every edit of it re-announces the selection (see ClientObjectManager): its
@@ -55,14 +56,14 @@ export default function LampEditOptions(props: EditOptionsProps)
     // Full width, so the rows can scroll horizontally instead of growing.
     return <div className="flex flex-col gap-1 w-full">
         {toolsShown && <SelectionToolRow>
-            <IconButton icon={<TrashIcon/>} size="md" color="red" shortcutKey="Delete"
+            <IconButton icon={<TrashIcon/>} size="sm" color="red" shortcutKey="Delete"
                 disabled={!ObjectEditUtil.canRemoveObject(props.selection)}
                 onClick={() => ObjectEditUtil.openRemoveConfirmPopup(props.selection, "Want to remove this?")}
             />
-            <IconButton id="changeLampSizeButton" icon={<ResizeIcon/>} size="md"
-                disabled={!canRaisePanel} highlight={choosingSize}
+            {!SUB_PANELS_BENEATH_SELECTION_TOOLS && <IconButton id="changeLampSizeButton" icon={<ResizeIcon/>} size="sm"
+                disabled={!canRaisePanel}
                 onClick={() => props.setOpenPanel("compositionThumbnail")}
-            />
+            />}
             <div className="flex flex-row items-center gap-1 shrink-0">
                 <Text content="Color" size="sm" additionalClassNames="shrink-0"/>
                 <PaletteColorInput
@@ -75,6 +76,7 @@ export default function LampEditOptions(props: EditOptionsProps)
             <div className="flex flex-row items-center gap-1 shrink-0">
                 <Text content="Intensity" size="sm" additionalClassNames="shrink-0"/>
                 <StepperInput
+                    size="sm"
                     currValue={light.intensity - MIN_LAMP_INTENSITY}
                     numValues={INTENSITY_LABELS.length}
                     labels={INTENSITY_LABELS}
@@ -85,6 +87,7 @@ export default function LampEditOptions(props: EditOptionsProps)
             <div className="flex flex-row items-center gap-1 shrink-0">
                 <Text content="Range" size="sm" additionalClassNames="shrink-0"/>
                 <StepperInput
+                    size="sm"
                     currValue={light.range - MIN_LAMP_RANGE}
                     numValues={RANGE_LABELS.length}
                     labels={RANGE_LABELS}

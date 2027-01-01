@@ -272,7 +272,7 @@ const VoxelQueryUtil =
     // Whether a quad is one of the room's faces, which is never stored: a block's face shows unless it looks at
     // another block. Those faces are drawn, painted, selected, built on and hung on. Out-of-grid cells count as
     // blocks, so the room has no outer shell (it would hide the room from an orbit camera outside the walls). The
-    // roof is none of its faces either: it takes objects alone, and is drawn for whoever is over it (see
+    // roof is none of its faces either: it takes objects alone, and is drawn only at times (see
     // ClientVoxelQueryUtil).
     isVoxelQuadVisible(voxels: Voxel[], quadIndex: number): boolean
     {

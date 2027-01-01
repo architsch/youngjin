@@ -1,7 +1,8 @@
 /** What helpers and pets remember of each user from one talk to the next (see ChatMemoryUtil). */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { harness, ConnectedUser } from "../helpers/serverHarness";
-import ChatMemoryUtil, { CHAT_MEMORY_GENERAL_KEY, CHAT_MEMORY_MAX_GENERAL_LINES, CHAT_MEMORY_MAX_TARGET_LINES } from "../../../src/server/agent/util/chatMemoryUtil";
+import ChatMemoryUtil, { CHAT_MEMORY_GENERAL_KEY, CHAT_MEMORY_MAX_GENERAL_LINES, CHAT_MEMORY_MAX_TARGET_LINES,
+    CHAT_MEMORY_MAX_TARGETS } from "../../../src/server/agent/util/chatMemoryUtil";
 import ChatVisitorUtil from "../../../src/server/agent/util/chatVisitorUtil";
 import PlayerLookUtil from "../../../src/server/agent/util/playerLookUtil";
 import ChatMemoryEdit from "../../../src/server/agent/types/chatMemoryEdit";
@@ -161,6 +162,27 @@ describe("chat memory", () => {
             const read = await told(alice.user.id, MIRA, NOON + 4000);
             expect(linesOf(read, "G")).toEqual(linesOf(after, "G"));
             expect(linesOf(read, "Y")).toEqual(linesOf(after, "Y"));
+        });
+
+        // A scene of a pet, two helpers and at least one more.
+        it.skipIf(CHAT_MEMORY_MAX_TARGETS < 4)("once full, forgets first a helper that noted nothing, then the one of longest "
+            + "ago, and the user's own pet last", async () => {
+            const noted = add("target", "Drives a bus");
+            const pet = ChatMemoryUtil.getPetKey(alice.user.id, "petRex");
+            const others = Array.from({length: CHAT_MEMORY_MAX_TARGETS - 3}, (_, index) => `${HUB_ID}/npcOther${index}`);
+            await reply(alice.user.id, pet, NOON);
+            await reply(alice.user.id, MIRA, NOON + DAY_IN_MS, noted);
+            await reply(alice.user.id, BO, NOON + 2 * DAY_IN_MS);
+            for (const other of others)
+                await reply(alice.user.id, other, NOON + 3 * DAY_IN_MS, noted);
+            const kept = () => Object.keys(stored(alice.user.id)).sort();
+            expect(kept()).toEqual([pet, MIRA, BO, ...others].sort());
+
+            const [next, afterNext] = [`${HUB_ID}/npcNext`, `${HUB_ID}/npcAfterNext`];
+            await reply(alice.user.id, next, NOON + 4 * DAY_IN_MS, noted);
+            expect(kept()).toEqual([pet, MIRA, ...others, next].sort());
+            await reply(alice.user.id, afterNext, NOON + 4 * DAY_IN_MS, noted);
+            expect(kept()).toEqual([pet, ...others, next, afterNext].sort());
         });
 
         // A scene of two lines kept.

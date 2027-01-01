@@ -34,19 +34,19 @@ export default function CanvasEditOptions(props: EditOptionsProps)
     // Full width, so the rows can scroll horizontally instead of growing.
     return <div className="flex flex-col gap-1 w-full">
         {toolsShown && <SelectionToolRow>
-            <IconButton icon={<TrashIcon/>} size="md" color="red" shortcutKey="Delete"
+            <IconButton icon={<TrashIcon/>} size="sm" color="red" shortcutKey="Delete"
                 disabled={!ObjectEditUtil.canRemoveObject(props.selection)}
                 onClick={() => ObjectEditUtil.openRemoveConfirmPopup(props.selection, "Want to remove this?")}
             />
-            <IconButton id="changeCanvasImageButton" icon={<PictureIcon/>} size="md"
+            <IconButton id="changeCanvasImageButton" icon={<PictureIcon/>} size="sm"
                 disabled={!canRaisePanel} highlight={choosingImage}
                 onClick={() => props.setOpenPanel("imageMapThumbnail")}
             />
-            <IconButton id="changeCanvasFrameButton" icon={<PictureFrameIcon/>} size="md"
+            <IconButton id="changeCanvasFrameButton" icon={<PictureFrameIcon/>} size="sm"
                 disabled={!canRaisePanel} highlight={customizingFrame}
                 onClick={() => props.setOpenPanel("compositionThumbnail")}
             />
-            <IconButton id="rotateCanvasButton" icon={<RotateClockwiseIcon/>} size="md"
+            <IconButton id="rotateCanvasButton" icon={<RotateClockwiseIcon/>} size="sm"
                 disabled={!canEdit || !ObjectEditUtil.canQuarterTurn(props.selection)}
                 onClick={() => ObjectEditUtil.tryQuarterTurn(props.selection)}
             />

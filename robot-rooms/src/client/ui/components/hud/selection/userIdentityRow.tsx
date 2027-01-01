@@ -21,15 +21,15 @@ export default function UserIdentityRow({ player }: Props)
                 {own ? user.userName : sourceUserName}
             </span>
         </div>
-        {own && <Button id="signInButton" name={signedIn ? "Change Account" : "Sign In"} size="md"
-            additionalClassNames="shrink-0" onClick={() => PopupUtil.openPopup({popupType: "authPrompt"})}/>}
+        {own && <Button id="signInButton" name={signedIn ? "Change Account" : "Sign In"} size="sm"
+            additionalClassNames="shrink-0 font-semibold" onClick={() => PopupUtil.openPopup({popupType: "authPrompt"})}/>}
         {!own && RoomValidationUtil.userIsAdmin(user) && <>
-            <Button id="userDetailsButton" name="Details" size="md" additionalClassNames="shrink-0"
+            <Button id="userDetailsButton" name="Details" size="sm" additionalClassNames="shrink-0 font-semibold"
                 onClick={() => PopupUtil.openPopup({popupType: "userDetails", params: {userID: sourceUserID}})}/>
-            <Button id="kickOutButton" name="Kick Out" size="md" color="red" additionalClassNames="shrink-0"
+            <Button id="kickOutButton" name="Kick Out" size="sm" color="red" additionalClassNames="shrink-0 font-semibold"
                 onClick={() => PopupUtil.openPopup({popupType: "kickOut",
                     params: {userID: sourceUserID, userName: sourceUserName}})}/>
-            <Button id="blacklistButton" name="Blacklist" size="md" additionalClassNames="shrink-0"
+            <Button id="blacklistButton" name="Blacklist" size="sm" additionalClassNames="shrink-0 font-semibold"
                 onClick={() => PopupUtil.openPopup({popupType: "blacklist"})}/>
         </>}
     </SelectionToolRow>;

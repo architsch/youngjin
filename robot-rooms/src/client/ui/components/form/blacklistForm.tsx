@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import List from "../basic/list";
 import Button from "../input/button";
+import IconButton from "../input/iconButton";
+import MagnifierIcon from "../../svg/icons/magnifierIcon";
 import Form from "./form";
 import BlacklistedUser from "../../../../shared/user/types/blacklistedUser";
 import UserAPIClient from "../../../networking/client/userAPIClient";
@@ -35,8 +37,14 @@ export default function BlacklistForm()
         <List<BlacklistedUser>
             items={users}
             getItemKey={({userID}) => userID}
-            renderItem={({userID, userName}) => <Button name={userName} size="sm" highlight={userID == selectedUserID}
-                additionalClassNames="mb-1" onClick={() => setSelectedUserID(userID)}/>}
+            renderItem={({userID, userName}) => <div className="flex flex-row items-center gap-1.5 mb-1">
+                <Button name="" size="sm" highlight={userID == selectedUserID}
+                    additionalClassNames="grow min-w-0" onClick={() => setSelectedUserID(userID)}>
+                    <span className="truncate">{userName}</span>
+                </Button>
+                <IconButton id={`blacklist.details.${userID}`} icon={<MagnifierIcon/>} size="xs"
+                    onClick={() => PopupUtil.openPopup({popupType: "userDetails", params: {userID}})}/>
+            </div>}
             loading={status == "loading"}
             emptyMessage={status == "failed" ? "The blacklist couldn't be loaded." : "Nobody is blacklisted."}
             additionalClassNames="max-h-64 min-h-10 w-full"

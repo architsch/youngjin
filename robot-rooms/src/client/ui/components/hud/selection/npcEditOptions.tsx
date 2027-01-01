@@ -26,22 +26,22 @@ export default function NpcEditOptions(props: EditOptionsProps)
     // Full width, so the rows can scroll horizontally instead of growing.
     return <div className="flex flex-col gap-1 w-full">
         {toolsShown && <SelectionToolRow>
-            <IconButton id="removeNpcButton" icon={<TrashIcon/>} size="md" color="red" shortcutKey="Delete"
+            <IconButton id="removeNpcButton" icon={<TrashIcon/>} size="sm" color="red" shortcutKey="Delete"
                 disabled={!ObjectEditUtil.canRemoveObject(props.selection)}
                 onClick={() => ObjectEditUtil.openRemoveConfirmPopup(props.selection, "Want to remove this character?")}
             />
             <ObjectMetadataTextInput id="npcNameInput" selection={props.selection}
                 metadataKey={ObjectMetadataKeyEnumMap.Label} maxLength={OBJECT_NAME_MAX_LENGTH}
                 placeholder="Name" additionalClassNames="w-36"/>
-            <IconButton id="customizeNpcButton" icon={<PersonIcon/>} size="md"
+            <IconButton id="customizeNpcButton" icon={<PersonIcon/>} size="sm"
                 highlight={customizingLooks}
                 onClick={() => props.setOpenPanel("playerParts")}
             />
-            <IconButton id="customizeNpcBehaviorButton" icon={<GearIcon/>} size="md"
+            <IconButton id="customizeNpcBehaviorButton" icon={<GearIcon/>} size="sm"
                 highlight={customizingBehavior}
                 onClick={() => props.setOpenPanel("npcBehavior")}
             />
-            <IconButton id="rotateNpcButton" icon={<RotateClockwiseIcon/>} size="md"
+            <IconButton id="rotateNpcButton" icon={<RotateClockwiseIcon/>} size="sm"
                 disabled={!ObjectEditUtil.canQuarterTurn(props.selection)}
                 onClick={() => ObjectEditUtil.tryQuarterTurn(props.selection)}
             />

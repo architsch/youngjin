@@ -15,8 +15,9 @@ import ObjectAttachmentUtil from "../../../../../shared/object/util/objectAttach
 import ObjectScaleUtil from "../../../../../shared/object/util/objectScaleUtil";
 import ObjectTransform from "../../../../../shared/object/types/objectTransform";
 
-// Prop tools: remove, image, and a clockwise quarter-turn. The image list (it belongs to the prop) shows beneath this
-// row, or in its place until closed (see SUB_PANELS_BENEATH_SELECTION_TOOLS).
+// Prop tools: remove, image, and a clockwise quarter-turn. The image list (it belongs to the prop), their one panel,
+// always shows beneath this row, or else a button raises it in the row's place until closed (see
+// SUB_PANELS_BENEATH_SELECTION_TOOLS).
 export default function PropEditOptions(props: EditOptionsProps)
 {
     const imagePathMetadata = props.selection.gameObject.params.metadata[ObjectMetadataKeyEnumMap.ImagePath];
@@ -32,15 +33,15 @@ export default function PropEditOptions(props: EditOptionsProps)
     // Full width, so the rows can scroll horizontally instead of growing.
     return <div className="flex flex-col gap-1 w-full">
         {toolsShown && <SelectionToolRow>
-            <IconButton icon={<TrashIcon/>} size="md" color="red" shortcutKey="Delete"
+            <IconButton icon={<TrashIcon/>} size="sm" color="red" shortcutKey="Delete"
                 disabled={!ObjectEditUtil.canRemoveObject(props.selection)}
                 onClick={() => ObjectEditUtil.openRemoveConfirmPopup(props.selection, "Want to remove this?")}
             />
-            <IconButton id="changePropImageButton" icon={<ShoppingCartIcon/>} size="md"
-                disabled={!canRaisePanel} highlight={choosingImage}
+            {!SUB_PANELS_BENEATH_SELECTION_TOOLS && <IconButton id="changePropImageButton" icon={<ShoppingCartIcon/>} size="sm"
+                disabled={!canRaisePanel}
                 onClick={() => props.setOpenPanel("imageMapThumbnail")}
-            />
-            <IconButton id="rotatePropButton" icon={<RotateClockwiseIcon/>} size="md"
+            />}
+            <IconButton id="rotatePropButton" icon={<RotateClockwiseIcon/>} size="sm"
                 disabled={!canEdit || !ObjectEditUtil.canQuarterTurn(props.selection)}
                 onClick={() => ObjectEditUtil.tryQuarterTurn(props.selection)}
             />

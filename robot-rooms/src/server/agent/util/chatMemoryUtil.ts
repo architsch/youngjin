@@ -13,8 +13,7 @@ import ChatPrivacyUtil from "./chatPrivacyUtil";
 import ChatVisitorUtil from "./chatVisitorUtil";
 
 // The most lines kept of a user for every helper and pet, and by one helper or pet of its own; the most characters in a
-// line; and how many helpers and pets keep lines of one user (the one they talked with longest ago gives way to a new
-// one).
+// line; and how many helpers and pets keep lines of one user (see forgetExcess for which gives way to a new one).
 export const CHAT_MEMORY_MAX_GENERAL_LINES = 20;
 export const CHAT_MEMORY_MAX_TARGET_LINES = 10;
 export const CHAT_MEMORY_MAX_LINE_LENGTH = 100;
@@ -82,32 +81,46 @@ const ChatMemoryUtil =
             saved[CHAT_MEMORY_GENERAL_KEY] = general.join("\n");
         }
 
-        let target = memory.targets.get(view.targetKey);
-        const met = target == undefined || target.lastDay != today;
-        if (target == undefined)
+        // Nothing of one forgotten for good while its reply was on its way.
+        if (!memory.gone.has(view.targetKey))
         {
-            target = {firstDay: today, lastDay: today, days: 0, lines: [], revision: 0};
-            memory.targets.set(view.targetKey, target);
+            let target = memory.targets.get(view.targetKey);
+            const met = target == undefined || target.lastDay != today;
+            if (target == undefined)
+            {
+                target = {firstDay: today, lastDay: today, days: 0, lines: [], revision: 0};
+                memory.targets.set(view.targetKey, target);
+            }
+            if (met)
+            {
+                ++target.days;
+                target.lastDay = today;
+            }
+            const lines = change(target.lines, edits.filter(edit => edit.scope == "target"),
+                target.revision == view.targetRevision, CHAT_MEMORY_MAX_TARGET_LINES);
+            if (lines != undefined)
+            {
+                target.lines = lines;
+                ++target.revision;
+            }
+            if (met || lines != undefined)
+                saved[view.targetKey] = encodeTarget(target);
+            for (const key of forgetExcess(view.userID, memory, view.targetKey))
+                saved[key] = undefined;
         }
-        if (met)
-        {
-            ++target.days;
-            target.lastDay = today;
-        }
-        const lines = change(target.lines, edits.filter(edit => edit.scope == "target"),
-            target.revision == view.targetRevision, CHAT_MEMORY_MAX_TARGET_LINES);
-        if (lines != undefined)
-        {
-            target.lines = lines;
-            ++target.revision;
-        }
-        if (met || lines != undefined)
-            saved[view.targetKey] = encodeTarget(target);
-        for (const key of forgetOldest(memory, view.targetKey))
-            saved[key] = undefined;
 
         if (Object.keys(saved).length > 0)
             void DBUserWriteQueueUtil.run(view.userID, () => DBChatMemoryUtil.save(view.userID, saved));
+    },
+    // Forgets for good what one helper or pet kept of a user, with whatever a reply of its still on its way would add.
+    forget: async (userID: string, targetKey: string, now: number): Promise<void> =>
+    {
+        const memory = await hold(userID, now);
+        if (memory == undefined)
+            return;
+        memory.gone.add(targetKey);
+        if (memory.targets.delete(targetKey))
+            void DBUserWriteQueueUtil.run(userID, () => DBChatMemoryUtil.save(userID, {[targetKey]: undefined}));
     },
     // A line a pet keeps of a user for something between the two that was no talk. Nothing is forgotten for it: where all
     // that may be kept already is, it isn't.
@@ -185,7 +198,7 @@ function decode(texts: {[key: string]: string}, now: number): ChatMemory
             : {days: Number(record[1]), firstDay: Number(record[2]), lastDay: Number(record[3]), lines, revision: 0});
     }
     return {general: toLines(texts[CHAT_MEMORY_GENERAL_KEY] ?? "", CHAT_MEMORY_MAX_GENERAL_LINES), generalRevision: 0,
-        targets, usedAt: now};
+        targets, gone: new Set(), usedAt: now};
 }
 
 function encodeTarget(target: ChatTargetMemory): string
@@ -281,21 +294,19 @@ function clean(text: string): string | undefined
     return StringUtil.truncateByCodePoints(plain, CHAT_MEMORY_MAX_LINE_LENGTH).trim();
 }
 
-// Where more helpers and pets keep lines of a user than may, those they talked with longest ago, by their keys, which
-// are forgotten; never the one given.
-function forgetOldest(memory: ChatMemory, keptKey: string): string[]
+// Where more helpers and pets keep lines of a user than may, those that give way, by their keys, which are forgotten:
+// first the ones that noted nothing, then those they talked with longest ago, and the user's own pets last; never the one
+// given.
+function forgetExcess(userID: string, memory: ChatMemory, keptKey: string): string[]
 {
-    const forgotten: string[] = [];
-    while (memory.targets.size > CHAT_MEMORY_MAX_TARGETS)
-    {
-        const oldest = [...memory.targets].filter(([key]) => key != keptKey)
-            .reduce<[string, ChatTargetMemory] | undefined>((least, entry) =>
-                (least == undefined || entry[1].lastDay < least[1].lastDay) ? entry : least, undefined);
-        if (oldest == undefined)
-            break;
-        memory.targets.delete(oldest[0]);
-        forgotten.push(oldest[0]);
-    }
+    const ownPets = ChatMemoryUtil.getPetKey(userID, "");
+    const rank = (key: string, target: ChatTargetMemory): number =>
+        key.startsWith(ownPets) ? 2 : (target.lines.length > 0) ? 1 : 0;
+    const forgotten = [...memory.targets].filter(([key]) => key != keptKey)
+        .sort(([keyA, a], [keyB, b]) => rank(keyA, a) - rank(keyB, b) || a.lastDay - b.lastDay)
+        .slice(0, Math.max(0, memory.targets.size - CHAT_MEMORY_MAX_TARGETS)).map(([key]) => key);
+    for (const key of forgotten)
+        memory.targets.delete(key);
     return forgotten;
 }
 
