@@ -181,8 +181,8 @@ export const nearbyObjectSelectorObservable = new Observable<((position: Vec3) =
 // target during selection swaps.
 export const gameModeObservable = new Observable<GameMode>("play");
 
-// A scripted step's own choice of what edit mode opens on: selects it and returns whether it did, or null
-// for the usual opening (see GameModeUtil.enterEditMode).
+// A scripted step's or the editing lesson's own choice of what edit mode opens on: selects it and returns whether it
+// did, or null for the usual opening (see GameModeUtil.enterEditMode).
 export const editModeOpeningOverrideObservable = new Observable<(() => boolean) | null>(null);
 
 // Number of focused UI inputs; 0 means game input is free.
@@ -215,6 +215,12 @@ export const screenCoachMarksObservable = new Observable<CoachMark[]>([]);
 // What the first-time hint on the screen teaches, or null: the other marks that come unasked wait while there is one (see
 // FTUEHintUtil).
 export const ftueHintObservable = new Observable<FTUEElementCode | null>(null);
+
+// Whether the user is being taken through the editing lesson of a multiplayer room (see EditLessonUtil).
+export const editLessonObservable = new Observable<boolean>(false);
+// Fires with the face whose spot the server keeps for the user's lesson, out of those asked for, or -1 for none. Never
+// peek() it.
+export const editLessonSpotKeptObservable = new Observable<number>();
 
 // Diagram (and caption) to show, or null. placement "edge" draws it small beside the action.
 export const screenDiagramObservable = new Observable<

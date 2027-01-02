@@ -28,7 +28,7 @@ import SignalTypeConfigMap from "../../../shared/networking/maps/signalTypeConfi
 import EncodableData from "../../../shared/networking/types/encodableData";
 import RequestRoomChangeSignal from "../../../shared/room/types/requestRoomChangeSignal";
 import { RoomTypeEnumMap } from "../../../shared/room/types/roomType";
-import { connectionStateObservable, notificationMessageObservable,
+import { connectionStateObservable, editLessonSpotKeptObservable, notificationMessageObservable,
     underMaintenanceObservable } from "../../system/clientObservables";
 import { tryStartClientProcess, endClientProcess, ongoingClientProcessExists } from "../../system/types/clientProcess";
 import BufferState from "../../../shared/networking/types/bufferState";
@@ -43,6 +43,8 @@ import UserViewSignal from "../../../shared/user/types/userViewSignal";
 import SetCookieSignal from "../../../shared/user/types/setCookieSignal";
 import UserMonitorSignal from "../../../shared/user/types/userMonitorSignal";
 import TutorialStepSignal from "../../../shared/singlePlayer/types/tutorialStepSignal";
+import EditLessonSpotSignal from "../../../shared/voxel/types/editLessonSpotSignal";
+import EditLessonSpotResultSignal from "../../../shared/voxel/types/editLessonSpotResultSignal";
 import HoldObjectSignal from "../../../shared/object/types/holdObjectSignal";
 import RoomTexturePackChangedSignal from "../../../shared/room/types/roomTexturePackChangedSignal";
 import RoomPrefsChangedSignal from "../../../shared/room/types/roomPrefsChangedSignal";
@@ -119,6 +121,9 @@ const incomingSignalHandlers: {[signalType: string]: (data: EncodableData) => vo
         PlayerShapeUnlockUtil.onBuyItemResultSignalReceived(data as BuyItemResultSignal),
     "rentHomeResultSignal": (data: EncodableData) =>
         HomeRentUtil.onRentHomeResultSignalReceived(data as RentHomeResultSignal),
+    // Through an observable: the lesson's own module plays scripted steps, which this one is loaded too early to import.
+    "editLessonSpotResultSignal": (data: EncodableData) =>
+        editLessonSpotKeptObservable.set((data as EditLessonSpotResultSignal).quadIndex),
     "addVoxelBlockSignal": (data: EncodableData) =>
         ClientVoxelManager.onAddVoxelBlockSignalReceived(data as AddVoxelBlockSignal),
     "moveVoxelBlockSignal": (data: EncodableData) =>
@@ -274,6 +279,7 @@ const SocketsClient =
     emitFrameRateReportSignal: (params: FrameRateReportSignal) => emitWhenReady("frameRateReportSignal", params),
     emitUserViewSignal: (params: UserViewSignal) => emitWhenReady("userViewSignal", params),
     emitTutorialStepSignal: (params: TutorialStepSignal) => emitWhenReady("tutorialStepSignal", params),
+    emitEditLessonSpotSignal: (params: EditLessonSpotSignal) => emitWhenReady("editLessonSpotSignal", params),
     emitHoldObjectSignal: (params: HoldObjectSignal) => emitWhenReady("holdObjectSignal", params),
     emitBuyItemSignal: (params: BuyItemSignal) => emitWhenReady("buyItemSignal", params),
     emitRentHomeSignal: (params: RentHomeSignal) => emitWhenReady("rentHomeSignal", params),

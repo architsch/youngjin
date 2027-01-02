@@ -30,7 +30,7 @@ import { PROP_IMAGE_SUBFOLDER } from "../../../shared/object/types/objectTypeCon
 import { PLAYER_HEIGHT, PLAYER_RADIUS_XZ } from "../../../shared/object/types/objectTypeConfig/playerObjectTypeConfig";
 import { ATMOSPHERE_COLOR_PALETTE_NAME, COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, COLLISION_LAYER_MIN,
     LIGHT_COLOR_PALETTE_NAME, MAX_ROOM_Y,
-    NUM_VOXEL_COLS, NUM_VOXEL_QUADS_PER_COLLISION_LAYER, NUM_VOXEL_ROWS,
+    NUM_VOXEL_COLS, NUM_VOXEL_QUADS_PER_COLLISION_LAYER, NUM_VOXEL_ROWS, OUTSIDE_COLOR_PALETTE_NAME,
     SANDBOX_SINGLE_PLAYER_MODE, ZONE_USER_NAME_FOR_NOBODY } from "../../../shared/system/sharedConstants";
 import ObjectScaleUtil from "../../../shared/object/util/objectScaleUtil";
 import RoomLightingUtil from "../../graphics/light/util/roomLightingUtil";
@@ -40,6 +40,7 @@ import { ColorPaletteMap } from "../../../shared/math/maps/colorPaletteMap";
 import { ObjectMetadata } from "../../../shared/object/types/objectMetadata";
 import { ObjectMetadataKeyEnumMap } from "../../../shared/object/types/objectMetadataKey";
 import { RoomTypeEnumMap } from "../../../shared/room/types/roomType";
+import EditLessonUtil from "../../singlePlayer/util/editLessonUtil";
 import { cameraModeObservable, orbitCameraAnglesObservable, orbitCameraTargetOverrideObservable,
     orbitCameraViewRequestObservable, orbitCameraZoomObservable, volumesShownObservable } from "../clientObservables";
 
@@ -373,6 +374,9 @@ const AutomationSetupUtil =
             // Player position and facing.
             pose: () => describePose(),
 
+            // Spares the user the editing lesson, which would take a script's first edit mode for itself.
+            skipEditLesson: () => EditLessonUtil.skip(),
+
             // Standable spots, nearest first, read from the room grid. The same cell can appear on
             // both storeys; collisionLayer distinguishes them. The roof's are listed only when asked for by it.
             standingSpots: (options?: {near?: {x: number, z: number}, collisionLayer?: number,
@@ -605,6 +609,7 @@ const AutomationSetupUtil =
                         maxStep: MAX_ROOM_PREFS_STEP,
                         lightColors: ColorPaletteMap[LIGHT_COLOR_PALETTE_NAME],
                         atmosphereColors: ColorPaletteMap[ATMOSPHERE_COLOR_PALETTE_NAME],
+                        outsideColors: ColorPaletteMap[OUTSIDE_COLOR_PALETTE_NAME],
                     };
                 },
 

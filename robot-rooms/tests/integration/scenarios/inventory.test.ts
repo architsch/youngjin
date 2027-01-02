@@ -51,7 +51,7 @@ import RoomFile from "../../../src/shared/room/types/roomFile";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
 import { COLLISION_LAYER_HEIGHT, GENERATED_WALL_THICKNESS, INITIAL_MULTI_PLAYER_ENTRANCE_POS,
     LOGIN_REWARD_DOLLARS, SIGNAL_BATCH_SEND_INTERVAL, STOREY_FLOOR_COLLISION_LAYER,
-    TUTORIAL_SINGLE_PLAYER_MODE, UNIT_VEC3, VOXEL_CELL_SIZE, WELCOME_REWARD_DOLLARS } from "../../../src/shared/system/sharedConstants";
+    UNIT_VEC3, VOXEL_CELL_SIZE } from "../../../src/shared/system/sharedConstants";
 import User from "../../../src/shared/user/types/user";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 import Voxel from "../../../src/shared/voxel/types/voxel";
@@ -802,57 +802,6 @@ describe("what coming back earns", () => {
         const reconnected = await harness.reconnectCaseB(user);
         await UserSessionUtil.joinFirstRoom(reconnected.socketUserContext);
         expect(rewardsSentTo(reconnected)).toEqual([LOGIN_REWARD_DOLLARS]);
-    });
-});
-
-describe("a new guest's welcome", () => {
-    beforeEach(() => {
-        vi.mocked(DBInventoryUtil.claimWelcomeReward).mockClear();
-    });
-
-    // Connected with a row saying their welcome is still to come, as a new guest's row does.
-    async function connectNewcomer(id: string = "newcomer", userType: number = UserTypeEnumMap.Guest): Promise<ConnectedUser>
-    {
-        const user = harness.connectUser({id, userName: id, userType});
-        (await DBUserUtil.findUserById(id))!.welcomeRewardDue = true;
-        return harness.reconnectUser(user);
-    }
-
-    // Through the room change, which gives it without waiting for the row.
-    async function enter(user: ConnectedUser, roomID: string): Promise<void>
-    {
-        await harness.joinRoom(user, roomID);
-        await new Promise(resolve => setTimeout(resolve, 0));
-    }
-
-    function rewardsSentTo(user: ConnectedUser): {dollars: number, welcome: boolean}[]
-    {
-        return getPendingSignals(user, "loginRewardSignal")
-            .map(({dollars, welcome}: LoginRewardSignal) => ({dollars, welcome}));
-    }
-
-    it("comes as they first enter a multiplayer room, in what they are told they hold and then told of", async () => {
-        const user = await connectNewcomer();
-        await enter(user, HUB_ID);
-        expect(inventoriesSentTo(user).pop()).toEqual({[DOLLAR]: WELCOME_REWARD_DOLLARS});
-        expect(rewardsSentTo(user)).toEqual([{dollars: WELCOME_REWARD_DOLLARS, welcome: true}]);
-        const sent = signalTypesSentTo(user);
-        expect(sent.lastIndexOf("inventorySignal")).toBeLessThan(sent.indexOf("loginRewardSignal"));
-        expect((await DBUserUtil.findUserById("newcomer"))!.inventory).toEqual({[DOLLAR]: WELCOME_REWARD_DOLLARS});
-    });
-
-    it("comes once, however often they change rooms or connect again", async () => {
-        const user = await connectNewcomer();
-        await enter(user, HUB_ID);
-        await enter(user, TUTORIAL_SINGLE_PLAYER_MODE);
-        await enter(user, HUB_ID);
-        expect(rewardsSentTo(user)).toHaveLength(1);
-
-        const reconnected = await harness.reconnectCaseB(user);
-        await enter(reconnected, HUB_ID);
-        expect(rewardsSentTo(reconnected)).toEqual([]);
-        expect(DBInventoryUtil.claimWelcomeReward).toHaveBeenCalledTimes(1);
-        expect((await DBUserUtil.findUserById("newcomer"))!.inventory).toEqual({[DOLLAR]: WELCOME_REWARD_DOLLARS});
     });
 });
 

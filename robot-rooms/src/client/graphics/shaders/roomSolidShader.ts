@@ -17,7 +17,7 @@ export const ROOM_SOLID_VIEW = {
 
 const VERTEX_PARS_GLSL = `
     uniform int roomSolidView;
-    // Where a cell's middle lies if the cell is near what is orbited (see RoomExposureUtil).
+    // What is near what is orbited, along with every cell it reaches into (see RoomExposureUtil).
     uniform vec3 roomNearCenter;
     uniform vec3 roomNearHalfSize;
     ${ROOM_CELL_PARS_GLSL}
@@ -37,7 +37,8 @@ const VERTEX_PARS_GLSL = `
 
         if (!isTurned || (flags & ${ROOM_CELL_IS_CARVED}) != 0)
             return false;
-        bool isNear = all(lessThan(abs((vec3(cell) + 0.5) * ROOM_CELL_SIZE - roomNearCenter), roomNearHalfSize));
+        bool isNear = all(lessThan(abs((vec3(cell) + 0.5) * ROOM_CELL_SIZE - roomNearCenter),
+            roomNearHalfSize + 0.5 * ROOM_CELL_SIZE));
         if (roomSolidView == ${ROOM_SOLID_VIEW.cover} && !isNear)
             return true;
         // (A roof that shows is the room's own. From below, an open cell has the room's floor to show.)

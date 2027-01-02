@@ -649,7 +649,7 @@ function describeUntouchable(room: Room, user: User, obj: AddObjectSignal, chang
     if (objectType == "Mirror" && !RoomValidationUtil.userIsAdmin(user))
         return `Only an admin ${change} a mirror.`;
     if (objectType == "ZoneRent" && !RoomValidationUtil.userIsAdmin(user))
-        return `Only an admin ${change} a home's sign: rent_home rents the home it names.`;
+        return `Only an admin ${change} a home's sign.`;
     if (objectType == "Cannon" && change == "removes" && !CannonStateUtil.isScrap(obj))
         return CANNON_STAYS;
     if (PetScrapUtil.isReviving(obj))

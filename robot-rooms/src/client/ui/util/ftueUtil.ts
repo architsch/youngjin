@@ -4,7 +4,9 @@ import FTUEElementUtil from "../../../shared/user/util/ftueElementUtil";
 import App from "../../app";
 import SocketsClient from "../../networking/client/socketsClient";
 import { screenCoachMarksObservable } from "../../system/clientObservables";
-import ChatFocusUtil from "./chatFocusUtil";
+
+// How to move, as the tutorial's first step and the first hint tell it.
+export const MOVE_CAPTION = "Drag to move";
 
 const FTUEUtil =
 {
@@ -39,12 +41,6 @@ const FTUEUtil =
     {
         screenCoachMarksObservable.change(coachMarks =>
             coachMarks.filter(mark => mark.ftueElementCode != ftueElementCode));
-    },
-    // How to move, as the tutorial's first step and the first hint tell it: with the keys where the main pointer is a mouse
-    // or trackpad, which a keyboard probably comes with.
-    getMoveCaption: (): string =>
-    {
-        return ChatFocusUtil.keepsFocus() ? "Drag to move,<br>or use the arrow keys" : "Drag to move";
     },
 }
 

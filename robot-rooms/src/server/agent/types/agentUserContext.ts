@@ -21,8 +21,6 @@ export default class AgentUserContext implements UserContext
     funnel: string;
     loginCount: number;
     inventory: Inventory;
-    // An agent is never a guest.
-    welcomeRewardDue: boolean = false;
     homeRents: HomeRent[];
     signalThrottleTimestamps: {[signalType: string]: number} = {};
     lastActedAt: number = Date.now();

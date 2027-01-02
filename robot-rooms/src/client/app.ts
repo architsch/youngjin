@@ -28,8 +28,9 @@ import "./singlePlayer/util/singlePlayerHelperUtil"; // Side-effect: plays a sin
 import { preloadGenericWorldSpaceGizmos } from "./graphics/types/gizmo/genericWorldSpaceGizmos"; // Side-effect: registers world-space gizmos that are used for general purposes; also exposes a pre-load hook
 import "./graphics/particle/util/particleTriggerUtil"; // Side-effect: plays the effects gameplay events call for
 import "./audio/util/audioTriggerUtil"; // Side-effect: plays the sounds gameplay and UI events call for
-import "./ui/util/signInPromptUtil"; // Side-effect: asks a guest to sign in as they gain a dollar
+import "./ui/util/signInPromptUtil"; // Side-effect: asks a guest to sign in once the bills they collect come to enough
 import "./ui/util/ftueActionUtil"; // Side-effect: records what the user does for the first time, so that nothing shows them how to do it again
+import "./singlePlayer/util/editLessonUtil"; // Side-effect: has edit mode open on the editing lesson for whoever is owed it
 import ParticleSystem from "./graphics/particle/particleSystem";
 import PrecipitationSystem from "./graphics/precipitation/precipitationSystem";
 import RoomSolidSystem from "./graphics/solid/roomSolidSystem";

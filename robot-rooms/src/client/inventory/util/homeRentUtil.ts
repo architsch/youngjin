@@ -28,7 +28,8 @@ export const TERMINATION_UNAVAILABLE_MESSAGE = "This rent can't be terminated no
 const REFUSAL_MESSAGES: {[asking in "rent" | "extend" | "terminate"]: {[outcome: HomeRentOutcome]: string}} = {
     rent: {
         [HomeRentOutcomeEnumMap.Unavailable]: "This home can't be rented now.",
-        [HomeRentOutcomeEnumMap.TooManyHomes]: `You can rent only ${MAX_HOMES_PER_USER} homes at a time.`,
+        [HomeRentOutcomeEnumMap.TooManyHomes]: "You can rent only "
+            + `${(MAX_HOMES_PER_USER == 1) ? "one home" : `${MAX_HOMES_PER_USER} homes`} at a time.`,
         [HomeRentOutcomeEnumMap.TooFewDollars]: "You don't have enough dollars.",
         [HomeRentOutcomeEnumMap.PriceChanged]: "The price has just changed. Try again.",
         [HomeRentOutcomeEnumMap.Failed]: "That didn't go through, and no dollars were spent. Try again.",

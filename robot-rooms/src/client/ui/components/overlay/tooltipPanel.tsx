@@ -35,7 +35,7 @@ export default function TooltipPanel({targetElementId, text, onDismiss}: Props)
     const pointerLeft = anchorCenterX - left;
     const showBelowAnchor = rect.top + rect.height * 0.5 < window.innerHeight * 0.5;
 
-    return <div className={`fixed z-50 px-3 py-2 text-sm text-left leading-snug text-gray-800 bg-gray-100 rounded-md drop-shadow-lg pointer-events-auto ${showBelowAnchor ? "" : "-translate-y-full"}`}
+    return <div className={`fixed z-50 px-3 py-2 text-sm text-left leading-snug whitespace-pre-line text-shadow-none text-gray-800 bg-gray-100 rounded-md drop-shadow-lg pointer-events-auto ${showBelowAnchor ? "" : "-translate-y-full"}`}
         style={{
             left: left,
             top: showBelowAnchor ? rect.bottom + TOOLTIP_GAP_PX : rect.top - TOOLTIP_GAP_PX,
@@ -51,6 +51,6 @@ export default function TooltipPanel({targetElementId, text, onDismiss}: Props)
 interface Props
 {
     targetElementId: string; // DOM element id of the control the panel hangs off and points at
-    text: string; // what the panel has to say
+    text: string; // what the panel has to say, its line breaks kept
     onDismiss: () => void; // called when the user presses anywhere other than the anchor
 }

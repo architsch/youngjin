@@ -58,7 +58,7 @@ appears:
 
 What follows the opening names kinds of things to do, never single objects or how one works (that
 page's rule 3). It promises nobody a room of their own, since nobody is given one (the game's
-`docs/networking/my_room.md`), though whoever has an account may rent a home (`docs/gameplay/home.md`).
+`docs/networking/my_room.md`), though a person with an account may rent a home (`docs/gameplay/home.md`).
 His own pages may word the game his way (the home page calls it *"A world made of virtual rooms, where
 you can build, explore, and interact with robot pets"*): such lines are his, and are not reported as a
 mismatch.

@@ -1,11 +1,12 @@
 import { OpenAreaExposureEnumMap } from "../../../../shared/room/types/openAreaExposure";
 import { RoomOutsideEnumMap } from "../../../../shared/room/types/roomOutside";
-import RoomPrefsUtil from "../../../../shared/room/util/roomPrefsUtil";
-import { ATMOSPHERE_COLOR_PALETTE_NAME } from "../../../../shared/system/sharedConstants";
+import RoomPrefsUtil, { MAX_NEAR_SELECTION_CLEAR_RANGE } from "../../../../shared/room/util/roomPrefsUtil";
+import { OUTSIDE_COLOR_PALETTE_NAME } from "../../../../shared/system/sharedConstants";
 import useEditableRoomPrefs from "../../util/editableRoomPrefs";
 import Text from "../basic/text";
 import DropdownInput from "../input/dropdownInput";
 import FormPaletteColorInput from "../input/formPaletteColorInput";
+import FormRangeInput from "../input/formRangeInput";
 import ScrollPanel from "./scrollPanel";
 
 // How a room is seen while it is edited (see CustomizeRoomPanel, @docs/graphics/camera_control.md, useEditableRoomPrefs).
@@ -23,6 +24,12 @@ export default function EditViewPanel({ anchorElementId, onClose }: Props)
                     setValue={(value) => apply(next => next.openAreaExposure = Number(value))}
                 />
             </div>
+            <FormRangeInput
+                label="Near-Selection Clear Range"
+                currValue={String(prefs.nearSelectionClearRange)}
+                setValue={(value) => apply(next => next.nearSelectionClearRange = Number(value))}
+                min="0" max={String(MAX_NEAR_SELECTION_CLEAR_RANGE)} step="1"
+            />
             <div className="flex flex-row items-center gap-1">
                 <Text content="Outside" size="sm"/>
                 <DropdownInput id="roomOutsideInput" options={OUTSIDE_OPTIONS}
@@ -32,7 +39,7 @@ export default function EditViewPanel({ anchorElementId, onClose }: Props)
             </div>
             {RoomPrefsUtil.outsideColorIsUsed(prefs) && <FormPaletteColorInput
                 label="Outside Color"
-                paletteName={ATMOSPHERE_COLOR_PALETTE_NAME}
+                paletteName={OUTSIDE_COLOR_PALETTE_NAME}
                 currValue={prefs.outsideColorIndex}
                 setColorIndex={(index) => apply(next => next.outsideColorIndex = index)}
             />}
@@ -54,8 +61,8 @@ const OUTSIDE_OPTIONS = [
         description: "In Edit mode, the sky is only seen through the room's openings."},
 ];
 
-// One setting per line, right-aligned so that the inputs line up.
-const COLUMN_CLASS_NAMES = "flex flex-col items-end gap-1 shrink-0";
+// One setting per line, right-aligned so that the inputs line up. On a narrow screen the slider's track gives way.
+const COLUMN_CLASS_NAMES = "flex flex-col items-end gap-1 min-w-0";
 
 interface Props
 {

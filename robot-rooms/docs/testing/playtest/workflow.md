@@ -81,6 +81,7 @@ A real browser and socket. Data assertions use the page's authenticated request 
 - `say` sends chat through the real HUD input and needs non-empty text.
 - **The [house rules](../../networking/ftue.md#house-rules) cover a new guest's screen** until OK is pressed. `skipTutorial` and `dismissPopups` press it; Escape doesn't close them.
 - **Always `skipTutorial` before anything multiplayer.** A new guest may start in the tutorial, where room navigation silently does nothing. In a hub it passes at once.
+- **A new guest's first edit mode in a multiplayer room is the [editing lesson](../../networking/ftue.md#the-editing-lesson)**, which locks the selection and the mode. `enterEditMode` and `ensureEditMode` count it as done first (`Interact.skipEditLesson`); `"lesson": true` on `enterEditMode` keeps it, as clicking the switch by its id does.
 - **Always `end`.** Otherwise the player lingers until the stale-socket sweep, which the next run reads as a bug.
 - Ready-made plans are in `dev/scripts/playtest/plans/`. Artifacts go to `temp/playtest/artifacts/`.
 

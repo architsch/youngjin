@@ -176,6 +176,8 @@ async function getUserFromReq(req: Request, res: Response, admitsAnonymousVisito
         const dbUser = lookUpResult.data[0];
         if (dbUser)
         {
+            // Told to the page (see EJSUtil.makeEJSParams). A guest made by this request has none.
+            (req as any).loginCount = DBUserUtil.getLoginCount(dbUser);
             if (admitsAnonymousVisitors)
                 DBUserUtil.updateLastLogin(userId, dbUser.lastLoginAt, region);
             return DBUserUtil.fromDBType(dbUser);

@@ -5,14 +5,15 @@ import { OpenAreaExposureEnumMap } from "../../../shared/room/types/openAreaExpo
 import { PrecipitationTypeEnumMap } from "../../../shared/room/types/precipitationType";
 import { RoomOutsideEnumMap } from "../../../shared/room/types/roomOutside";
 import ColorUtil from "../../../shared/math/util/colorUtil";
-import { ATMOSPHERE_COLOR_PALETTE_NAME, LIGHT_COLOR_PALETTE_NAME } from "../../../shared/system/sharedConstants";
+import { ATMOSPHERE_COLOR_PALETTE_NAME, LIGHT_COLOR_PALETTE_NAME, OUTSIDE_COLOR_PALETTE_NAME }
+    from "../../../shared/system/sharedConstants";
 import AgentUserContext from "../types/agentUserContext";
 import AgentRoomSettings from "../types/agentRoomSettings";
 import AgentRoomUtil from "./agentRoomUtil";
 
-// A setting: a color from a palette, one of a few kinds (told by its name in their map, in lower case), or a level
-// (a step of the room's prefs, told as 0 to 100).
-type Setting = {pref: keyof RoomPrefs, palette?: string, kinds?: Record<string, number>};
+// A setting: a color from a palette, one of a few kinds (told by its name in their map, in lower case), a number of
+// blocks, or a level (a step of the room's prefs, told as 0 to 100).
+type Setting = {pref: keyof RoomPrefs, palette?: string, kinds?: Record<string, number>, isInBlocks?: boolean};
 
 // The customize-room panel's sections and their settings, by the names it shows them under (the hub order and the
 // description are an admin's, and left out: look gives the description).
@@ -65,8 +66,9 @@ const SETTINGS: {[group: string]: {[setting: string]: Setting}} = {
     },
     edit_view: {
         open_areas: {pref: "openAreaExposure", kinds: OpenAreaExposureEnumMap},
+        near_selection_clear_range: {pref: "nearSelectionClearRange", isInBlocks: true},
         outside: {pref: "outside", kinds: RoomOutsideEnumMap},
-        outside_color: {pref: "outsideColorIndex", palette: ATMOSPHERE_COLOR_PALETTE_NAME},
+        outside_color: {pref: "outsideColorIndex", palette: OUTSIDE_COLOR_PALETTE_NAME},
     },
 };
 
@@ -78,7 +80,8 @@ const AgentRoomSettingsUtil =
         const room = AgentRoomUtil.getCurrentRoom(ctx);
         if (room == undefined)
             return {error: "You aren't in a room."};
-        return {settings: describe(room), note: "Levels run from 0 to 100."};
+        return {settings: describe(room),
+            note: "Levels run from 0 to 100. near_selection_clear_range is a number of blocks."};
     },
 }
 
@@ -108,6 +111,8 @@ function tell(setting: Setting, value: number): string | number
         return toHex(setting.palette, value);
     if (setting.kinds != undefined)
         return (Object.keys(setting.kinds).find(kind => setting.kinds![kind] == value) ?? "").toLowerCase();
+    if (setting.isInBlocks)
+        return value;
     return Math.round(value * 100 / MAX_ROOM_PREFS_STEP);
 }
 

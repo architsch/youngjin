@@ -11,6 +11,11 @@ export default interface UserMonitorEntry
     roomID: string;
     // What that room is (see RoomDescUtil), or "" if nobody has said.
     roomDesc: string;
-    // When they last came into a room, by the server's clock.
+    // When they last came into a room, by the server's clock, or 0 once they are gone.
     enteredAt: number;
+    // When something was last added to what admins read of what they did (see VisitorLogUtil), by the same clock.
+    lastActivityAt: number;
+    // How long they had been in the game by then, in milliseconds, over all their visits since admins were first told
+    // of them. Someone present has been in it from then on too.
+    spentMs: number;
 }

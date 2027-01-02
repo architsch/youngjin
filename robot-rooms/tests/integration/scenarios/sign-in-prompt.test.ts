@@ -1,19 +1,22 @@
-/** Asking a guest to sign in each time a dollar reaches them (see SignInPromptUtil). */
+/** Asking a guest to sign in once the bills they collect add up to enough (see SignInPromptUtil). */
 import { describe, it, expect, beforeEach, afterEach, vi, Mock } from "vitest";
 
 vi.mock("../../../src/client/app", () => ({ default: { getUser: vi.fn() } }));
 
 import { InventoryItemTypeEnumMap } from "../../../src/shared/inventory/types/inventoryItemType";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
-import { COACH_MARK_DURATION_MS } from "../../../src/client/ui/util/signInPromptUtil";
+import { COACH_MARK_DURATION_MS, SIGN_IN_PROMPT_MIN_DOLLARS } from "../../../src/client/ui/util/signInPromptUtil";
 
 describe("asking a guest to sign in", () => {
+    const DOLLAR = InventoryItemTypeEnumMap.Dollar;
     let observables: typeof import("../../../src/client/system/clientObservables");
-    let popups: string[];
 
     const marks = () => observables.screenCoachMarksObservable.peek();
-    const texts = () => marks().map(mark => mark.text);
-    const gainDollar = () => observables.inventoryGainObservable.set(InventoryItemTypeEnumMap.Dollar);
+    // A bill reaching the count, which then shows so many dollars.
+    const collectBill = (dollarsShown: number) => {
+        observables.inventoryObservable.set({[DOLLAR]: dollarsShown});
+        observables.inventoryGainObservable.set(DOLLAR);
+    };
     // A reward told, then shown under the count, then gone, as LoginRewardUtil steps through them.
     const reward = () => ["waiting", "shown", "none"].forEach(stage => observables.loginRewardStageObservable.set(stage as any));
 
@@ -24,8 +27,6 @@ describe("asking a guest to sign in", () => {
         (App.getUser as Mock).mockReturnValue({userType});
         observables = await import("../../../src/client/system/clientObservables");
         await import("../../../src/client/ui/util/signInPromptUtil");
-        popups = [];
-        observables.popupStateObservable.addListener("test", state => { popups.push(state.popupType); });
     }
 
     beforeEach(() => {
@@ -36,35 +37,31 @@ describe("asking a guest to sign in", () => {
         vi.useRealTimers();
     });
 
-    it("comes under the count as soon as a bill's dollar reaches it, green, with a button to sign in and an x", async () => {
+    it("comes with the bill that brings the count to enough, never with less, nor for a reward", async () => {
         await openPage(UserTypeEnumMap.Guest);
+        collectBill(SIGN_IN_PROMPT_MIN_DOLLARS - 1);
+        observables.inventoryObservable.set({[DOLLAR]: SIGN_IN_PROMPT_MIN_DOLLARS});
+        reward();
         expect(marks()).toEqual([]);
 
-        gainDollar();
-        expect(marks()).toEqual([expect.objectContaining({targetElementId: "dollarCounter", text: "to save progress",
-            green: true, button: expect.objectContaining({label: "Sign In"}), onDismiss: expect.any(Function)})]);
-        expect(marks()[0].reward).toBeUndefined();
+        collectBill(SIGN_IN_PROMPT_MIN_DOLLARS);
+        expect(marks()).toEqual([expect.objectContaining({targetElementId: "dollarCounter",
+            button: expect.objectContaining({label: "Sign In"}), onDismiss: expect.any(Function)})]);
     });
 
-    it("gives way to a reward's mark, from the moment the reward is told, and comes back as soon as it has gone", async () => {
+    it("gives way to a reward's mark, and comes back as soon as it has gone, for a while", async () => {
         await openPage(UserTypeEnumMap.Guest);
-        gainDollar();
+        collectBill(SIGN_IN_PROMPT_MIN_DOLLARS);
         const stage = observables.loginRewardStageObservable;
 
         stage.set("waiting");
-        expect(marks()).toEqual([]);
-        gainDollar();
-        vi.advanceTimersByTime(60_000);
-        expect(marks()).toEqual([]);
-
         stage.set("shown");
         vi.advanceTimersByTime(60_000);
         expect(marks()).toEqual([]);
 
         stage.set("none");
-        expect(texts()).toEqual(["to save progress"]);
         vi.advanceTimersByTime(COACH_MARK_DURATION_MS - 1);
-        expect(texts()).toEqual(["to save progress"]);
+        expect(marks()).toHaveLength(1);
         vi.advanceTimersByTime(1);
         expect(marks()).toEqual([]);
     });
@@ -73,8 +70,7 @@ describe("asking a guest to sign in", () => {
         for (const userType of [UserTypeEnumMap.Member, UserTypeEnumMap.Admin])
         {
             await openPage(userType);
-            gainDollar();
-            reward();
+            collectBill(SIGN_IN_PROMPT_MIN_DOLLARS);
             vi.advanceTimersByTime(60_000);
             expect(marks()).toEqual([]);
         }

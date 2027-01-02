@@ -3,6 +3,7 @@ import Room from "../../room/types/room";
 import { DAY_IN_MS, HOME_RENT_EXTENSION_INTERVAL_MS, HOME_RENT_PERIOD_MS, HOUR_IN_MS, MINUTE_IN_MS }
     from "../../system/sharedConstants";
 import User from "../../user/types/user";
+import { UserTypeEnumMap } from "../../user/types/userType";
 import RestrictedZoneUtil from "../../voxel/util/restrictedZoneUtil";
 import AddObjectSignal from "../types/addObjectSignal";
 import { HomeOffer } from "../types/homeOffer";
@@ -67,10 +68,10 @@ const HomeUtil =
                 new EncodableByteString(ZoneRentStateUtil.encodeTerms(zoneName, monthlyFee))});
     },
     // What a kiosk's button does for a user: rents a home nobody rents, or extends their own rent while it runs, once it
-    // can be (see getTimeUntilExtendable).
+    // can be (see getTimeUntilExtendable). Nothing for an AI agent: homes are for people alone.
     getOffer: (status: HomeStatus, user: User, now: number): HomeOffer =>
     {
-        if (!status.exists)
+        if (!status.exists || user.userType == UserTypeEnumMap.Agent)
             return "none";
         if (status.renterUserName.length == 0)
             return "rent";

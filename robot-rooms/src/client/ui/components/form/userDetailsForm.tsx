@@ -58,8 +58,9 @@ export default function UserDetailsForm({ userID }: UserDetailsProps)
     </Form>;
 }
 
-// select-text overrides the page-wide select-none.
-const panelClassName = "w-[70vw] max-w-160 h-[55vh] min-h-0 p-2 overflow-auto rounded-md yj-surface-concave " +
+// Narrower but on a touch device: the popup then stands at the right (see Popup's align), the user monitor in view beside
+// it. select-text overrides the page-wide select-none.
+const panelClassName = "w-[70vw] max-w-102.5 pointer-coarse:max-w-160 h-[55vh] min-h-0 p-2 overflow-auto rounded-md yj-surface-concave " +
     "bg-black text-gray-300 text-left yj-text-xs whitespace-pre-wrap select-text pointer-events-auto";
 
 const logPartClassNames: {[kind in VisitorLogPart["kind"]]: string} = {
@@ -68,9 +69,11 @@ const logPartClassNames: {[kind in VisitorLogPart["kind"]]: string} = {
     exited: "text-rose-400",
     roomChange: "text-cyan-300",
     chat: "text-violet-300",
+    reply: "text-blue-400",
+    standIn: "text-orange-400",
     room: "text-amber-300",
     roomDesc: "text-teal-300",
-    recipient: "text-fuchsia-300",
+    name: "text-fuchsia-300",
     message: "text-white",
     plain: "",
 };

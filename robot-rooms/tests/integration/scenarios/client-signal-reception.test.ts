@@ -270,14 +270,14 @@ describe("what is said of a room in a browser", () => {
     });
 });
 
-describe("what coming back, or a new guest's first multiplayer room, has earned, in a browser", () => {
+describe("what coming back has earned, in a browser", () => {
     const DOLLAR = InventoryItemTypeEnumMap.Dollar;
     const rewardText = (dollars: number) => `Welcome back!\nHere's your $${dollars}\ndaily reward.`;
     const MARK = {targetElementId: "dollarCounter", reward: true, text: rewardText(LOGIN_REWARD_DOLLARS)};
     let hidden: boolean;
     let stages: string[];
 
-    const receive = () => LoginRewardUtil.onLoginRewardSignalReceived(new LoginRewardSignal(LOGIN_REWARD_DOLLARS, false));
+    const receive = () => LoginRewardUtil.onLoginRewardSignalReceived(new LoginRewardSignal(LOGIN_REWARD_DOLLARS));
     const marks = () => screenCoachMarksObservable.peek();
 
     beforeEach(() => {

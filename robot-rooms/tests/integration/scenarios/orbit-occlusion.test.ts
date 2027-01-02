@@ -5,11 +5,13 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi, Mock } from "vitest";
 
-// How fast the cone of sight widens (see ORBIT_SIGHT_CONE_RADIUS_PER_DISTANCE), for a test to set.
+// How fast the cone of sight widens (see ORBIT_SIGHT_CONE_RADIUS_PER_DISTANCE), and the cut through solid blocks with it,
+// for a test to set.
 const sightCone = vi.hoisted(() => ({radiusPerDistance: 0}));
 vi.mock("../../../src/client/system/clientConstants", async (importOriginal) => ({
     ...(await importOriginal<Record<string, unknown>>()),
     get ORBIT_SIGHT_CONE_RADIUS_PER_DISTANCE() { return sightCone.radiusPerDistance; },
+    get ORBIT_SOLID_CUT_RADIUS_PER_DISTANCE() { return sightCone.radiusPerDistance; },
 }));
 
 vi.mock("../../../src/client/graphics/graphicsManager", async () => {
@@ -101,6 +103,8 @@ const lowerSideOf = (rowOrCol: number) => rowOrCol * VOXEL_CELL_SIZE;
 
 // How fast the cone of sight widens in these scenarios: its radius per unit of distance from the orbit's pivot.
 const SIGHT_CONE_RADIUS_PER_DISTANCE = 0.3;
+// How many blocks from the target it takes nothing, unless a scenario sets another range.
+const CLEAR_RANGE = 2;
 // How far up its target's height the orbit's pivot lies from the middle (see OrbitCameraPose).
 const PIVOT_HEIGHT_PER_HALF_HEIGHT = 0.2;
 
@@ -169,6 +173,11 @@ function attachProp(imagePath: string, pos: Vec3, dir: Vec3): void
     // The game object the client would have made of it, as far as the hider looks at one.
     prop = {params, config: ObjectTypeConfigMap.getConfigByIndex(propTypeIndex),
         components: {orbitOccluder: {}}, forEachOwnedInstance: () => {}} as unknown as GameObject;
+}
+
+function setEditView(openAreaExposure: number, nearSelectionClearRange: number): void
+{
+    RoomExposureUtil.setRoomPrefs({...RoomPrefsUtil.decode(""), openAreaExposure, nearSelectionClearRange});
 }
 
 // Clears the view of a target from a place on its orbit: azimuth from the room's +x round towards +z, and
@@ -250,7 +259,7 @@ beforeEach(() => {
 
     sightCone.radiusPerDistance = SIGHT_CONE_RADIUS_PER_DISTANCE;
     roofShownObservable.set(false);
-    RoomExposureUtil.setRoomPrefs(RoomPrefsUtil.decode(""));
+    setEditView(OpenAreaExposureEnumMap.All, CLEAR_RANGE);
     RoomExposureUtil.setOrbitViewOn(true);
     hiddenInstanceIds.clear();
     vi.spyOn(InstancedMeshGraphics, "setInstanceHidden").mockImplementation((instancedMeshId, instanceId, hidden) => {
@@ -366,6 +375,26 @@ describe("the cone of sight", () => {
             [ROW - 3, ROW - 2, ROW - 1, ROW, ROW + 1, ROW + 2, ROW + 3]);
     });
 
+    it("takes nothing within the clear range, and no more where solid blocks stand in the view", () => {
+        standWall(COL);
+        standBothWalls();
+        const lookAtWallWith = (openAreaExposure: number, clearRange: number) => {
+            setEditView(openAreaExposure, clearRange);
+            lookAt(VoxelQueryUtil.getVoxelBlockBox(ROW, COL, 1), 0, 10, 6);
+        };
+        const opensWall = (wallCol: number) => hiddenQuadsWhere((_row, col) => col == wallCol).length > 0;
+
+        const reachesFirstWall = NEAR_TARGET_COL - COL;
+        for (const clearRange of [reachesFirstWall - 1, reachesFirstWall])
+        {
+            lookAtWallWith(OpenAreaExposureEnumMap.All, clearRange);
+            expect([opensWall(NEAR_TARGET_COL), opensWall(NEAR_CAMERA_COL)]).toEqual([clearRange < reachesFirstWall, true]);
+            const hidden = sorted(hiddenInstanceIds);
+            lookAtWallWith(OpenAreaExposureEnumMap.Near, clearRange);
+            expect(sorted(hiddenInstanceIds)).toEqual(hidden);
+        }
+    });
+
     describe("and the room's own floor", () => {
         // Something standing on the floor over the tile, the size of a character.
         const figure: AABB3 = {center: {x: TILE.center.x, y: 0.9, z: TILE.center.z},
@@ -392,7 +421,7 @@ describe("the cone of sight", () => {
 });
 
 describe("solid blocks that stand in the view", () => {
-    it("are cut away before the target, and hide what else is open among them", () => {
+    it("are cut away before the target and what is near it, and hide what else is open among them", () => {
         // Two chambers side by side in a room otherwise solid, the tile in the middle of one's floor.
         const OTHER_ROW = ROW + 8, ALL_LAYERS = 2 ** NUM_COLLISION_LAYERS - 1, CHAMBER_LAYERS = 0b111111;
         for (const voxel of room.voxelGrid.voxels)
@@ -402,14 +431,15 @@ describe("solid blocks that stand in the view", () => {
             voxel.blockLayerMask = isInChamber ? ALL_LAYERS & ~CHAMBER_LAYERS : ALL_LAYERS;
         }
         drawRoom();
-        const seesFloorAt = (row: number) => !ClientVoxelQueryUtil.lineSegmentIsBlockedByDrawnVoxelBlock(
-            camera.position, new THREE.Vector3(TILE.center.x, 0, VoxelQueryUtil.getWorldZAtVoxelRowCenter(row)));
+        const floorsSeenWith = (openAreaExposure: number, clearRange: number) => {
+            setEditView(openAreaExposure, clearRange);
+            lookAtTileFrom(0, 60);
+            return [ROW, OTHER_ROW].map(row => !ClientVoxelQueryUtil.lineSegmentIsBlockedByDrawnVoxelBlock(
+                camera.position, new THREE.Vector3(TILE.center.x, 0, VoxelQueryUtil.getWorldZAtVoxelRowCenter(row))));
+        };
 
-        lookAtTileFrom(0, 60);
-        expect([seesFloorAt(ROW), seesFloorAt(OTHER_ROW)]).toEqual([true, true]);
-
-        RoomExposureUtil.setRoomPrefs({...RoomPrefsUtil.decode(""), openAreaExposure: OpenAreaExposureEnumMap.Near});
-        lookAtTileFrom(0, 60);
-        expect([seesFloorAt(ROW), seesFloorAt(OTHER_ROW)]).toEqual([true, false]);
+        expect(floorsSeenWith(OpenAreaExposureEnumMap.All, 1)).toEqual([true, true]);
+        expect(floorsSeenWith(OpenAreaExposureEnumMap.Near, 1)).toEqual([true, false]);
+        expect(floorsSeenWith(OpenAreaExposureEnumMap.Near, OTHER_ROW - ROW)).toEqual([true, true]);
     });
 });

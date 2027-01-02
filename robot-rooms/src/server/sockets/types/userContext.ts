@@ -22,9 +22,6 @@ export default interface UserContext
     loginCount: number;
     // What the user holds, as read from the row on connecting and kept up to date since (see ServerInventoryManager).
     inventory: Inventory;
-    // Whether the row said, on connecting, that a guest's welcome reward is still to be given (see
-    // ServerInventoryManager.giveWelcomeReward); false once it has been tried.
-    welcomeRewardDue: boolean;
     // The homes they have paid to rent, as read from the row and kept up to date likewise (see HomeRentServerUtil).
     homeRents: HomeRent[];
 

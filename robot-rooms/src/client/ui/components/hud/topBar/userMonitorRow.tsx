@@ -9,16 +9,14 @@ import UserMonitorEntry from "../../../../../shared/user/types/userMonitorEntry"
 
 // One user in the user monitor, named as their speech bubble names them. A button selects their character, and is lit
 // while it is selected, or asks to go to the room they are in; one who has left the game has none.
-export default function UserMonitorRow({ sectionId, entry, inThisRoom, showsStay, selected, now }: Props)
+export default function UserMonitorRow({ sectionId, entry, inThisRoom, time, selected, now }: Props)
 {
-    const {userID, userName, isAdmin, present, enteredAt} = entry;
+    const {userID, userName, isAdmin, present} = entry;
     const newcomer = inThisRoom && UserMonitorUtil.isNewcomer(entry, now);
 
     // Its user is read off it by UserMonitorTooltip.
     return <div data-user-id={userID} className={`flex flex-row items-center gap-1.5 py-px text-xs ${newcomer ? "font-bold" : ""}`}>
-        {showsStay && <span className="shrink-0 text-gray-400 whitespace-pre">
-            {UserMonitorUtil.formatStay(now - enteredAt)}
-        </span>}
+        {time != undefined && <span className="shrink-0 text-gray-400 whitespace-pre">{time}</span>}
         <span className={`truncate text-amber-300 ${isAdmin ? "opacity-50" : ""}`}>{userName}</span>
         <IconButton id={`${sectionId}.details.${userID}`} icon={<MagnifierIcon/>} size="xs"
             onClick={() => PopupUtil.openPopup({popupType: "userDetails", params: {userID}})}/>
@@ -35,7 +33,8 @@ interface Props
     entry: UserMonitorEntry;
     // Whether they are in the admin's own room.
     inThisRoom: boolean;
-    showsStay: boolean;
+    // What stands before their name, if anything.
+    time?: string;
     selected: boolean;
     // By the server's clock.
     now: number;

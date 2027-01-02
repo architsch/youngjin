@@ -45,6 +45,13 @@ export const AWAY_DISCONNECT_DELAY_MS = 10 * MINUTE_IN_MS;
 // How long a player whose connection dropped unasked stays in their room, shown offline, for their page to take it up
 // again (see SeatHoldUtil).
 export const DROPPED_CONNECTION_HOLD_MS = MINUTE_IN_MS;
+// How long a spot of a room is kept for someone going through the editing lesson, which their page gives up on once it
+// has taken that long (see EditLessonSpotUtil).
+export const EDIT_LESSON_SPOT_HOLD_MS = 5 * MINUTE_IN_MS;
+// What a user did in the game is kept this long for admins to read, and of this many users, those who did something last
+// (see VisitorLogUtil). An admin's page lists no more of them (see UserMonitorUtil).
+export const VISITOR_KEPT_MS = 12 * HOUR_IN_MS;
+export const MAX_VISITORS_KEPT = 64;
 // How often at most a page tells the server that its frame rate is too low (see FrameRateReportUtil).
 export const LOW_FRAME_RATE_REPORT_INTERVAL_MS = MINUTE_IN_MS;
 // ThingsPool's website, whose pages a link someone says opens over the game (see MessageLinkOpenUtil).
@@ -92,6 +99,8 @@ export const LABEL_COLOR_PALETTE_NAME = "LabelColor";
 export const LIGHT_COLOR_PALETTE_NAME = "Light";
 // And its fog, sky, cloud and ground colors in this one.
 export const ATMOSPHERE_COLOR_PALETTE_NAME = "Atmosphere";
+// And the plain color of its outside in this one.
+export const OUTSIDE_COLOR_PALETTE_NAME = "Outside";
 
 // Firestore's document id limit (bounds a door's destination id).
 export const DOCUMENT_ID_MAX_LENGTH = 1500;
@@ -107,8 +116,6 @@ export const HUB_ROOM_ID_KEYWORD = "hub";
 
 // What coming back earns a user, once a day (see ServerInventoryManager.welcomeUser).
 export const LOGIN_REWARD_DOLLARS = 5;
-// What a new guest earns once, on first entering a multiplayer room (see ServerInventoryManager.giveWelcomeReward).
-export const WELCOME_REWARD_DOLLARS = 5;
 // What the cheat code gives, on a dev server alone (see DebugCommandUtil, UserCommandUtil).
 export const CHEAT_DOLLARS = 10;
 // A seed a dev server's test room is built from (see TestEnvUtil), as its cheat code takes it and sends it; and how
@@ -130,7 +137,7 @@ export const PET_WRENCH_PRICE_DOLLARS = 8;
 export const HOME_RENT_PERIOD_MS = 30 * DAY_IN_MS;
 export const HOME_RENT_EXTENSION_INTERVAL_MS = 1 * MINUTE_IN_MS;
 // How many homes a user may rent at a time, across all rooms.
-export const MAX_HOMES_PER_USER = 2;
+export const MAX_HOMES_PER_USER = 1;
 // What an admin may ask for a rent, in dollars, and what a new rent kiosk asks.
 export const MIN_HOME_RENT_DOLLARS = 1;
 export const MAX_HOME_RENT_DOLLARS = 10000;

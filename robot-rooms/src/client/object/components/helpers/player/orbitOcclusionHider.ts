@@ -24,7 +24,8 @@ import RoomExposureUtil from "../../../../voxel/util/roomExposureUtil";
 import VoxelQuadInstanceUtil from "../../../../voxel/util/voxelQuadInstanceUtil";
 import PhysicsColliderStateUtil from "../../../../../shared/physics/util/physicsColliderStateUtil";
 import ObjectAttachmentUtil from "../../../../../shared/object/util/objectAttachmentUtil";
-import { DIRECTION_VECTORS, ORBIT_SIGHT_CONE_RADIUS_PER_DISTANCE } from "../../../../system/clientConstants";
+import { DIRECTION_VECTORS, ORBIT_SIGHT_CONE_RADIUS_PER_DISTANCE,
+    ORBIT_SOLID_CUT_RADIUS_PER_DISTANCE } from "../../../../system/clientConstants";
 import { roofShownObservable } from "../../../../system/clientObservables";
 import { COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, DIR_VEC_BY_CODE, MAX_ROOM_Y, NEAR_EPSILON,
     NUM_VOXEL_COLS, NUM_VOXEL_QUADS_PER_COLLISION_LAYER, NUM_VOXEL_ROWS,
@@ -40,10 +41,10 @@ import { COLLISION_LAYER_HEIGHT, COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, DIR_V
 // - Voxels are culled by sweeping the target box toward the camera through the grid, then tested
 //   against samples. Other meshes are raycast along the samples, and a hit hides the whole object,
 //   an attached one only along with a block it rests on (see restsOnHiddenBlock).
-// - Where the room's solid blocks stand in the view (see RoomExposureUtil), those that draw nothing of their own are
-//   judged as well, and every cell in the way is carved out of them.
+// - The target itself is protected, and what is near it is spared (see setProtectedRegion).
+// - Where the room's solid blocks stand in the view (see RoomExposureUtil), no more is hidden for that: they are cut
+//   through besides (see carveSolidInTheWay).
 // - What stands on the room's roof goes along with that (see roofIsLeftOut, hideThingsOnRoof).
-// - The target itself is protected (see setProtectedRegion).
 // - Sweeps are throttled: frequent while the camera moves, rare at rest.
 
 const minSweepInterval = 0.15; // seconds between sweeps while the camera keeps moving
@@ -89,14 +90,16 @@ const targetBox: AABB3 = {center: {x: 0, y: 0, z: 0}, halfSize: {x: 0, y: 0, z: 
 // Distance a sample ray is carried past its aim: the target's bounding-sphere diameter.
 let targetSpan = 0;
 
-// A voxel target's block with the blocks around it (see setProtectedRegion), and how far it reaches from the middle of
-// that block: two blocks to each side, one above and one below.
-const protectedNeighborhood: AABB3 = {center: {x: 0, y: 0, z: 0}, halfSize: {x: 0, y: 0, z: 0}};
-const protectedReach: Vec3 = {x: 2.5 * VOXEL_CELL_SIZE, y: 1.5 * COLLISION_LAYER_HEIGHT, z: 2.5 * VOXEL_CELL_SIZE};
-const nowhere: AABB3 = {center: {x: 0, y: -Infinity, z: 0}, halfSize: {x: 0, y: 0, z: 0}};
+// The region nothing may be hidden from, and the one the cone of sight takes nothing from (see setProtectedRegion).
+let protectedRegion: Readonly<AABB3> = targetBox;
+const nearRegion = RoomExposureUtil.getNearRegion();
+let targetIsFace = false;
 
-// The region nothing may be hidden from (see setProtectedRegion).
-let protectedRegion: AABB3 = targetBox;
+// What the cut through the solid blocks keeps in view (see setSeenBox).
+const seenBox = {center: new THREE.Vector3(), halfSize: new THREE.Vector3()};
+const seenBounds = new THREE.Box3();
+const halfCell = new THREE.Vector3(0.5 * VOXEL_CELL_SIZE, 0.5 * COLLISION_LAYER_HEIGHT, 0.5 * VOXEL_CELL_SIZE);
+const pointVecTemp = new THREE.Vector3();
 
 // The room's own floor is of flat tiles, carrying no thickness of their own.
 const tileBoxTemp: AABB3 = {center: {x: 0, y: 0, z: 0},
@@ -107,11 +110,12 @@ const columnMargin = 0.01;
 const columnBoxTemp: AABB3 = {center: {x: 0, y: 0.5 * MAX_ROOM_Y, z: 0}, halfSize: {
     x: 0.5 * VOXEL_CELL_SIZE + columnMargin, y: 0.5 * MAX_ROOM_Y + columnMargin, z: 0.5 * VOXEL_CELL_SIZE + columnMargin}};
 
-// The cone of sight (see setSightCone): its tip, and how far its base reaches from the camera along x and z.
+// The cone of sight (see setSightCone): its tip, and how far its base reaches from the camera along x and z for each
+// unit of its radius per distance.
 const sightConeTip = new THREE.Vector3();
 const sightConeAxisTemp = new THREE.Vector3();
-let sightConeReachX = 0;
-let sightConeReachZ = 0;
+let sightConeSpreadX = 0;
+let sightConeSpreadZ = 0;
 
 // The plane that bounds the cone, if any: the axis it faces along, where it lies on that axis, and
 // which way along the axis is in front of it.
@@ -153,8 +157,9 @@ export default class OrbitOcclusionHider
     private roofIsLeftOut = false;
     private hiddenWithRoofByKey: {[occluderKey: string]: HiddenOccluder} = {};
 
-    // Whether solid blocks stood in the view at the last sweep (see RoomExposureUtil).
+    // Whether solid blocks stood in the view at the last sweep, and the clear range it went by (see RoomExposureUtil).
     private solidStands = false;
+    private clearRange = 0;
 
     // The objects any of that belongs to, by their ids.
     private hiddenObjectIds: Set<string> = new Set();
@@ -171,7 +176,9 @@ export default class OrbitOcclusionHider
         // What stands on the roof goes, and comes back, as soon as the roof does.
         const roofIsLeftOut = !roofShownObservable.peek() && (solidStands
             ? !RoomExposureUtil.pointIsInRoomInView(cameraPos) : cameraPos.y > MAX_ROOM_Y);
-        if (roofIsLeftOut === this.roofIsLeftOut && solidStands === this.solidStands)
+        // So does a change to the room's settings.
+        const clearRange = RoomExposureUtil.getClearRange();
+        if (roofIsLeftOut === this.roofIsLeftOut && solidStands === this.solidStands && clearRange === this.clearRange)
         {
             if (this.timeSinceLastSweep < minSweepInterval)
                 return;
@@ -182,6 +189,7 @@ export default class OrbitOcclusionHider
 
         this.roofIsLeftOut = roofIsLeftOut;
         this.solidStands = solidStands;
+        this.clearRange = clearRange;
         this.timeSinceLastSweep = 0;
         this.lastSweepCameraPos.copy(cameraPos);
         this.sweep(target);
@@ -227,22 +235,14 @@ export default class OrbitOcclusionHider
     {
         targetCenterPos.set(target.center.x, target.center.y, target.center.z);
         setTargetBox(target);
-        setProtectedRegion(target, voxels);
-
-        // No exposed part of the target (camera inside it, or all visible faces buried): nothing hides it but solid
-        // blocks, where they stand in the view.
-        if (!buildSilhouetteSamples(voxels) && !this.solidStands)
-        {
-            this.revealVoxelQuads();
-            return;
-        }
+        setProtectedRegion(target);
+        const targetIsExposed = buildSilhouetteSamples(voxels);
         setSightCone(target);
-        if (this.solidStands)
-            trimProtectedRegion();
 
         if (voxels)
-            this.hideVoxelQuadsInTheWay(voxels);
-        this.hideMeshesInTheWay();
+            this.hideVoxelQuadsInTheWay(voxels, targetIsExposed);
+        if (targetIsExposed)
+            this.hideMeshesInTheWay();
     }
 
     // What stands on the room's roof, or it would hang in the air before the view where that is not drawn. Released by
@@ -295,10 +295,17 @@ export default class OrbitOcclusionHider
 
     // Voxel geometry
 
-    private hideVoxelQuadsInTheWay(voxels: Voxel[]): void
+    private hideVoxelQuadsInTheWay(voxels: Voxel[], targetIsExposed: boolean): void
     {
         quadIndicesTemp.length = 0;
-        collectQuadIndicesInTheWay(voxels);
+        highestCarvableLayer = this.solidStands ? RoomExposureUtil.getHighestLayerInView() : -1;
+        RoomExposureUtil.beginCarving();
+        // No exposed part of the target (camera inside it, or all visible faces buried): nothing hides it but solid blocks.
+        if (targetIsExposed)
+            collectQuadIndicesInTheWay(voxels);
+        if (this.solidStands)
+            carveSolidInTheWay(voxels);
+        RoomExposureUtil.endCarving();
         if (this.roofIsLeftOut && RoomExposureUtil.roomIsCovered())
             collectQuadIndicesAroundCeilingHoles(voxels);
 
@@ -372,8 +379,9 @@ export default class OrbitOcclusionHider
                 continue;
             const colliderState = PhysicsColliderStateUtil.getObjectColliderState(
                 gameObject.params.objectTypeIndex, gameObject.params.transform);
-            if (colliderState == undefined || !sightConeReaches(colliderState.hitbox) ||
-                Geometry3DUtil.AABBsOverlap(protectedRegion, colliderState.hitbox))
+            if (colliderState == undefined ||
+                !sightConeReaches(colliderState.hitbox, ORBIT_SIGHT_CONE_RADIUS_PER_DISTANCE) ||
+                Geometry3DUtil.AABBsOverlap(nearRegion, colliderState.hitbox))
             {
                 continue;
             }
@@ -527,44 +535,16 @@ function setTargetBox(target: AABB3): void
     targetSpan = 2 * Math.hypot(targetBox.halfSize.x, targetBox.halfSize.y, targetBox.halfSize.z);
 }
 
-// The protected region. A voxel target (a face) protects its neighbourhood, since its wall and
-// anything hung on it are what the user is inspecting. Any other target (character, prop,
-// step point) protects only its own volume: protecting its surroundings would protect every
-// occluder once the camera gets close. Embedding is handled by sample exposure instead.
-function setProtectedRegion(target: AABB3, voxels: Voxel[] | undefined): void
+// The protected region. A selected face protects all that is near it (see RoomExposureUtil), since its wall and
+// anything hung on it are what the user is inspecting. Any other target (character, prop, step point) protects only
+// its own volume: what is near it is spared by the cone alone, and hidden where it covers the target, or a wall
+// beside a character would hide them. Embedding is handled by sample exposure instead.
+function setProtectedRegion(target: AABB3): void
 {
-    const col = VoxelQueryUtil.getVoxelColFromWorldX(target.center.x);
-    const row = VoxelQueryUtil.getVoxelRowFromWorldZ(target.center.z);
-    const collisionLayer = VoxelQueryUtil.getVoxelCollisionLayerFromWorldY(target.center.y);
-    if (!pointIsInBlock(voxels, target.center.x, target.center.y, target.center.z))
-    {
-        protectedRegion = targetBox;
-        return;
-    }
-
-    protectedNeighborhood.center.x = VoxelQueryUtil.getWorldXAtVoxelColCenter(col);
-    protectedNeighborhood.center.y = VoxelQueryUtil.getWorldYAtVoxelCollisionLayerCenter(collisionLayer);
-    protectedNeighborhood.center.z = VoxelQueryUtil.getWorldZAtVoxelRowCenter(row);
-    Object.assign(protectedNeighborhood.halfSize, protectedReach);
-    protectedRegion = protectedNeighborhood;
-}
-
-// Solid blocks standing in the view would hide the face if all of its neighbourhood were spared. So only what lies behind
-// it is, and nothing where it is seen from behind, through its own wall.
-function trimProtectedRegion(): void
-{
-    if (protectedRegion !== protectedNeighborhood)
-        return;
-    const axis = sightConeBoundAxis;
-    if (axis == undefined)
-    {
-        protectedRegion = nowhere;
-        return;
-    }
-    const {center, halfSize} = protectedNeighborhood;
-    const depth = halfSize[axis] + sightConeBoundSign * (sightConeBoundCoord - center[axis]) - targetSweepInset;
-    halfSize[axis] = 0.5 * depth;
-    center[axis] = sightConeBoundCoord - sightConeBoundSign * (targetSweepInset + 0.5 * depth);
+    // (A face is framed by its block, or by its tile, which has no height; see WorldSpaceSelectionUtil.)
+    const {x, y, z} = target.halfSize;
+    targetIsFace = x == halfCell.x && z == halfCell.z && (y == 0 || y == halfCell.y);
+    protectedRegion = targetIsFace ? nearRegion : targetBox;
 }
 
 // Whether a point lies inside a block of the room. Outside the room counts as open.
@@ -613,34 +593,36 @@ function objectIsProtected(gameObject: GameObject | undefined): boolean
     return Geometry3DUtil.AABBsOverlap(protectedRegion, colliderState.hitbox);
 }
 
-// Adds the quads worth hiding to quadIndicesTemp, and carves the cells in the way where solid blocks stand in the view.
+// Adds the quads worth hiding to quadIndicesTemp. Where solid blocks stand in the view, the cell of each is carved as
+// well, since a block left standing without its faces is a hole.
 function collectQuadIndicesInTheWay(voxels: Voxel[]): void
 {
-    highestCarvableLayer = RoomExposureUtil.solidStandsInView() ? RoomExposureUtil.getHighestLayerInView() : -1;
-    RoomExposureUtil.beginCarving();
-
     // Only the columns the swept target passes over, or the cone of sight reaches, can hold anything in the way.
-    const reachX = Math.max(targetBox.halfSize.x, sightConeReachX);
-    const reachZ = Math.max(targetBox.halfSize.z, sightConeReachZ);
-    const minCol = VoxelQueryUtil.getVoxelColFromWorldX(
-        Math.min(targetBox.center.x - targetBox.halfSize.x, cameraPos.x - reachX));
-    const maxCol = VoxelQueryUtil.getVoxelColFromWorldX(
-        Math.max(targetBox.center.x + targetBox.halfSize.x, cameraPos.x + reachX));
-    const minRow = VoxelQueryUtil.getVoxelRowFromWorldZ(
-        Math.min(targetBox.center.z - targetBox.halfSize.z, cameraPos.z - reachZ));
-    const maxRow = VoxelQueryUtil.getVoxelRowFromWorldZ(
-        Math.max(targetBox.center.z + targetBox.halfSize.z, cameraPos.z + reachZ));
+    const {center, halfSize} = targetBox;
+    const reachX = Math.max(halfSize.x, ORBIT_SIGHT_CONE_RADIUS_PER_DISTANCE * sightConeSpreadX);
+    const reachZ = Math.max(halfSize.z, ORBIT_SIGHT_CONE_RADIUS_PER_DISTANCE * sightConeSpreadZ);
+    forEachVoxelWithin(voxels,
+        Math.min(center.x - halfSize.x, cameraPos.x - reachX), Math.max(center.x + halfSize.x, cameraPos.x + reachX),
+        Math.min(center.z - halfSize.z, cameraPos.z - reachZ), Math.max(center.z + halfSize.z, cameraPos.z + reachZ),
+        collectQuadIndicesInTheWayOfVoxel);
+}
 
-    for (let row = Math.max(0, minRow); row <= Math.min(NUM_VOXEL_ROWS - 1, maxRow); ++row)
+function forEachVoxelWithin(voxels: Voxel[], minX: number, maxX: number, minZ: number, maxZ: number,
+    visit: (voxel: Voxel, row: number, col: number) => void): void
+{
+    const minRow = Math.max(0, VoxelQueryUtil.getVoxelRowFromWorldZ(minZ));
+    const maxRow = Math.min(NUM_VOXEL_ROWS - 1, VoxelQueryUtil.getVoxelRowFromWorldZ(maxZ));
+    const minCol = Math.max(0, VoxelQueryUtil.getVoxelColFromWorldX(minX));
+    const maxCol = Math.min(NUM_VOXEL_COLS - 1, VoxelQueryUtil.getVoxelColFromWorldX(maxX));
+    for (let row = minRow; row <= maxRow; ++row)
     {
-        for (let col = Math.max(0, minCol); col <= Math.min(NUM_VOXEL_COLS - 1, maxCol); ++col)
+        for (let col = minCol; col <= maxCol; ++col)
         {
             const voxel = VoxelQueryUtil.getVoxel(voxels, row, col);
             if (voxel != undefined)
-                collectQuadIndicesInTheWayOfVoxel(voxel, row, col);
+                visit(voxel, row, col);
         }
     }
-    RoomExposureUtil.endCarving();
 }
 
 function collectQuadIndicesInTheWayOfVoxel(voxel: Voxel, row: number, col: number): void
@@ -651,35 +633,32 @@ function collectQuadIndicesInTheWayOfVoxel(voxel: Voxel, row: number, col: numbe
     columnBoxTemp.center.z = tileBoxTemp.center.z = VoxelQueryUtil.getWorldZAtVoxelRowCenter(row);
 
     // Most voxels are clear of both, and none of their blocks is asked about.
-    const coneReachesVoxel = !coneSparesBlocks && sightConeReaches(columnBoxTemp);
+    const coneReachesVoxel = !coneSparesBlocks && sightConeReaches(columnBoxTemp, ORBIT_SIGHT_CONE_RADIUS_PER_DISTANCE);
     const targetSweepReachesVoxel = targetSweepReaches(columnBoxTemp) ||
         Geometry3DUtil.AABBsOverlap(targetBox, columnBoxTemp);
-    const coneTakesFloor = sightConeTakesFloor && wholeSightConeReaches(tileBoxTemp);
+    const coneTakesFloor = sightConeTakesFloor && !Geometry3DUtil.AABBsOverlap(nearRegion, tileBoxTemp) &&
+        wholeSightConeReaches(tileBoxTemp, ORBIT_SIGHT_CONE_RADIUS_PER_DISTANCE);
     if ((!coneReachesVoxel && !targetSweepReachesVoxel && !coneTakesFloor) || !voxelIsOccluder(voxel))
         return;
 
     // A blocking block hides all its faces, for a clean opening.
-    const isOnWall = row == 0 || row == NUM_VOXEL_ROWS - 1 || col == 0 || col == NUM_VOXEL_COLS - 1;
     for (let collisionLayer = COLLISION_LAYER_MIN; collisionLayer <= COLLISION_LAYER_MAX; ++collisionLayer)
     {
-        const holdsBlock = VoxelQueryUtil.isVoxelBlockPresent(voxel, collisionLayer);
-        // An open cell is carved only where something may be drawn over it: on the sides of the room.
-        const isCarvable = collisionLayer <= highestCarvableLayer && (holdsBlock || isOnWall ||
-            collisionLayer == COLLISION_LAYER_MIN || collisionLayer == highestCarvableLayer);
         // Most blocks are buried among others and draw nothing, so they are asked nothing further.
         const firstQuadIndex = VoxelQueryUtil.getFirstVoxelQuadIndexInLayer(row, col, collisionLayer);
-        if (!isCarvable && (!holdsBlock || !blockIsDrawn(firstQuadIndex)))
+        if (!VoxelQueryUtil.isVoxelBlockPresent(voxel, collisionLayer) || !blockIsDrawn(firstQuadIndex))
             continue;
 
         const blockBox = VoxelQueryUtil.getVoxelBlockBox(row, col, collisionLayer);
         // Part of what the orbit is looking at, rather than something in its way.
         if (Geometry3DUtil.AABBsOverlap(protectedRegion, blockBox))
             continue;
-        const inSightCone = coneReachesVoxel && sightConeReaches(blockBox);
+        const inSightCone = coneReachesVoxel && !Geometry3DUtil.AABBsOverlap(nearRegion, blockBox) &&
+            sightConeReaches(blockBox, ORBIT_SIGHT_CONE_RADIUS_PER_DISTANCE);
         if (!inSightCone && !(targetSweepReachesVoxel && boxIsInTheWay(blockBox)))
             continue;
 
-        if (isCarvable)
+        if (collisionLayer <= highestCarvableLayer)
             RoomExposureUtil.carve(row, col, collisionLayer);
         for (let i = 0; i < NUM_VOXEL_QUADS_PER_COLLISION_LAYER; ++i)
             collectQuadIndexIfDrawn(firstQuadIndex + i);
@@ -687,11 +666,85 @@ function collectQuadIndicesInTheWayOfVoxel(voxel: Voxel, row: number, col: numbe
 
     // The room's own floor, which the orbit reaches under.
     const floorQuadIndex = VoxelQueryUtil.getFloorVoxelQuadIndex(row, col);
-    if (quadIsDrawn(floorQuadIndex) && (coneTakesFloor || (targetSweepReachesVoxel && boxIsInTheWay(tileBoxTemp))))
+    if (quadIsDrawn(floorQuadIndex) && !Geometry3DUtil.AABBsOverlap(protectedRegion, tileBoxTemp) &&
+        (coneTakesFloor || (targetSweepReachesVoxel && boxIsInTheWay(tileBoxTemp))))
     {
         quadIndicesTemp.push(floorQuadIndex);
         if (highestCarvableLayer >= COLLISION_LAYER_MIN)
             RoomExposureUtil.carve(row, col, COLLISION_LAYER_MIN);
+    }
+}
+
+// Cuts through the solid blocks that stand in the view: around the line of sight, by a cone of a width of its own, and
+// before everything open near the target, which they would hide from the view though nothing else there is hidden. A
+// carved block keeps the faces it turns to the open, which don't show from behind, so the cut shows what would be seen
+// there if the solid blocks weren't drawn.
+function carveSolidInTheWay(voxels: Voxel[]): void
+{
+    setSeenBox(voxels);
+    const {center, halfSize} = seenBox;
+    const reachX = ORBIT_SOLID_CUT_RADIUS_PER_DISTANCE * sightConeSpreadX;
+    const reachZ = ORBIT_SOLID_CUT_RADIUS_PER_DISTANCE * sightConeSpreadZ;
+    forEachVoxelWithin(voxels,
+        Math.min(center.x - halfSize.x, cameraPos.x - reachX), Math.max(center.x + halfSize.x, cameraPos.x + reachX),
+        Math.min(center.z - halfSize.z, cameraPos.z - reachZ), Math.max(center.z + halfSize.z, cameraPos.z + reachZ),
+        carveSolidInTheWayOfVoxel);
+}
+
+// The box around the target and every open cell near it.
+function setSeenBox(voxels: Voxel[]): void
+{
+    const {center, halfSize} = nearRegion;
+    const lowestLayer = Math.max(COLLISION_LAYER_MIN,
+        VoxelQueryUtil.getVoxelCollisionLayerFromWorldY(center.y - halfSize.y));
+    const highestLayer = Math.min(highestCarvableLayer,
+        VoxelQueryUtil.getVoxelCollisionLayerFromWorldY(center.y + halfSize.y));
+    seenBounds.makeEmpty();
+    forEachVoxelWithin(voxels, center.x - halfSize.x, center.x + halfSize.x, center.z - halfSize.z, center.z + halfSize.z,
+        (voxel, row, col) => {
+            for (let collisionLayer = lowestLayer; collisionLayer <= highestLayer; ++collisionLayer)
+            {
+                if (!VoxelQueryUtil.isVoxelBlockPresent(voxel, collisionLayer))
+                {
+                    seenBounds.expandByPoint(pointVecTemp.set(VoxelQueryUtil.getWorldXAtVoxelColCenter(col),
+                        VoxelQueryUtil.getWorldYAtVoxelCollisionLayerCenter(collisionLayer),
+                        VoxelQueryUtil.getWorldZAtVoxelRowCenter(row)));
+                }
+            }
+        });
+    seenBounds.expandByVector(halfCell);
+
+    // (A flat target gets a hair of height, and with it the cell it is the floor or the roof of.)
+    const {x, y, z} = targetBox.halfSize;
+    const targetReach = pointVecTemp.set(x, Math.max(y, targetSweepInset), z);
+    seenBounds.expandByPoint(sampleDestTemp.subVectors(targetCenterPos, targetReach));
+    seenBounds.expandByPoint(sampleDestTemp.addVectors(targetCenterPos, targetReach));
+    seenBounds.getCenter(seenBox.center);
+    seenBounds.getSize(seenBox.halfSize).multiplyScalar(0.5);
+}
+
+function carveSolidInTheWayOfVoxel(voxel: Voxel, row: number, col: number): void
+{
+    columnBoxTemp.center.x = VoxelQueryUtil.getWorldXAtVoxelColCenter(col);
+    columnBoxTemp.center.z = VoxelQueryUtil.getWorldZAtVoxelRowCenter(row);
+    const hidesWhatIsSeen = Geometry3DUtil.pyramidReachesAABB(cameraPos, seenBox, columnBoxTemp);
+    const inSightCone = sightConeReaches(columnBoxTemp, ORBIT_SOLID_CUT_RADIUS_PER_DISTANCE);
+    if (!hidesWhatIsSeen && !inSightCone)
+        return;
+
+    const isOnWall = row == 0 || row == NUM_VOXEL_ROWS - 1 || col == 0 || col == NUM_VOXEL_COLS - 1;
+    for (let collisionLayer = COLLISION_LAYER_MIN; collisionLayer <= highestCarvableLayer; ++collisionLayer)
+    {
+        // An open cell is carved only where something may be drawn over it: on the sides of the room.
+        if (!VoxelQueryUtil.isVoxelBlockPresent(voxel, collisionLayer) && !isOnWall &&
+            collisionLayer != COLLISION_LAYER_MIN && collisionLayer != highestCarvableLayer)
+            continue;
+        const cellBox = VoxelQueryUtil.getVoxelBlockBox(row, col, collisionLayer);
+        if ((hidesWhatIsSeen && Geometry3DUtil.pyramidReachesAABB(cameraPos, seenBox, cellBox)) ||
+            (inSightCone && sightConeReaches(cellBox, ORBIT_SOLID_CUT_RADIUS_PER_DISTANCE)))
+        {
+            RoomExposureUtil.carve(row, col, collisionLayer);
+        }
     }
 }
 
@@ -772,7 +825,8 @@ function traceToCameraHits(sample: THREE.Vector3, box: AABB3): boolean
 }
 
 // The cone of sight: its tip at the orbit's pivot and its base at the camera, widening on the way by
-// ORBIT_SIGHT_CONE_RADIUS_PER_DISTANCE. What reaches into it is in the way, however little of the target it covers.
+// ORBIT_SIGHT_CONE_RADIUS_PER_DISTANCE. What reaches into it is in the way, however little of the target it covers,
+// unless it is near the target. (The cut through solid blocks is the same cone, at a width of its own.)
 // - The plane of the target's face it leaves through (the first one holding a sample) bounds it. Nothing behind
 //   the face being looked at stands in front of it: what lies there is that face's own wall or floor, running on
 //   toward the camera with the pivot inside it.
@@ -786,8 +840,8 @@ function setSightCone(target: AABB3): void
 
     // The base is a disc facing down the cone's axis, so it reaches least along an axis the cone runs along.
     const axisVec = sightConeAxisTemp.subVectors(cameraPos, sightConeTip);
-    sightConeReachX = ORBIT_SIGHT_CONE_RADIUS_PER_DISTANCE * Math.hypot(axisVec.y, axisVec.z);
-    sightConeReachZ = ORBIT_SIGHT_CONE_RADIUS_PER_DISTANCE * Math.hypot(axisVec.x, axisVec.y);
+    sightConeSpreadX = Math.hypot(axisVec.y, axisVec.z);
+    sightConeSpreadZ = Math.hypot(axisVec.x, axisVec.y);
 
     sightConeBoundAxis = undefined;
     let nearestCrossing = Infinity;
@@ -825,11 +879,11 @@ function setSightCone(target: AABB3): void
 }
 
 // Whether a box reaches into the cone of sight: the part of it in front of the plane that bounds the cone.
-function sightConeReaches(box: AABB3): boolean
+function sightConeReaches(box: AABB3, radiusPerDistance: number): boolean
 {
     const axis = sightConeBoundAxis;
     if (axis == undefined)
-        return wholeSightConeReaches(box);
+        return wholeSightConeReaches(box, radiusPerDistance);
 
     // How far the box comes out in front of the plane, and how thick the part of it there is.
     const front = sightConeBoundSign * (box.center[axis] - sightConeBoundCoord) + box.halfSize[axis];
@@ -845,13 +899,13 @@ function sightConeReaches(box: AABB3): boolean
     boxInFrontTemp.halfSize.z = box.halfSize.z;
     boxInFrontTemp.center[axis] = sightConeBoundCoord + sightConeBoundSign * (front - 0.5 * depth);
     boxInFrontTemp.halfSize[axis] = 0.5 * depth;
-    return wholeSightConeReaches(boxInFrontTemp);
+    return wholeSightConeReaches(boxInFrontTemp, radiusPerDistance);
 }
 
 // Whether a box reaches into the cone of sight, whatever bounds it.
-function wholeSightConeReaches(box: AABB3): boolean
+function wholeSightConeReaches(box: AABB3, radiusPerDistance: number): boolean
 {
-    return Geometry3DUtil.coneReachesAABB(sightConeTip, cameraPos, ORBIT_SIGHT_CONE_RADIUS_PER_DISTANCE, box);
+    return Geometry3DUtil.coneReachesAABB(sightConeTip, cameraPos, radiusPerDistance, box);
 }
 
 // Aims a grid over the target's silhouette and moves each aim onto the target's surface along the
@@ -921,9 +975,9 @@ function placeSampleOnTarget(sample: THREE.Vector3, voxels: Voxel[] | undefined)
     return true;
 }
 
-// Whether a sample's face could ever be visible. Checked just outside the face. Buried means covered
-// by geometry that stays (protected blocks, a picture's host wall, a block the sweep never reaches); a
-// character's back against an unprotected wall still counts, since clearing that wall is the point.
+// Whether a sample's face could ever be visible. Checked just outside the face. Buried means covered by another block,
+// for a block, and otherwise by geometry that stays (a picture's host wall, a block the sweep never reaches); a
+// character's back against a wall still counts, since clearing that wall is the point.
 function faceIsExposed(sample: THREE.Vector3, faceNormal: Vec3, voxels: Voxel[] | undefined): boolean
 {
     const x = sample.x + faceNormal.x * exposureProbeDist;
@@ -931,6 +985,8 @@ function faceIsExposed(sample: THREE.Vector3, faceNormal: Vec3, voxels: Voxel[] 
     const z = sample.z + faceNormal.z * exposureProbeDist;
     if (voxels == undefined || !pointIsInBlock(voxels, x, y, z))
         return true;
+    if (targetIsFace)
+        return false;
 
     const row = VoxelQueryUtil.getVoxelRowFromWorldZ(z);
     const col = VoxelQueryUtil.getVoxelColFromWorldX(x);

@@ -1,7 +1,7 @@
 /** Room prefs: a room's atmosphere and a hub's join priority, as they are stored and as older versions stored them. */
 import { describe, it, expect } from "vitest";
 import fc from "fast-check";
-import RoomPrefsUtil, { MAX_ROOM_INITIAL_JOIN_PRIORITY, MAX_ROOM_PREFS_STEP }
+import RoomPrefsUtil, { MAX_NEAR_SELECTION_CLEAR_RANGE, MAX_ROOM_INITIAL_JOIN_PRIORITY, MAX_ROOM_PREFS_STEP }
     from "../../../src/shared/room/util/roomPrefsUtil";
 import RoomPrefs from "../../../src/shared/room/types/roomPrefs";
 import { OpenAreaExposureEnumMap } from "../../../src/shared/room/types/openAreaExposure";
@@ -16,10 +16,11 @@ import AtmospherePaletteVersionMigration
 import RoomPrefsVersionMigration, { CLOUD_COLOR_CHAR_INDEX as CLOUD_CHAR, FOG_COLOR_CHAR_INDEX as FOG_CHAR,
     GROUND_COLOR_CHAR_INDEX as GROUND_CHAR, GROUND_PEAK_COLOR_CHAR_INDEX as GROUND_PEAK_CHAR, SKY_COLOR_CHAR_INDEX as SKY_CHAR }
     from "../../../src/shared/room/versionMigration/roomPrefsVersionMigration";
-import { ATMOSPHERE_COLOR_PALETTE_NAME, LIGHT_COLOR_PALETTE_NAME } from "../../../src/shared/system/sharedConstants";
+import { ATMOSPHERE_COLOR_PALETTE_NAME, LIGHT_COLOR_PALETTE_NAME, OUTSIDE_COLOR_PALETTE_NAME }
+    from "../../../src/shared/system/sharedConstants";
 
 // Every encodable character, so decoding is exercised over its whole domain.
-const prefsStrings = fc.array(fc.integer({min: 33, max: 126}), {maxLength: 37})
+const prefsStrings = fc.array(fc.integer({min: 33, max: 126}), {maxLength: 38})
     .map(codes => codes.map(code => String.fromCharCode(code)).join(""));
 
 // Any string: a stored value is whatever the document holds, not what this version wrote.
@@ -73,7 +74,8 @@ function arbitraryPrefs(): fc.Arbitrary<RoomPrefs>
         openAreaExposure: fc.constantFrom(...Object.values(OpenAreaExposureEnumMap)),
         outside: fc.constantFrom(...Object.values(RoomOutsideEnumMap)),
         outsideColorIndex: fc.integer({min: 0,
-            max: ColorUtil.getPaletteSize(ATMOSPHERE_COLOR_PALETTE_NAME) - 1}),
+            max: ColorUtil.getPaletteSize(OUTSIDE_COLOR_PALETTE_NAME) - 1}),
+        nearSelectionClearRange: fc.integer({min: 0, max: MAX_NEAR_SELECTION_CLEAR_RANGE}),
         initialJoinPriority: fc.integer({min: 0, max: MAX_ROOM_INITIAL_JOIN_PRIORITY}),
     });
 }

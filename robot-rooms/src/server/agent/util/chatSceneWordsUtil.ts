@@ -62,6 +62,8 @@ const RENT_IT = `find a sign that says "${HOME_SIGN_WORDS.forRent}", walk over t
     + `${HOME_SIGN_WORDS.rentButton} button that shows under it. The price shows on the button, before anything is paid.`;
 const IN_APARTMENT_ROOM = `Enter one through a door that says "Apartment", ${RENT_IT}`;
 const SIGN_IN_FIRST = "first sign in, since a guest can't rent a home. Then";
+// Told to an AI agent, with no word of what they are: a reply mixes up which of the two is the agent, or has them a person.
+const PEOPLE_ONLY = "say: Sorry, you can't rent a home. Homes are only for human players. To build,";
 // Each kind of room in a few words, as one other than this: where a door leads, and where someone's home is.
 const ROOM_NAMES: {[room in ChatRoomKind]: string} = {mainHub: "the Main Hub", guestRoom: "a guest room",
     apartmentRoom: "an apartment room", hub: "another public room", players: "a room one of the players made",
@@ -230,17 +232,19 @@ function describeBuildingPlace({room, onSecondFloor, around, asker}: ChatSceneSe
 {
     const place = (room == "mainHub" && onSecondFloor) ? ON_THIS_FLOOR : BUILDING_PLACES[room];
     const inHome = (asker.numHomes > 0) ? IN_YOUR_HOME
-        : (!asker.isGuest && hasHomeForRent(around)) ? IN_HOME_HERE : undefined;
+        : (!asker.isGuest && !asker.isAgent && hasHomeForRent(around)) ? IN_HOME_HERE : undefined;
     return (inHome == undefined) ? place : `${inHome} ${place}`;
 }
 
 // Where theirs is, for one who rents one already (see ChatVisitorUtil.describe), and how to have one, or another, for one
-// who may.
+// who may. An agent is answered whether it can, too: with no line for that, it was told that it could.
 function describeOwnHome(scene: ChatSceneSetting): string
 {
-    const {numHomes} = scene.asker;
+    const {numHomes, isAgent} = scene.asker;
     return [...((numHomes > 0) ? [`- Asked where their home is, or to take them home: ${describeWayHome(scene)}`] : []),
-        ...((numHomes == 0) ? [`- Asked how to have a room, a house or a home of their own: ${describeRenting(scene)}`]
+        ...(isAgent ? [`- Asked whether they can rent a home, or how to have a room, a house or a home of their own: ${
+            PEOPLE_ONLY} ${describeBuildingPlace(scene)}`]
+            : (numHomes == 0) ? [`- Asked how to have a room, a house or a home of their own: ${describeRenting(scene)}`]
             : (numHomes < MAX_HOMES_PER_USER) ? [`- Asked how to have another home: ${describeRenting(scene)}`] : []),
     ].join("\n");
 }

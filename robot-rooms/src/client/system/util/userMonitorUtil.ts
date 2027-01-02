@@ -1,7 +1,9 @@
 import App from "../../app";
 import SinglePlayerModeConfigMap from "../../../shared/singlePlayer/maps/singlePlayerModeConfigMap";
+import { HOUR_IN_MS, MAX_VISITORS_KEPT, MINUTE_IN_MS } from "../../../shared/system/sharedConstants";
 import UserMonitorEntry from "../../../shared/user/types/userMonitorEntry";
 import UserMonitorSignal from "../../../shared/user/types/userMonitorSignal";
+import MonitoredUser from "../../ui/types/monitoredUser";
 import { roomVisitorsObservable, userMonitorObservable } from "../clientObservables";
 
 // How long someone who has just come in stands out in the list (in milliseconds).
@@ -17,15 +19,18 @@ const UserMonitorUtil =
     onUserMonitorSignalReceived: ({entries}: UserMonitorSignal): void =>
     {
         const {thisRoom: before, recentVisitors: listedBefore} = userMonitorObservable.peek();
-        const own = findOwn(entries);
+        const told = entries.map(entry => ({...entry,
+            forgottenMs: listedBefore.find(({userID}) => userID == entry.userID)?.forgottenMs ?? 0}));
+        const own = findOwn(told);
         const isHere = (entry: UserMonitorEntry) =>
             entry === own || (entry.roomID == own?.roomID && UserMonitorUtil.isShared(entry.roomID));
-        // Whoever the server tells of no longer stays listed, as gone, while the page is open.
+        // Whoever the server tells of no longer stays listed, as gone, while the page is open and nobody takes their place.
         const toldIDs = new Set(entries.map(({userID}) => userID));
-        const untold = listedBefore.filter(({userID}) => !toldIDs.has(userID))
-            .map(entry => ({...entry, present: false, roomID: "", roomDesc: ""}));
-        const recentVisitors = [...entries, ...untold].sort((a, b) => b.enteredAt - a.enteredAt);
-        const present = recentVisitors.filter(entry => entry.present);
+        const untold = listedBefore.filter(({userID}) => !toldIDs.has(userID)).map(user => ({...user, present: false,
+            roomID: "", roomDesc: "", spentMs: 0, forgottenMs: user.forgottenMs + user.spentMs}));
+        const recentVisitors = [...told, ...untold].sort((a, b) => b.lastActivityAt - a.lastActivityAt)
+            .slice(0, MAX_VISITORS_KEPT);
+        const present = told.filter(entry => entry.present).sort((a, b) => b.enteredAt - a.enteredAt);
         const thisRoom = present.filter(isHere);
         userMonitorObservable.set({thisRoom, otherRooms: present.filter(entry => !isHere(entry)), recentVisitors});
 
@@ -48,6 +53,11 @@ const UserMonitorUtil =
         return !entry.isAdmin && now - entry.enteredAt < NEWCOMER_MS &&
             isLaterThan(entry, findOwn(userMonitorObservable.peek().thisRoom));
     },
+    // How long someone has been in the game since they were listed, in milliseconds, all their visits together.
+    getTimeSpent: ({present, lastActivityAt, spentMs, forgottenMs}: MonitoredUser, now: number): number =>
+    {
+        return forgottenMs + spentMs + (present ? now - lastActivityAt : 0);
+    },
     // As "3m 9s", with a blank for each digit it is short of the longest, so that what stands after it keeps its place.
     formatStay: (stayMs: number): string =>
     {
@@ -55,6 +65,14 @@ const UserMonitorUtil =
         const minutes = Math.floor(seconds / 60);
         const stay = (minutes > LONGEST_STAY_MINUTES) ? LONGEST_STAY : `${minutes}m ${seconds % 60}s`;
         return stay.padEnd(LONGEST_STAY.length);
+    },
+    // As wide as a stay and told as one is, but from an hour on as "3h 9m".
+    formatTimeSpent: (spentMs: number): string =>
+    {
+        if (spentMs < HOUR_IN_MS)
+            return UserMonitorUtil.formatStay(spentMs);
+        const minutes = Math.floor(spentMs / MINUTE_IN_MS);
+        return `${Math.floor(minutes / 60)}h ${minutes % 60}m`.padEnd(LONGEST_STAY.length);
     },
 }
 

@@ -32,6 +32,11 @@ export const EDIT_MODE_OPENING_TILT = THREE.MathUtils.degToRad(15);
 // OrbitOcclusionHider), so a larger value clears more of the room from around the line of sight.
 export const ORBIT_SIGHT_CONE_RADIUS_PER_DISTANCE = 0.3;
 
+// The same for the cut made around the line of sight through the solid blocks of a room that shows only what is near the
+// selection (its Open Areas setting): a larger value cuts more of them away toward the camera, and hides no more of the
+// room's own faces. However narrow, the cut leaves everything open within the room's clear range in view.
+export const ORBIT_SOLID_CUT_RADIUS_PER_DISTANCE = 0.3;
+
 // True keeps a newly added object selected once its look is complete. False hands the selection to a face near it,
 // for the next to be added from (see ObjectPlacementUtil).
 export const DISABLE_AUTO_SELECTION_ON_OBJECT_INSTALLATION = true;

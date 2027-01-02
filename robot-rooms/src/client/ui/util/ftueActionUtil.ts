@@ -1,3 +1,4 @@
+import { RoomTypeEnumMap } from "../../../shared/room/types/roomType";
 import { FTUEElementCodeEnumMap } from "../../../shared/user/types/ftueElementCode";
 import App from "../../app";
 import ChatListenerUtil from "../../object/util/chatListenerUtil";
@@ -38,8 +39,12 @@ voxelBlockEditObservable.addListener(LISTENER_KEY, ({kind, own}) => {
         FTUEUtil.tryAddFTUEElement(FTUEElementCodeEnumMap.RemoveBlock);
 });
 gameModeObservable.addListener(LISTENER_KEY, mode => {
-    // A room's arrival ends edit mode as well (see GameModeUtil), which is nobody's leaving it.
-    if (inEditMode && mode == "play" && !ongoingClientProcessExists("roomChange"))
+    // A room's arrival ends edit mode as well (see GameModeUtil), which is nobody's leaving it. Only in the tutorial:
+    // a multiplayer room records it as its editing lesson ends, which is owed until then (see EditLessonUtil).
+    if (inEditMode && mode == "play" && !ongoingClientProcessExists("roomChange")
+        && App.getCurrentRoom()?.roomType == RoomTypeEnumMap.SinglePlayer)
+    {
         FTUEUtil.tryAddFTUEElement(FTUEElementCodeEnumMap.ExitEditMode);
+    }
     inEditMode = mode == "edit";
 });

@@ -3,8 +3,8 @@ import ColorUtil from "../../../shared/math/util/colorUtil";
 import RoomPrefs from "../../../shared/room/types/roomPrefs";
 import Voxel from "../../../shared/voxel/types/voxel";
 import VoxelQueryUtil from "../../../shared/voxel/util/voxelQueryUtil";
-import { ATMOSPHERE_COLOR_PALETTE_NAME, COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, NUM_COLLISION_LAYERS, NUM_VOXEL_COLS,
-    NUM_VOXEL_ROWS, VOXEL_QUAD_GEOMETRY_ID } from "../../../shared/system/sharedConstants";
+import { COLLISION_LAYER_MAX, COLLISION_LAYER_MIN, NUM_COLLISION_LAYERS, NUM_VOXEL_COLS, NUM_VOXEL_ROWS,
+    OUTSIDE_COLOR_PALETTE_NAME, VOXEL_QUAD_GEOMETRY_ID } from "../../../shared/system/sharedConstants";
 import VoxelGameObject from "../../object/types/gameObject/voxelGameObject";
 import { roomShapeChangedObservable, voxelBlockEditObservable } from "../../system/clientObservables";
 import RoomExposureUtil from "../../voxel/util/roomExposureUtil";
@@ -72,7 +72,7 @@ const RoomSolidSystem =
     {
         RoomExposureUtil.setRoomPrefs(prefs);
         uniforms.roomOutsideColor.value.set(ColorUtil.rgbToHex(
-            ColorUtil.paletteIndexToRGB(ATMOSPHERE_COLOR_PALETTE_NAME, prefs.outsideColorIndex)));
+            ColorUtil.paletteIndexToRGB(OUTSIDE_COLOR_PALETTE_NAME, prefs.outsideColorIndex)));
     },
     // Before the frame renders, once the camera is where it is drawn from. What the solid is drawn with is made the first
     // time it stands in the view.

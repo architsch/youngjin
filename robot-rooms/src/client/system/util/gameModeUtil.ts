@@ -33,9 +33,9 @@ const GameModeUtil =
         return !clientFeatureFlagsObservable.has(FeatureFlag.DisableGameModeTransition);
     },
 
-    // Enters edit mode on what a scripted step picks, else on the voxel quad or object the camera faces
-    // within reach, else on what it faces looking toward the ground, else on the object given, usually the
-    // user's own character. The cast is passed in: casting here would import a cycle through GameObject (see
+    // Enters edit mode on what a scripted step or the editing lesson picks, else on the voxel quad or object the
+    // camera faces within reach, else on what it faces looking toward the ground, else on the object given, usually
+    // the user's own character. The cast is passed in: casting here would import a cycle through GameObject (see
     // CameraUtil.getObjectsAlongLineOfSight).
     enterEditMode: (fallbackObject: GameObject,
         castLineOfSight: (maxDistance: number, pitchDownAngle: number) => ObjectHit[] = () => []): void =>
@@ -58,14 +58,19 @@ const GameModeUtil =
         ObjectSelection.trySelect(fallbackObject, true);
     },
 
-    // Selects the object with its tools up: in edit mode already open, or by entering it (no line of sight is cast, so
-    // the mode opens on it).
+    // Selects the object with its tools up: in edit mode already open, where a scripted lock holds, or by entering it,
+    // which opens on the object whatever the mode would have opened on.
     selectInEditMode: (gameObject: GameObject): void =>
     {
         if (GameModeUtil.isInEditMode())
-            ObjectSelection.trySelect(gameObject, true);
-        else
-            GameModeUtil.enterEditMode(gameObject);
+        {
+            ObjectSelection.trySelect(gameObject);
+            return;
+        }
+        if (!GameModeUtil.canChangeGameMode())
+            return;
+        gameModeObservable.set("edit");
+        ObjectSelection.trySelect(gameObject, true);
     },
 
     // Leaving drops the selection, even one pinned by a step (the pin only matters inside the mode).

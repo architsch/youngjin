@@ -19,7 +19,8 @@ export default class UserMonitorSignal extends EncodableData
     encode(bufferState: BufferState)
     {
         new EncodableRaw2ByteNumber(this.entries.length).encode(bufferState);
-        for (const {userID, userName, isAdmin, present, roomID, roomDesc, enteredAt} of this.entries)
+        for (const {userID, userName, isAdmin, present, roomID, roomDesc, enteredAt, lastActivityAt,
+            spentMs} of this.entries)
         {
             new EncodableByteString(userID).encode(bufferState);
             new EncodableByteString(userName).encode(bufferState);
@@ -28,6 +29,8 @@ export default class UserMonitorSignal extends EncodableData
             new EncodableByteString(roomID).encode(bufferState);
             new EncodableByteString(roomDesc).encode(bufferState);
             new EncodableByteString(`${enteredAt}`).encode(bufferState);
+            new EncodableByteString(`${lastActivityAt}`).encode(bufferState);
+            new EncodableByteString(`${spentMs}`).encode(bufferState);
         }
     }
 
@@ -44,7 +47,9 @@ export default class UserMonitorSignal extends EncodableData
             const roomID = (EncodableByteString.decode(bufferState) as EncodableByteString).str;
             const roomDesc = (EncodableByteString.decode(bufferState) as EncodableByteString).str;
             const enteredAt = parseInt((EncodableByteString.decode(bufferState) as EncodableByteString).str);
-            entries.push({userID, userName, isAdmin, present, roomID, roomDesc, enteredAt});
+            const lastActivityAt = parseInt((EncodableByteString.decode(bufferState) as EncodableByteString).str);
+            const spentMs = parseInt((EncodableByteString.decode(bufferState) as EncodableByteString).str);
+            entries.push({userID, userName, isAdmin, present, roomID, roomDesc, enteredAt, lastActivityAt, spentMs});
         }
         return new UserMonitorSignal(entries);
     }

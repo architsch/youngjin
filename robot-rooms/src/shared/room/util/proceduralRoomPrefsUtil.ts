@@ -21,7 +21,8 @@ const ProceduralRoomPrefsUtil =
         const {rand} = build;
         const drawStep = (least: number, most: number) => rand.randomInt(least, most + 1);
         const {ambientColorIndex, ambientIntensityStep, headLightColorIndex, headLightPowerStep, headLightRangeStep,
-            openAreaExposure, outside, outsideColorIndex, initialJoinPriority} = RoomGenerationUtil.getPrefs();
+            openAreaExposure, outside, outsideColorIndex, nearSelectionClearRange,
+            initialJoinPriority} = RoomGenerationUtil.getPrefs();
         const skyColorIndex = drawColor(build, 0.4, 0.95);
         const groundColorIndex = drawColor(build, 0.1, 0.6);
         return {
@@ -60,6 +61,7 @@ const ProceduralRoomPrefsUtil =
             openAreaExposure,
             outside,
             outsideColorIndex,
+            nearSelectionClearRange,
             initialJoinPriority,
         };
     },

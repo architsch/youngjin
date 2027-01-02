@@ -33,6 +33,8 @@ import AddVoxelBlockSignal from "../../voxel/types/update/addVoxelBlockSignal";
 import MoveVoxelBlockSignal from "../../voxel/types/update/moveVoxelBlockSignal";
 import RemoveVoxelBlockSignal from "../../voxel/types/update/removeVoxelBlockSignal";
 import SetVoxelQuadTextureSignal from "../../voxel/types/update/setVoxelQuadTextureSignal";
+import EditLessonSpotSignal from "../../voxel/types/editLessonSpotSignal";
+import EditLessonSpotResultSignal from "../../voxel/types/editLessonSpotResultSignal";
 import BufferState from "../types/bufferState";
 import SignalTypeConfig from "../types/signalTypeConfig";
 
@@ -264,6 +266,18 @@ const signalTypeConfigPairs: [number, SignalTypeConfig][] = [
         signalType: "userMonitorSignal",
         minClientToServerSendInterval: 0, // not used because the client never sends this signal to the server.
         decode: (bufferState: BufferState) => UserMonitorSignal.decode(bufferState),
+    }],
+    [38, { // Unidirectional (client -> server)
+        // Client proposes the faces its user's editing lesson could be given on, or gives the lesson's spot up (see EditLessonSpotServerUtil).
+        signalType: "editLessonSpotSignal",
+        minClientToServerSendInterval: 0, // never throttled: a dropped one would leave a lesson unanswered, or its spot kept.
+        decode: (bufferState: BufferState) => EditLessonSpotSignal.decode(bufferState),
+    }],
+    [39, { // Unidirectional (client <- server)
+        // Which of those faces the server keeps the spot of, if any.
+        signalType: "editLessonSpotResultSignal",
+        minClientToServerSendInterval: 0, // not used because the client never sends this signal to the server.
+        decode: (bufferState: BufferState) => EditLessonSpotResultSignal.decode(bufferState),
     }],
 ];
 

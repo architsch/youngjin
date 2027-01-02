@@ -86,7 +86,7 @@ export const MAINTENANCE_HOLD_MS = 25000;
 
 // How long a player may do nothing before the server sends them out of the game, and the page that tells a browser so
 // (see IdleDepartureUtil).
-export const IDLE_DEPARTURE_MS = HOUR_IN_MS;
+export const IDLE_DEPARTURE_MS = 30 * MINUTE_IN_MS;
 export const IDLE_DEPARTURE_ROUTE_PATH = "idle";
 
 // How long an agent kicked out by an admin has to stay away (see KickOutUtil).

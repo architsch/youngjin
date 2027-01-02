@@ -13,6 +13,7 @@ import VoxelTextureNameMap from "../../../shared/voxel/maps/voxelTextureNameMap"
 import AddVoxelBlockSignal from "../../../shared/voxel/types/update/addVoxelBlockSignal";
 import RemoveVoxelBlockSignal from "../../../shared/voxel/types/update/removeVoxelBlockSignal";
 import SetVoxelQuadTextureSignal from "../../../shared/voxel/types/update/setVoxelQuadTextureSignal";
+import EditLessonSpotUtil from "../../../shared/voxel/util/editLessonSpotUtil";
 import VoxelPathUtil from "../../../shared/voxel/util/voxelPathUtil";
 import VoxelQueryUtil from "../../../shared/voxel/util/voxelQueryUtil";
 import VoxelUpdateUtil from "../../../shared/voxel/util/voxelUpdateUtil";
@@ -30,6 +31,10 @@ const NOT_IN_A_ROOM = "You aren't in a room.";
 
 // Touching a body counts for nothing.
 const BODY_MARGIN = 1e-3;
+
+// Why a cell is skipped while it is the spot of someone's editing lesson (see EditLessonSpotUtil): no restricted zone,
+// and free again within minutes.
+const HELD_FOR_A_LEARNER = "heldBrieflyForSomeoneLearningToBuild";
 
 // An agent's blocks and faces: what it sees of them, and its edits, each sent as the signal a browser sends for a
 // person's, so it passes the same checks (see VoxelUpdateUtil). Edits run over a box of cells at a time, and skip what
@@ -93,13 +98,15 @@ const AgentBlockUtil =
 
         const feet = getPlayers(room).map(player => VoxelPathUtil.feetOf(player.transform.pos));
         const quadIndices: number[] = [];
-        const skipped = {alreadyFilled: 0, someoneStandsThere: 0, restricted: 0};
+        const skipped = {alreadyFilled: 0, someoneStandsThere: 0, [HELD_FOR_A_LEARNER]: 0, restricted: 0};
         AgentGridUtil.forEachCell(volume, (row, column, layer) => {
             const quadIndex = VoxelQueryUtil.getFirstVoxelQuadIndexInLayer(row, column, layer);
             if (VoxelQueryUtil.isVoxelBlockPresentAt(room.voxelGrid.voxels, row, column, layer))
                 ++skipped.alreadyFilled;
             else if (feet.some(f => bodyOverlapsCell(f, row, column, layer)))
                 ++skipped.someoneStandsThere;
+            else if (EditLessonSpotUtil.blocksVoxelBlockEdit(ctx.user, room, row, column, layer))
+                ++skipped[HELD_FOR_A_LEARNER];
             else if (!VoxelUpdateUtil.canAddVoxelBlock(ctx.user, room, quadIndex))
                 ++skipped.restricted;
             else
@@ -130,11 +137,16 @@ const AgentBlockUtil =
             return {error: volume};
 
         const removals: {quadIndex: number, attached: string[]}[] = [];
-        const skipped = {restricted: 0, somethingHangsOnIt: 0, holdsWhatIsntYoursToRemove: 0};
+        const skipped = {[HELD_FOR_A_LEARNER]: 0, restricted: 0, somethingHangsOnIt: 0, holdsWhatIsntYoursToRemove: 0};
         AgentGridUtil.forEachCell(volume, (row, column, layer) => {
             if (!VoxelQueryUtil.isVoxelBlockPresentAt(room.voxelGrid.voxels, row, column, layer))
                 return;
             const quadIndex = VoxelQueryUtil.getFirstVoxelQuadIndexInLayer(row, column, layer);
+            if (EditLessonSpotUtil.blocksVoxelBlockEdit(ctx.user, room, row, column, layer))
+            {
+                ++skipped[HELD_FOR_A_LEARNER];
+                return;
+            }
             if (!VoxelUpdateUtil.canRemoveVoxelBlockWithItsAttachments(ctx.user, room, quadIndex))
             {
                 ++skipped.restricted;
@@ -194,7 +206,7 @@ const AgentBlockUtil =
 
         const quadIndices: number[] = [];
         let alreadyThatTexture = 0;
-        const skipped = {restricted: 0};
+        const skipped = {[HELD_FOR_A_LEARNER]: 0, restricted: 0};
         AgentGridUtil.forEachCell(volume, (row, column, layer) => {
             for (const side of sides ?? AgentGridUtil.sides)
             {
@@ -203,6 +215,8 @@ const AgentBlockUtil =
                     continue;
                 if (getTexture(room, quadIndex) == textureIndex)
                     ++alreadyThatTexture;
+                else if (EditLessonSpotUtil.blocksVoxelQuadEdit(ctx.user, room, quadIndex))
+                    ++skipped[HELD_FOR_A_LEARNER];
                 else if (!VoxelUpdateUtil.canSetVoxelQuadTexture(ctx.user, room, quadIndex))
                     ++skipped.restricted;
                 else
@@ -222,7 +236,8 @@ const AgentBlockUtil =
         const unfinished = describeUnfinished(ctx, quadIndices.length - done);
         return {painted, texture: VoxelTextureNameMap.getName(room.texturePackPath, textureIndex),
             alreadyThatTexture: (alreadyThatTexture > 0) ? alreadyThatTexture : undefined, ...describeSkipped(skipped),
-            ...unfinished, note: (quadIndices.length + alreadyThatTexture + skipped.restricted == 0)
+            ...unfinished,
+            note: (quadIndices.length + alreadyThatTexture + skipped.restricted + skipped[HELD_FOR_A_LEARNER] == 0)
                 ? "No face shows there. Faces are blocks' sides: the floor is layer -1's up side." : unfinished.note};
     },
 }

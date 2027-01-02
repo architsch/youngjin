@@ -95,6 +95,11 @@ const DBUserVersionMigration: DBVersionMigration = [
             row.ftue += [..."MNOPQR"].filter(element => !row.ftue.includes(element)).join("");
         return row;
     },
+    // v13 -> v14: drop "welcomeRewardDue", as a new guest is given no dollars for arriving any more.
+    async (row: any) => {
+        delete row.welcomeRewardDue;
+        return row;
+    },
 ];
 
 export default DBUserVersionMigration;

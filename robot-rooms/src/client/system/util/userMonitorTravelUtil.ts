@@ -33,8 +33,8 @@ const UserMonitorTravelUtil =
 // To wherever they are by now.
 function goTo(userID: string): void
 {
-    const {thisRoom, recentVisitors} = userMonitorObservable.peek();
-    const entry = recentVisitors.find(visitor => visitor.userID == userID);
+    const {thisRoom, otherRooms, recentVisitors} = userMonitorObservable.peek();
+    const entry = [...thisRoom, ...otherRooms, ...recentVisitors].find(visitor => visitor.userID == userID);
     if (entry == undefined || !canBeReached(entry))
         return;
     if (thisRoom.includes(entry))

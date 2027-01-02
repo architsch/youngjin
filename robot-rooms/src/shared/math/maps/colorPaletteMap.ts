@@ -112,6 +112,17 @@ export const ColorPaletteMap: {[colorPaletteName: ColorPaletteName]: string[]} =
         "#c2c2ff", "#ffc2ff", "#ffb56b", "#6b6bff",
         "#ff8000", "#ccff7b", "#00ff00", "#ff0080",
     ],
+    // The plain color a room stands out against while it is edited (see RoomPrefs.outsideColorIndex): a dark counterpart
+    // of each light color, of about its hue and in its place (see "Light"). Index 0 is black, which unconfigured rooms
+    // read back.
+    "Outside": [
+        "#000000", "#381a04", "#342f2c", "#523450",
+        "#2e2b0e", "#032a14", "#042629", "#37404a",
+        "#302f4c", "#2e1224", "#5c3600", "#201c7a",
+        "#4e2e70", "#6a1400", "#494200", "#35421e",
+        "#004700", "#004558", "#004843", "#003a68",
+        "#00193c", "#2e004c", "#620058", "#640024",
+    ],
     // Instance-colored parts' colors (see COMPOSITION_PALETTE_NAME_BY_MATERIAL_ID). Full range; saturation peaks
     // mid-brightness.
     "Scenery": [

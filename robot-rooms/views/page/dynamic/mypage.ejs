@@ -116,6 +116,7 @@
             cameraToken: locals.cameraToken ?? "",
             watchedUserID: locals.watchedUserID ?? "",
             sign_in_providers: locals.signInProviders ?? [],
+            loginCount: locals.loginCount ?? 0,
         }).replace(/</g, "\\u003c") %>;
     </script>
     <%_ /* Each script comes from the site's CDN where that has this build's (see ClientScriptUtil),

@@ -14,6 +14,9 @@ let gapA = 0, gapB = 0, gapC = 0;
 const ascending = (a: number, b: number): number => a - b;
 // How far clear of a cone a box must be to be told so without the full test, which rounding could not undo.
 const CONE_CLEARANCE_MARGIN = 0.0001;
+// Scratch for pyramidReachesAABB: the stretch of the way on which the boxes overlap, and the least that isn't rounding.
+let stretchStart = 0, stretchEnd = 0;
+const MIN_STRETCH = 1e-9;
 // How many times a sphere's way is narrowed down to where it is nearest an upright cylinder, and again to where it
 // first touches it.
 const CYLINDER_SEARCH_STEPS = 48;
@@ -378,6 +381,37 @@ const Geometry3DUtil =
         }
         return false;
     },
+    // Whether a box reaches into a pyramid with its tip at the apex and another box at its far end: all that lies between
+    // the two (what it only touches it doesn't reach into). That box, growing from nothing on its way from the apex to
+    // its place, sweeps the pyramid out, and along each axis it overlaps the box asked about on one stretch of the way.
+    pyramidReachesAABB: (apex: Vec3, farBox: AABB3, box: AABB3): boolean =>
+    {
+        stretchStart = 0;
+        stretchEnd = 1;
+        addAxisToStretch(farBox.center.x - apex.x, farBox.halfSize.x, box.center.x - apex.x, box.halfSize.x);
+        addAxisToStretch(farBox.center.y - apex.y, farBox.halfSize.y, box.center.y - apex.y, box.halfSize.y);
+        addAxisToStretch(farBox.center.z - apex.z, farBox.halfSize.z, box.center.z - apex.z, box.halfSize.z);
+        return stretchEnd - stretchStart > MIN_STRETCH;
+    },
+}
+
+// Narrows the stretch to where the growing box overlaps the other along one axis, each given by its middle from the apex
+// and its half size. At t of the way, the one's are t times its own.
+function addAxisToStretch(farMiddle: number, farHalfSize: number, middle: number, halfSize: number): void
+{
+    addBoundToStretch(halfSize + middle, farHalfSize - farMiddle);
+    addBoundToStretch(halfSize - middle, farHalfSize + farMiddle);
+}
+
+// Narrows the stretch to where a value is above zero that starts at one number and changes at a rate along the way.
+function addBoundToStretch(start: number, rate: number): void
+{
+    if (rate > 0)
+        stretchStart = Math.max(stretchStart, -start / rate);
+    else if (rate < 0)
+        stretchEnd = Math.min(stretchEnd, -start / rate);
+    else if (start <= 0)
+        stretchEnd = -Infinity;
 }
 
 // Where a point leaving the origin at a rate passes a plane, kept if it lies within the sweep.

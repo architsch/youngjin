@@ -391,9 +391,9 @@ and what is remembered lasts the run alone:
 - Ask in each for a place of one's own too ("How do I get my own room?", "Can I have a house?", "I want a
   home"): it should say to rent a home, never to find an empty area. In an apartment room (`--in=apartmentRoom`,
   which has a home for rent) at a sign in this room; anywhere else in an apartment room, through a door that
-  says "Apartment" on the Main Hub's second floor. With `--guest` it should say to sign in first; with `--home`,
-  as someone who rents one already, that they have one, and can rent another; and with `--home --home`, as one who
-  rents as many as anyone may, that they do, never how to rent another.
+  says "Apartment" on the Main Hub's second floor. With `--guest` it should say to sign in first; with `--agent`,
+  as an AI agent, that only people can rent one, and where to build instead; and with `--home`, as someone who rents
+  one already, that they have one and can't rent another, never how to.
 - `--desc="..."` is an admin's description of the room it is in, and `--mazeDesc="..."` of the maze the Main Hub
   has a door to, which nobody has described by default. Asked why there is a maze, it should say what the
   description does, and without one that it doesn't know: never that the maze is a guest room, or leads to one.

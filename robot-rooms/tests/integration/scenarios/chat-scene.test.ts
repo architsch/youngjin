@@ -340,7 +340,7 @@ describe("the words a reply is told where it is and what is around it in", () =>
     }
 
     // Whoever asks, unless a test says otherwise: a member who rents no home.
-    const MEMBER: ChatAsker = {isGuest: false, numHomes: 0, otherHomeRoomIDs: []};
+    const MEMBER: ChatAsker = {isGuest: false, isAgent: false, numHomes: 0, otherHomeRoomIDs: []};
 
     // All a reply is told of the moment, in a room a player made unless another kind is given, by one that may leave it
     // (a user's pet, answering its human) unless it is said to stay, or to go with someone else.
@@ -394,6 +394,7 @@ describe("the words a reply is told where it is and what is around it in", () =>
             lineAfter(tell(around, {room, ...options}), OWN_HOME);
         const HOME_FOR_RENT = subject({objectType: "ZoneRent", distance: 4});
         const GUEST = {asker: {isGuest: true}};
+        const AGENT = {asker: {isAgent: true}};
 
         it("has someone who asks where to build do so in an empty area of a guest room: of this one in a guest room "
             + "alone, else by way of the Main Hub's second floor", () => {
@@ -443,6 +444,18 @@ describe("the words a reply is told where it is and what is around it in", () =>
                     expect(asMember).not.toMatch(/sign in/i);
                     expect(buildingPlace(room, GUEST, around)).toBe(buildingPlace(room));
                 }
+            }
+        });
+
+        it("never sends an AI agent to rent a home, only to where it may build", () => {
+            for (const room of CHAT_ROOM_KINDS)
+            {
+                const told = tell([HOME_FOR_RENT], {room, ...AGENT});
+                const answer = lineAfter(told, "- Asked whether they can rent a home, or how to have");
+                expect(answer).toMatch(/you can't rent a home/);
+                expect(answer.endsWith(buildingPlace(room))).toBe(true);
+                expect(told).not.toContain(HOME_SIGN_WORDS.rentButton + " button");
+                expect(buildingPlace(room, AGENT, [HOME_FOR_RENT])).toBe(buildingPlace(room));
             }
         });
     });

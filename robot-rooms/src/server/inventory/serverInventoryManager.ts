@@ -8,8 +8,7 @@ import EncodableByteString from "../../shared/networking/types/encodableByteStri
 import AddObjectSignal from "../../shared/object/types/addObjectSignal";
 import { ObjectMetadataKeyEnumMap } from "../../shared/object/types/objectMetadataKey";
 import ObjectCompositionUtil from "../../shared/object/util/objectCompositionUtil";
-import { LOGIN_REWARD_DOLLARS, WELCOME_REWARD_DOLLARS } from "../../shared/system/sharedConstants";
-import { UserTypeEnumMap } from "../../shared/user/types/userType";
+import { LOGIN_REWARD_DOLLARS } from "../../shared/system/sharedConstants";
 import DBInventoryUtil from "../db/util/dbInventoryUtil";
 import UserContext from "../sockets/types/userContext";
 import { ItemPurchaseOutcome } from "./types/itemPurchaseOutcome";
@@ -24,17 +23,7 @@ const ServerInventoryManager =
     {
         ServerInventoryManager.tellUser(ctx);
         if (await DBInventoryUtil.claimLoginReward(ctx.user.id, InventoryItemTypeEnumMap.Dollar, LOGIN_REWARD_DOLLARS))
-            tellOfReward(ctx, LOGIN_REWARD_DOLLARS, false);
-    },
-    // Gives a new guest their welcome as they enter a multiplayer room, the tutorial behind them, if their row still has
-    // it to come (see DBUser.welcomeRewardDue). Tried once a connection: one that fails comes again at the next.
-    giveWelcomeReward: async (ctx: UserContext): Promise<void> =>
-    {
-        if (!ctx.welcomeRewardDue || ctx.user.userType != UserTypeEnumMap.Guest)
-            return;
-        ctx.welcomeRewardDue = false;
-        if (await DBInventoryUtil.claimWelcomeReward(ctx.user.id, InventoryItemTypeEnumMap.Dollar, WELCOME_REWARD_DOLLARS))
-            tellOfReward(ctx, WELCOME_REWARD_DOLLARS, true);
+            tellOfReward(ctx, LOGIN_REWARD_DOLLARS);
     },
     // Tells the user all they hold.
     tellUser: (ctx: UserContext): void =>
@@ -96,12 +85,12 @@ const ServerInventoryManager =
 }
 
 // Counts a reward their row has given the user, and tells them what they hold with it, then of the reward itself.
-function tellOfReward(ctx: UserContext, dollars: number, welcome: boolean): void
+function tellOfReward(ctx: UserContext, dollars: number): void
 {
     const dollar = InventoryItemTypeEnumMap.Dollar;
     ctx.inventory[dollar] = (ctx.inventory[dollar] ?? 0) + dollars;
     ServerInventoryManager.tellUser(ctx);
-    ctx.addPendingSignalToUser("loginRewardSignal", new LoginRewardSignal(dollars, welcome));
+    ctx.addPendingSignalToUser("loginRewardSignal", new LoginRewardSignal(dollars));
 }
 
 function readLook(player: AddObjectSignal): PlayerCompositionParams

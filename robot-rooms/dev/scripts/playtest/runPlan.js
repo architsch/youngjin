@@ -207,6 +207,9 @@ async function runPlan(plan)
 
                 case "enterEditMode":
                 {
+                    // Without the editing lesson, unless the plan is about it ("lesson": true).
+                    if (!action.lesson)
+                        await Interact.skipEditLesson(page);
                     await page.locator("#gameModeToggleSwitch").click({ timeout: action.timeout || 15_000 });
                     await Interact.waitForGameMode(page, "edit", 15_000);
                     // Read separately: the page being in the mode doesn't prove the switch shows it.

@@ -289,15 +289,6 @@ vi.mock("../../../src/server/db/util/dbInventoryUtil", async () => {
             u.inventory = {...u.inventory, [itemType]: (u.inventory?.[itemType] ?? 0) + quantity};
             return true;
         }),
-        // Only a row that says it is due; the rule for one that doesn't say, and its being once, are the DB suite's.
-        claimWelcomeReward: vi.fn(async (userID: string, itemType: string, quantity: number) => {
-            const u = _userStore[userID];
-            if (u?.welcomeRewardDue !== true)
-                return false;
-            u.welcomeRewardDue = false;
-            u.inventory = {...u.inventory, [itemType]: (u.inventory?.[itemType] ?? 0) + quantity};
-            return true;
-        }),
         // Its being one transaction is the DB suite's.
         buyItem: vi.fn(async (userID: string, itemType: string, dollars: number) => {
             const u = _userStore[userID];
@@ -469,7 +460,6 @@ function reconnectSocket(oldCtx: ConnectedUser): ConnectedUser
     });
     const socket = new MockSocket(newUser);
     socket.handshake.auth.inventory = storedUser?.inventory;
-    socket.handshake.auth.welcomeRewardDue = storedUser?.welcomeRewardDue === true;
     socket.handshake.auth.homeRents = storedUser?.homeRents;
     const socketUserContext = new SocketUserContext(socket as any);
     ServerUserManager.addUser(socketUserContext);

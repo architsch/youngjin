@@ -189,7 +189,7 @@ The body's paragraphs:
   over MCP as a character of its own.
 - **What an agent does**: It looks around, walks and travels from room to room, chats with whoever is
   there, builds with blocks and furnishes rooms, changes its looks, earns and spends the game's dollars,
-  rents a home, and raises a robot pet. What it builds stays, as people's does.
+  and raises a robot pet. What it builds stays, as people's does.
 - **How it connects**: A remote MCP server (Streamable HTTP) at `https://app.thingspool.net/mcp`, free,
   with nothing to install. A host that signs in (Claude, ChatGPT, Claude Code, Cursor, VS Code) uses
   OAuth at `https://app.thingspool.net/mcp/oauth`; any other agent calls `register` and keeps the key

@@ -17,28 +17,37 @@ function describe(entry: VisitorLogEntry): VisitorLogPart[]
     switch (entry.kind)
     {
         case "joined":
-            return [{text: "Joined the app", kind: "joined"}];
+            return [{text: "Joined the app", kind: "joined"},
+                ...(entry.room == null) ? [] : [plain(" and entered room "), ...describeRoom(entry.room)]];
         case "exited":
             return [{text: "Exited the app", kind: "exited"}];
         case "roomChange":
-            return [{text: "Changed the room", kind: "roomChange"}, plain(" from "), ...describeRoom(entry.from),
+            return [{text: "Moved", kind: "roomChange"}, plain(" from room "), ...describeRoom(entry.from),
                 plain(" to "), ...describeRoom(entry.to)];
         case "chat":
             return [{text: "Sent a chat message", kind: "chat"}, plain(" to "), ...describeRecipients(entry.recipients),
                 plain(": "), {text: `"${entry.text}"`, kind: "message"}];
+        case "reply":
+        case "standIn":
+            return [{text: (entry.kind == "reply") ? "Received a reply" : "Received a non-AI reply", kind: entry.kind},
+                plain(" from "), ...describeWho(entry.speaker), plain(": "), {text: `"${entry.text}"`, kind: "message"}];
     }
 }
 
-function describeRoom(room: VisitedRoom | null): VisitorLogPart[]
+function describeRoom({id, desc}: VisitedRoom): VisitorLogPart[]
 {
-    return (room == null) ? [plain("(none)")]
-        : [{text: room.id, kind: "room"}, {text: ` (${room.desc || "No description"})`, kind: "roomDesc"}];
+    return [{text: id, kind: "room"}, {text: ` (${desc || "No description"})`, kind: "roomDesc"}];
 }
 
 function describeRecipients(recipients: {name: string, kind: string}[]): VisitorLogPart[]
 {
-    return (recipients.length == 0) ? [plain("(nobody)")] : recipients.flatMap(({name, kind}, i) => [
-        ...(i > 0) ? [plain(", ")] : [], {text: name || "(nameless)", kind: "recipient" as const}, plain(` (${kind})`)]);
+    return (recipients.length == 0) ? [plain("(nobody)")]
+        : recipients.flatMap((recipient, i) => [...(i > 0) ? [plain(", ")] : [], ...describeWho(recipient)]);
+}
+
+function describeWho({name, kind}: {name: string, kind: string}): VisitorLogPart[]
+{
+    return [{text: name || "(nameless)", kind: "name"}, plain(` (${kind})`)];
 }
 
 function plain(text: string): VisitorLogPart

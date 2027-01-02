@@ -62,6 +62,7 @@ A map of the suites in `tests/integration/scenarios/`: one row a suite, its subj
 | `socket-refusal.test.ts` | requests the server refuses before any socket is made of them, each answered and logged |
 | `room-api.test.ts` | the room API by caller: creating a room, listing the hubs, texture pack and lighting, describing a room, loading a room file |
 | `ftue.test.ts` | client recording, the house rules, the hints one at a time, client/server agreement, the add-element command, persistence and migration |
+| `edit-lesson.test.ts` | the editing lesson of a multiplayer room (see [ftue.md](../../networking/ftue.md#the-editing-lesson)): when it is done or given up, and the spot the server keeps for it |
 | `maintenance.test.ts` | an admin closing the game and opening it again (see [user_state_management.md](../../networking/user_state_management.md#closing-the-game-for-maintenance)), over the real routes and sockets |
 | `kick-out.test.ts` | an admin kicking a user out, the blacklist and a user's details (see [user_state_management.md](../../networking/user_state_management.md#kicking-out-and-the-blacklist)), over the real routes and sockets, and the game's page visited by Back |
 | `acquisition-analytics.test.ts` | ref sanitizing, arrival cohorts, count-once milestones, returns |

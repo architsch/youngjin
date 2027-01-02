@@ -4,7 +4,7 @@ import ScrollAreaUtil from "./scrollAreaUtil";
 
 // Has a popup move as it is dragged by its free areas (see isFree), like a window on a PC: partway off the screen if
 // need be, but never out of reach. Returns what each press on the popup is to be told to. The popup's parent fills the
-// screen, and has it in the middle until it is moved.
+// screen, and says where it stands until it is moved.
 export default function usePopupDrag(popupRef: RefObject<HTMLElement | null>): (event: ReactPointerEvent) => void
 {
     const offsetRef = useRef<Offset>({x: 0, y: 0});
@@ -83,7 +83,7 @@ export default function usePopupDrag(popupRef: RefObject<HTMLElement | null>): (
     };
 }
 
-// From the middle of the screen, in CSS px.
+// From where the popup stood before it was moved, in CSS px.
 interface Offset
 {
     x: number;
@@ -117,12 +117,12 @@ function isFree(event: PointerEvent, popup: HTMLElement): boolean
 function place(popup: HTMLElement, from: Offset, to: Offset): Offset
 {
     const screen = popup.parentElement!;
-    const middleLeft = popup.offsetLeft - from.x;
-    const middleTop = popup.offsetTop - from.y;
-    const x = Math.round(Math.max(MIN_SHOWN_PX - popup.offsetWidth - middleLeft,
-        Math.min(screen.clientWidth - MIN_SHOWN_PX - middleLeft, to.x)));
-    const y = Math.round(Math.max(-middleTop,
-        Math.min(screen.clientHeight - MIN_SHOWN_PX - middleTop, to.y)));
+    const unmovedLeft = popup.offsetLeft - from.x;
+    const unmovedTop = popup.offsetTop - from.y;
+    const x = Math.round(Math.max(MIN_SHOWN_PX - popup.offsetWidth - unmovedLeft,
+        Math.min(screen.clientWidth - MIN_SHOWN_PX - unmovedLeft, to.x)));
+    const y = Math.round(Math.max(-unmovedTop,
+        Math.min(screen.clientHeight - MIN_SHOWN_PX - unmovedTop, to.y)));
 
     // Not by a transform, which would have an open palette's fixed position count from the popup.
     popup.style.left = `${x}px`;

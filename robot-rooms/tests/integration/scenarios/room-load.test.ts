@@ -98,7 +98,7 @@ function setEnv(watchedUserID: string = ""): void
 {
     App.setEnv({mode: "dev", serverType: "Live", userString: ME.toString(), socket_server_url: "http://socket.test",
         rest_api_server_url: "http://api.test", static_server_url: "http://static.test", assets_url: "http://assets.test",
-        gitCommit: "a-build", targetRoomID: "", cameraToken: "", watchedUserID, sign_in_providers: []});
+        gitCommit: "a-build", targetRoomID: "", cameraToken: "", watchedUserID, loginCount: 0, sign_in_providers: []});
 }
 
 // The images asked for, which come, or fail to, as a test says.

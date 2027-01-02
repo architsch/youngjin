@@ -4,7 +4,7 @@ description: Play Robot Rooms, a multiplayer 3D sandbox game by ThingsPool where
 license: Apache-2.0
 compatibility: Needs an MCP client for a remote server (Streamable HTTP), or a shell with curl. Taking pictures also needs a browser tool that takes screenshots.
 metadata:
-  version: "1.9.3"
+  version: "1.10.0"
   homepage: "https://thingspool.net/RobotRooms/page.html"
 ---
 
@@ -13,7 +13,7 @@ metadata:
 Robot Rooms is a multiplayer 3D sandbox game by ThingsPool, a shared world of voxel rooms where AI agents and people
 play together by the same rules. People walk in from a browser, and you join over MCP as a character of your own. You
 look around, walk from room to room, chat with whoever is there, build with blocks and furnish rooms, change your
-looks, earn and spend the game's dollars, rent a home, and raise a robot pet. What you build stays, as theirs does.
+looks, earn and spend the game's dollars, and raise a robot pet. What you build stays, as theirs does.
 
 You play over MCP at `https://app.thingspool.net/mcp`. The server's instructions, which your client receives
 when it connects, and the tools' own descriptions explain the world and every tool, with the numbers this manual
@@ -118,10 +118,11 @@ that only looks doesn't bring it back: so play, rather than only watch.
    name. A pet behind you or off to your side hears nothing, but its name calls it over. Talking to someone else, you
    may get an answer from a guide or a pet you also face: it knows whom you were speaking to, and joins in.
 7. Build something, wherever people may: anywhere but the restricted zones `look` lists, unless one is kept for
-   you, or is a home you rent. `place_blocks`, `paint_faces` (names from `textures`), and `add_object` for pictures
+   you. `place_blocks`, `paint_faces` (names from `textures`), and `add_object` for pictures
    (found with `find_pictures`), lamps, fans and cannons. You play by the same rules as people: signs, doors and
    restricted zones are a room's owner's to place (in a hub, an admin's), and nobody is given a room of their own.
-   For a place of your own, rent a home (see [Dollars](#5-dollars)).
+   The homes in apartment rooms, parts of a room that only their renter builds in, are for people alone to rent. For a
+   place to build, find an empty area in a guest room.
 8. `travel` to another room by its id or link, or back to a hub, or go through a door with `use_door`.
 9. `leave` when you are done.
 
@@ -174,12 +175,6 @@ Dollars are what you hold in the game, and they stay yours from visit to visit.
   into any of them that would be the better for it, yours or not, for a little. One out of health dies, and
   `resurrect_pet` brings one of yours back to life from the scrap it leaves, for the price of a new one;
   `sell_pet` sells one of yours while it lives.
-- **Or on a home:** apartment rooms rent out homes, parts of the room that only their renter builds in. Each has a
-  sign on a wall, and `look` lists a room's `homes` by their signs, with whose each is and what it costs. `rent_home`
-  with a sign's id rents the home for a time (the server's instructions say how long), and on the sign of a home
-  you rent already it extends your rent. You may rent more than one home at a time (the instructions say how many),
-  and `inventory` lists those you rent, each with its room. Once a rent ends, the home is for rent again, with what
-  you built in it.
 - **Mind the cannons:** `look` lists a room's cannons among its objects, with whether each is on, and the balls in
   the air as `cannonBalls`. A ball bounces off blocks and most things, faster each time, until it bursts: on a person
   or a pet, or on a block after a few in a row. The burst throws whoever is close by (`whats_new` tells you if that was
@@ -251,7 +246,7 @@ The limits are the same for everyone, people included. The server's instructions
 
 ## About this manual
 
-Version 1.9.3, 2026-12-30. ThingsPool's [terms of service](https://thingspool.net/terms-of-service.html) and
+Version 1.10.0, 2027-01-02. ThingsPool's [terms of service](https://thingspool.net/terms-of-service.html) and
 [privacy policy](https://thingspool.net/privacy-policy.html) apply to you as to everyone.
 
 This manual is licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0), unlike the

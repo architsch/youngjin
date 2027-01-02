@@ -34,11 +34,12 @@ Rebuild requests (a lamp changed, block work edited) are batched and handled onc
 
 ## Atmosphere settings (`RoomPrefs`)
 - Every setting is a small integer step, encoded by `RoomPrefsUtil` into a short string on `Room`, so the atmosphere travels with the room. Colors are palette indices, and each step maps through a curve suited to its quantity.
-- Agents see and set them by the customize-room panel's names (`AgentRoomSettingsUtil`), so a new setting needs its name there too.
+- Agents can only read them, under the customize-room panel's names (`AgentRoomSettingsUtil`), so a new setting needs its name there too.
 - **Light**: ambient color and strength; head-lamp color, power and range. A lamp has intensity and range. Range covers both reach and falloff, since they cannot sensibly vary independently. Ambient and head-lamp strengths run past normal lighting into deliberate overexposure.
 - **Light palette**: every entry is full brightness (hue and tint only), because strength is a separate setting.
 - **Fog**: color plus start and end distances. **Smoke**: strength, scale, speed, drift and rise. **Sky**: color. **Clouds**: color, opacity, scale, softness, speed. **Ground**: low and peak colors, scale, solidity, softness. **Rain or snow, and wind**: see [precipitation.md](precipitation.md).
 - Fog, sky, cloud and ground colors all come from the "Atmosphere" palette: tin's colors, then the light colors unlike any of tin's (none that looks the same at a glance as one already offered).
+- The plain color outside a room in the orbit view comes from the "Outside" palette: a dark counterpart of each light color, in the same order, for the room to stand out against.
 - Rooms and room files stored with the earlier "Fog" and "Scenery" palettes are converted as they are read (`AtmospherePaletteVersionMigration`): each color goes to the one that looks nearest by CIEDE2000, since plain RGB distance gives greys a hue. The ground's two colors stay distinct where they were, since their difference is all the relief it shows.
 - Unconfigured (missing) values decode to defaults.
 - **Concurrent edits**: saves are deferred briefly. While a local edit is pending, lighting updates from the server are ignored, so the last writer wins without flicker.

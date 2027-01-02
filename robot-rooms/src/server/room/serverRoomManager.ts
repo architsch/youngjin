@@ -25,6 +25,7 @@ import ImageMapUtil from "../../shared/graphics/image/util/imageMapUtil";
 import { RoomTypeEnumMap } from "../../shared/room/types/roomType";
 import SinglePlayerModeConfigMap from "../../shared/singlePlayer/maps/singlePlayerModeConfigMap";
 import VoxelGrid from "../../shared/voxel/types/voxelGrid";
+import EditLessonSpotUtil from "../../shared/voxel/util/editLessonSpotUtil";
 import VoxelQuadsRuntimeMemory from "../../shared/voxel/types/voxelQuadsRuntimeMemory";
 import ObjectGroup from "../../shared/object/types/objectGroup";
 import AddObjectSignal from "../../shared/object/types/addObjectSignal";
@@ -40,7 +41,6 @@ import RoomValidationUtil from "../../shared/room/util/roomValidationUtil";
 import ActivityLogUtil from "../agent/util/activityLogUtil";
 import HelperAgentUtil from "../agent/util/helperAgentUtil";
 import DollarBillUtil from "../inventory/util/dollarBillUtil";
-import ServerInventoryManager from "../inventory/serverInventoryManager";
 import HomeRentServerUtil from "../object/util/homeRentServerUtil";
 import PetPathServerUtil from "../object/util/petPathServerUtil";
 import PetPlayUtil from "../object/util/petPlayUtil";
@@ -183,7 +183,6 @@ const ServerRoomManager =
 
         if (roomID == undefined) // (roomID == undefined) means "Do not add the user to any of the rooms". This scenario occurs usually when the user simply exits the app (i.e. disconnects from the server).
         {
-            VisitorLogUtil.noteRoom(user.id, null);
             await leavePreviousRoom(socketUserContext, prevRoomShouldExist, savePlayerMetadata, exitDoorId);
             return {type: "success", newRoomID: undefined};
         }
@@ -277,7 +276,6 @@ const ServerRoomManager =
         NewcomerLogUtil.noteRoom(user.id);
         tellWhatIsUnderWay(roomID, user.id);
         HomeRentServerUtil.showPaidRents(socketUserContext, joinedRoomRuntimeMemory.room);
-        void ServerInventoryManager.giveWelcomeReward(socketUserContext);
         TestEnvUtil.receive(socketUserContext, joinedRoomRuntimeMemory.room);
         return {type: "success", newRoomID: roomID};
     },
@@ -538,6 +536,7 @@ function leavePreviousRoom(socketUserContext: UserContext,
         : ServerRoomManager.currentRoomIDByUserID[socketUserContext.user.id];
     if (roomID != undefined)
         ActivityLogUtil.noteLeft(socketUserContext, roomID);
+    EditLessonSpotUtil.release(socketUserContext.user.id);
     if (socketUserContext.isInSinglePlayerRoom)
         return Promise.resolve();
     return ServerUserManager.removeUserFromRoom(socketUserContext, prevRoomShouldExist, savePlayerMetadata, exitDoorId);

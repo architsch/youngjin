@@ -11,8 +11,9 @@ import VisitorLogUtil from "./visitorLogUtil";
 const lastToldByConnection = new WeakMap<object, string>();
 
 // Keeps admins, and nobody else, told of who is in the game, in which room, what room that is and since when (see
-// UserMonitor): people and agents alike, ghosts, and whoever has lost their connection for a moment; and of who has left
-// it of late (see VisitorLogUtil). An agent, never an admin, is told nothing.
+// UserMonitor): people and agents alike, ghosts, and whoever has lost their connection for a moment; of who has left it
+// of late; and of when each last did something and how long they have been in the game (see VisitorLogUtil). An agent,
+// never an admin, is told nothing.
 const UserMonitorServerUtil =
 {
     // Queues what has changed, for the flush that follows.
@@ -65,6 +66,7 @@ function getEntries(): UserMonitorEntry[]
             roomID,
             roomDesc: ServerRoomManager.roomRuntimeMemories[roomID]?.room.roomDesc ?? "",
             enteredAt: roomEnteredAt,
+            ...VisitorLogUtil.getTimes(user.id),
         };
     });
     return [...present, ...VisitorLogUtil.getAbsent(Date.now())];

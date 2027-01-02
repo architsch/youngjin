@@ -44,6 +44,8 @@ import UserViewSignal from "../../../shared/user/types/userViewSignal";
 import ArrivalLogUtil from "./arrivalLogUtil";
 import NewcomerLogUtil from "./newcomerLogUtil";
 import TutorialStepSignal from "../../../shared/singlePlayer/types/tutorialStepSignal";
+import EditLessonSpotSignal from "../../../shared/voxel/types/editLessonSpotSignal";
+import EditLessonSpotServerUtil from "../../voxel/util/editLessonSpotServerUtil";
 import { SpeakerActivityEnumMap } from "../../../shared/object/types/speakerActivity";
 import { MAX_VIEW_DEGREES } from "../../../shared/object/util/npcFacingUtil";
 
@@ -95,6 +97,12 @@ const handlers: {[signalType: string]: (ctx: UserContext, bufferState: BufferSta
     // Nor this: some steps end by themselves, and what the user does there is their input (see userInputSignal).
     tutorialStepSignal: (ctx, bufferState) => {
         ArrivalLogUtil.noteTutorialStep(ctx.user.id, (TutorialStepSignal.decode(bufferState) as TutorialStepSignal).step);
+        return true;
+    },
+    // Nor this, which a page sends by itself as its user's editing lesson begins and ends.
+    editLessonSpotSignal: (ctx, bufferState) => {
+        EditLessonSpotServerUtil.onEditLessonSpotSignalReceived(ctx,
+            EditLessonSpotSignal.decode(bufferState) as EditLessonSpotSignal);
         return true;
     },
     addVoxelBlockSignal: (ctx, bufferState) => {

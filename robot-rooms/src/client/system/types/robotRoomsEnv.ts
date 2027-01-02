@@ -15,4 +15,7 @@ export default interface RobotRoomsEnv
     watchedUserID: string,
     // The ids of the services a person may sign in through here (see SignInProviderNameMap).
     sign_in_providers: string[],
+    // How many logins the user had made before the one this page load belongs to: 0 on a first visit and through its
+    // reloads (see DBUserUtil.getLoginCount).
+    loginCount: number,
 }

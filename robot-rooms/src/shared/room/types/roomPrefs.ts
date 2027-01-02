@@ -61,11 +61,13 @@ export default interface RoomPrefs
     windTurbulenceStep: number;
 
     // How the room is seen while it is edited: which of its open areas (see OpenAreaExposureEnumMap), what is outside it
-    // (see RoomOutsideEnumMap), and the color of an outside that is one and of whatever blocks are cut through to see the
-    // selection ("Atmosphere" palette).
+    // (see RoomOutsideEnumMap), the color of an outside that is one and of whatever blocks are cut through to see the
+    // selection ("Outside" palette), and how many blocks from the selection nothing is hidden for being near the line
+    // of sight (see OrbitOcclusionHider).
     openAreaExposure: number;
     outside: number;
     outsideColorIndex: number;
+    nearSelectionClearRange: number;
 
     // Hubs only: where this one stands in the order the balancer fills hubs, smallest first (see
     // RoomPickerUtil). Other room types carry it and never have it read.

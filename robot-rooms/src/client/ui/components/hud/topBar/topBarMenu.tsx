@@ -16,7 +16,7 @@ import OwnIdentityUtil from "../../../util/ownIdentityUtil";
 import { FTUEElementCodeEnumMap } from "../../../../../shared/user/types/ftueElementCode";
 import RoomEditorUtil from "../../../../singlePlayer/util/roomEditorUtil";
 import GameModeUtil from "../../../../system/util/gameModeUtil";
-import { gameModeObservable, objectSelectionObservable } from "../../../../system/clientObservables";
+import { editLessonObservable, gameModeObservable, objectSelectionObservable } from "../../../../system/clientObservables";
 
 // Top bar (same in both modes): the user's dollars, mode switch, room settings (for the superuser), and the user's
 // identity (see OwnIdentityUtil). A non-interactive fade sits behind the controls so drags still reach the canvas. It sits below the
@@ -29,10 +29,12 @@ export default function TopBarMenu({ user, room, roomSettingsOpen, onToggleRoomS
     const showRoomSettings = RoomValidationUtil.isRoomSuperuser(user, room) &&
         (room.roomType != RoomTypeEnumMap.SinglePlayer || RoomEditorUtil.isEditing(room));
     const inOwnRoom = RoomValidationUtil.userOwnsRoom(user, room);
-    // Signing in leaves the page, which a single-player room would have to be started over after.
-    const showIdentity = room.roomType != RoomTypeEnumMap.SinglePlayer;
-
     const [identityShown, setIdentityShown] = useState<boolean>(OwnIdentityUtil.isShown());
+    const [inEditLesson, setInEditLesson] = useState<boolean>(editLessonObservable.peek());
+    // Signing in leaves the page, which a single-player room would have to be started over after. Nor during the editing
+    // lesson, whose steps it would take the selection from.
+    const showIdentity = room.roomType != RoomTypeEnumMap.SinglePlayer && !inEditLesson;
+
     useEffect(() => {
         const update = () => {
             const shown = OwnIdentityUtil.isShown();
@@ -45,9 +47,11 @@ export default function TopBarMenu({ user, room, roomSettingsOpen, onToggleRoomS
         };
         gameModeObservable.addListener("ui.topBarMenu", update);
         objectSelectionObservable.addListener("ui.topBarMenu", update);
+        editLessonObservable.addListener("ui.topBarMenu", setInEditLesson);
         return () => {
             gameModeObservable.removeListener("ui.topBarMenu");
             objectSelectionObservable.removeListener("ui.topBarMenu");
+            editLessonObservable.removeListener("ui.topBarMenu");
         };
     }, []);
 

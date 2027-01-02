@@ -20,7 +20,7 @@ import DBRoomVersionMigration from "../../../src/server/db/types/versionMigratio
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 import { HOUR_IN_MS, LOGIN_REWARD_DOLLARS,
-    MINUTE_IN_MS, TUTORIAL_SINGLE_PLAYER_MODE, WELCOME_REWARD_DOLLARS } from "../../../src/shared/system/sharedConstants";
+    MINUTE_IN_MS, TUTORIAL_SINGLE_PLAYER_MODE } from "../../../src/shared/system/sharedConstants";
 import { COLLECTION_HELPER_SPENDING, COLLECTION_ROOMS, COLLECTION_SERVER_STATE, COLLECTION_USERS, DB_MAX_WRITES_PER_COMMIT,
     GUEST_MAX_AGE_BY_TIER_PHASE, LOGIN_COUNT_MIN_GAP_MS, LOGIN_REWARD_INTERVAL_MS } from "../../../src/server/system/serverConstants";
 import DBChatMemoryUtil from "../../../src/server/db/util/dbChatMemoryUtil";
@@ -68,7 +68,6 @@ function currentUser(overrides: Partial<DBUser> = {}): DBRow
         playerMetadata: {},
         inventory: {},
         lastLoginRewardAt: 1_000,
-        welcomeRewardDue: false,
         chatMemory: {},
         homeRents: [],
         ...overrides,
@@ -78,7 +77,7 @@ function currentUser(overrides: Partial<DBUser> = {}): DBRow
 // As stored before users had an inventory, which a value of undefined can't say to Firestore.
 function userFromBeforeInventories(overrides: Partial<DBUser> = {}): DBRow
 {
-    const {inventory, lastLoginRewardAt, welcomeRewardDue, chatMemory, homeRents, ...row} =
+    const {inventory, lastLoginRewardAt, chatMemory, homeRents, ...row} =
         currentUser({version: 6, ...overrides});
     return row;
 }
@@ -712,6 +711,7 @@ describe.skipIf(!emulatorAvailable)("DB query layer (Firestore emulator)", () =>
             expect(row.tutorialStep).toBeUndefined();      // v1 -> v2 dropped it
             expect(row.ftue).toBe("");                     // v2 -> v3 added it
             expect(row.lastRegion).toEqual({country: "", city: ""}); // v12 -> v13 added it
+            expect(row.welcomeRewardDue).toBeUndefined();  // v13 -> v14 dropped it
         });
 
         it("hands a migration step the document's own id, whichever query triggered it", async () => {
@@ -1083,22 +1083,6 @@ describe.skipIf(!emulatorAvailable)("writes of one row that come together (Fires
 
         expect(claims.filter(claimed => claimed)).toHaveLength(1);
         expect((await EmulatorDB.readStored(COLLECTION_USERS, "rewarded"))?.inventory).toEqual({dollar: 3 + LOGIN_REWARD_DOLLARS});
-    });
-
-    it("gives a new guest their welcome once, however many claims arrive together, losing no dollar counted meanwhile", async () => {
-        const {data: [{id}]} = await DBUserUtil.createUser("new", UserTypeEnumMap.Guest, "");
-        await DBInventoryUtil.addItem(id!, "dollar", 3);
-
-        const [claims] = await Promise.all([
-            Promise.all([1, 2, 3].map(() => DBInventoryUtil.claimWelcomeReward(id!, "dollar", WELCOME_REWARD_DOLLARS))),
-            DBInventoryUtil.addItem(id!, "dollar", 1),
-        ]);
-
-        expect(claims.filter(claimed => claimed)).toHaveLength(1);
-        const stored = await EmulatorDB.readStored(COLLECTION_USERS, id!);
-        expect(stored?.inventory).toEqual({dollar: 3 + 1 + WELCOME_REWARD_DOLLARS});
-        expect(stored?.welcomeRewardDue).toBe(false);
-        expect(await DBInventoryUtil.claimWelcomeReward(id!, "dollar", WELCOME_REWARD_DOLLARS)).toBe(false);
     });
 
     it("charges once, however many ask for the one item together", async () => {

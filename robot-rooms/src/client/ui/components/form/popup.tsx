@@ -7,7 +7,8 @@ import { numOpenPopupsObservable } from "../../../system/clientObservables";
 import usePopupDrag from "../../util/popupDrag";
 import PopupUtil from "../../util/popupUtil";
 
-export default function Popup({ children, showCloseButton = false, closesOnBackdrop = true, title = "" }: Props)
+export default function Popup({ children, showCloseButton = false, closesOnBackdrop = true, title = "",
+    align = "center" }: Props)
 {
     const hasTopBar = showCloseButton || title.length > 0;
     const downOnBackdropRef = useRef(false);
@@ -24,7 +25,7 @@ export default function Popup({ children, showCloseButton = false, closesOnBackd
     }, []);
 
     return <div
-        className={className}
+        className={`${className} ${alignClassNames[align]}`}
         onPointerDown={(e) => {
             downOnBackdropRef.current = e.target === e.currentTarget;
             downPosRef.current = { x: e.clientX, y: e.clientY };
@@ -66,7 +67,12 @@ export default function Popup({ children, showCloseButton = false, closesOnBackd
 }
 
 // Clipped, or a field of a popup dragged partway off the screen would scroll the whole UI layer as it takes focus.
-const className = "absolute inset-0 z-40 overflow-clip pointer-events-auto flex justify-center items-center bg-black/50";
+const className = "absolute inset-0 z-40 overflow-clip pointer-events-auto flex items-center bg-black/50";
+
+const alignClassNames = {
+    center: "justify-center",
+    right: "justify-end pointer-coarse:justify-center",
+};
 
 interface Props
 {
@@ -74,4 +80,6 @@ interface Props
     showCloseButton?: boolean;
     closesOnBackdrop?: boolean;
     title?: string;
+    // Where it stands across the screen until it is moved. Always in the center on a touch device.
+    align?: "center" | "right";
 }

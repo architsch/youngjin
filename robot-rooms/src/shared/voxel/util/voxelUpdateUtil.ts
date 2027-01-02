@@ -6,6 +6,7 @@ import VoxelQueryUtil from "./voxelQueryUtil";
 import Voxel from "../types/voxel";
 import ObjectAttachmentUtil from "../../object/util/objectAttachmentUtil";
 import RestrictedZoneUtil from "./restrictedZoneUtil";
+import EditLessonSpotUtil from "./editLessonSpotUtil";
 
 // Validates externally supplied quadIndex values. The index arithmetic accepts any number, so this gives
 // a clear error, rejects huge values from old client bundles with a narrower field, and rejects
@@ -35,7 +36,7 @@ const VoxelUpdateUtil =
 
         if (collisionLayer < COLLISION_LAYER_MIN || collisionLayer > COLLISION_LAYER_MAX)
             return false;
-        if (RestrictedZoneUtil.blocksVoxelBlockEdit(user, room, row, col, collisionLayer))
+        if (blocksVoxelBlockEdit(user, room, row, col, collisionLayer))
             return false;
 
         const voxel = VoxelQueryUtil.getVoxel(room.voxelGrid.voxels, row, col);
@@ -98,7 +99,7 @@ const VoxelUpdateUtil =
 
         if (collisionLayer < COLLISION_LAYER_MIN || collisionLayer > COLLISION_LAYER_MAX)
             return false;
-        if (RestrictedZoneUtil.blocksVoxelBlockEdit(user, room, row, col, collisionLayer))
+        if (blocksVoxelBlockEdit(user, room, row, col, collisionLayer))
             return false;
 
         const voxel = VoxelQueryUtil.getVoxel(room.voxelGrid.voxels, row, col);
@@ -232,8 +233,11 @@ const VoxelUpdateUtil =
             return false;
 
         // Checked per face, so a zone's outer faces stay paintable (see RestrictedZoneUtil).
-        if (RestrictedZoneUtil.blocksVoxelQuadEdit(user, room, quadIndex))
+        if (RestrictedZoneUtil.blocksVoxelQuadEdit(user, room, quadIndex)
+            || EditLessonSpotUtil.blocksVoxelQuadEdit(user, room, quadIndex))
+        {
             return false;
+        }
 
         // The quad must be visible (i.e. its block face must be exposed).
         return VoxelQueryUtil.isVoxelQuadVisible(room.voxelGrid.voxels, quadIndex);
@@ -275,6 +279,13 @@ const BLOCK_FACES: {facingAxis: "x" | "y" | "z", orientation: "-" | "+"}[] = [
     {facingAxis: "x", orientation: "-"}, {facingAxis: "x", orientation: "+"},
     {facingAxis: "z", orientation: "-"}, {facingAxis: "z", orientation: "+"},
 ];
+
+// Whether the block of a cell is kept from this user: by a restricted zone, or as the spot of someone's editing lesson.
+function blocksVoxelBlockEdit(user: User, room: Room, row: number, col: number, collisionLayer: number): boolean
+{
+    return RestrictedZoneUtil.blocksVoxelBlockEdit(user, room, row, col, collisionLayer)
+        || EditLessonSpotUtil.blocksVoxelBlockEdit(user, room, row, col, collisionLayer);
+}
 
 // The room's own floor quads sit outside the layers, where no block can be (see COLLISION_LAYER_NULL).
 function layerHoldsBlocks(collisionLayer: number): boolean

@@ -263,16 +263,18 @@ const HelperAgentUtil =
             ctx.chatTalk = ChatTalkUtil.afterAnswer(ctx.chatTalk, answererId, Date.now());
     },
     // What a helper or a pet answered someone, in the model's own words, is part of their talk from then on (see
-    // RecentHistoryUtil), and of what it said itself (see OwnHistoryUtil). speaker: the answerer, by the key of its
-    // memory.
+    // RecentHistoryUtil), of what it said itself (see OwnHistoryUtil), and of what admins read of them (see
+    // VisitorLogUtil). speaker: the answerer, by the key of its memory.
     noteAnswerWords: (userID: string, speaker: {key: string, name: string, isPet: boolean}, text: string,
         roomID: string): void =>
     {
         const ctx = ServerUserManager.getSocketUserContext(userID);
         if (ctx == undefined)
             return;
-        OwnHistoryUtil.file(RecentHistoryUtil.noteAnswer(ctx, speaker, text, roomID, Date.now()),
-            {userID, name: ctx.user.userName});
+        const line = RecentHistoryUtil.noteAnswer(ctx, speaker, text, roomID, Date.now());
+        OwnHistoryUtil.file(line, {userID, name: ctx.user.userName});
+        // Their talk has it without its links' addresses, which admins are to see.
+        VisitorLogUtil.noteLine(userID, {...line, text});
         RecentHistoryCookieUtil.keep(ctx);
     },
     // A change in what someone is busy with, as their player shows (see SpeakerActivity): the helper and the pet a line
@@ -333,19 +335,22 @@ const HelperAgentUtil =
         {
             return {reply: "", task: undefined};
         }
-        const refusalLine = await getRefusalLine(userID, false);
-        if (refusalLine != undefined)
-            return {reply: refusalLine, task: undefined};
         const identity: HelperIdentity = {key: `${ctx.singlePlayerMode}/${npc.objectId}`,
             name: LabelTextUtil.isShortName(npc.name) ? LabelTextUtil.toName(npc.name) : "",
             place: ChatSceneWordsUtil.describeRoom("singlePlayer"), self: HelperSelfWordsUtil.describe(npc.placedBy ?? "",
                 PlayerLookUtil.describeStoredInWords(npc.look ?? ""),
                 (npc.prefs != undefined) ? BehaviorPrefsUtil.decode(npc.prefs) : undefined), personality};
-        const tag = needsBasics(ctx) ? UNTOLD_TAG : TOLD_TAG;
         const lines = RecentHistoryUtil.findAsked(ctx, text);
         for (const line of lines)
             line.heardBy.push({key: identity.key, name: identity.name, isPet: false});
         RecentHistoryCookieUtil.keep(ctx);
+        const refusalLine = await getRefusalLine(userID, false);
+        if (refusalLine != undefined)
+        {
+            VisitorLogUtil.noteStandIn(userID, {name: identity.name, isPet: false}, refusalLine);
+            return {reply: refusalLine, task: undefined};
+        }
+        const tag = needsBasics(ctx) ? UNTOLD_TAG : TOLD_TAG;
         const memory = await ChatMemoryUtil.open(userID, identity.key, Date.now(), true);
         const {theirs} = RecentHistoryUtil.describe(ctx, identity.key, ctx.singlePlayerMode, lines, Date.now());
         const reply = await HelperChatUtil.reply(identity, userID, `(${tag}) ${text}`, ChatSceneWordsUtil.compose(
@@ -355,7 +360,11 @@ const HelperAgentUtil =
                 (around.doing == undefined) ? undefined : {kind: around.doing, hasTarget: false}),
             ctx.user.userName);
         if (reply == undefined)
+        {
+            // Which the browser has it say.
+            VisitorLogUtil.noteStandIn(userID, {name: identity.name, isPet: false}, LOST_ANSWER_LINE);
             return {reply: "", task: undefined};
+        }
         ChatMemoryUtil.apply(memory, reply.edits, Date.now());
         HelperAgentUtil.noteAnswerWords(userID, {key: identity.key, name: identity.name, isPet: false}, reply.speech,
             ctx.singlePlayerMode);
@@ -797,6 +806,7 @@ async function answer(helper: HelperState, userID: string, pending: HelperPendin
     {
         HelperBehaviorUtil.meet(helper, surroundingsOf(helper), userID, Date.now());
         HelperBehaviorUtil.sayAnswer(helper, refusalLine, [userID], Date.now());
+        VisitorLogUtil.noteStandIn(userID, {name: helper.name, isPet: false}, refusalLine);
         return;
     }
     // As things stand now: they may have been told how to play while their lines waited.
@@ -823,6 +833,7 @@ async function answer(helper: HelperState, userID: string, pending: HelperPendin
     {
         HelperBehaviorUtil.meet(helper, surroundingsOf(helper), userID, Date.now());
         HelperBehaviorUtil.sayAnswer(helper, LOST_ANSWER_LINE, [userID], Date.now());
+        VisitorLogUtil.noteStandIn(userID, {name: helper.name, isPet: false}, LOST_ANSWER_LINE);
         return;
     }
     ChatMemoryUtil.apply(memory, reply.edits, Date.now());

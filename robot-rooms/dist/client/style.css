@@ -11,6 +11,7 @@
     --color-red-400: oklch(70.4% 0.191 22.216);
     --color-red-500: oklch(63.7% 0.237 25.331);
     --color-red-900: oklch(39.6% 0.141 25.723);
+    --color-orange-400: oklch(75% 0.183 55.934);
     --color-amber-50: oklch(98.7% 0.022 95.277);
     --color-amber-200: oklch(92.4% 0.12 95.746);
     --color-amber-300: oklch(87.9% 0.169 91.605);
@@ -33,6 +34,7 @@
     --color-teal-300: oklch(85.5% 0.138 181.071);
     --color-cyan-300: oklch(86.5% 0.127 207.078);
     --color-cyan-400: oklch(78.9% 0.154 211.53);
+    --color-blue-400: oklch(70.7% 0.165 254.624);
     --color-violet-300: oklch(81.1% 0.111 293.571);
     --color-purple-400: oklch(71.4% 0.203 305.504);
     --color-purple-500: oklch(62.7% 0.265 303.9);
@@ -926,8 +928,8 @@
   .max-w-11\/12 {
     max-width: calc(11/12 * 100%);
   }
-  .max-w-160 {
-    max-width: calc(var(--spacing) * 160);
+  .max-w-102\.5 {
+    max-width: calc(var(--spacing) * 102.5);
   }
   .max-w-\[9rem\] {
     max-width: 9rem;
@@ -1911,6 +1913,9 @@
   .text-black {
     color: var(--color-black);
   }
+  .text-blue-400 {
+    color: var(--color-blue-400);
+  }
   .text-cyan-300 {
     color: var(--color-cyan-300);
   }
@@ -1952,6 +1957,9 @@
   }
   .text-green-600 {
     color: var(--color-green-600);
+  }
+  .text-orange-400 {
+    color: var(--color-orange-400);
   }
   .text-pink-300 {
     color: var(--color-pink-300);
@@ -2190,6 +2198,9 @@
   .text-shadow-md {
     text-shadow: 0px 1px 1px var(--tw-text-shadow-color, rgb(0 0 0 / 0.1)), 0px 1px 2px var(--tw-text-shadow-color, rgb(0 0 0 / 0.1)), 0px 2px 4px var(--tw-text-shadow-color, rgb(0 0 0 / 0.1));
   }
+  .text-shadow-none {
+    text-shadow: none;
+  }
   .empty\:before\:font-bold {
     &:empty {
       &::before {
@@ -2265,6 +2276,11 @@
   .supports-\[height\:100dvh\]\:max-h-\[calc\(\(100dvh-11rem\)\/3\)\] {
     @supports (height:100dvh) {
       max-height: calc((100dvh - 11rem) / 3);
+    }
+  }
+  .max-sm\:max-w-36 {
+    @media (width < 40rem) {
+      max-width: calc(var(--spacing) * 36);
     }
   }
   .sm\:h-20 {
@@ -2380,6 +2396,32 @@
   .landscape\:flex-nowrap {
     @media (orientation: landscape) {
       flex-wrap: nowrap;
+    }
+  }
+  .pointer-coarse\:max-w-160 {
+    @media (pointer: coarse) {
+      max-width: calc(var(--spacing) * 160);
+    }
+  }
+  .pointer-coarse\:justify-center {
+    @media (pointer: coarse) {
+      justify-content: center;
+    }
+  }
+  .pointer-coarse\:before\:absolute {
+    @media (pointer: coarse) {
+      &::before {
+        content: var(--tw-content);
+        position: absolute;
+      }
+    }
+  }
+  .pointer-coarse\:before\:-inset-2 {
+    @media (pointer: coarse) {
+      &::before {
+        content: var(--tw-content);
+        inset: calc(var(--spacing) * -2);
+      }
     }
   }
   .phone\:top-\(--yj-headline-height\,0px\) {

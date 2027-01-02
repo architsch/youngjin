@@ -24,10 +24,6 @@ vi.mock("../../../src/server/analytics/serverAnalyticsManager", () => ({ default
 
 import { harness, ConnectedUser } from "../helpers/serverHarness";
 import { addHomeZone, addKiosk } from "../helpers/home";
-import AgentHomeUtil from "../../../src/server/agent/util/agentHomeUtil";
-import { HOME_SIGN_TYPE_NAME } from "../../../src/server/agent/types/agentInbox";
-import DBHomeRentUtil from "../../../src/server/db/util/dbHomeRentUtil";
-import HomeUtil from "../../../src/shared/object/util/homeUtil";
 import { DEFAULT_HOME_RENT_DOLLARS, HOME_RENT_PERIOD_MS }
     from "../../../src/shared/system/sharedConstants";
 // After the harness, whose mocks the modules these import must be given.
@@ -1538,7 +1534,8 @@ describe("AI agents", () => {
             expect(seen.settings.rain_snow.type).toBe("none");
             expect(Object.keys(seen.settings.rain_snow).sort()).toEqual(["turbulence", "type", "wind_direction", "wind_speed"]);
             // With all of the room shown under the sky, nothing is in the outside's color.
-            expect(Object.keys(seen.settings.edit_view).sort()).toEqual(["open_areas", "outside"]);
+            expect(Object.keys(seen.settings.edit_view).sort()).toEqual(
+                ["near_selection_clear_range", "open_areas", "outside"]);
         });
     });
 
@@ -1639,30 +1636,17 @@ describe("AI agents", () => {
         const FEE = DEFAULT_HOME_RENT_DOLLARS;
         const HOME_1 = {rowMin: 14, rowMax: 16, colMin: 14, colMax: 16};
         const HOME_2 = {rowMin: 14, rowMax: 16, colMin: 24, colMax: 26};
-        const IN_HOME_1 = {rows: [15], columns: [15], layers: [0]};
         const homeSeenBy = (agent: AgentUserContext, signId: string): any =>
             (AgentToolUtil.look(agent) as any).homes.find((home: any) => home.id == signId);
-        const zoneSeenBy = (agent: AgentUserContext, name: string): any =>
-            (AgentToolUtil.look(agent) as any).zones.find((zone: any) => zone.name == name);
-        const dollarsOf = (agent: AgentUserContext): number => agent.inventory[InventoryItemTypeEnumMap.Dollar] ?? 0;
 
-        // The hub with two homes, each a zone and the sign that rents it out: "Home 1" for rent, "Home 2" someone else's.
-        function seedHomes(): {hub: Room, sign1: AddObjectSignal, sign2: AddObjectSignal}
-        {
+        it("look lists the room's homes by their signs, nearest first, each with whose it is, and keeps the signs "
+            + "out of its objects; a sign whose home the room has no zone of is left out", async () => {
             const hub = harness.seedHub(HUB_ID);
             addHomeZone(hub, "Home 1", HOME_1);
             addHomeZone(hub, "Home 2", HOME_2);
             const sign1 = addKiosk(hub, {zoneName: "Home 1", monthlyFee: FEE}, {pos: {x: 6, y: 2, z: 4}});
             const sign2 = addKiosk(hub, {zoneName: "Home 2", monthlyFee: FEE, renterUserName: "Dana",
                 rentEndTime: Date.now() + HOME_RENT_PERIOD_MS}, {pos: {x: 11, y: 2, z: 4}});
-            vi.mocked(DBHomeRentUtil.saveRents).mockClear();
-            return {hub, sign1, sign2};
-        }
-
-        it("look lists the room's homes by their signs, nearest first, each with whose it is and what renting it would "
-            + "cost, and keeps the signs out of its objects; a sign whose home the room has no zone of is left out",
-            async () => {
-            const {hub, sign1, sign2} = seedHomes();
             const noHome = addKiosk(hub, {zoneName: "Nowhere"}, {pos: {x: 16, y: 2, z: 4}});
             const agent = await arriveAgent(nameWithin("Looker"));
 
@@ -1671,7 +1655,7 @@ describe("AI agents", () => {
             const distances: number[] = seen.homes.map((home: any) => home.distance);
             expect(distances).toEqual([...distances].sort((a, b) => a - b));
             expect(homeSeenBy(agent, sign1.objectId)).toEqual({id: sign1.objectId, name: "Home 1", on: expect.any(Object),
-                monthlyFee: FEE, forRent: true, price: FEE, distance: expect.any(Number)});
+                monthlyFee: FEE, forRent: true, distance: expect.any(Number)});
             expect(homeSeenBy(agent, sign2.objectId)).toEqual({id: sign2.objectId, name: "Home 2", on: expect.any(Object),
                 monthlyFee: FEE, rentedBy: "Dana", distance: expect.any(Number)});
             const signIds = [sign1, sign2, noHome].map(sign => sign.objectId);
@@ -1679,58 +1663,6 @@ describe("AI agents", () => {
             // Their zones bear their names, and let in nobody who doesn't rent them.
             expect(seen.zones.map((zone: any) => [zone.name, zone.youMayBuild]))
                 .toEqual([["Home 1", false], ["Home 2", false]]);
-        });
-
-        it("rent_home rents a home for its monthly fee, a whole period from then: its zones are the agent's to build in, "
-            + "its sign says so, and inventory and whats_new tell of it", async () => {
-            const {hub, sign1} = seedHomes();
-            const agent = await arriveAgent(nameWithin("Renter"));
-            await giveDollars(agent, FEE + 1);
-            expect((await AgentBlockUtil.placeBlocks(agent, IN_HOME_1) as any).placed).toBe(0);
-            expect((AgentInventoryUtil.describe(agent) as any).homes).toEqual([]);
-
-            const rentEndTime = Date.now() + HOME_RENT_PERIOD_MS;
-            const result = await AgentHomeUtil.rent(agent, sign1.objectId) as any;
-            expect(result.rented).toEqual(expect.objectContaining({id: sign1.objectId, name: "Home 1",
-                on: expect.any(Object), monthlyFee: FEE, yours: true,
-                rentEndsIn: HomeUtil.describeDuration(HOME_RENT_PERIOD_MS)}));
-            expect(result).toEqual(expect.objectContaining({spent: FEE, dollars: 1}));
-            expect(dollarsOf(agent)).toBe(1);
-            expect(agent.homeRents).toEqual([{roomID: HUB_ID, zoneName: "Home 1", rentEndTime}]);
-            expect(DBHomeRentUtil.saveRents).toHaveBeenCalledTimes(1);
-            expect(DBHomeRentUtil.saveRents).toHaveBeenCalledWith(agent.user.id, agent.homeRents, -FEE, []);
-            expect(HomeUtil.getStatus(hub, sign1)).toEqual(expect.objectContaining(
-                {renterUserName: agent.user.userName, rentEndTime}));
-
-            expect(homeSeenBy(agent, sign1.objectId)).toEqual({...result.rented, distance: expect.any(Number)});
-            expect(zoneSeenBy(agent, "Home 1").youMayBuild).toBe(true);
-            expect(zoneSeenBy(agent, "Home 2").youMayBuild).toBe(false);
-            expect((await AgentBlockUtil.placeBlocks(agent, IN_HOME_1) as any).placed).toBe(1);
-            expect((AgentInventoryUtil.describe(agent) as any).homes).toEqual([{name: "Home 1", room: HUB_ID,
-                link: AgentRoomUtil.getLink(HUB_ID), rentEndsIn: HomeUtil.describeDuration(HOME_RENT_PERIOD_MS)}]);
-            expect(eventsOf(agent)).toContainEqual(expect.objectContaining(
-                {kind: "objectChanged", id: sign1.objectId, type: HOME_SIGN_TYPE_NAME}));
-        });
-
-        it("terminate_rent ends the agent's own rent at once, with nothing paid back: the home is for rent again, its zones "
-            + "are closed to the agent, and whats_new tells of it", async () => {
-            const {hub, sign1} = seedHomes();
-            const agent = await arriveAgent(nameWithin("Leaver"));
-            await giveDollars(agent, FEE + 1);
-            await AgentHomeUtil.rent(agent, sign1.objectId);
-            eventsOf(agent);
-
-            const result = await AgentHomeUtil.terminate(agent, sign1.objectId) as any;
-
-            expect(result.ended).toEqual(expect.objectContaining({id: sign1.objectId, forRent: true}));
-            expect(dollarsOf(agent)).toBe(1);
-            expect(agent.homeRents).toEqual([]);
-            expect(HomeUtil.getStatus(hub, sign1).renterUserName).toBe("");
-            expect(homeSeenBy(agent, sign1.objectId).forRent).toBe(true);
-            expect(zoneSeenBy(agent, "Home 1").youMayBuild).toBe(false);
-            expect((AgentInventoryUtil.describe(agent) as any).homes).toEqual([]);
-            expect(eventsOf(agent)).toContainEqual(expect.objectContaining(
-                {kind: "objectChanged", id: sign1.objectId, type: HOME_SIGN_TYPE_NAME}));
         });
     });
 

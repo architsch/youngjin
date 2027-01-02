@@ -10,8 +10,11 @@ import { roofShownObservable } from "../../system/clientObservables";
 
 export const NUM_ROOM_CELLS = NUM_VOXEL_ROWS * NUM_VOXEL_COLS * NUM_COLLISION_LAYERS;
 
-// How far past what is orbited a cell's middle may lie for the cell to count as near it.
-const NEAR_REACH: Readonly<Vec3> = {x: 2 * VOXEL_CELL_SIZE, y: COLLISION_LAYER_HEIGHT, z: 2 * VOXEL_CELL_SIZE};
+const BLOCK_SIZE: Readonly<Vec3> = {x: VOXEL_CELL_SIZE, y: COLLISION_LAYER_HEIGHT, z: VOXEL_CELL_SIZE};
+
+// What is orbited is held in by this much as what is near it is told, or a block its side only touches would count as
+// reached into.
+const ORBITED_INSET = 0.001;
 
 // 1 for each cell that is carved; the cells that are, in the order the sweep came to them; and those of the sweep before.
 const carvedFlags = new Uint8Array(NUM_ROOM_CELLS);
@@ -24,6 +27,7 @@ const nearRegion: AABB3 = {center: {x: 0, y: 0, z: 0}, halfSize: {x: 0, y: 0, z:
 let orbitViewIsOn = false;
 let onlyNearIsExposed = false;
 let outsideIsOneColor = false;
+let clearRange = 0; // in blocks
 
 // How the room on screen is shown in the orbit view, by its own settings (see RoomPrefs and
 // @docs/graphics/camera_control.md): whatever draws the room, sees through it or sounds its weather asks here. In first
@@ -34,6 +38,7 @@ const RoomExposureUtil =
     {
         onlyNearIsExposed = prefs.openAreaExposure == OpenAreaExposureEnumMap.Near;
         outsideIsOneColor = prefs.outside == RoomOutsideEnumMap.Color;
+        clearRange = prefs.nearSelectionClearRange;
     },
     // On while the camera orbits something, and until it is back from that at the player's eyes (see PlayerCamera).
     setOrbitViewOn: (on: boolean): void =>
@@ -123,27 +128,34 @@ const RoomExposureUtil =
             && carvedFlags[RoomExposureUtil.getCellIndex(row, col, collisionLayer)] == 1;
     },
 
-    // Near what is orbited, the outside's color leaves the room's roof and its openings to be seen, so that a face selected
-    // there still has its surroundings, and a pet on the roof something under its feet.
+    // What lies within the room's clear range of what is orbited (see RoomPrefs). Nothing there is hidden for being near the
+    // line of sight (see OrbitOcclusionHider), and the outside's color leaves the room's roof and its openings there to be
+    // seen, so that a face selected among them still has its surroundings, and a pet on the roof something under its feet.
     setNearRegion: (orbited: AABB3): void =>
     {
         for (const axis of ["x", "y", "z"] as const)
         {
             nearRegion.center[axis] = orbited.center[axis];
-            nearRegion.halfSize[axis] = orbited.halfSize[axis] + NEAR_REACH[axis];
+            nearRegion.halfSize[axis] = Math.max(0, orbited.halfSize[axis] - ORBITED_INSET) + clearRange * BLOCK_SIZE[axis];
         }
+    },
+    getClearRange: (): number =>
+    {
+        return clearRange;
     },
     // Always the same object, kept up to date.
     getNearRegion: (): Readonly<AABB3> =>
     {
         return nearRegion;
     },
+    // Whether it reaches into a cell.
     cellIsNear: (row: number, col: number, collisionLayer: number): boolean =>
     {
         const {center, halfSize} = nearRegion;
-        return Math.abs(VoxelQueryUtil.getWorldXAtVoxelColCenter(col) - center.x) < halfSize.x
-            && Math.abs(VoxelQueryUtil.getWorldYAtVoxelCollisionLayerCenter(collisionLayer) - center.y) < halfSize.y
-            && Math.abs(VoxelQueryUtil.getWorldZAtVoxelRowCenter(row) - center.z) < halfSize.z;
+        return Math.abs(VoxelQueryUtil.getWorldXAtVoxelColCenter(col) - center.x) < halfSize.x + 0.5 * BLOCK_SIZE.x
+            && Math.abs(VoxelQueryUtil.getWorldYAtVoxelCollisionLayerCenter(collisionLayer) - center.y)
+                < halfSize.y + 0.5 * BLOCK_SIZE.y
+            && Math.abs(VoxelQueryUtil.getWorldZAtVoxelRowCenter(row) - center.z) < halfSize.z + 0.5 * BLOCK_SIZE.z;
     },
 
     // Layer fastest, then column, then row.

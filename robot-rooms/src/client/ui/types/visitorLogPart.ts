@@ -4,5 +4,5 @@ import VisitorLogEntry from "../../../shared/user/types/visitorLogEntry";
 export default interface VisitorLogPart
 {
     text: string;
-    kind: "time" | VisitorLogEntry["kind"] | "room" | "roomDesc" | "recipient" | "message" | "plain";
+    kind: "time" | VisitorLogEntry["kind"] | "room" | "roomDesc" | "name" | "message" | "plain";
 }

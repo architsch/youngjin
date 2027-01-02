@@ -19,7 +19,7 @@ The mode is stored separately from camera state, because the camera briefly has 
 - Selecting or deselecting never changes the mode.
 - Edit mode is open to everyone. Permissions are checked per edit (see [restricted_zone.md](restricted_zone.md)).
 - A single-player step can lock the mode (see [single_player_mode.md](../networking/single_player_mode.md)). The lock is checked in `GameModeUtil`, so every way of switching respects it.
-- A single-player step can also pick the voxel quad edit mode opens on, in place of the look. The pick is made when the mode opens, and falls back to the look if it can't be selected.
+- A single-player step can also pick the voxel quad edit mode opens on, in place of the look, and so does the [editing lesson](../networking/ftue.md#the-editing-lesson) for whoever owes it. The pick is made when the mode opens, and falls back to the look if it can't be selected. A character picked in the HUD is opened on whatever the pick.
 
 ## Selection
 - A selection is a single voxel quad or object, and is edit mode's: something is always selected there, and it is dropped as the mode is left.

@@ -71,6 +71,8 @@ const EJSUtil =
         if (mergedEJSParams.userString)
             LogUtil.log("'userString' shouldn't be defined manually in EJS params.", {mergedEJSParams}, "high", "error");
         mergedEJSParams.userString = (req as any).userString;
+        // None for a guest made by this very request, whose first login it is (see DBUserUtil.getLoginCount).
+        mergedEJSParams.loginCount = (req as any).loginCount ?? 0;
 
         if (mergedEJSParams.globalDictionary)
             LogUtil.log("'globalDictionary' shouldn't be defined manually in EJS params.", {mergedEJSParams}, "high", "error");

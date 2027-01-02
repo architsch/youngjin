@@ -303,7 +303,7 @@ export default function UIRoot({ env, user }: UIRootProps)
                 case "terminateRent": return <Popup key={i} title="" showCloseButton={true}>
                     <TerminateRentForm objectId={state.params.objectId}/>
                 </Popup>;
-                case "userDetails": return <Popup key={i} title="Details" showCloseButton={true}>
+                case "userDetails": return <Popup key={i} title="Details" showCloseButton={true} align="right">
                     <UserDetailsForm userID={state.params.userID}/>
                 </Popup>;
                 case "kickOut": return <Popup key={i} title="" showCloseButton={true}>

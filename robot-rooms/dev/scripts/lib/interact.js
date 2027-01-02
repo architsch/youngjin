@@ -144,12 +144,20 @@ async function waitForGameMode(page, mode, timeout = 10_000)
     throw new Error(`The game did not get into ${mode} mode within ${timeout}ms.`);
 }
 
-// Enters edit mode via the top bar's switch unless already there.
+// Spares the page's user the editing lesson, which the first edit mode of a multiplayer room would otherwise open on,
+// its selection and the mode itself locked (see EditLessonUtil). A run that is about the lesson clicks the switch itself.
+async function skipEditLesson(page)
+{
+    await page.evaluate(() => window.__thingspool_setup?.skipEditLesson?.());
+}
+
+// Enters edit mode via the top bar's switch unless already there, without the editing lesson.
 async function ensureEditMode(page, timeout = 10_000)
 {
     if (await gameMode(page) === "edit")
         return false;
 
+    await skipEditLesson(page);
     await ui.locator(page, "gameModeToggleSwitch").click({timeout});
     await waitForGameMode(page, "edit", timeout);
     return true;
@@ -697,7 +705,7 @@ module.exports = {
     hasBridge, waitForBridge, waitForRoom, call,
     find, findAll, diagnose,
     tap, tapToSelect, orbit, dragBetween, releaseDrag, zoom, walk, approach,
-    gameMode, waitForGameMode, ensureEditMode,
+    gameMode, waitForGameMode, skipEditLesson, ensureEditMode,
     clickObject, clickSurface, clickSurfaceUntilEnabled, waitForSelection,
     ui, sleep,
 };

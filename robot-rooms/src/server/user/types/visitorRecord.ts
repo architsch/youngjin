@@ -7,13 +7,16 @@ import SaidLine from "../../agent/types/saidLine";
 export default interface VisitorRecord
 {
     user: User;
-    // The room they are in, null for none.
+    // Whether they are in the game now.
+    present: boolean;
+    // The room they came into last since they joined the game, null for none yet.
     room: VisitedRoom | null;
-    // When they last came into a room, or into the game if into no room since.
-    enteredAt: number;
-    // When they left the game, undefined while they are in it.
-    exitedAt: number | undefined;
-    // In the order it happened. A line is the very one their talk has (see RecentHistoryUtil), since a helper may hear it
-    // only later (see HelperAgentUtil).
+    // When something was last added to their log.
+    lastActivityAt: number;
+    // How long they had been in the game by then, in milliseconds, over all their visits since they were first noted.
+    // Undefined while nothing was added to their log yet, or since it was let go (see VisitorLogUtil).
+    spentMs: number | undefined;
+    // In the order it happened. A line of theirs is the very one their talk has (see RecentHistoryUtil), since a helper may
+    // hear it only later (see HelperAgentUtil).
     log: (VisitorLogEntry | SaidLine)[];
 }

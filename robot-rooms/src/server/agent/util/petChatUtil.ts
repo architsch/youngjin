@@ -31,6 +31,7 @@ import PetPlayUtil from "../../object/util/petPlayUtil";
 import ServerRoomManager from "../../room/serverRoomManager";
 import UserContext from "../../sockets/types/userContext";
 import ServerUserManager from "../../user/serverUserManager";
+import VisitorLogUtil from "../../user/util/visitorLogUtil";
 import { PET_CHARACTER } from "../data/petCharacter";
 import AgentUserContext from "../types/agentUserContext";
 import ChatSceneSetting from "../types/chatSceneSetting";
@@ -520,9 +521,12 @@ async function answer(lines: PetPendingLines): Promise<void>
                 : {asker: {userID, name: ChatVisitorUtil.getName(userID)}, by, to},
             log: again, offSince: undefined});
     }
-    tell(room, pet, speaker.objectId, reply ?? PetLineMap.pickCueLine("wordless"), task);
+    const line = reply ?? PetLineMap.pickCueLine("wordless");
+    tell(room, pet, speaker.objectId, line, task);
     if (reply != undefined)
         HelperAgentUtil.noteAnswerWords(userID, by, reply.text, roomID);
+    else
+        VisitorLogUtil.noteStandIn(userID, by, line.text);
     HelperAgentUtil.noteAnswer(userID, petObjectId);
 }
 

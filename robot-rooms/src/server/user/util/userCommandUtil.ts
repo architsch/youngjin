@@ -2,6 +2,9 @@ import LogUtil from "../../../shared/system/util/logUtil";
 import UserCommandSignal from "../../../shared/user/types/userCommandSignal";
 import User from "../../../shared/user/types/user";
 import { UserTypeEnumMap } from "../../../shared/user/types/userType";
+import { FTUEElementCodeEnumMap } from "../../../shared/user/types/ftueElementCode";
+import FTUEElementUtil from "../../../shared/user/util/ftueElementUtil";
+import EditLessonSpotUtil from "../../../shared/voxel/util/editLessonSpotUtil";
 import { InventoryItemTypeEnumMap } from "../../../shared/inventory/types/inventoryItemType";
 import { CHEAT_DOLLARS, TEST_ENV_SEED_PATTERN } from "../../../shared/system/sharedConstants";
 import EncodableRaw4ByteNumber from "../../../shared/networking/types/encodableRaw4ByteNumber";
@@ -81,6 +84,9 @@ async function handleAddFTUEElement(user: User, words: string[], params: UserCom
     }
     // Update the in-memory user too, or later appends and the duplicate check would use a stale string.
     user.ftue = `${user.ftue}${element}`;
+    // The editing lesson ends with this one, and needs its spot no longer.
+    if (element == FTUEElementUtil.toChar(FTUEElementCodeEnumMap.ExitEditMode))
+        EditLessonSpotUtil.release(user.id);
     await DBUserUtil.setFTUE(user.id, user.ftue);
 }
 

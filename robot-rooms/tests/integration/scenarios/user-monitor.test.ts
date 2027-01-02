@@ -6,6 +6,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { harness, ConnectedUser } from "../helpers/serverHarness";
 import { getPendingSignals } from "../helpers/invariants";
 import { MockSocket } from "../helpers/mockSocket";
+import { createMockUser } from "../helpers/mockUser";
 
 vi.mock("../../../src/client/app", () => ({default: {getUser: () => ({id: "admin"}), getCurrentRoom: () => undefined}}));
 vi.mock("../../../src/client/networking/client/socketsClient", () => ({default: {requestRoomChange: vi.fn(() => true)}}));
@@ -15,7 +16,7 @@ import HelperAgentUtil from "../../../src/server/agent/util/helperAgentUtil";
 import ServerUserManager from "../../../src/server/user/serverUserManager";
 import UserMonitorServerUtil from "../../../src/server/user/util/userMonitorServerUtil";
 import UserSessionUtil from "../../../src/server/user/util/userSessionUtil";
-import VisitorLogUtil, { VISITOR_KEPT_MS } from "../../../src/server/user/util/visitorLogUtil";
+import VisitorLogUtil from "../../../src/server/user/util/visitorLogUtil";
 import SocketsClient from "../../../src/client/networking/client/socketsClient";
 import { popupStateObservable, roomTravelObservable, roomVisitorsObservable,
     userMonitorObservable } from "../../../src/client/system/clientObservables";
@@ -31,7 +32,8 @@ import SetObjectMetadataSignal from "../../../src/shared/object/types/setObjectM
 import AdminPrefsUtil from "../../../src/shared/object/util/adminPrefsUtil";
 import { FACED_PLAYER_DISTANCE } from "../../../src/shared/object/util/facedPlayerUtil";
 import RequestRoomChangeSignal from "../../../src/shared/room/types/requestRoomChangeSignal";
-import { TUTORIAL_SINGLE_PLAYER_MODE } from "../../../src/shared/system/sharedConstants";
+import { MAX_VISITORS_KEPT, TUTORIAL_SINGLE_PLAYER_MODE,
+    VISITOR_KEPT_MS } from "../../../src/shared/system/sharedConstants";
 import UserMonitorEntry from "../../../src/shared/user/types/userMonitorEntry";
 import UserMonitorSignal from "../../../src/shared/user/types/userMonitorSignal";
 import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
@@ -98,6 +100,7 @@ describe("who is told of everyone in the game", () => {
     });
     afterEach(() => {
         vi.useRealTimers();
+        vi.unstubAllEnvs();
     });
 
     it("only admins are, ghosts and those playing alone being among those they are told of", async () => {
@@ -138,10 +141,10 @@ describe("who is told of everyone in the game", () => {
         const admin = await enter("admin", Admin, ROOM);
         admin.socket.clearEmitted();
 
-        const visitor = await enter("visitor", Member, ROOM);
+        const visitor = await arrive("visitor", ROOM);
         expect(readLists(admin.socket)).toEqual([[admin, visitor].map(({user, socketUserContext}) => ({userID: user.id,
             userName: user.userName, isAdmin: user.userType == Admin, present: true, roomID: ROOM, roomDesc,
-            enteredAt: socketUserContext.roomEnteredAt}))]);
+            enteredAt: socketUserContext.roomEnteredAt, ...VisitorLogUtil.getTimes(user.id)}))]);
     });
 
     it("what someone did is logged, the latest first", async () => {
@@ -155,17 +158,87 @@ describe("who is told of everyone in the game", () => {
             {x: pos.x - 0.5 * FACED_PLAYER_DISTANCE * dir.x, z: pos.z - 0.5 * FACED_PLAYER_DISTANCE * dir.z});
         HelperAgentUtil.hear("visitor",
             new SetObjectMetadataSignal(OTHER_ROOM, objectId, ObjectMetadataKeyEnumMap.SentMessage, "Hello!"));
+        HelperAgentUtil.noteAnswerWords("visitor", {key: "pet-key", name: "Bolt", isPet: true}, "Beep!", OTHER_ROOM);
         await UserSessionUtil.release(visitor.socketUserContext);
 
         const [room, otherRoom] = [{id: ROOM, desc: "Main hub"}, {id: OTHER_ROOM, desc: ""}];
         expect(VisitorLogUtil.getLog("visitor", Date.now()).map(({at: _at, ...entry}) => entry)).toEqual([
             {kind: "exited"},
-            {kind: "roomChange", from: otherRoom, to: null},
+            {kind: "reply", text: "Beep!", speaker: {name: "Bolt", kind: "pet"}},
             {kind: "chat", text: "Hello!", recipients: [{name: friend.user.userName, kind: "player"}]},
             {kind: "roomChange", from: room, to: otherRoom},
-            {kind: "roomChange", from: null, to: room},
-            {kind: "joined"},
+            {kind: "joined", room},
         ]);
+    });
+
+    it("a fixed line a helper says for want of the model's is logged as one", async () => {
+        vi.stubEnv("ANTHROPIC_API_KEY", "");
+        const visitor = await arrive("visitor", TUTORIAL_SINGLE_PLAYER_MODE);
+        HelperAgentUtil.hearAlone(visitor.socketUserContext, "Hi!");
+        const {reply} = await HelperAgentUtil.answerAlone("visitor", {objectId: "npc", name: "Pip", personality: "guide"},
+            "Hi!", {subjects: [], walksOff: false, doing: undefined});
+
+        const pip = {name: "Pip", kind: "NPC"};
+        expect(VisitorLogUtil.getLog("visitor", Date.now()).slice(0, 2)).toEqual([
+            {at: expect.any(Number), kind: "standIn", text: reply, speaker: pip},
+            {at: expect.any(Number), kind: "chat", text: "Hi!", recipients: [pip]},
+        ]);
+    });
+
+    it("of more users than are kept, those who did something the longest ago go, log and all", () => {
+        vi.useFakeTimers({toFake: ["Date"]});
+        const [room, otherRoom] = [ROOM, OTHER_ROOM].map(id => ({id, desc: ""}));
+        const join = (userID: string) => {
+            vi.setSystemTime(Date.now() + 1);
+            VisitorLogUtil.noteJoined(createMockUser({id: userID}).user);
+            VisitorLogUtil.noteRoom(userID, room);
+        };
+        ["busy", "idle", "gone"].forEach(join);
+        VisitorLogUtil.noteExited("gone");
+        vi.setSystemTime(Date.now() + 1);
+        VisitorLogUtil.noteRoom("busy", otherRoom);
+        for (let i = 1; i < MAX_VISITORS_KEPT; ++i)
+            join(`other${i}`);
+
+        const logs = ["busy", "idle", "gone"].map(id => VisitorLogUtil.getLog(id, Date.now()).map(({kind}) => kind));
+        expect(logs).toEqual([["roomChange", "joined"], [], []]);
+        expect(VisitorLogUtil.getAbsent(Date.now())).toEqual([]);
+        // Someone still in the game is logged again, from where they are, and their time there counted anew.
+        VisitorLogUtil.noteRoom("idle", otherRoom);
+        expect(VisitorLogUtil.getLog("idle", Date.now())).toEqual(
+            [{at: Date.now(), kind: "roomChange", from: room, to: otherRoom}]);
+        expect(VisitorLogUtil.getTimes("idle")).toEqual({lastActivityAt: Date.now(), spentMs: 0});
+    });
+
+    it("someone's time in the game adds up over their visits for as long as an admin's page lists them", async () => {
+        vi.useFakeTimers({toFake: ["Date"]});
+        userMonitorObservable.set({thisRoom: [], otherRooms: [], recentVisitors: []});
+        const admin = await enter("admin", Admin, ROOM);
+        // The visitor's, as the page has it once so much time has passed.
+        const timeSpentAfter = (ms: number): number => {
+            vi.setSystemTime(Date.now() + ms);
+            VisitorLogUtil.forgetOld(Date.now());
+            UserMonitorServerUtil.stepAll();
+            getPendingSignals(admin, "userMonitorSignal").forEach(UserMonitorUtil.onUserMonitorSignalReceived);
+            admin.socketUserContext.clearAllPendingSignalsToUser();
+            const visitor = userMonitorObservable.peek().recentVisitors.find(({userID}) => userID == "visitor")!;
+            return UserMonitorUtil.getTimeSpent(visitor, Date.now());
+        };
+
+        const first = await arrive("visitor", OTHER_ROOM);
+        expect(timeSpentAfter(1)).toBe(1);
+        await harness.joinRoom(first, TUTORIAL_SINGLE_PLAYER_MODE);
+        expect(timeSpentAfter(1)).toBe(2);
+        await UserSessionUtil.release(first.socketUserContext);
+        expect(timeSpentAfter(1)).toBe(2);
+        const second = await arrive("visitor", OTHER_ROOM);
+        expect(timeSpentAfter(1)).toBe(3);
+        await UserSessionUtil.release(second.socketUserContext);
+        expect(timeSpentAfter(1)).toBe(3);
+        // The server forgets them, and counts anew as they come back.
+        expect(timeSpentAfter(VISITOR_KEPT_MS)).toBe(3);
+        await arrive("visitor", OTHER_ROOM);
+        expect(timeSpentAfter(1)).toBe(4);
     });
 
     it("someone who left is listed as gone until they are forgotten", async () => {
@@ -185,13 +258,20 @@ describe("who is told of everyone in the game", () => {
 });
 
 describe("what an admin's page makes of it", () => {
-    // Someone in no room has left the game, but for an admin, who is on the way to another.
-    function tell(...entries: [userID: string, roomID: string, enteredAt: number][]): void
+    beforeEach(() => {
+        userMonitorObservable.set({thisRoom: [], otherRooms: [], recentVisitors: []});
+    });
+
+    // Someone in no room has left the game, but for an admin, who is on the way to another. One who did nothing since they
+    // came into their room is told without the time of it.
+    function tell(...entries: [userID: string, roomID: string, enteredAt: number, lastActivityAt?: number][]): void
     {
-        UserMonitorUtil.onUserMonitorSignalReceived(new UserMonitorSignal(entries.map(([userID, roomID, enteredAt]) => {
-            const isAdmin = userID.startsWith("admin");
-            return {userID, userName: userID, isAdmin, present: isAdmin || roomID != "", roomID, roomDesc: "", enteredAt};
-        })));
+        UserMonitorUtil.onUserMonitorSignalReceived(new UserMonitorSignal(
+            entries.map(([userID, roomID, enteredAt, lastActivityAt = enteredAt]) => {
+                const isAdmin = userID.startsWith("admin");
+                return {userID, userName: userID, isAdmin, present: isAdmin || roomID != "", roomID, roomDesc: "",
+                    enteredAt, lastActivityAt, spentMs: 0};
+            })));
     }
 
     it("tells of others coming and going while the admin is there, not of the admin's own coming and going", () => {
@@ -204,22 +284,29 @@ describe("what an admin's page makes of it", () => {
 
         tell(["early", ROOM, 1], ["admin", ROOM, 2]);
         tell(["early", ROOM, 1], ["admin", ROOM, 2], ["late", ROOM, 3]);
-        tell(["admin", ROOM, 2], ["late", ROOM, 3], ["early", "", 1]);
+        tell(["admin", ROOM, 2], ["late", ROOM, 3], ["early", "", 0, 4]);
         // Another admin coming and going, which is no news.
-        tell(["admin", ROOM, 2], ["late", ROOM, 3], ["admin2", ROOM, 4], ["early", "", 1]);
-        expect(listed()).toEqual([["admin2", "late", "admin"], [], ["admin2", "late", "admin", "early"]]);
+        tell(["admin", ROOM, 2], ["late", ROOM, 3], ["admin2", ROOM, 5], ["early", "", 0, 4]);
+        expect(listed()).toEqual([["admin2", "late", "admin"], [], ["admin2", "early", "late", "admin"]]);
         // Those the server tells of no longer stay among the recent visitors.
         tell(["admin", ROOM, 2], ["late", ROOM, 3]);
-        expect(listed()).toEqual([["late", "admin"], [], ["admin2", "late", "admin", "early"]]);
+        expect(listed()).toEqual([["late", "admin"], [], ["admin2", "early", "late", "admin"]]);
         // The admin on the way to another room, and there.
         tell(["admin", "", 2], ["late", ROOM, 3]);
-        tell(["admin", OTHER_ROOM, 5], ["late", ROOM, 3], ["resident", OTHER_ROOM, 0]);
-        expect(listed()).toEqual([["admin", "resident"], ["late"], ["admin", "admin2", "late", "early", "resident"]]);
+        tell(["admin", OTHER_ROOM, 6], ["late", ROOM, 3], ["resident", OTHER_ROOM, 0, 7]);
+        expect(listed()).toEqual([["admin", "resident"], ["late"], ["resident", "admin", "admin2", "early", "late"]]);
         // Each in a tutorial of their own.
-        tell(["admin", TUTORIAL_SINGLE_PLAYER_MODE, 6], ["late", TUTORIAL_SINGLE_PLAYER_MODE, 7]);
-        expect(listed()).toEqual([["admin"], ["late"], ["late", "admin", "admin2", "early", "resident"]]);
+        tell(["admin", TUTORIAL_SINGLE_PLAYER_MODE, 8], ["late", TUTORIAL_SINGLE_PLAYER_MODE, 9]);
+        expect(listed()).toEqual([["admin"], ["late"], ["late", "admin", "resident", "admin2", "early"]]);
 
         expect(news).toEqual([{joined: ["late"], left: []}, {joined: [], left: ["early"]}]);
+    });
+
+    it("lists no more recent visitors than are kept, those who did something last", () => {
+        const userIDs = Array.from({length: MAX_VISITORS_KEPT + 1}, (_, i) => `visitor${i}`);
+        // Each told of alone, those before them being told of no longer.
+        userIDs.forEach((userID, i) => tell([userID, "", 0, i + 1]));
+        expect(userMonitorObservable.peek().recentVisitors.map(({userID}) => userID)).toEqual(userIDs.slice(1).reverse());
     });
 
     it("takes the admin to someone in another room, who is selected there", () => {

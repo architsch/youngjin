@@ -317,7 +317,7 @@ function numberOf(told: string, word: string): number
 }
 
 // Whoever a reply is for, as its words go by them (see ChatAsker): a guest, as the people who join here are.
-const GUEST: ChatAsker = {isGuest: true, numHomes: 0, otherHomeRoomIDs: []};
+const GUEST: ChatAsker = {isGuest: true, isAgent: false, numHomes: 0, otherHomeRoomIDs: []};
 
 // What a user's row keeps of what helpers and pets remember of them, once all of it is written.
 async function rememberedOf(userID: string): Promise<{[key: string]: string}>

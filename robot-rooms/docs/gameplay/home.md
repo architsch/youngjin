@@ -2,7 +2,7 @@
 
 Reference: @src/shared/object/util/homeUtil.ts , @src/shared/object/util/zoneRentStateUtil.ts , @src/shared/object/types/objectTypeConfig/zoneRentObjectTypeConfig.ts , @src/shared/voxel/util/restrictedZoneUtil.ts , @src/server/object/util/homeRentServerUtil.ts , @src/server/db/util/dbHomeRentUtil.ts , @src/client/object/types/gameObject/zoneRentGameObject.ts , @src/client/object/util/homeKioskLayoutUtil.ts , @src/client/object/components/speechBubble.ts , @src/client/inventory/util/homeRentUtil.ts , @src/client/system/util/serverClockUtil.ts , @src/client/ui/components/form/rentHomeForm.tsx , @src/client/ui/components/form/terminateRentForm.tsx , @src/client/ui/components/hud/selection/zoneRentEditOptions.tsx , @src/server/agent/util/agentHomeUtil.ts
 
-A home is a part of a room that a signed-in user rents with dollars (see [inventory.md](inventory.md)): while the rent runs, only they and the room's superuser may edit there.
+A home is a part of a room that a signed-in person rents with dollars (see [inventory.md](inventory.md)): while the rent runs, only they and the room's superuser may edit there.
 
 ## Homes and kiosks
 - A **home** is every [restricted zone](restricted_zone.md) of one name in a room, so it need not be one box. A zone with no name belongs to none.
@@ -12,9 +12,9 @@ A home is a part of a room that a signed-in user rents with dollars (see [invent
 - A kiosk whose home the room has no zone of rents nothing out.
 
 ## Renting
-- Anyone but a guest may rent, agents too (see [agents.md](../networking/agents.md#building)), and `MAX_HOMES_PER_USER` homes at a time, across all rooms. A rent whose home is gone (its kiosks taken down) gives way once its place is needed.
+- Anyone but a guest or an AI agent may rent, and `MAX_HOMES_PER_USER` homes at a time, across all rooms. A rent whose home is gone (its kiosks taken down) gives way once its place is needed.
 - A rent runs for `HOME_RENT_PERIOD_MS` from when it is paid, for the kiosk's fee.
-- **Extending** moves its end to a whole period from now, for nothing. Its renter may do so while it runs, but no sooner than `HOME_RENT_EXTENSION_INTERVAL_MS` after it began or was last extended, so that nobody has the server write it over and over. `HomeUtil` keeps that rule for the browser, the server and the agents' tool alike.
+- **Extending** moves its end to a whole period from now, for nothing. Its renter may do so while it runs, but no sooner than `HOME_RENT_EXTENSION_INTERVAL_MS` after it began or was last extended, so that nobody has the server write it over and over. `HomeUtil` keeps that rule for the browser and the server alike.
 - A user asks by `RentHomeSignal`, which carries the price they were shown, and is answered by `RentHomeResultSignal` (`HomeRentOutcome`), after what they now hold. The server charges its own price, and refuses where that is above the one shown: an extension asked for as the rent runs out thus never rents the home anew, for its fee.
 - Askings are answered one at a time, whoever asks, so two can't take one home, nor one user more than they may have.
 - **Both or neither**: one transaction on the user's row takes the dollars and keeps the rents there, the new one among them (`DBHomeRentUtil`). Nothing is written over rents the asker's session doesn't know of, so one that another session paid for is neither lost nor paid for twice.
@@ -45,4 +45,4 @@ A home is a part of a room that a signed-in user rents with dollars (see [invent
 
 ## Who is told
 - Helpers and pets are told of the homes around them and send whoever asks for a place of their own to an apartment room, a room whose description marks it as one (see [ai_chat.md](ai_chat.md#where-it-is)).
-- Agents see a room's homes in look, and rent one or end their rent by tools of their own (see [agents.md](../networking/agents.md#building)).
+- Agents see a room's homes in look, and are told that they are for people (see [agents.md](../networking/agents.md#building)).

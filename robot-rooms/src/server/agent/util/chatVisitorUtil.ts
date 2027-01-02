@@ -23,7 +23,8 @@ const ACCOUNT_NOTES: {[userType: number]: string} = {
     [UserTypeEnumMap.Member]: ` already, ${KEPT_NOTE}`,
     [UserTypeEnumMap.Guest]: ", and so can't get a pet yet: asked how to, say that they must sign in first. Signing in also "
         + "keeps their look and their dollars",
-    [UserTypeEnumMap.Agent]: `, with no need to sign in, ${KEPT_NOTE}`,
+    [UserTypeEnumMap.Agent]: `, with no need to sign in, ${KEPT_NOTE}. They can't rent a home, as only people can: asked what `
+        + "to spend dollars on, name only looks, cannons, pets and what pets need",
 };
 // Of one with no pet: a guest's may be in an account (see SIGN_IN_NOTE).
 const NO_PETS: {[userType: number]: string | undefined} = {
@@ -40,8 +41,9 @@ const GIVEN_NAME_NOTE = " (given by the game, not a name of their own: never cal
 const HOME_NOTES = {
     another: "- Their home: one they rent already, and they may rent another. Asked how to have a room, a house or a home "
         + "of their own, begin with: \"You already have one: the home you rent. You can rent another, too.\"",
-    noMore: "- Their homes: as many as anyone may rent. Asked how to have a room, a house or a home of their own, or "
-        + "another one, the whole answer is: \"You already rent as many homes as anyone can.\"",
+    noMore: "- Their home: they rent one already, and may not rent another. Asked how to have a room, a house or a home of "
+        + "their own, or another one, the whole answer is: \"You already have one: the home you rent. You can't rent "
+        + "another one.\"",
 };
 // Of one who may have an account (see mayHaveAccount). Told last and kept short: sooner, or longer, it has a reply
 // overlook what is remembered of them.
@@ -98,7 +100,8 @@ const ChatVisitorUtil =
     getAsker: (userID: string, roomID: string): ChatAsker =>
     {
         const rents = getRentsUnderWay(userID);
-        return {isGuest: ServerUserManager.getSocketUserContext(userID)?.user.userType == UserTypeEnumMap.Guest,
+        const userType = ServerUserManager.getSocketUserContext(userID)?.user.userType;
+        return {isGuest: userType == UserTypeEnumMap.Guest, isAgent: userType == UserTypeEnumMap.Agent,
             numHomes: rents.length,
             otherHomeRoomIDs: [...new Set(rents.map(rent => rent.roomID))].filter(other => other != roomID)};
     },

@@ -229,7 +229,7 @@ describe("what a rent costs", () => {
 
     it("is the monthly fee to anyone while nobody rents the home: nobody is offered one that someone else rents, nor one the "
         + "room has no zone of", () => {
-        for (const user of [MEMBER, AGENT, GUEST, ADMIN])
+        for (const user of [MEMBER, GUEST, ADMIN])
         {
             expect(offered(status({}), user, now)).toEqual({offer: "rent", price: FEE});
             expect(offered(status({exists: false}), user, now)).toEqual(nothing);
@@ -404,10 +404,13 @@ describe("renting a home", () => {
         }
     });
 
-    it("is refused a guest, who is to sign in first, whatever they hold", async () => {
-        const guest = await arrive("Visitor", FEE, UserTypeEnumMap.Guest);
-        expect(await ask(guest, kiosk1.objectId, FEE)).toEqual({outcome: Unavailable, dollars: 0});
-        expect(dollarsOf(guest)).toBe(FEE);
+    it("is refused a guest, who is to sign in first, and an AI agent, whatever they hold", async () => {
+        for (const userType of [UserTypeEnumMap.Guest, UserTypeEnumMap.Agent])
+        {
+            const refused = await arrive(`Visitor-${userType}`, FEE, userType);
+            expect(await ask(refused, kiosk1.objectId, FEE)).toEqual({outcome: Unavailable, dollars: 0});
+            expect(dollarsOf(refused)).toBe(FEE);
+        }
         expect(rentOf(hub, kiosk1)).toEqual(NO_RENT);
         expect(DBHomeRentUtil.saveRents).not.toHaveBeenCalled();
     });

@@ -1,11 +1,13 @@
 import { ReactNode } from "react";
 
-export default function CompactIconButton({icon, size = "md", onClick, additionalClassNames = "", id }: Props)
+export default function CompactIconButton({icon, size = "md", onClick, onHover, additionalClassNames = "", id }: Props)
 {
     return <div
         id={id}
         className={`flex items-center justify-center shrink-0 select-none touch-manipulation cursor-pointer ${sizeClassNames[size]} yj-panel-gray-compact ${additionalClassNames}`}
         onClick={onClick}
+        onPointerEnter={({pointerType}) => { if (pointerType == "mouse") onHover?.(true); }}
+        onPointerLeave={({pointerType}) => { if (pointerType == "mouse") onHover?.(false); }}
     >
         {icon}
     </div>
@@ -24,6 +26,8 @@ interface Props
     icon: ReactNode;
     size?: "xs" | "sm" | "md" | "lg";
     onClick: () => void;
+    // Called as a mouse comes onto it (true) and leaves it (false). Never for a finger or a pen.
+    onHover?: (hovered: boolean) => void;
     additionalClassNames?: string;
     id?: string;
 }

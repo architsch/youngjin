@@ -12,6 +12,9 @@ const _emittedUserCommands = vi.hoisted(() => [] as string[]);
 // Whom the user has in front of them (see ChatListenerUtil). Assigned per test.
 const _inFront = vi.hoisted(() => ({ objectIds: [] as string[] }));
 
+// What the page was served with, and the room it shows. Assigned per test.
+const _page = vi.hoisted(() => ({ loginCount: 0, room: undefined as any }));
+
 const _mockDBUserUtil = vi.hoisted(() => ({
     setFTUE: vi.fn(async () => ({ success: true, data: [] })),
     setSinglePlayerMode: vi.fn(async () => ({ success: true, data: [] })),
@@ -35,6 +38,8 @@ vi.mock("../../../src/client/app", () => ({
     default: {
         getUser: () => _clientUser.current,
         getWatchedUserID: () => "",
+        getEnv: () => ({ loginCount: _page.loginCount }),
+        getCurrentRoom: () => _page.room,
     },
 }));
 
@@ -56,10 +61,6 @@ vi.mock("../../../src/client/object/util/chatListenerUtil", () => ({
 
 vi.mock("../../../src/client/object/clientObjectManager", () => ({
     default: { getObjectById: (objectId: string) => ({ getSpeakerName: () => objectId }) },
-}));
-
-vi.mock("../../../src/client/voxel/util/voxelEditUtil", () => ({
-    default: { canAddVoxelBlock: () => true, canRemoveVoxelBlock: () => true },
 }));
 
 vi.mock("../../../src/server/db/util/dbUserUtil", () => ({
@@ -126,7 +127,7 @@ vi.mock("../../../src/server/system/util/latencySimUtil", () => ({
 import FTUEUtil from "../../../src/client/ui/util/ftueUtil";
 import { FTUEElementCodeEnumMap } from "../../../src/shared/user/types/ftueElementCode";
 import FTUEElementUtil from "../../../src/shared/user/util/ftueElementUtil";
-import { MOVE_LEARNED_WALK_DISTANCE, ORBIT_LEARNED_TURN_DEG } from "../../../src/client/system/clientConstants";
+import { MOVE_LEARNED_WALK_DISTANCE } from "../../../src/client/system/clientConstants";
 import { screenCoachMarksObservable } from "../../../src/client/system/clientObservables";
 import UserCommandUtil from "../../../src/server/user/util/userCommandUtil";
 import UserCommandSignal from "../../../src/shared/user/types/userCommandSignal";
@@ -137,7 +138,6 @@ import { UserTypeEnumMap } from "../../../src/shared/user/types/userType";
 import Room from "../../../src/shared/room/types/room";
 import { RoomTypeEnumMap } from "../../../src/shared/room/types/roomType";
 import { TUTORIAL_SINGLE_PLAYER_MODE } from "../../../src/shared/system/sharedConstants";
-import VoxelQueryUtil from "../../../src/shared/voxel/util/voxelQueryUtil";
 import DBUserVersionMigration from "../../../src/server/db/types/versionMigration/dbUserVersionMigration";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────
@@ -205,6 +205,8 @@ beforeEach(() => {
     vi.spyOn(console, "log").mockImplementation(() => {});
     _emittedUserCommands.length = 0;
     _inFront.objectIds = [];
+    _page.loginCount = 0;
+    _page.room = undefined;
     _clientUser.current = makeUser();
     screenCoachMarksObservable.set([]);
 });
@@ -298,7 +300,7 @@ describe("House rules (client)", () => {
 // ─── Client side: the hints, one at a time ─────────────────────────────────
 
 describe("FTUE hints (client)", () => {
-    const { Move, Talk, SendByEnterKey, TurnEditCamera, AddBlock, RemoveBlock } = FTUEElementCodeEnumMap;
+    const { Move, Talk, SendByEnterKey, EnterEditMode, OwnIdentity, ExitEditMode } = FTUEElementCodeEnumMap;
 
     // What a page has shown is its own, so each test loads the hints afresh, and what they listen to, as a page does.
     let hints: typeof import("../../../src/client/ui/util/ftueHintUtil");
@@ -314,6 +316,7 @@ describe("FTUE hints (client)", () => {
     }
 
     const shown = () => observables.ftueHintObservable.peek();
+    const marked = () => observables.screenCoachMarksObservable.peek().map(mark => mark.ftueElementCode);
     const play = (seconds: number) => {
         for (let second = 0; second < seconds; ++second)
             observables.updateObservable.set(1);
@@ -357,7 +360,6 @@ describe("FTUE hints (client)", () => {
     });
 
     it("wait under a popup, none of their time passing", async () => {
-        const marked = () => observables.screenCoachMarksObservable.peek().map(mark => mark.ftueElementCode);
         await openPageInHub();
         observables.numOpenPopupsObservable.set(1);
         expect(shown()).toBeNull();
@@ -370,7 +372,54 @@ describe("FTUE hints (client)", () => {
         observables.numOpenPopupsObservable.set(0);
         expect(marked()).toEqual([]);
         play(hints.EDIT_MODE_HINT_DELAY);
-        expect(marked()).toEqual([FTUEElementCodeEnumMap.EnterEditMode]);
+        expect(marked()).toEqual([EnterEditMode]);
+    });
+
+    it("point at the switch to edit mode only once the chat has gone quiet", async () => {
+        _clientUser.current = makeUser(FTUEElementUtil.toChar(Move));
+        await openPageInHub();
+        for (const chat of [
+            () => observables.chatTextInputObservable.set("H"),
+            () => observables.chatLineObservable.set({ userID: _clientUser.current.id, text: "Hi" }),
+            () => observables.answerShownObservable.set("Bolt"),
+            () => {},
+        ])
+        {
+            play(hints.EDIT_MODE_HINT_DELAY - 1);
+            expect(marked()).toEqual([]);
+            chat();
+        }
+        play(1);
+        expect(marked()).toEqual([EnterEditMode]);
+    });
+
+    it("point at the person button on a later visit alone, and not while the user edits", async () => {
+        _clientUser.current = makeUser([Move, EnterEditMode].map(code => FTUEElementUtil.toChar(code)).join(""));
+        await openPageInHub();
+        play(hints.IDENTITY_HINT_DELAY);
+        expect(marked()).toEqual([]);
+
+        _page.loginCount = 1;
+        await openPageInHub();
+        observables.gameModeObservable.set("edit");
+        play(hints.IDENTITY_HINT_DELAY);
+        observables.gameModeObservable.set("play");
+        play(hints.IDENTITY_HINT_DELAY - 1);
+        expect(marked()).toEqual([]);
+        play(1);
+        expect(marked()).toEqual([OwnIdentity]);
+    });
+
+    it("count leaving edit mode as learned in the tutorial alone", async () => {
+        const learned = () => _emittedUserCommands.includes(`addFTUEElement ${FTUEElementUtil.toChar(ExitEditMode)}`);
+        for (const [roomType, isLearned] of [[RoomTypeEnumMap.Hub, false], [RoomTypeEnumMap.SinglePlayer, true]] as const)
+        {
+            await openPageInHub();
+            _page.room = { roomType };
+            observables.gameModeObservable.set("edit");
+            observables.gameModeObservable.set("play");
+            expect(learned()).toBe(isLearned);
+        }
     });
 
     it("remind whoever sends by the button of the Enter key, once ever", async () => {
@@ -391,28 +440,6 @@ describe("FTUE hints (client)", () => {
         hints.default.noteSentByButton();
         beginLine();
         expect(shown()).toBeNull();
-    });
-
-    it("teach editing a step at a time, and removing no block but the one just added", async () => {
-        const quadIndexIn = (row: number) => VoxelQueryUtil.getFirstVoxelQuadIndexInLayer(row, 0, 0);
-        const select = (row: number) => observables.voxelQuadSelectionObservable.set({ quadIndex: quadIndexIn(row) } as any);
-        await openPageInHub();
-        observables.cameraModeObservable.set({ type: "orbit" } as any);
-        observables.gameModeObservable.set("edit");
-        select(1);
-        play(hints.EDIT_STEP_DELAY);
-        expect(shown()).toBe(TurnEditCamera);
-
-        observables.steeredObservable.set({ by: "orbit", amount: ORBIT_LEARNED_TURN_DEG });
-        play(1);
-        expect(shown()).toBe(AddBlock);
-
-        observables.voxelBlockEditObservable.set({ kind: "add", quadIndex: quadIndexIn(2), own: true });
-        play(hints.EDIT_STEP_DELAY);
-        expect(shown()).toBeNull();
-        select(2);
-        play(1);
-        expect(shown()).toBe(RemoveBlock);
     });
 });
 

@@ -7,7 +7,8 @@ import StringUtil from "../../math/util/stringUtil";
 import NumUtil from "../../math/util/numUtil";
 import ColorUtil from "../../math/util/colorUtil";
 import Vec3 from "../../math/types/vec3";
-import { ATMOSPHERE_COLOR_PALETTE_NAME, LIGHT_COLOR_PALETTE_NAME } from "../../system/sharedConstants";
+import { ATMOSPHERE_COLOR_PALETTE_NAME, LIGHT_COLOR_PALETTE_NAME, OUTSIDE_COLOR_PALETTE_NAME }
+    from "../../system/sharedConstants";
 
 // Max value of one stored character; every step is in [0, this] (see StringUtil).
 export const MAX_ROOM_PREFS_STEP = 93;
@@ -15,6 +16,9 @@ export const MAX_ROOM_PREFS_STEP = 93;
 // Hub join priority range. Far shorter than a step range: it is an ordering an admin holds in mind
 // across every hub, not a value to tune.
 export const MAX_ROOM_INITIAL_JOIN_PRIORITY = 9;
+
+// The farthest the clear range around a selection goes, in blocks.
+export const MAX_NEAR_SELECTION_CLEAR_RANGE = 10;
 
 // Beyond the camera's far plane, so the top step means "no fog".
 export const MAX_FOG_DISTANCE = 48;
@@ -130,6 +134,8 @@ export const LIGHT_WIND_SPEED_STEP = 20;
 const DEFAULT_OPEN_AREA_EXPOSURE = OpenAreaExposureEnumMap.All;
 const DEFAULT_OUTSIDE = RoomOutsideEnumMap.Sky;
 const DEFAULT_OUTSIDE_COLOR_INDEX = 0; // black
+// A selected face keeps the blocks and things right around it, which are what it is edited among.
+const DEFAULT_NEAR_SELECTION_CLEAR_RANGE = 2;
 // Mid-range, so a hub can be promoted as well as demoted relative to the ones generation opens.
 const DEFAULT_INITIAL_JOIN_PRIORITY = 5;
 
@@ -180,6 +186,7 @@ const WIND_TURBULENCE_CHAR_INDEX = 32;
 const OPEN_AREA_EXPOSURE_CHAR_INDEX = 33;
 const OUTSIDE_CHAR_INDEX = 34;
 const OUTSIDE_COLOR_CHAR_INDEX = 35;
+const NEAR_SELECTION_CLEAR_RANGE_CHAR_INDEX = 36;
 
 // Encodes and decodes RoomPrefs. Decoding is total and establishes all invariants (indices in palettes,
 // steps in range, a valid fog span); the server stores only canonicalized strings.
@@ -252,7 +259,10 @@ const RoomPrefsUtil =
                 0, MAX_OPEN_AREA_EXPOSURE),
             outside: NumUtil.clampInRange(readStep(prefs, OUTSIDE_CHAR_INDEX, DEFAULT_OUTSIDE), 0, MAX_OUTSIDE),
             outsideColorIndex: readPaletteIndex(prefs, OUTSIDE_COLOR_CHAR_INDEX,
-                ATMOSPHERE_COLOR_PALETTE_NAME, DEFAULT_OUTSIDE_COLOR_INDEX),
+                OUTSIDE_COLOR_PALETTE_NAME, DEFAULT_OUTSIDE_COLOR_INDEX),
+            nearSelectionClearRange: NumUtil.clampInRange(
+                readStep(prefs, NEAR_SELECTION_CLEAR_RANGE_CHAR_INDEX, DEFAULT_NEAR_SELECTION_CLEAR_RANGE),
+                0, MAX_NEAR_SELECTION_CLEAR_RANGE),
             initialJoinPriority: NumUtil.clampInRange(
                 readStep(prefs, INITIAL_JOIN_PRIORITY_CHAR_INDEX, DEFAULT_INITIAL_JOIN_PRIORITY),
                 0, MAX_ROOM_INITIAL_JOIN_PRIORITY),
@@ -307,7 +317,9 @@ const RoomPrefsUtil =
         chars[OUTSIDE_CHAR_INDEX] = StringUtil.convertRawNumberToVisibleASCII(
             clampToWholeStep(prefs.outside, MAX_OUTSIDE));
         chars[OUTSIDE_COLOR_CHAR_INDEX] = writePaletteIndex(prefs.outsideColorIndex,
-            ATMOSPHERE_COLOR_PALETTE_NAME);
+            OUTSIDE_COLOR_PALETTE_NAME);
+        chars[NEAR_SELECTION_CLEAR_RANGE_CHAR_INDEX] = StringUtil.convertRawNumberToVisibleASCII(
+            clampToWholeStep(prefs.nearSelectionClearRange, MAX_NEAR_SELECTION_CLEAR_RANGE));
         return chars.join("");
     },
     // The settings of a room that has stored none, written out. What a new room starts with is RoomGenerationUtil's to say.

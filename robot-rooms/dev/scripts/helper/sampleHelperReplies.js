@@ -8,7 +8,7 @@
 // environment, or else from Secret Manager, as the dev server gets it (see docs/devOps/local_dev.md):
 //
 //   node dev/scripts/helper/sampleHelperReplies.js [--personality=jester] [--line="how do I build?"]... [--untold]
-//       [--do] [--memory] [--guest] [--post] [--climbs] [--npcDesc="The librarian"] [--in=hub] [--desc="A maze"]
+//       [--do] [--memory] [--guest] [--agent] [--post] [--climbs] [--npcDesc="The librarian"] [--in=hub] [--desc="A maze"]
 //       [--hubDoor=far] [--mazeDesc="A maze"] [--secondFloor] [--roof] [--raised] [--home] [--general="Likes trains"]...
 //       [--own="Was rude to me"]... [--said="I lost my hat"]... [--said="Bob|nice hat"]... [--heard="Bob|thanks!"]...
 //       [--did=built]... [--from="Bob|I lost my hat"]... [--its=told]... [--its="Bob|Hello, Bob!"]... [--facing=Bob]
@@ -18,8 +18,8 @@
 // in a talk of its own. --untold speaks as someone never told how to walk and build (see
 // FTUEElementCodeEnumMap.Basics), as helpers are told of them. --do asks
 // it to go places and keep to people instead, and --memory tells it things on one day and asks after them on the next,
-// in a talk begun anew. --guest speaks as a guest, whom the game has named; --post asks a helper that keeps to its
-// post, --climbs one that goes to other floors too, and --npcDesc one an admin describes so (see BehaviorPrefs; by
+// in a talk begun anew. --guest speaks as a guest, whom the game has named, and --agent as an AI agent; --post asks a
+// helper that keeps to its post, --climbs one that goes to other floors too, and --npcDesc one an admin describes so (see BehaviorPrefs; by
 // default, one that keeps to its floor and isn't described). --in names the kind of room it
 // stands in (see ChatRoomKind; the Main Hub by default), --desc how an admin describes it (see RoomDescUtil; by
 // default, by the words that mark it as that kind alone), and --hubDoor where the room's door to the Main Hub is: near
@@ -27,7 +27,7 @@
 // described unless --mazeDesc does, and on the second floor, where --secondFloor has the talk take place, one to a guest
 // room and one to an apartment room. --roof has the talk take place up on the room's roof, with nearly all else on the
 // floors below. Ann is on the other floor, or with --raised a little higher up on the helper's own. An apartment room
-// has a home for rent and one someone else rents; --home speaks as someone who rents one already (given twice, two). Each --general and --own is a line remembered of the visitor
+// has a home for rent and one someone else rents; --home speaks as someone who rents one already. Each --general and --own is a line remembered of the visitor
 // beforehand, by every helper or by this one, and each --said one they said a little before the talk, to a pet, or to the player named before a "|"
 // (see RecentHistoryUtil); each --heard is one that player said to them, face to face, and each --did a thing they did
 // in the game meanwhile (see noteDid in lib/chatSample.js: built, built:elsewhere, look, got, charged:Dot, repaired,
@@ -77,6 +77,7 @@ const DAY_IN_MS = 24 * 60 * 60 * 1000;
 const VISITOR_ID = "sample-visitor";
 const MEMBER = {userName: "Sam", email: "sam@example.com", loginCount: 12};
 const GUEST = {userName: "Guest-4821", email: "", loginCount: 1};
+const AGENT = {userName: "Sam-Bot", email: "", loginCount: 12};
 
 async function main()
 {
@@ -100,10 +101,10 @@ export { default as BehaviorPrefsUtil } from "./src/shared/object/util/behaviorP
 export { default as CompositionMetadataUtil } from "./src/shared/graphics/mesh/composition/util/compositionMetadataUtil";
 export { NpcCompositionCodec } from "./src/shared/graphics/mesh/composition/types/compositionCodec/npcCompositionCodec";
 export { default as NpcObjectTypeConfig } from "./src/shared/object/types/objectTypeConfig/npcObjectTypeConfig";`);
-    const isGuest = args.includes("--guest");
+    const [visitor, userType] = args.includes("--guest") ? [GUEST, m.UserTypeEnumMap.Guest]
+        : args.includes("--agent") ? [AGENT, m.UserTypeEnumMap.Agent] : [MEMBER, m.UserTypeEnumMap.Member];
     const homeRents = homeRentsOf(args);
-    const rows = standIn(m, {[VISITOR_ID]: {...(isGuest ? GUEST : MEMBER), homeRents,
-        userType: isGuest ? m.UserTypeEnumMap.Guest : m.UserTypeEnumMap.Member}});
+    const rows = standIn(m, {[VISITOR_ID]: {...visitor, homeRents, userType}});
     const room = roomKindOf(m, args);
     const keepsPost = args.includes("--post");
     const climbs = args.includes("--climbs");
@@ -157,7 +158,7 @@ export { default as NpcObjectTypeConfig } from "./src/shared/object/types/object
                     around: entries.map(entry => entry.subject), keepsPost, climbs, staysInRoom: true,
                     goesWithAnother: false, asker: askerIn(m, VISITOR_ID, room)}, doing);
                 const reply = await m.HelperChatUtil.reply(helper, `${VISITOR_ID}-${personality}-${day}`,
-                    `(${speaker}${faced}) ${line}`, about, (isGuest ? GUEST : MEMBER).userName, own);
+                    `(${speaker}${faced}) ${line}`, about, visitor.userName, own);
                 if (i == 0)
                 {
                     const identity = model.asked?.system.map(block => block.text)

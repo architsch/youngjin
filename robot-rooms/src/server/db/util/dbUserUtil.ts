@@ -50,7 +50,6 @@ const DBUserUtil =
             playerMetadata: {},
             inventory: {},
             lastLoginRewardAt: createdAt,
-            welcomeRewardDue: userType == UserTypeEnumMap.Guest,
             agentKeyHash,
             chatMemory: {},
             homeRents: [],
